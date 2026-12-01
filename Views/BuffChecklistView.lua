@@ -457,6 +457,10 @@ local consumableBySpellId, consumableBySpellName = {}, {}
 -- Use-spell -> item id, for these and the alcohol drinks: which item a cast
 -- made while auras are hidden came from (UseSeconds).
 local itemBySpellId = {}
+for auraId, itemId in pairs(WhoDoesWhat.ConsumableAuraItems) do
+    consumableBySpellId[auraId] = consumableCategory[itemId]
+    itemBySpellId[auraId] = itemId
+end
 local unresolvedConsumables = {}
 for id in pairs(consumableCategory) do unresolvedConsumables[id] = true end
 local alcoholItems = {}
@@ -1437,6 +1441,7 @@ local function CollectEntries()
             local pickedName, pickedSpellId = GetItemSpell(entry.useItem)
             if pickedSpellId and active.spellId then
                 entry.otherActive = pickedSpellId ~= active.spellId
+                    and itemBySpellId[active.spellId] ~= entry.useItem
             elseif pickedName then
                 entry.otherActive = pickedName ~= active.name
             end

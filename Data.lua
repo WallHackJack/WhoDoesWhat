@@ -908,8 +908,9 @@ if features.isClassicEra then
     scrolls.intellect = { 955, 2290, 4419, 10308 }
     scrolls.spirit = { 1181, 1712, 4424, 10306 }
     WhoDoesWhat.StatElixirItems = {
-        -- Lion's Strength, Ogre's Strength, Giants, Juju Power
-        strength = { 2454, 3391, 9206, 12451 },
+        -- Lion's Strength, Ogre's Strength, Giants, Juju Power, and
+        -- Forever's own Elixir of Strength
+        strength = { 2454, 3391, 9206, 12451, 250349 },
         -- Minor, Lesser, plain and Greater Agility, the Mongoose
         agility = { 2457, 3390, 8949, 9187, 13452 },
         -- Minor, plain, Greater and Superior Defense
@@ -922,6 +923,11 @@ if features.isClassicEra then
         attackPower = { 12820, 12460 },
     }
 end
+-- Consumable auras whose spell id isn't the item's use-spell (GetItemSpell),
+-- so the checklist can't find them by resolving the item: aura id -> item id.
+WhoDoesWhat.ConsumableAuraItems = {
+    [1250984] = 250349, -- Elixir of Strength (Forever)
+}
 
 -- How long, in seconds, the buff from each Buff Checklist item lasts. Used when
 -- you use one while auras are hidden (all of a Forever instance, combat or
