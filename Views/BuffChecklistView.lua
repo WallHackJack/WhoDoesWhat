@@ -1025,6 +1025,9 @@ local function AnnounceLost(entries)
         watch.wasUp = {}
         return
     end
+    -- Just through a loading screen: say nothing and keep the last good
+    -- read, so a buff really gone is still told once things settle.
+    if GetTime() < (watch.quietUntil or 0) then return end
     local up = {}
     for _, entry in ipairs(entries) do
         -- quietLoss: going off is good news (the tent ready again), told green.
@@ -3517,6 +3520,9 @@ loader:SetScript("OnEvent", function(_, event, arg1, _, arg3)
     if event == "BAG_UPDATE_DELAYED" or event == "PLAYER_ENTERING_WORLD" then
         bagItems = nil
     end
+    -- A loading screen leaves auras and the roster half-read for a moment:
+    -- hold the lost alerts until it settles (AnnounceLost).
+    if event == "PLAYER_ENTERING_WORLD" then watch.quietUntil = GetTime() + 5 end
     if event == "UNIT_HEALTH" then
         -- Only a death or a revive matters here, not every tick of damage.
         local dead = UnitIsDead("pet") and true or false
@@ -3534,4 +3540,6 @@ loader:SetScript("OnEvent", function(_, event, arg1, _, arg3)
     WhoDoesWhat:RefreshBuffChecklist()
     if event ~= "PLAYER_ENTERING_WORLD" then return end
     C_Timer.After(2, function() WhoDoesWhat:RefreshBuffChecklist() end)
+    -- And once the lost alerts' hold is over, to tell what really went.
+    C_Timer.After(5.5, function() WhoDoesWhat:RefreshBuffChecklist() end)
 end)
