@@ -30,14 +30,30 @@ local function AddHealthstoneLine(tooltip, itemId)
 end
 
 -- The id line itself: dev garnish for filling in the data tables, off unless
--- WhoDoesWhat:ShowTooltipIds() says otherwise (on by default on Forever).
+-- WhoDoesWhat:ShowTooltipIds() says otherwise (on by default on Forever), and
+-- even then only while Shift is held as the tooltip is drawn.
 -- Anything on the tooltip already has its id in hand by the time we are
 -- called, so this only ever formats what the caller found.
 local function AddIdLine(tooltip, label, id)
-    if not (id and WhoDoesWhat:ShowTooltipIds()) then return end
+    if not (id and IsShiftKeyDown() and WhoDoesWhat:ShowTooltipIds()) then return end
+    tooltip:AddLine(" ")
     tooltip:AddLine("|cff888888" .. label .. " " .. id .. "|r")
     tooltip:Show()
 end
+
+-- Pressing or releasing Shift over an open tooltip redraws it, so the id line
+-- comes and goes without hovering again: the owner's UpdateTooltip (bag and
+-- buff buttons have one) or else its OnEnter is run again.
+local shiftWatch = CreateFrame("Frame")
+shiftWatch:RegisterEvent("MODIFIER_STATE_CHANGED")
+shiftWatch:SetScript("OnEvent", function(_, key)
+    if key ~= "LSHIFT" and key ~= "RSHIFT" then return end
+    if not (GameTooltip:IsShown() and WhoDoesWhat:ShowTooltipIds()) then return end
+    local owner = GameTooltip:GetOwner()
+    if not owner or (owner.IsForbidden and owner:IsForbidden()) then return end
+    local redraw = owner.UpdateTooltip or owner:GetScript("OnEnter")
+    if redraw then redraw(owner) end
+end)
 
 if GameTooltip:HasScript("OnTooltipSetItem") then
     GameTooltip:HookScript("OnTooltipSetItem", function(tooltip)
