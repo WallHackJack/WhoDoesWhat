@@ -1113,8 +1113,8 @@ end
 --             "mainHand" / "offHand": left-click opens a picker
 --   pickNoun, useVerb   how the tooltip names the pick and its right-click
 --   useItem   the picked item id, useCount how many are in your bags
---   useMacro, useName   a right-click that is neither item nor spell (the
---             companion pet's summon), and what the tooltip calls it
+--   useSummon, useName  the companion pet to summon on right-click (done in
+--             PostClick, not a secure action), and what the tooltip calls it
 --   activeName          the elixir or flask on you, when it isn't the pick
 --   slot, hand     the weapon's inventory slot and enchant hand
 --   bare      the weapon is meant to stay unenchanted; enchanted / windfury
@@ -1136,11 +1136,15 @@ function WhoDoesWhat:CompanionInfo(guid)
     return (customName and customName ~= "") and customName or name, icon
 end
 
--- The right-click that summons it. Unprotected, so a plain /run will do; the
--- guard stops a second click dismissing the pet it just called.
-function WhoDoesWhat:CompanionSummonMacro(guid)
-    return ('/run if C_PetJournal.GetSummonedPetGUID()~="%s" then '
-        .. 'C_PetJournal.SummonPetByGUID("%s") end'):format(guid, guid)
+-- Summon it, called from a click's PostClick. Unprotected, so plain Lua will
+-- do; a /run macro would trip the client's "allow custom scripts" prompt.
+-- Summoning the pet already out dismisses it: the tile wants that (`toggle`),
+-- a picker row doesn't, so a row skips a pet that's already out.
+function WhoDoesWhat:SummonCompanion(guid, toggle)
+    local journal = self.CompanionJournal
+    if journal and guid and (toggle or journal.GetSummonedPetGUID() ~= guid) then
+        journal.SummonPetByGUID(guid)
+    end
 end
 
 -- The companion picker's rows: the pets last summoned first, then the rest
@@ -1155,8 +1159,7 @@ function WhoDoesWhat:CompanionChoices()
         local name, icon = self:CompanionInfo(guid)
         if not name then return end
         seen[guid] = true
-        out[#out + 1] = { value = guid, text = name, icon = icon,
-            macro = self:CompanionSummonMacro(guid) }
+        out[#out + 1] = { value = guid, text = name, icon = icon }
     end
     for _, guid in ipairs(Picks().companionRecent or {}) do Add(guid) end
     for i = 1, journal and (journal.GetNumPets()) or 0 do
@@ -1360,8 +1363,7 @@ local function CollectEntries()
                 icon = pickIcon or "Interface\\Icons\\INV_Box_PetCarrier_01",
                 has = out ~= nil, missing = out == nil,
                 activeName = out and WhoDoesWhat:CompanionInfo(out) or nil,
-                useMacro = pickName and WhoDoesWhat:CompanionSummonMacro(picks.companion)
-                    or nil,
+                useSummon = pickName and picks.companion or nil,
                 useName = pickName,
             }
         end
@@ -1867,6 +1869,8 @@ local function PickerRow(p, index)
     row:SetScript("PostClick", function(self, mouseButton, down)
         if down or not self.spec then return end
         Picks()[p.kind] = self.spec.value
+        -- A pet row summons on either button: there is nothing to stock up on.
+        if p.kind == "companion" then WhoDoesWhat:SummonCompanion(self.spec.value) end
         -- Belt and braces on the post body: out of combat, where hiding the
         -- picker is ours to do, it closes whatever the snippet got.
         if not InCombatLockdown() then p:Hide() end
@@ -1988,7 +1992,7 @@ local function FillPicker(entry)
         and tostring(entry.slot) or nil
     local parts = { tostring(entry.useUnit), tostring(empty), tostring(stripSlot) }
     for _, spec in ipairs(specs) do
-        spec.usable = spec.spell ~= nil or spec.macro ~= nil
+        spec.usable = spec.spell ~= nil
             or (spec.itemID ~= nil and GetItemCount(spec.itemID) > 0)
         -- "?" while the item's name is still loading, so the rows are
         -- relaid once it arrives.
@@ -2003,9 +2007,7 @@ local function FillPicker(entry)
             row.spec = spec
             row:SetAttribute("choosable", true)
             local kind, value
-            if spec.macro then
-                kind, value = "macro", spec.macro
-            elseif spec.spell then
+            if spec.spell then
                 kind, value = "spell", spec.spell.name
             elseif spec.itemID and spec.usable then
                 kind, value = ItemUseAction(entry, spec.itemID)
@@ -2092,7 +2094,7 @@ local function IsHeld(entry)
 end
 
 local function CanUse(entry)
-    return entry.useSpell ~= nil or entry.useMacro ~= nil
+    return entry.useSpell ~= nil or entry.useSummon ~= nil
         or (entry.useItem ~= nil and (entry.useCount or 0) > 0
             and not entry.wrongEdge)
 end
@@ -2521,8 +2523,8 @@ local function ConfigureUse(btn, entry)
         kind, value = "macro", "/use item:" .. entry.running.itemId
     elseif entry.swap then
         if entry.selected then kind, value = "macro", "/cast " .. entry.selected.name end
-    elseif entry.useMacro then
-        kind, value = "macro", entry.useMacro
+    elseif entry.useSummon then
+        -- No secure action: PostClick summons it.
     elseif entry.useSpell then
         kind, value = "spell", entry.useSpell
     elseif CanUse(entry) then
@@ -2682,6 +2684,7 @@ local function CreateButton(index)
             RequestChecklistRefresh(0.3)
             C_Timer.After(1.5, function() WhoDoesWhat:RefreshBuffChecklist() end)
             RememberWeaponUse(entry)
+            if entry.useSummon then WhoDoesWhat:SummonCompanion(entry.useSummon, true) end
         end
         if mouseButton == "RightButton" then
             if IsShiftKeyDown() then
