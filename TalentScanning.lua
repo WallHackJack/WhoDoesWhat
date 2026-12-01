@@ -39,6 +39,26 @@ if Inspector and Inspector.frame and Inspector.frame.UNIT_INVENTORY_CHANGED then
     end
 end
 
+-- Forever: the library's inspect queue inspects your target every second and
+-- keys its cache on UnitGUID, which Forever hands back SECRET for a unit
+-- outside your group inside an instance; the first `guid == cached.guid` then
+-- throws, every tick. Every queue inspect asks lib:CanInspect first, so that
+-- is where an unidentifiable unit is turned away. The queue itself has to keep
+-- running: its nearby raid inspects are most of what Forever's INSPECT_READY
+-- reader below gets to read in a battleground.
+if Inspector and Inspector.CanInspect then
+    local original = Inspector.CanInspect
+    function Inspector:CanInspect(unitorguid, ...)
+        if WhoDoesWhat:IsSecret(unitorguid) then return false end
+        if type(unitorguid) == "string" and not unitorguid:find("^Player%-")
+            and (WhoDoesWhat:IsSecret(UnitGUID(unitorguid))
+                or WhoDoesWhat:IsSecret(UnitIsPlayer(unitorguid))) then
+            return false
+        end
+        return original(self, unitorguid, ...)
+    end
+end
+
 -- The library's addon-message prefix, needed only by the raw logging below.
 local INSPECTOR_PREFIX = "LCIV1"
 
