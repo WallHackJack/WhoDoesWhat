@@ -879,6 +879,17 @@ local function PartyHasShaman()
 end
 
 local function ApplyPick(entry, pick)
+    -- Nothing picked, or the pick used up with the buff gone (the red X):
+    -- whatever of its kind is in your bags now becomes the pick.
+    -- ponytail: the first by name, not the newest in the bags.
+    if entry.pick and entry.has ~= true
+        and (not pick or (type(pick) == "number" and GetItemCount(pick) == 0)) then
+        local first = BagChoices(entry.pick)[1]
+        if first then
+            pick = first
+            Picks()[entry.pick] = first
+        end
+    end
     if not pick then return end
     entry.useItem = pick
     entry.useCount = GetItemCount(pick)
