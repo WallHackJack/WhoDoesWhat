@@ -1029,7 +1029,9 @@ local function AnnounceLost(entries)
     for _, entry in ipairs(entries) do
         -- quietLoss: going off is good news (the tent ready again), told green.
         if not entry.swap and not entry.bare and not entry.quietLoss then
-            if entry.missing == true and watch.wasUp[entry.id] then
+            -- has, not missing: a weaker rank or an outsider's cast is still
+            -- on you (missing yet has), and would re-announce every refresh.
+            if entry.missing == true and not entry.has and watch.wasUp[entry.id] then
                 Announce("lostAlert", L.ALERT_BUFF_LOST:format(entry.name), { r = 1, g = 0.25, b = 0.25 })
             end
             up[entry.id] = entry.has == true or nil
