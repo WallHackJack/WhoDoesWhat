@@ -1207,7 +1207,7 @@ WhoDoesWhat.StatusBarChecks.thorns = {
     className = "Druid",
     colorRGB = { r = 129 / 255, g = 77 / 255, b = 24 / 255 }, -- #814D18
     defaultOnlyTanks = true,
-    -- "Only for tanks" means the whole party where that party has no tank.
+    -- "Only for tanks" means everyone while the group has no tank at all.
     partyWhenNoTank = true,
     -- Off the Buff Grid until turned on from the Buffs page.
     defaultGrid = false,

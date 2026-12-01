@@ -198,35 +198,25 @@ local function PartyNames()
     return names
 end
 
--- Whether `name`'s party -- their raid subgroup, or the whole group outside
--- a raid -- has no marked tank, for checks that go to everyone when there's
--- no tank to put them on (`partyWhenNoTank`).
+-- Whether the whole group has no marked tank, for checks that go to everyone
+-- when there's no tank to put them on (`partyWhenNoTank`). Any tank anywhere
+-- in the raid means only tanks: thorns isn't limited to your party.
 -- ponytail: rebuilt once per frame (GetTime is constant within one); key it
 -- to roster and role events if this ever shows up in a profile.
-local tankless, tanklessAt = {}, nil
-function WhoDoesWhat:InTanklessParty(name)
+local tankless, tanklessAt = false, nil
+function WhoDoesWhat:GroupHasNoTank()
     local now = GetTime()
     if tanklessAt ~= now then
         tanklessAt = now
-        local subgroupOf, tanked = {}, {}
-        if IsInRaid() then
-            for i = 1, GetNumGroupMembers() do
-                local _, _, subgroup = GetRaidRosterInfo(i)
-                local key = GetUnitKey("raid" .. i)
-                if key then subgroupOf[key] = subgroup end
+        tankless = true
+        for _, key in ipairs(self:GroupMemberNames()) do
+            if self:IsMarkedTank(key) then
+                tankless = false
+                break
             end
-        else
-            for _, key in ipairs(self:GroupMemberNames()) do subgroupOf[key] = 1 end
-        end
-        for key, subgroup in pairs(subgroupOf) do
-            if self:IsMarkedTank(key) then tanked[subgroup] = true end
-        end
-        wipe(tankless)
-        for key, subgroup in pairs(subgroupOf) do
-            if not tanked[subgroup] then tankless[key] = true end
         end
     end
-    return tankless[name] == true
+    return tankless
 end
 
 -- One virtual pet per hunter in the group (a non-raider hunter's pet sits
@@ -1907,7 +1897,7 @@ local function IsEligibleCoreBuffTarget(m, buff, options, disconnected)
         and not (options.onlyManaUsers
             and WhoDoesWhat.ManaExcludedClasses[m.classInfo.name])
         and not (options.onlyTanks and not WhoDoesWhat:IsMarkedTank(m.name)
-            and not (buff.partyWhenNoTank and WhoDoesWhat:InTanklessParty(m.name)))
+            and not (buff.partyWhenNoTank and WhoDoesWhat:GroupHasNoTank()))
 end
 
 -- Everyone who can supply a talent-improved core buff, best rank first, each
