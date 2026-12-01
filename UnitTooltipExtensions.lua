@@ -44,17 +44,9 @@ local pendingGuid = nil
 -- Someone read with nothing spent says so in red; unread players get an
 -- inspect requested (throttled; see RequestStrangerInspect) and nothing drawn:
 -- the line is added to the tooltip once the answer lands.
-local function TalentLine(unit)
-    local snapshot = WhoDoesWhat:GetTalentSnapshot(unit)
-    if not (snapshot and snapshot.roleIds) then
-        if WhoDoesWhat:UnitTalentsReadEmpty(unit) then
-            return "|cffff4040" .. L.TOOLTIP_NO_TALENTS .. "|r"
-        end
-        local guid = UnitGUID(unit)
-        if guid and not WhoDoesWhat:IsSecret(guid) then pendingGuid = guid end
-        WhoDoesWhat:RequestStrangerInspect(unit)
-        return nil
-    end
+-- "Role / Role (a/b/c)" for one talent snapshot, or nil.
+local function SpecText(snapshot)
+    if not (snapshot and snapshot.roleIds) then return nil end
     local names = {}
     for _, roleId in ipairs(snapshot.roleIds) do
         local _, role = WhoDoesWhat:FindRoleById(roleId)
@@ -67,6 +59,29 @@ local function TalentLine(unit)
     local p = snapshot.points
     return table.concat(names, " / ") .. string.format(
         " |cffffd100(%d/%d/%d)|r", p[1], p[2], p[3])
+end
+
+local function TalentLine(unit)
+    local snapshot = WhoDoesWhat:GetTalentSnapshot(unit)
+    if not (snapshot and snapshot.roleIds) then
+        if WhoDoesWhat:UnitTalentsReadEmpty(unit) then
+            return "|cffff4040" .. L.TOOLTIP_NO_TALENTS .. "|r"
+        end
+        local guid = UnitGUID(unit)
+        if guid and not WhoDoesWhat:IsSecret(guid) then pendingGuid = guid end
+        WhoDoesWhat:RequestStrangerInspect(unit)
+        return nil
+    end
+    return SpecText(snapshot)
+end
+
+-- Their other talent group, where the client has dual spec and it has points
+-- in it; nil otherwise.
+local function AddOffspecLine(tooltip, unit)
+    local text = SpecText(WhoDoesWhat:GetTalentSnapshot(unit, true))
+    if not text then return false end
+    tooltip:AddLine("|cff999999" .. L.TOOLTIP_OFFSPEC .. "|r " .. text, 1, 1, 1)
+    return true
 end
 
 local function AddRoleLine(tooltip)
@@ -87,6 +102,7 @@ local function AddRoleLine(tooltip)
             and TalentLine(unit)
         if line then
             tooltip:AddLine(line, 1, 1, 1)
+            AddOffspecLine(tooltip, unit)
             tooltip:Show()
         end
         return
@@ -97,6 +113,9 @@ local function AddRoleLine(tooltip)
     local line = settings.unitTooltipRole and RoleLine(name)
     if line then
         tooltip:AddLine(line .. " |cffffd100(WDW)|r", 1, 1, 1)
+        added = true
+    end
+    if settings.unitTooltipRole and AddOffspecLine(tooltip, unit) then
         added = true
     end
     -- The class summary the roster views show on hover: paladin blessing
@@ -127,6 +146,7 @@ function WhoDoesWhat:AddStrangerTooltipLine(guid)
     if not line then return end
     pendingGuid = nil
     GameTooltip:AddLine(line, 1, 1, 1)
+    AddOffspecLine(GameTooltip, unit)
     GameTooltip:Show()
 end
 

@@ -978,6 +978,7 @@ L["STATUS_TO_FIX"] = "%d to fix"
 
 -- Chat notices (your own chat frame)
 L["TOOLTIP_NO_TALENTS"] = "No Talents"
+L["TOOLTIP_OFFSPEC"] = "Offspec:"
 L["TOOLTIP_PROVIDED_BY"] = "|cffffd100Provided by:|r %s"
 L["MIGRATE_RULES_CLEARED"] = "Buffing Rules have been rebuilt in this version; your saved rules were cleared. Add them again from Paladin Buffs > Buffing Rules > Add (+)."
 L["MIGRATE_ORDERS_CLEARED_ONE"] = "Blessing orders for built-in roles are now shared with the raid; %d saved customization was cleared. Re-add it from Custom Roles > Add (+)."

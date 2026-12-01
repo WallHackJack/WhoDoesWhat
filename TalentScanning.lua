@@ -358,12 +358,24 @@ end
 -- spread the library has cached for this unit, and the role(s) that spread
 -- reads as. nil while nothing has been seen -- an out-of-range player who
 -- doesn't run the library themselves stays unknown until someone gets close.
-function WhoDoesWhat:GetTalentSnapshot(unit)
+-- `offspec` asks for their other talent group instead: nil on a client
+-- without dual spec (the library answers nothing for group 2) and on Forever,
+-- whose inspect only carries the active tree.
+function WhoDoesWhat:GetTalentSnapshot(unit, offspec)
     local guid = Inspector and unit and UnitExists(unit) and UnitGUID(unit)
     if not guid then return nil end
-    local t1, t2, t3, variant = TalentPoints(guid)
+    local t1, t2, t3, variant, specIndex
+    if offspec then
+        local active = not USES_TRAIT_TREE and Inspector:GetActiveTalentGroup(guid)
+        if not active then return nil end
+        local group = active == 1 and 2 or 1
+        t1, t2, t3 = Inspector:GetTalentPoints(guid, group)
+        specIndex = t1 and Inspector:GetSpecialization(guid, group)
+    else
+        t1, t2, t3, variant = TalentPoints(guid)
+    end
     if not (t1 and t2 and t3) or t1 + t2 + t3 <= 0 then return nil end
-    local specIndex = SpecializationFor(guid)
+    specIndex = specIndex or SpecializationFor(guid)
     local _, class = UnitClass(unit)
     -- Tree names come along for the ride: the window shows the role the spread
     -- reads as, and keeps the raw "Holy 5 / Protection 0 / Retribution 46" for
