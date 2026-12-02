@@ -725,6 +725,38 @@ WhoDoesWhat.ForeverBuffFoodItems = {
     263509, -- Skywall Souffle (same Well Fed aura as Herb Baked Egg, 1248406)
     250077, -- Twice-Spiced Raptor Slice (Well Fed, 1248421)
     267341, -- Sweetpaw Jam (buff 1294007: move speed in Hyjal, experience)
+    -- From Wowhead's Forever experience-food list (news 382928):
+    249866, -- Royal Tea
+    249867, -- Root Tea
+    249868, -- Triage Tea
+    249869, -- Sunny Tea
+    249870, -- Sage's Tea
+    249871, -- Venomous Smoothie
+    249872, -- Slimy Smoothie
+    249873, -- Mrrggl Smrrthle
+    249874, -- Calcified Smoothie
+    249875, -- Spicy Smoothie
+    249876, -- Wicked Smoothie
+    250065, -- Savory Stag Sliders
+    250066, -- Soaring Pamplona
+    250067, -- Bat Hachee
+    250068, -- Savory Turtle Stew
+    250069, -- Flank au Poivre
+    250070, -- Bear Bruscitti
+    250071, -- Steaming Stag Steak
+    250072, -- Swiftstrike Steak
+    250073, -- Raging Raptor Ribs
+    250074, -- Bear Brisket
+    250075, -- Prehistoric Pulled Raptor
+    250076, -- Raptor Rouladen
+    250078, -- Giant Scrambled Eggs
+    250079, -- Tasty Raptor Bites
+    250080, -- Breakfast Omelette
+    263512, -- Pincer Bites
+    274971, -- Briny Seafood Stew
+    274976, -- Plain Ol' Paletusk
+    286152, -- Plated Armorfish
+    8957, -- Spinefin Halibut
     2679, -- Charred Wolf Meat
     2681, -- Roasted Boar Meat
     787, -- Slitherskin Mackerel
