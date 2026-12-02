@@ -77,7 +77,10 @@ end
 
 -- Their other talent group, where the client has dual spec and it has points
 -- in it; nil otherwise.
+-- ponytail: hidden for now; delete this return to show it again. The offspec
+-- totals still sync (GetOwnTalentTreePoints), so it works for everyone once on.
 local function AddOffspecLine(tooltip, unit)
+    do return false end
     local text = SpecText(WhoDoesWhat:GetTalentSnapshot(unit, true))
     if not text then return false end
     tooltip:AddLine("|cff999999" .. L.TOOLTIP_OFFSPEC .. "|r " .. text, 1, 1, 1)
