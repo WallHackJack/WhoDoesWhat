@@ -4,6 +4,20 @@ The same releases the About window shows, for reading outside the game. The
 list the window draws lives in [Releases.lua](Releases.lua); update both when
 cutting a tag.
 
+## 2.1.5 — 2026-11-30
+
+- WoW Forever: picking a pet on the Buff Checklist summons it, and
+  right-clicking the pet icon dismisses one that's out. No more "allow custom
+  scripts" prompt.
+- WoW Forever: Elixir of Strength counts as a strength elixir.
+- WoW Forever: fixed errors after leaving a raid while still in the instance.
+- A Buff Checklist slot whose item ran out switches to another of its kind in
+  your bags.
+- Fixed "lost" alerts repeating while a lower rank of the buff is still on you.
+- Lost-buff alerts wait a few seconds after a loading screen.
+- Thorns goes only on tanks when there's a tank anywhere in the group.
+- Spell and item ids on tooltips show only while Shift is held.
+
 ## 2.1.4 — 2026-11-18
 
 - WoW Forever: a companion pet icon on the Buff Checklist. Pick from your

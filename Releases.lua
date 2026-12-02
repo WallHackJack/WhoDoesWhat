@@ -8,6 +8,20 @@ local WhoDoesWhat = LibStub("AceAddon-3.0"):GetAddon("WhoDoesWhat")
 -- Newest first. The first entry is presented as the latest release.
 WhoDoesWhat.Releases = {
     {
+        version = "2.1.5",
+        date = "2026-11-30",
+        notes = {
+            "WoW Forever: picking a pet on the Buff Checklist summons it, and right-clicking the pet icon dismisses one that's out. No more \"allow custom scripts\" prompt.",
+            "WoW Forever: Elixir of Strength counts as a strength elixir.",
+            "WoW Forever: fixed errors after leaving a raid while still in the instance.",
+            "A Buff Checklist slot whose item ran out switches to another of its kind in your bags.",
+            "Fixed \"lost\" alerts repeating while a lower rank of the buff is still on you.",
+            "Lost-buff alerts wait a few seconds after a loading screen.",
+            "Thorns goes only on tanks when there's a tank anywhere in the group.",
+            "Spell and item ids on tooltips show only while Shift is held.",
+        },
+    },
+    {
         version = "2.1.4",
         date = "2026-11-18",
         notes = {
