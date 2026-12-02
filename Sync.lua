@@ -706,6 +706,17 @@ local function NormalizeTalentFact(class, talents, ranks, healthstone, coreRanks
     if type(talents.variant) == "string" and #talents.variant <= 16 then
         points.variant = talents.variant
     end
+    -- Forever's other spec group, for tooltips (GetOwnTalentTreePoints), the
+    -- same way: older builds ignore it, and a bad one is dropped on its own.
+    if type(talents.offspec) == "table" then
+        local off, sum = {}, 0
+        for i = 1, 3 do
+            local n = tonumber(talents.offspec[i])
+            if not n or n < 0 or n ~= math.floor(n) then off = nil break end
+            off[i], sum = n, sum + n
+        end
+        if off and sum > 0 and sum <= 100 then points.offspec = off end
+    end
 
     local fact = { class = class, talents = points }
     if class == "PALADIN" and BUFF_TALENTS and type(ranks) == "table" then
@@ -747,9 +758,22 @@ end
 -- Apply one sender's own HELLO or a direct third-party observation. Pinning a
 -- previously clean board prevents the independently inferred role from
 -- echoing back as STATE: every receiver already got the same evidence.
+-- The other spec group a WDW user sent with their talents, or nil.
+function WhoDoesWhat:GetSyncedOffspec(playerName)
+    local fact = playerName and talentFacts[playerName]
+    return fact and fact.talents and fact.talents.offspec
+end
+
 local function RememberTalentFact(playerName, class, talents, ranks, healthstone, coreRanks)
     local fact = NormalizeTalentFact(class, talents, ranks, healthstone, coreRanks)
     if not fact then return nil, false end
+    -- Someone else's inspect (OBSERVE) knows only the active tree: keep the
+    -- offspec the player sent, unless it is now their active one (a swap).
+    local old = talentFacts[playerName] and talentFacts[playerName].talents.offspec
+    local t = fact.talents
+    if not t.offspec and old and not (old[1] == t[1] and old[2] == t[2] and old[3] == t[3]) then
+        t.offspec = old
+    end
     local fingerprint = Canon(fact)
     local changed = talentFactFP[playerName] ~= fingerprint
     talentFacts[playerName] = fact

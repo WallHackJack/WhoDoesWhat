@@ -302,6 +302,20 @@ local function TalentPoints(guid)
     return Inspector:GetTalentPoints(guid)
 end
 
+-- Forever: your other spec group's points, read from that group's own trait
+-- config. nil without a second group or with nothing spent in it.
+local function OwnOffspecPoints()
+    local SI = C_SpecializationInfo
+    if not (SI and SI.GetCombatConfigIDForSpecGroup and GetNumSpecGroups
+        and GetNumSpecGroups() > 1) then
+        return nil
+    end
+    local configID = SI.GetCombatConfigIDForSpecGroup(SI.GetActiveSpecGroup() == 1 and 2 or 1)
+    local points = configID and TraitTreePoints(configID)
+    if not points or points[1] + points[2] + points[3] <= 0 then return nil end
+    return points
+end
+
 local function SpecializationFor(guid)
     if USES_TRAIT_TREE then
         local t1, t2, t3 = TalentPoints(guid)
@@ -359,14 +373,21 @@ end
 -- reads as. nil while nothing has been seen -- an out-of-range player who
 -- doesn't run the library themselves stays unknown until someone gets close.
 -- `offspec` asks for their other talent group instead: nil on a client
--- without dual spec (the library answers nothing for group 2) and on Forever,
--- whose inspect only carries the active tree.
+-- without dual spec (the library answers nothing for group 2). Forever's
+-- inspect carries only the active tree, so there it is your own second group
+-- or what another WDW user sent over sync.
 function WhoDoesWhat:GetTalentSnapshot(unit, offspec)
     local guid = Inspector and unit and UnitExists(unit) and UnitGUID(unit)
     if not guid then return nil end
     local t1, t2, t3, variant, specIndex
-    if offspec then
-        local active = not USES_TRAIT_TREE and Inspector:GetActiveTalentGroup(guid)
+    if offspec and USES_TRAIT_TREE then
+        local p = guid == UnitGUID("player") and OwnOffspecPoints()
+            or self:GetSyncedOffspec(self:UnitKey(unit))
+        if not p then return nil end
+        t1, t2, t3 = p[1], p[2], p[3]
+        specIndex = SpecFromPoints(p)
+    elseif offspec then
+        local active = Inspector:GetActiveTalentGroup(guid)
         if not active then return nil end
         local group = active == 1 and 2 or 1
         t1, t2, t3 = Inspector:GetTalentPoints(guid, group)
@@ -968,7 +989,13 @@ function WhoDoesWhat:GetOwnTalentTreePoints()
     if not (guid and (USES_TRAIT_TREE or Inspector)) then return nil end
     local t1, t2, t3, variant = TalentPoints(guid)
     if not (t1 and t2 and t3) or t1 + t2 + t3 <= 0 then return nil end
-    return { t1, t2, t3, variant = variant }
+    -- Forever's offspec rides along for other WDW clients' tooltips: an
+    -- inspect there carries no spec groups, so this is their only source.
+    -- ponytail: sent with the join HELLO only; an offspec edited mid-group
+    -- reaches others on their next join.
+    local off = USES_TRAIT_TREE and OwnOffspecPoints()
+    return { t1, t2, t3, variant = variant,
+        offspec = off and { off[1], off[2], off[3] } or nil }
 end
 
 function WhoDoesWhat:ApplySyncedTalentTreePoints(playerName, class, points)
