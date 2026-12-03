@@ -517,6 +517,30 @@ local function UseSeconds(key, itemId)
         or durations[ItemKind(itemId) or ""]
 end
 
+-- The aura you sit in while eating (the base Food spell's name, so every food
+-- shares it), and how long it takes to become Well Fed.
+local FOOD_AURA_NAME = GetSpellInfo(433) or "Food"
+local EAT_SECONDS = 11
+local WELL_FED_NAME = GetSpellInfo(19705) or "Well Fed"
+
+-- Files the Well Fed that eating since `startedAt` earns into a frozen aura
+-- list (OwnBuffs below), replacing any older one, and repaints when it lands.
+-- ponytail: assumes you keep eating; standing up early still predicts it.
+local function PredictWellFed(frozen, startedAt, icon)
+    local fed = { name = WELL_FED_NAME, icon = icon, used = true,
+        startsAt = startedAt + EAT_SECONDS,
+        expirationTime = startedAt + EAT_SECONDS
+            + (UseSeconds(WELL_FED_NAME) or WhoDoesWhat.ConsumableDurations.food) }
+    for i = #frozen.list, 1, -1 do
+        if frozen.list[i].name == WELL_FED_NAME then table.remove(frozen.list, i) end
+    end
+    frozen.list[#frozen.list + 1] = fed
+    frozen.byName[WELL_FED_NAME] = fed
+    C_Timer.After(math.max(0, fed.startsAt - GetTime()) + 0.1, function()
+        if RequestChecklistRefresh then RequestChecklistRefresh() end
+    end)
+end
+
 -- Your own buffs (or your pet's, with unit "pet"), scanned once per pass for
 -- everything here that BuffTracking doesn't follow (elixirs, scrolls, aura,
 -- aspect, Omen of Clarity): an array of { name, icon, remaining, spellId },
@@ -537,6 +561,15 @@ local function OwnBuffs(unit)
         local frozen = frozenOwnBuffs[unit]
         if not frozen then return {}, {} end
         local now = GetTime()
+        -- Sat down to eat before the auras went dark (combat): the Well Fed
+        -- it is about to earn never gets read, so predict it once.
+        local eating = frozen.byName[FOOD_AURA_NAME]
+        if eating and not eating.used and not frozen.fedPredicted
+            and eating.duration and eating.duration > 0 and eating.expirationTime
+            and eating.expirationTime - eating.duration + EAT_SECONDS > now then
+            frozen.fedPredicted = true
+            PredictWellFed(frozen, eating.expirationTime - eating.duration, eating.icon)
+        end
         for _, buff in ipairs(frozen.list) do
             local left = buff.expirationTime and buff.expirationTime > 0
                 and buff.expirationTime - now
@@ -921,12 +954,6 @@ local function SortEntries(list)
         return a.sortIndex < b.sortIndex
     end)
 end
-
--- The aura you sit in while eating (the base Food spell's name, so every food
--- shares it), and how long it takes to become Well Fed on TBC.
-local FOOD_AURA_NAME = GetSpellInfo(433) or "Food"
-local EAT_SECONDS = 10
-local WELL_FED_NAME = GetSpellInfo(19705) or "Well Fed"
 
 -- The self-buffs a class casts by hand, one icon each: right-click casts it.
 --   talent    granted by a talent of the same name, so the talent tree is
@@ -2731,7 +2758,7 @@ local function UpdateTimerAndGlow(btn)
     -- A held icon keeps its countdown but not its glow: a guess shouldn't
     -- call for a recast.
     local held = IsHeld(entry)
-    -- Eating: a 10-to-0 countdown in the expiring colour, glowing the same,
+    -- Eating: an 11-to-0 countdown in the expiring colour, glowing the same,
     -- until Well Fed lands (the aura change repaints it away).
     local eatLeft = entry.eatingUntil and (entry.eatingUntil - GetTime())
     if eatLeft and eatLeft > 0 then
@@ -3471,16 +3498,7 @@ WhoDoesWhat.BuffTracking:OnAssumedCast(function(unit, spellId)
     local seconds = UseSeconds(spellId, itemBySpellId[spellId])
     if name == FOOD_AURA_NAME then
         seconds = 30
-        local fed = { name = WELL_FED_NAME, icon = icon, used = true,
-            startsAt = now + EAT_SECONDS,
-            expirationTime = now + EAT_SECONDS
-                + (UseSeconds(WELL_FED_NAME) or WhoDoesWhat.ConsumableDurations.food) }
-        for i = #frozen.list, 1, -1 do
-            if frozen.list[i].name == WELL_FED_NAME then table.remove(frozen.list, i) end
-        end
-        frozen.list[#frozen.list + 1] = fed
-        frozen.byName[WELL_FED_NAME] = fed
-        C_Timer.After(EAT_SECONDS + 0.1, function() RefreshSoon() end)
+        PredictWellFed(frozen, now, icon)
     end
     if seconds then
         buff.used, buff.duration, buff.expirationTime = true, seconds, now + seconds
