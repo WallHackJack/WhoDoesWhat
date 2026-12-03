@@ -2266,6 +2266,7 @@ local function BuildBuffChecklist(forPet)
                 id = prefix .. "buff:" .. key, key = key, target = target,
                 className = options.requiredClass or buff.className,
                 name = buff.gridName or buff.name,
+                alertName = buff.alertName,
                 NameIn = function(S)
                     return buff.gridName and WhoDoesWhat:DataText(buff, "gridName", S)
                         or WhoDoesWhat:DataText(buff, "name", S)

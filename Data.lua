@@ -1041,6 +1041,7 @@ WhoDoesWhat.CoreRaidBuffs = {
     gift = {
         nameKey = "CHECK_GIFT", nameSpell = 21849, -- Gift of the Wild
         gridNameKey = "CHECK_GIFT_GRID",
+        alertNameKey = "CHECK_GIFT_ALERT", alertNameSpell = 1126, -- Mark of the Wild
         descriptionKey = "CHECK_GIFT_TIP",
         icon = "Interface\\Icons\\Spell_Nature_GiftoftheWild",
         auraSpellIds = {
@@ -1106,6 +1107,7 @@ WhoDoesWhat.CoreRaidBuffs = {
     intellect = {
         nameKey = "CHECK_INTELLECT",
         gridNameKey = "CHECK_INTELLECT_GRID",
+        alertNameKey = "CHECK_INTELLECT_ALERT", alertNameSpell = 1459, -- Arcane Intellect
         descriptionKey = "CHECK_INTELLECT_TIP",
         icon = "Interface\\Icons\\Spell_Holy_ArcaneIntellect",
         auraSpellIds = {
@@ -1133,6 +1135,7 @@ if not features.isClassicEra then
     WhoDoesWhat.CoreRaidBuffs.spirit = {
         nameKey = "CHECK_SPIRIT", nameSpell = 14752, -- Divine Spirit
         gridNameKey = "CHECK_SPIRIT_GRID",
+        alertNameKey = "CHECK_SPIRIT_ALERT", alertNameSpell = 14752, -- Divine Spirit
         descriptionKey = "CHECK_SPIRIT_TIP",
         icon = "Interface\\Icons\\Spell_Holy_PrayerofSpirit",
         auraSpellIds = {
@@ -3068,7 +3071,7 @@ end
 -- kept after, so a whisper can read the same record in someone else's.
 local TEXT_FIELDS = {
     "name", "name_short", "name_long", "normalName", "greaterName", "description",
-    "gridName", "announceName", "label", "shortLabel", "title", "noun", "plural",
+    "gridName", "alertName", "announceName", "label", "shortLabel", "title", "noun", "plural",
 }
 
 -- A field that is an official game name can say where the client keeps it:
