@@ -1344,6 +1344,7 @@ if features.isClassicEra then
         itemSpells = WhoDoesWhat.AlcoholItems,
         colorRGB = { r = 0.80, g = 0.52, b = 0.20 },
         selfSupplied = true,
+        defaultScope = "raid",
         -- Like the elixirs: nobody drinks one for you.
         hiddenOptions = {
             onlyManaUsers = true, onlyTanks = true, hunterPets = true,
@@ -1717,7 +1718,7 @@ function WhoDoesWhat:GetStatusBarCheckOptions(key)
     local options = {
         bar = bar,
         grid = grid,
-        scope = saved.scope or "always",
+        scope = saved.scope or definition.defaultScope or "always",
         display = display,
         hideComplete = hideComplete,
         hideColumnComplete = hideColumnComplete,
