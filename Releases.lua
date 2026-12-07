@@ -8,6 +8,21 @@ local WhoDoesWhat = LibStub("AceAddon-3.0"):GetAddon("WhoDoesWhat")
 -- Newest first. The first entry is presented as the latest release.
 WhoDoesWhat.Releases = {
     {
+        version = "2.1.6",
+        date = "2026-12-07",
+        notes = {
+            "Lower CPU use, most of all in raids with raid-frame role icons on, and from glowing icons.",
+            "WoW Forever: the Buff Checklist predicts Well Fed when you start eating before combat.",
+            "WoW Forever: Elixir of the Phalanx fills both the Armor and Max Health slots.",
+            "WoW Forever: 31 more experience foods in the food picker.",
+            "WoW Forever: fixed a raid-frame role icon error in instances.",
+            "A Max Health elixir slot on the Buff Checklist while you're in a group; the Fortitude elixirs moved there.",
+            "Empty consumables on the Buff Checklist turn red under their X.",
+            "The alcohol buff is checked only in raids by default.",
+            "Lost-buff alerts name a two-name buff once: \"Mark of the Wild lost!\".",
+        },
+    },
+    {
         version = "2.1.5",
         date = "2026-11-30",
         notes = {

@@ -4,6 +4,21 @@ The same releases the About window shows, for reading outside the game. The
 list the window draws lives in [Releases.lua](Releases.lua); update both when
 cutting a tag.
 
+## 2.1.6 — 2026-12-07
+
+- Lower CPU use, most of all in raids with raid-frame role icons on, and from
+  glowing icons.
+- WoW Forever: the Buff Checklist predicts Well Fed when you start eating
+  before combat.
+- WoW Forever: Elixir of the Phalanx fills both the Armor and Max Health slots.
+- WoW Forever: 31 more experience foods in the food picker.
+- WoW Forever: fixed a raid-frame role icon error in instances.
+- A Max Health elixir slot on the Buff Checklist while you're in a group; the
+  Fortitude elixirs moved there.
+- Empty consumables on the Buff Checklist turn red under their X.
+- The alcohol buff is checked only in raids by default.
+- Lost-buff alerts name a two-name buff once: "Mark of the Wild lost!".
+
 ## 2.1.5 — 2026-11-30
 
 - WoW Forever: picking a pet on the Buff Checklist summons it, and
