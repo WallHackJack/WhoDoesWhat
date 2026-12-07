@@ -3591,8 +3591,38 @@ RememberWeaponUse = function(entry)
     }
 end
 
+-- UNIT_INVENTORY_CHANGED also fires on every durability tick, which in a raid
+-- is every couple of seconds of a fight, each one a full refresh. Only a
+-- weapon swapped or an enchant landing, lapsing or losing a charge changes
+-- the checklist, so this is what it compares: the weapons' item ids and every
+-- weapon-enchant field but the expiries (each fourth from the second), which
+-- count down. Nil when the client hides any of it: then always refresh.
+local weapons = { key = nil }
+function weapons.Key()
+    local parts = {}
+    for slot = 16, 18 do
+        local id = GetInventoryItemID("player", slot)
+        if WhoDoesWhat:IsSecret(id) then return nil end
+        parts[#parts + 1] = tostring(id)
+    end
+    local enchant = { GetWeaponEnchantInfo() }
+    for i = 1, select("#", GetWeaponEnchantInfo()) do
+        local value = enchant[i]
+        if WhoDoesWhat:IsSecret(value) then return nil end
+        if i % 4 ~= 2 then parts[#parts + 1] = tostring(value) end
+    end
+    return table.concat(parts, ":")
+end
+
 local lastPetDead = nil
-loader:SetScript("OnEvent", function(_, event, arg1, _, arg3)
+local function OnEvent(_, event, arg1, _, arg3)
+    if event == "UNIT_INVENTORY_CHANGED" then
+        local key = weapons.Key()
+        if key and key == weapons.key then return end
+        weapons.key = key
+        RefreshSoon()
+        return
+    end
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         -- (unit, castGUID, spellId). Only while held: a readable read follows
         -- the real enchant anyway.
@@ -3637,7 +3667,15 @@ loader:SetScript("OnEvent", function(_, event, arg1, _, arg3)
         RefreshSoon()
         return
     end
-    if event == "UNIT_AURA" or event == "BAG_UPDATE_COOLDOWN"
+    if event == "BAG_UPDATE_COOLDOWN" then
+        -- Fires for any cooldown touching an item, about once a second in a
+        -- fight, and only a mana gem's swipe reads it: just those, no refresh.
+        for _, btn in ipairs(frame and frame.buttons or {}) do
+            if btn:IsShown() and btn.entry then paint.Cooldown(btn, btn.entry) end
+        end
+        return
+    end
+    if event == "UNIT_AURA"
         or event == "MINIMAP_UPDATE_TRACKING" or event == "COMPANION_UPDATE"
         or event == "PET_JOURNAL_LIST_UPDATE" then
         RefreshSoon()
@@ -3648,4 +3686,12 @@ loader:SetScript("OnEvent", function(_, event, arg1, _, arg3)
     C_Timer.After(2, function() WhoDoesWhat:RefreshBuffChecklist() end)
     -- And once the lost alerts' hold is over, to tell what really went.
     C_Timer.After(5.5, function() WhoDoesWhat:RefreshBuffChecklist() end)
+end
+-- Per event under /wdw perf, so the report shows which ones drive the refreshes.
+loader:SetScript("OnEvent", function(self, event, ...)
+    if not WhoDoesWhat.Profiling.IsEnabled() then return OnEvent(self, event, ...) end
+    local section = "checklist.on." .. event
+    Prof.Begin(section)
+    OnEvent(self, event, ...)
+    Prof.End(section)
 end)
