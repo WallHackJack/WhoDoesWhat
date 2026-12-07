@@ -168,7 +168,11 @@ local function StyleFor(frame)
     if not (style and style.width) then return "corner", STYLES.corner end
     local bar = frame.healthBar
     local height = bar and bar:GetHeight() or 0
-    if height <= 0 then return "corner", STYLES.corner end
+    -- Forever can hand back a secret size (a pet frame being built in an
+    -- instance), which can't be compared or measured: keep the corner.
+    if WhoDoesWhat:IsSecret(height) or height <= 0 then
+        return "corner", STYLES.corner
+    end
     return key, style, height
 end
 
@@ -733,6 +737,12 @@ local function Draw(frame, icon, key, style, bandHeight, outline)
         --
         local point, relativeTo, relativePoint, x, y = roleIcon:GetPoint(1)
         local theirSize = roleIcon:GetHeight()
+        -- Secret on Forever the same way StyleFor's can be: nothing to place.
+        if WhoDoesWhat:IsSecret(theirSize) or WhoDoesWhat:IsSecret(x)
+            or WhoDoesWhat:IsSecret(y) then
+            texture:Hide()
+            return
+        end
         local size = math.floor(theirSize * ICON_SCALE + 0.5)
         if not (point and size > 0) then
             texture:Hide()
