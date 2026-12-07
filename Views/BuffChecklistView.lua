@@ -2860,6 +2860,9 @@ local function PaintButton(btn, entry)
     -- Grey unless it is actually on you; unknown reads as not-yet rather than
     -- as missing, so it greys without glowing.
     btn.icon:SetDesaturated(entry.has ~= true or entry.missing)
+    -- Under the red X the grey goes red-scale.
+    local shade = btn.deadEnd and 0.35 or 1
+    btn.icon:SetVertexColor(1, shade, shade)
     if entry.useItem and not btn.deadEnd then
         btn.stock:SetText(entry.useCount or 0)
         if (entry.useCount or 0) > 0 then
