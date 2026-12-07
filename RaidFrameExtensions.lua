@@ -877,7 +877,15 @@ local function Sweep()
     end
 end
 
+-- Set at the bottom of the file; the setting turned on installs it here.
+local InstallHook
+local function SettingOn()
+    local db = WhoDoesWhat.db
+    return db and db.profile.settings.raidFrameRoleIcons ~= false
+end
+
 function WhoDoesWhat:RefreshRaidFrameRoleIcons()
+    if SettingOn() then InstallHook() end
     if pending or not next(frames) then return end
     local elapsed = GetTime() - lastRefresh
     if elapsed >= REFRESH_INTERVAL then
@@ -930,33 +938,39 @@ combatWatcher:SetScript("OnEvent", function()
 end)
 
 -- The compact frames live in the Blizzard_UnitFrame addon rather than in
--- FrameXML, so the function is normally already there when we load but isn't
--- guaranteed to be -- hence the second look at login. A client that never
--- provides it has no such corner to draw in, and the refresh above then has
--- nothing registered and stays a no-op.
-local function InstallHook()
+-- FrameXML, so the function is normally there by login but isn't guaranteed
+-- to be. A client that never provides it has no such corner to draw in, and
+-- the refresh above then has nothing registered and stays a no-op.
+--
+-- Hooked only once the setting is on: the client runs its role update for
+-- every frame several hundred times a second in a busy raid (Forever), and
+-- the client bills that whole update to whichever addon hooked it -- about
+-- 1.5% of a frame in /wdw perf with WDW's own part a tenth of that. A hook
+-- can't be taken off, so switching the setting off leaves it until /reload;
+-- the hook then only hands each corner back.
+--
+-- No range hook: Draw re-syncs the fade (Host -> SyncLayer) on each role
+-- update, which the client runs right after its range one, and the slow tick
+-- below covers a fade that comes any other way.
+local hookInstalled = false
+InstallHook = function()
+    if hookInstalled then return true end
     if type(CompactUnitFrame_UpdateRoleIcon) ~= "function" then return false end
-    hooksecurefunc("CompactUnitFrame_UpdateRoleIcon", OnUpdateRoleIcon)
-    -- The range fade, so the icon dims with the frame the moment the client
-    -- dims it rather than on the next tick. The tick still covers any client
-    -- that fades from somewhere else.
-    if type(CompactUnitFrame_UpdateInRange) == "function" then
-        hooksecurefunc("CompactUnitFrame_UpdateInRange", function(frame)
-            local host = frame and hosts[frame]
-            if host and host:IsShown() then SyncAlpha(host, frame) end
-        end)
-    end
+    hooksecurefunc("CompactUnitFrame_UpdateRoleIcon", function(frame)
+        PBegin("raidframes.roleicon")
+        OnUpdateRoleIcon(frame)
+        PEnd("raidframes.roleicon")
+    end)
+    hookInstalled = true
     return true
 end
 
-if not InstallHook() then
-    local waiter = CreateFrame("Frame")
-    waiter:RegisterEvent("PLAYER_LOGIN")
-    waiter:SetScript("OnEvent", function(self)
-        self:UnregisterAllEvents()
-        if not InstallHook() then
-            WhoDoesWhat:LogUiBuilding("Raid frame role icons: this client has "
-                .. "no CompactUnitFrame_UpdateRoleIcon; nothing to draw on.")
-        end
-    end)
-end
+local waiter = CreateFrame("Frame")
+waiter:RegisterEvent("PLAYER_LOGIN")
+waiter:SetScript("OnEvent", function(self)
+    self:UnregisterAllEvents()
+    if SettingOn() and not InstallHook() then
+        WhoDoesWhat:LogUiBuilding("Raid frame role icons: this client has "
+            .. "no CompactUnitFrame_UpdateRoleIcon; nothing to draw on.")
+    end
+end)
