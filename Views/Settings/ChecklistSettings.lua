@@ -28,7 +28,7 @@ local function BuildChecklistPage(f, page)
         checklistPage, PAGE_X, yL, L.CHECKLIST_ENABLE, L.CHECKLIST_ENABLE_TIP,
         function(value)
             checklistSettings().buffChecklistEnabled = value
-            WhoDoesWhat:RefreshBuffChecklist()
+            WhoDoesWhat:RepaintBuffChecklist()
             f.SetChecklistControlsEnabled(value)
         end)
     f.SetChecklistControlsEnabled = PageControlSwitch(checklistPage,
@@ -66,7 +66,7 @@ local function BuildChecklistPage(f, page)
             info.func = function()
                 checklistSettings().buffChecklistPopoutDirection = direction.key
                 UIDropDownMenu_SetText(checklistPopoutDD, L[direction.labelKey])
-                WhoDoesWhat:RefreshBuffChecklist()
+                WhoDoesWhat:RepaintBuffChecklist()
             end
             UIDropDownMenu_AddButton(info, level)
         end
@@ -85,7 +85,7 @@ local function BuildChecklistPage(f, page)
         },
         function() return WhoDoesWhat:GetBuffChecklistColumns() end,
         function(value) checklistSettings().buffChecklistColumns = value end,
-        function() WhoDoesWhat:RefreshBuffChecklist() end)
+        function() WhoDoesWhat:RepaintBuffChecklist() end)
 
     local checklistIconRange = WhoDoesWhat.BUFF_CHECKLIST_ICON_SIZE
     f.RefreshChecklistIconSize, yL = AddSliderWithInput(checklistPage, PAGE_X, yL, {
@@ -97,7 +97,7 @@ local function BuildChecklistPage(f, page)
         },
         function() return WhoDoesWhat:GetBuffChecklistIconSize() end,
         function(value) checklistSettings().buffChecklistIconSize = value end,
-        function() WhoDoesWhat:RefreshBuffChecklist() end)
+        function() WhoDoesWhat:RepaintBuffChecklist() end)
 
     local checklistSpacingLabel, checklistSpacingDD
     checklistSpacingLabel, checklistSpacingDD, yL = AddDropdownRow(checklistPage, yL,
@@ -111,7 +111,7 @@ local function BuildChecklistPage(f, page)
             info.func = function()
                 checklistSettings().buffChecklistSpacing = spacing.key
                 UIDropDownMenu_SetText(checklistSpacingDD, L[spacing.labelKey])
-                WhoDoesWhat:RefreshBuffChecklist()
+                WhoDoesWhat:RepaintBuffChecklist()
             end
             UIDropDownMenu_AddButton(info, level)
         end
@@ -124,35 +124,35 @@ local function BuildChecklistPage(f, page)
         PAGE_X, yL, L.CHECKLIST_SHOW_HEADER, L.CHECKLIST_SHOW_HEADER_TIP,
         function(value)
             checklistSettings().buffChecklistShowHeader = value
-            WhoDoesWhat:RefreshBuffChecklist()
+            WhoDoesWhat:RepaintBuffChecklist()
         end)
 
     f.checklistSplitOthersCheck, yL = AddCompactCheckboxRow(checklistPage,
         PAGE_X, yL, L.CHECKLIST_SPLIT_OTHERS, L.CHECKLIST_SPLIT_OTHERS_TIP,
         function(value)
             checklistSettings().buffChecklistSplitOthers = value
-            WhoDoesWhat:RefreshBuffChecklist()
+            WhoDoesWhat:RepaintBuffChecklist()
         end)
 
     f.checklistHideHaveCheck, yL = AddCompactCheckboxRow(checklistPage,
         PAGE_X, yL, L.CHECKLIST_HIDE_HAVE, L.CHECKLIST_HIDE_HAVE_TIP,
         function(value)
             checklistSettings().buffChecklistHideHave = value
-            WhoDoesWhat:RefreshBuffChecklist()
+            WhoDoesWhat:RepaintBuffChecklist()
         end)
 
     f.checklistHideOthersCheck, yL = AddCompactCheckboxRow(checklistPage,
         PAGE_X, yL, L.CHECKLIST_HIDE_OTHERS, L.CHECKLIST_HIDE_OTHERS_TIP,
         function(value)
             checklistSettings().buffChecklistHideOthersHave = value
-            WhoDoesWhat:RefreshBuffChecklist()
+            WhoDoesWhat:RepaintBuffChecklist()
         end)
 
     f.checklistHideRaidCombatCheck, yL = AddCompactCheckboxRow(checklistPage,
         PAGE_X, yL, L.CHECKLIST_HIDE_RAID_COMBAT, L.CHECKLIST_HIDE_RAID_COMBAT_TIP,
         function(value)
             checklistSettings().buffChecklistHideRaidInCombat = value
-            WhoDoesWhat:RefreshBuffChecklist()
+            WhoDoesWhat:RepaintBuffChecklist()
         end)
 
     -- Classic Era has no battle/guardian elixir split, so no row for it.
@@ -161,7 +161,7 @@ local function BuildChecklistPage(f, page)
             PAGE_X, yL, L.CHECKLIST_TRACK_ELIXIRS, L.CHECKLIST_TRACK_ELIXIRS_TIP,
             function(value)
                 WhoDoesWhat.db.char.buffChecklistElixirs = value
-                WhoDoesWhat:RefreshBuffChecklist()
+                WhoDoesWhat:RepaintBuffChecklist()
             end)
     end
 
@@ -173,7 +173,7 @@ local function BuildChecklistPage(f, page)
         stats and L.CHECKLIST_TRACK_STATS_TIP or L.CHECKLIST_TRACK_SCROLLS_TIP,
         function(value)
             WhoDoesWhat.db.char.buffChecklistScrolls = value
-            WhoDoesWhat:RefreshBuffChecklist()
+            WhoDoesWhat:RepaintBuffChecklist()
         end)
 
     -- The Bloodmyst crystals are TBC's, so no row for them anywhere else.
@@ -182,7 +182,7 @@ local function BuildChecklistPage(f, page)
             PAGE_X, yL, L.CHECKLIST_TRACK_CRYSTALS, L.CHECKLIST_TRACK_CRYSTALS_TIP,
             function(value)
                 WhoDoesWhat.db.char.buffChecklistCrystals = value
-                WhoDoesWhat:RefreshBuffChecklist()
+                WhoDoesWhat:RepaintBuffChecklist()
             end)
     end
 
@@ -204,7 +204,7 @@ local function BuildChecklistPage(f, page)
                 info.func = function()
                     WhoDoesWhat.db.char.buffChecklistSleepingBag = mode.key
                     UIDropDownMenu_SetText(bagDD, L[mode.labelKey])
-                    WhoDoesWhat:RefreshBuffChecklist()
+                    WhoDoesWhat:RepaintBuffChecklist()
                 end
                 UIDropDownMenu_AddButton(info, level)
             end
@@ -225,7 +225,7 @@ local function BuildChecklistPage(f, page)
             PAGE_X, yL, L.CHECKLIST_TRACK_CENSER, L.CHECKLIST_TRACK_CENSER_TIP,
             function(value)
                 WhoDoesWhat.db.char.buffChecklistCenser = value
-                WhoDoesWhat:RefreshBuffChecklist()
+                WhoDoesWhat:RepaintBuffChecklist()
             end)
     end
 
@@ -235,7 +235,7 @@ local function BuildChecklistPage(f, page)
             PAGE_X, yL, L.CHECKLIST_TRACK_COMPANION, L.CHECKLIST_TRACK_COMPANION_TIP,
             function(value)
                 WhoDoesWhat.db.char.buffChecklistCompanion = value
-                WhoDoesWhat:RefreshBuffChecklist()
+                WhoDoesWhat:RepaintBuffChecklist()
             end)
     end
 
@@ -243,7 +243,7 @@ local function BuildChecklistPage(f, page)
         PAGE_X, yL, L.CHECKLIST_TRACK_WEAPONS, L.CHECKLIST_TRACK_WEAPONS_TIP,
         function(value)
             WhoDoesWhat.db.char.buffChecklistWeapons = value
-            WhoDoesWhat:RefreshBuffChecklist()
+            WhoDoesWhat:RepaintBuffChecklist()
         end)
 
     -- The status bars' highlight styles, in the checklist's own two colours.
@@ -262,7 +262,7 @@ local function BuildChecklistPage(f, page)
             info.func = function()
                 checklistSettings().buffChecklistWarnMinutes = minutes
                 UIDropDownMenu_SetText(checklistWarnDD, S.MinutesLabel(minutes))
-                WhoDoesWhat:RefreshBuffChecklist()
+                WhoDoesWhat:RepaintBuffChecklist()
             end
             UIDropDownMenu_AddButton(info, level)
         end
@@ -298,7 +298,7 @@ local function BuildChecklistPage(f, page)
                     key = "buffChecklistGlowExpiringColor",
                 },
             },
-            OnChange = function() WhoDoesWhat:RefreshBuffChecklist() end,
+            OnChange = function() WhoDoesWhat:RepaintBuffChecklist() end,
         })
 end
 

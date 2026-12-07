@@ -3,6 +3,9 @@ local UI = select(2, ...).UI
 local L = select(2, ...).L
 local Fill = select(2, ...).Fill
 local Assign = WhoDoesWhat.Assign
+-- At Lua's limit of 200 locals in the main chunk: group new file-level
+-- values into a table (as GLOW_DEFAULTS, paint, weapons) rather than adding locals.
+local Prof = WhoDoesWhat.Profiling
 
 -- The Buff Checklist: a movable grid of every buff YOUR character should be
 -- wearing -- the blessings the active plan gives you, the class buffs and food
@@ -101,9 +104,11 @@ end
 -- colours, all three settings. These are only reached if one has gone missing
 -- from the profile. "Missing" is a buff that wants fixing; "expiring" is one
 -- inside the warning time above.
-local DEFAULT_GLOW_STYLE = "flash"
-local MISSING_GLOW_COLOR = { r = 0.949, g = 0.71, b = 0 }
-local EXPIRING_GLOW_COLOR = { r = 0.157, g = 0.561, b = 1 }
+local GLOW_DEFAULTS = {
+    style = "flash",
+    missing = { r = 0.949, g = 0.71, b = 0 },
+    expiring = { r = 0.157, g = 0.561, b = 1 },
+}
 
 -- The wing styles aren't offered here (the grid has no room beside its
 -- icons), so one saved before that was the case falls back to the default.
@@ -111,7 +116,7 @@ function WhoDoesWhat:GetBuffChecklistGlowStyle()
     local saved = self.db.profile.settings.buffChecklistGlowStyle
     local styles = self:GetStatusBarHighlightStyles()
     if not saved or not styles[saved] or styles[saved].wings then
-        return DEFAULT_GLOW_STYLE
+        return GLOW_DEFAULTS.style
     end
     return saved
 end
@@ -119,9 +124,9 @@ end
 function WhoDoesWhat:GetBuffChecklistGlowColor(which)
     local settings = self.db.profile.settings
     if which == "expiring" then
-        return settings.buffChecklistGlowExpiringColor or EXPIRING_GLOW_COLOR
+        return settings.buffChecklistGlowExpiringColor or GLOW_DEFAULTS.expiring
     end
-    return settings.buffChecklistGlowMissingColor or MISSING_GLOW_COLOR
+    return settings.buffChecklistGlowMissingColor or GLOW_DEFAULTS.missing
 end
 local TIMER_FONT_RATIO = 16 / 28
 local FALLBACK_FONT = "Fonts\\FRIZQT__.TTF"
@@ -208,7 +213,7 @@ function WhoDoesWhat:SetBuffChecklistAlign(align)
         SavePosition()
         LoadPosition()
     end
-    self:RefreshBuffChecklist()
+    self:RepaintBuffChecklist()
 end
 
 -- Where the pop-out menus (the item picker and the aura/aspect menu) open
@@ -2861,12 +2866,50 @@ function DeadEnd(entry)
             and not (entry.eatingUntil and entry.eatingUntil > GetTime()))
 end
 
-local function PaintButton(btn, entry)
-    btn.entry = entry
-    btn.deadEnd = DeadEnd(entry)
-    btn.nothing:SetShown(btn.deadEnd)
+-- A refresh mostly rebuilds the same list -- countdowns run on the frame's
+-- own tick, not here -- so a button whose fresh entry matches the one it is
+-- showing is left as it is. Matched field by field, all but `remaining`,
+-- which counts down between reads and is compared as the expiry it gives
+-- (a buff re-applied moves that). A table field rebuilt on every collect never
+-- matches, which only costs the repaint. Settings live outside the entry, so
+-- a settings change bumps paint.epoch (RepaintBuffChecklist) and repaints all.
+local paint = { epoch = 0 }
+function paint.Same(btn, entry)
+    local old = btn.entry
+    if not old or btn.paintEpoch ~= paint.epoch then return false end
+    for k, v in pairs(entry) do
+        if k ~= "remaining" and old[k] ~= v then return false end
+    end
+    for k in pairs(old) do
+        if entry[k] == nil and k ~= "remaining" then return false end
+    end
+    local expiresAt = entry.remaining and (GetTime() + entry.remaining) or nil
+    if (expiresAt == nil) ~= (btn.expiresAt == nil)
+        or (expiresAt and math.abs(expiresAt - btn.expiresAt) > 1) then
+        return false
+    end
+    return DeadEnd(entry) == btn.deadEnd
+end
+
+-- A mana gem's cooldown swipe, the one thing BAG_UPDATE_COOLDOWN changes.
+function paint.Cooldown(btn, entry)
     btn.cooldownEnds = ShowItemCooldown(btn.cooldown, entry.swap
         and entry.swap.conjures and entry.running and entry.running.itemId)
+end
+
+local function PaintButton(btn, entry)
+    if paint.Same(btn, entry) then
+        btn.entry = entry
+        return
+    end
+    -- Timed under /wdw perf: its count against view.checklist's shows how
+    -- often the cache above saves the repaint.
+    Prof.Begin("checklist.paint")
+    btn.entry = entry
+    btn.paintEpoch = paint.epoch
+    btn.deadEnd = DeadEnd(entry)
+    btn.nothing:SetShown(btn.deadEnd)
+    paint.Cooldown(btn, entry)
     btn.expiresAt = entry.remaining and (GetTime() + entry.remaining) or nil
     btn.icon:SetTexture(entry.icon)
     -- Grey unless it is actually on you; unknown reads as not-yet rather than
@@ -2899,6 +2942,7 @@ local function PaintButton(btn, entry)
     if GameTooltip:IsShown() and GameTooltip:GetOwner() == btn then
         ShowTooltip(btn)
     end
+    Prof.End("checklist.paint")
 end
 
 -- ---------------------------------------------------------------------------
@@ -3016,9 +3060,11 @@ local function EnsureFrame()
         if self.wasSecret and not secret then RequestChecklistRefresh() end
         if secret ~= self.wasSecret then PaintRestricted(secret) end
         self.wasSecret = secret
+        Prof.Begin("checklist.tick")
         for _, btn in ipairs(self.buttons) do
             if btn:IsShown() then UpdateTimerAndGlow(btn) end
         end
+        Prof.End("checklist.tick")
     end)
     LoadPosition()
     return frame
@@ -3183,6 +3229,13 @@ local function HideFrame()
     frame:Hide()
 end
 
+-- A setting changed: repaint every icon, matching entries included
+-- (paint.Same can't see settings).
+function WhoDoesWhat:RepaintBuffChecklist()
+    paint.epoch = paint.epoch + 1
+    self:RefreshBuffChecklist()
+end
+
 -- Recompute the list and lay the grid out. Rides RefreshBoardViews (buff
 -- tracking, roster, plan changes), so it bails first thing while switched off.
 function WhoDoesWhat:RefreshBuffChecklist()
@@ -3194,7 +3247,9 @@ function WhoDoesWhat:RefreshBuffChecklist()
         return
     end
 
+    Prof.Begin("checklist.collect")
     local entries, pet = CollectEntries()
+    Prof.End("checklist.collect")
     AnnounceLost(entries)
     local collapsed = self.db.char.buffChecklistPetCollapsed and true or false
 
@@ -3295,15 +3350,17 @@ function WhoDoesWhat:RefreshBuffChecklist()
             SizeButton(btn, size)
             local col, row = (i - 1) % columns, math.floor((i - 1) / columns)
             local by = -(y + row * (size + gap))
-            btn:ClearAllPoints()
-            if right then
-                -- Mirrored: the first icon takes the top-right corner and
-                -- rows fill leftwards, so a short last row hugs the right.
-                btn:SetPoint("TOPRIGHT", f, "TOPRIGHT",
-                    -(INSET + pad + col * (size + gap)), by)
-            else
-                btn:SetPoint("TOPLEFT", f, "TOPLEFT",
-                    INSET + pad + col * (size + gap), by)
+            -- Mirrored: the first icon takes the top-right corner and rows
+            -- fill leftwards, so a short last row hugs the right.
+            local corner = right and "TOPRIGHT" or "TOPLEFT"
+            local bx = INSET + pad + col * (size + gap)
+            if right then bx = -bx end
+            -- Re-anchored only when the spot moved: a refresh mostly lays
+            -- every icon back where it already is.
+            if btn.placedX ~= bx or btn.placedY ~= by or btn.placedCorner ~= corner then
+                btn:ClearAllPoints()
+                btn:SetPoint(corner, f, corner, bx, by)
+                btn.placedX, btn.placedY, btn.placedCorner = bx, by, corner
             end
             btn:Show()
             PaintButton(btn, entry)
@@ -3409,7 +3466,7 @@ function WhoDoesWhat:ResetBuffChecklistSettings()
     self.db.char.buffChecklistCompanion = true
     self.db.profile.settings.buffChecklistPos = nil
     if frame and not InCombatLockdown() then LoadPosition() end
-    self:RefreshBuffChecklist()
+    self:RepaintBuffChecklist()
 end
 
 -- Buff arrivals ride RefreshBoardViews. Caught here: the roster changing
