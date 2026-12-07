@@ -945,10 +945,11 @@ if features.isClassicEra then
         strength = { 2454, 3391, 9206, 12451, 250349 },
         -- Minor, Lesser, plain and Greater Agility, the Mongoose
         agility = { 2457, 3390, 8949, 9187, 13452 },
-        -- Minor, plain, Greater and Superior Defense
-        protection = { 5997, 3389, 8951, 13445 },
-        -- Minor Fortitude, Fortitude
-        stamina = { 2458, 3825 },
+        -- Minor, plain, Greater and Superior Defense, and Forever's Phalanx
+        -- (armor and max health, so it is in health too)
+        protection = { 5997, 3389, 8951, 13445, 250329 },
+        -- Max health, a slot of its own: Minor Fortitude, Fortitude, Phalanx
+        health = { 2458, 3825, 250329 },
         -- Wisdom, Greater Intellect
         intellect = { 3383, 9179 },
         -- Winterfall Firewater, Juju Might
@@ -959,6 +960,7 @@ end
 -- so the checklist can't find them by resolving the item: aura id -> item id.
 WhoDoesWhat.ConsumableAuraItems = {
     [1250984] = 250349, -- Elixir of Strength (Forever)
+    [1250920] = 250329, -- Elixir of the Phalanx (Forever)
 }
 
 -- How long, in seconds, the buff from each Buff Checklist item lasts. Used when

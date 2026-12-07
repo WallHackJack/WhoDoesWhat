@@ -387,6 +387,9 @@ for _, slot in ipairs({
       defaultIcon = 3013 }, -- Scroll of Protection
     { key = "staminaScroll", category = "stamina", everyone = true, classBuff = "fortitude",
       statNameKey = "CHECKLIST_STAT_STAMINA", defaultIcon = 1180 }, -- Scroll of Stamina
+    -- Max-health elixirs, only while you're in a group.
+    { key = "healthElixir", category = "health", everyone = true, grouped = true,
+      statNameKey = "CHECKLIST_STAT_HEALTH", defaultIcon = 3825 }, -- Elixir of Fortitude
     { key = "intellectScroll", category = "intellect", manaOnly = true, classBuff = "intellect",
       statNameKey = "CHECKLIST_STAT_INTELLECT", defaultIcon = 955 }, -- Scroll of Intellect
     { key = "spiritScroll", category = "spirit", manaOnly = true, classBuff = "spirit",
@@ -416,10 +419,16 @@ end
 for category, ids in pairs(WhoDoesWhat.ScrollItems or {}) do
     for _, id in ipairs(ids) do consumableCategory[id] = category end
 end
-local statElixir = {}
+-- An elixir listed under two stats (Phalanx: armor and health) keeps its
+-- first as its category and fills the second too (alsoCategory).
+local statElixir, alsoCategory = {}, {}
 for category, ids in pairs(WhoDoesWhat.StatElixirItems or {}) do
     for _, id in ipairs(ids) do
-        consumableCategory[id] = category
+        if statElixir[id] then
+            alsoCategory[id] = category
+        else
+            consumableCategory[id] = category
+        end
         statElixir[id] = true
     end
 end
@@ -430,7 +439,7 @@ for _, slots in ipairs({ ELIXIR_SLOTS, SCROLL_SLOTS, CRYSTAL_SLOTS }) do
     for _, slot in ipairs(slots) do
         consumableChoices[slot.key] = {}
         for id, category in pairs(consumableCategory) do
-            if category == slot.category
+            if category == slot.category or alsoCategory[id] == slot.category
                 or (category == "flask" and slots == ELIXIR_SLOTS) then
                 consumableChoices[slot.key][id] = true
             end
@@ -626,6 +635,8 @@ local function ActiveConsumables(buffs)
             active.battle, active.guardian = buff, buff
         elseif category then
             active[category] = buff
+            local also = buff.spellId and alsoCategory[itemBySpellId[buff.spellId] or 0]
+            if also then active[also] = buff end
         end
     end
     return active
@@ -1513,6 +1524,7 @@ local function CollectEntries()
             if slot.everyone then wanted = member ~= nil end
             if slot.manaOnly then wanted = manaUser end
             if slot.physicalOrTank then wanted = physical or tank end
+            if slot.grouped and not IsInGroup() then wanted = false end
             if wanted then AddConsumableSlot(slot, "scroll:", noun, verb) end
         end
     end
