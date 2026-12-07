@@ -43,6 +43,23 @@ local HANDLE_W = 4
 local READY_ICON = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local NOT_READY_ICON = "Interface\\RaidFrame\\ReadyCheck-NotReady"
 local LCG = LibStub("LibCustomGlow-1.0", true)
+
+-- Under /wdw perf, the glow library's per-frame animation script on a glow
+-- just started, timed as `section`. The library is read-only, so its script is
+-- wrapped from out here; nothing happens while profiling is off.
+local timedGlowScripts = setmetatable({}, { __mode = "k" })
+local function TimeGlow(glow, section)
+    if not (glow and WhoDoesWhat.Profiling.IsEnabled()) then return end
+    local script = glow:GetScript("OnUpdate")
+    if not script or timedGlowScripts[script] then return end
+    local function timed(...)
+        WhoDoesWhat.Profiling.Begin(section)
+        script(...)
+        WhoDoesWhat.Profiling.End(section)
+    end
+    timedGlowScripts[timed] = true
+    glow:SetScript("OnUpdate", timed)
+end
 -- Tooltip name lists: long enough to be worth reading, short enough not to
 -- cover the screen while a pull is starting. Past this many the rest collapse
 -- into a count. One global number rather than a per-check option -- it is a
@@ -858,25 +875,91 @@ local function StartSpin(frame, color)
         math.floor(perimeter / n * SPIN_LENGTH_RATIO + 0.5))
     LCG.PixelGlow_Start(frame, HighlightColor(color), n, SPIN_SPEED / perimeter,
         length, 1, nil, nil, nil, nil, 4)
+    TimeGlow(frame._PixelGlow, "glow.spin")
 end
 
 -- LibCustomGlow's button glow is the spell-activation art plus a ring of
 -- marching ants. The ants are the only part of it that keeps moving, so the
--- still version is the same effect with them hidden. Only hidden, not stopped:
--- the library installs the script that crawls them when it takes a frame from
--- its pool and not when it re-uses one already on the row, so clearing it left
--- a still glow switched to a pulsing one with nothing moving. Frame level 0
--- puts the whole thing at the row's own level, under every child frame the row
--- draws its icon and its text on.
+-- still version is the same effect with them hidden. The library installs the
+-- script that crawls them when it takes a frame from its pool and not when it
+-- re-uses one already on the row, so whatever we do to that script has to be
+-- redone on every start (below). Frame level 0 puts the whole thing at the
+-- row's own level, under every child frame the row draws its icon and its
+-- text on.
 --
 -- The ants are a flipbook, and the frequency sets how often it steps (the
--- library waits 0.0025 / frequency seconds a frame). Lower is calmer, and also
--- cheaper: the update runs every frame either way, but steps the texture less.
+-- library waits 0.0025 / frequency seconds a frame). Lower is calmer.
 local GLOW_ANTS_FREQUENCY = 0.2
+
+-- That every-frame script is Lua per glow per frame -- a dozen glows at 60fps
+-- is ~700 calls a second (/wdw perf glow.button) -- so it comes off every glow
+-- we start. A still glow needs nothing: its ants are hidden and the script
+-- only re-set an alpha. A moving glow gets its ants stepped by the client
+-- instead, through a FlipBook animation over the same sheet: 22 cells of 48px
+-- on the 256px IconAlertAnts sheet, five to a row. Not at the pace the
+-- library's numbers say (a cell per 0.25 / frequency * 0.01 seconds, the whole
+-- sheet in under 0.3s): Blizzard's stepper throws away the frame it advances
+-- on, so in game the ants step about every other frame, and the flipbook at
+-- the nominal pace looked twice too fast. ANTS_SECONDS is the knob.
+--
+-- Lost with the script: the library dims a glow to half over a cooldown past
+-- 3 seconds, which only a mana gem on the Buff Checklist ever had.
+local ANTS_CELLS, ANTS_CELL_PX, ANTS_PER_ROW = 22, 48, 5
+-- One trip round the sheet; higher is slower.
+local ANTS_SECONDS = 0.6
+
+-- The library's script, kept from the first glow it starts: the fallback for
+-- a client with no FlipBook animation.
+local libraryAntsUpdate = nil
+
+-- The client-run flipbook on this glow's ants, made once per pooled glow frame
+-- and kept on it; nil where the client can't make one.
+local function AntsFlipbook(glow)
+    if glow.wdwAnts ~= nil then return glow.wdwAnts or nil end
+    glow.wdwAnts = false
+    local group = glow.ants.CreateAnimationGroup and glow.ants:CreateAnimationGroup()
+    if not group then return nil end
+    local ok, anim = pcall(group.CreateAnimation, group, "FlipBook")
+    if not (ok and anim and anim.SetFlipBookFrames and anim.SetFlipBookFrameWidth) then
+        return nil
+    end
+    anim:SetFlipBookRows(math.ceil(ANTS_CELLS / ANTS_PER_ROW))
+    anim:SetFlipBookColumns(ANTS_PER_ROW)
+    anim:SetFlipBookFrames(ANTS_CELLS)
+    anim:SetFlipBookFrameWidth(ANTS_CELL_PX)
+    anim:SetFlipBookFrameHeight(ANTS_CELL_PX)
+    anim:SetDuration(ANTS_SECONDS)
+    group:SetLooping("REPEAT")
+    glow.wdwAnts = group
+    return group
+end
+
 local function StartButtonGlow(frame, animated, color)
     LCG.ButtonGlow_Start(frame, HighlightColor(color), GLOW_ANTS_FREQUENCY, 0)
     local glow = frame._ButtonGlow
     if not glow then return end
+    -- Set again on every glow the library takes from its pool, so taken off
+    -- again on every start rather than once per frame.
+    local script = glow:GetScript("OnUpdate")
+    if script and not timedGlowScripts[script] then
+        libraryAntsUpdate = libraryAntsUpdate or script
+    end
+    local flipbook = animated and AntsFlipbook(glow)
+    if flipbook then
+        glow:SetScript("OnUpdate", nil)
+        if not flipbook:IsPlaying() then
+            glow.ants:SetTexCoord(0, 1, 0, 1)
+            flipbook:Play()
+        end
+    elseif animated then
+        if not script and libraryAntsUpdate then
+            glow:SetScript("OnUpdate", libraryAntsUpdate)
+        end
+        TimeGlow(glow, "glow.button")
+    else
+        glow:SetScript("OnUpdate", nil)
+        if glow.wdwAnts then glow.wdwAnts:Stop() end
+    end
     glow.ants:SetShown(animated)
     -- The library sizes this at a flat 1.4x of the frame it is handed and takes
     -- no argument for more. A status row is short, so 1.4x of it is a thinner
@@ -2057,11 +2140,14 @@ local function EnsureView()
         view.resizing = true
     end)
     handle:SetScript("OnUpdate", function(self)
+        -- Every frame while the window is up: timed in case that adds up.
+        WhoDoesWhat.Profiling.Begin("statusbars.handle")
         if view.resizing and not IsAltKeyDown() then
             FinishResize(self)
         elseif view.resizing then
             ShowResizeTooltip(self)
         end
+        WhoDoesWhat.Profiling.End("statusbars.handle")
     end)
     handle:SetScript("OnMouseUp", function(self, button)
         FinishResize(self)
