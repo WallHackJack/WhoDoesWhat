@@ -1,4 +1,5 @@
 local WhoDoesWhat = LibStub("AceAddon-3.0"):GetAddon("WhoDoesWhat")
+local ns = select(2, ...)
 
 -- Developer timing for the addon's hot paths. Off by default and effectively
 -- free while off: every entry point returns on a single upvalue read before
@@ -45,12 +46,31 @@ local starts, depth = {}, {}
 local frameOf = {}
 local since = 0
 
+-- The client's own count of every millisecond WDW's code ran, timed by a
+-- section or not, so the report can show what the sections miss. Needs the
+-- scriptProfile CVar (set, then /reload); nil without it. Read as a
+-- difference from the last Reset, since resetting the client's counters
+-- would reset every other addon's too.
+local function AddonCpuMs()
+    if not (GetCVarBool and GetCVarBool("scriptProfile") and UpdateAddOnCPUUsage) then
+        return nil
+    end
+    UpdateAddOnCPUUsage()
+    return GetAddOnCPUUsage("WhoDoesWhat")
+end
+local cpuAtReset = nil
+-- Set once the client's raid-frame functions are hooked for counting
+-- (InstrumentAll): the client then bills their whole run to WDW, so "WDW in
+-- all" reads several points high.
+local countersHooked = false
+
 local function Reset()
     wipe(stats)
     wipe(starts)
     wipe(depth)
     wipe(frameOf)
     since = GetTime()
+    cpuAtReset = AddonCpuMs()
 end
 
 function Profiling.Begin(name)
@@ -174,18 +194,33 @@ function Profiling.Report()
     end
     table.sort(rows, function(a, b) return a.s.total > b.s.total end)
 
+    -- Plain text into the copy window, so it pastes clean.
     local window = math.max(GetTime() - since, 0.001)
-    WhoDoesWhat:Print(string.format(
-        "|cff80c0ffPerformance|r over %.0fs -- section: total (share of elapsed), calls (/s), avg, max",
-        window))
+    local lines = { string.format(
+        "Performance over %.0fs -- section: total (share of elapsed), calls (/s), avg, max",
+        window) }
+    -- Everything WDW ran, timed or not. Well past the top section means the
+    -- cost is somewhere no section covers (an OnUpdate, an event handler).
+    local cpu = AddonCpuMs()
+    if cpu and cpuAtReset then
+        lines[#lines + 1] = string.format("  WDW in all: %.0f ms (%.1f%%), sections or not",
+            cpu - cpuAtReset, (cpu - cpuAtReset) / (window * 1000) * 100)
+    else
+        lines[#lines + 1] = "  For WDW's whole total: /console scriptProfile 1, /reload, /wdw perf reset."
+    end
+    if countersHooked then
+        lines[#lines + 1] = "  (blizz.* counters are hooked: the client bills its raid-frame updates to WDW,"
+            .. " so the total reads high. /wdw perf off, /reload, /wdw perf on to drop them.)"
+    end
     for _, row in ipairs(rows) do
         local s = row.s
-        WhoDoesWhat:Print(string.format(
-            "  %s: |cffffd000%.0f ms|r (%.1f%%), %d (%.0f/s), avg %.2f ms, max |cffffd000%.2f ms|r",
+        lines[#lines + 1] = string.format(
+            "  %s: %.0f ms (%.1f%%), %d (%.0f/s), avg %.2f ms, max %.2f ms",
             row.name, s.total, s.total / (window * 1000) * 100,
-            s.count, s.count / window, s.total / s.count, s.max))
+            s.count, s.count / window, s.total / s.count, s.max)
     end
-    WhoDoesWhat:Print("|cff909090/wdw perf reset|r to clear these counters.")
+    lines[#lines + 1] = "/wdw perf reset clears these counters."
+    ns.UI.ShowCopyText("WhoDoesWhatPerfReport", "Performance", table.concat(lines, "\n"))
 end
 
 -- Instrument every public entry point worth timing. Runs once from
@@ -214,6 +249,31 @@ function Profiling.InstrumentAll()
     Wrap(W, "RefreshMembersView", "view.members")
     Wrap(W, "RefreshPallyPowerDiffView", "view.ppdiff")
     Wrap(W, "RefreshRaiderTooltip", "view.tooltip")
+    -- Built after this list was; on while solo, unlike most of the above.
+    Wrap(W, "RefreshBuffChecklist", "view.checklist")
+    Wrap(W, "RefreshWarriorShoutBar", "view.shoutbar")
+    Wrap(W, "RefreshRaidFrameRoleIcons", "view.raidframes")
+    Wrap(W, "RefreshStatusBarHighlights", "view.highlights")
+
+    -- How often the client's own raid frames update, which is what fires the
+    -- raid-frame hooks (raidframes.*). Counts only: these time nothing of
+    -- ours. Hooked only with profiling on at load, since a hook can't be
+    -- taken off again.
+    if enabled then
+        countersHooked = true
+        local function Count(name)
+            return function() Profiling.Begin(name) Profiling.End(name) end
+        end
+        for _, fn in ipairs({ "CompactUnitFrame_UpdateAll", "CompactUnitFrame_SetUnit" }) do
+            if type(_G[fn]) == "function" then
+                hooksecurefunc(fn, Count("blizz." .. fn:gsub("^CompactUnitFrame_", "")))
+            end
+        end
+        local container = _G.CompactRaidFrameContainer
+        if container and type(container.LayoutFrames) == "function" then
+            hooksecurefunc(container, "LayoutFrames", Count("blizz.LayoutFrames"))
+        end
+    end
 
     -- Model work the status views drive on every repaint.
     local A = W.Assign

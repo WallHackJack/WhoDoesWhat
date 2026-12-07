@@ -1,4 +1,5 @@
 local WhoDoesWhat = LibStub("AceAddon-3.0"):GetAddon("WhoDoesWhat")
+local PBegin, PEnd = WhoDoesWhat.Profiling.Begin, WhoDoesWhat.Profiling.End
 
 -- Draws a raider's WDW spec icon onto Blizzard's compact raid (and raid-style
 -- party) frames, standing in for the group icon the client draws there -- the
@@ -909,6 +910,7 @@ end
 -- taint this whole overlay exists to avoid.
 C_Timer.NewTicker(0.5, function()
     if not next(hosts) then return end
+    PBegin("raidframes.tick")
     for frame, host in pairs(hosts) do
         local wanted = taken[frame] and frame:IsVisible() and true or false
         if host:IsShown() ~= wanted then host:SetShown(wanted) end
@@ -917,6 +919,7 @@ C_Timer.NewTicker(0.5, function()
             HideClientIcon(frame)
         end
     end
+    PEnd("raidframes.tick")
 end)
 
 local combatWatcher = CreateFrame("Frame")

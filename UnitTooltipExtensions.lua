@@ -153,15 +153,22 @@ function WhoDoesWhat:AddStrangerTooltipLine(guid)
     GameTooltip:Show()
 end
 
+-- Timed under /wdw perf: it runs on every unit hover.
+local function TimedRoleLine(tooltip)
+    WhoDoesWhat.Profiling.Begin("tooltip.unit")
+    AddRoleLine(tooltip)
+    WhoDoesWhat.Profiling.End("tooltip.unit")
+end
+
 -- Same two-client split as the healthstone line (ItemTooltipExtensions): the
 -- OnTooltipSet* scripts are gone on Forever, where tooltips are extended
 -- through TooltipDataProcessor instead. AddRoleLine reads the unit off the
 -- tooltip either way, so it needs no second form.
 if GameTooltip:HasScript("OnTooltipSetUnit") then
-    GameTooltip:HookScript("OnTooltipSetUnit", AddRoleLine)
+    GameTooltip:HookScript("OnTooltipSetUnit", TimedRoleLine)
 elseif TooltipDataProcessor then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit,
         function(tooltip)
-            if tooltip == GameTooltip then AddRoleLine(tooltip) end
+            if tooltip == GameTooltip then TimedRoleLine(tooltip) end
         end)
 end

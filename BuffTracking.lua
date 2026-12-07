@@ -527,7 +527,7 @@ driver:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 -- that matters is count x cheap, not any single slow call. The two are
 -- separate sections because they do very different amounts of work --
 -- UNIT_AURA walks every aura on the unit, UNIT_HEALTH just checks death.
-driver:SetScript("OnEvent", function(_, event, unit)
+local function OnDriverEvent(_, event, unit)
     if event == "GET_ITEM_INFO_RECEIVED" then
         -- `unit` is an item id here. One the elixir map was waiting on means
         -- a rebuild; the next scan picks it up.
@@ -566,6 +566,14 @@ driver:SetScript("OnEvent", function(_, event, unit)
     else
         BuffTracking:RefreshAll()
     end
+end
+-- The whole handler, every event, under /wdw perf: UNIT_HEALTH fires for every
+-- raider and returns early while auras are hidden, which the sections inside
+-- never see.
+driver:SetScript("OnEvent", function(self, event, unit)
+    PBegin("bufftracking.event")
+    OnDriverEvent(self, event, unit)
+    PEnd("bufftracking.event")
 end)
 
 -- Backstop: catches out-of-range expiries, death/rez, and anything UNIT_AURA

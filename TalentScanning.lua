@@ -1288,6 +1288,7 @@ if USES_TRAIT_TREE and Inspector then
     -- sync or the Members row's Rescan.
     C_Timer.NewTicker(3, function()
         if not IsInGroup() or InCombatLockdown() then return end
+        WhoDoesWhat.Profiling.Begin("talents.askinspect")
         local raid = IsInRaid()
         for i = 1, raid and GetNumGroupMembers() or GetNumSubgroupMembers() do
             local unit = (raid and "raid" or "party") .. i
@@ -1298,9 +1299,11 @@ if USES_TRAIT_TREE and Inspector then
                     WhoDoesWhat:Print("Requesting inspect of "
                         .. WhoDoesWhat:UnitKey(unit) .. ".")
                 end
+                WhoDoesWhat.Profiling.End("talents.askinspect")
                 return
             end
         end
+        WhoDoesWhat.Profiling.End("talents.askinspect")
     end)
 end
 
@@ -1314,6 +1317,10 @@ end
 local commLogger = CreateFrame("Frame")
 commLogger:RegisterEvent("CHAT_MSG_ADDON")
 commLogger:SetScript("OnEvent", function(_, _, prefix, text, channel, sender)
+    -- Every addon message from every addon lands here: counted, as the work
+    -- after this is one compare.
+    WhoDoesWhat.Profiling.Begin("talents.commlog")
+    WhoDoesWhat.Profiling.End("talents.commlog")
     if prefix ~= INSPECTOR_PREFIX or not WhoDoesWhat.LOG_TALENT_COMMS then
         return
     end

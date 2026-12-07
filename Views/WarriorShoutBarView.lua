@@ -822,12 +822,14 @@ local function EnsureBar()
         self.timerTick = self.timerTick + elapsed
         if self.timerTick < 0.25 then return end
         self.timerTick = 0
+        WhoDoesWhat.Profiling.Begin("shoutbar.tick")
         for _, btn in ipairs(self.buttons) do
             if btn:IsShown() then UpdateShoutTimer(btn) end
         end
         -- A countdown starting or ending is one of the two things that can
         -- bring an idle-faded bar back, so it is re-decided on the same tick.
         ApplyIdleFade()
+        WhoDoesWhat.Profiling.End("shoutbar.tick")
     end)
 
     LoadPosition()

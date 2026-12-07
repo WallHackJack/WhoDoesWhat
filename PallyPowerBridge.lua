@@ -1580,6 +1580,8 @@ function Bridge:OnEnable()
     if _G.ChatThrottleLib then
         hooksecurefunc(_G.ChatThrottleLib, "SendAddonMessage",
             function(_, _, prefix, text, chattype, target)
+                -- Every addon's outgoing message passes through this hook.
+                WhoDoesWhat.Profiling.Begin("pallypower.ctlhook")
                 if prefix == PP_PREFIX then
                     if ApplyPallyPowerMessage(observedBoard, UnitName("player"), text) then
                         QueueMirrorRefresh()
@@ -1587,6 +1589,7 @@ function Bridge:OnEnable()
                     Append("out", target and ("whisper:" .. ShortName(tostring(target)))
                         or (chattype or "GROUP"), text)
                 end
+                WhoDoesWhat.Profiling.End("pallypower.ctlhook")
             end)
     end
 end
