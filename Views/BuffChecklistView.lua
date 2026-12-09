@@ -584,10 +584,18 @@ local function OwnBuffs(unit)
             frozen.fedPredicted = true
             PredictWellFed(frozen, eating.expirationTime - eating.duration, eating.icon)
         end
-        for _, buff in ipairs(frozen.list) do
+        -- A held buff whose time is up has faded: dropped, not kept untimed,
+        -- or it reads as still on you for the rest of the instance.
+        for i = #frozen.list, 1, -1 do
+            local buff = frozen.list[i]
             local left = buff.expirationTime and buff.expirationTime > 0
                 and buff.expirationTime - now
-            buff.remaining = left and left > 0 and left or nil
+            if left and left <= 0 then
+                table.remove(frozen.list, i)
+                if frozen.byName[buff.name] == buff then frozen.byName[buff.name] = nil end
+            else
+                buff.remaining = left or nil
+            end
         end
         return frozen.list, frozen.byName
     end
@@ -3062,7 +3070,17 @@ local function EnsureFrame()
         self.wasSecret = secret
         Prof.Begin("checklist.tick")
         for _, btn in ipairs(self.buttons) do
-            if btn:IsShown() then UpdateTimerAndGlow(btn) end
+            if btn:IsShown() then
+                UpdateTimerAndGlow(btn)
+                -- A held buff ran out: no aura event will say so while auras
+                -- are hidden, so ask once per expiry for the rebuild that
+                -- drops it (OwnBuffs).
+                if secret and btn.expiresAt and btn.expiresAt <= GetTime()
+                    and btn.expiryAsked ~= btn.expiresAt then
+                    btn.expiryAsked = btn.expiresAt
+                    RequestChecklistRefresh()
+                end
+            end
         end
         Prof.End("checklist.tick")
     end)

@@ -964,8 +964,8 @@ WhoDoesWhat.ConsumableAuraItems = {
 }
 
 -- How long, in seconds, the buff from each Buff Checklist item lasts. Used when
--- you use one while auras are hidden (all of a Forever instance, combat or
--- not): the checklist cannot read the buff, so it starts the timer itself.
+-- you use one while auras are hidden (Forever's combat restrictions): the
+-- checklist cannot read the buff, so it starts the timer itself.
 -- Listed by kind, then the items that differ from it. These are Era numbers,
 -- because only Forever hides auras. Once a buff has been read with auras
 -- visible, the checklist keeps that duration (db.global.buffDurations) and
