@@ -160,6 +160,7 @@ end
 -- Which style to draw, and whether this frame can carry it. A band needs a
 -- measurable health bar to run down; without one there is nothing to anchor a
 -- strip to, so that frame quietly keeps the corner.
+local lastBarHeight -- the last health bar height a compact frame reported
 local function StyleFor(frame)
     local db = WhoDoesWhat.db
     -- Same fallback the settings dropdown falls back to, so a missing saved
@@ -168,11 +169,20 @@ local function StyleFor(frame)
     local style = STYLES[key]
     if not (style and style.width) then return "corner", STYLES.corner end
     local bar = frame.healthBar
-    local height = bar and bar:GetHeight() or 0
+    if not bar then return "corner", STYLES.corner end
+    local height = bar:GetHeight()
     -- Forever can hand back a secret size (a pet frame being built in an
-    -- instance), which can't be compared or measured: keep the corner.
-    if WhoDoesWhat:IsSecret(height) or height <= 0 then
-        return "corner", STYLES.corner
+    -- instance), and a frame mid-layout reads 0. Either way the band borrows
+    -- the last height any frame did report rather than dropping to the corner:
+    -- it is anchored top and bottom to the bar (Draw), so the height only sizes
+    -- the crop and the square clamp, never where the band lands.
+    -- ponytail: one shared height, since every compact frame in a profile is
+    -- the same size; key it per frame if party and raid sizes ever differ.
+    if WhoDoesWhat:IsSecret(height) or not height or height <= 0 then
+        height = lastBarHeight
+        if not height then return "corner", STYLES.corner end
+    else
+        lastBarHeight = height
     end
     return key, style, height
 end
@@ -722,9 +732,13 @@ local function Draw(frame, icon, key, style, bandHeight, outline)
         local inset = outline and OUTLINE_WIDTH * 2 or 0
         local height = bandHeight - inset * 2
         width = width - inset * 2
-        texture:SetPoint(corner, frame.healthBar, corner,
-            corner == "TOPRIGHT" and -inset or inset, -inset)
-        texture:SetSize(width, height)
+        -- Top and bottom both pinned to the bar, so the band is the bar's
+        -- own height even when that height is unreadable (StyleFor).
+        local x = corner == "TOPRIGHT" and -inset or inset
+        local bottom = style.side == "RIGHT" and "BOTTOMRIGHT" or "BOTTOMLEFT"
+        texture:SetPoint(corner, frame.healthBar, corner, x, -inset)
+        texture:SetPoint(bottom, frame.healthBar, bottom, x, inset)
+        texture:SetWidth(width)
         WhoDoesWhat:SetRoleIconTexture(texture, icon)
         -- Trim first, mask second: the mask narrows whatever rect it finds, so
         -- the other way round would crop the band out of the bevel.
