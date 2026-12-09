@@ -79,6 +79,15 @@ local nameToKey, debuffNameToKey, spellIdToKeys
 local pendingElixirItems, flaskSpells, elixirItems = {}, {}, {}
 local function AddElixirSpells(key, ids, isFlask)
     for _, id in ipairs(ids or {}) do
+        -- An aura that isn't the item's use-spell (Forever's Phalanx).
+        for auraId, itemId in pairs(WhoDoesWhat.ConsumableAuraItems) do
+            if itemId == id then
+                local keys = spellIdToKeys[auraId] or {}
+                keys[#keys + 1] = key
+                spellIdToKeys[auraId] = keys
+                elixirItems[auraId] = id
+            end
+        end
         local _, spellId = GetItemSpell(id)
         if spellId then
             local keys = spellIdToKeys[spellId] or {}

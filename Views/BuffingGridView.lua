@@ -698,6 +698,7 @@ local function RefreshGrid(f)
                     and WhoDoesWhat.ManaExcludedClasses[m.classInfo.name] or false)
                 or (options.onlyTanks and not WhoDoesWhat:IsMarkedTank(m.name)
                     and not (buff.partyWhenNoTank and WhoDoesWhat:GroupHasNoTank()))
+                or (buff.wants ~= nil and not buff.wants(m))
             local showForTarget = not m.isPet
                 or options.hunterPets
             local has

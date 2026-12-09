@@ -402,6 +402,25 @@ for _, slot in ipairs({
     -- No scroll gives attack power; its elixirs are for hitters and tanks.
     { key = "attackPowerElixir", category = "attackPower", physicalOrTank = true,
       statNameKey = "CHECKLIST_STAT_ATTACK_POWER", defaultIcon = 12820 }, -- Winterfall Firewater
+    -- Elixir-only stats; wants: who gets them is StatElixirWants's call, the
+    -- same rule as their status rows.
+    { key = "spellPowerElixir", category = "spellPower", wants = true,
+      statNameKey = "CHECKLIST_STAT_SPELL_POWER", defaultIcon = 13454 }, -- Greater Arcane Elixir
+    { key = "firePowerElixir", category = "firePower", wants = true,
+      statNameKey = "CHECKLIST_STAT_FIRE_POWER", defaultIcon = 21546 }, -- Greater Firepower
+    { key = "shadowPowerElixir", category = "shadowPower", wants = true,
+      statNameKey = "CHECKLIST_STAT_SHADOW_POWER", defaultIcon = 9264 }, -- Shadow Power
+    { key = "frostPowerElixir", category = "frostPower", wants = true,
+      statNameKey = "CHECKLIST_STAT_FROST_POWER", defaultIcon = 17708 }, -- Frost Power
+    { key = "manaRegenElixir", category = "manaRegen", wants = true,
+      statNameKey = "CHECKLIST_STAT_MANA_REGEN", defaultIcon = 20007 }, -- Mageblood Potion
+    { key = "flaskSlot", category = "flask", wants = true,
+      statNameKey = "CHECKLIST_STAT_FLASK", defaultIcon = 13512 }, -- Flask of Supreme Power
+    { key = "giftOfArthas", category = "giftOfArthas", tankOnly = true,
+      statNameKey = "CHECKLIST_GIFT_OF_ARTHAS", defaultIcon = 9088 },
+    -- rowScope: shown where its status row's scope says (raid by default).
+    { key = "blastedLands", category = "blastedLands", wants = true, rowScope = true,
+      statNameKey = "CHECKLIST_STAT_BLASTED_LANDS", defaultIcon = 8410 }, -- R.O.I.D.S.
 }) do
     local items = WhoDoesWhat.ScrollItems and WhoDoesWhat.ScrollItems[slot.category]
         or WhoDoesWhat.StatElixirItems and WhoDoesWhat.StatElixirItems[slot.category]
@@ -632,7 +651,7 @@ local function OwnBuffs(unit)
 end
 
 -- category -> the OwnBuffs record filling it. A flask fills both "battle"
--- and "guardian".
+-- and "guardian", and Classic Era's own "flask" slot.
 local function ActiveConsumables(buffs)
     if next(unresolvedConsumables) then ResolveConsumableSpells() end
     local byIds = next(consumableBySpellId) ~= nil
@@ -645,7 +664,7 @@ local function ActiveConsumables(buffs)
             category = consumableBySpellName[buff.name]
         end
         if category == "flask" then
-            active.battle, active.guardian = buff, buff
+            active.battle, active.guardian, active.flask = buff, buff, buff
         elseif category then
             active[category] = buff
             local also = buff.spellId and alsoCategory[itemBySpellId[buff.spellId] or 0]
@@ -1537,6 +1556,17 @@ local function CollectEntries()
             if slot.everyone then wanted = member ~= nil end
             if slot.manaOnly then wanted = manaUser end
             if slot.physicalOrTank then wanted = physical or tank end
+            if slot.wants then
+                wanted = member ~= nil and WhoDoesWhat.StatElixirWants[slot.category](member)
+            end
+            if slot.rowScope then
+                local scope = WhoDoesWhat:GetStatusBarCheckOptions(
+                    "elixir_" .. slot.category).scope
+                if scope == "raid" and not IsInRaid() then wanted = false end
+                if scope == "party" and (IsInRaid() or not IsInGroup()) then
+                    wanted = false
+                end
+            end
             if slot.grouped and not IsInGroup() then wanted = false end
             if wanted then AddConsumableSlot(slot, "scroll:", noun, verb) end
         end

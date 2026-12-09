@@ -1898,6 +1898,7 @@ local function IsEligibleCoreBuffTarget(m, buff, options, disconnected)
             and WhoDoesWhat.ManaExcludedClasses[m.classInfo.name])
         and not (options.onlyTanks and not WhoDoesWhat:IsMarkedTank(m.name)
             and not (buff.partyWhenNoTank and WhoDoesWhat:GroupHasNoTank()))
+        and not (buff.wants and not buff.wants(m))
 end
 
 -- Everyone who can supply a talent-improved core buff, best rank first, each
@@ -2229,6 +2230,7 @@ local function BuildBuffChecklist(forPet)
         -- The elixir checks stay off: the checklist draws its own elixir
         -- slots, with pickers.
         if (buff.className or buff.selfSupplied) and not buff.elixirCategory
+            and not buff.statCategory
             and not buff.customOptions and not buff.customCoverage
             and not options.negative and (options.bar or options.grid)
             and (not forPet or options.hunterPets)

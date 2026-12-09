@@ -941,8 +941,14 @@ if features.isClassicEra then
     scrolls.spirit = { 1181, 1712, 4424, 10306 }
     WhoDoesWhat.StatElixirItems = {
         -- Lion's Strength, Ogre's Strength, Giants, Juju Power, and
-        -- Forever's own Elixir of Strength
-        strength = { 2454, 3391, 9206, 12451, 250349 },
+        -- Forever's own Elixir of Strength and the Grizzly (also in twoPercent)
+        strength = { 2454, 3391, 9206, 12451, 250349, 250351 },
+        -- Forever's "2%" elixirs, a slot of their own: the Whale, the
+        -- Mongoose and the Grizzly (each also fills its stat's slot)
+        twoPercent = { 250348, 13452, 250351 },
+        -- Forever's Minor, Lesser, plain and Greater Spirit, which share the
+        -- spirit scrolls' slot (and Divine Spirit's: CoreRaidBuffs.spirit)
+        spirit = { 250344, 250345, 250346, 250347 },
         -- Minor, Lesser, plain and Greater Agility, the Mongoose
         agility = { 2457, 3390, 8949, 9187, 13452 },
         -- Minor, plain, Greater and Superior Defense, and Forever's Phalanx
@@ -954,6 +960,23 @@ if features.isClassicEra then
         intellect = { 3383, 9179 },
         -- Winterfall Firewater, Juju Might
         attackPower = { 12820, 12460 },
+        -- Arcane, Greater Arcane
+        spellPower = { 9155, 13454 },
+        -- Firepower, Greater Firepower
+        firePower = { 6373, 21546 },
+        -- Shadow Power
+        shadowPower = { 9264 },
+        -- Frost Power
+        frostPower = { 17708 },
+        -- Mageblood Potion
+        manaRegen = { 20007 },
+        -- Gift of Arthas, for tanks (the checklist only; no status row)
+        giftOfArthas = { 9088 },
+        -- The Blasted Lands buffs, one at a time: R.O.I.D.S., Lung Juice
+        -- Cocktail, Ground Scorpok Assay, Cerebral Cortex Compound, Gizzard Gum
+        blastedLands = { 8410, 8411, 8412, 8423, 8424 },
+        -- Titans, Distilled Wisdom, Supreme Power, Chromatic Resistance
+        flask = { 13510, 13511, 13512, 13513 },
     }
 end
 -- Consumable auras whose spell id isn't the item's use-spell (GetItemSpell),
@@ -979,6 +1002,11 @@ WhoDoesWhat.ConsumableDurations = {
         [12451] = 30 * 60, -- Juju Power
         [12460] = 30 * 60, -- Juju Might
         [12820] = 20 * 60, -- Winterfall Firewater
+        [9155] = 30 * 60, -- Arcane Elixir
+        [6373] = 30 * 60, -- Elixir of Firepower
+        [9264] = 30 * 60, -- Elixir of Shadow Power
+        [17708] = 30 * 60, -- Elixir of Frost Power
+        [9088] = 30 * 60, -- Gift of Arthas
         [23122] = 60 * 60, -- Consecrated Sharpening Stone
         [23123] = 60 * 60, -- Blessed Wizard Oil
     },
@@ -1366,6 +1394,107 @@ if features.isClassicEra then
         },
     }
 end
+-- Classic Era's elixir rows, one per stat (StatElixirItems) where TBC has
+-- battle and guardian: each stat's elixirs and scrolls fill it, and each asks
+-- only the raiders that stat is for (StatElixirWants, shared with the Buff
+-- Checklist's slots). Matched by spell id like the TBC rows (`itemSpells`).
+-- `statCategory` keeps them off the checklist's list of status checks: it
+-- draws these as its own slots, with pickers.
+local STAT_ELIXIR_ROWS = {
+    { category = "strength", nameKey = "CHECK_ELIXIR_STRENGTH", item = 9206,
+      color = { r = 0.78, g = 0.24, b = 0.20 } },
+    { category = "agility", nameKey = "CHECK_ELIXIR_AGILITY", item = 13452,
+      color = { r = 0.47, g = 0.72, b = 0.16 } },
+    { category = "attackPower", nameKey = "CHECK_ELIXIR_ATTACK_POWER", item = 12460,
+      color = { r = 0.85, g = 0.45, b = 0.12 } },
+    { category = "twoPercent", nameKey = "CHECK_ELIXIR_TWO_PERCENT", item = 250351,
+      color = { r = 0.60, g = 0.42, b = 0.25 } },
+    { category = "protection", nameKey = "CHECK_ELIXIR_ARMOR", item = 13445,
+      color = { r = 0.55, g = 0.55, b = 0.62 } },
+    { category = "health", nameKey = "CHECK_ELIXIR_HEALTH", item = 3825,
+      color = { r = 0.82, g = 0.37, b = 0.61 } },
+    { category = "spellPower", nameKey = "CHECK_ELIXIR_SPELL_POWER", item = 13454,
+      color = { r = 0.62, g = 0.36, b = 0.90 } },
+    { category = "firePower", nameKey = "CHECK_ELIXIR_FIRE_POWER", item = 21546,
+      color = { r = 0.95, g = 0.38, b = 0.10 } },
+    { category = "shadowPower", nameKey = "CHECK_ELIXIR_SHADOW_POWER", item = 9264,
+      color = { r = 0.45, g = 0.25, b = 0.60 } },
+    { category = "frostPower", nameKey = "CHECK_ELIXIR_FROST_POWER", item = 17708,
+      color = { r = 0.35, g = 0.65, b = 0.95 } },
+    { category = "intellect", nameKey = "CHECK_ELIXIR_INTELLECT", item = 9179,
+      color = { r = 0.25, g = 0.55, b = 0.95 } },
+    { category = "manaRegen", nameKey = "CHECK_ELIXIR_MANA_REGEN", item = 20007,
+      color = { r = 0.20, g = 0.40, b = 0.85 } },
+    { category = "flask", nameKey = "CHECK_FLASK", item = 13512,
+      color = { r = 0.80, g = 0.70, b = 0.30 } },
+    { category = "blastedLands", nameKey = "CHECK_ELIXIR_BLASTED_LANDS", item = 8410,
+      color = { r = 0.70, g = 0.30, b = 0.25 } },
+}
+if WhoDoesWhat.StatElixirItems then
+    local function Physical(m)
+        return m.classInfo.name == "Hunter" or WhoDoesWhat:WantsBattleShout(m)
+    end
+    local function Tank(m) return WhoDoesWhat:IsMarkedTank(m.name) end
+    -- A caster damage role of one of `classes`; with no role marked, a mage
+    -- or warlock is taken as one and anyone else isn't.
+    local function CasterDps(classes)
+        return function(m)
+            if not classes[m.classInfo.name] or WhoDoesWhat:WantsBattleShout(m) then
+                return false
+            end
+            local roleId = WhoDoesWhat:GetAssignedRole(m.name)
+            local _, role
+            if roleId then _, role = WhoDoesWhat:FindRoleById(roleId) end
+            if role then return role.wowRole == "dps" end
+            return m.classInfo.name == "Mage" or m.classInfo.name == "Warlock"
+        end
+    end
+    WhoDoesWhat.StatElixirWants = {
+        strength = Physical,
+        agility = Physical,
+        attackPower = function(m) return Physical(m) or Tank(m) end,
+        twoPercent = function() return true end,
+        protection = Tank,
+        health = function() return true end,
+        spellPower = CasterDps({
+            Mage = true, Warlock = true, Priest = true, Druid = true,
+            Shaman = true, Paladin = true,
+        }),
+        firePower = CasterDps({ Mage = true, Warlock = true }),
+        shadowPower = CasterDps({ Warlock = true, Priest = true }),
+        frostPower = CasterDps({ Mage = true }),
+        intellect = function(m) return not WhoDoesWhat.ManaExcludedClasses[m.classInfo.name] end,
+        manaRegen = function(m) return not WhoDoesWhat.ManaExcludedClasses[m.classInfo.name] end,
+        flask = function() return true end,
+        -- One of the five suits every role.
+        blastedLands = function() return true end,
+    }
+    local itemIcon = GetItemIcon or C_Item.GetItemIconByID
+    for _, row in ipairs(STAT_ELIXIR_ROWS) do
+        local items = {}
+        for _, list in ipairs({
+            WhoDoesWhat.ScrollItems[row.category] or {},
+            WhoDoesWhat.StatElixirItems[row.category] or {},
+        }) do
+            for _, id in ipairs(list) do items[#items + 1] = id end
+        end
+        WhoDoesWhat.StatusBarChecks["elixir_" .. row.category] = {
+            nameKey = row.nameKey,
+            descriptionKey = "CHECK_STAT_ELIXIR_TIP",
+            icon = itemIcon(row.item),
+            itemSpells = items,
+            statCategory = row.category,
+            wants = WhoDoesWhat.StatElixirWants[row.category],
+            colorRGB = row.color,
+            selfSupplied = true,
+            defaultScope = "raid",
+            hiddenOptions = {
+                onlyManaUsers = true, onlyTanks = true, hunterPets = true,
+                flagOutsideRaid = true,
+            },
+        }
+    end
+end
 if not features.isClassicEra then
     WhoDoesWhat.StatusBarChecks.drumsUsed = {
         nameKey = "CHECK_DRUMS",
@@ -1404,6 +1533,12 @@ end
 if WhoDoesWhat.ElixirItems then
     WhoDoesWhat.StatusBarCheckOrder[#WhoDoesWhat.StatusBarCheckOrder + 1] = "battleElixir"
     WhoDoesWhat.StatusBarCheckOrder[#WhoDoesWhat.StatusBarCheckOrder + 1] = "guardianElixir"
+end
+if WhoDoesWhat.StatElixirItems then
+    for _, row in ipairs(STAT_ELIXIR_ROWS) do
+        WhoDoesWhat.StatusBarCheckOrder[#WhoDoesWhat.StatusBarCheckOrder + 1] =
+            "elixir_" .. row.category
+    end
 end
 if not features.isClassicEra then
     WhoDoesWhat.StatusBarCheckOrder[#WhoDoesWhat.StatusBarCheckOrder + 1] = "sated"
