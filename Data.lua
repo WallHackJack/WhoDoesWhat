@@ -1162,8 +1162,9 @@ WhoDoesWhat.CoreRaidBuffs = {
     },
 }
 
--- Divine Spirit, TBC only: Classic Era has the buff but no talent to improve
--- it, and nothing to say about it that the aura doesn't.
+-- Divine Spirit. On Classic Era and Forever it has no talent data (Era has no
+-- talent to improve it and Forever none at all), and it shares one slot with
+-- the spirit scrolls and elixirs, so any of them fills the row (`itemSpells`).
 --
 -- The one check whose class cannot universally cast it. Divine Spirit is
 -- itself a talent -- a shadow priest who never spent that point has no such
@@ -1173,7 +1174,7 @@ WhoDoesWhat.CoreRaidBuffs = {
 -- which is why the scan reads both talent groups (see ScanCoreBuffTalents):
 -- a priest whose offspec has Divine Spirit is a real answer to "who can buff
 -- this", just a slower one than a priest already carrying it.
-if not features.isClassicEra then
+do
     WhoDoesWhat.CoreRaidBuffs.spirit = {
         nameKey = "CHECK_SPIRIT", nameSpell = 14752, -- Divine Spirit
         gridNameKey = "CHECK_SPIRIT_GRID",
@@ -1198,6 +1199,18 @@ if not features.isClassicEra then
             tab = 1, tier = 5, column = 3,
         },
     }
+    if features.isClassicEra then
+        local spirit = WhoDoesWhat.CoreRaidBuffs.spirit
+        -- ponytail: Era's Divine Spirit is still a talent, so every priest
+        -- counts as a caster there; give it Era's talent position if that matters.
+        spirit.improvedTalent, spirit.requiredTalent = nil, nil
+        local items = {}
+        for _, list in ipairs({ WhoDoesWhat.ScrollItems.spirit,
+            WhoDoesWhat.StatElixirItems.spirit }) do
+            for _, id in ipairs(list) do items[#items + 1] = id end
+        end
+        spirit.itemSpells = items
+    end
     table.insert(WhoDoesWhat.CoreRaidBuffOrder, 3, "spirit")
 end
 
