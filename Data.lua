@@ -996,6 +996,18 @@ WhoDoesWhat.CampingTent = features.isForever and { itemId = 279978, debuffSpellI
 -- Forever's Arcane Censer: using it gives its buff.
 WhoDoesWhat.ArcaneCenser = features.isForever and { itemId = 275730, spellId = 1297774 } or nil
 
+-- Small extras for tanks and physical damage. Each is off on the checklist
+-- until its `setting` is turned on, or accepted from the prompt on entering a
+-- raid with some in your bags (asked once per character, `extrasAsked`).
+WhoDoesWhat.MeleeExtras = {
+    -- +1 physical damage for 10 minutes
+    { key = "boglingRoot", itemId = 5206, spellId = 5665,
+      setting = "buffChecklistBoglingRoot", nameKey = "CHECKLIST_TRACK_BOGLING_ROOT" },
+    -- A fire damage proc on melee hits, 10 minutes; not Well Fed, so it stacks
+    { key = "dragonbreathChili", itemId = 12217, spellId = 15852,
+      setting = "buffChecklistDragonbreathChili", nameKey = "CHECKLIST_TRACK_DRAGONBREATH_CHILI" },
+}
+
 -- Forever's account-wide pet collection (Retail's C_PetJournal), for the
 -- Buff Checklist's companion pet icon. nil where there is none.
 WhoDoesWhat.CompanionJournal = features.isForever and C_PetJournal

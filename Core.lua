@@ -460,6 +460,11 @@ local defaults = {
         -- The companion pet icon (Forever only); its pick is `companion` in
         -- buffChecklistItems, and `companionRecent` the pets last summoned.
         buffChecklistCompanion = true,
+        -- The melee extras' icons (MeleeExtras in Data.lua), off until turned
+        -- on; extrasAsked[key] is whether the raid prompt has offered it.
+        buffChecklistBoglingRoot = false,
+        buffChecklistDragonbreathChili = false,
+        extrasAsked = {},
         -- A hunter's pet section folded down to its divider.
         buffChecklistPetCollapsed = false,
         -- Whether this character has been shown the Forever welcome

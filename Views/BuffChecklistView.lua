@@ -1541,6 +1541,29 @@ local function CollectEntries()
             if wanted then AddConsumableSlot(slot, "scroll:", noun, verb) end
         end
     end
+    -- Bogling Root and the like, for tanks and physical damage, while some is
+    -- in your bags.
+    for _, extra in ipairs(WhoDoesWhat.MeleeExtras) do
+        local count = GetItemCount(extra.itemId)
+        if WhoDoesWhat.db.char[extra.setting] and (physical or tank) and count > 0 then
+            local buff
+            for _, b in ipairs(buffs) do
+                if b.spellId == extra.spellId then buff = b break end
+            end
+            local spellName, _, spellIcon = GetSpellInfo(extra.spellId)
+            entries[#entries + 1] = {
+                id = "self:" .. extra.key, key = extra.key, warnSeconds = 2 * 60,
+                name = spellName or ItemName(extra.itemId),
+                icon = buff and spellIcon or GetItemIcon(extra.itemId) or spellIcon,
+                selfSupplied = true,
+                has = buff ~= nil, missing = buff == nil,
+                remaining = buff and buff.remaining,
+                useItem = extra.itemId, useCount = count,
+                useVerb = "Use",
+            }
+        end
+    end
+
     -- And the pet's: a scroll reads onto a friendly target, and every hunter
     -- pet fights in melee.
     if pet and WhoDoesWhat.ScrollItems and WhoDoesWhat.db.char.buffChecklistScrolls then
@@ -3482,6 +3505,7 @@ function WhoDoesWhat:ResetBuffChecklistSettings()
     self.db.char.buffChecklistSleepingBag = "bag"
     self.db.char.buffChecklistCenser = true
     self.db.char.buffChecklistCompanion = true
+    for _, extra in ipairs(self.MeleeExtras) do self.db.char[extra.setting] = false end
     self.db.profile.settings.buffChecklistPos = nil
     if frame and not InCombatLockdown() then LoadPosition() end
     self:RepaintBuffChecklist()
@@ -3704,6 +3728,52 @@ local function OnEvent(_, event, arg1, _, arg3)
     C_Timer.After(2, function() WhoDoesWhat:RefreshBuffChecklist() end)
     -- And once the lost alerts' hold is over, to tell what really went.
     C_Timer.After(5.5, function() WhoDoesWhat:RefreshBuffChecklist() end)
+    -- Into a raid instance: offer the melee extras in your bags (below).
+    C_Timer.After(5, function() WhoDoesWhat:OfferMeleeExtras() end)
+end
+
+-- Text set when shown: the Language is only known once the addon is up.
+StaticPopupDialogs["WHODOESWHAT_MELEE_EXTRAS"] = {
+    text = "",
+    button1 = YES or "Yes",
+    button2 = NO or "No",
+    OnAccept = function(_, extras)
+        for _, extra in ipairs(extras or {}) do
+            WhoDoesWhat.db.char[extra.setting] = true
+        end
+        WhoDoesWhat:RepaintBuffChecklist()
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+-- In a raid instance as a tank or physical damage, with a melee extra in your
+-- bags whose icon is off and that hasn't been offered: ask once to turn them
+-- on. Asked or not answered, each is offered only once per character.
+function WhoDoesWhat:OfferMeleeExtras()
+    if not self.db or select(2, IsInInstance()) ~= "raid" then return end
+    local member = Assign.FindMember(self:PlayerKey())
+    local _, class = UnitClass("player")
+    if not (self:IsMarkedTank(self:PlayerKey())
+        or member and (class == "HUNTER" or self:WantsBattleShout(member))) then
+        return
+    end
+    local asked, offer, names = self.db.char.extrasAsked, {}, {}
+    for _, extra in ipairs(self.MeleeExtras) do
+        if not self.db.char[extra.setting] and not asked[extra.key]
+            and GetItemCount(extra.itemId) > 0 then
+            asked[extra.key] = true
+            offer[#offer + 1] = extra
+            names[#names + 1] = ItemName(extra.itemId)
+        end
+    end
+    if #offer == 0 then return end
+    StaticPopupDialogs["WHODOESWHAT_MELEE_EXTRAS"].text =
+        L.CHECKLIST_EXTRAS_PROMPT:format(table.concat(names, ", "))
+    local dialog = StaticPopup_Show("WHODOESWHAT_MELEE_EXTRAS")
+    if dialog then dialog.data = offer end
 end
 -- Per event under /wdw perf, so the report shows which ones drive the refreshes.
 loader:SetScript("OnEvent", function(self, event, ...)

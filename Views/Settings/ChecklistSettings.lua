@@ -239,6 +239,17 @@ local function BuildChecklistPage(f, page)
             end)
     end
 
+    -- Bogling Root and the like: one row each, off by default.
+    f.checklistExtraChecks = {}
+    for _, extra in ipairs(WhoDoesWhat.MeleeExtras) do
+        f.checklistExtraChecks[extra.setting], yL = AddCompactCheckboxRow(checklistPage,
+            PAGE_X, yL, L[extra.nameKey], L.CHECKLIST_TRACK_EXTRA_TIP,
+            function(value)
+                WhoDoesWhat.db.char[extra.setting] = value
+                WhoDoesWhat:RepaintBuffChecklist()
+            end)
+    end
+
     f.checklistWeaponsCheck, yL = AddCompactCheckboxRow(checklistPage,
         PAGE_X, yL, L.CHECKLIST_TRACK_WEAPONS, L.CHECKLIST_TRACK_WEAPONS_TIP,
         function(value)
@@ -327,6 +338,9 @@ local function RefreshChecklistPage(f)
     end
     if f.checklistCompanionCheck then
         f.checklistCompanionCheck:SetChecked(self.db.char.buffChecklistCompanion)
+    end
+    for setting, check in pairs(f.checklistExtraChecks) do
+        check:SetChecked(self.db.char[setting])
     end
     UIDropDownMenu_SetText(f.checklistAlignDD,
         self:GetBuffChecklistAlignLabel(self:GetBuffChecklistAlign()))
