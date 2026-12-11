@@ -415,6 +415,8 @@ for _, slot in ipairs({
       statNameKey = "CHECKLIST_STAT_SHADOW_POWER", defaultIcon = 9264 }, -- Shadow Power
     { key = "frostPowerElixir", category = "frostPower", wants = true,
       statNameKey = "CHECKLIST_STAT_FROST_POWER", defaultIcon = 17708 }, -- Frost Power
+    { key = "healingElixir", category = "healing", wants = true,
+      statNameKey = "CHECKLIST_STAT_HEALING", defaultIcon = 250333 }, -- Greater Cleric's Elixir
     { key = "manaRegenElixir", category = "manaRegen", wants = true,
       statNameKey = "CHECKLIST_STAT_MANA_REGEN", defaultIcon = 20007 }, -- Mageblood Potion
     { key = "flaskSlot", category = "flask", wants = true,

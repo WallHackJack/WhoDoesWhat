@@ -978,6 +978,10 @@ if features.isClassicEra then
         -- Titans, Distilled Wisdom, Supreme Power, Chromatic Resistance
         flask = { 13510, 13511, 13512, 13513 },
     }
+    if features.isForever then
+        -- Forever's Minor, Lesser, plain and Greater Cleric's Elixir, for healers
+        WhoDoesWhat.StatElixirItems.healing = { 250330, 250331, 250332, 250333 }
+    end
 end
 -- Consumable auras whose spell id isn't the item's use-spell (GetItemSpell),
 -- so the checklist can't find them by resolving the item: aura id -> item id.
@@ -1462,6 +1466,9 @@ local STAT_ELIXIR_ROWS = {
           { category = "shadowPower", nameKey = "CHECKLIST_STAT_SHADOW_POWER" },
           { category = "frostPower", nameKey = "CHECKLIST_STAT_FROST_POWER" },
       } },
+    -- Forever's Cleric's Elixirs (StatElixirItems.healing); dropped elsewhere.
+    { category = "healing", nameKey = "CHECK_ELIXIR_HEALING", item = 250333,
+      color = { r = 0.95, g = 0.90, b = 0.55 }, forever = true },
     -- A double-up while a mage is here: Arcane Intellect covers it.
     { category = "intellect", nameKey = "CHECK_ELIXIR_INTELLECT", item = 9179,
       color = { r = 0.25, g = 0.55, b = 0.95 }, supersededBy = "intellect" },
@@ -1472,6 +1479,11 @@ local STAT_ELIXIR_ROWS = {
     { category = "blastedLands", nameKey = "CHECK_ELIXIR_BLASTED_LANDS", item = 8410,
       color = { r = 0.70, g = 0.30, b = 0.25 } },
 }
+if not features.isForever then
+    for i = #STAT_ELIXIR_ROWS, 1, -1 do
+        if STAT_ELIXIR_ROWS[i].forever then table.remove(STAT_ELIXIR_ROWS, i) end
+    end
+end
 if WhoDoesWhat.StatElixirItems then
     local function Physical(m)
         return m.classInfo.name == "Hunter" or WhoDoesWhat:WantsBattleShout(m)
@@ -1505,6 +1517,14 @@ if WhoDoesWhat.StatElixirItems then
         firePower = CasterDps({ Mage = true, Warlock = true }),
         shadowPower = CasterDps({ Warlock = true, Priest = true }),
         frostPower = CasterDps({ Mage = true }),
+        -- A healer role; with no role marked, a priest is taken as one.
+        healing = function(m)
+            local roleId = WhoDoesWhat:GetAssignedRole(m.name)
+            local _, role
+            if roleId then _, role = WhoDoesWhat:FindRoleById(roleId) end
+            if role then return role.wowRole == "healer" end
+            return m.classInfo.name == "Priest"
+        end,
         intellect = function(m) return not WhoDoesWhat.ManaExcludedClasses[m.classInfo.name] end,
         manaRegen = function(m) return not WhoDoesWhat.ManaExcludedClasses[m.classInfo.name] end,
         flask = function() return true end,
