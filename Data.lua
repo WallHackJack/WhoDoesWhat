@@ -2297,14 +2297,19 @@ WhoDoesWhat.PaladinBuffDefaults = {
         order = { "kings", "wisdom", "sanctuary", "light", "might", "salv" },
         roles = { "warlock_firetank" },
     },
-    -- Healers: Sanctuary 5th, Might last (they don't swing anything).
+    -- Healers: Sanctuary 5th, Might last (they don't swing anything). On
+    -- Forever only the druids keep Kings first: their Spirit makes it worth
+    -- more than Wisdom, and the priests and paladins run dry without it.
     {
         order = { "kings", "wisdom", "salv", "light", "sanctuary", "might" },
-        roles = { "paladin_holy", "priest_holy", "priest_disc", "druid_resto", "druid_dreamstate" },
+        roles = features.isForever and { "druid_resto", "druid_dreamstate" }
+            or { "paladin_holy", "priest_holy", "priest_disc", "druid_resto", "druid_dreamstate" },
     },
     {
         order = { "wisdom", "kings", "salv", "light", "sanctuary", "might" },
-        roles = { "shaman_resto" },
+        roles = features.isForever
+            and { "shaman_resto", "paladin_holy", "priest_holy", "priest_disc" }
+            or { "shaman_resto" },
     },
     -- Pets want the physical top-ups, then Light.
     {
