@@ -373,6 +373,9 @@ local function DescribeMessage(msg)
     end
     if msg.t == "VERSION" then return "shares addon version" end
     if msg.t == "RANKS" then return "shares class utility-talent ranks" end
+    if msg.t == "STONE" then
+        return msg.holds and "carries a healthstone" or "has no healthstone"
+    end
     if msg.t == "OBSERVE" then
         return "reports a direct talent inspection of " .. tostring(msg.player or "?")
     end
@@ -642,6 +645,47 @@ end
 -- that spec cannot cast the buff at all -- survives as itself, but only on a
 -- gated buff where it means anything. Anything else is clamped into the
 -- talent's range, and dropped outright when it isn't a number.
+-- Whether each raider carries a Healthstone, as their own client reports it
+-- (STONE, and HELLO's `stone`). Bags are private to their owner, so this is
+-- the only way to know. Session-only; nil is a raider who never said.
+local stoneHolders = {}
+local lastStoneSent, stoneTimer, stoneForced
+
+local function OwnHoldsHealthstone()
+    for _, id in ipairs(WhoDoesWhat.HealthstoneItems) do
+        if GetItemCount(id) > 0 then return true end
+    end
+    return false
+end
+
+function WhoDoesWhat:HoldsHealthstone(name)
+    if name == self:PlayerKey() then return OwnHoldsHealthstone() end
+    return stoneHolders[name]
+end
+
+local function StoreStone(senderKey, holds)
+    if holds == nil or stoneHolders[senderKey] == (holds == true) then return end
+    stoneHolders[senderKey] = holds == true
+    WhoDoesWhat:RefreshStatusBarsView()
+end
+
+-- Tell the group when our answer changes (bags), or again when somebody new
+-- needs it (`force`: a HELLO, a leader's presence collection). Debounced, so a
+-- loot burst or a raid's worth of HELLOs after a load screen sends one.
+function Sync:BroadcastStoneSoon(force)
+    stoneForced = stoneForced or force
+    if stoneTimer or not GroupChannel() then return end
+    stoneTimer = self:ScheduleTimer(function()
+        stoneTimer = nil
+        local holds, channel = OwnHoldsHealthstone(), GroupChannel()
+        if channel and (stoneForced or holds ~= lastStoneSent) then
+            lastStoneSent = holds
+            self:Send({ t = "STONE", holds = holds }, channel)
+        end
+        stoneForced = nil
+    end, RANKS_DEBOUNCE)
+end
+
 local function NormalizedCoreRank(value, buff)
     if value == false then
         if buff.requiredTalent then return false end
@@ -963,6 +1007,7 @@ end
 local function BroadcastOwnPresence()
     local channel = GroupChannel()
     if not channel then return end
+    Sync:BroadcastStoneSoon(true)
     local ranks = OwnRanks()
     local healthstone = OwnHealthstoneRank()
     local coreRanks = OwnCoreBuffRanks()
@@ -1086,6 +1131,7 @@ function Sync:RequestPeerPresence(includeTalents)
         ranks = OwnRanks(),
         healthstone = OwnHealthstoneRank(),
         coreRanks = OwnCoreBuffRanks(),
+        stone = OwnHoldsHealthstone(),
     }, channel)
 end
 
@@ -1113,6 +1159,8 @@ function Sync:OnGroupLeft()
     WhoDoesWhat:ResetPermissions()
     lastOwnRoleSent = nil
     wipe(peerProtocols)
+    wipe(stoneHolders)
+    lastStoneSent = nil
     wipe(talentFacts)
     wipe(talentFactFP)
     -- Carried keys described the departed group's board, not ours to relay on.
@@ -1152,6 +1200,7 @@ function Sync:OnEnteringWorld()
             WhoDoesWhat:RequestPallyPowerPeers()
             self:BroadcastState(nil, nil, needsPeerCollection)
             needsPeerCollection = false
+            self:BroadcastStoneSoon(true)
         else
             self:OnGroupJoined()
         end
@@ -1302,6 +1351,9 @@ function Sync:OnCommReceived(prefix, text, distribution, sender)
         end
 
     elseif msg.t == "HELLO" then
+        -- A joiner or a reload: they say theirs, and need everyone else's.
+        StoreStone(senderKey, msg.stone)
+        self:BroadcastStoneSoon(true)
         local class = ClassForPlayer(senderKey)
         if class and msg.talents then
             -- The group broadcast already delivered this fact to every client;
@@ -1345,6 +1397,9 @@ function Sync:OnCommReceived(prefix, text, distribution, sender)
         StoreRanks(senderKey, msg.ranks)
         StoreHealthstoneRank(senderKey, msg.healthstone)
         StoreCoreBuffRanks(senderKey, msg.coreRanks)
+
+    elseif msg.t == "STONE" then
+        StoreStone(senderKey, msg.holds)
 
     elseif msg.t == "VERSION" then
         -- Version was recorded before message dispatch; no payload needed.
@@ -1436,6 +1491,16 @@ function Sync:OnEnable()
     end
 
     self:ScheduleRepeatingTimer("PollLocalChanges", POLL_INTERVAL)
+    -- A healthstone traded in or used up: our own bar moves now, the group's
+    -- once the debounce sends it.
+    local ownStone = OwnHoldsHealthstone()
+    self:RegisterEvent("BAG_UPDATE_DELAYED", function()
+        local holds = OwnHoldsHealthstone()
+        if holds == ownStone then return end
+        ownStone = holds
+        Sync:BroadcastStoneSoon()
+        WhoDoesWhat:RefreshStatusBarsView()
+    end)
 
     -- Whenever our OWN utility talents get (re)scanned -- login, respec,
     -- dual-spec swap (see the selfSync frame in TalentScanning.lua) -- share

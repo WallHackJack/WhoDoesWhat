@@ -1309,6 +1309,30 @@ WhoDoesWhat.StatusBarChecks.thorns = {
         tab = 1, tier = 3, column = 1, maxRank = 3,
     },
 }
+-- Healthstones in raiders' bags, which only their own WDW can see: each client
+-- tells the group whether it holds one (Sync.lua, STONE), so a warlock handing
+-- them out one by one knows who still needs one. A raider without WDW is
+-- unknown and left out of the count (`holds` answers nil).
+WhoDoesWhat.HealthstoneItems = {
+    5512, 19004, 19005,  -- Minor
+    5511, 19006, 19007,  -- Lesser
+    5509, 19008, 19009,  -- Healthstone
+    5510, 19010, 19011,  -- Greater
+    9421, 19012, 19013,  -- Major
+    22103, 22104, 22105, -- Master (TBC)
+}
+WhoDoesWhat.StatusBarChecks.healthstone = {
+    nameKey = "HEALTHSTONES_ROW",
+    descriptionKey = "CHECK_HEALTHSTONE_TIP",
+    icon = 135230, -- INV_Stone_04
+    className = "Warlock",
+    holds = function(name) return WhoDoesWhat:HoldsHealthstone(name) end,
+    gridOptionDisabled = true,
+    hiddenOptions = {
+        negative = true, onlyManaUsers = true, hunterPets = true,
+        flagOutsideRaid = true,
+    },
+}
 WhoDoesWhat.StatusBarChecks.dead = {
     nameKey = "CHECK_DEAD",
     descriptionKey = "CHECK_DEAD_TIP",
@@ -1582,6 +1606,7 @@ if not features.isClassicEra then
     WhoDoesWhat.StatusBarCheckOrder[#WhoDoesWhat.StatusBarCheckOrder + 1] = "sated"
     WhoDoesWhat.StatusBarCheckOrder[#WhoDoesWhat.StatusBarCheckOrder + 1] = "drumsUsed"
 end
+WhoDoesWhat.StatusBarCheckOrder[#WhoDoesWhat.StatusBarCheckOrder + 1] = "healthstone"
 WhoDoesWhat.StatusBarCheckOrder[#WhoDoesWhat.StatusBarCheckOrder + 1] = "dead"
 
 for _, key in ipairs(WhoDoesWhat.StatusBarCheckOrder) do

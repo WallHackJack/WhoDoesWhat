@@ -1899,6 +1899,8 @@ local function IsEligibleCoreBuffTarget(m, buff, options, disconnected)
         and not (options.onlyTanks and not WhoDoesWhat:IsMarkedTank(m.name)
             and not (buff.partyWhenNoTank and WhoDoesWhat:GroupHasNoTank()))
         and not (buff.wants and not buff.wants(m))
+        -- A bag check (Healthstones) can't answer for a raider without WDW.
+        and not (buff.holds and buff.holds(m.name) == nil)
 end
 
 -- Everyone who can supply a talent-improved core buff, best rank first, each
@@ -2129,7 +2131,12 @@ local function ComputeCoreRaidBuffCoverage()
                 elseif IsEligibleCoreBuffTarget(m, buff, options, disconnected) then
                     row.total = row.total + 1
                     total = total + 1
-                    local hasBuff = WhoDoesWhat:HasBuff(m.name, key) == true
+                    local hasBuff
+                    if buff.holds then
+                        hasBuff = buff.holds(m.name) == true
+                    else
+                        hasBuff = WhoDoesWhat:HasBuff(m.name, key) == true
+                    end
                     local covered, rank = hasBuff, nil
                     if bestRank and bestRank > 0 then
                         local _, _, r =
@@ -2258,7 +2265,7 @@ local function BuildBuffChecklist(forPet)
         -- The elixir checks stay off: the checklist draws its own elixir
         -- slots, with pickers.
         if (buff.className or buff.selfSupplied) and not buff.elixirCategory
-            and not buff.statCategory
+            and not buff.statCategory and not buff.holds
             and not buff.customOptions and not buff.customCoverage
             and not options.negative and (options.bar or options.grid)
             and (not forPet or options.hunterPets)
