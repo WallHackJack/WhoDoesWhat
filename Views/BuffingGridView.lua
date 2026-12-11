@@ -86,7 +86,9 @@ local function VisibleCoreBuffKeys(coverageByKey)
         local complete = coverage and coverage.total > 0
             and (options.negative and coverage.correct == 0
                 or not options.negative and coverage.correct >= coverage.total)
+        local supersededBy = WhoDoesWhat.StatusBarChecks[key].supersededBy
         if options.grid
+            and not (supersededBy and WhoDoesWhat:ClassBuffSupersedes(supersededBy))
             and not (options.hideColumnUnavailable and unavailable)
             and not (options.hideColumnComplete and complete) then
             keys[#keys + 1] = key

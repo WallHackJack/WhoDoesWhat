@@ -1890,6 +1890,14 @@ local function FlagsTheCovered(buff, options)
     return options.negative == true
 end
 
+-- A consumable for a stat a class buff already gives (Arcane Intellect, Divine
+-- Spirit) is a double-up while that class is here: the bars and grid drop its
+-- row (`supersededBy`), the Buff Checklist its slot.
+function WhoDoesWhat:ClassBuffSupersedes(key)
+    local buff = self.StatusBarChecks[key]
+    return buff ~= nil and buff.className ~= nil and HasMemberOfClass(buff.className)
+end
+
 local function IsEligibleCoreBuffTarget(m, buff, options, disconnected)
     return not m.isFake and not WhoDoesWhat:IsNonRaider(m.name)
         and not disconnected[m.name]
@@ -2044,7 +2052,9 @@ local function ComputeCoreRaidBuffCoverage()
     local anyContext = AnyBuffContext()
     for _, key in ipairs(WhoDoesWhat:GetStatusBarCheckOrder()) do
         local buff = WhoDoesWhat.StatusBarChecks[key]
-        if not buff.customOptions and not buff.customCoverage then
+        if not buff.customOptions and not buff.customCoverage
+            and not (buff.supersededBy
+                and WhoDoesWhat:ClassBuffSupersedes(buff.supersededBy)) then
             local options = WhoDoesWhat:GetStatusBarCheckOptions(key)
             local bestRank = options.bestAvailable
                 and not (options.anyInCombat and anyContext)

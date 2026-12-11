@@ -1462,8 +1462,9 @@ local STAT_ELIXIR_ROWS = {
           { category = "shadowPower", nameKey = "CHECKLIST_STAT_SHADOW_POWER" },
           { category = "frostPower", nameKey = "CHECKLIST_STAT_FROST_POWER" },
       } },
+    -- A double-up while a mage is here: Arcane Intellect covers it.
     { category = "intellect", nameKey = "CHECK_ELIXIR_INTELLECT", item = 9179,
-      color = { r = 0.25, g = 0.55, b = 0.95 } },
+      color = { r = 0.25, g = 0.55, b = 0.95 }, supersededBy = "intellect" },
     { category = "manaRegen", nameKey = "CHECK_ELIXIR_MANA_REGEN", item = 20007,
       color = { r = 0.20, g = 0.40, b = 0.85 } },
     { category = "flask", nameKey = "CHECK_FLASK", item = 13512,
@@ -1545,6 +1546,7 @@ if WhoDoesWhat.StatElixirItems then
             icon = itemIcon(row.item),
             itemSpells = items,
             parts = parts,
+            supersededBy = row.supersededBy,
             statCategory = row.category,
             wants = wants,
             colorRGB = row.color,

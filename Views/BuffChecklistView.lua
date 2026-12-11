@@ -395,9 +395,12 @@ for _, slot in ipairs({
     -- Max-health elixirs, only while you're in a group.
     { key = "healthElixir", category = "health", everyone = true, grouped = true,
       statNameKey = "CHECKLIST_STAT_HEALTH", defaultIcon = 3825 }, -- Elixir of Fortitude
+    -- yields: gone while a mage or priest is here to cast it (ClassBuffSupersedes).
     { key = "intellectScroll", category = "intellect", manaOnly = true, classBuff = "intellect",
+      yields = true,
       statNameKey = "CHECKLIST_STAT_INTELLECT", defaultIcon = 955 }, -- Scroll of Intellect
     { key = "spiritScroll", category = "spirit", manaOnly = true, classBuff = "spirit",
+      yields = true,
       statNameKey = "CHECKLIST_STAT_SPIRIT", defaultIcon = 1181 }, -- Scroll of Spirit
     -- No scroll gives attack power; its elixirs are for hitters and tanks.
     { key = "attackPowerElixir", category = "attackPower", physicalOrTank = true,
@@ -1568,6 +1571,9 @@ local function CollectEntries()
                 end
             end
             if slot.grouped and not IsInGroup() then wanted = false end
+            if slot.yields and WhoDoesWhat:ClassBuffSupersedes(slot.classBuff) then
+                wanted = false
+            end
             if wanted then AddConsumableSlot(slot, "scroll:", noun, verb) end
         end
     end
