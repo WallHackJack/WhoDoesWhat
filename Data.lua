@@ -968,8 +968,8 @@ if features.isClassicEra then
         shadowPower = { 9264 },
         -- Frost Power
         frostPower = { 17708 },
-        -- Mageblood Potion
-        manaRegen = { 20007 },
+        -- Mageblood Potion, Forever's Greater Mageblood
+        manaRegen = { 20007, 250341 },
         -- Gift of Arthas, for tanks (the checklist only; no status row)
         giftOfArthas = { 9088 },
         -- The Blasted Lands buffs, one at a time: R.O.I.D.S., Lung Juice
