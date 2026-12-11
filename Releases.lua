@@ -8,6 +8,22 @@ local WhoDoesWhat = LibStub("AceAddon-3.0"):GetAddon("WhoDoesWhat")
 -- Newest first. The first entry is presented as the latest release.
 WhoDoesWhat.Releases = {
     {
+        version = "2.1.7",
+        date = "2026-12-10",
+        notes = {
+            "Status bars on Classic Era and WoW Forever: a row per elixir type, and a Divine Spirit row that spirit scrolls and elixirs also fill.",
+            "One School Power row for the fire, shadow and frost elixirs, counting each school a raider wants.",
+            "A Healthstones status bar showing who carries one, shared between raiders running WhoDoesWhat.",
+            "Stamina, Spirit and Intellect consumables step aside while a priest or mage is in the group.",
+            "WoW Forever: Cleric's Elixirs for healers, the four Natural flasks, Greater Mageblood and Elixir of the Grizzly.",
+            "WoW Forever: holy and discipline priests and holy paladins get Wisdom before Kings.",
+            "Buff Checklist: Bogling Root and Dragonbreath Chili icons for tanks and melee.",
+            "Buff Checklist: asks before drinking a flask from right-click, and can hide its background.",
+            "Fixed Buff Checklist buffs staying lit after running out in combat on WoW Forever.",
+            "Fixed raid-style party frames showing the corner role icon in band mode.",
+        },
+    },
+    {
         version = "2.1.6",
         date = "2026-12-07",
         notes = {
