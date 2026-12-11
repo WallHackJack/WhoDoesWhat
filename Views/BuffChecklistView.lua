@@ -3025,7 +3025,12 @@ end
 local function PaintRestricted(restricted)
     local fill = WhoDoesWhat.Theme.paladinBarFill
     local tint = restricted and RESTRICTED_FILL or fill
-    frame:SetBackdropColor(tint[1], tint[2], tint[3], fill[4])
+    -- "Show background" off: no fill and no edge, just the icons (and the
+    -- header strip, which has its own).
+    local bg = WhoDoesWhat.db.profile.settings.buffChecklistShowBackground ~= false
+    local edge = WhoDoesWhat.Theme.mainBorder
+    frame:SetBackdropColor(tint[1], tint[2], tint[3], bg and fill[4] or 0)
+    frame:SetBackdropBorderColor(edge[1], edge[2], edge[3], bg and 1 or 0)
     frame.titleBg:SetColorTexture(unpack(restricted and RESTRICTED_TITLE
         or WhoDoesWhat.Theme.window.titleBarColor))
     frame.title.text:SetText(L.CHECKLIST_TITLE .. TitleTag())
@@ -3408,6 +3413,11 @@ function WhoDoesWhat:RefreshBuffChecklist()
     local header = settings.buffChecklistShowHeader and true or false
     f.title:SetShown(header)
     f.titleBg:SetShown(header)
+    local background = settings.buffChecklistShowBackground ~= false
+    if f.background ~= background then
+        f.background = background
+        PaintRestricted(f.wasSecret == true)
+    end
     local y = INSET + (header and (TITLE_H + 2) or pad)
     local right = self:GetBuffChecklistAlign() == "RIGHT"
 
@@ -3519,6 +3529,7 @@ end
 local RESET_SETTINGS = {
     "buffChecklistEnabled", "buffChecklistColumns", "buffChecklistIconSize",
     "buffChecklistHideHave", "buffChecklistAlign", "buffChecklistShowHeader",
+    "buffChecklistShowBackground",
     "buffChecklistPopoutDirection", "buffChecklistSpacing", "buffChecklistSplitOthers",
     "buffChecklistHideOthersHave", "buffChecklistHideRaidInCombat",
     "buffChecklistGlowStyle", "buffChecklistWarnMinutes",

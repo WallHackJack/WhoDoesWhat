@@ -780,6 +780,8 @@ local defaults = {
             buffChecklistPopoutDirection = "BELOWLEFT",
             -- The "Buff Checklist" title strip across the top of the grid.
             buffChecklistShowHeader = true,
+            -- The window's fill and edge behind the icons.
+            buffChecklistShowBackground = true,
             -- A "From Others" line between your own buffs and the ones other
             -- raiders cast on you.
             buffChecklistSplitOthers = false,

@@ -127,6 +127,13 @@ local function BuildChecklistPage(f, page)
             WhoDoesWhat:RepaintBuffChecklist()
         end)
 
+    f.checklistBackgroundCheck, yL = AddCompactCheckboxRow(checklistPage,
+        PAGE_X, yL, L.CHECKLIST_SHOW_BACKGROUND, L.CHECKLIST_SHOW_BACKGROUND_TIP,
+        function(value)
+            checklistSettings().buffChecklistShowBackground = value
+            WhoDoesWhat:RepaintBuffChecklist()
+        end)
+
     f.checklistSplitOthersCheck, yL = AddCompactCheckboxRow(checklistPage,
         PAGE_X, yL, L.CHECKLIST_SPLIT_OTHERS, L.CHECKLIST_SPLIT_OTHERS_TIP,
         function(value)
@@ -321,6 +328,7 @@ local function RefreshChecklistPage(f)
     f.checklistHideOthersCheck:SetChecked(settings.buffChecklistHideOthersHave)
     f.checklistHideRaidCombatCheck:SetChecked(settings.buffChecklistHideRaidInCombat)
     f.checklistHeaderCheck:SetChecked(settings.buffChecklistShowHeader)
+    f.checklistBackgroundCheck:SetChecked(settings.buffChecklistShowBackground ~= false)
     f.checklistSplitOthersCheck:SetChecked(settings.buffChecklistSplitOthers)
     f.checklistWeaponsCheck:SetChecked(self.db.char.buffChecklistWeapons)
     f.RefreshChecklistWarn()
