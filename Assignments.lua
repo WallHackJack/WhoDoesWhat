@@ -2005,6 +2005,29 @@ local function AnyBuffContext()
     return instanceType == "pvp" or instanceType == "arena"
 end
 
+-- A check made of parts (School Power): one count per part the raider wants,
+-- so a mage after fire and frost counts twice and the total can pass the
+-- raid's size. Each flagged part is its own entry, named by `part`.
+local function CountCheckParts(row, m, buff, options, disconnected, flagsTheCovered)
+    if not IsEligibleCoreBuffTarget(m, buff, options, disconnected) then return end
+    for _, part in ipairs(buff.parts) do
+        if part.wants(m) then
+            row.total = row.total + 1
+            local has = WhoDoesWhat:HasBuff(m.name, part.key) == true
+            if has then
+                row.correct = row.correct + 1
+                row.anyCorrect = row.anyCorrect + 1
+            end
+            if has == flagsTheCovered then
+                row.flagged[#row.flagged + 1] = {
+                    name = m.name, classInfo = m.classInfo, isPet = m.isPet,
+                    part = part.nameKey,
+                }
+            end
+        end
+    end
+end
+
 -- Live coverage for the non-paladin checks in WDW Status. Only real, connected
 -- raiders count; a check may opt into scanned hunter pets through Data.lua.
 -- Fake-development members and the Non-raider role remain excluded.
@@ -2101,7 +2124,9 @@ local function ComputeCoreRaidBuffCoverage()
                 end
             end
             for _, m in ipairs(targets) do
-                if IsEligibleCoreBuffTarget(m, buff, options, disconnected) then
+                if buff.parts then
+                    CountCheckParts(row, m, buff, options, disconnected, flagsTheCovered)
+                elseif IsEligibleCoreBuffTarget(m, buff, options, disconnected) then
                     row.total = row.total + 1
                     total = total + 1
                     local hasBuff = WhoDoesWhat:HasBuff(m.name, key) == true
@@ -2139,6 +2164,9 @@ local function ComputeCoreRaidBuffCoverage()
                         }
                     end
                 end
+            end
+            if buff.parts then
+                correct, total = correct + row.correct, total + row.total
             end
             rows[#rows + 1] = row
         end

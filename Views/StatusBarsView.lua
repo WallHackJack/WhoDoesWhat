@@ -348,9 +348,13 @@ local function AnnounceLines(row, S)
         end
     elseif row.buffKey then
         local definition = WhoDoesWhat.StatusBarChecks[row.buffKey]
-        local names = {}
+        local names, named = {}, {}
         for _, entry in ipairs(row.flagged or {}) do
-            names[#names + 1] = entry.name
+            -- Once each: a parted check (School Power) lists a mage per school.
+            if not named[entry.name] then
+                named[entry.name] = true
+                names[#names + 1] = entry.name
+            end
         end
         -- Nothing missing, nothing to say. The summary always has a number to
         -- print, so without this a finished check would announce itself as
@@ -1516,7 +1520,10 @@ local function FillCoreTooltip(row)
             and definition.improvedTalent.maxRank
         AddEntryLines(flagged, function(entry)
             local right
-            if entry.outside then
+            if entry.part then
+                -- Which of a parted check's buffs this line is (Frost Power).
+                right = L[entry.part]
+            elseif entry.outside then
                 -- The distinction that matters: this one is not weak, it is
                 -- temporary. It goes away by itself when the boss is pulled.
                 right = L.STATUS_OUTSIDE_RAID

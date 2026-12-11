@@ -1428,12 +1428,16 @@ local STAT_ELIXIR_ROWS = {
       color = { r = 0.82, g = 0.37, b = 0.61 } },
     { category = "spellPower", nameKey = "CHECK_ELIXIR_SPELL_POWER", item = 13454,
       color = { r = 0.62, g = 0.36, b = 0.90 } },
-    { category = "firePower", nameKey = "CHECK_ELIXIR_FIRE_POWER", item = 21546,
-      color = { r = 0.95, g = 0.38, b = 0.10 } },
-    { category = "shadowPower", nameKey = "CHECK_ELIXIR_SHADOW_POWER", item = 9264,
-      color = { r = 0.45, g = 0.25, b = 0.60 } },
-    { category = "frostPower", nameKey = "CHECK_ELIXIR_FROST_POWER", item = 17708,
-      color = { r = 0.35, g = 0.65, b = 0.95 } },
+    -- One bar for the school elixirs, which stack with each other: a raider
+    -- counts once per school they want (a mage twice, for fire and frost), so
+    -- its total can pass the raid's size. Each part is matched on its own.
+    { category = "schoolPower", nameKey = "CHECK_ELIXIR_SCHOOL_POWER", item = 21546,
+      color = { r = 0.95, g = 0.38, b = 0.10 },
+      parts = {
+          { category = "firePower", nameKey = "CHECKLIST_STAT_FIRE_POWER" },
+          { category = "shadowPower", nameKey = "CHECKLIST_STAT_SHADOW_POWER" },
+          { category = "frostPower", nameKey = "CHECKLIST_STAT_FROST_POWER" },
+      } },
     { category = "intellect", nameKey = "CHECK_ELIXIR_INTELLECT", item = 9179,
       color = { r = 0.25, g = 0.55, b = 0.95 } },
     { category = "manaRegen", nameKey = "CHECK_ELIXIR_MANA_REGEN", item = 20007,
@@ -1484,20 +1488,41 @@ if WhoDoesWhat.StatElixirItems then
     }
     local itemIcon = GetItemIcon or C_Item.GetItemIconByID
     for _, row in ipairs(STAT_ELIXIR_ROWS) do
-        local items = {}
+        local items, parts, wants = {}, nil, WhoDoesWhat.StatElixirWants[row.category]
         for _, list in ipairs({
             WhoDoesWhat.ScrollItems[row.category] or {},
             WhoDoesWhat.StatElixirItems[row.category] or {},
         }) do
             for _, id in ipairs(list) do items[#items + 1] = id end
         end
+        -- The check's own key matches any part (the grid's cell); each part is
+        -- tracked under its own key too, which the bar counts.
+        if row.parts then
+            parts = {}
+            for _, part in ipairs(row.parts) do
+                local partItems = WhoDoesWhat.StatElixirItems[part.category] or {}
+                for _, id in ipairs(partItems) do items[#items + 1] = id end
+                parts[#parts + 1] = {
+                    key = "elixir_" .. part.category, nameKey = part.nameKey,
+                    itemSpells = partItems,
+                    wants = WhoDoesWhat.StatElixirWants[part.category],
+                }
+            end
+            wants = function(m)
+                for _, part in ipairs(parts) do
+                    if part.wants(m) then return true end
+                end
+                return false
+            end
+        end
         WhoDoesWhat.StatusBarChecks["elixir_" .. row.category] = {
             nameKey = row.nameKey,
             descriptionKey = "CHECK_STAT_ELIXIR_TIP",
             icon = itemIcon(row.item),
             itemSpells = items,
+            parts = parts,
             statCategory = row.category,
-            wants = WhoDoesWhat.StatElixirWants[row.category],
+            wants = wants,
             colorRGB = row.color,
             selfSupplied = true,
             defaultScope = "raid",

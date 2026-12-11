@@ -115,6 +115,10 @@ local function BuildNameMap()
             AddElixirSpells(key, WhoDoesWhat.ElixirItems.flask, true)
         end
         AddElixirSpells(key, check.itemSpells)
+        -- A check of parts (School Power) counts each under its own key.
+        for _, part in ipairs(check.parts or {}) do
+            AddElixirSpells(part.key, part.itemSpells)
+        end
     end
     -- Nil when there is nothing to match, so the scan skips the lookup.
     if not next(spellIdToKeys) then spellIdToKeys = nil end
