@@ -818,7 +818,7 @@ WhoDoesWhat.ForeverBuffFoodItems = {
     13851, -- Hot Wolf Ribs
     21217, -- Sagefish Delight
     12215, -- Heavy Kodo Stew
-    12217, -- Dragonbreath Chili
+    -- (not Dragonbreath Chili: its buff stacks with Well Fed, MeleeExtras)
     17222, -- Spider Sausage
     6887, -- Spotted Yellowtail
     12216, -- Spiced Chili Crab
