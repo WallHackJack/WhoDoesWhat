@@ -981,6 +981,11 @@ if features.isClassicEra then
     if features.isForever then
         -- Forever's Minor, Lesser, plain and Greater Cleric's Elixir, for healers
         WhoDoesWhat.StatElixirItems.healing = { 250330, 250331, 250332, 250333 }
+        -- Forever's Natural flasks: Accuracy, Aggression, Precision, Swiftness
+        local flask = WhoDoesWhat.StatElixirItems.flask
+        for _, id in ipairs({ 274273, 274274, 274275, 274276 }) do
+            flask[#flask + 1] = id
+        end
     end
 end
 -- Consumable auras whose spell id isn't the item's use-spell (GetItemSpell),
