@@ -1416,11 +1416,11 @@ end
 local STAT_ELIXIR_ROWS = {
     { category = "strength", nameKey = "CHECK_ELIXIR_STRENGTH", item = 9206,
       color = { r = 0.78, g = 0.24, b = 0.20 } },
-    { category = "agility", nameKey = "CHECK_ELIXIR_AGILITY", item = 13452,
+    { category = "agility", nameKey = "CHECK_ELIXIR_AGILITY", item = 9187,
       color = { r = 0.47, g = 0.72, b = 0.16 } },
     { category = "attackPower", nameKey = "CHECK_ELIXIR_ATTACK_POWER", item = 12460,
       color = { r = 0.85, g = 0.45, b = 0.12 } },
-    { category = "twoPercent", nameKey = "CHECK_ELIXIR_TWO_PERCENT", item = 250351,
+    { category = "twoPercent", nameKey = "CHECK_ELIXIR_TWO_PERCENT", item = 13452,
       color = { r = 0.60, g = 0.42, b = 0.25 } },
     { category = "protection", nameKey = "CHECK_ELIXIR_ARMOR", item = 13445,
       color = { r = 0.55, g = 0.55, b = 0.62 } },
