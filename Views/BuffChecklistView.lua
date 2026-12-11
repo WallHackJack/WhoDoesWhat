@@ -391,11 +391,12 @@ for _, slot in ipairs({
       nameKey = "CHECKLIST_SCROLL_PROTECTION", statNameKey = "CHECKLIST_STAT_ARMOR",
       defaultIcon = 3013 }, -- Scroll of Protection
     { key = "staminaScroll", category = "stamina", everyone = true, classBuff = "fortitude",
-      statNameKey = "CHECKLIST_STAT_STAMINA", defaultIcon = 1180 }, -- Scroll of Stamina
+      yields = true, statNameKey = "CHECKLIST_STAT_STAMINA", defaultIcon = 1180 }, -- Scroll of Stamina
     -- Max-health elixirs, only while you're in a group.
     { key = "healthElixir", category = "health", everyone = true, grouped = true,
       statNameKey = "CHECKLIST_STAT_HEALTH", defaultIcon = 3825 }, -- Elixir of Fortitude
-    -- yields: gone while a mage or priest is here to cast it (ClassBuffSupersedes).
+    -- yields (here and on stamina): gone while a mage or priest is here to
+    -- cast it (ClassBuffSupersedes).
     { key = "intellectScroll", category = "intellect", manaOnly = true, classBuff = "intellect",
       yields = true,
       statNameKey = "CHECKLIST_STAT_INTELLECT", defaultIcon = 955 }, -- Scroll of Intellect
