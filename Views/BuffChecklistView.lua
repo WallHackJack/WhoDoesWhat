@@ -2653,7 +2653,8 @@ local function ConfigureUse(btn, entry)
         -- No secure action: PostClick summons it.
     elseif entry.useSpell then
         kind, value = "spell", entry.useSpell
-    elseif CanUse(entry) then
+    elseif CanUse(entry) and consumableCategory[entry.useItem] ~= "flask" then
+        -- A flask has no secure action here: PostClick asks first.
         kind, value = ItemUseAction(entry, entry.useItem)
     end
     local direction = WhoDoesWhat:GetBuffChecklistPopoutDirection()
@@ -2719,6 +2720,55 @@ local function TogglePopoutPlainly(btn, button, down)
         btn:GetAttribute("swapRelPoint"), btn:GetAttribute("swapX"),
         btn:GetAttribute("swapY"))
     target:Show()
+end
+
+-- Right-click on a flask asks first: two hours of it is too dear for a stray
+-- click. Not a StaticPopup, since using an item is protected: Drink is a secure
+-- button of our own, aimed at the flask before the box shows. Out of combat
+-- only (its attributes can't be set in a fight), and closed when one starts.
+function WhoDoesWhat:ConfirmFlask(itemID)
+    if InCombatLockdown() then
+        UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT, 1, 0.1, 0.1)
+        return
+    end
+    local box = self.flaskConfirm
+    if not box then
+        box = CreateFrame("Frame", "WhoDoesWhatFlaskConfirm", UIParent, "BackdropTemplate")
+        box:SetSize(300, 92)
+        box:SetPoint("CENTER", 0, 160)
+        box:SetFrameStrata("DIALOG")
+        box:EnableMouse(true)
+        UI.StylePanel(box, "popup")
+        box.text = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        box.text:SetPoint("TOPLEFT", 14, -16)
+        box.text:SetPoint("TOPRIGHT", -14, -16)
+        -- Both edges, as the grid's buttons: a client set to act on key down
+        -- never fires an up-only secure button. The close waits for the up.
+        box.drink = CreateFrame("Button", nil, box,
+            "SecureActionButtonTemplate, UIPanelButtonTemplate")
+        box.drink:SetSize(100, 22)
+        box.drink:SetPoint("BOTTOMRIGHT", box, "BOTTOM", -4, 14)
+        box.drink:RegisterForClicks("LeftButtonUp", "LeftButtonDown")
+        box.drink:SetAttribute("type", "item")
+        box.drink:SetScript("PostClick", function(_, _, down)
+            if down then return end
+            if not InCombatLockdown() then box:Hide() end
+            RequestChecklistRefresh(0.3)
+        end)
+        local cancel = CreateFrame("Button", nil, box, "UIPanelButtonTemplate")
+        cancel:SetSize(100, 22)
+        cancel:SetPoint("BOTTOMLEFT", box, "BOTTOM", 4, 14)
+        cancel:SetText(CANCEL)
+        cancel:SetScript("OnClick", function() box:Hide() end)
+        box:RegisterEvent("PLAYER_REGEN_DISABLED")
+        box:SetScript("OnEvent", box.Hide)
+        tinsert(UISpecialFrames, box:GetName())
+        self.flaskConfirm = box
+    end
+    box.drink:SetAttribute("item", "item:" .. itemID)
+    box.drink:SetText(L.CHECKLIST_FLASK_DRINK)
+    box.text:SetText(L.CHECKLIST_FLASK_CONFIRM:format(ItemName(itemID)))
+    box:Show()
 end
 
 local function CreateButton(index)
@@ -2804,7 +2854,10 @@ local function CreateButton(index)
     btn:SetScript("PostClick", function(self, mouseButton, down)
         local entry = self.entry
         if down or not entry or IsAltKeyDown() then return end
-        if mouseButton == "RightButton" and not IsShiftKeyDown() then
+        local plainRight = mouseButton == "RightButton" and not IsShiftKeyDown()
+        if plainRight and consumableCategory[entry.useItem] == "flask" and CanUse(entry) then
+            WhoDoesWhat:ConfirmFlask(entry.useItem)
+        elseif plainRight then
             -- Whatever that used lands shortly; follow it, then once more in
             -- case the aura or the bag count took its time.
             RequestChecklistRefresh(0.3)
