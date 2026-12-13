@@ -59,6 +59,69 @@ if Inspector and Inspector.CanInspect then
     end
 end
 
+-- The same SECRET UnitGUID breaks the queue's other half: each tick it turns a
+-- queued GUID back into a unit token with lib:PlayerGUIDToUnitToken, which
+-- walks player, group, target, focus, mouseover, nameplates and their targets
+-- comparing `UnitGUID(unit) == guid`. In a battleground (Alterac Valley was
+-- the report) an enemy target answers SECRET, and that comparison throws --
+-- blamed on WhoDoesWhat, every tick while the queue is non-empty. Every caller
+-- inside the library looks the method up on `lib` at call time, so replacing
+-- it here covers them all. Same walk, same order, but a unit whose GUID the
+-- client won't show is simply not a match, and the search moves on.
+if Inspector and Inspector.PlayerGUIDToUnitToken then
+    local GUIDIsPlayer = C_PlayerInfo and C_PlayerInfo.GUIDIsPlayer
+    local IsSecret = WhoDoesWhat.IsSecret
+    local NEAR_UNITS = { "target", "focus", "mouseover" }
+    local NEAR_TARGET_UNITS = { "targettarget", "focustarget", "mouseovertarget" }
+
+    local function UnitHasGUID(unit, guid)
+        local ok, unitGuid = pcall(UnitGUID, unit)
+        if not ok or IsSecret(WhoDoesWhat, unitGuid) then return false end
+        return unitGuid == guid
+    end
+
+    function Inspector:PlayerGUIDToUnitToken(guid)
+        if type(guid) ~= "string" or IsSecret(WhoDoesWhat, guid) then return nil end
+        if GUIDIsPlayer and not GUIDIsPlayer(guid) then return nil end
+        if UnitHasGUID("player", guid) then return "player" end
+        if IsInGroup() and IsGUIDInGroup(guid) then
+            if IsInRaid() then
+                for i = 1, 40 do
+                    if UnitHasGUID("raid" .. i, guid) then return "raid" .. i end
+                end
+            else
+                for i = 1, 4 do
+                    if UnitHasGUID("party" .. i, guid) then return "party" .. i end
+                end
+            end
+        end
+        for _, unit in ipairs(NEAR_UNITS) do
+            if UnitHasGUID(unit, guid) then return unit end
+        end
+        if GetCVar("nameplateShowFriends") == "1" or GetCVar("nameplateShowEnemies") == "1" then
+            local plates = GetNamePlates and GetNamePlates()
+            for _, plate in ipairs(plates or {}) do
+                -- TBC Anniversary 2.5.6: a plate's token can be stale, and
+                -- UnitExists/UnitGUID throw on it rather than answer nil.
+                local unit = plate.namePlateUnitToken
+                    or (plate.UnitFrame and plate.UnitFrame.unit)
+                    or plate.unitToken
+                if type(unit) == "string" and unit ~= "" then
+                    local ok, exists = pcall(UnitExists, unit)
+                    if ok and not IsSecret(WhoDoesWhat, exists) and exists
+                        and UnitHasGUID(unit, guid) then
+                        return unit
+                    end
+                end
+            end
+        end
+        for _, unit in ipairs(NEAR_TARGET_UNITS) do
+            if UnitHasGUID(unit, guid) then return unit end
+        end
+        return nil
+    end
+end
+
 -- The library's addon-message prefix, needed only by the raw logging below.
 local INSPECTOR_PREFIX = "LCIV1"
 
