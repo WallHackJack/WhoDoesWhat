@@ -199,13 +199,14 @@ WhoDoesWhat.ClientFeatures = {
         might = { normal = 4, greater = 52 },
         wisdom = { normal = 14, greater = 54 },
         kings = { normal = 20, greater = 60 },
-        light = { normal = 40, greater = 60 },
     } or nil,
     -- Paladin blessing keys from Data.lua that this client does not have.
-    -- Forever has no Salvation at all.
+    -- Forever has no Salvation at all, and Blessing of Light was removed at
+    -- launch (official development notes, 2026-11-02).
     removedPaladinBuffs = isForever and {
         sanctuary = true,
         salv = true,
+        light = true,
     } or {},
     -- nil on Forever: Improved Healthstone is gone, so there are no ranks to
     -- scan, share or show.
