@@ -4,6 +4,21 @@ The same releases the About window shows, for reading outside the game. The
 list the window draws lives in [Releases.lua](Releases.lua); update both when
 cutting a tag.
 
+## 2.1.8 — 2026-12-15
+
+- WhoDoesWhat now records the consumables you use on each boss pull and shares
+  them with other raiders running it, ahead of a Consumes tab in a later
+  release. `/wdw consumes off` turns it off.
+- Strength scrolls and elixirs are only suggested for melee, so ranged hunters
+  are no longer asked for them.
+- WoW Forever: ranged hunters get Kings, then Wisdom, then Might; Survival
+  keeps Might high.
+- WoW Forever: Blessing of Light is gone from blessing orders, pickers and
+  rules, matching its removal from the game.
+- WoW Forever: Fortitude and Greater Fortitude elixirs fill the Max Health
+  slot.
+- Fixed a "secret string value" error from talent inspection in battlegrounds.
+
 ## 2.1.7 — 2026-12-10
 
 - Status bars on Classic Era and WoW Forever: a row per elixir type, and a

@@ -472,9 +472,9 @@ local function EnsureMainFrame()
         { label = L.TAB_CALCULATOR, page = "calculator",
             tooltip = L.TAB_CALCULATOR_TIP,
             build = ViewPage("BuildCurseCalculatorPage") },
-        -- Opt-in while it is tested (/wdw consumes on, then /reload).
+        -- Hidden while the ledger is tested (settings.consumesTab).
         { label = L.TAB_CONSUMES, page = "consumes", tooltip = L.TAB_CONSUMES_TIP,
-            hidden = not WhoDoesWhat:ConsumeLedgerEnabled(),
+            hidden = not WhoDoesWhat.db.profile.settings.consumesTab,
             build = ViewPage("BuildConsumesPage") },
         { label = SETTINGS_ICON .. L.TAB_SETTINGS, page = "settings",
             build = ViewPage("BuildAddonSettingsPage") },

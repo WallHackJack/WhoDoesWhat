@@ -400,8 +400,8 @@ local function BuildGeneralPage(f, page)
             if value then WhoDoesWhat:ReconcileBlizzardRoles() end
         end)
 
-    -- Only for those who opted in with /wdw consumes on, while it is tested.
-    if WhoDoesWhat:ConsumeLedgerEnabled() then
+    -- Hidden with the Consumes tab while the ledger is tested.
+    if WhoDoesWhat.db.profile.settings.consumesTab then
         yL = AddNextPageDivider(generalPage, yL, L.GENERAL_SECTION_CONSUMES)
         f.consumeLedgerCheck, yL = AddCompactCheckboxRow(generalPage, PAGE_X, yL,
             L.GENERAL_CONSUME_LEDGER, L.GENERAL_CONSUME_LEDGER_TIP,

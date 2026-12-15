@@ -8,6 +8,18 @@ local WhoDoesWhat = LibStub("AceAddon-3.0"):GetAddon("WhoDoesWhat")
 -- Newest first. The first entry is presented as the latest release.
 WhoDoesWhat.Releases = {
     {
+        version = "2.1.8",
+        date = "2026-12-15",
+        notes = {
+            "WhoDoesWhat now records the consumables you use on each boss pull and shares them with other raiders running it, ahead of a Consumes tab in a later release. /wdw consumes off turns it off.",
+            "Strength scrolls and elixirs are only suggested for melee, so ranged hunters are no longer asked for them.",
+            "WoW Forever: ranged hunters get Kings, then Wisdom, then Might; Survival keeps Might high.",
+            "WoW Forever: Blessing of Light is gone from blessing orders, pickers and rules, matching its removal from the game.",
+            "WoW Forever: Fortitude and Greater Fortitude elixirs fill the Max Health slot.",
+            "Fixed a \"secret string value\" error from talent inspection in battlegrounds.",
+        },
+    },
+    {
         version = "2.1.7",
         date = "2026-12-10",
         notes = {
