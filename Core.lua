@@ -586,9 +586,10 @@ local defaults = {
             -- introduction. Raids that want the running commentary turn it on.
             announceRoleChanges = false,
             -- The consume ledger (ConsumeLedger.lua): record, share and take
-            -- in consumable uses in raids and dungeons. A kill switch, in
-            -- General settings and /wdw consumes on|off.
-            consumeLedger = true,
+            -- in consumable uses in raids and dungeons. Off by default while
+            -- it is tested: /wdw consumes on opts in, and only then do the
+            -- Consumes tab and its General settings row appear.
+            consumeLedger = false,
             -- Append the player's WDW role to Blizzard's unit tooltip
             -- (UnitTooltipExtensions.lua). Display only, group members only.
             unitTooltipRole = true,

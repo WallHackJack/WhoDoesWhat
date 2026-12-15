@@ -400,12 +400,15 @@ local function BuildGeneralPage(f, page)
             if value then WhoDoesWhat:ReconcileBlizzardRoles() end
         end)
 
-    yL = AddNextPageDivider(generalPage, yL, L.GENERAL_SECTION_CONSUMES)
-    f.consumeLedgerCheck, yL = AddCompactCheckboxRow(generalPage, PAGE_X, yL,
-        L.GENERAL_CONSUME_LEDGER, L.GENERAL_CONSUME_LEDGER_TIP,
-        function(value)
-            WhoDoesWhat:SetConsumeLedgerEnabled(value, true)
-        end)
+    -- Only for those who opted in with /wdw consumes on, while it is tested.
+    if WhoDoesWhat:ConsumeLedgerEnabled() then
+        yL = AddNextPageDivider(generalPage, yL, L.GENERAL_SECTION_CONSUMES)
+        f.consumeLedgerCheck, yL = AddCompactCheckboxRow(generalPage, PAGE_X, yL,
+            L.GENERAL_CONSUME_LEDGER, L.GENERAL_CONSUME_LEDGER_TIP,
+            function(value)
+                WhoDoesWhat:SetConsumeLedgerEnabled(value, true)
+            end)
+    end
 
     -- In the warlock class colour, like the Warlock Curses section it tunes.
     yL = AddNextPageDivider(generalPage, yL, L.GENERAL_SECTION_WARLOCK_CURSES,
@@ -503,7 +506,9 @@ local function RefreshGeneralPage(f)
     RefreshRaidFrameOptionStates(f)
     f.announceRoleCheck:SetChecked(settings.announceRoleChanges)
     f.manageBlizzRolesCheck:SetChecked(settings.manageBlizzardRoles ~= false)
-    f.consumeLedgerCheck:SetChecked(settings.consumeLedger ~= false)
+    if f.consumeLedgerCheck then
+        f.consumeLedgerCheck:SetChecked(settings.consumeLedger ~= false)
+    end
     f.afflElementsCheck:SetChecked(settings.autoAssignAfflictionElements)
     f.recklessnessCheck:SetChecked(settings.allowRecklessnessAutoAssign)
     for key, check in pairs(f.alertChecks) do
