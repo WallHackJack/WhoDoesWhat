@@ -2381,9 +2381,13 @@ WhoDoesWhat.PaladinBuffDefaults = {
             "warlock_destro", "druid_balance", "priest_shadow", "shaman_ele" },
     },
     {
-        -- Physical-leaning mana hybrids: Might stays high.
+        -- Physical-leaning mana hybrids: Might stays high. On Forever the
+        -- ranged hunters leave: Might is melee attack power only, so it does
+        -- nothing for a shot, and they take Kings then Wisdom instead. A
+        -- Survival hunter stays -- that is Forever's melee spec.
         order = { "salv", "might", "kings", "wisdom", "light", "sanctuary" },
-        roles = { "hunter_bm", "hunter_surv", "hunter_mm", "shaman_enh" },
+        roles = features.isForever and { "hunter_surv", "shaman_enh" }
+            or { "hunter_bm", "hunter_surv", "hunter_mm", "shaman_enh" },
     },
     {
         order = { "salv", "kings", "might", "wisdom", "light", "sanctuary" },
@@ -2448,6 +2452,12 @@ if not features.isForever then
         roles = { "hunter_melee" },
     })
 else
+    -- Ranged hunters: Kings, then Wisdom for the mana, Might last (it is
+    -- melee attack power only and never reaches a shot).
+    table.insert(WhoDoesWhat.PaladinBuffDefaults, {
+        order = { "salv", "kings", "wisdom", "light", "sanctuary", "might" },
+        roles = { "hunter_bm", "hunter_mm" },
+    })
     -- Shockadin and Smite deal Holy spell damage: the caster order.
     table.insert(WhoDoesWhat.PaladinBuffDefaults, {
         order = { "salv", "kings", "wisdom", "light", "sanctuary", "might" },
