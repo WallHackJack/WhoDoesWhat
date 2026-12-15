@@ -954,8 +954,10 @@ if features.isClassicEra then
         -- Minor, plain, Greater and Superior Defense, and Forever's Phalanx
         -- (armor and max health, so it is in health too)
         protection = { 5997, 3389, 8951, 13445, 250329 },
-        -- Max health, a slot of its own: Minor Fortitude, Fortitude, Phalanx
-        health = { 2458, 3825, 250329 },
+        -- Max health, a slot of its own: Minor Fortitude, Fortitude (Lesser
+        -- Fortitude on Forever), Phalanx, and Forever's own Fortitude and
+        -- Greater Fortitude
+        health = { 2458, 3825, 250329, 250334, 250335 },
         -- Wisdom, Greater Intellect
         intellect = { 3383, 9179 },
         -- Winterfall Firewater, Juju Might
@@ -1509,7 +1511,9 @@ if WhoDoesWhat.StatElixirItems then
         end
     end
     WhoDoesWhat.StatElixirWants = {
-        strength = Physical,
+        -- Melee only: hunters just as Survival (Forever) or Melee Hunter,
+        -- the roles that want Battle Shout.
+        strength = function(m) return WhoDoesWhat:WantsBattleShout(m) end,
         agility = Physical,
         attackPower = function(m) return Physical(m) or Tank(m) end,
         twoPercent = function() return true end,

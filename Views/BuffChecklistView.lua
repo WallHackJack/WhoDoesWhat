@@ -384,8 +384,9 @@ for _, slot in ipairs({
     { key = "agilityScroll", petKey = "petAgilityScroll", category = "agility",
       nameKey = "CHECKLIST_SCROLL_AGILITY", statNameKey = "CHECKLIST_STAT_AGILITY",
       defaultIcon = 3012 }, -- Scroll of Agility
+    -- meleeOnly: a hunter only in a melee role (StatElixirWants.strength).
     { key = "strengthScroll", petKey = "petStrengthScroll", category = "strength",
-      nameKey = "CHECKLIST_SCROLL_STRENGTH", statNameKey = "CHECKLIST_STAT_STRENGTH",
+      meleeOnly = true, nameKey = "CHECKLIST_SCROLL_STRENGTH", statNameKey = "CHECKLIST_STAT_STRENGTH",
       defaultIcon = 954 }, -- Scroll of Strength
     { key = "protectionScroll", category = "protection", tankOnly = true,
       nameKey = "CHECKLIST_SCROLL_PROTECTION", statNameKey = "CHECKLIST_STAT_ARMOR",
@@ -1562,6 +1563,9 @@ local function CollectEntries()
             if slot.everyone then wanted = member ~= nil end
             if slot.manaOnly then wanted = manaUser end
             if slot.physicalOrTank then wanted = physical or tank end
+            if slot.meleeOnly then
+                wanted = member ~= nil and WhoDoesWhat:WantsBattleShout(member)
+            end
             if slot.wants then
                 wanted = member ~= nil and WhoDoesWhat.StatElixirWants[slot.category](member)
             end
