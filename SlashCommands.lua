@@ -127,6 +127,14 @@ function WhoDoesWhat:ToggleMainUI(input)
         self:OpenSyncLogView("wdw")
         return
     end
+    if input == "consumes" then
+        self:PrintConsumeLedger()
+        return
+    end
+    if input == "consumes on" or input == "consumes off" then
+        self:SetConsumeLedgerEnabled(input == "consumes on")
+        return
+    end
     if input == "pplog" then
         self:OpenPallyPowerLogView()
         return

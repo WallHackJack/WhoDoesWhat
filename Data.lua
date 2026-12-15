@@ -997,6 +997,38 @@ WhoDoesWhat.ConsumableAuraItems = {
     [1250920] = 250329, -- Elixir of the Phalanx (Forever)
 }
 
+-- Consumables used mid-fight, for the consume ledger (ConsumeLedger.lua),
+-- which also counts every Buff Checklist elixir, flask, scroll and juju. Each
+-- is matched by its use-spell; an id a client lacks is simply never seen.
+WhoDoesWhat.CombatConsumables = {
+    -- Mana: Minor, Lesser, plain, Greater, Superior, Major, Super, Fel
+    2455, 3385, 3827, 6149, 13443, 13444, 22832, 31677,
+    -- Healing: Minor, Lesser, plain, Greater, Superior, Major, Super
+    118, 858, 929, 1710, 3928, 13446, 22829,
+    -- Minor and Major Rejuvenation, Dark Rune, Demonic Rune
+    2456, 18253, 20520, 12662,
+    -- Rage, Great Rage, Mighty Rage
+    5631, 5633, 13442,
+    -- Limited Invulnerability, Free Action, Swiftness, Restorative,
+    -- Purification, Magic Resistance
+    3387, 5634, 2459, 9030, 13462, 9036,
+    -- Protection: Shadow, Fire, Frost, Holy, Nature, then the Greater Frost,
+    -- Fire, Nature, Shadow, Holy and Arcane
+    6048, 6049, 6050, 6051, 6052, 13456, 13457, 13458, 13459, 13460, 13461,
+    -- Goblin Sapper Charge, Dense Dynamite, Thorium and Iron Grenade, Oil of
+    -- Immolation
+    10646, 18641, 15993, 4390, 8956,
+    -- Whipper Root Tuber, Night Dragon's Breath
+    11951, 11952,
+    -- TBC: Haste, Destruction, Ironshield
+    22838, 22839, 22849,
+}
+-- Priced as another item: a Demonic Rune sells as nothing, but it is a Dark
+-- Rune's worth to whoever drinks it.
+WhoDoesWhat.ConsumePriceAs = {
+    [12662] = 20520, -- Demonic Rune -> Dark Rune
+}
+
 -- How long, in seconds, the buff from each Buff Checklist item lasts. Used when
 -- you use one while auras are hidden (Forever's combat restrictions): the
 -- checklist cannot read the buff, so it starts the timer itself.

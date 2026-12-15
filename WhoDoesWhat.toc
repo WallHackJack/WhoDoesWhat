@@ -67,6 +67,7 @@ Data.lua
 Permissions.lua
 TalentScanning.lua
 BuffTracking.lua
+ConsumeLedger.lua
 Assignments.lua
 AssignmentsActions.lua
 ActionItems.lua
@@ -118,3 +119,4 @@ Views\Settings\ChecklistSettings.lua
 Views\Settings\TestDevSettings.lua
 Views\AddonSettingsView.lua
 Views\CurseCalculatorView.lua
+Views\ConsumesView.lua

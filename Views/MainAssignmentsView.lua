@@ -65,6 +65,7 @@ local PAGE_DARK = THEME.pageDark
 local PAGE_COLORS = {
     members = PAGE_DARK, blessings = PAGE_DARK, assignments = PAGE_DARK,
     grid = PAGE_DARK, calculator = PAGE_DARK, logs = PAGE_DARK, settings = PAGE_DARK,
+    consumes = PAGE_DARK,
 }
 
 -- The two board pages, by page key. `title` heads the page in gold; `palette`
@@ -471,6 +472,8 @@ local function EnsureMainFrame()
         { label = L.TAB_CALCULATOR, page = "calculator",
             tooltip = L.TAB_CALCULATOR_TIP,
             build = ViewPage("BuildCurseCalculatorPage") },
+        { label = L.TAB_CONSUMES, page = "consumes", tooltip = L.TAB_CONSUMES_TIP,
+            build = ViewPage("BuildConsumesPage") },
         { label = SETTINGS_ICON .. L.TAB_SETTINGS, page = "settings",
             build = ViewPage("BuildAddonSettingsPage") },
         { label = L.TAB_ABOUT, page = "about", right = true, tooltip = L.TAB_ABOUT_TIP,

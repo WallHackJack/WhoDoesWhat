@@ -376,6 +376,10 @@ local function DescribeMessage(msg)
     if msg.t == "STONE" then
         return msg.holds and "carries a healthstone" or "has no healthstone"
     end
+    if msg.t == "USES" then
+        return msg.pull and "shares own consumable uses for a pull"
+            or "shares own consumable uses between pulls"
+    end
     if msg.t == "OBSERVE" then
         return "reports a direct talent inspection of " .. tostring(msg.player or "?")
     end
@@ -952,6 +956,12 @@ function Sync:Send(msg, channel, target)
     LogSync("sent", msg.t, "via", channel, target or "")
 end
 
+-- Our own consumable uses, for the consume ledger (no-op solo).
+function Sync:SendConsumeUses(msg)
+    local channel = GroupChannel()
+    if channel then self:Send(msg, channel) end
+end
+
 -- Broadcast the full board to the group (no-op solo).
 function Sync:BroadcastState(state, fingerprint, collectPeers)
     local channel = GroupChannel()
@@ -1400,6 +1410,14 @@ function Sync:OnCommReceived(prefix, text, distribution, sender)
 
     elseif msg.t == "STONE" then
         StoreStone(senderKey, msg.holds)
+
+    elseif msg.t == "USES" then
+        -- The sender's own consumable uses (ConsumeLedger.lua). Group
+        -- broadcasts only, and only ever about the sender. A new type needs no
+        -- protocol bump: older builds fall through and ignore it.
+        if distribution ~= "WHISPER" then
+            WhoDoesWhat:ReceiveConsumeUses(senderKey, msg)
+        end
 
     elseif msg.t == "VERSION" then
         -- Version was recorded before message dispatch; no payload needed.
