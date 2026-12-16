@@ -671,9 +671,11 @@ WhoDoesWhat.AlcoholItems = {
     21114, -- Rumsey Rum Dark
     20709, -- Rumsey Rum Light (buff 25037)
 }
--- Consumed instantly, so their buff is their use-spell rather than "Well Fed":
--- the food check matches these by spell id (BuffTracking's `itemSpells`).
--- On TBC the drinks join them.
+-- Not "Well Fed": the food check matches these by spell id (BuffTracking's
+-- `itemSpells`, the item's use-spell). On TBC the drinks join them. The two
+-- Argent Dawn sunfruits are sat-down food whose use-spell is only the 30
+-- seconds of eating; the 10-minute stat buff is a second spell it triggers,
+-- listed in the food check's `buffSpellIds`.
 local INSTANT_FOOD_ITEMS = {
     13813, -- Blessed Sunfruit Juice
     13810, -- Blessed Sunfruit
@@ -1162,6 +1164,14 @@ WhoDoesWhat.CoreRaidBuffs = {
             -- it is not "Well Fed".
         },
         itemSpells = INSTANT_FOOD_ITEMS,
+        -- Matched by spell id rather than name. The Argent Dawn sunfruits'
+        -- buffs, which their use-spells trigger once eaten (a healer's cheap
+        -- Spirit food, so it was whispering people who had eaten). Aura id
+        -- -> the item it came from, for the grid's tooltip.
+        buffSpellIds = {
+            [18141] = 13813, -- Blessed Sunfruit Juice: +10 Spirit, 10 min
+            [18125] = 13810, -- Blessed Sunfruit: +10 Strength, 10 min
+        },
         colorRGB = { r = 1, g = 0.82, b = 0 },
         defaultHunterPets = not features.isClassicEra,
         -- Nobody casts this one for you, so "Glow when responsible" has no

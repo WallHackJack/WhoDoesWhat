@@ -70,7 +70,9 @@ local sweepTargets, sweepCursor, sweepSeen = nil, 0, nil
 -- hasn't loaded yet has no spell to give, so it is asked for and the map is
 -- rebuilt when it arrives (GET_ITEM_INFO_RECEIVED below). A check's
 -- `itemSpells` does the same for things consumed instantly, whose buff is
--- their use-spell: Blessed Sunfruit and the drinks.
+-- their use-spell: the drinks. A check's `buffSpellIds` are aura ids matched
+-- as they are, for a buff that is neither its item's use-spell nor findable
+-- by name (the Blessed Sunfruits' 10-minute buffs).
 --
 -- `flaskSpells` marks the flasks among them, for the grid: it draws a flask
 -- once, in the battle column. `elixirItems` is the item each spell came from,
@@ -115,6 +117,13 @@ local function BuildNameMap()
             AddElixirSpells(key, WhoDoesWhat.ElixirItems.flask, true)
         end
         AddElixirSpells(key, check.itemSpells)
+        -- Auras known by spell id alone (the sunfruits' triggered buffs).
+        for spellId, itemId in pairs(check.buffSpellIds or {}) do
+            local keys = spellIdToKeys[spellId] or {}
+            keys[#keys + 1] = key
+            spellIdToKeys[spellId] = keys
+            elixirItems[spellId] = itemId
+        end
         -- A check of parts (School Power) counts each under its own key.
         for _, part in ipairs(check.parts or {}) do
             AddElixirSpells(part.key, part.itemSpells)
