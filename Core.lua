@@ -533,6 +533,12 @@ local defaults = {
         -- are NOT in here: their coverage is derived, never stored (see
         -- ComputeBuffGrid in Assignments.lua).
         raidAssignments = {},
+        -- The Totems section: shaman name -> { earth, fire, water, air = totem
+        -- key (Data.lua's ShamanTotems) or nil, spot = "B" or nil }. `spot` is
+        -- where in the fight the shaman stands (Forever's raid-wide totems
+        -- reach 30 yards, so a split raid needs a second set); nil is spot A.
+        -- Shared as STATE.totems and cleared with the board on leave.
+        totemAssignments = {},
         -- Custom paladin-buff rules (Buffing Rules > "Add (+)"): array of
         -- { buff = key, kind = "ignore"|"assign"|"guarantee", scope, value,
         -- only, except }. Written whole from the Add (+) pop-out and never

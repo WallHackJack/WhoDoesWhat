@@ -70,6 +70,7 @@ BuffTracking.lua
 ConsumeLedger.lua
 Assignments.lua
 AssignmentsActions.lua
+TotemAssignments.lua
 ActionItems.lua
 FakeRaid.lua
 Sync.lua
@@ -94,6 +95,7 @@ Views\Sections\CCSection.lua
 Views\Sections\MisdirectSection.lua
 Views\Sections\PaladinBuffsSection.lua
 Views\Sections\WarlockCursesSection.lua
+Views\Sections\ShamanTotemsSection.lua
 Views\AboutView.lua
 Views\MainAssignmentsView.lua
 Views\MembersView.lua

@@ -27,6 +27,7 @@ local Fill = select(2, ...).Fill
 --   Blessings     PaladinBuffsSection  Source of Truth + Buffing Rules
 --                 CustomRolesSection   the raid's shared + overridden roles
 --   Assignments   WarlockCursesSection fixed row per curse          (left)
+--                 ShamanTotemsSection  one row per shaman, 4 totems (left)
 --                 TankSection          one auto row per marked tank (right)
 --                 MisdirectSection     one auto row per hunter
 --                 CCSection            user-grown rows (the template for
@@ -77,7 +78,7 @@ local BOARD_PAGES = {
     blessings = { titleKey = "BOARD_BLESSINGS", palette = THEME.blessings,
         sections = { "PaladinBuffs", "CustomRoles" } },
     assignments = { titleKey = "BOARD_ASSIGNMENTS",
-        sections = { "WarlockCurses", "Tank", "Misdirect", "CC" } },
+        sections = { "WarlockCurses", "ShamanTotems", "Tank", "Misdirect", "CC" } },
 }
 
 -- Geometry. The title strip sits above each page's well. Blessings' sections

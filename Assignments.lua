@@ -2861,6 +2861,8 @@ local function ReconcileRosterAssignments()
     PruneDepartedAssignments()
     EnsureAutoRows(SectionByKey("tank"))
     EnsureAutoRows(SectionByKey("md"))
+    -- TotemAssignments.lua loads after this file; looked up at call time.
+    WhoDoesWhat.Totems.Reconcile()
 end
 
 -- Persist a static assignment (nil clears it), enforce exclusivity (picking

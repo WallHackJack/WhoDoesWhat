@@ -254,6 +254,62 @@ WhoDoesWhat.ClientFeatures = {
     -- one armor-debuff slot. Era and TBC keep them as separate debuffs.
     faerieFireSpellId = isForever and 9907 or nil, -- Faerie Fire (Rank 4)
 
+    -- Shaman totems for the Totems section, highest rank on this client, by
+    -- Data.lua's totem key. A missing key is a totem this client doesn't have:
+    -- Wrath of Air and Totem of Wrath are TBC's, and Forever removed Tranquil
+    -- Air (its development notes, October 2026).
+    shamanTotemSpellIds = isClassicEra and {
+        strengthOfEarth = 25361, -- Rank 5
+        stoneskin = 10408,       -- Rank 6
+        tremor = 8143,
+        searing = 10438,         -- Rank 6
+        flametongue = 16387,     -- Rank 4
+        frostResistance = 10479, -- Rank 3
+        magma = 10587,           -- Rank 4
+        manaSpring = 10497,      -- Rank 4
+        healingStream = 10463,   -- Rank 5
+        fireResistance = 10538,  -- Rank 3
+        poisonCleansing = 8166,
+        diseaseCleansing = 8170,
+        windfury = 10614,        -- Rank 3
+        graceOfAir = 25359,      -- Rank 3
+        tranquilAir = not isForever and 25908 or nil,
+        natureResistance = 10601, -- Rank 3
+        grounding = 8177,
+        windwall = 15112,        -- Rank 3
+    } or {
+        strengthOfEarth = 25528, -- Rank 6
+        stoneskin = 25509,       -- Rank 8
+        tremor = 8143,
+        totemOfWrath = 30706,
+        searing = 25533,         -- Rank 7
+        flametongue = 25557,     -- Rank 5
+        frostResistance = 25560, -- Rank 4
+        magma = 25552,           -- Rank 5
+        manaSpring = 25570,      -- Rank 5
+        healingStream = 25567,   -- Rank 6
+        fireResistance = 25563,  -- Rank 4
+        poisonCleansing = 8166,
+        diseaseCleansing = 8170,
+        windfury = 25587,        -- Rank 5
+        graceOfAir = 25359,      -- Rank 3 (TBC adds no rank)
+        wrathOfAir = 3738,
+        tranquilAir = 25908,
+        natureResistance = 25574, -- Rank 4
+        grounding = 8177,
+        windwall = 25577,        -- Rank 4
+    },
+    -- Forever made the buff totems reach every raid member within 30 yards of
+    -- the totem, not just the shaman's party: Windfury, Flametongue, Strength
+    -- of Earth, Grace of Air and the three resistance totems (development
+    -- notes, October 15 2026). The rest (Mana Spring, Healing Stream,
+    -- Stoneskin, Tremor...) still reach the party only. Elsewhere every totem
+    -- is party-only. Totem keys from Data.lua.
+    raidWideTotems = isForever and {
+        windfury = true, flametongue = true, strengthOfEarth = true, graceOfAir = true,
+        fireResistance = true, frostResistance = true, natureResistance = true,
+    } or {},
+
     -- Highest Greater Blessing ranks available in Classic Era.
     paladinBuffSpellIds = isClassicEra and {
         might = 25916,
