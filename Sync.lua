@@ -6,6 +6,7 @@ local WhoDoesWhat = LibStub("AceAddon-3.0"):GetAddon("WhoDoesWhat")
 -- What syncs:
 --   - roles            (db.profile.assignments: player name -> role id)
 --   - tank / CC / misdirect rows (tankAssignments / ccAssignments / mdAssignments)
+--   - shaman totems (totemAssignments, the Totems section)
 --   - static rows EXCEPT paladin buff keys (today that's the warlock
 --     curses). Paladin blessings aren't assigned at all anymore -- coverage
 --     is computed per client from roster + roles + talents (ComputeBuffGrid,
@@ -210,7 +211,7 @@ end
 local KNOWN_STATE_KEYS = {
     roles = true, tank = true, cc = true, md = true, static = true,
     paladinStrategy = true, pallyBuffSource = true, perms = true,
-    customRoles = true,
+    customRoles = true, totems = true,
 }
 
 -- Board keys from the last applied remote state that this build doesn't
@@ -245,6 +246,7 @@ local function Snapshot()
         static = static,
         paladinStrategy = p.paladinBuffRules,
         customRoles = p.raidCustomRoles,
+        totems = p.totemAssignments,
         pallyBuffSource = p.settings.pallyBuffSource or "wdw",
         perms = { mode = p.permissions.mode, assistant = p.permissions.assistant },
     }
@@ -286,6 +288,7 @@ local function ApplySnapshot(state)
     refill(p.mdAssignments, state.md)
     refill(p.paladinBuffRules, state.paladinStrategy)
     refill(p.raidCustomRoles, state.customRoles)
+    refill(p.totemAssignments, state.totems)
     p.settings.pallyBuffSource = state.pallyBuffSource == "pallypower"
         and "pallypower" or "wdw"
 
@@ -311,6 +314,7 @@ local function BoardNonEmpty()
     if next(p.assignments) then return true end
     if #p.paladinBuffRules > 0 then return true end
     if #p.raidCustomRoles > 0 then return true end
+    if next(p.totemAssignments) then return true end
     for id in pairs(p.raidAssignments) do
         if IsSyncedStaticRow(id) then return true end
     end
@@ -1157,6 +1161,7 @@ function Sync:OnGroupLeft()
     wipe(p.ccAssignments)
     wipe(p.mdAssignments)
     wipe(p.raidAssignments)
+    wipe(p.totemAssignments)
     wipe(p.paladinBuffRules)
     -- Published custom roles were that raid's, not ours. The library entries
     -- they were copied from are untouched and can be added to the next one.

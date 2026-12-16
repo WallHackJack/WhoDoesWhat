@@ -2093,6 +2093,101 @@ WhoDoesWhat.FaerieFire = faerieFireSpellId and {
     spellId = faerieFireSpellId,
 } or nil
 
+-- Shaman totems for the Totems section, one list per element in the order the
+-- totem bar shows them. Each list is in priority order: Auto gives a shaman
+-- the first totem that fits (Assignments' AutoAssignTotems says what fits).
+--   key          stable id, stored on the board and synced
+--   melee        only melee want it (Auto skips it for a party with none)
+--   situational  a fight-specific pick (resistances, cleansing): never Auto's
+--   requiresRole the shaman must hold this role for Auto to pick it
+--   raidWide     reaches every raider within 30 yards, not just the party
+--                (Forever; ClientFeatures.raidWideTotems), so one per spot
+--                is enough and a second copy is wasted
+--   blocks       a buff that can't sit beside this one (Windfury Totem and
+--                Flametongue Totem are both weapon procs)
+-- Totems this client doesn't have (no spell id) are left out.
+local totemSpellIds = features.shamanTotemSpellIds
+local raidWideTotems = features.raidWideTotems
+WhoDoesWhat.TotemElements = { "earth", "fire", "water", "air" }
+WhoDoesWhat.TotemElementInfo = {
+    earth = { nameKey = "TOTEM_ELEMENT_EARTH", icon = "Interface\\Icons\\INV_Elemental_Primal_Earth" },
+    fire = { nameKey = "TOTEM_ELEMENT_FIRE", icon = "Interface\\Icons\\INV_Elemental_Primal_Fire" },
+    water = { nameKey = "TOTEM_ELEMENT_WATER", icon = "Interface\\Icons\\INV_Elemental_Primal_Water" },
+    air = { nameKey = "TOTEM_ELEMENT_AIR", icon = "Interface\\Icons\\INV_Elemental_Primal_Air" },
+}
+do
+    local byElement = {
+        earth = {
+            { key = "strengthOfEarth", icon = "Interface\\Icons\\Spell_Nature_EarthBindTotem",
+                nameKey = "TOTEM_STRENGTH_OF_EARTH", melee = true },
+            { key = "stoneskin", icon = "Interface\\Icons\\Spell_Nature_StoneSkinTotem",
+                nameKey = "TOTEM_STONESKIN" },
+            { key = "tremor", icon = "Interface\\Icons\\Spell_Nature_TremorTotem",
+                nameKey = "TOTEM_TREMOR", situational = true },
+        },
+        fire = {
+            { key = "totemOfWrath", icon = "Interface\\Icons\\Spell_Fire_TotemOfWrath",
+                nameKey = "TOTEM_WRATH", requiresRole = "shaman_ele" },
+            { key = "searing", icon = "Interface\\Icons\\Spell_Fire_SearingTotem",
+                nameKey = "TOTEM_SEARING" },
+            { key = "flametongue", icon = "Interface\\Icons\\Spell_Nature_GuardianWard",
+                nameKey = "TOTEM_FLAMETONGUE", melee = true, blocks = "windfury" },
+            { key = "frostResistance", icon = "Interface\\Icons\\Spell_FrostResistanceTotem_01",
+                nameKey = "TOTEM_FROST_RESISTANCE", situational = true },
+            { key = "magma", icon = "Interface\\Icons\\Spell_Fire_SelfDestruct",
+                nameKey = "TOTEM_MAGMA", situational = true },
+        },
+        water = {
+            { key = "manaSpring", icon = "Interface\\Icons\\Spell_Nature_ManaRegenTotem",
+                nameKey = "TOTEM_MANA_SPRING" },
+            { key = "healingStream", icon = "Interface\\Icons\\INV_Spear_04",
+                nameKey = "TOTEM_HEALING_STREAM" },
+            { key = "fireResistance", icon = "Interface\\Icons\\Spell_FireResistanceTotem_01",
+                nameKey = "TOTEM_FIRE_RESISTANCE", situational = true },
+            { key = "poisonCleansing", icon = "Interface\\Icons\\Spell_Nature_PoisonCleansingTotem",
+                nameKey = "TOTEM_POISON_CLEANSING", situational = true },
+            { key = "diseaseCleansing", icon = "Interface\\Icons\\Spell_Nature_DiseaseCleansingTotem",
+                nameKey = "TOTEM_DISEASE_CLEANSING", situational = true },
+        },
+        air = {
+            { key = "windfury", icon = "Interface\\Icons\\Spell_Nature_Windfury",
+                nameKey = "TOTEM_WINDFURY", melee = true, blocks = "flametongue" },
+            { key = "graceOfAir", icon = "Interface\\Icons\\Spell_Nature_InvisibilityTotem",
+                nameKey = "TOTEM_GRACE_OF_AIR", melee = true },
+            { key = "wrathOfAir", icon = "Interface\\Icons\\Spell_Nature_SlowingTotem",
+                nameKey = "TOTEM_WRATH_OF_AIR" },
+            { key = "tranquilAir", icon = "Interface\\Icons\\Spell_Nature_Brilliance",
+                nameKey = "TOTEM_TRANQUIL_AIR" },
+            { key = "natureResistance", icon = "Interface\\Icons\\Spell_Nature_NatureResistanceTotem",
+                nameKey = "TOTEM_NATURE_RESISTANCE", situational = true },
+            { key = "grounding", icon = "Interface\\Icons\\Spell_Nature_GroundingTotem",
+                nameKey = "TOTEM_GROUNDING", situational = true },
+            { key = "windwall", icon = "Interface\\Icons\\Spell_Nature_EarthBind",
+                nameKey = "TOTEM_WINDWALL", situational = true },
+        },
+    }
+    local totems, list = {}, {}
+    for _, element in ipairs(WhoDoesWhat.TotemElements) do
+        totems[element] = {}
+        for _, record in ipairs(byElement[element]) do
+            local spellId = totemSpellIds[record.key]
+            if spellId then
+                record.element = element
+                record.spellId = spellId
+                record.nameSpell = spellId
+                record.raidWide = raidWideTotems[record.key] or nil
+                totems[element][#totems[element] + 1] = record
+                list[#list + 1] = record
+            end
+        end
+    end
+    -- element -> priority-ordered records; TotemByKey for lookups by stored key.
+    WhoDoesWhat.ShamanTotems = totems
+    WhoDoesWhat.ShamanTotemList = list
+    WhoDoesWhat.TotemByKey = {}
+    for _, record in ipairs(list) do WhoDoesWhat.TotemByKey[record.key] = record end
+end
+
 -- nil where the client has no Improved Healthstone; every healthstone feature
 -- (scan, sync, header icons, tooltips) checks this table first.
 local healthstoneClient = WhoDoesWhat.ClientFeatures.warlockHealthstone
@@ -3415,11 +3510,11 @@ function WhoDoesWhat:LocalizeData()
     LocalizeRecord(self.WarlockHealthstone)
     LocalizeRecord(self.FaerieFire)
     for _, list in ipairs({ self.PaladinAuras, self.WarriorShouts, self.CCSpells,
-        self.RaidTargetMarkers }) do
+        self.RaidTargetMarkers, self.ShamanTotemList }) do
         for _, record in ipairs(list) do LocalizeRecord(record) end
     end
     for _, map in ipairs({ self.PaladinBuffs, self.StatusBarBackgrounds,
-        self.WarlockCurses, self.RaidDebuffs, self.BasicWowRoles }) do
+        self.WarlockCurses, self.RaidDebuffs, self.BasicWowRoles, self.TotemElementInfo }) do
         for _, record in pairs(map) do LocalizeRecord(record) end
     end
     for _, check in pairs(self.StatusBarChecks) do

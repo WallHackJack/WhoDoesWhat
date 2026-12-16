@@ -170,6 +170,7 @@ local function WipeBoard(profile)
     wipe(profile.tankAssignments)
     wipe(profile.ccAssignments)
     wipe(profile.mdAssignments)
+    wipe(profile.totemAssignments)
 end
 
 -- Repaint every window that reads the roster or the board.
