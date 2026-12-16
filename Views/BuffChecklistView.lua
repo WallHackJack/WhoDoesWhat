@@ -627,23 +627,29 @@ local function OwnBuffs(unit)
     end
     local list, byName = {}, {}
     for i = 1, 40 do
-        local name, icon, count, duration, expirationTime, spellId
+        local name, icon, count, duration, expirationTime, spellId, source
         if GetBuffDataByIndex then
             local aura = GetBuffDataByIndex(unit, i)
             if not aura then break end
-            name, icon, count, duration, expirationTime, spellId = aura.name, aura.icon,
-                aura.applications, aura.duration, aura.expirationTime, aura.spellId
+            name, icon, count, duration, expirationTime, spellId, source = aura.name,
+                aura.icon, aura.applications, aura.duration, aura.expirationTime,
+                aura.spellId, aura.sourceUnit
         else
             local _
-            name, icon, count, _, duration, expirationTime, _, _, _, spellId =
+            name, icon, count, _, duration, expirationTime, source, _, _, spellId =
                 UnitBuff(unit, i)
             if not name then break end
         end
+        -- Put on you by someone else (a juju thrown by a friend): kept by
+        -- name, since a unit token means nothing once the auras are frozen.
+        local fromOther = source and not UnitIsUnit(source, "player")
+            and not UnitIsUnit(source, "pet") and UnitName(source) or nil
         local buff = {
             name = name, icon = icon, spellId = spellId, count = count,
             duration = duration, expirationTime = expirationTime,
             remaining = expirationTime and expirationTime > 0
                 and expirationTime - GetTime() or nil,
+            fromOther = fromOther,
         }
         list[#list + 1] = buff
         byName[name] = buff
@@ -1525,7 +1531,12 @@ local function CollectEntries()
         -- The slot is full so it isn't missing, but it glows as expiring: it
         -- wants replacing. Compared by spell id where both have one, since a
         -- scroll's ranks all share a name.
-        if active and entry.useItem and not active.classBuff then
+        --
+        -- Unless someone else put it on you: a juju a friend threw is one you
+        -- can't drink over (Juju Power blocks the weaker Strength elixirs), so
+        -- it simply fills the slot until it fades and the pick comes back.
+        entry.appliedBy = active and active.fromOther
+        if active and entry.useItem and not active.classBuff and not entry.appliedBy then
             local pickedName, pickedSpellId = GetItemSpell(entry.useItem)
             if pickedSpellId and active.spellId then
                 entry.otherActive = pickedSpellId ~= active.spellId
@@ -2333,6 +2344,9 @@ local function ShowTooltip(btn)
             local c = WhoDoesWhat:GetBuffChecklistGlowColor("expiring")
             GameTooltip:AddLine(L.CHECKLIST_NOT_PICKED:format(PickNoun(entry)),
                 c.r, c.g, c.b)
+        end
+        if entry.appliedBy then
+            GameTooltip:AddLine(L.CHECKLIST_FROM:format(entry.appliedBy), 0.8, 0.8, 0.8)
         end
         local source = not entry.selfSupplied
             and WhoDoesWhat:GetBuffSource(entry.target or WhoDoesWhat:PlayerKey(), entry.key)
