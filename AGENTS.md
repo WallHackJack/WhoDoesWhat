@@ -26,6 +26,7 @@ For the user-facing overview, see [README.md](README.md). For the detailed imple
 - `TalentScanning.lua` / `BuffTracking.lua`: talent and live blessing state.
 - `Assignments.lua`: assignment model and paladin-buff computation.
 - `AssignmentsActions.lua`: tank, CC, and misdirect mutation API.
+- `TotemAssignments.lua`: shaman totem model (per-shaman totems, spots, Auto priority).
 - `Sync.lua`: versioned AceComm board synchronization.
 - `PallyPowerBridge.lua`: computed-plan translation to PallyPower.
 - `UnitMenuExtensions.lua` / `RaidMenuExtensions.lua`: Blizzard UI integration.
