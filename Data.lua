@@ -1074,9 +1074,13 @@ WhoDoesWhat.MeleeExtras = {
     -- +1 physical damage for 10 minutes
     { key = "boglingRoot", itemId = 5206, spellId = 5665,
       setting = "buffChecklistBoglingRoot", nameKey = "CHECKLIST_TRACK_BOGLING_ROOT" },
-    -- A fire damage proc on melee hits, 10 minutes; not Well Fed, so it stacks
+    -- A fire damage proc on melee hits, 10 minutes; not Well Fed, so it stacks.
+    -- `elixirs`: while its buff is up, the checklist also offers these stat
+    -- elixir slots (StatElixirItems), since the proc scales with fire and
+    -- spell damage: Firepower and Arcane.
     { key = "dragonbreathChili", itemId = 12217, spellId = 15852,
-      setting = "buffChecklistDragonbreathChili", nameKey = "CHECKLIST_TRACK_DRAGONBREATH_CHILI" },
+      setting = "buffChecklistDragonbreathChili", nameKey = "CHECKLIST_TRACK_DRAGONBREATH_CHILI",
+      elixirs = { firePower = true, spellPower = true } },
 }
 
 -- Forever's account-wide pet collection (Retail's C_PetJournal), for the
