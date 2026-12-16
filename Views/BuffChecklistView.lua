@@ -1556,6 +1556,21 @@ local function CollectEntries()
     -- A stat slot takes a scroll or an elixir, so it is "used", not "read".
     local noun, verb = "scroll", "Read"
     if statSlots then noun, verb = "consumable", "Use" end
+    -- A melee extra that is on and up (Dragonbreath Chili) adds the elixir
+    -- slots that feed it (its `elixirs`), whatever the role.
+    local extraElixirs = {}
+    for _, extra in ipairs(WhoDoesWhat.MeleeExtras) do
+        if extra.elixirs and WhoDoesWhat.db.char[extra.setting] then
+            for _, b in ipairs(buffs) do
+                if b.spellId == extra.spellId then
+                    for category in pairs(extra.elixirs) do
+                        extraElixirs[category] = true
+                    end
+                    break
+                end
+            end
+        end
+    end
     if WhoDoesWhat.ScrollItems and WhoDoesWhat.db.char.buffChecklistScrolls then
         for _, slot in ipairs(SCROLL_SLOTS) do
             local wanted = physical
@@ -1568,6 +1583,7 @@ local function CollectEntries()
             end
             if slot.wants then
                 wanted = member ~= nil and WhoDoesWhat.StatElixirWants[slot.category](member)
+                if extraElixirs[slot.category] then wanted = true end
             end
             if slot.rowScope then
                 local scope = WhoDoesWhat:GetStatusBarCheckOptions(
