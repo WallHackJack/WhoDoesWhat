@@ -1349,15 +1349,35 @@ if USES_TRAIT_TREE and Inspector then
     -- client refuses (offline, say) is passed over rather than holding up the
     -- rest. Idle once everyone is read; a later respec reaches us through WDW
     -- sync or the Members row's Rescan.
+    --
+    -- An inspect the client sends can still never answer: the server drops
+    -- it, another addon's inspect replaces it, or INSPECT_READY lands in combat
+    -- and the watcher above ignores it. Such a member stays unread, and a scan
+    -- that always restarts at raid1 would ask for them every tick and never
+    -- reach anyone listed after them -- in a 40-man that froze detection for
+    -- most of the raid. So each member asked waits ASK_RETRY seconds before
+    -- being asked again, and the scan resumes after whoever it asked last.
+    local ASK_RETRY = 30
+    local askedAt = {}
+    local nextSlot = 1
     C_Timer.NewTicker(3, function()
         if not IsInGroup() or InCombatLockdown() then return end
         WhoDoesWhat.Profiling.Begin("talents.askinspect")
         local raid = IsInRaid()
-        for i = 1, raid and GetNumGroupMembers() or GetNumSubgroupMembers() do
+        local count = raid and GetNumGroupMembers() or GetNumSubgroupMembers()
+        local playerGUID = UnitGUID("player")
+        local now = GetTime()
+        if nextSlot > count then nextSlot = 1 end
+        for step = 0, count - 1 do
+            local i = (nextSlot - 1 + step) % count + 1
             local unit = (raid and "raid" or "party") .. i
             local guid = UnitGUID(unit)
-            if guid and guid ~= UnitGUID("player") and inspectedPoints[guid] == nil
+            if guid and not WhoDoesWhat:IsSecret(guid) and guid ~= playerGUID
+                and inspectedPoints[guid] == nil
+                and now - (askedAt[guid] or -ASK_RETRY) >= ASK_RETRY
                 and RequestInspect(unit) ~= 0 then
+                askedAt[guid] = now
+                nextSlot = i + 1
                 if WhoDoesWhat.LOG_TALENTS then
                     WhoDoesWhat:Print("Requesting inspect of "
                         .. WhoDoesWhat:UnitKey(unit) .. ".")
