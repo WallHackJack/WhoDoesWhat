@@ -1,5 +1,12 @@
 package-as: WhoDoesWhat
 
+# The notes CurseForge shows for a new version, in place of the raw commit log.
+# Holds only the version being released. Not in the ignore list below: if the
+# packager can't find this file it goes back to the commit log.
+manual-changelog:
+    filename: RELEASE_NOTES.md
+    markup-type: markdown
+
 ignore:
     # Repository artwork, not a game asset: the client cannot draw a PNG, so
     # this one is only ever the README's and the project page's. Media/Icon.tga

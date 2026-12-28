@@ -1,0 +1,6 @@
+- New Shaman Totems section: assign each shaman an Earth, Fire, Water and Air totem, or let Auto fill them in by priority.
+- WoW Forever: Auto gives each raid-wide totem to one shaman, and an A/B spot button gives a split raid a second set.
+- Buff Checklist: Firepower and Arcane elixir slots appear while Dragonbreath Chili is up.
+- Buff Checklist: a consumable someone else put on you, such as Juju Power, fills its slot, and the tooltip says who it came from.
+- Blessed Sunfruit and Blessed Sunfruit Juice count as food buffs.
+- WoW Forever: fixed raid spec detection getting stuck on one player who couldn't be inspected.
