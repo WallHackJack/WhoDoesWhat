@@ -3,6 +3,9 @@
 - Buff Checklist: Firepower and Arcane elixir slots appear while Dragonbreath Chili is up.
 - Buff Checklist: a consumable someone else put on you, such as Juju Power, fills its slot, and the tooltip says who it came from.
 - Blessed Sunfruit and Blessed Sunfruit Juice count as food buffs.
+- Buff Checklist: a warlock whose Demonic Sacrifice buff is right for their spec no longer gets the missing demon warning. A sacrifice that doesn't suit the spec glows, and the tooltip names the usual one.
+- WoW Forever: with Demonic Pact, the Buff Checklist still asks for a second demon after the sacrifice.
+- WoW Forever: the Buff Checklist has a Firestone/Spellstone slot for warlocks, separate from the wizard oil, and knows the Incubus.
 - WoW Forever: fixed raid spec detection getting stuck on one player who couldn't be inspected.
 - WoW Forever: tanks already promoted to Main Tank are no longer reported as needing promotion.
 - WoW Forever: a Main Tank switched to a non-tank role is marked in red with an X on the raid page, with a warning sound, so you can remove the mark.

@@ -385,8 +385,45 @@ WhoDoesWhat.WarlockDemons = {
     { key = "imp",        spellId = 688,   npcId = 416 },   -- Summon Imp
     { key = "voidwalker", spellId = 697,   npcId = 1860 },  -- Summon Voidwalker
     { key = "succubus",   spellId = 712,   npcId = 1863 },  -- Summon Succubus
+    { key = "incubus",    spellId = 713,   npcId = 185317 }, -- Summon Incubus (Forever)
     { key = "felhunter",  spellId = 691,   npcId = 417 },   -- Summon Felhunter
     { key = "felguard",   spellId = 30146, npcId = 17252 }, -- Summon Felguard (TBC)
+}
+-- Demonic Sacrifice, for the checklist's demon slot: a warlock who sacrificed
+-- the demon their spec wants is not missing a pet.
+--   auras  the buff each demon leaves on you, by spell id -> WarlockDemons key
+--          (an incubus leaves the succubus's)
+--   right  per role, the demons guides sacrifice, the usual one first. Any
+--          other is flagged. A role not listed (the tank, or none set) takes
+--          any sacrifice.
+--   pact   the talent that keeps the buff with a second demon out, so its
+--          owner should still have one.
+-- Forever swapped the buffs round (imp Shadow, succubus Fire) and its list is
+-- from Wowhead's Forever guides, 2026-12: Affliction sacrifices the imp;
+-- Demonology the succubus (Fire build) or the imp (Shadow build); Destruction
+-- the succubus, though theforeverguides.com says the imp, so both pass there.
+-- Elsewhere the succubus is Shadow and the imp Fire, and the damage demons pass
+-- for every damage spec.
+WhoDoesWhat.DemonicSacrifice = {
+    spellId = 18788,
+    auras = {
+        [18789] = "imp",
+        [18790] = "voidwalker",
+        [18791] = "succubus",
+        [18792] = "felhunter",
+        [35701] = "felguard", -- TBC
+    },
+    right = features.isForever and {
+        warlock_affl = { "imp" },
+        warlock_demo = { "succubus", "imp" },
+        warlock_destro = { "succubus", "imp" },
+    } or {
+        warlock_affl = { "succubus", "imp", "felguard" },
+        warlock_demo = { "succubus", "imp", "felguard" },
+        warlock_destro = { "succubus", "imp", "felguard" },
+    },
+    pact = features.isForever and { key = "demonicPact", talent = true,
+        spell = { name = GetSpellInfo(425464) or "Demonic Pact" } } or nil,
 }
 -- Gathering trackers for the Buff Checklist's tracking swapper, any class:
 -- one runs at a time, and shows as a buff while it does.
@@ -629,6 +666,24 @@ WhoDoesWhat.PoisonItems = {
 for _, pair in ipairs(WhoDoesWhat.PoisonItems) do
     table.insert(WhoDoesWhat.WeaponEnchantItems, pair)
 end
+
+-- Forever's Firestones and Spellstones, the same shape: an imbue of their own
+-- that sits beside a wizard oil the way a poison does, so a warlock's weapon
+-- gets a slot for one. Kept out of the list above: elsewhere they are off-hand
+-- items, and a conjured stone is nothing spent. Enchant ids are from each
+-- stone's use-spell on Wowhead. `creates` are the conjure spells' first ranks.
+WhoDoesWhat.WarlockStones = features.isForever and {
+    creates = { 6366, 2362 }, -- Create Firestone, Create Spellstone
+    items = {
+        { 1254, 1803 },  -- Lesser Firestone
+        { 13699, 1823 }, -- Firestone
+        { 13700, 1824 }, -- Greater Firestone
+        { 13701, 1825 }, -- Major Firestone
+        { 5522, 8059 },  -- Spellstone
+        { 13602, 8060 }, -- Greater Spellstone
+        { 13603, 8061 }, -- Major Spellstone
+    },
+} or nil
 
 -- Windfury's temporary weapon enchants, by the enchant id GetWeaponEnchantInfo
 -- returns: what a weapon kept bare for Windfury counts as covered by.
@@ -1056,6 +1111,10 @@ WhoDoesWhat.ConsumableDurations = {
         [23123] = 60 * 60, -- Blessed Wizard Oil
     },
 }
+-- Warlock stones: 2 hours by a player guide, not seen in game yet.
+for _, pair in ipairs(WhoDoesWhat.WarlockStones and WhoDoesWhat.WarlockStones.items or {}) do
+    WhoDoesWhat.ConsumableDurations.items[pair[1]] = 2 * 60 * 60
+end
 
 -- Forever's Cozy Sleeping Bag: 1% experience per stack, up to 3, until 60.
 -- ponytail: item id is Season of Discovery's bag, assumed reused on Forever;

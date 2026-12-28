@@ -298,11 +298,21 @@ local weaponItems, itemByEnchant, enchantByItem = {}, {}, {}
 -- Poisons get their own slot per weapon where they sit beside a stone
 -- (separatePoisons), and leave the weapon slot's own picker there.
 local separatePoisons = WhoDoesWhat.ClientFeatures.separatePoisons
-local POISON_SLOT = { mainHandPoison = true, offHandPoison = true }
 local poisonItems = {}
 for _, pair in ipairs(WhoDoesWhat.PoisonItems) do poisonItems[pair[1]] = true end
+-- Picker kind -> the items it offers. A warlock's stone (Forever) sits beside
+-- an oil the same way, and uses the poison slot's machinery throughout.
+local POISON_SLOT = { mainHandPoison = poisonItems, offHandPoison = poisonItems,
+    mainHandStone = {}, offHandStone = {} }
 for _, pair in ipairs(WhoDoesWhat.WeaponEnchantItems) do
     weaponItems[pair[1]] = pair[3] or true
+    itemByEnchant[pair[2]] = pair[1]
+    enchantByItem[pair[1]] = pair[2]
+end
+
+for _, pair in ipairs(WhoDoesWhat.WarlockStones and WhoDoesWhat.WarlockStones.items or {}) do
+    POISON_SLOT.mainHandStone[pair[1]] = true
+    POISON_SLOT.offHandStone[pair[1]] = true
     itemByEnchant[pair[2]] = pair[1]
     enchantByItem[pair[1]] = pair[2]
 end
@@ -857,7 +867,7 @@ local function BagChoices(kind)
         elseif consumableChoices[kind] then
             wanted = consumableChoices[kind][id]
         elseif POISON_SLOT[kind] then
-            wanted = poisonItems[id] and GetItemSpell(id) ~= nil
+            wanted = POISON_SLOT[kind][id] and GetItemSpell(id) ~= nil
         else
             local fits = weaponItems[id]
             wanted = fits and (fits == true or fits == edge)
@@ -879,18 +889,24 @@ local function WieldsWeapon(slot)
     return classID == ITEM_CLASS_WEAPON
 end
 
--- C_Item.GetWeaponEnchantInfo's enchantType for a rogue poison; a stone or
--- oil reports 2.
+-- C_Item.GetWeaponEnchantInfo's enchantType for a rogue poison (the client
+-- calls it an imbue); a stone or oil reports 2.
 local POISON_ENCHANT_TYPE = 3
 
 -- Forever: one weapon's enchants, as the weapon's own slot (stone, oil,
--- Windfury) and its poison.
+-- Windfury) and its poison or warlock stone. The stones are matched by enchant
+-- id too, in case one reports as an oil would.
 local function ReadWeaponSlot(weaponSlot)
     local weapon, poison = {}, {}
     for _, e in ipairs(C_Item.GetWeaponEnchantInfo(weaponSlot) or {}) do
         if e.hasEnchant then
             local state = { true, e.timeLeft, e.enchantID, e.charges }
-            if e.enchantType == POISON_ENCHANT_TYPE then poison = state else weapon = state end
+            if e.enchantType == POISON_ENCHANT_TYPE
+                or POISON_SLOT.mainHandStone[itemByEnchant[e.enchantID] or 0] then
+                poison = state
+            else
+                weapon = state
+            end
         end
     end
     return weapon, poison
@@ -1273,6 +1289,64 @@ function WhoDoesWhat:CompanionChoices()
     return out
 end
 
+-- Whether this warlock can conjure a Firestone or Spellstone (Forever).
+function WhoDoesWhat:KnowsWarlockStones()
+    for _, id in ipairs(self.WarlockStones and self.WarlockStones.creates or {}) do
+        local name = GetSpellInfo(id)
+        -- By name: that only answers for spells in the spellbook.
+        if name and GetSpellInfo(name) then return true end
+    end
+    return false
+end
+
+-- The demon slot of a warlock with a Demonic Sacrifice buff up (`buffs`, from
+-- OwnBuffs): the right sacrifice for their spec counts as the demon, or, with
+-- Demonic Pact, as well as the one out. A wrong one glows as a wrong pick does.
+function WhoDoesWhat:ApplyDemonicSacrifice(entry, buffs)
+    local info = self.DemonicSacrifice
+    -- Remembered for a sacrifice made while auras are hidden (OnEvent).
+    if entry.running then watch.demonOut = entry.running.key end
+    local index, buff, key
+    for i, b in ipairs(buffs) do
+        key = b.spellId and info.auras[b.spellId]
+        if key then index, buff = i, b break end
+    end
+    if not buff then return end
+    local pact = info.pact and WantsSelfCast(info.pact)
+    if entry.running and not pact then
+        -- Any summon cancels it. Only a held list can still show it: drop it,
+        -- so the demon dying later doesn't read as sacrificed.
+        table.remove(buffs, index)
+        return
+    end
+
+    local demon, usual
+    local right = info.right[self:GetAssignedRole(self:PlayerKey()) or ""]
+    for _, d in ipairs(self.WarlockDemons) do
+        if d.key == key then demon = d end
+        if right and d.key == right[1] then usual = d end
+    end
+    local wrong = right ~= nil
+    for _, k in ipairs(right or {}) do
+        if k == key then wrong = false end
+    end
+    entry.sacrificed = demon
+    entry.remaining = buff.remaining
+    if wrong then
+        entry.otherActive, entry.usualSacrifice = true, usual
+        entry.selected = usual
+        entry.has = not pact or entry.running ~= nil
+    elseif not pact then
+        -- No right-click: summoning anything would cancel the buff.
+        entry.selected, entry.has = nil, true
+    elseif entry.selected and (entry.selected.key == key
+        or key == "succubus" and entry.selected.key == "incubus") then
+        -- The pick is the demon given up; bringing it back cancels the buff.
+        entry.selected, entry.has = entry.running, entry.running ~= nil
+    end
+    if not entry.running and not pact and demon then entry.icon = demon.icon end
+end
+
 local function CollectEntries()
     local entries = Assign.GetPlayerBuffChecklist()
     local picks = Picks()
@@ -1366,6 +1440,9 @@ local function CollectEntries()
             if swapper.conjures and running then
                 entry.useItem = running.itemId
                 entry.useCount = GetItemCount(running.itemId, false, true)
+            end
+            if swapper.key == "demon" then
+                WhoDoesWhat:ApplyDemonicSacrifice(entry, buffs)
             end
             entry.missing = not entry.has
             entries[#entries + 1] = entry
@@ -1750,15 +1827,17 @@ local function CollectEntries()
             entry.missing = not entry.has
             weaponEntries[#weaponEntries + 1] = entry
 
-            if separatePoisons and select(2, UnitClass("player")) == "ROGUE" then
+            local stone = class == "WARLOCK" and WhoDoesWhat:KnowsWarlockStones()
+            if separatePoisons and (class == "ROGUE" or stone) then
                 local poison = states[weapon.hand + 2] or {}
-                local kind = weapon.key .. "Poison"
+                local kind = weapon.key .. (stone and "Stone" or "Poison")
                 local p = {
                     id = "poison:" .. weapon.key, key = kind, pick = kind,
                     slot = weapon.slot, poison = true, selfSupplied = true,
-                    pickNoun = "poison", useVerb = "Apply",
+                    pickNoun = stone and "stone" or "poison", useVerb = "Apply",
                     enchanted = poison[1] and true or false,
-                    name = L.CHECKLIST_WEAPON_POISON:format(weapon.name),
+                    name = (stone and L.CHECKLIST_WEAPON_STONE
+                        or L.CHECKLIST_WEAPON_POISON):format(weapon.name),
                     icon = GetInventoryItemTexture("player", weapon.slot),
                     handLabel = weapon.shortLabel,
                 }
@@ -1893,6 +1972,7 @@ local PICKER_TITLES = {
     food = "CHECKLIST_PICKER_FOOD", alcohol = "CHECKLIST_PICKER_ALCOHOL",
     mainHand = "CHECKLIST_MAIN_HAND", offHand = "CHECKLIST_OFF_HAND",
     mainHandPoison = "CHECKLIST_MAIN_HAND_POISON", offHandPoison = "CHECKLIST_OFF_HAND_POISON",
+    mainHandStone = "CHECKLIST_WARLOCK_STONE", offHandStone = "CHECKLIST_WARLOCK_STONE",
     battleElixir = "CHECK_BATTLE_ELIXIR", guardianElixir = "CHECK_GUARDIAN_ELIXIR",
     petFood = "CHECKLIST_PET_FOOD",
     agilityScroll = "CHECKLIST_SCROLL_AGILITY", strengthScroll = "CHECKLIST_SCROLL_STRENGTH",
@@ -1909,7 +1989,8 @@ local PICK_NOUN_KEYS = {
     food = "CHECKLIST_NOUN_FOOD", drink = "CHECKLIST_NOUN_DRINK",
     ["pet food"] = "CHECKLIST_NOUN_PET_FOOD", scroll = "CHECKLIST_NOUN_SCROLL",
     elixir = "CHECKLIST_NOUN_ELIXIR", enchant = "CHECKLIST_NOUN_ENCHANT",
-    poison = "CHECKLIST_NOUN_POISON", crystal = "CHECKLIST_NOUN_CRYSTAL",
+    poison = "CHECKLIST_NOUN_POISON", stone = "CHECKLIST_NOUN_STONE",
+    crystal = "CHECKLIST_NOUN_CRYSTAL",
     consumable = "CHECKLIST_NOUN_CONSUMABLE",
     companion = "CHECKLIST_NOUN_COMPANION",
 }
@@ -1917,7 +1998,8 @@ local PICKER_EMPTY = {
     food = "CHECKLIST_EMPTY_FOOD", drink = "CHECKLIST_EMPTY_DRINK",
     ["pet food"] = "CHECKLIST_EMPTY_PET_FOOD", scroll = "CHECKLIST_EMPTY_SCROLL",
     elixir = "CHECKLIST_EMPTY_ELIXIR", enchant = "CHECKLIST_EMPTY_ENCHANT",
-    poison = "CHECKLIST_EMPTY_POISON", crystal = "CHECKLIST_EMPTY_CRYSTAL",
+    poison = "CHECKLIST_EMPTY_POISON", stone = "CHECKLIST_EMPTY_STONE",
+    crystal = "CHECKLIST_EMPTY_CRYSTAL",
     consumable = "CHECKLIST_EMPTY_STAT",
     companion = "CHECKLIST_EMPTY_COMPANION",
 }
@@ -2312,10 +2394,17 @@ local function ShowTooltip(btn)
     elseif entry.swap then
         if entry.running then
             GameTooltip:AddLine(L.CHECKLIST_RUNNING:format(entry.running.name), 0.3, 1, 0.3)
-        else
+        elseif not (entry.sacrificed and entry.has) then
             GameTooltip:AddLine(L.CHECKLIST_NONE_RUNNING:format(entry.swap.noun), 1, 0.3, 0.3)
         end
-        if entry.selected and entry.selected ~= entry.running then
+        if entry.sacrificed then
+            AddTimeLeftLine(btn, L.CHECKLIST_SACRIFICED:format(entry.sacrificed.name))
+        end
+        if entry.usualSacrifice then
+            local c = WhoDoesWhat:GetBuffChecklistGlowColor("expiring")
+            GameTooltip:AddLine(L.CHECKLIST_SACRIFICE_WRONG:format(entry.usualSacrifice.name),
+                c.r, c.g, c.b, true)
+        elseif entry.selected and entry.selected ~= entry.running then
             GameTooltip:AddLine(L.CHECKLIST_PICKED:format(entry.selected.name), 1, 0.6, 0.2)
         end
     elseif entry.bare then
@@ -2341,7 +2430,8 @@ local function ShowTooltip(btn)
                     c.r, c.g, c.b)
             end
         else
-            GameTooltip:AddLine(entry.poison and L.CHECKLIST_NO_POISON_ON
+            GameTooltip:AddLine(entry.pickNoun == "stone" and L.CHECKLIST_NO_STONE_ON
+                or entry.poison and L.CHECKLIST_NO_POISON_ON
                 or L.CHECKLIST_NO_ENCHANT_ON, 1, 0.3, 0.3)
         end
     elseif entry.has == nil then
@@ -3793,6 +3883,22 @@ function weapons.Key()
     return table.concat(parts, ":")
 end
 
+function WhoDoesWhat:HoldSacrifice(demonKey)
+    if demonKey == "incubus" then demonKey = "succubus" end
+    local frozen = frozenOwnBuffs.player or { list = {}, byName = {} }
+    frozenOwnBuffs.player = frozen
+    local auras = self.DemonicSacrifice.auras
+    for i = #frozen.list, 1, -1 do
+        if auras[frozen.list[i].spellId or 0] then table.remove(frozen.list, i) end
+    end
+    for spellId, key in pairs(auras) do
+        if key == demonKey then
+            -- Untimed: only Forever hides auras, and there it lasts 2 hours.
+            frozen.list[#frozen.list + 1] = { name = GetSpellInfo(spellId), spellId = spellId }
+        end
+    end
+end
+
 local lastPetDead = nil
 local function OnEvent(_, event, arg1, _, arg3)
     if event == "UNIT_INVENTORY_CHANGED" then
@@ -3803,6 +3909,14 @@ local function OnEvent(_, event, arg1, _, arg3)
         return
     end
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
+        -- Demonic Sacrifice with auras hidden: file the buff of the demon that
+        -- was out, which no read will show until they are back.
+        if watch.demonOut and WhoDoesWhat:AurasSecret() and not WhoDoesWhat:IsSecret(arg3)
+            and arg3 == WhoDoesWhat.DemonicSacrifice.spellId then
+            WhoDoesWhat:HoldSacrifice(watch.demonOut)
+            RefreshSoon()
+            return
+        end
         -- (unit, castGUID, spellId). Only while held: a readable read follows
         -- the real enchant anyway.
         local use = pendingWeaponUse
