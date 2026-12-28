@@ -1162,14 +1162,15 @@ WhoDoesWhat.ConsumePriceAs = {
 --
 -- One icon each, in this order. `items` are best first: with nothing picked,
 -- right-click uses the first one held. `drink` only words the tooltip, and
--- `onSelf` aims it at you whatever you target. Item ids are from the client's
+-- `onSelf` aims it at you whatever you target. `keepColor` leaves an icon too
+-- dark to read in grey or red its own colours when you have none. Item ids are from the client's
 -- 1.60.1 item table.
 WhoDoesWhat.RaidPrepSlots = features.isForever and {
     -- Major, Superior, Greater, plain, Lesser, Minor (every potion list here)
     { key = "mana", nameKey = "PREP_MANA", drink = true,
       items = { 13444, 13443, 6149, 3827, 3385, 2455 } },
     -- Dark, Demonic
-    { key = "rune", nameKey = "PREP_RUNE", items = { 20520, 12662 } },
+    { key = "rune", nameKey = "PREP_RUNE", keepColor = true, items = { 20520, 12662 } },
     { key = "frenzy", nameKey = "PREP_FRENZY", drink = true,
       items = { 250943, 250942, 250941, 250940, 250939, 250938 } },
     { key = "spellblasting", nameKey = "PREP_SPELLBLASTING", drink = true,
@@ -1207,13 +1208,14 @@ WhoDoesWhat.RaidPrepSlots = features.isForever and {
     { key = "holyWater", nameKey = "PREP_HOLY_WATER", items = { 13180, 22151 } },
 } or nil
 
--- Which of those each role gets: before the "|", what it needs, marked with
--- the red X at level 60 when there is none at all in your bags; after it, what
--- is offered but never marked. This is the table to edit.
+-- Which of those each role gets: before the "|", what it needs; after it, what
+-- is only offered. With none in your bags at level 60 either kind gets the red
+-- X, but only a needed one turns the Raid Prep bar red. This is the table to
+-- edit.
 --
 -- "Needs" is what the role's Wowhead Forever guide lists, read 2026-12-28
 -- (wowhead.com/forever/guide/classes/<class>/<spec>/enchants-consumables-pve-dps,
--- -tank or -healer). Never marked, listed or not: healthstones (a warlock
+-- -tank or -healer). Never needed, listed or not: healthstones (a warlock
 -- makes them), and the ones only some raids want (slaying, purging, holy
 -- water). No guide lists Juju Flurry or Crystal Charge. Every role needs explosives
 -- and is offered Juju Flurry, whatever its guide says.

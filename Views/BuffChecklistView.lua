@@ -42,7 +42,8 @@ local Prof = WhoDoesWhat.Profiling
 -- Below all that, on Forever, a Raid Prep bar opens and closes a section of
 -- on-use consumables for your spec (Data.lua's RaidPrepSlots and
 -- RaidPrepByRole): the same icons and pickers, full colour while you hold any
--- of the kind. A kind your spec needs with none held gets the red X.
+-- of the kind, the red X with none. While it is open the icons above show as
+-- they would in a raid, and it closes itself after 30 seconds left alone.
 --
 -- Right-click using an item is a protected action, so the grid's icons are
 -- secure buttons. That brings the Shout Bar's combat discipline with it: a
@@ -870,7 +871,8 @@ local function BagItems()
     if bagItems then return bagItems end
     bagItems = {}
     local seen = {}
-    for bag = 0, NUM_BAG_SLOTS do
+    -- Forever's reagent bag comes after the ordinary ones, and holds runes.
+    for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS do
         for slot = 1, GetContainerNumSlots(bag) or 0 do
             local id = GetContainerItemID(bag, slot)
             if id and not seen[id] then
@@ -1797,12 +1799,13 @@ local function CollectEntries()
             if slot.rowScope then
                 local scope = WhoDoesWhat:GetStatusBarCheckOptions(
                     "elixir_" .. slot.category).scope
-                if scope == "raid" and not IsInRaid() then wanted = false end
-                if scope == "party" and (IsInRaid() or not IsInGroup()) then
+                local inRaid = IsInRaid() or watch.asInRaid
+                if scope == "raid" and not inRaid then wanted = false end
+                if scope == "party" and (inRaid or not IsInGroup()) then
                     wanted = false
                 end
             end
-            if slot.grouped and not IsInGroup() then wanted = false end
+            if slot.grouped and not (IsInGroup() or watch.asInRaid) then wanted = false end
             if slot.yields and WhoDoesWhat:ClassBuffSupersedes(slot.classBuff) then
                 wanted = false
             end
@@ -1813,10 +1816,11 @@ local function CollectEntries()
         end
     end
     -- Bogling Root and the like, for tanks and physical damage, while some is
-    -- in your bags.
+    -- in your bags -- or, while Raid Prep is open, with none left too.
     for _, extra in ipairs(WhoDoesWhat.MeleeExtras) do
         local count = GetItemCount(extra.itemId)
-        if WhoDoesWhat.db.char[extra.setting] and (physical or tank) and count > 0 then
+        if WhoDoesWhat.db.char[extra.setting] and (physical or tank)
+            and (count > 0 or watch.asInRaid) then
             local buff
             for _, b in ipairs(buffs) do
                 if b.spellId == extra.spellId then buff = b break end
@@ -2010,7 +2014,8 @@ end
 
 -- Raid Prep (Forever): one entry per kind of on-use consumable your role gets
 -- (RaidPrepByRole), in RaidPrepSlots' order. `prep` marks them; `has` is
--- holding any of the kind, and only a needed kind is ever `missing`.
+-- holding any of the kind. With none, at level 60, it is `empty` (the red X);
+-- a needed kind is also `missing`, which turns the bar red.
 -- `prepHeld` remembers what each icon's click was last set to use: it can't
 -- change in a fight, so in one the icon keeps showing that item.
 watch.prepHeld = {}
@@ -2066,7 +2071,9 @@ function watch.PrepEntries()
             end
             if not combat then watch.prepHeld[slot.key] = entry.useItem end
             entry.has = best ~= nil
-            entry.missing = best == nil and wanted[slot.key] and raiding
+            entry.empty = best == nil and raiding
+            entry.missing = entry.empty and wanted[slot.key]
+            entry.keepColor = slot.keepColor
             out[#out + 1] = entry
         end
     end
@@ -2688,7 +2695,7 @@ local function ShowTooltip(btn)
         end
     elseif entry.prep then
         -- What it uses, and how many, is the line below.
-        if entry.missing then
+        if entry.empty then
             GameTooltip:AddLine(L.CHECKLIST_EMPTY_PREP, 1, 0.3, 0.3)
         elseif not entry.has then
             GameTooltip:AddLine(L.CHECKLIST_EMPTY_PREP, 0.6, 0.6, 0.6)
@@ -3375,8 +3382,8 @@ end
 -- stone that won't take on the weapon, or the pick missing with none left in
 -- your bags. It shows no glow and no count, and sorts last.
 function DeadEnd(entry)
-    -- Raid Prep: only a kind your spec needs, with none of it held.
-    if entry.prep then return entry.missing end
+    -- Raid Prep: any kind with none of it held.
+    if entry.prep then return entry.empty end
     return NothingToPick(entry) or entry.wrongEdge == true
         or (entry.useItem ~= nil and (entry.useCount or 0) == 0 and entry.has ~= true
             -- Eating the last one is not a dead end: Well Fed is on its way.
@@ -3446,9 +3453,11 @@ local function PaintButton(btn, entry)
     btn.icon:SetTexture(entry.icon)
     -- Grey unless it is actually on you; unknown reads as not-yet rather than
     -- as missing, so it greys without glowing.
-    btn.icon:SetDesaturated(entry.has ~= true or entry.missing)
-    -- Under the red X the grey goes red-scale.
-    local shade = btn.deadEnd and 0.35 or 1
+    -- Under the red X the grey goes red-scale, but for an icon too dark to
+    -- read that way (keepColor), which has only the X.
+    local keepColor = btn.deadEnd and entry.keepColor
+    btn.icon:SetDesaturated((entry.has ~= true or entry.missing) and not keepColor)
+    local shade = btn.deadEnd and not keepColor and 0.35 or 1
     btn.icon:SetVertexColor(1, shade, shade)
     if entry.useItem and not btn.deadEnd then
         btn.stock:SetText(entry.useCount or 0)
@@ -3587,6 +3596,7 @@ local function EnsureFrame()
         self.tick = self.tick + elapsed
         if self.tick < 0.25 then return end
         self.tick = 0
+        paint.PrepAutoClose()
         if self.revealAt and GetTime() >= self.revealAt and not InCombatLockdown() then
             WhoDoesWhat:RefreshBuffChecklist()
             return
@@ -3763,14 +3773,18 @@ local function PaintDivider(pet, collapsed)
 end
 
 -- The Raid Prep bar: a thin button the width of the window, with an arrow,
--- opening and closing the on-use consumables under it. It stays put as they
--- open, and is the break between them and the buffs. An ordinary frame, but
+-- opening and closing the on-use consumables. It is always the last row: they
+-- open above it, under a plain line (paint.prepRule). An ordinary frame, but
 -- what it opens is secure buttons, so a click in a fight is remembered and
 -- lands when the fight ends (paint.prepLaid is what is laid out now).
 function paint.EnsurePrepBar()
     if paint.prepBar then return paint.prepBar end
     local bar = CreateFrame("Button", nil, frame)
     bar:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    local edge = WhoDoesWhat.Theme.mainBorder
+    paint.prepRule = frame:CreateTexture(nil, "ARTWORK")
+    paint.prepRule:SetHeight(1)
+    paint.prepRule:SetColorTexture(edge[1], edge[2], edge[3], 0.6)
     local fill = bar:CreateTexture(nil, "BACKGROUND")
     fill:SetAllPoints()
     fill:SetColorTexture(unpack(WhoDoesWhat.Theme.window.titleBarColor))
@@ -3790,6 +3804,10 @@ function paint.EnsurePrepBar()
         end
         local char = WhoDoesWhat.db.char
         char.buffChecklistPrepOpen = not char.buffChecklistPrepOpen
+        paint.prepTouched = GetTime()
+        -- The bar moves with the list, so its tooltip may no longer be under
+        -- the mouse.
+        GameTooltip:Hide()
         WhoDoesWhat:RefreshBuffChecklist()
         if self:IsVisible() and self:IsMouseOver() then self:GetScript("OnEnter")(self) end
     end)
@@ -3817,6 +3835,24 @@ function paint.EnsurePrepBar()
     bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
     paint.prepBar = bar
     return bar
+end
+
+-- Closes the open section once it has been left alone for 30 seconds: no mouse
+-- on the checklist and no pop-out open. Off the frame's tick. Nothing secure
+-- can move in a fight, so time that runs out in one closes it at the end.
+function paint.PrepAutoClose()
+    if not paint.prepLaid then
+        paint.prepTouched = nil
+        return
+    end
+    local now = GetTime()
+    if not paint.prepTouched or frame:IsMouseOver() or AnyPickerShown() then
+        paint.prepTouched = now
+    elseif now - paint.prepTouched >= 30 and not InCombatLockdown() then
+        paint.prepTouched = nil
+        WhoDoesWhat.db.char.buffChecklistPrepOpen = false
+        WhoDoesWhat:RefreshBuffChecklist()
+    end
 end
 
 -- Its arrow and label, red while a kind your spec needs is out. Safe in combat.
@@ -3876,11 +3912,15 @@ function WhoDoesWhat:RefreshBuffChecklist()
     end
 
     Prof.Begin("checklist.collect")
+    local prep = watch.PrepEntries()
+    -- In a fight the layout stands, whatever the bar was clicked to since.
+    local prepOpen = self.db.char.buffChecklistPrepOpen
+    if combat then prepOpen = paint.prepLaid end
+    watch.asInRaid = #prep > 0 and prepOpen or false
     local entries, pet = CollectEntries()
     Prof.End("checklist.collect")
     AnnounceLost(entries)
     local collapsed = self.db.char.buffChecklistPetCollapsed and true or false
-    local prep = watch.PrepEntries()
 
     -- Mid-fight nothing secure can be shown, hidden or moved, so whatever is
     -- on screen stays where it is and just repaints from the fresh list;
@@ -4061,8 +4101,22 @@ function WhoDoesWhat:RefreshBuffChecklist()
         divider:Hide()
     end
     if #prep > 0 then
-        if #shown > 0 or showDivider then y = y + gap end
         local bar = paint.EnsurePrepBar()
+        local above = #shown > 0 or showDivider
+        paint.prepRule:SetShown(above and #prepLaid > 0)
+        if above then y = y + gap end
+        if #prepLaid > 0 then
+            if above then
+                -- As tall as the other breaks, the line through its middle.
+                local ruleY = -(y + math.floor(spacing.dividerH / 2))
+                paint.prepRule:ClearAllPoints()
+                paint.prepRule:SetPoint("TOPLEFT", f, "TOPLEFT", INSET + pad, ruleY)
+                paint.prepRule:SetPoint("TOPRIGHT", f, "TOPRIGHT", -(INSET + pad), ruleY)
+                y = y + spacing.dividerH + gap
+            end
+            PlaceGrid(prepLaid)
+            y = y + gap
+        end
         SizeDivider(bar, spacing)
         bar:ClearAllPoints()
         bar:SetPoint("TOPLEFT", f, "TOPLEFT", INSET + pad, -y)
@@ -4072,12 +4126,9 @@ function WhoDoesWhat:RefreshBuffChecklist()
         y = y + spacing.dividerH
         dividerW = math.max(dividerW, INSET * 2 + pad * 2
             + math.ceil(bar.label:GetStringWidth()) + spacing.arrow + 7)
-        if #prepLaid > 0 then
-            y = y + gap
-            PlaceGrid(prepLaid)
-        end
     elseif paint.prepBar then
         paint.prepBar:Hide()
+        paint.prepRule:Hide()
     end
 
     for i = used + 1, #f.buttons do

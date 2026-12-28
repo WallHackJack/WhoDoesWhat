@@ -1456,7 +1456,7 @@ L["CHECKLIST_EMPTY_PREP"] = "None in your bags."
 -- The Raid Prep section: its bar, the bar's tooltip, and its icons, named by
 -- the kind of item. The names also follow "Pick" and "No ... picked".
 L["PREP_TITLE"] = "Raid Prep"
-L["PREP_TIP"] = "Potions, runes, explosives and other consumables for your spec, and how many you have."
+L["PREP_TIP"] = "Potions, runes, explosives and other consumables for your spec, and how many you have. While it is open, the icons above show as they would in a raid. It closes after 30 seconds without the mouse on the checklist."
 L["PREP_NONE_LEFT"] = "None in your bags:"
 -- On the bar when it is clicked in a fight.
 L["PREP_AFTER_COMBAT"] = "After combat"
