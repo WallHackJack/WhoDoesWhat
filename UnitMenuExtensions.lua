@@ -201,7 +201,7 @@ end
 -- APIs involved, so callers without a token (talent auto-detection) omit it.
 function WhoDoesWhat:SyncBlizzardRoleState(playerName, role, unit, manual)
     ApplyBlizzardRole(unit or playerName, playerName, role, manual)
-    -- Only someone who could actually promote raises the arrow -- a plain
+    -- Only someone who could actually promote raises the mark -- a plain
     -- raider can't promote anyone and doesn't want a useless pointer. That's
     -- every assistant, not just the flag-writer: promoting is a click a human
     -- makes in Blizzard's own UI, not a write we coordinate.

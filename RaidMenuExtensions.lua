@@ -2,11 +2,11 @@ local WhoDoesWhat = LibStub("AceAddon-3.0"):GetAddon("WhoDoesWhat")
 
 
 -- ---------------------------------------------------------------------------
--- "Promote this player" highlight: a pulsing pointer plus an animated glow,
+-- "Promote this player" highlight: a bobbing checkmark plus an animated glow,
 -- both anchored to a raid member's row in the Raid tab of the social frame,
 -- since we can't promote for them. Several tanks can be pending at once (a
 -- fresh raid scan turns up all its main tanks together), so each pending
--- player gets their OWN arrow+glow and the raid window stays open until the
+-- player gets their OWN mark+glow and the raid window stays open until the
 -- LAST of them is promoted.
 --
 -- The reverse runs through the same machinery where the client won't let an
@@ -16,7 +16,7 @@ local WhoDoesWhat = LibStub("AceAddon-3.0"):GetAddon("WhoDoesWhat")
 
 local promoteWatcher = CreateFrame("Frame")
 local pendingPromotes = {} -- player name -> "promote" (tank awaiting MAINTANK) or "demote"
-local highlights = {}      -- player name -> { arrow = frame, glow = frame } shown now
+local highlights = {}      -- player name -> { mark = frame, glow = frame } shown now
 local highlightPool = {}   -- released highlight pairs, reused for the next tank
 local lastKlaxon           -- GetTime() of the last promote ping, to coalesce bursts
 
@@ -58,7 +58,8 @@ local function FindRaidMemberButton(playerName)
     return nil
 end
 
--- Build one arrow+glow pair; StyleHighlight gives it its art. The arrow has a
+-- Build one mark+glow pair; StyleHighlight says which way it reads. The mark is
+-- a check or X with the tank shield tucked below it, on a
 -- gentle horizontal bounce ("this row here"); the glow is
 -- the quest-log row highlight, tinted and ADD-blended so it stretches
 -- cleanly over a wide list row and pulses. Both live in their own TOOLTIP-
@@ -68,9 +69,14 @@ local function CreateHighlight()
     local a = CreateFrame("Frame", nil, UIParent)
     a:SetFrameStrata("TOOLTIP")
     a:SetSize(32, 32)
-    local at = a:CreateTexture(nil, "OVERLAY")
-    at:SetAllPoints(a)
-    a.texture = at
+    a.verdict = a:CreateTexture(nil, "OVERLAY", nil, 1)
+    a.verdict:SetSize(20, 20)
+    a.verdict:SetPoint("TOP")
+    local shield = a:CreateTexture(nil, "OVERLAY")
+    shield:SetSize(16, 16)
+    shield:SetPoint("BOTTOM")
+    WhoDoesWhat:ApplyStatusCheckIcon(shield, { wowRoleIcon = "tank",
+        icon = WhoDoesWhat.BasicWowRoles.tank.iconIdType1 })
     local aag = a:CreateAnimationGroup()
     aag:SetLooping("BOUNCE")
     local move = aag:CreateAnimation("Translation")
@@ -86,6 +92,7 @@ local function CreateHighlight()
     gt:SetAllPoints(g)
     gt:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
     gt:SetBlendMode("ADD")
+    gt:SetDesaturated(true)
     g.texture = gt
     local gag = g:CreateAnimationGroup()
     gag:SetLooping("BOUNCE")
@@ -97,25 +104,20 @@ local function CreateHighlight()
     g.anim = gag
     g:Hide()
 
-    return { arrow = a, glow = g }
+    return { mark = a, glow = g }
 end
 
--- Promote: Blizzard's quest arrow turned to point left at the row, gold glow.
--- Demote: the ready check's red X, red glow. Set on every show, since pooled
--- pairs change hands.
+-- Promote: the ready check's green check, green glow. Demote: its red X, red
+-- glow. Set on every show, since pooled pairs change hands.
 local function StyleHighlight(h, kind)
-    local mark, glow = h.arrow.texture, h.glow.texture
+    local glow = h.glow.texture
     local demote = kind == "demote"
-    mark:SetTexture(demote and "Interface\\RaidFrame\\ReadyCheck-NotReady"
-        or "Interface\\MINIMAP\\MiniMap-QuestArrow")
-    if mark.SetRotation then
-        pcall(mark.SetRotation, mark, demote and 0 or math.pi / 2) -- up -> left
-    end
-    glow:SetDesaturated(demote)
+    h.mark.verdict:SetTexture(demote and "Interface\\RaidFrame\\ReadyCheck-NotReady"
+        or "Interface\\RaidFrame\\ReadyCheck-Ready")
     if demote then
         glow:SetVertexColor(1, 0.1, 0.1)
     else
-        glow:SetVertexColor(1, 0.82, 0.2)
+        glow:SetVertexColor(0.1, 1, 0.1)
     end
 end
 
@@ -123,10 +125,10 @@ end
 -- unparent) instead of leaking a new pair per tank across a session.
 local function ReleaseHighlight(h)
     h.button = nil
-    h.arrow.anim:Stop()
-    h.arrow:Hide()
-    h.arrow:SetParent(UIParent)
-    h.arrow:ClearAllPoints()
+    h.mark.anim:Stop()
+    h.mark:Hide()
+    h.mark:SetParent(UIParent)
+    h.mark:ClearAllPoints()
     h.glow.anim:Stop()
     h.glow:Hide()
     h.glow:SetParent(UIParent)
@@ -157,7 +159,7 @@ local function ShowHighlight(playerName, btn, attempt)
     -- Keep addon frames outside Blizzard's protected RaidFrame tree; parenting
     -- them to a raid row taints a later in-combat show.
     h.button = btn
-    local a = h.arrow
+    local a = h.mark
     a:ClearAllPoints()
     a:SetPoint("LEFT", btn, "RIGHT", 6, 0)
     a:Show()
@@ -173,7 +175,7 @@ end
 -- Point at a visible raid row without loading or opening Blizzard's Raid UI.
 -- Addon-driven panel opens can taint a later native in-combat RaidFrame:Show,
 -- so the leader opens the Raid tab and this watcher notices its rows.
-function WhoDoesWhat:PointArrowAtRaidMember(playerName)
+function WhoDoesWhat:MarkRaidMember(playerName)
     if not C_Timer then return end
 
     local delays = { 0.1, 0.5, 1.0 }
@@ -189,7 +191,7 @@ function WhoDoesWhat:PointArrowAtRaidMember(playerName)
                 "player=" .. tostring(playerName),
                 "attempts=" .. tostring(attempt),
                 "button1Exists=" .. tostring(_G["RaidGroupButton1"] ~= nil))
-            self:LogUiBuilding("Promote arrow: no visible raid-tab row for " .. tostring(playerName)
+            self:LogUiBuilding("Main tank mark: no visible raid-tab row for " .. tostring(playerName)
                 .. " (RaidGroupButton1 exists: " .. tostring(_G["RaidGroupButton1"] ~= nil) .. ")")
         end
     end
@@ -230,7 +232,7 @@ end
 promoteWatcher:SetScript("OnEvent", function()
     WhoDoesWhat:PrunePromoteWatch()
     for name in pairs(pendingPromotes) do
-        WhoDoesWhat:PointArrowAtRaidMember(name)
+        WhoDoesWhat:MarkRaidMember(name)
     end
 end)
 
@@ -250,14 +252,14 @@ promoteWatcher:SetScript("OnUpdate", function(_, elapsed)
     end
     for _, h in pairs(highlights) do
         local visible = h.button and h.button:IsVisible()
-        if visible and not h.arrow:IsShown() then
-            h.arrow:Show()
-            h.arrow.anim:Play()
+        if visible and not h.mark:IsShown() then
+            h.mark:Show()
+            h.mark.anim:Play()
             h.glow:Show()
             h.glow.anim:Play()
-        elseif not visible and h.arrow:IsShown() then
-            h.arrow.anim:Stop()
-            h.arrow:Hide()
+        elseif not visible and h.mark:IsShown() then
+            h.mark.anim:Stop()
+            h.mark:Hide()
             h.glow.anim:Stop()
             h.glow:Hide()
         end
@@ -283,7 +285,7 @@ end
 function WhoDoesWhat:StartPromoteWatch(playerName)
     -- Same master opt-out as the role flags (Settings > General): a raid that
     -- has told WDW to keep its hands off Blizzard group state doesn't want the
-    -- klaxon and the arrow either. Guarded here rather than at each caller so
+    -- klaxon and the mark either. Guarded here rather than at each caller so
     -- both the direct tank-role set and the first-scan sweep are covered.
     if not self:ManagesBlizzardRoles() then return end
     local mainTank = self:IsMainTank(playerName)
@@ -303,7 +305,7 @@ function WhoDoesWhat:StartPromoteWatch(playerName)
         "selectedTab=" .. tostring(FriendsFrame and FriendsFrame.selectedTab),
         "raidButton1Exists=" .. tostring(_G["RaidGroupButton1"] ~= nil))
     PlayKlaxon()
-    self:PointArrowAtRaidMember(playerName)
+    self:MarkRaidMember(playerName)
     promoteWatcher:RegisterEvent("GROUP_ROSTER_UPDATE")
 end
 
@@ -316,7 +318,7 @@ function WhoDoesWhat:StartDemoteWatch(playerName)
     pendingPromotes[playerName] = "demote"
     self:LogRolePromotion("Demotion watch", "player=" .. tostring(playerName))
     if not InCombatLockdown() then PlayKlaxon() end
-    self:PointArrowAtRaidMember(playerName)
+    self:MarkRaidMember(playerName)
     promoteWatcher:RegisterEvent("GROUP_ROSTER_UPDATE")
 end
 
@@ -504,7 +506,7 @@ local function OnSocialRowsRebuilt()
         local btn = FindRaidMemberButton(name)
         if not btn then
             h.button = nil -- the watcher hides it, and looks again
-            h.arrow:Hide()
+            h.mark:Hide()
             h.glow:Hide()
         else
             ShowHighlight(name, btn, "rebuilt")

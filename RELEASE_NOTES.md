@@ -6,8 +6,9 @@
 - WoW Forever: fixed raid spec detection getting stuck on one player who couldn't be inspected.
 - WoW Forever: tanks already promoted to Main Tank are no longer reported as needing promotion.
 - WoW Forever: a Main Tank switched to a non-tank role is marked in red with an X on the raid page, with a warning sound, so you can remove the mark.
+- Tanks to promote to Main Tank are now marked on the raid page with a green glow and checkmark instead of an arrow.
 - The Members tab warns when someone who isn't a tank is still marked as Main Tank.
 - WoW Forever: paladins running PallyPower are detected again, and blessing assignments sent either way land on the right player, shamans included.
 - Classic Era: hunter pet blessings sent to PallyPower now show on its pet button.
 - PallyPower: paladins from another realm are matched by their full name.
-- WoW Forever: the new raid page shows role icons, the arrow and glow on tanks to promote, and your party's roles outside a raid.
+- WoW Forever: the new raid page shows role icons, the highlight on tanks to promote, and your party's roles outside a raid.

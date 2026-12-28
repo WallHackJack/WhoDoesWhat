@@ -987,7 +987,7 @@ end
 -- Quieter than SetAssignedRole -- no group-chat announcement, because talent
 -- data for a whole raid lands in a burst and 25 auto-assignments must not
 -- spam the raid. The blizzard side does follow along though (role flag,
--- main-tank demote, promote-tank arrow via SyncBlizzardRoleState): it only
+-- main-tank demote, promote-tank mark via SyncBlizzardRoleState): it only
 -- fires on a first detection or an actual respec, never on the repeated
 -- broadcasts of an unchanged spec, so it stays rare. Gated on having the
 -- rights to touch Blizzard group state -- in a raid that means assist, in a
@@ -1151,7 +1151,7 @@ function WhoDoesWhat:OnTalentsReady(event, guid, isInspect, isReplay)
     end
 
     -- First-scan main-tank sweep: a player whose WDW role is a tank but who
-    -- isn't MAINTANK yet gets the promote arrow. Anyone who could actually
+    -- isn't MAINTANK yet gets the promote mark. Anyone who could actually
     -- promote them drives it (CanPromoteMainTank -- leader or assistant, NOT
     -- the single flag-writer), only in a raid; StartPromoteWatch is idempotent
     -- per player, so the 60s talent rebroadcast that re-runs this won't re-nag
