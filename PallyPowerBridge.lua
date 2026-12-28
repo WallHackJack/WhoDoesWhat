@@ -44,6 +44,49 @@ local lastPeerRequestAt
 local lastPeerRequestChannel
 local Append
 
+-- One player, three spellings. WDW keys people "Name" or "Name-Realm" -- and on
+-- Forever, where the realm slot holds a last name, "First-Last" (Core.lua's
+-- UnitKey). PallyPower keys its tables, and PASSIGN/ASSIGN/SELF senders, by
+-- ShortName: our own realm dropped, a foreign one kept ("Name-Realm"), and
+-- Forever's last name kept as "First Last".
+-- NASSIGN splits its fields on spaces, so there PallyPower writes that name as
+-- "First_Last" (its PP_WireName / PP_UnwireName).
+local TWO_PART_NAMES = WhoDoesWhat.ClientFeatures.twoPartNames
+
+-- PallyPower's name for a player, from any of those spellings.
+local function ShortName(name)
+    if not name then return name end
+    local first, rest = name:match("^([^%-]+)%-([^%-]+)")
+    if not first then return name end
+    if TWO_PART_NAMES and not first:find(" ", 1, true) then
+        return first .. " " .. rest
+    end
+    return rest == GetNormalizedRealmName() and first or name
+end
+
+-- A name inside a message is spelled as its sender sees it, so one without a
+-- realm is on the sender's realm, not ours. Returns ShortName's spelling.
+local function NameFrom(sender, name)
+    local realm = not TWO_PART_NAMES and sender:match("^[^%-]+(%-.+)$")
+    if realm and not name:find("-", 1, true) then name = name .. realm end
+    return ShortName(name)
+end
+
+-- WDW's key for a message's sender.
+local function SenderKey(sender)
+    local name = Ambiguate(sender, "none")
+    if not TWO_PART_NAMES then return name end
+    return (ShortName(name):gsub(" ", "-", 1))
+end
+
+local function WireName(name)
+    return TWO_PART_NAMES and (name:gsub(" ", "_")) or name
+end
+
+local function UnwireName(name)
+    return TWO_PART_NAMES and (name:gsub("_", " ")) or name
+end
+
 local function GroupChannel()
     if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
         return "INSTANCE_CHAT"
@@ -60,7 +103,7 @@ end
 -- those two rather than SELF keeps a WDW-only paladin from being counted as a
 -- PallyPower user by their own announcement -- see CHAT_MSG_ADDON below.
 function WhoDoesWhat:PaladinHasPallyPower(name)
-    if name == UnitName("player") then return _G.PallyPower ~= nil end
+    if name == self:PlayerKey() then return _G.PallyPower ~= nil end
     return self.pallyPowerPeers[name] == true
 end
 
@@ -139,7 +182,7 @@ local BLESSING_ID_WRATH = {
 
 -- PallyPower's wire ids for the current client. These belong to the protocol,
 -- not the co-installed addon: the observed-board view must work without its
--- globals. Era uses slot 9 for pets; TBC uses it for Shamans.
+-- globals. Era uses slot 9 for pets; TBC and Forever use it for Shamans.
 local IS_WRATH = WOW_PROJECT_WRATH_CLASSIC
     and WOW_PROJECT_ID == WOW_PROJECT_WRATH_CLASSIC
 local IS_ERA = WhoDoesWhat.ClientFeatures.isClassicEra
@@ -151,11 +194,13 @@ local PP_CLASS_ID = {
 if IS_WRATH then
     PP_CLASS_ID.Shaman = 9
     PP_CLASS_ID.DeathKnight = 10
-elseif IS_ERA then
+elseif IS_ERA and not WhoDoesWhat.ClientFeatures.isForever then
     PP_CLASS_ID.Pet = 9
-elseif not IS_ERA then
+else
     PP_CLASS_ID.Shaman = 9
 end
+-- The class slot PallyPower looks a pet's blessing up in.
+local PET_CLASS_ID = PP_CLASS_ID.Pet or PP_CLASS_ID.Warrior
 
 -- Short display names by blessing id, for the log translations.
 local BLESSING_NAME = {
@@ -169,12 +214,15 @@ local function BuffKeyToBlessingId(key)
     return BLESSING_ID[key]
 end
 
+-- Nil too for a blessing this client doesn't have (Forever's Light), which an
+-- old PallyPower board can still name: the views look every key up in
+-- PaladinBuffs.
 local function BlessingIdToBuffKey(id)
     id = tonumber(id)
     if not id or id == 0 then return nil end
     local map = IS_WRATH and BLESSING_ID_WRATH or BLESSING_ID
     for key, value in pairs(map) do
-        if value == id then return key end
+        if value == id then return WhoDoesWhat.PaladinBuffs[key] and key or nil end
     end
 end
 
@@ -217,11 +265,6 @@ local function ClassIdName(id)
     return "class " .. tostring(id)
 end
 
--- PallyPower keys everything by realm-stripped names.
-local function ShortName(name)
-    return name and name:match("^([^%-]+)") or name
-end
-
 -- SELF's first field is six rank/talent hex pairs in blessing order:
 -- Wisdom, Might, Kings, Salvation, Light, Sanctuary. PallyPower only records
 -- improvement ranks for Wisdom/Might; the learned spell is the talent proof
@@ -260,6 +303,7 @@ local function GroupPaladinKey(sender)
 end
 
 local function ImportPallyPowerBuffTalents(sender, message)
+    if not WhoDoesWhat.ClientFeatures.buffTalents then return false end
     local numbers = message:match("^SELF ([0-9a-fn]*)@")
     local playerKey = numbers and GroupPaladinKey(sender)
     local ranks = playerKey and DecodePallyPowerBuffTalents(numbers)
@@ -359,22 +403,25 @@ local function ApplyPallyPowerMessage(board, sender, message, authorityOverride)
         return true
     end
 
-    local paladin, row = message:match("^PASSIGN (%S+)@([0-9n]*)")
+    local paladin, row = message:match("^PASSIGN (.+)@([0-9n]*)")
+    paladin = paladin and NameFrom(sender, paladin)
     if paladin and CanApplyAssignment(board, sender, paladin, senderHasAuthority) then
         SetClassRow(board, paladin, row)
         return true
     end
 
     local classId, blessing
-    paladin, classId, blessing = message:match("^ASSIGN (%S+) (%d+) (%d+)")
+    paladin, classId, blessing = message:match("^ASSIGN (.+) (%d+) (%d+)")
+    paladin = paladin and NameFrom(sender, paladin)
     if paladin and CanApplyAssignment(board, sender, paladin, senderHasAuthority) then
-        paladin, classId = ShortName(paladin), tonumber(classId)
+        classId = tonumber(classId)
         board.assignments[paladin] = board.assignments[paladin] or {}
         board.assignments[paladin][classId] = tonumber(blessing) or 0
         return true
     end
 
-    paladin, blessing = message:match("^MASSIGN (%S+) (%d+)")
+    paladin, blessing = message:match("^MASSIGN (.+) (%d+)")
+    paladin = paladin and NameFrom(sender, paladin)
     if paladin and CanApplyAssignment(board, sender, paladin, senderHasAuthority) then
         local rowText = string.rep(tostring(tonumber(blessing) or 0), PP_MAX_CLASSES)
         SetClassRow(board, paladin, rowText)
@@ -386,13 +433,15 @@ local function ApplyPallyPowerMessage(board, sender, message, authorityOverride)
         local changed = false
         for pname, cid, target, value in
             body:gmatch("([^@ ]+) ([^@ ]+) ([^@ ]+) ([^@ ]+)") do
+            pname = NameFrom(sender, UnwireName(pname))
+            target = NameFrom(sender, UnwireName(target))
             if CanApplyAssignment(board, sender, pname, senderHasAuthority) then
-                pname, cid = ShortName(pname), tonumber(cid)
+                cid = tonumber(cid)
                 value = tonumber(value)
                 if cid and value then
                     board.normal[pname] = board.normal[pname] or {}
                     board.normal[pname][cid] = board.normal[pname][cid] or {}
-                    board.normal[pname][cid][ShortName(target)] = value ~= 0
+                    board.normal[pname][cid][target] = value ~= 0
                         and value or nil
                     changed = true
                 end
@@ -428,7 +477,7 @@ local function SendPallyPowerMessage(message)
         return
     end
 
-    ApplyPallyPowerMessage(observedBoard, UnitName("player"), message)
+    ApplyPallyPowerMessage(observedBoard, WhoDoesWhat:PlayerKey(), message)
     local channel = GroupChannel()
     if channel and C_ChatInfo and C_ChatInfo.SendAddonMessage then
         C_ChatInfo.SendAddonMessage(PP_PREFIX, message, channel)
@@ -495,7 +544,7 @@ end
 
 local function EncodeSelfSkills()
     return EncodeBuffTalents(KnownBlessingRank,
-        WhoDoesWhat:GetPaladinBuffTalents(UnitName("player")) or {})
+        WhoDoesWhat:GetPaladinBuffTalents(WhoDoesWhat:PlayerKey()) or {})
 end
 
 -- The nibble positions are the whole risk here, so check that what we announce
@@ -529,7 +578,7 @@ end
 -- leader last assigned us. The mirror holds what PallyPower currently believes,
 -- which is what a restatement is supposed to say -- in either buff-source mode.
 local function SelfClassRow()
-    local row = observedBoard.assignments[ShortName(UnitName("player"))] or {}
+    local row = observedBoard.assignments[ShortName(WhoDoesWhat:PlayerKey())] or {}
     local s = ""
     for classId = 1, PP_MAX_CLASSES do
         local blessing = row[classId]
@@ -561,7 +610,7 @@ function WhoDoesWhat:SendPallyPowerSelf()
     if not (SpeaksForPallyPower() and channel and C_ChatInfo
         and C_ChatInfo.SendAddonMessage) then return false end
 
-    local me = ShortName(UnitName("player"))
+    local me = ShortName(WhoDoesWhat:PlayerKey())
     AnnounceRaw("SELF " .. EncodeSelfSkills() .. "@" .. SelfClassRow(), channel)
     AnnounceRaw("FREEASSIGN YES | SYMCOUNT " .. (GetItemCount(SYMBOL_OF_KINGS) or 0)
         .. " | COOLDOWNS:n:n:n:n", channel)
@@ -572,7 +621,7 @@ function WhoDoesWhat:SendPallyPowerSelf()
     for classId, targets in pairs(observedBoard.normal[me] or {}) do
         for target, blessing in pairs(targets) do
             entries[#entries + 1] =
-                string.format("%s %s %s %s", me, classId, target, blessing)
+                string.format("%s %s %s %s", WireName(me), classId, WireName(target), blessing)
         end
     end
     for offset = 1, #entries, 5 do
@@ -606,7 +655,7 @@ end
 
 function WhoDoesWhat:CanFixPallyPowerPaladin(paladin)
     local pshort = ShortName(paladin)
-    return CanBroadcastAssignments() or pshort == ShortName(UnitName("player"))
+    return CanBroadcastAssignments() or pshort == ShortName(WhoDoesWhat:PlayerKey())
         or observedBoard.freeAssign[pshort] == true
 end
 
@@ -745,7 +794,7 @@ local function BoardToBuffPlan(self, assignments, normal)
 
     local petNames = LivePetNames()
     for _, pet in ipairs(self.Assign.GetPetMembers()) do
-        AddTarget(pet.name, IS_ERA and "Pet" or "Warrior", petNames[pet.owner])
+        AddTarget(pet.name, PP_CLASS_ID.Pet and "Pet" or "Warrior", petNames[pet.owner])
     end
     return plan
 end
@@ -790,6 +839,28 @@ function WhoDoesWhat:TestPallyPowerMirror()
     assert(not ApplyPallyPowerMessage(board, "Bob", "CLEAR SKIP", false))
     assert(board.assignments.Alice[1] == 3)
     assert(not ApplyPallyPowerMessage(board, "Bob", "ASSIGN Alice 1 2", false))
+    if TWO_PART_NAMES then
+        assert(ShortName("Ann-Lee") == "Ann Lee" and ShortName("Ann Lee") == "Ann Lee")
+        assert(SenderKey("Ann Lee") == "Ann-Lee" and SenderKey("Ann-Lee") == "Ann-Lee")
+        assert(ApplyPallyPowerMessage(board, "Ann-Lee", "SELF nnnnnn@3n2nnnnn1", false))
+        assert(board.assignments["Ann Lee"][1] == 3 and board.assignments["Ann Lee"][9] == 1)
+        assert(ApplyPallyPowerMessage(board, "Ann-Lee", "ASSIGN Ann Lee 1 2", false))
+        assert(board.assignments["Ann Lee"][1] == 2)
+        assert(ApplyPallyPowerMessage(board, "Bob-Ray", "PASSIGN Ann Lee@111111111", true))
+        assert(board.assignments["Ann Lee"][2] == 1)
+        assert(ApplyPallyPowerMessage(board, "Ann-Lee", "NASSIGN Ann_Lee 1 Bob_Ray 2", false))
+        assert(board.normal["Ann Lee"][1]["Bob Ray"] == 2)
+    else
+        local own = GetNormalizedRealmName()
+        assert(ShortName("Ann-" .. own) == "Ann" and ShortName("Ann-Far") == "Ann-Far")
+        assert(ApplyPallyPowerMessage(board, "Ann-Far", "SELF nnnnnn@3n2nnnnnn", false))
+        assert(board.assignments["Ann-Far"][1] == 3)
+        -- Her client names her without a realm, and us with ours.
+        assert(ApplyPallyPowerMessage(board, "Ann-Far",
+            "NASSIGN Ann 1 Bob-" .. own .. " 2@Ann 1 Cat 1", false))
+        assert(board.normal["Ann-Far"][1].Bob == 2)
+        assert(board.normal["Ann-Far"][1]["Cat-Far"] == 1)
+    end
     local kind, value = TargetedAssignment(3, 4, true)
     assert(kind == "greater" and value == 3)
     kind, value = TargetedAssignment(3, 4, false)
@@ -828,8 +899,9 @@ local function BuildDesired(self, paladins)
         end
     end
 
-    -- Virtual pets use PallyPower's Warrior bucket. Matching pets inherit that
-    -- class Greater; only dissenters need a named Normal exception.
+    -- Virtual pets sit in PET_CLASS_ID. In TBC's shared Warrior slot, matching
+    -- pets inherit that class Greater and only dissenters need a named Normal
+    -- exception; Era's own pet slot has no Greater here, so each pet gets one.
     local petOwner = {}
     for _, pet in ipairs(self.Assign.GetPetMembers()) do
         if not IsFakeName(pet.owner) then
@@ -837,7 +909,6 @@ local function BuildDesired(self, paladins)
         end
     end
     local petRealName = LivePetNames()
-    local petClassId = PP_CLASS_ID.Warrior
 
     local buffPlan = self.Assign.GetPaladinBuffPlan()
     local plan = buffPlan.grid
@@ -865,7 +936,7 @@ local function BuildDesired(self, paladins)
     -- Add only targets whose cell differs from their shared class Greater.
     for raider, cells in pairs(plan) do
         local owner = petOwner[raider]
-        local cid = owner and petClassId or classIdOf[raider]
+        local cid = owner and PET_CLASS_ID or classIdOf[raider]
         -- A dismissed pet has no wire name at all, and must NOT fall back to
         -- the plan key ("<Hunter>'s Pet") -- PallyPower has never heard of it,
         -- so it would become an active target nothing can ever satisfy and a
@@ -983,7 +1054,7 @@ function WhoDoesWhat:SyncToPallyPower()
             for cid, tnames in pairs(normal[pshort]) do
                 for tname, bless in pairs(tnames) do
                     entries[#entries + 1] =
-                        string.format("%s %s %s %s", pshort, cid, tname, bless)
+                        string.format("%s %s %s %s", WireName(pshort), cid, WireName(tname), bless)
                 end
             end
         end
@@ -1232,7 +1303,7 @@ local function PushPlayerBuffs(self, playerName, explicit)
         for _, pet in ipairs(self.Assign.GetPetMembers()) do
             if pet.name == playerName then
                 member = pet
-                classId = PP_CLASS_ID.Warrior
+                classId = PET_CLASS_ID
                 wireTarget = ShortName(LivePetNames()[pet.owner])
                 break
             end
@@ -1251,7 +1322,7 @@ local function PushPlayerBuffs(self, playerName, explicit)
             classTargetCount = classTargetCount + 1
         end
     end
-    if classId == PP_CLASS_ID.Warrior then
+    if classId == PET_CLASS_ID then
         local livePets = LivePetNames()
         for _, pet in ipairs(self.Assign.GetPetMembers()) do
             if not IsFakeName(pet.owner) and livePets[pet.owner] then
@@ -1289,7 +1360,8 @@ local function PushPlayerBuffs(self, playerName, explicit)
             or (kind == "greater" and currentSingle ~= nil) then
             normalByClass[xshort] = kind == "normal" and desired or nil
             normalEntries[#normalEntries + 1] = string.format("%s %s %s %s",
-                pshort, classId, xshort, kind == "normal" and (desired or 0) or 0)
+                WireName(pshort), classId, WireName(xshort),
+                kind == "normal" and (desired or 0) or 0)
         end
     end
 
@@ -1442,17 +1514,17 @@ function WhoDoesWhat:TranslatePallyPowerMessage(msg)
         return "reports own auras (assigned aura: " .. AuraName(aura) .. ")"
     end
 
-    local p, s = msg:match("^PASSIGN (%S+)@(%S+)")
+    local p, s = msg:match("^PASSIGN (.+)@(%S+)")
     if p then
         return "sets " .. p .. "'s full class row: " .. DecodeClassRow(s)
     end
 
-    local p2, c2, b2 = msg:match("^ASSIGN (%S+) (%S+) (%S+)")
+    local p2, c2, b2 = msg:match("^ASSIGN (.+) (%S+) (%S+)")
     if p2 then
         return "sets " .. p2 .. ": " .. ClassIdName(c2) .. " -> " .. BlessingName(b2)
     end
 
-    local p3, b3 = msg:match("^MASSIGN (%S+) (%S+)")
+    local p3, b3 = msg:match("^MASSIGN (.+) (%S+)")
     if p3 then
         return "sets " .. p3 .. ": ALL classes -> " .. BlessingName(b3)
     end
@@ -1461,6 +1533,7 @@ function WhoDoesWhat:TranslatePallyPowerMessage(msg)
     if body then
         local parts = {}
         for pn, cid, tn, bless in body:gmatch("([^@]*) ([^@]*) ([^@]*) ([^@]*)") do
+            pn, tn = UnwireName(pn), UnwireName(tn)
             if tonumber(bless) == 0 then
                 parts[#parts + 1] = pn .. " stops single-buffing " .. tn
             else
@@ -1471,7 +1544,7 @@ function WhoDoesWhat:TranslatePallyPowerMessage(msg)
         return "normal blessings: " .. table.concat(parts, "; ")
     end
 
-    local p4, a4 = msg:match("^AASSIGN (%S+) (%S+)")
+    local p4, a4 = msg:match("^AASSIGN (.+) (%S+)")
     if p4 then
         return "sets " .. p4 .. "'s aura -> " .. AuraName(a4)
     end
@@ -1583,7 +1656,7 @@ function Bridge:OnEnable()
                 -- Every addon's outgoing message passes through this hook.
                 WhoDoesWhat.Profiling.Begin("pallypower.ctlhook")
                 if prefix == PP_PREFIX then
-                    if ApplyPallyPowerMessage(observedBoard, UnitName("player"), text) then
+                    if ApplyPallyPowerMessage(observedBoard, WhoDoesWhat:PlayerKey(), text) then
                         QueueMirrorRefresh()
                     end
                     Append("out", target and ("whisper:" .. ShortName(tostring(target)))
@@ -1637,8 +1710,8 @@ end
 
 function Bridge:CHAT_MSG_ADDON(_, prefix, message, _, sender)
     if prefix ~= PP_PREFIX then return end
-    local who = Ambiguate(sender, "none")
-    if who == UnitName("player") then return end -- own echo; the send hook logged it
+    local who = SenderKey(sender)
+    if who == WhoDoesWhat:PlayerKey() then return end -- own echo; the send hook logged it
     ImportPallyPowerBuffTalents(who, message)
     if ApplyPallyPowerMessage(observedBoard, who, message) then
         QueueMirrorRefresh()
