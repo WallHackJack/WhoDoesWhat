@@ -1396,7 +1396,12 @@ function WhoDoesWhat:ApplyDemonicSacrifice(entry, buffs)
     if wrong then
         entry.otherActive, entry.usualSacrifice = true, usual
         entry.eitherSacrifice = info.either and right[2] ~= nil
-        entry.selected = usual
+        -- Right-click brings your own pick, unless none is saved or it is already
+        -- out (`selected` is the demon out when nothing is picked).
+        if not entry.selected or entry.selected == entry.running
+            or entry.selected.key ~= Picks().demon then
+            entry.selected = usual
+        end
         entry.has = not pact or entry.running ~= nil
     elseif not pact then
         -- No right-click: summoning anything would cancel the buff.
