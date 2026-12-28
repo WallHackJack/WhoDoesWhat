@@ -612,6 +612,9 @@ WhoDoesWhat.WeaponEnchantItems = {
     { 20747, 2625 }, -- Lesser Mana Oil
     { 20748, 2629 }, -- Brilliant Mana Oil
     { 22521, 2677 }, -- Superior Mana Oil
+    -- Proc oils
+    { 3824, 25 }, -- Shadow Oil
+    { 3829, 26 }, -- Frost Oil
     -- Sharpening stones
     { 2862, 40, "sharp" }, -- Rough Sharpening Stone
     { 2863, 13, "sharp" }, -- Coarse Sharpening Stone
@@ -898,12 +901,27 @@ WhoDoesWhat.ForeverBuffFoodItems = {
     238642, -- Grand Lobster Banquet
     232436, -- Darkclaw Bisque
     232438, -- Smoked Redgill
+    250081, -- Clam Linguine
+    287973, -- Tender Wolf Steak (account-bound copy)
+    287974, -- Grilled Squid (account-bound copy)
+    268912, -- Expiring Crab Cake
+    268913, -- Expiring Crocolisk Steak
+    -- Not cooked, but their tooltips say Well Fed on Forever too
+    16971, -- Clamlette Surprise
+    7806, -- Lollipop
+    7807, -- Candy Bar
+    7808, -- Chocolate Square
+    11584, -- Cactus Apple Surprise
+    20516, -- Bobbing Apple
+    21254, -- Winter Veil Cookie
 }
 if features.isForever then
     local food = WhoDoesWhat.BuffFoodItems
     for _, id in ipairs(WhoDoesWhat.ForeverBuffFoodItems) do
         food[#food + 1] = id
     end
+    -- Rumsey Rum Dark's account-bound copy
+    table.insert(WhoDoesWhat.AlcoholItems, 287972)
 end
 
 if not features.isClassicEra then
@@ -1047,8 +1065,38 @@ if features.isClassicEra then
         for _, id in ipairs({ 274273, 274274, 274275, 274276 }) do
             flask[#flask + 1] = id
         end
+        -- Forever's other elixirs, one listing per stat they give (at most two:
+        -- the checklist's alsoCategory). Each one's buff is its use-spell.
+        for category, ids in pairs({
+            strength = { 250350, 13453 }, -- Ferocity, Brute Force
+            agility = { 250328, 250350 }, -- Cunning, Ferocity
+            stamina = { 13453 }, -- Brute Force
+            -- Cunning, the Owl, Lesser and plain Intellect, the Sages, Juju Guile
+            intellect = { 250328, 250337, 250353, 250354, 13447, 12458 },
+            -- "Elixir of Sages", the Whale, and the older "Elixir of the Sages"
+            spirit = { 250338, 250348, 13447 },
+            twoPercent = { 250337, 250338 }, -- the Owl, Elixir of Sages
+            attackPower = { 246948 }, -- Distilled Firewater
+            spellPower = { 247754, 250342 }, -- Minor and Lesser Arcane
+            -- Minor and Lesser Mageblood, Wicked Regeneration
+            manaRegen = { 250339, 250340, 250336 },
+        }) do
+            local list = WhoDoesWhat.StatElixirItems[category] or {}
+            WhoDoesWhat.StatElixirItems[category] = list
+            for _, id in ipairs(ids) do list[#list + 1] = id end
+        end
+        -- Era's Greater Firepower id is the Elixir of Holy Power there.
+        WhoDoesWhat.StatElixirItems.firePower = { 6373 }
     end
 end
+-- Attack power elixirs that give melee attack power only, nothing to a bow. Juju
+-- Might, the other one, raises both (Mod Ranged Attack Power on its spell).
+WhoDoesWhat.MeleeOnlyElixirs = {
+    [12820] = true, -- Winterfall Firewater
+    [246948] = true, -- Distilled Firewater
+}
+WhoDoesWhat.JUJU_MIGHT = 12460
+
 -- Consumable auras whose spell id isn't the item's use-spell (GetItemSpell),
 -- so the checklist can't find them by resolving the item: aura id -> item id.
 WhoDoesWhat.ConsumableAuraItems = {
@@ -1113,6 +1161,11 @@ WhoDoesWhat.ConsumableDurations = {
         [23123] = 60 * 60, -- Blessed Wizard Oil
     },
 }
+if features.isForever then
+    -- Both Firewaters, since Forever's 2026-12-14 hotfix.
+    WhoDoesWhat.ConsumableDurations.items[12820] = 30 * 60
+    WhoDoesWhat.ConsumableDurations.items[246948] = 30 * 60
+end
 -- Warlock stones: 2 hours by a player guide, not seen in game yet.
 for _, pair in ipairs(WhoDoesWhat.WarlockStones and WhoDoesWhat.WarlockStones.items or {}) do
     WhoDoesWhat.ConsumableDurations.items[pair[1]] = 2 * 60 * 60
@@ -1238,6 +1291,8 @@ WhoDoesWhat.CoreRaidBuffs = {
         buffSpellIds = {
             [18141] = 13813, -- Blessed Sunfruit Juice: +10 Spirit, 10 min
             [18125] = 13810, -- Blessed Sunfruit: +10 Strength, 10 min
+            -- "Increased Stamina", not "Well Fed", on Forever too.
+            [25661] = 21023, -- Dirge's Kickin' Chimaerok Chops: +25 Stamina, 15 min
         },
         colorRGB = { r = 1, g = 0.82, b = 0 },
         defaultHunterPets = not features.isClassicEra,
@@ -1575,7 +1630,8 @@ local STAT_ELIXIR_ROWS = {
     -- One bar for the school elixirs, which stack with each other: a raider
     -- counts once per school they want (a mage twice, for fire and frost), so
     -- its total can pass the raid's size. Each part is matched on its own.
-    { category = "schoolPower", nameKey = "CHECK_ELIXIR_SCHOOL_POWER", item = 21546,
+    { category = "schoolPower", nameKey = "CHECK_ELIXIR_SCHOOL_POWER",
+      item = features.isForever and 6373 or 21546,
       color = { r = 0.95, g = 0.38, b = 0.10 },
       parts = {
           { category = "firePower", nameKey = "CHECKLIST_STAT_FIRE_POWER" },
@@ -1624,7 +1680,9 @@ if WhoDoesWhat.StatElixirItems then
         -- the roles that want Battle Shout.
         strength = function(m) return WhoDoesWhat:WantsBattleShout(m) end,
         agility = Physical,
-        attackPower = function(m) return Physical(m) or Tank(m) end,
+        attackPower = function(m)
+            return (Physical(m) or Tank(m)) and not WhoDoesWhat:IsRangedHunter(m)
+        end,
         twoPercent = function() return true end,
         protection = Tank,
         health = function() return true end,
@@ -2949,6 +3007,21 @@ function WhoDoesWhat:WantsBattleShout(m)
     if entry then return entry.wantsBattleShout end
     return self.BattleShoutWantedByClass[m.classInfo and m.classInfo.name]
         or false
+end
+
+-- A Forever hunter who shoots: Beast Mastery, Marksmanship or no role yet, where
+-- Survival is the melee spec. The Firewaters do nothing for them, nor for the
+-- pet, which follows the higher of the hunter's melee and ranged attack power.
+function WhoDoesWhat:IsRangedHunter(m)
+    return features.isForever and not m.isPet and m.classInfo.name == "Hunter"
+        and not self:WantsBattleShout(m) and not self:IsMarkedTank(m.name)
+end
+
+-- Is this item a Firewater, and are you a hunter it does nothing for?
+function WhoDoesWhat:IsElixirUselessToYou(id)
+    if not id or not self.MeleeOnlyElixirs[id] then return false end
+    local member = self.Assign.FindMember(self:PlayerKey())
+    return member ~= nil and self:IsRangedHunter(member)
 end
 
 -- Check if a role ID is a category

@@ -423,7 +423,8 @@ for _, slot in ipairs({
     { key = "spellPowerElixir", category = "spellPower", wants = true,
       statNameKey = "CHECKLIST_STAT_SPELL_POWER", defaultIcon = 13454 }, -- Greater Arcane Elixir
     { key = "firePowerElixir", category = "firePower", wants = true,
-      statNameKey = "CHECKLIST_STAT_FIRE_POWER", defaultIcon = 21546 }, -- Greater Firepower
+      statNameKey = "CHECKLIST_STAT_FIRE_POWER", -- Greater Firepower, whose id is Holy Power on Forever
+      defaultIcon = WhoDoesWhat.ClientFeatures.isForever and 6373 or 21546 },
     { key = "shadowPowerElixir", category = "shadowPower", wants = true,
       statNameKey = "CHECKLIST_STAT_SHADOW_POWER", defaultIcon = 9264 }, -- Shadow Power
     { key = "frostPowerElixir", category = "frostPower", wants = true,
@@ -866,7 +867,7 @@ local function BagChoices(kind)
         if pickerItems[kind] then
             wanted = pickerItems[kind][id]
         elseif consumableChoices[kind] then
-            wanted = consumableChoices[kind][id]
+            wanted = consumableChoices[kind][id] and not WhoDoesWhat:IsElixirUselessToYou(id)
         elseif POISON_SLOT[kind] then
             wanted = POISON_SLOT[kind][id] and GetItemSpell(id) ~= nil
         else
@@ -1003,6 +1004,8 @@ end
 -- stand-in to use where the caller knows better (a weapon's other edge).
 local function ApplyPick(entry, pick, preferred)
     local picks, key = Picks(), entry.pick .. ":standIn"
+    if WhoDoesWhat:IsElixirUselessToYou(pick) then pick = nil end
+    if WhoDoesWhat:IsElixirUselessToYou(picks[key]) then picks[key] = nil end
     if pick and (GetItemCount(pick) > 0
         or (entry.has == true and entry.activeItem == pick)) then
         -- In stock, or the last of it is what's on you.
@@ -1731,7 +1734,18 @@ local function CollectEntries()
             if slot.tankOnly then wanted = tank end
             if slot.everyone then wanted = member ~= nil end
             if slot.manaOnly then wanted = manaUser end
-            if slot.physicalOrTank then wanted = physical or tank end
+            if slot.physicalOrTank then
+                wanted = physical or tank
+                -- Only Juju Might helps a ranged hunter, so the slot shows
+                -- while one is in your bags or on you.
+                if member and WhoDoesWhat:IsRangedHunter(member) then
+                    local on = consumables[slot.category]
+                    if on and WhoDoesWhat:IsElixirUselessToYou(itemBySpellId[on.spellId or 0]) then
+                        consumables[slot.category], on = nil, nil
+                    end
+                    wanted = on ~= nil or GetItemCount(WhoDoesWhat.JUJU_MIGHT) > 0
+                end
+            end
             if slot.meleeOnly then
                 wanted = member ~= nil and WhoDoesWhat:WantsBattleShout(member)
             end
