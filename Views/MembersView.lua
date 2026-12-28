@@ -20,9 +20,7 @@ local L = select(2, ...).L
 -- judging moved to ActionItems.lua, which is still the model behind the warning
 -- icons and the count on the toolbar button.
 --
--- The one Fix button is for the Main Tank mark, where the right answer is the
--- role on the board and only the click is missing (AttachMainTankClick).
--- There is deliberately no "fix" for the ROLES -- neither per row nor a Fix All. Both
+-- There is deliberately no "fix" here -- neither per row nor a Fix All. Both
 -- applied a guess derived from Blizzard's flag, which is the least trustworthy
 -- thing on the row: Blizzard drops every new raider on DAMAGER, so "fix" mostly
 -- meant writing that guess onto the board in bulk. Talents are the real
@@ -86,10 +84,7 @@ end
 -- the icon read as belonging to the column it followed rather than to the member
 -- it was flagging.
 local ISSUE_COL_W = 22
--- The Main Tank Fix button sits outside the warning it answers, so the warning
--- stays against the name whether or not the row has a button.
-local FIX_COL_W = 48
-local ICON_X = FIX_COL_W + ISSUE_COL_W + 4
+local ICON_X = ISSUE_COL_W + 4
 local NAME_X = ICON_X + CLASS_ICON_SIZE + 6
 local NAME_W = 116
 local ADDON_X = NAME_X + NAME_W
@@ -343,7 +338,6 @@ local function ApplyRowDensity(row, index, density)
 
     local warnSize = math.min(ISSUE_COL_W - 2, rowH - 4)
     row.warnIcon:SetSize(warnSize, warnSize)
-    row.fixBtn:SetHeight(density.buttonSize)
 
     row.classIcon:SetSize(density.iconSize, density.iconSize)
     row.classIcon:ClearAllPoints()
@@ -389,24 +383,8 @@ local function CreateRow(f, section, index)
     row.stripe = stripe
 
     local warn = CreateIssueIcon(row)
-    warn:SetPoint("LEFT", FIX_COL_W + 1, 0)
+    warn:SetPoint("LEFT", 1, 0)
     row.warnIcon = warn
-
-    -- Promote to, or take off, Main Tank. The click itself lands on a secure
-    -- button that AttachMainTankClick lays over this one.
-    local fix = UI.CreateTextButton(row, L.MEMBERS_FIX)
-    fix:SetWidth(FIX_COL_W - 4)
-    fix:SetPoint("LEFT", row, "LEFT", 1, 0)
-    WhoDoesWhat:AttachMainTankClick(fix, function()
-        return row.member and row.member.name, row.data and row.data.mainTankFix
-    end, function()
-        local data, m = row.data, row.member
-        if not (data and m and data.mainTankFix) then return end
-        GameTooltip:SetText((data.mainTankFix == "set" and L.MEMBERS_FIX_PROMOTE
-            or L.MEMBERS_FIX_DEMOTE):format(m.name), unpack(UI.TOOLTIP_TITLE))
-        return true
-    end)
-    row.fixBtn = fix
 
     local icon = row:CreateTexture(nil, "ARTWORK")
     row.classIcon = icon
@@ -666,9 +644,6 @@ local function LayoutRow(row, m, data, index, connected)
 
     row.warnIcon.issues = data.issues
     row.warnIcon:SetShown(#data.issues > 0)
-    row.fixBtn:SetShown(data.mainTankFix ~= nil)
-    row.fixBtn:SetEnabled(not combat)
-    row.fixBtn.disabledReason = combat and L.MEMBERS_FIX_COMBAT or nil
 
     row:Show()
 end
@@ -935,18 +910,8 @@ function WhoDoesWhat:BuildMembersPage(page)
     -- whenever it comes back.
     f:RegisterEvent("GROUP_ROSTER_UPDATE")
     f:RegisterEvent("UNIT_CONNECTION")
-    -- Combat greys the controls out and hands them back.
-    f:RegisterEvent("PLAYER_REGEN_DISABLED")
-    f:RegisterEvent("PLAYER_REGEN_ENABLED")
     f:SetScript("OnShow", RefreshRoster)
-    f:SetScript("OnEvent", function(self, event)
-        if event == "PLAYER_REGEN_DISABLED" then
-            -- Fires a moment before the lockdown the rows ask about.
-            C_Timer.After(0, function()
-                if self:IsVisible() then RefreshRoster(self) end
-            end)
-            return
-        end
+    f:SetScript("OnEvent", function(self)
         if self:IsVisible() then
             RefreshRoster(self)
         end
