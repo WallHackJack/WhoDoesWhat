@@ -301,9 +301,10 @@ local separatePoisons = WhoDoesWhat.ClientFeatures.separatePoisons
 local poisonItems = {}
 for _, pair in ipairs(WhoDoesWhat.PoisonItems) do poisonItems[pair[1]] = true end
 -- Picker kind -> the items it offers. A warlock's stone (Forever) sits beside
--- an oil the same way, and uses the poison slot's machinery throughout.
+-- an oil the same way, and uses the poison slot's machinery throughout; so does
+-- a shaman's imbue there, which is a spell and offers no items.
 local POISON_SLOT = { mainHandPoison = poisonItems, offHandPoison = poisonItems,
-    mainHandStone = {}, offHandStone = {} }
+    mainHandStone = {}, offHandStone = {}, mainHandImbue = {}, offHandImbue = {} }
 for _, pair in ipairs(WhoDoesWhat.WeaponEnchantItems) do
     weaponItems[pair[1]] = pair[3] or true
     itemByEnchant[pair[2]] = pair[1]
@@ -889,20 +890,27 @@ local function WieldsWeapon(slot)
     return classID == ITEM_CLASS_WEAPON
 end
 
+-- Enchant id -> the shaman imbue it is.
+local imbueByEnchant = {}
+for _, imbue in ipairs(WhoDoesWhat.ShamanImbues or {}) do
+    for _, id in ipairs(imbue.enchantIDs) do imbueByEnchant[id] = imbue end
+end
+
 -- C_Item.GetWeaponEnchantInfo's enchantType for a rogue poison (the client
 -- calls it an imbue); a stone or oil reports 2.
 local POISON_ENCHANT_TYPE = 3
 
 -- Forever: one weapon's enchants, as the weapon's own slot (stone, oil,
--- Windfury) and its poison or warlock stone. The stones are matched by enchant
--- id too, in case one reports as an oil would.
+-- Windfury Totem) and its poison, warlock stone or shaman imbue. Stones and
+-- imbues are matched by enchant id too, in case one reports as an oil would.
 local function ReadWeaponSlot(weaponSlot)
     local weapon, poison = {}, {}
     for _, e in ipairs(C_Item.GetWeaponEnchantInfo(weaponSlot) or {}) do
         if e.hasEnchant then
             local state = { true, e.timeLeft, e.enchantID, e.charges }
             if e.enchantType == POISON_ENCHANT_TYPE
-                or POISON_SLOT.mainHandStone[itemByEnchant[e.enchantID] or 0] then
+                or POISON_SLOT.mainHandStone[itemByEnchant[e.enchantID] or 0]
+                or imbueByEnchant[e.enchantID] then
                 poison = state
             else
                 weapon = state
@@ -966,12 +974,6 @@ end
 -- Enchant id -> true for the totem's and the shaman's own Windfury.
 local windfuryEnchants = {}
 for _, id in ipairs(WhoDoesWhat.WindfuryEnchantIDs) do windfuryEnchants[id] = true end
-
--- Enchant id -> the shaman imbue it is.
-local imbueByEnchant = {}
-for _, imbue in ipairs(WhoDoesWhat.ShamanImbues or {}) do
-    for _, id in ipairs(imbue.enchantIDs) do imbueByEnchant[id] = imbue end
-end
 
 -- Whether a shaman is in your party -- your raid subgroup, or the whole group
 -- outside a raid -- the same scope the Shout Bar counts warriors in.
@@ -1375,6 +1377,41 @@ function WhoDoesWhat:ApplyDemonicSacrifice(entry, buffs)
     if not entry.running and not pact and demon then entry.icon = demon.icon end
 end
 
+-- Forever: a shaman's imbue on one weapon, beside its stone or oil. `state` is
+-- what WeaponEnchantState read for it. `wanted` shows the slot empty; otherwise
+-- (a caster or healer) it shows only once an imbue is picked or on.
+function WhoDoesWhat:ImbueEntry(weapon, state, wanted)
+    local kind = weapon.key .. "Imbue"
+    local pick = Picks()[kind]
+    local on = state[1] and true or false
+    local entry = {
+        id = "imbue:" .. weapon.key, key = kind, pick = kind,
+        slot = weapon.slot, poison = true, selfSupplied = true,
+        pickNoun = "imbue", useVerb = "Apply", enchanted = on, has = on, missing = not on,
+        name = L.CHECKLIST_WEAPON_IMBUE:format(weapon.name),
+        icon = GetInventoryItemTexture("player", weapon.slot),
+        handLabel = weapon.shortLabel,
+        remaining = on and state[2] and state[2] > 0 and state[2] / 1000 or nil,
+    }
+    local known = false
+    for _, imbue in ipairs(self.ShamanImbues or {}) do
+        -- By name: that only answers for spells in the spellbook.
+        if GetSpellInfo(imbue.name) then
+            known = true
+            if pick == "imbue:" .. imbue.key then
+                entry.useSpell, entry.icon = imbue.name, imbue.icon
+            end
+        end
+    end
+    if not known or not (wanted or pick or on) then return nil end
+    local running = on and imbueByEnchant[state[3]]
+    if running then
+        entry.icon, entry.activeName = running.icon, running.name
+        entry.otherActive = pick ~= nil and pick ~= "imbue:" .. running.key
+    end
+    return entry
+end
+
 local function CollectEntries()
     local entries = Assign.GetPlayerBuffChecklist()
     local picks = Picks()
@@ -1763,6 +1800,7 @@ local function CollectEntries()
     -- both poisons sit together ahead of the stones.
     local weaponEntries = {}
     local stone = class == "WARLOCK" and WhoDoesWhat:KnowsWarlockStones()
+    local shamanImbues = class == "SHAMAN" and separatePoisons
     -- The weapon slot is named by what this class puts in it. Forever stacks
     -- poisons and imbues with a stone or oil, so they are not in the name there.
     local weaponNoun, weaponName = "enchant", L.CHECKLIST_WEAPON_ENCHANT
@@ -1781,6 +1819,11 @@ local function CollectEntries()
             -- A poison picked here before poisons got their own slot: drop
             -- it, so the weapon's picker stops offering it.
             if separatePoisons and poisonItems[pick] then
+                picks[weapon.key], pick = nil, nil
+            end
+            -- Likewise an imbue, which moves to its own slot (Forever).
+            if shamanImbues and type(pick) == "string" and pick:find("^imbue:") then
+                picks[weapon.key .. "Imbue"] = picks[weapon.key .. "Imbue"] or pick
                 picks[weapon.key], pick = nil, nil
             end
             local entry = {
@@ -1863,6 +1906,12 @@ local function CollectEntries()
             end
             entry.missing = not entry.has
             weaponEntries[#weaponEntries + 1] = entry
+
+            if shamanImbues then
+                local entryImbue = WhoDoesWhat:ImbueEntry(weapon, states[weapon.hand + 2] or {},
+                    physical or tank or not WhoDoesWhat:GetAssignedRole(WhoDoesWhat:PlayerKey()))
+                if entryImbue then entries[#entries + 1] = entryImbue end
+            end
 
             if separatePoisons and (class == "ROGUE" or stone) then
                 local poison = states[weapon.hand + 2] or {}
@@ -2009,6 +2058,7 @@ local PICKER_TITLES = {
     food = "CHECKLIST_PICKER_FOOD", alcohol = "CHECKLIST_PICKER_ALCOHOL",
     mainHand = "CHECKLIST_MAIN_HAND", offHand = "CHECKLIST_OFF_HAND",
     mainHandPoison = "CHECKLIST_MAIN_HAND_POISON", offHandPoison = "CHECKLIST_OFF_HAND_POISON",
+    mainHandImbue = "CHECKLIST_MAIN_HAND_IMBUE", offHandImbue = "CHECKLIST_OFF_HAND_IMBUE",
     mainHandStone = "CHECKLIST_WARLOCK_STONE", offHandStone = "CHECKLIST_WARLOCK_STONE",
     battleElixir = "CHECK_BATTLE_ELIXIR", guardianElixir = "CHECK_GUARDIAN_ELIXIR",
     petFood = "CHECKLIST_PET_FOOD",
@@ -2030,6 +2080,7 @@ local PICK_NOUN_KEYS = {
     enchantShaman = "CHECKLIST_NOUN_ENCHANT_SHAMAN",
     enchantOil = "CHECKLIST_NOUN_ENCHANT_OIL",
     poison = "CHECKLIST_NOUN_POISON", stone = "CHECKLIST_NOUN_STONE",
+    imbue = "CHECKLIST_NOUN_IMBUE",
     crystal = "CHECKLIST_NOUN_CRYSTAL",
     consumable = "CHECKLIST_NOUN_CONSUMABLE",
     companion = "CHECKLIST_NOUN_COMPANION",
@@ -2091,10 +2142,15 @@ local function HidePickers()
 end
 
 -- A shaman's own weapon imbues, offered in the weapon pickers beside the oils.
-local function KnownImbues()
+-- `entry` is the slot asking: on Forever its own imbue slot, elsewhere the
+-- weapon's one slot.
+local function KnownImbues(entry)
     local _, class = UnitClass("player")
     local out = {}
-    if class ~= "SHAMAN" then return out end
+    if class ~= "SHAMAN" or not entry.slot
+        or (entry.pickNoun == "imbue") ~= separatePoisons then
+        return out
+    end
     for _, imbue in ipairs(WhoDoesWhat.ShamanImbues or {}) do
         if GetSpellInfo(imbue.name) then out[#out + 1] = imbue end
     end
@@ -2233,11 +2289,12 @@ local function PickerSpecs(entry)
     if entry.slot and not entry.poison then
         specs[#specs + 1] = { value = "none", text = L.CHECKLIST_NO_ENCHANT_WINDFURY,
             icon = WINDFURY_ICON }
-        for _, imbue in ipairs(KnownImbues()) do
-            specs[#specs + 1] = { value = "imbue:" .. imbue.key, spell = imbue,
-                text = imbue.name, icon = imbue.icon }
-        end
     end
+    for _, imbue in ipairs(KnownImbues(entry)) do
+        specs[#specs + 1] = { value = "imbue:" .. imbue.key, spell = imbue,
+            text = imbue.name, icon = imbue.icon }
+    end
+    if entry.pickNoun == "imbue" then return specs, false end
     local listed = {}
     local choices = BagChoices(kind)
     for _, id in ipairs(choices) do
@@ -2475,6 +2532,7 @@ local function ShowTooltip(btn)
             end
         else
             GameTooltip:AddLine(entry.pickNoun == "stone" and L.CHECKLIST_NO_STONE_ON
+                or entry.pickNoun == "imbue" and L.CHECKLIST_NO_IMBUE_ON
                 or entry.poison and L.CHECKLIST_NO_POISON_ON
                 or L.CHECKLIST_NO_ENCHANT_ON:format(PickNoun(entry)), 1, 0.3, 0.3)
         end
@@ -3144,7 +3202,7 @@ local function NothingToPick(entry)
         return false
     end
     if #BagChoices(entry.pick) > 0 then return false end
-    return not (entry.slot and not entry.poison and #KnownImbues() > 0)
+    return #KnownImbues(entry) == 0
 end
 
 -- The red X: nothing to do about this one from here -- nothing to pick, a

@@ -486,6 +486,8 @@ WhoDoesWhat.ShamanImbues = {
         3040, -- Rank 7
         3043, -- Rank 8
         3020, -- Rank 9
+        -- Forever's, ranks 1 to 7 (the other imbues kept their ids)
+        29, 6, 1, 503, 1663, 683, 1664,
     } },
 }
 local knownImbues = {}
