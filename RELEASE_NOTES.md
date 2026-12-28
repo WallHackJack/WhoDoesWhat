@@ -6,6 +6,8 @@
 - Buff Checklist: a warlock whose Demonic Sacrifice buff is right for their spec no longer gets the missing demon warning. A sacrifice that doesn't suit the spec glows, and the tooltip names the usual one.
 - WoW Forever: with Demonic Pact, the Buff Checklist still asks for a second demon after the sacrifice.
 - WoW Forever: the Buff Checklist has a Firestone/Spellstone slot for warlocks, separate from the wizard oil, and knows the Incubus.
+- Buff Checklist: the weapon enchant slot is now called Stone or Oil. Rogues, shamans and warlocks see it named for what they use, such as Poison or Imbue.
+- Buff Checklist: when an item runs out, its replacement is only temporary. Your own pick comes back once you have more.
 - WoW Forever: fixed raid spec detection getting stuck on one player who couldn't be inspected.
 - WoW Forever: tanks already promoted to Main Tank are no longer reported as needing promotion.
 - The Members tab warns when someone who isn't a tank is still marked as Main Tank.

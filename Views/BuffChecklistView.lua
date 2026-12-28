@@ -1762,6 +1762,16 @@ local function CollectEntries()
     -- Poisons go in as they're built, the weapons' own slots after them, so
     -- both poisons sit together ahead of the stones.
     local weaponEntries = {}
+    local stone = class == "WARLOCK" and WhoDoesWhat:KnowsWarlockStones()
+    -- The weapon slot is named by what this class puts in it.
+    local weaponNoun, weaponName = "enchant", L.CHECKLIST_WEAPON_ENCHANT
+    if class == "ROGUE" and not separatePoisons then
+        weaponNoun, weaponName = "enchantRogue", L.CHECKLIST_WEAPON_ENCHANT_ROGUE
+    elseif class == "SHAMAN" then
+        weaponNoun, weaponName = "enchantShaman", L.CHECKLIST_WEAPON_ENCHANT_SHAMAN
+    elseif stone then
+        weaponNoun, weaponName = "enchantOil", L.CHECKLIST_WEAPON_ENCHANT_OIL
+    end
     for _, weapon in ipairs(WEAPON_SLOTS) do
         if weapons and WieldsWeapon(weapon.slot) then
             local state = states[weapon.hand]
@@ -1775,7 +1785,7 @@ local function CollectEntries()
             local entry = {
                 id = "weapon:" .. weapon.key, key = weapon.key, pick = weapon.key,
                 slot = weapon.slot, hand = weapon.hand, selfSupplied = true,
-                pickNoun = "enchant", useVerb = "Apply", enchanted = enchanted,
+                pickNoun = weaponNoun, useVerb = "Apply", enchanted = enchanted,
                 icon = GetInventoryItemTexture("player", weapon.slot),
                 handLabel = weapon.shortLabel,
             }
@@ -1789,7 +1799,7 @@ local function CollectEntries()
                 entry.noShaman = not entry.windfury and not PartyHasShaman()
                 entry.has = entry.windfury or (not enchanted and not entry.noShaman)
             else
-                entry.name = L.CHECKLIST_WEAPON_ENCHANT:format(weapon.name)
+                entry.name = weaponName:format(weapon.name)
                 entry.has = enchanted
                 local ms = state[2]
                 entry.remaining = enchanted and ms and ms > 0 and ms / 1000 or nil
@@ -1853,7 +1863,6 @@ local function CollectEntries()
             entry.missing = not entry.has
             weaponEntries[#weaponEntries + 1] = entry
 
-            local stone = class == "WARLOCK" and WhoDoesWhat:KnowsWarlockStones()
             if separatePoisons and (class == "ROGUE" or stone) then
                 local poison = states[weapon.hand + 2] or {}
                 local kind = weapon.key .. (stone and "Stone" or "Poison")
@@ -2016,6 +2025,9 @@ local PICK_NOUN_KEYS = {
     food = "CHECKLIST_NOUN_FOOD", drink = "CHECKLIST_NOUN_DRINK",
     ["pet food"] = "CHECKLIST_NOUN_PET_FOOD", scroll = "CHECKLIST_NOUN_SCROLL",
     elixir = "CHECKLIST_NOUN_ELIXIR", enchant = "CHECKLIST_NOUN_ENCHANT",
+    enchantRogue = "CHECKLIST_NOUN_ENCHANT_ROGUE",
+    enchantShaman = "CHECKLIST_NOUN_ENCHANT_SHAMAN",
+    enchantOil = "CHECKLIST_NOUN_ENCHANT_OIL",
     poison = "CHECKLIST_NOUN_POISON", stone = "CHECKLIST_NOUN_STONE",
     crystal = "CHECKLIST_NOUN_CRYSTAL",
     consumable = "CHECKLIST_NOUN_CONSUMABLE",
@@ -2025,6 +2037,9 @@ local PICKER_EMPTY = {
     food = "CHECKLIST_EMPTY_FOOD", drink = "CHECKLIST_EMPTY_DRINK",
     ["pet food"] = "CHECKLIST_EMPTY_PET_FOOD", scroll = "CHECKLIST_EMPTY_SCROLL",
     elixir = "CHECKLIST_EMPTY_ELIXIR", enchant = "CHECKLIST_EMPTY_ENCHANT",
+    enchantRogue = "CHECKLIST_EMPTY_ENCHANT_ROGUE",
+    enchantShaman = "CHECKLIST_EMPTY_ENCHANT",
+    enchantOil = "CHECKLIST_EMPTY_ENCHANT_OIL",
     poison = "CHECKLIST_EMPTY_POISON", stone = "CHECKLIST_EMPTY_STONE",
     crystal = "CHECKLIST_EMPTY_CRYSTAL",
     consumable = "CHECKLIST_EMPTY_STAT",
@@ -2460,7 +2475,7 @@ local function ShowTooltip(btn)
         else
             GameTooltip:AddLine(entry.pickNoun == "stone" and L.CHECKLIST_NO_STONE_ON
                 or entry.poison and L.CHECKLIST_NO_POISON_ON
-                or L.CHECKLIST_NO_ENCHANT_ON, 1, 0.3, 0.3)
+                or L.CHECKLIST_NO_ENCHANT_ON:format(PickNoun(entry)), 1, 0.3, 0.3)
         end
     elseif entry.has == nil then
         GameTooltip:AddLine(L.CHECKLIST_NOT_SCANNED, 0.6, 0.6, 0.6)
