@@ -86,8 +86,10 @@ end
 -- the icon read as belonging to the column it followed rather than to the member
 -- it was flagging.
 local ISSUE_COL_W = 22
-local FIX_COL_W = 48 -- the Main Tank Fix button, beside the warning it answers
-local ICON_X = ISSUE_COL_W + FIX_COL_W + 4
+-- The Main Tank Fix button sits outside the warning it answers, so the warning
+-- stays against the name whether or not the row has a button.
+local FIX_COL_W = 48
+local ICON_X = FIX_COL_W + ISSUE_COL_W + 4
 local NAME_X = ICON_X + CLASS_ICON_SIZE + 6
 local NAME_W = 116
 local ADDON_X = NAME_X + NAME_W
@@ -387,14 +389,14 @@ local function CreateRow(f, section, index)
     row.stripe = stripe
 
     local warn = CreateIssueIcon(row)
-    warn:SetPoint("LEFT", 1, 0)
+    warn:SetPoint("LEFT", FIX_COL_W + 1, 0)
     row.warnIcon = warn
 
     -- Promote to, or take off, Main Tank. The click itself lands on a secure
     -- button that AttachMainTankClick lays over this one.
     local fix = UI.CreateTextButton(row, L.MEMBERS_FIX)
     fix:SetWidth(FIX_COL_W - 4)
-    fix:SetPoint("LEFT", row, "LEFT", ISSUE_COL_W + 1, 0)
+    fix:SetPoint("LEFT", row, "LEFT", 1, 0)
     WhoDoesWhat:AttachMainTankClick(fix, function()
         return row.member and row.member.name, row.data and row.data.mainTankFix
     end, function()

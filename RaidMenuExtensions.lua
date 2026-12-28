@@ -384,12 +384,13 @@ end)
 
 
 -- ---------------------------------------------------------------------------
--- Main Tank from a click. Scripts may not set or clear the mark, but Blizzard's
--- secure buttons carry a "maintank" action that a real click runs, on every
--- client. A secure button locks whatever window holds it (and whatever it is
--- anchored to) against hiding or moving in combat, so ours belongs to no
--- window: one invisible button on UIParent, laid over the ordinary button under
--- the mouse by screen position, and put away before combat starts.
+-- Main Tank from a click. Scripts may not set or clear the mark, but a real
+-- click on a secure button may run Blizzard's own /mt and /mtoff on someone.
+-- (Secure buttons also have a "maintank" action; on Forever it did nothing in
+-- game where /mtoff worked.) A secure button locks whatever window holds it
+-- (and whatever it is anchored to) against hiding or moving in combat, so ours
+-- belongs to no window: one invisible button on UIParent, laid over the ordinary
+-- button under the mouse by screen position, and put away before combat starts.
 -- ---------------------------------------------------------------------------
 
 local clicker
@@ -428,9 +429,11 @@ local function CreateClicker()
         local name, action
         if self.target then name, action = self.target.mainTankAsk() end
         local unit = name and action and WhoDoesWhat:UnitForPlayer(name)
-        self:SetAttribute("unit", unit)
-        self:SetAttribute("action", action)
-        self:SetAttribute("type1", unit and "maintank" or "none")
+        -- The slash words are translated; the globals hold the client's own.
+        local command = action == "set" and (SLASH_MAINTANKON1 or "/mt")
+            or (SLASH_MAINTANKOFF1 or "/mtoff")
+        self:SetAttribute("macrotext1", unit and (command .. " [@" .. unit .. "]"))
+        self:SetAttribute("type1", unit and "macro" or "none")
     end)
     clicker:SetScript("OnMouseDown", function(self)
         if self.target then self.target:SetButtonState("PUSHED") end
