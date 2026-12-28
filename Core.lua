@@ -607,6 +607,7 @@ local defaults = {
             consumeLedger = true,
             -- The Consumes tab and its General settings row, hidden while
             -- the ledger is tested; it still records and shares meanwhile.
+            -- Switched in Settings > Test + Dev.
             consumesTab = false,
             -- Append the player's WDW role to Blizzard's unit tooltip
             -- (UnitTooltipExtensions.lua). Display only, group members only.

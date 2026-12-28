@@ -217,7 +217,7 @@ local function UpdateVersionWarning(f)
 end
 
 -- The tab row's own state: the Members count and its warning, and whether Logs
--- is on offer.
+-- and Consumes are on offer.
 --
 -- The warning is a PROMPT, so it follows what this client may actually fix, not
 -- the raw total. An unpermitted raider still sees an honest "Members (23)" if
@@ -243,6 +243,8 @@ local function UpdateTabs(f)
     -- session even with the setting off; otherwise the setting decides.
     f:SetTabShown("logs", f.logsRequested
         or WhoDoesWhat.db.profile.settings.showLogsButton)
+    -- Hidden while the ledger is tested (Settings > Test + Dev).
+    f:SetTabShown("consumes", WhoDoesWhat.db.profile.settings.consumesTab)
     UpdateVersionWarning(f)
 end
 
@@ -473,9 +475,8 @@ local function EnsureMainFrame()
         { label = L.TAB_CALCULATOR, page = "calculator",
             tooltip = L.TAB_CALCULATOR_TIP,
             build = ViewPage("BuildCurseCalculatorPage") },
-        -- Hidden while the ledger is tested (settings.consumesTab).
         { label = L.TAB_CONSUMES, page = "consumes", tooltip = L.TAB_CONSUMES_TIP,
-            hidden = not WhoDoesWhat.db.profile.settings.consumesTab,
+            hidden = true,
             build = ViewPage("BuildConsumesPage") },
         { label = SETTINGS_ICON .. L.TAB_SETTINGS, page = "settings",
             build = ViewPage("BuildAddonSettingsPage") },

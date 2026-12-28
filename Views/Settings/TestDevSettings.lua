@@ -1,5 +1,6 @@
 local WhoDoesWhat = LibStub("AceAddon-3.0"):GetAddon("WhoDoesWhat")
 local UI = select(2, ...).UI
+local L = select(2, ...).L
 local S = WhoDoesWhat.SettingsKit
 
 -- Settings > Test + Dev: Fake Raid, the buffing bar preview, Developer Mode and
@@ -12,8 +13,8 @@ local AddNextPageDivider = S.AddNextPageDivider
 local FIRST_PALADIN_LABEL = "(use first paladin)"
 local RESET_TESTING = { "buffingBarTestMode", "buffingBarTestPaladin" }
 local RESET_DEVELOPER = {
-    "developerMode", "showLogsButton", "logUiUpdates", "logOperations",
-    "logSyncStatus", "logBuffingBarClicks", "logRolePromotion",
+    "developerMode", "showLogsButton", "consumesTab", "logUiUpdates",
+    "logOperations", "logSyncStatus", "logBuffingBarClicks", "logRolePromotion",
     "simulateNewerAddonVersion",
 }
 
@@ -159,6 +160,15 @@ local function BuildTestDevPage(f, page)
             WhoDoesWhat.db.profile.settings.showLogsButton = value
             WhoDoesWhat:RefreshMainAssignmentsView()
         end)
+    -- The tab comes and goes at once; the General settings row is laid out when
+    -- that page is built, so it follows a /reload.
+    f.consumesTabCheck, yR = AddCompactCheckboxRow(testDevPage, PAGE_X, yR,
+        L.TEST_DEV_CONSUMES_TAB, L.TEST_DEV_CONSUMES_TAB_TIP,
+        function(value)
+            WhoDoesWhat.db.profile.settings.consumesTab = value
+            WhoDoesWhat:LogUiBuilding("Consumes tab " .. (value and "shown." or "hidden."))
+            WhoDoesWhat:RefreshMainAssignmentsView()
+        end)
     f.logUiCheck, yR = AddCompactCheckboxRow(testDevPage, PAGE_X, yR, "Log UI Updates",
         "Print verbose UI build and layout logging to chat.",
         function(value)
@@ -219,6 +229,7 @@ local function RefreshTestDevPage(f)
     RefreshBuffingTestPaladinDropdown(f)
     f.devModeCheck:SetChecked(settings.developerMode)
     f.showLogsCheck:SetChecked(settings.showLogsButton)
+    f.consumesTabCheck:SetChecked(settings.consumesTab)
     f.logUiCheck:SetChecked(settings.logUiUpdates)
     f.logOperationsCheck:SetChecked(settings.logOperations)
     f.logSyncStatusCheck:SetChecked(settings.logSyncStatus)

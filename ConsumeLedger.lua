@@ -684,8 +684,12 @@ function WhoDoesWhat:AnnounceConsumes(raid, kind)
     return true
 end
 
--- /wdw consumes: open the Consumes tab.
+-- /wdw consumes: open the Consumes tab, or say where to turn it on.
 function WhoDoesWhat:PrintConsumeLedger()
+    if not self.db.profile.settings.consumesTab then
+        self:Print(L.LEDGER_TAB_HIDDEN)
+        return
+    end
     if self.ShowMainTab then
         self:ShowMainTab("consumes", true)
         return
