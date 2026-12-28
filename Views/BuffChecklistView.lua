@@ -263,20 +263,28 @@ local GetItemCount = GetItemCount or C_Item.GetItemCount
 local GetItemSpell = GetItemSpell or C_Item.GetItemSpell
 local GetItemCooldown = C_Container and C_Container.GetItemCooldown or GetItemCooldown
 
--- Put an item's cooldown (the mana gems' shared two minutes) on a cooldown
--- swipe, or clear it with no item. The swipe carries no numbers of its own --
--- the grid's countdown text says how long (UpdateTimerAndGlow). Returns when
--- the cooldown ends, or nil with none running (a global cooldown's second and
--- a half doesn't count).
-local function ShowItemCooldown(cooldown, itemId)
-    local start, duration, enable = 0, 0, 0
-    -- Cooldowns have their own secrecy switch, and a hidden one cannot be
-    -- compared against 1.5 below. The swipe keeps whatever it was showing.
-    if WhoDoesWhat:CooldownsSecret() then return nil end
-    if itemId then start, duration, enable = GetItemCooldown(itemId) end
+-- Put an item's cooldown on a cooldown swipe, or clear it with no item: its
+-- own (a mana gem's two minutes, a juju's one), or the short delay the game
+-- puts on the others after you use one (3 seconds between elixirs, the global
+-- cooldown between scrolls). The swipe carries no numbers of its own -- the
+-- grid's countdown text says how long (UpdateTimerAndGlow). Returns when the
+-- cooldown ends, or nil with none running; a delay of a few seconds doesn't
+-- count, the swipe says enough. `delayOnly` leaves out anything longer.
+local function ShowItemCooldown(cooldown, itemId, delayOnly)
+    local ok, start, duration, enable = true, 0, 0, 0
+    -- Blizzard's Forever documentation hides spell cooldowns in combat but not
+    -- item ones, so the values are asked rather than the switch. One hidden
+    -- after all can't be compared: the swipe keeps whatever it was showing.
+    if itemId then ok, start, duration, enable = pcall(GetItemCooldown, itemId) end
+    if not ok or WhoDoesWhat:IsSecret(start) or WhoDoesWhat:IsSecret(duration)
+        or WhoDoesWhat:IsSecret(enable) then
+        return nil
+    end
     start, duration = start or 0, duration or 0
+    local long = duration > 5
+    if long and delayOnly then start, duration = 0, 0 end
     CooldownFrame_Set(cooldown, start, duration, enable)
-    if duration > 1.5 and start > 0 then return start + duration end
+    if long and start > 0 then return start + duration end
     return nil
 end
 local ITEM_CLASS_WEAPON = 2
@@ -1453,11 +1461,24 @@ local function CollectEntries()
     -- seconds -- you are Well Fed long before you are done chewing). Read off
     -- when the "Food" aura began, like NovaConsumesHelper's eating timer.
     local eating = buffsByName[FOOD_AURA_NAME]
+    watch.eatingUntil = nil
     if eating and eating.duration and eating.duration > 0 and eating.expirationTime then
-        local wellFedAt = eating.expirationTime - eating.duration + EAT_SECONDS
-        for _, entry in ipairs(entries) do
-            if entry.key == "food" and wellFedAt > GetTime() then
-                entry.eatingUntil = wellFedAt
+        local startedAt = eating.expirationTime - eating.duration
+        local wellFedAt = startedAt + EAT_SECONDS
+        -- Landed already: a food buff put on you since you sat down.
+        local foodBuffs = WhoDoesWhat.StatusBarChecks.food.buffSpellIds
+        for _, buff in ipairs(buffs) do
+            if (buff.name == WELL_FED_NAME or foodBuffs[buff.spellId or 0])
+                and buff.duration and buff.duration > 0 and buff.expirationTime
+                and buff.expirationTime - buff.duration > startedAt - 0.5 then
+                wellFedAt = 0
+            end
+        end
+        if wellFedAt > GetTime() then
+            -- Also what puts the red X on the rest (watch.StopsEating).
+            watch.eatingUntil = wellFedAt
+            for _, entry in ipairs(entries) do
+                if entry.key == "food" then entry.eatingUntil = wellFedAt end
             end
         end
     end
@@ -2486,6 +2507,23 @@ local function StripsEnchant(entry)
             or (entry.useSpell ~= nil and entry.otherActive))
 end
 
+-- Whether right-clicking this now would cost you the food buff you are sitting
+-- down for: you are eating, Well Fed hasn't landed, and using the item makes
+-- you stand up. The eating aura only breaks on standing, and the client's
+-- spell data says what can be used sitting ("allow while sitting"): elixirs,
+-- flasks and Zanza can, less Data's StandingElixirs; scrolls, weapon stones,
+-- oils and poisons, alcohol, crystals and everything else here can't.
+-- ponytail: plain bread wears the same "Food" aura, so it counts as well.
+function watch.StopsEating(entry)
+    if not watch.eatingUntil or watch.eatingUntil <= GetTime() then return false end
+    local item = entry.useItem
+    if not item or not CanUse(entry) or StripsEnchant(entry) then return false end
+    if entry.key == "food" then return false end -- yours or your pet's
+    local kind = ItemKind(item)
+    return WhoDoesWhat.StandingElixirs[item] == true
+        or (kind ~= "elixir" and kind ~= "flask")
+end
+
 local function AddTimeLeftLine(btn, text)
     local remaining = btn.expiresAt and (btn.expiresAt - GetTime())
     if remaining and remaining > 0 then
@@ -2592,6 +2630,9 @@ local function ShowTooltip(btn)
     end
     if IsHeld(entry) then
         GameTooltip:AddLine(L.CHECKLIST_NOTE_HELD, 0.6, 0.6, 0.6, true)
+    end
+    if watch.StopsEating(entry) then
+        GameTooltip:AddLine(L.CHECKLIST_STOPS_EATING, 1, 0.3, 0.3, true)
     end
 
     if entry.pick and not entry.bare then
@@ -3066,8 +3107,9 @@ local function CreateButton(index)
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     btn.icon = icon
 
-    -- Nothing picked and nothing in your bags to pick (NothingToPick), or a
-    -- picked stone that won't take on the weapon in hand (wrongEdge).
+    -- Nothing picked and nothing in your bags to pick (NothingToPick), a
+    -- picked stone that won't take on the weapon in hand (wrongEdge), or an
+    -- item that would interrupt your eating (paint.Cross).
     local nothing = btn:CreateTexture(nil, "OVERLAY")
     nothing:SetPoint("TOPLEFT", 3, -3)
     nothing:SetPoint("BOTTOMRIGHT", -3, 3)
@@ -3075,10 +3117,12 @@ local function CreateButton(index)
     nothing:Hide()
     btn.nothing = nothing
 
-    -- A gem's cooldown, swiping over the icon with its countdown.
+    -- The item's cooldown, swiping over the icon (paint.Cooldown). No flash at
+    -- the end: one elixir would set it off on every icon at once.
     local cooldown = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
     cooldown:SetAllPoints(icon)
     cooldown:SetHideCountdownNumbers(true)
+    cooldown:SetDrawBling(false)
     btn.cooldown = cooldown
 
     -- The countdown and the stock count sit on a layer above the swipe, which
@@ -3266,10 +3310,23 @@ function paint.Same(btn, entry)
     return DeadEnd(entry) == btn.deadEnd
 end
 
--- A mana gem's cooldown swipe, the one thing BAG_UPDATE_COOLDOWN changes.
+-- The cooldown swipe of what right-click would use, the one thing
+-- BAG_UPDATE_COOLDOWN changes. A slot already filled has nothing to wait for:
+-- it shows only the short delay between consumables, and in a fight, where
+-- every spell cast sets the scrolls' global cooldown off, nothing.
 function paint.Cooldown(btn, entry)
-    btn.cooldownEnds = ShowItemCooldown(btn.cooldown, entry.swap
-        and entry.swap.conjures and entry.running and entry.running.itemId)
+    local item = CanUse(entry) and entry.useItem or nil
+    local filled = entry.has == true and not entry.otherActive
+        and not IsExpiring(entry) and not (entry.swap and entry.swap.conjures)
+    if filled and InCombatLockdown() then item = nil end
+    btn.cooldownEnds = ShowItemCooldown(btn.cooldown, item, filled)
+end
+
+-- The red X, for a dead end or for what would interrupt your eating. The
+-- second is only a warning, so the icon keeps its colour and its click. On the
+-- tick too: eating starts and ends without the entry itself changing.
+function paint.Cross(btn, entry)
+    btn.nothing:SetShown(btn.deadEnd or watch.StopsEating(entry))
 end
 
 local function PaintButton(btn, entry)
@@ -3283,7 +3340,7 @@ local function PaintButton(btn, entry)
     btn.entry = entry
     btn.paintEpoch = paint.epoch
     btn.deadEnd = DeadEnd(entry)
-    btn.nothing:SetShown(btn.deadEnd)
+    paint.Cross(btn, entry)
     paint.Cooldown(btn, entry)
     btn.expiresAt = entry.remaining and (GetTime() + entry.remaining) or nil
     btn.icon:SetTexture(entry.icon)
@@ -3444,6 +3501,7 @@ local function EnsureFrame()
         for _, btn in ipairs(self.buttons) do
             if btn:IsShown() then
                 UpdateTimerAndGlow(btn)
+                paint.Cross(btn, btn.entry)
                 -- A held buff ran out: no aura event will say so while auras
                 -- are hidden, so ask once per expiry for the rebuild that
                 -- drops it (OwnBuffs).
@@ -3898,7 +3956,8 @@ loader:RegisterUnitEvent("UNIT_HEALTH", "pet")
 loader:RegisterEvent("SPELLS_CHANGED")
 -- An item name the pickers are showing "Gathering Data..." for.
 loader:RegisterEvent("GET_ITEM_INFO_RECEIVED")
--- A mana gem used: its cooldown starts on the icon.
+-- A consumable used: its cooldown starts on the icon, and the delay it puts on
+-- the others starts on theirs.
 loader:RegisterEvent("BAG_UPDATE_COOLDOWN")
 -- Herbs swapped for minerals: the client says so here as well as by aura.
 loader:RegisterEvent("MINIMAP_UPDATE_TRACKING")
@@ -4090,7 +4149,7 @@ local function OnEvent(_, event, arg1, _, arg3)
     end
     if event == "BAG_UPDATE_COOLDOWN" then
         -- Fires for any cooldown touching an item, about once a second in a
-        -- fight, and only a mana gem's swipe reads it: just those, no refresh.
+        -- fight, and only the swipes read it: just those, no refresh.
         for _, btn in ipairs(frame and frame.buttons or {}) do
             if btn:IsShown() and btn.entry then paint.Cooldown(btn, btn.entry) end
         end

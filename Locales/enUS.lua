@@ -1478,6 +1478,8 @@ L["CHECKLIST_SACRIFICE_WRONG"] = "Not the sacrifice for your spec. Usual one: %s
 L["CHECKLIST_NOT_SCANNED"] = "Not scanned yet."
 -- Seconds until Well Fed lands.
 L["CHECKLIST_EATING"] = "Eating: Well Fed in %ds."
+-- On an item that makes you stand up, while you sit eating.
+L["CHECKLIST_STOPS_EATING"] = "Using this now interrupts your eating."
 L["CHECKLIST_MISSING"] = "Missing."
 L["CHECKLIST_ON_YOU"] = "On you"
 L["CHECKLIST_ON_PET"] = "On your pet"

@@ -1099,6 +1099,25 @@ WhoDoesWhat.MeleeOnlyElixirs = {
 }
 WhoDoesWhat.JUJU_MIGHT = 12460
 
+-- The elixirs (by the checklist's categories) you have to stand up to use, so one
+-- used while eating costs you the food buff. Every other elixir, flask and Zanza
+-- potion can be drunk sitting. Read off each use-spell's "allow while sitting"
+-- flag in the client data (SpellMisc, Attributes_0 0x8000000), which agrees on
+-- Forever 1.60.1, TBC 2.5.6 and Era 1.15.9.
+WhoDoesWhat.StandingElixirs = {
+    [12451] = true, -- Juju Power
+    [12460] = true, -- Juju Might
+    [12458] = true, -- Juju Guile
+    [12455] = true, -- Juju Ember
+    [12457] = true, -- Juju Chill
+    [9088] = true, -- Gift of Arthas
+    [8410] = true, -- R.O.I.D.S.
+    [8411] = true, -- Lung Juice Cocktail
+    [8412] = true, -- Ground Scorpok Assay
+    [8423] = true, -- Cerebral Cortex Compound
+    [8424] = true, -- Gizzard Gum
+}
+
 -- Consumable auras whose spell id isn't the item's use-spell (GetItemSpell),
 -- so the checklist can't find them by resolving the item: aura id -> item id.
 WhoDoesWhat.ConsumableAuraItems = {

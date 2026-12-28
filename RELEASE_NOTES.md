@@ -1,13 +1,2 @@
-- New Shaman Totems section: assign each shaman an Earth, Fire, Water and Air totem, or let Auto fill them in by priority.
-- WoW Forever: the new raid page shows role icons, the highlight on tanks to promote, and your party's roles outside a raid.
-- More food buffs count, such as Blessed Sunfruit, and so do WoW Forever's own elixirs.
-- WoW Forever: ranged hunters get a Ranged AP slot that takes only Juju Might, shown while they have one.
-- Buff Checklist: the weapon enchant slot is now called Stone or Oil, and on WoW Forever shaman imbues and warlock stones get their own slots.
-- Buff Checklist: a consumable someone else put on you, such as Juju Power, fills its slot.
-- Buff Checklist: when an item runs out, your own pick comes back once you have more.
-- Buff Checklist: warlocks with the right Demonic Sacrifice buff no longer get the missing demon warning.
-- Classic Era: Firepower and Arcane elixir slots appear in the Buff Checklist while Dragonbreath Chili is up.
-- The Members tab warns when someone who isn't a tank is still marked as Main Tank.
-- WoW Forever: fixed raid spec detection getting stuck, and tanks already promoted to Main Tank being reported as needing it.
-- WoW Forever: paladins running PallyPower are now detected, and blessing assignments sent either way land on the right player.
-- PallyPower: paladins from another realm are matched, and on Classic Era hunter pet blessings show on its pet button.
+- Buff Checklist: icons show the game's cooldown swirl after you use a consumable, so you can see when the next one can go.
+- Buff Checklist: while you eat, a red X marks whatever would interrupt it, such as jujus, scrolls and Gift of Arthas.

@@ -29,8 +29,9 @@ function WhoDoesWhat:AurasSecret()
     return ShouldAurasBeSecret ~= nil and ShouldAurasBeSecret() == true
 end
 
--- Cooldowns have their own switch, and it is the one the item-cooldown reads
--- care about.
+-- Cooldowns have their own switch. It covers spells: item cooldowns stay
+-- readable by Blizzard's Forever documentation, so the Buff Checklist's swipes
+-- ask each value instead (IsSecret).
 local ShouldCooldownsBeSecret = C_Secrets and C_Secrets.ShouldCooldownsBeSecret
 function WhoDoesWhat:CooldownsSecret()
     return ShouldCooldownsBeSecret ~= nil and ShouldCooldownsBeSecret() == true
