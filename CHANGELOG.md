@@ -4,6 +4,20 @@ The same releases the About window shows, for reading outside the game. The
 list the window draws lives in [Releases.lua](Releases.lua); update both when
 cutting a tag.
 
+## 2.2.1 — 2026-12-28
+
+- WoW Forever: a new Raid Prep bar at the bottom of the Buff Checklist opens
+  to the potions, runes, explosives and slaying potions for your spec, with an
+  X on any you're out of.
+- Buff Checklist: consumables show a cooldown swirl, so you can see when the
+  next one can go.
+- Buff Checklist: while you eat, a red X marks anything that would interrupt
+  it, such as jujus and scrolls.
+- WoW Forever: the Buff Checklist no longer mixes up a sacrificed Voidwalker
+  and Felhunter, and names both usual sacrifices for Demonology and Destruction.
+- Buff Checklist: after the wrong Demonic Sacrifice, right-clicking the demon
+  slot summons the demon you picked.
+
 ## 2.2.0 — 2026-12-28
 
 - New Shaman Totems section: assign each shaman an Earth, Fire, Water and Air

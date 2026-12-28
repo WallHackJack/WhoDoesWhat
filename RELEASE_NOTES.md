@@ -1,6 +1,5 @@
-- Buff Checklist: icons show the game's cooldown swirl after you use a consumable, so you can see when the next one can go.
-- Buff Checklist: while you eat, a red X marks whatever would interrupt it, such as jujus, scrolls and Gift of Arthas.
-- WoW Forever: a Raid Prep bar at the bottom of the Buff Checklist opens to the potions, runes, explosives and slaying potions for your spec, with how many you have. Right-click uses one, and an X marks a kind you're out of. While it's open the icons above show as if you were in a raid, and it closes itself after 30 seconds left alone.
-- WoW Forever: the Buff Checklist no longer mixes up a sacrificed Voidwalker and Felhunter.
-- WoW Forever: the Demonic Sacrifice tooltip names both usual demons for Demonology and Destruction, Imp for Shadow and Succubus for Fire.
-- Buff Checklist: right-clicking the demon slot after the wrong Demonic Sacrifice summons the demon you picked.
+- WoW Forever: a new Raid Prep bar at the bottom of the Buff Checklist opens to the potions, runes, explosives and slaying potions for your spec, with an X on any you're out of.
+- Buff Checklist: consumables show a cooldown swirl, so you can see when the next one can go.
+- Buff Checklist: while you eat, a red X marks anything that would interrupt it, such as jujus and scrolls.
+- WoW Forever: the Buff Checklist no longer mixes up a sacrificed Voidwalker and Felhunter, and names both usual sacrifices for Demonology and Destruction.
+- Buff Checklist: after the wrong Demonic Sacrifice, right-clicking the demon slot summons the demon you picked.
