@@ -1210,6 +1210,12 @@ WhoDoesWhat.RaidPrepSlots = features.isForever and {
     -- Spell damage against elementals
     { key = "elementalPurging", nameKey = "PREP_ELEMENTAL_PURGING", drink = true,
       items = { 250954 } },
+    -- Magic Resistance (50 to every school for 3 minutes), Minor (25). It
+    -- shares the potions' 2 minute cooldown; the jujus below don't.
+    { key = "magicResist", nameKey = "PREP_MAGIC_RESIST", drink = true, items = { 9036, 3384 } },
+    -- 15 Fire or Frost resistance for 10 minutes
+    { key = "jujuEmber", nameKey = "PREP_JUJU_EMBER", onSelf = true, items = { 12455 } },
+    { key = "jujuChill", nameKey = "PREP_JUJU_CHILL", onSelf = true, items = { 12457 } },
     -- Stratholme's, Anthion's
     { key = "holyWater", nameKey = "PREP_HOLY_WATER", items = { 13180, 22151 } },
 } or nil
@@ -1222,25 +1228,26 @@ WhoDoesWhat.RaidPrepSlots = features.isForever and {
 -- "Needs" is what the role's Wowhead Forever guide lists, read 2026-12-28
 -- (wowhead.com/forever/guide/classes/<class>/<spec>/enchants-consumables-pve-dps,
 -- -tank or -healer). Never needed, listed or not: healthstones (a warlock
--- makes them), and the ones only some raids want (slaying, purging, holy
--- water). No guide lists Juju Flurry or Crystal Charge. Every role needs explosives
+-- makes them), and the ones only some raids want (slaying, purging,
+-- resistance, holy water). No guide lists Juju Flurry or Crystal Charge. Every role needs explosives
 -- and is offered Juju Flurry, whatever its guide says.
 -- A role with no guide of its own read copies its nearest neighbour.
 do
-    local PHYSICAL = " flurry crystalCharge demonSlaying beastSlaying holyWater"
-    local CASTER = " flurry crystalCharge elementalPurging holyWater"
+    local RESIST = " magicResist jujuEmber jujuChill" -- every role
+    local PHYSICAL = " flurry crystalCharge demonSlaying beastSlaying holyWater" .. RESIST
+    local CASTER = " flurry crystalCharge elementalPurging holyWater" .. RESIST
     local rogue = "frenzy thistleTea explosives | healing healthstone" .. PHYSICAL
     local hunter = "mana rune frenzy explosives | healing healthstone"
     local caster = "mana rune spellblasting explosives | healing healthstone" .. CASTER
     local warlock = "mana rune spellblasting healing explosives | healthstone" .. CASTER
     local paladinTank = "mana rune spellblasting stoneshield healing explosives | healthstone"
         .. PHYSICAL
-    local healer = "mana rune mender explosives | healing healthstone flurry"
+    local healer = "mana rune mender explosives | healing healthstone flurry" .. RESIST
     WhoDoesWhat.RaidPrepByRole = {
         warrior_fury = "rage explosives | frenzy healing healthstone" .. PHYSICAL,
         warrior_arms = "rage healing explosives | frenzy healthstone" .. PHYSICAL,
         warrior_prot = "rage stoneshield healing explosives | frenzy healthstone" .. PHYSICAL,
-        paladin_holy = "mana rune explosives | mender healing healthstone flurry",
+        paladin_holy = "mana rune explosives | mender healing healthstone flurry" .. RESIST,
         paladin_ret = "mana rune spellblasting healing explosives | frenzy healthstone" .. PHYSICAL,
         paladin_prot = paladinTank,
         paladin_prot_trash = paladinTank,   -- no guide
@@ -1299,6 +1306,7 @@ for _, id in ipairs({
     13442, 5633, 5631, -- Rage potions
     11951, 11952, 7676, -- Whipper Root, Night Dragon's Breath, Thistle Tea
     9224, 250955, 250954, -- Demon Slaying, Beast Slaying, Elemental Purging
+    9036, 3384, -- Magic Resistance
 }) do
     WhoDoesWhat.SittingPrepItems[id] = true
 end
@@ -1955,6 +1963,45 @@ if not features.isClassicEra then
         -- Everyone in the party counts: no Targets section.
         hiddenOptions = { onlyManaUsers = true, onlyTanks = true, hunterPets = true },
     }
+end
+
+-- The status bars' short form, for the clients with a bar per elixir (Classic
+-- Era and Forever; nil elsewhere, and the bars then have no More bar). Folded,
+-- each entry of StatusBarFolds draws its checks as one bar counting an elixir
+-- per raider who wants it, and StatusBarFoldHidden's checks are left out.
+-- `statKey` is what the merged bar's tooltip calls that elixir next to a name.
+if WhoDoesWhat.StatElixirItems then
+    local physical = WhoDoesWhat.StatusBarChecks.elixir_attackPower
+    local caster = WhoDoesWhat.StatusBarChecks.elixir_spellPower
+    local mana = WhoDoesWhat.StatusBarChecks.elixir_manaRegen
+    local defense = WhoDoesWhat.StatusBarChecks.elixir_protection
+    WhoDoesWhat.StatusBarFolds = {
+        { key = "foldPhysical", nameKey = "FOLD_PHYSICAL",
+          icon = physical.icon, colorRGB = physical.colorRGB, parts = {
+              { key = "elixir_strength", statKey = "CHECKLIST_STAT_STRENGTH" },
+              { key = "elixir_agility", statKey = "CHECKLIST_STAT_AGILITY" },
+              { key = "elixir_attackPower", statKey = "CHECKLIST_STAT_ATTACK_POWER" },
+          } },
+        { key = "foldCaster", nameKey = "FOLD_CASTER",
+          icon = caster.icon, colorRGB = caster.colorRGB, parts = {
+              { key = "elixir_spellPower", statKey = "CHECKLIST_STAT_SPELL_POWER" },
+              -- Names its own schools (Fire Power) rather than this.
+              { key = "elixir_schoolPower", statKey = "CHECK_ELIXIR_SCHOOL_POWER" },
+          } },
+        { key = "foldMana",
+          nameKey = features.isForever and "FOLD_HEALING_MANA" or "FOLD_MANA",
+          icon = mana.icon, colorRGB = mana.colorRGB, parts = {
+              { key = "elixir_healing", statKey = "CHECKLIST_STAT_HEALING" }, -- Forever only
+              { key = "elixir_intellect", statKey = "CHECKLIST_STAT_INTELLECT" },
+              { key = "elixir_manaRegen", statKey = "CHECKLIST_STAT_MANA_REGEN" },
+          } },
+        { key = "foldDefense", nameKey = "FOLD_DEFENSE",
+          icon = defense.icon, colorRGB = defense.colorRGB, parts = {
+              { key = "elixir_protection", statKey = "CHECKLIST_STAT_ARMOR" },
+              { key = "elixir_health", statKey = "CHECKLIST_STAT_HEALTH" },
+          } },
+    }
+    WhoDoesWhat.StatusBarFoldHidden = { elixir_blastedLands = true, alcohol = true }
 end
 
 -- No talent improves any raid buff on this client, so no check carries one:

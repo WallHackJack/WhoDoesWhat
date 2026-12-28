@@ -43,6 +43,7 @@ local HANDLE_W = 4
 local READY_ICON = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local NOT_READY_ICON = "Interface\\RaidFrame\\ReadyCheck-NotReady"
 local LCG = LibStub("LibCustomGlow-1.0", true)
+WhoDoesWhat:LocalizeOnInit(WhoDoesWhat.StatusBarFolds or {})
 
 -- Under /wdw perf, the glow library's per-frame animation script on a glow
 -- just started, timed as `section`. The library is read-only, so its script is
@@ -328,7 +329,17 @@ end
 -- per paladin. A click can afford the model call that a repaint could not.
 local function AnnounceLines(row, S)
     local lines = {}
-    if row.isPaladinRow then
+    if row.fold then
+        -- A line per unfinished elixir, so each says who is missing which.
+        for _, part in ipairs(row.fold.parts) do
+            local coverage = part.coverage
+            for _, line in ipairs(AnnounceLines({ buffKey = part.key,
+                flagged = coverage.flagged, correct = coverage.correct,
+                total = coverage.total }, S)) do
+                lines[#lines + 1] = line
+            end
+        end
+    elseif row.isPaladinRow then
         local Assign = WhoDoesWhat.Assign
         local plan = Assign.GetActivePaladinBuffPlan()
         local options = WhoDoesWhat:GetStatusBarCheckOptions("paladinBuffs")
@@ -424,8 +435,20 @@ end
 -- carries its own counts, which are rebuilt here.
 local function FreshRow(row)
     WhoDoesWhat.BuffTracking:RefreshAll()
-    if not row.buffKey then return row end
+    if not row.buffKey and not row.fold then return row end
     local _, _, coverages = WhoDoesWhat.Assign.ComputeCoreRaidBuffCoverage()
+    if row.fold then
+        local parts = {}
+        for _, part in ipairs(row.fold.parts) do
+            for _, coverage in ipairs(coverages) do
+                if coverage.key == part.key then
+                    parts[#parts + 1] = { key = part.key,
+                        statKey = part.statKey, coverage = coverage }
+                end
+            end
+        end
+        return { fold = { definition = row.fold.definition, parts = parts } }
+    end
     for _, coverage in ipairs(coverages) do
         if coverage.key == row.buffKey then
             return {
@@ -451,6 +474,34 @@ end
 -- Whisper (Shift-Left-Click a row)
 -- ---------------------------------------------------------------------------
 
+-- A merged bar's whispers: one to each raider, naming every elixir they lack.
+local function FoldWhispers(fold)
+    local out, checksByName = {}, {}
+    for _, part in ipairs(fold.parts) do
+        local definition = WhoDoesWhat.StatusBarChecks[part.key]
+        for _, entry in ipairs(part.coverage.flagged) do
+            local name = entry.name
+            local checks = checksByName[name]
+            if not checks and CanWhisper(name) then
+                checks = {}
+                checksByName[name] = checks
+                out[#out + 1] = { name = name, bare = true, msg = function(S)
+                    local names = {}
+                    for _, check in ipairs(checks) do
+                        names[#names + 1] = WhoDoesWhat:DataText(check, "name", S)
+                    end
+                    return S.WHISPER_CHECK_YOURS:format(table.concat(names, ", "))
+                end }
+            end
+            -- Once each: School Power lists a mage per school.
+            if checks and checks[#checks] ~= definition then
+                checks[#checks + 1] = definition
+            end
+        end
+    end
+    return out
+end
+
 -- What one row's whisper says, as MassWhisper entries.
 --
 -- Three shapes, because three different people can fix a row. A paladin row
@@ -460,6 +511,7 @@ end
 -- everything else goes to the class that supplies it, carrying the same list
 -- the raid announce would have carried.
 local function RowWhispers(row)
+    if row.fold then return FoldWhispers(row.fold) end
     local Assign = WhoDoesWhat.Assign
     if row.isPaladinRow then
         local all = Assign.CollectPaladinBuffWhispers()
@@ -561,7 +613,12 @@ local function StatusBarsClick(self, button)
     local key = self and self.optionsKey
     if button == "RightButton" then
         if IsAltKeyDown() then
-            if key then WhoDoesWhat:OpenBuffTrackingOptions(key) end
+            if key and self.fold then
+                -- Several checks, so the page that lists them all.
+                WhoDoesWhat:OpenAddonSettingsView("Buffs")
+            elseif key then
+                WhoDoesWhat:OpenBuffTrackingOptions(key)
+            end
         elseif IsShiftKeyDown() then
             if key == "pallyPower" then
                 WhoDoesWhat:TogglePallyPowerBlessings()
@@ -1539,6 +1596,46 @@ local function FillCoreTooltip(row)
     end
 end
 
+-- A merged bar: the count for each elixir in it, then a line per raider with
+-- the ones they lack on the right, where School Power names its schools.
+local function FillFoldTooltip(row)
+    local fold = row.fold
+    GameTooltip:SetText("|T" .. fold.definition.icon .. ":" .. TOOLTIP_HEADER_ICON
+        .. ":" .. TOOLTIP_HEADER_ICON .. ":0:0|t " .. fold.definition.name, 1, 1, 1)
+    GameTooltip:AddLine(" ")
+    AddProgressLine(row.correct, row.total)
+    local missing, byName = {}, {}
+    for _, part in ipairs(fold.parts) do
+        local coverage = part.coverage
+        GameTooltip:AddDoubleLine(coverage.name, "|cff"
+            .. ProgressHex(coverage.correct, coverage.total)
+            .. coverage.correct .. "/" .. coverage.total .. "|r", 0.8, 0.8, 0.8)
+        for _, entry in ipairs(coverage.flagged) do
+            local raider = byName[entry.name]
+            if not raider then
+                raider = { name = entry.name, classInfo = entry.classInfo, stats = {} }
+                byName[entry.name] = raider
+                missing[#missing + 1] = raider
+            end
+            raider.stats[#raider.stats + 1] = L[entry.part or part.statKey]
+        end
+    end
+    GameTooltip:AddLine(" ")
+    if #missing == 0 then
+        GameTooltip:AddLine(L.STATUS_EVERYONE_HAS_IT, 0.6, 0.6, 0.6)
+        return
+    end
+    -- Whoever lacks the most leads, so a truncated list keeps them.
+    table.sort(missing, function(a, b)
+        if #a.stats ~= #b.stats then return #a.stats > #b.stats end
+        return a.name < b.name
+    end)
+    AddEntryLines(SelfFirst(missing), function(raider)
+        return ColoredName(raider.name, raider.classInfo),
+            table.concat(raider.stats, ", ")
+    end)
+end
+
 local function FillPaladinTooltip(row)
     if row.paladinName then
         GameTooltip:SetText(WhoDoesWhat:RoleIconMarkup(
@@ -1593,6 +1690,7 @@ local function WhisperName(name)
 end
 
 local function WhisperLabel(row)
+    if row.fold then return L.STATUS_WHISPER_ALL end
     if row.isPaladinRow then
         if row.paladinName then
             return L.STATUS_WHISPER_NAME:format(WhisperName(row.paladinName))
@@ -1793,7 +1891,9 @@ local function CreateRow(index)
     AttachAltDrag(row)
     row:SetScript("OnMouseUp", StatusBarsClick)
     row.FillTooltip = function(self)
-        if self.isPaladinRow then
+        if self.fold then
+            FillFoldTooltip(self)
+        elseif self.isPaladinRow then
             FillPaladinTooltip(self)
         else
             FillCoreTooltip(self)
@@ -2002,6 +2102,89 @@ local function StatusCheckInScope(scope)
         return not IsInRaid() and GetNumSubgroupMembers() > 0
     end
     return true
+end
+
+-- The bar at the bottom that folds and unfolds the list, drawn like the Buff
+-- Checklist's Raid Prep bar. Only where the client has StatusBarFolds, and only
+-- while folding would change what is on show.
+local FOLD_BAR_H = 12
+local FOLD_BAR_GAP = 1
+local FOLD_ARROW = 10
+
+local function EnsureFoldBar()
+    if view.foldBar then return view.foldBar end
+    local bar = CreateFrame("Button", nil, view)
+    bar:SetHeight(FOLD_BAR_H)
+    bar:SetFrameLevel(view:GetFrameLevel() + ROW_LEVEL)
+    bar:RegisterForClicks("LeftButtonUp")
+    local fill = bar:CreateTexture(nil, "BACKGROUND")
+    fill:SetAllPoints()
+    fill:SetColorTexture(unpack(WhoDoesWhat.Theme.window.titleBarColor))
+    local highlight = bar:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints()
+    highlight:SetColorTexture(1, 1, 1, 0.12)
+    bar.label = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    bar.label:SetPoint("CENTER", FOLD_ARROW / 2, 0)
+    bar.arrow = bar:CreateTexture(nil, "ARTWORK")
+    bar.arrow:SetSize(FOLD_ARROW, FOLD_ARROW)
+    bar.hidden = {}
+    AttachAltDrag(bar)
+    bar:SetScript("OnClick", function(self)
+        -- Shift-click is the window's shortcut (StatusBarsClick), Alt the drag.
+        if IsShiftKeyDown() or IsAltKeyDown() then return end
+        local settings = WhoDoesWhat.db.profile.settings
+        settings.statusBarsUnfolded = not settings.statusBarsUnfolded
+        -- The bar moves with the list, so its tooltip may no longer be under
+        -- the mouse.
+        GameTooltip:Hide()
+        WhoDoesWhat:RefreshStatusBarsView()
+        if self:IsVisible() and self:IsMouseOver() then self:GetScript("OnEnter")(self) end
+    end)
+    bar:SetScript("OnMouseUp", StatusBarsClick)
+    bar:SetScript("OnEnter", function(self)
+        PlaceTooltip(self)
+        GameTooltip:SetText(L.STATUS_FOLD_TITLE, 1, 1, 1)
+        GameTooltip:AddLine(L.STATUS_FOLD_TIP, 0.6, 0.6, 0.6, true)
+        if #self.hidden > 0 then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L.STATUS_FOLD_HIDDEN, 1, 0.82, 0)
+            for _, coverage in ipairs(self.hidden) do
+                GameTooltip:AddDoubleLine(coverage.name,
+                    coverage.correct .. "/" .. coverage.total, 1, 1, 1, 0.6, 0.6, 0.6)
+            end
+        end
+        GameTooltip:AddLine(" ")
+        AddHintLine(L.HINT_LEFT_CLICK, WhoDoesWhat.db.profile.settings.statusBarsUnfolded
+            and L.CHECKLIST_COLLAPSE or L.CHECKLIST_EXPAND)
+        AddHintLine(L.HINT_ALT_DRAG, L.HINT_MOVE)
+        AddShortcutTooltipLines()
+        GameTooltip:Show()
+    end)
+    bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    view.foldBar = bar
+    return bar
+end
+
+local function PaintFoldBar(offset, unfolded, hidden)
+    local bar = EnsureFoldBar()
+    bar.hidden = hidden
+    if bar.paintedOffset ~= offset then
+        bar.paintedOffset = offset
+        bar:ClearAllPoints()
+        bar:SetPoint("TOPLEFT", view, "TOPLEFT", INSET + PAD, -offset)
+        bar:SetPoint("TOPRIGHT", view, "TOPRIGHT", -(INSET + PAD), -offset)
+    end
+    if bar.paintedUnfolded ~= unfolded then
+        bar.paintedUnfolded = unfolded
+        bar.label:SetText(unfolded and L.STATUS_FOLD_LESS or L.STATUS_FOLD_MORE)
+        bar.arrow:SetTexture(unfolded and "Interface\\Buttons\\Arrow-Up-Up"
+            or "Interface\\Buttons\\Arrow-Down-Up")
+        -- The art sits off-centre in its texture (UI.CreateArrowButton's nudge).
+        bar.arrow:ClearAllPoints()
+        bar.arrow:SetPoint("RIGHT", bar.label, "LEFT", -3,
+            FOLD_ARROW * (unfolded and 2 or -4) / 12)
+    end
+    bar:Show()
 end
 
 local function ApplyResizeBounds()
@@ -2346,6 +2529,103 @@ function WhoDoesWhat:RefreshStatusBarsView()
         -- roster, and this function repaints on every buff-tracking notify.
         actionItems = actionItemsOptions.bar and ActionItemsRowState() or nil,
     }
+    -- One core check's row, or nil while its options keep it off the window.
+    local function CoreEntry(key)
+        local coverage = coreCoverageByKey[key]
+        if not coverage then return nil end
+        local options = self:GetStatusBarCheckOptions(key)
+        local colorPreview = colorPreviewMode
+            and (options.bar or self.statusBarColorPreviewKey == key)
+        local inScope = StatusCheckInScope(options.scope)
+        local complete = coverage.total > 0
+            and coverage.correct >= coverage.total
+        -- "Hide bar when debuff missing" is only about the empty end
+        -- of a debuff: full saturation is never a reason to hide it.
+        local resolved = options.negative and coverage.correct == 0
+            or (not options.negative and complete)
+        -- A fully debuffed row is hidden only by its own style option.
+        local saturatedHidden = options.negative and complete
+            and options.saturatedStyle == "hide"
+        local available = coverage.available
+            or not options.hideBarUnavailable
+        if not (colorPreview or (options.bar and inScope and available
+            and coverage.total > 0 and not saturatedHidden
+            and not (options.hideComplete and resolved))) then
+            return nil
+        end
+        local buff = WhoDoesWhat.StatusBarChecks[key]
+        return {
+            name = coverage.name,
+            icon = coverage.icon,
+            buffKey = key,
+            flagged = coverage.flagged,
+            -- The class normally, the talent that grants the buff
+            -- where the class is present without it.
+            unavailableClass = not coverage.available
+                and coverage.unavailableName or nil,
+            glow = ResponsibleForCheck(key, buff, options, coverage)
+                or PartialGlowForCheck(buff, options, coverage),
+            coverage = coverage,
+            display = options.display,
+            colorPreview = colorPreview,
+            barColor = options.barColor,
+            colorRGB = buff.colorRGB or classColors[buff.className],
+            negative = options.negative,
+            saturatedStyle = options.saturatedStyle,
+        }
+    end
+
+    -- One bar for a fold's checks (StatusBarFolds), or nil with fewer than two
+    -- to merge. A finished check still counts here even if it hides its own bar
+    -- when complete, so the total holds still as elixirs go up; the merged bar
+    -- hides once every check in it would.
+    local function FoldEntry(definition)
+        local parts, correct, total, glow, hide = {}, 0, 0, false, true
+        local display
+        for _, part in ipairs(definition.parts) do
+            local coverage = coreCoverageByKey[part.key]
+            local options = coverage and self:GetStatusBarCheckOptions(part.key)
+            if coverage and options.bar and not options.negative
+                and coverage.total > 0 and StatusCheckInScope(options.scope) then
+                parts[#parts + 1] = { key = part.key, statKey = part.statKey,
+                    coverage = coverage }
+                correct = correct + coverage.correct
+                total = total + coverage.total
+                display = display or options.display
+                hide = hide and options.hideComplete
+                glow = glow or ResponsibleForCheck(part.key,
+                    self.StatusBarChecks[part.key], options, coverage)
+            end
+        end
+        if #parts < 2 then return nil end
+        return {
+            name = definition.name,
+            icon = definition.icon,
+            fold = { key = definition.key, definition = definition, parts = parts },
+            glow = glow,
+            coverage = { correct = correct, total = total },
+            display = display,
+            colorRGB = definition.colorRGB,
+        }, hide and correct >= total
+    end
+
+    -- Folding stands aside for the colour preview, which paints every bar.
+    local canFold = self.StatusBarFolds ~= nil and not colorPreviewMode
+    local unfolded = self.db.profile.settings.statusBarsUnfolded and true or false
+    local foldable, foldHidden, foldEntryByKey = false, {}, {}
+    if canFold then
+        for _, definition in ipairs(self.StatusBarFolds) do
+            local entry, finished = FoldEntry(definition)
+            if entry then
+                entry.finished = finished
+                foldable = foldable or not finished
+                for _, part in ipairs(entry.fold.parts) do
+                    foldEntryByKey[part.key] = entry
+                end
+            end
+        end
+    end
+
     local showState = {}
     for _, key in ipairs(self:GetStatusBarCheckOrder()) do
         if key == "paladinBuffs" then
@@ -2378,54 +2658,27 @@ function WhoDoesWhat:RefreshStatusBarsView()
             if showState.actionItems then
                 displayed[#displayed + 1] = { stateRow = "actionItems" }
             end
+        elseif foldEntryByKey[key] and not unfolded then
+            -- At its first check's place in the order.
+            local entry = foldEntryByKey[key]
+            if not entry.placed and not entry.finished then
+                displayed[#displayed + 1] = entry
+            end
+            entry.placed = true
         else
-            local coverage = coreCoverageByKey[key]
-            if coverage then
-                local options = self:GetStatusBarCheckOptions(key)
-                local colorPreview = colorPreviewMode
-                    and (options.bar or self.statusBarColorPreviewKey == key)
-                local inScope = StatusCheckInScope(options.scope)
-                local complete = coverage.total > 0
-                    and coverage.correct >= coverage.total
-                -- "Hide bar when debuff missing" is only about the empty end
-                -- of a debuff: full saturation is never a reason to hide it.
-                local resolved = options.negative and coverage.correct == 0
-                    or (not options.negative and complete)
-                -- A fully debuffed row is hidden only by its own style option.
-                local saturatedHidden = options.negative and complete
-                    and options.saturatedStyle == "hide"
-                local available = coverage.available
-                    or not options.hideBarUnavailable
-                if colorPreview or (options.bar and inScope and available
-                    and coverage.total > 0 and not saturatedHidden
-                    and not (options.hideComplete and resolved)) then
-                    local buff = WhoDoesWhat.StatusBarChecks[key]
-                    displayed[#displayed + 1] = {
-                        name = coverage.name,
-                        icon = coverage.icon,
-                        buffKey = key,
-                        flagged = coverage.flagged,
-                        -- The class normally, the talent that grants the buff
-                        -- where the class is present without it.
-                        unavailableClass = not coverage.available
-                            and coverage.unavailableName or nil,
-                        glow = ResponsibleForCheck(key, buff, options, coverage)
-                            or PartialGlowForCheck(buff, options, coverage),
-                        coverage = coverage,
-                        display = options.display,
-                        colorPreview = colorPreview,
-                        barColor = options.barColor,
-                        colorRGB = buff.colorRGB or classColors[buff.className],
-                        negative = options.negative,
-                        saturatedStyle = options.saturatedStyle,
-                    }
-                end
+            local entry = CoreEntry(key)
+            local hides = entry and canFold and self.StatusBarFoldHidden[key]
+            foldable = foldable or hides or false
+            if hides and not unfolded then
+                foldHidden[#foldHidden + 1] = entry.coverage
+            elseif entry then
+                displayed[#displayed + 1] = entry
             end
         end
     end
-    local showEmptyCheck = #displayed == 0
+    local showEmptyCheck = #displayed == 0 and not foldable
     local rowsH = (#displayed + (showEmptyCheck and 1 or 0)) * ROW_H
-    local contentH = rowsH
+    local contentH = rowsH + (foldable and FOLD_BAR_GAP + FOLD_BAR_H or 0)
     ApplyResizeBounds()
     -- Only when the window actually changes shape. SetSize fires OnSizeChanged,
     -- which re-widths and re-lays out every row, and LoadPosition re-anchors the
@@ -2442,6 +2695,12 @@ function WhoDoesWhat:RefreshStatusBarsView()
         view:SetSize(wantW, wantH)
         LayoutHeader()
         if not view.moving and not view.resizing then LoadPosition() end
+    end
+
+    if foldable then
+        PaintFoldBar(CONTENT_TOP + rowsH + FOLD_BAR_GAP, unfolded, foldHidden)
+    elseif view.foldBar then
+        view.foldBar:Hide()
     end
 
     -- The two state rows draw identically off their bucket; only who is
@@ -2526,8 +2785,10 @@ function WhoDoesWhat:RefreshStatusBarsView()
             row.paladinName = entry.paladinName
             row.roleIcon = entry.paladinName and entry.icon or nil
             row.buffKey = entry.buffKey
+            row.fold = entry.fold
             row.optionsKey = entry.buffKey
                 or (entry.paladinRow and "paladinBuffs" or nil)
+                or (entry.fold and entry.fold.key or nil)
             row.flagged = entry.flagged
             row.flaggedAreMissing = coverage.flaggedAreMissing
             row.unavailableClass = entry.unavailableClass
@@ -2610,7 +2871,7 @@ end
 local RESET_SETTINGS = {
     "overviewEnabled", "overviewAnchor", "overviewDefaultDisplay",
     "overviewWidth", "statusBarTooltipAnchor", "statusBarTooltipNames",
-    "statusBarHighlightStyle", "statusBarHighlightColor",
+    "statusBarHighlightStyle", "statusBarHighlightColor", "statusBarsUnfolded",
 }
 
 function WhoDoesWhat:ResetStatusBarSettings()

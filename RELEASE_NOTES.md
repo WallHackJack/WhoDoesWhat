@@ -1,5 +1,6 @@
-- WoW Forever: a new Raid Prep bar at the bottom of the Buff Checklist opens to the potions, runes, explosives and slaying potions for your spec, with an X on any you're out of.
+- WoW Forever: a new Raid Prep bar at the bottom of the Buff Checklist opens to the potions, runes, explosives, slaying potions and resistances for your spec, with an X on any you're out of.
 - Buff Checklist: consumables show a cooldown swirl, so you can see when the next one can go.
 - Buff Checklist: while you eat, a red X marks anything that would interrupt it, such as jujus and scrolls.
 - WoW Forever: the Buff Checklist no longer mixes up a sacrificed Voidwalker and Felhunter, and names both usual sacrifices for Demonology and Destruction.
 - Buff Checklist: after the wrong Demonic Sacrifice, right-clicking the demon slot summons the demon you picked.
+- Classic Era and WoW Forever: the status bars are shorter. Similar elixirs share one bar, whose tooltip says which ones each raider is missing, and the Blasted Lands and alcohol bars are hidden. Click More at the bottom for a bar each.

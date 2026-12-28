@@ -840,6 +840,9 @@ local defaults = {
             -- StatusBarsView). Defaults and the page's Defaults button hand it
             -- back at its smallest, to be widened from there.
             overviewWidth = 68,
+            -- The full list of bars rather than the short one (StatusBarFolds
+            -- in Data.lua; Classic Era and Forever only).
+            statusBarsUnfolded = false,
             statusBarChecks = {},
         },
     },

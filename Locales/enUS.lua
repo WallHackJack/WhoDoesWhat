@@ -1056,6 +1056,18 @@ L["STATUS_ANNOUNCE"] = "Announce"
 L["STATUS_WHISPER_NAME"] = "Whisper %s"
 L["STATUS_WHISPER_BUFFERS"] = "Whisper Buffers"
 L["STATUS_WHISPER_ALL"] = "Whisper All"
+-- The bar at the bottom that folds and unfolds the list, and the bars that
+-- stand for several elixirs while it is folded.
+L["STATUS_FOLD_MORE"] = "More"
+L["STATUS_FOLD_LESS"] = "Less"
+L["STATUS_FOLD_TITLE"] = "More Status Bars"
+L["STATUS_FOLD_TIP"] = "Collapsed, similar elixirs share one bar and the least used ones are hidden. Expand for a bar each."
+L["STATUS_FOLD_HIDDEN"] = "Hidden now:"
+L["FOLD_PHYSICAL"] = "Physical DPS Elixirs"
+L["FOLD_CASTER"] = "Caster DPS Elixirs"
+L["FOLD_MANA"] = "Mana Elixirs"
+L["FOLD_HEALING_MANA"] = "Healing & Mana Elixirs"
+L["FOLD_DEFENSE"] = "Armor & Health Elixirs"
 -- "12 of 25  (48%)"; {applied} and {percent} arrive already coloured.
 L["STATUS_PROGRESS"] = "{applied} of {total}  ({percent})"
 L["STATUS_BEST_BUFF"] = "{applied}/{total} with best buff ({percent}%)"
@@ -1477,6 +1489,9 @@ L["PREP_CRYSTAL_CHARGE"] = "Crystal Charge"
 L["PREP_DEMON_SLAYING"] = "Demon Slaying"
 L["PREP_BEAST_SLAYING"] = "Beast Slaying"
 L["PREP_ELEMENTAL_PURGING"] = "Elemental Purging"
+L["PREP_MAGIC_RESIST"] = "Magic Resistance Potion"
+L["PREP_JUJU_EMBER"] = "Juju Ember"
+L["PREP_JUJU_CHILL"] = "Juju Chill"
 L["PREP_HOLY_WATER"] = "Holy Water"
 -- An icon's tooltip. %s in these is one of the nouns above, or an item or
 -- spell; rephrase freely ("Pick: %s") where a noun won't slot in.
