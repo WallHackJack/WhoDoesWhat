@@ -983,22 +983,50 @@ local function PartyHasShaman()
     return false
 end
 
-local function ApplyPick(entry, pick)
-    -- Nothing picked, or the pick used up with the buff gone (the red X):
-    -- whatever of its kind is in your bags now becomes the pick.
-    -- ponytail: the first by name, not the newest in the bags.
-    if entry.pick and entry.has ~= true
-        and (not pick or (type(pick) == "number" and GetItemCount(pick) == 0)) then
-        local first = BagChoices(entry.pick)[1]
-        if first then
-            pick = first
-            Picks()[entry.pick] = first
+-- The pick a slot's picker marks: your own, and for a weapon of the other edge
+-- the stone you last picked for that edge (kept as "mainHand:blunt").
+local function SavedPick(kind)
+    local pick = Picks()[kind]
+    local fits = weaponItems[pick or 0]
+    local edge = fits and fits ~= true and WieldedEdge(kind)
+    if edge and edge ~= fits then return Picks()[kind .. ":" .. edge] end
+    return pick
+end
+
+-- Fill the entry's use from your pick, and return the item it settled on.
+-- With nothing picked, or the pick used up and the buff gone, whatever of its
+-- kind is in your bags stands in. The stand-in is kept beside the pick
+-- ("food:standIn"), never over it: only a click in a picker changes a pick,
+-- so having the picked item again brings it straight back. `preferred` is the
+-- stand-in to use where the caller knows better (a weapon's other edge).
+local function ApplyPick(entry, pick, preferred)
+    local picks, key = Picks(), entry.pick .. ":standIn"
+    if pick and (GetItemCount(pick) > 0
+        or (entry.has == true and entry.activeItem == pick)) then
+        -- In stock, or the last of it is what's on you.
+        picks[key] = nil
+    else
+        local standIn = preferred or picks[key]
+        local fits = weaponItems[standIn or 0]
+        if fits and fits ~= true and fits ~= WieldedEdge(entry.pick) then standIn = nil end
+        -- It stays while its buff is up, even once the last one is used.
+        if entry.has ~= true and (not standIn or GetItemCount(standIn) == 0) then
+            -- ponytail: the first by name, not the newest in the bags.
+            local first = BagChoices(entry.pick)[1]
+            if first then
+                standIn = first
+                picks[key] = first
+            elseif pick then
+                standIn = nil
+            end
         end
+        pick = standIn or pick
     end
     if not pick then return end
     entry.useItem = pick
     entry.useCount = GetItemCount(pick)
     entry.icon = GetItemIcon(pick) or entry.icon
+    return pick
 end
 
 -- Grid order: what you cast on yourself (aura, aspect, Omen of Clarity), then
@@ -1601,6 +1629,7 @@ local function CollectEntries()
             activeName = active and active.name,
             icon = active and active.icon or GetItemIcon(slot.defaultIcon),
         }
+        entry.activeItem = active and active.spellId and itemBySpellId[active.spellId] or nil
         ApplyPick(entry, picks[pickKey])
         -- What is on you outranks what you would drink next.
         if active and active.icon then entry.icon = active.icon end
@@ -1777,35 +1806,32 @@ local function CollectEntries()
                     end
                 elseif type(pick) == "number" then
                     -- A stone picked for the weapon you held before (a sword
-                    -- swapped for a mace): the pick follows the new weapon.
-                    -- First the stone already on it, then the last one used
-                    -- on this edge (kept in picks as "mainHand:blunt"), then
-                    -- the best of that edge in your bags. With none of those
-                    -- it stays, marked as the wrong edge.
+                    -- swapped for a mace) can't go on this one. The pick is
+                    -- left alone, and kept as that edge's own ("mainHand:
+                    -- sharp") for when you pick another here. This edge uses
+                    -- the stone you last picked for it; out of that, the one
+                    -- already on it, then the best of that edge in your bags.
+                    -- With none of those it stays, marked as the wrong edge.
                     local fits = weaponItems[pick]
                     local edge = WieldedEdge(weapon.key)
+                    local preferred
                     if fits ~= nil and fits ~= true and edge and fits ~= edge then
                         picks[weapon.key .. ":" .. fits] = pick
+                        local own = picks[weapon.key .. ":" .. edge]
                         local onItem = enchanted and itemByEnchant[state[3]]
-                        local last = picks[weapon.key .. ":" .. edge]
-                        local best, bestRank
+                        local bestRank
                         for rank, pair in ipairs(WhoDoesWhat.WeaponEnchantItems) do
                             if pair[3] == edge and GetItemCount(pair[1]) > 0
                                 and (not bestRank or rank > bestRank) then
-                                best, bestRank = pair[1], rank
+                                preferred, bestRank = pair[1], rank
                             end
                         end
-                        if onItem and weaponItems[onItem] == edge then
-                            pick = onItem
-                        elseif last and GetItemCount(last) > 0 then
-                            pick = last
-                        else
-                            pick = best or last or pick
-                        end
-                        picks[weapon.key] = pick
-                        fits = weaponItems[pick]
+                        if onItem and weaponItems[onItem] == edge then preferred = onItem end
+                        pick = own or preferred or pick
                     end
-                    ApplyPick(entry, pick)
+                    entry.activeItem = enchanted and itemByEnchant[state[3]] or nil
+                    pick = ApplyPick(entry, pick, preferred)
+                    fits = weaponItems[pick]
                     entry.wrongEdge = fits ~= nil and fits ~= true and fits ~= edge
                 end
                 -- What is on the weapon shows as itself, and glows when it
@@ -1846,7 +1872,8 @@ local function CollectEntries()
                 p.remaining = p.enchanted and ms and ms > 0 and ms / 1000 or nil
                 p.charges = p.enchanted and poison[4] and poison[4] > 0 and poison[4] or nil
                 local pick = picks[kind]
-                if type(pick) == "number" then ApplyPick(p, pick) end
+                p.activeItem = p.enchanted and itemByEnchant[poison[3]] or nil
+                if type(pick) == "number" then pick = ApplyPick(p, pick) end
                 local onItem = p.enchanted and itemByEnchant[poison[3]]
                 if onItem then
                     p.icon = GetItemIcon(onItem) or p.icon
@@ -2117,6 +2144,7 @@ local function PickerRow(p, index)
     row:SetScript("PostClick", function(self, mouseButton, down)
         if down or not self.spec then return end
         Picks()[p.kind] = self.spec.value
+        Picks()[p.kind .. ":standIn"] = nil
         -- A pet row summons on either button: there is nothing to stock up on.
         if p.kind == "companion" then WhoDoesWhat:SummonCompanion(self.spec.value) end
         -- Belt and braces on the post body: out of combat, where hiding the
@@ -2180,7 +2208,7 @@ end
 -- itself if you have run out of it, so it can still be seen and changed.
 local function PickerSpecs(entry)
     local kind = entry.pick
-    local current = Picks()[kind]
+    local current = SavedPick(kind)
     if kind == "companion" then
         local pets = WhoDoesWhat:CompanionChoices()
         return pets, #pets == 0
@@ -2209,7 +2237,7 @@ end
 -- The part of a picker that can change any time, combat included: bag counts
 -- and which row is the pick.
 local function PaintPicker(p)
-    local current = Picks()[p.kind]
+    local current = SavedPick(p.kind)
     for _, row in ipairs(p.rows) do
         local spec = row:IsShown() and row.spec
         if spec then
