@@ -54,8 +54,8 @@ local function FindRaidMemberButton(playerName)
     return nil
 end
 
--- Build one arrow+glow pair. The arrow is Blizzard's quest arrow, turned to
--- point at the row (AimArrow) with a gentle horizontal bounce; the glow is
+-- Build one arrow+glow pair. The arrow is Blizzard's quest arrow, rotated to
+-- point left with a gentle horizontal bounce ("this row here"); the glow is
 -- the quest-log row highlight, tinted gold and ADD-blended so it stretches
 -- cleanly over a wide list row and pulses. Both live in their own TOOLTIP-
 -- strata frames -- a texture parented straight to UIParent would draw
@@ -67,13 +67,14 @@ local function CreateHighlight()
     local at = a:CreateTexture(nil, "OVERLAY")
     at:SetAllPoints(a)
     at:SetTexture("Interface\\MINIMAP\\MiniMap-QuestArrow")
-    a.texture = at
+    if at.SetRotation then pcall(at.SetRotation, at, math.pi / 2) end -- up -> left
     local aag = a:CreateAnimationGroup()
     aag:SetLooping("BOUNCE")
     local move = aag:CreateAnimation("Translation")
+    move:SetOffset(10, 0)
     move:SetDuration(0.5)
     move:SetSmoothing("IN_OUT")
-    a.anim, a.move = aag, move
+    a.anim = aag
     a:Hide()
 
     local g = CreateFrame("Frame", nil, UIParent)
@@ -120,23 +121,6 @@ local function HideHighlight(playerName)
     end
 end
 
--- The arrow sits right of the row, except on the Social window's left-hand
--- groups (odd numbers, two groups abreast), where that would cover the group
--- beside it.
-local function AimArrow(arrow, btn)
-    local onLeft = not btn:GetName() and (btn.subgroup or 0) % 2 == 1
-    if arrow.texture.SetRotation then -- the art points up
-        pcall(arrow.texture.SetRotation, arrow.texture, onLeft and -math.pi / 2 or math.pi / 2)
-    end
-    arrow.move:SetOffset(onLeft and -10 or 10, 0)
-    arrow:ClearAllPoints()
-    if onLeft then
-        arrow:SetPoint("RIGHT", btn, "LEFT", -6, 0)
-    else
-        arrow:SetPoint("LEFT", btn, "RIGHT", 6, 0)
-    end
-end
-
 local function ShowHighlight(playerName, btn, attempt)
     WhoDoesWhat:LogRolePromotion("Raid row resolved",
         "player=" .. tostring(playerName),
@@ -151,8 +135,8 @@ local function ShowHighlight(playerName, btn, attempt)
     -- them to a raid row taints a later in-combat show.
     h.button = btn
     local a = h.arrow
-    a.anim:Stop()
-    AimArrow(a, btn)
+    a:ClearAllPoints()
+    a:SetPoint("LEFT", btn, "RIGHT", 6, 0)
     a:Show()
     a.anim:Play()
     local g = h.glow
