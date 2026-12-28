@@ -1,16 +1,13 @@
 - New Shaman Totems section: assign each shaman an Earth, Fire, Water and Air totem, or let Auto fill them in by priority.
 - WoW Forever: the new raid page shows role icons, the highlight on tanks to promote, and your party's roles outside a raid.
-- Classic Era: Firepower and Arcane elixir slots appear in the Buff Checklist while Dragonbreath Chili is up.
-- Buff Checklist: a consumable someone else put on you, such as Juju Power, fills its slot, and the tooltip says who it came from.
-- Blessed Sunfruit, Blessed Sunfruit Juice and Dirge's Kickin' Chimaerok Chops count as food buffs.
-- WoW Forever: more elixirs and foods count, including Distilled Firewater, Cunning, Ferocity, the Owl, Sages, Nature Power and Holy Power, and ranged hunters are no longer asked for Firewater.
-- Buff Checklist: warlocks with the right Demonic Sacrifice buff no longer get the missing demon warning, and a wrong sacrifice glows.
-- Buff Checklist: the weapon enchant slot is now called Stone or Oil.
-- WoW Forever: shaman imbues and warlock Firestones and Spellstones get their own Buff Checklist slots.
+- More food buffs count, such as Blessed Sunfruit, and so do WoW Forever's own elixirs.
+- WoW Forever: ranged hunters get a Ranged AP slot that takes only Juju Might, shown while they have one.
+- Buff Checklist: the weapon enchant slot is now called Stone or Oil, and on WoW Forever shaman imbues and warlock stones get their own slots.
+- Buff Checklist: a consumable someone else put on you, such as Juju Power, fills its slot.
 - Buff Checklist: when an item runs out, your own pick comes back once you have more.
-- WoW Forever: fixed raid spec detection getting stuck on one player who couldn't be inspected.
-- WoW Forever: tanks already promoted to Main Tank are no longer reported as needing promotion.
+- Buff Checklist: warlocks with the right Demonic Sacrifice buff no longer get the missing demon warning.
+- Classic Era: Firepower and Arcane elixir slots appear in the Buff Checklist while Dragonbreath Chili is up.
 - The Members tab warns when someone who isn't a tank is still marked as Main Tank.
-- WoW Forever: paladins running PallyPower are now detected, and blessing assignments sent either way land on the right player, shamans included.
-- Classic Era: hunter pet blessings sent to PallyPower now show on its pet button.
-- PallyPower: paladins from another realm are matched by their full name.
+- WoW Forever: fixed raid spec detection getting stuck, and tanks already promoted to Main Tank being reported as needing it.
+- WoW Forever: paladins running PallyPower are now detected, and blessing assignments sent either way land on the right player.
+- PallyPower: paladins from another realm are matched, and on Classic Era hunter pet blessings show on its pet button.

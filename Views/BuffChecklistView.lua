@@ -1697,6 +1697,7 @@ local function CollectEntries()
         end
         local list = forPet and pet or entries
         list[#list + 1] = entry
+        return entry
     end
 
     if WhoDoesWhat.ElixirItems and WhoDoesWhat.db.char.buffChecklistElixirs then
@@ -1734,7 +1735,7 @@ local function CollectEntries()
     end
     if WhoDoesWhat.ScrollItems and WhoDoesWhat.db.char.buffChecklistScrolls then
         for _, slot in ipairs(SCROLL_SLOTS) do
-            local wanted = physical
+            local wanted, rangedAP = physical, false
             if slot.tankOnly then wanted = tank end
             if slot.everyone then wanted = member ~= nil end
             if slot.manaOnly then wanted = manaUser end
@@ -1747,6 +1748,7 @@ local function CollectEntries()
                     if on and WhoDoesWhat:IsElixirUselessToYou(itemBySpellId[on.spellId or 0]) then
                         consumables[slot.category], on = nil, nil
                     end
+                    rangedAP = true
                     wanted = on ~= nil or GetItemCount(WhoDoesWhat.JUJU_MIGHT) > 0
                 end
             end
@@ -1769,7 +1771,10 @@ local function CollectEntries()
             if slot.yields and WhoDoesWhat:ClassBuffSupersedes(slot.classBuff) then
                 wanted = false
             end
-            if wanted then AddConsumableSlot(slot, "scroll:", noun, verb) end
+            if wanted then
+                local entry = AddConsumableSlot(slot, "scroll:", noun, verb)
+                if rangedAP then entry.name = L.CHECKLIST_STAT_RANGED_AP end
+            end
         end
     end
     -- Bogling Root and the like, for tanks and physical damage, while some is
@@ -2319,7 +2324,8 @@ local function PickerSpecs(entry)
         listed[id] = true
         specs[#specs + 1] = { value = id, itemID = id }
     end
-    if type(current) == "number" and not listed[current] then
+    if type(current) == "number" and not listed[current]
+        and not WhoDoesWhat:IsElixirUselessToYou(current) then
         specs[#specs + 1] = { value = current, itemID = current }
     end
     return specs, #choices == 0
@@ -2352,6 +2358,8 @@ end
 local function FillPicker(entry)
     local p = EnsurePicker(entry.pick)
     p.entry = entry
+    -- Named by role: Attack Power, or Ranged AP for a hunter who shoots.
+    if entry.pick == "attackPowerElixir" then p.title:SetText(entry.name) end
     local specs, empty = PickerSpecs(entry)
     -- A right-click on "No enchant" strips the weapon, when there is something
     -- other than Windfury on it to strip (the secure "cancelaura" action).
