@@ -8,3 +8,4 @@
 - WoW Forever: paladins running PallyPower are detected again, and blessing assignments sent either way land on the right player, shamans included.
 - Classic Era: hunter pet blessings sent to PallyPower now show on its pet button.
 - PallyPower: paladins from another realm are matched by their full name.
+- WoW Forever: the new raid page shows role icons, the arrow and glow on tanks to promote, and your party's roles outside a raid.

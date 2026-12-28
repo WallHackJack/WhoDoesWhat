@@ -5,16 +5,21 @@ local L = ns.L
 
 -- ---------------------------------------------------------------------------
 -- Party summary on the Raid tab, solo or in a party. On Forever the tab outside
--- a raid is an empty inset under the role counts; this fills it with one row
+-- a raid is empty but for a description; this fills it with one row
 -- per party member (class, name, level, board role, talent spread) and a
 -- button to the Members tab.
 --
--- The panel is a child of FriendsFrame. Parented to UIParent it never drew:
+-- Two windows can hold that tab: the Social window (SocialUIFrame) or, where it
+-- is switched off, the older Friends window. The panel moves to whichever one
+-- is showing its raid page.
+--
+-- The panel is a child of that window. Parented to UIParent it never drew:
 -- FriendsFrame is toplevel, and on Forever an outside MEDIUM frame stayed
 -- under the window even levelled above its NineSlice -- only HIGH showed it,
 -- which also put it over the bags. As a child it draws and raises with the
 -- window. It stays out of RaidFrame and its secure rows (the taint note in
--- RaidMenuExtensions.lua); visibility follows RaidFrame's OnShow/OnHide.
+-- RaidMenuExtensions.lua); visibility follows the raid page's
+-- OnShow/OnHide.
 -- ---------------------------------------------------------------------------
 
 local MAX_ROWS = 5
@@ -188,19 +193,43 @@ local function Paint()
     end
 end
 
-local function ShouldShow()
-    -- Solo too: the tab is just as empty, and the rows come down to our own.
-    return RaidFrame and RaidFrame:IsVisible() and not IsInRaid()
+-- The raid page on screen and its window, or nil while neither is open.
+local function VisiblePage()
+    local view = WhoDoesWhat:SocialRaidView()
+    if view and view:IsVisible() then return view, SocialUIFrame end
+    if RaidFrame and FriendsFrameInset and RaidFrame:IsVisible() then
+        return RaidFrame, FriendsFrame
+    end
 end
 
--- Sit just above FriendsFrame.NineSlice, which spans the whole window ~500
--- levels over FriendsFrame. Re-levelled on every show in case the window's
+local function MoveTo(window, view)
+    if panel:GetParent() == window then return end
+    panel:SetParent(window)
+    panel:ClearAllPoints()
+    if window == FriendsFrame then
+        panel:SetPoint("TOPLEFT", FriendsFrameInset, "TOPLEFT", PAD, -PAD)
+        panel:SetPoint("BOTTOMRIGHT", FriendsFrameInset, "BOTTOMRIGHT", 0, PAD)
+    else
+        -- Between Raid Info at the top and Convert to Raid at the bottom.
+        panel:SetPoint("TOPLEFT", view, "TOPLEFT", PAD, -44)
+        panel:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", -PAD, 44)
+    end
+end
+
+-- Sit just above the window's NineSlice, which spans all of it ~500 levels
+-- over the window itself. Re-levelled on every show in case the window's
 -- own levels moved.
 local function UpdateVisibility()
     if not panel then return end
-    if ShouldShow() then
-        local cover = FriendsFrame.NineSlice or RaidFrame
-        panel:SetFrameLevel(math.max(cover:GetFrameLevel(), RaidFrame:GetFrameLevel()) + 1)
+    local page, window = VisiblePage()
+    -- Solo too: the tab is just as empty, and the rows come down to our own.
+    local show = page ~= nil and not IsInRaid()
+    -- The Social window's description fills the space the rows take.
+    if page and page.RaidDescription then page.RaidDescription:SetAlpha(show and 0 or 1) end
+    if show then
+        MoveTo(window, page)
+        local cover = window.NineSlice or page
+        panel:SetFrameLevel(math.max(cover:GetFrameLevel(), page:GetFrameLevel()) + 1)
         panel:Show()
         Paint()
     else
@@ -209,9 +238,7 @@ local function UpdateVisibility()
 end
 
 local function Build()
-    panel = CreateFrame("Frame", "WhoDoesWhatRaidTabParty", FriendsFrame)
-    panel:SetPoint("TOPLEFT", FriendsFrameInset, "TOPLEFT", PAD, -PAD)
-    panel:SetPoint("BOTTOMRIGHT", FriendsFrameInset, "BOTTOMRIGHT", 0, PAD)
+    panel = CreateFrame("Frame", "WhoDoesWhatRaidTabParty", UIParent)
     panel:Hide()
 
     -- Party members change zones without an event reaching us, so re-read
@@ -238,9 +265,6 @@ local function Build()
     for i = 1, MAX_ROWS do
         panel.rows[i] = CreateRow(panel, i)
     end
-
-    RaidFrame:HookScript("OnShow", UpdateVisibility)
-    RaidFrame:HookScript("OnHide", UpdateVisibility)
 end
 
 -- Board edits and talent arrivals ride RefreshBoardViews (ViewRefresh.lua);
@@ -251,12 +275,21 @@ end
 
 if not WhoDoesWhat.ClientFeatures.isForever then return end
 
--- RaidFrame may arrive with a load-on-demand Blizzard addon rather than at
--- login, so try again on every addon load until it exists.
+-- Either page may arrive with a load-on-demand Blizzard addon rather than at
+-- login, so try again on every addon load until both are hooked.
+local hooked = {}
 local function TryBuild()
-    if panel or not (RaidFrame and FriendsFrameInset) then return end
-    Build()
-    UpdateVisibility()
+    local pages = { WhoDoesWhat:SocialRaidView() or false,
+        FriendsFrameInset and RaidFrame or false }
+    for _, page in ipairs(pages) do
+        if page and not hooked[page] then
+            hooked[page] = true
+            if not panel then Build() end
+            page:HookScript("OnShow", UpdateVisibility)
+            page:HookScript("OnHide", UpdateVisibility)
+            UpdateVisibility()
+        end
+    end
 end
 
 local watcher = CreateFrame("Frame")

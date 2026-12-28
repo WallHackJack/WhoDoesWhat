@@ -16,12 +16,32 @@ local highlights = {}      -- player name -> { arrow = frame, glow = frame } sho
 local highlightPool = {}   -- released highlight pairs, reused for the next tank
 local lastKlaxon           -- GetTime() of the last promote ping, to coalesce bursts
 
+-- Forever's raid page: the Raid tab of the Social window (SocialUIFrame), whose
+-- member rows are unnamed buttons listed in view.players, each carrying its
+-- raid unit. Nil on clients that still have the Friends window's Raid tab. The
+-- rows are pooled: every UpdateContents releases them all and hands them out
+-- again, so a row is only that player's until the next one.
+function WhoDoesWhat:SocialRaidView()
+    return SocialUIFrame and SocialUIFrame.RaidFrame
+end
+
+local function FindSocialRow(view, playerName)
+    for _, row in ipairs(view.players or {}) do
+        if row.unit and row:IsVisible()
+            and WhoDoesWhat:UnitKey(row.unit) == playerName then
+            return row
+        end
+    end
+end
+
 -- Find the Raid-tab row for a player. Blizzard_RaidUI names the member rows
 -- RaidGroupButton<i> where i is the player's raid roster index (the
 -- RaidGroup<g>Slot<s> frames are just empty layout slots), so look the index
 -- up in the roster and grab that button. Returns nil when the player isn't in
 -- the raid or their row isn't currently shown.
 local function FindRaidMemberButton(playerName)
+    local view = WhoDoesWhat:SocialRaidView()
+    if view and view:IsVisible() then return FindSocialRow(view, playerName) end
     for i = 1, MAX_RAID_MEMBERS or 40 do
         if WhoDoesWhat:UnitKey("raid" .. i) == playerName then
             local btn = _G["RaidGroupButton" .. i]
@@ -34,8 +54,8 @@ local function FindRaidMemberButton(playerName)
     return nil
 end
 
--- Build one arrow+glow pair. The arrow is Blizzard's quest arrow, rotated to
--- point left with a gentle horizontal bounce ("this row here"); the glow is
+-- Build one arrow+glow pair. The arrow is Blizzard's quest arrow, turned to
+-- point at the row (AimArrow) with a gentle horizontal bounce; the glow is
 -- the quest-log row highlight, tinted gold and ADD-blended so it stretches
 -- cleanly over a wide list row and pulses. Both live in their own TOOLTIP-
 -- strata frames -- a texture parented straight to UIParent would draw
@@ -47,14 +67,13 @@ local function CreateHighlight()
     local at = a:CreateTexture(nil, "OVERLAY")
     at:SetAllPoints(a)
     at:SetTexture("Interface\\MINIMAP\\MiniMap-QuestArrow")
-    if at.SetRotation then pcall(at.SetRotation, at, math.pi / 2) end -- up -> left
+    a.texture = at
     local aag = a:CreateAnimationGroup()
     aag:SetLooping("BOUNCE")
     local move = aag:CreateAnimation("Translation")
-    move:SetOffset(10, 0)
     move:SetDuration(0.5)
     move:SetSmoothing("IN_OUT")
-    a.anim = aag
+    a.anim, a.move = aag, move
     a:Hide()
 
     local g = CreateFrame("Frame", nil, UIParent)
@@ -101,6 +120,23 @@ local function HideHighlight(playerName)
     end
 end
 
+-- The arrow sits right of the row, except on the Social window's left-hand
+-- groups (odd numbers, two groups abreast), where that would cover the group
+-- beside it.
+local function AimArrow(arrow, btn)
+    local onLeft = not btn:GetName() and (btn.subgroup or 0) % 2 == 1
+    if arrow.texture.SetRotation then -- the art points up
+        pcall(arrow.texture.SetRotation, arrow.texture, onLeft and -math.pi / 2 or math.pi / 2)
+    end
+    arrow.move:SetOffset(onLeft and -10 or 10, 0)
+    arrow:ClearAllPoints()
+    if onLeft then
+        arrow:SetPoint("RIGHT", btn, "LEFT", -6, 0)
+    else
+        arrow:SetPoint("LEFT", btn, "RIGHT", 6, 0)
+    end
+end
+
 local function ShowHighlight(playerName, btn, attempt)
     WhoDoesWhat:LogRolePromotion("Raid row resolved",
         "player=" .. tostring(playerName),
@@ -112,11 +148,11 @@ local function ShowHighlight(playerName, btn, attempt)
         highlights[playerName] = h
     end
     -- Keep addon frames outside Blizzard's protected RaidFrame tree; parenting
-    -- them to RaidGroupButton taints a later in-combat show.
+    -- them to a raid row taints a later in-combat show.
     h.button = btn
     local a = h.arrow
-    a:ClearAllPoints()
-    a:SetPoint("LEFT", btn, "RIGHT", 6, 0)
+    a.anim:Stop()
+    AimArrow(a, btn)
     a:Show()
     a.anim:Play()
     local g = h.glow
@@ -189,7 +225,8 @@ promoteWatcher:SetScript("OnUpdate", function(_, elapsed)
     if rowPollElapsed < 0.25 then return end
     rowPollElapsed = 0
     for name in pairs(pendingPromotes) do
-        if not highlights[name] then
+        local h = highlights[name]
+        if not (h and h.button) then
             local btn = FindRaidMemberButton(name)
             if btn then ShowHighlight(name, btn, "poll") end
         end
@@ -287,7 +324,7 @@ end)
 
 
 -- ---------------------------------------------------------------------------
--- Role column on the Raid tab rows. Blizzard's row reads Name | Level | Class;
+-- Role column on the Friends window's Raid tab rows. Blizzard's row reads Name | Level | Class;
 -- out of combat the Level fontstring is stretched across both the Level and
 -- Class columns and shows the member's role icon and role name instead (a
 -- question mark and their class name when the board has no role for them),
@@ -320,8 +357,7 @@ local function RosterKey(unit)
     return name
 end
 
-local function RoleColumnText(i)
-    local unit = "raid" .. i
+local function RoleColumnText(unit)
     local key = RosterKey(unit)
     local roleId = key and WhoDoesWhat:GetAssignedRole(key)
     if roleId then
@@ -354,7 +390,7 @@ local function PaintRow(i, force)
         class.text:SetAlpha(0)
         force = true
     end
-    local text = RoleColumnText(i)
+    local text = RoleColumnText("raid" .. i)
     if force or painted[i] ~= text then
         level:SetText(text)
         painted[i] = text
@@ -382,11 +418,77 @@ local function PaintRoleColumn(force)
     end
 end
 
+-- The same column on Forever's Social window rows, whose CharacterLevel and
+-- CharacterClass strings sit side by side like the ones above. Nothing is
+-- written onto Blizzard's row; what we changed is kept here, by row.
+local SOCIAL_LEVEL_WIDTH = 20 -- RaidFrameSocialView.xml
+local SOCIAL_ROLE_WIDTH = 82  -- Level (20) + gap (2) + Class (60)
+
+local socialInstalled = false
+local socialTaken = {} -- row -> text we last wrote into its CharacterLevel
+
+local function PaintSocialRows(force)
+    local view = WhoDoesWhat:SocialRaidView()
+    if not (socialInstalled and WhoDoesWhat.db and view:IsVisible())
+        or InCombatLockdown() or not IsInRaid() then return end
+    for _, row in ipairs(view.players or {}) do
+        local level, class = row.CharacterLevel, row.CharacterClass
+        if row.unit and level and class then
+            if not socialTaken[row] then
+                level:SetWidth(SOCIAL_ROLE_WIDTH)
+                level:SetWordWrap(false)
+                class:SetAlpha(0)
+            end
+            local text = RoleColumnText(row.unit)
+            if force or socialTaken[row] ~= text then
+                level:SetText(text)
+                socialTaken[row] = text
+            end
+        end
+    end
+end
+
+local function RestoreSocialRows()
+    for row in pairs(socialTaken) do
+        local lvl = row.unit and UnitLevel(row.unit)
+        row.CharacterLevel:SetWidth(SOCIAL_LEVEL_WIDTH)
+        row.CharacterLevel:SetWordWrap(true)
+        row.CharacterLevel:SetText(lvl and lvl > 0 and lvl or "")
+        row.CharacterClass:SetAlpha(1)
+        socialTaken[row] = nil
+    end
+end
+
+-- UpdateContents has just dealt the rows out again: rewrite the levels it put
+-- in them and move each highlight to wherever its player landed.
+local function OnSocialRowsRebuilt()
+    PaintSocialRows(true)
+    for name, h in pairs(highlights) do
+        local btn = FindRaidMemberButton(name)
+        if not btn then
+            h.button = nil -- the watcher hides it, and looks again
+            h.arrow:Hide()
+            h.glow:Hide()
+        else
+            ShowHighlight(name, btn, "rebuilt")
+        end
+    end
+end
+
+local function InstallSocialColumn()
+    local view = WhoDoesWhat:SocialRaidView()
+    if socialInstalled or not (view and view.UpdateContents) then return end
+    socialInstalled = true
+    hooksecurefunc(view, "UpdateContents", OnSocialRowsRebuilt)
+    PaintSocialRows(true)
+end
+
 -- Board edits (roles, syncs, talent scans) ride RefreshBoardViews, which can
 -- fire at 10Hz; a hidden Raid tab costs one visibility check, and a shown one
 -- only rewrites rows whose text actually changed. OnShow catches up on edits
 -- made while it was closed.
 function WhoDoesWhat:RefreshRaidMenuRoles()
+    PaintSocialRows(false)
     if not (RaidFrame and RaidFrame:IsVisible()) then return end
     PaintRoleColumn(false)
 end
@@ -414,12 +516,15 @@ roleColumnWatcher:RegisterEvent("PLAYER_REGEN_DISABLED")
 roleColumnWatcher:RegisterEvent("PLAYER_REGEN_ENABLED")
 roleColumnWatcher:SetScript("OnEvent", function(_, event, addon)
     if event == "ADDON_LOADED" then
+        InstallSocialColumn()
         if addon == "Blizzard_RaidUI" or type(RaidGroupFrame_Update) == "function" then
             InstallRoleColumn()
         end
     elseif event == "PLAYER_REGEN_DISABLED" then
         for i in pairs(taken) do RestoreRow(i) end
+        RestoreSocialRows()
     else
+        PaintSocialRows(true)
         PaintRoleColumn(true)
     end
 end)
