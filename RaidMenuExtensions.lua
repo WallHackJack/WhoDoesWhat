@@ -60,29 +60,49 @@ end
 
 local BOB_DISTANCE = 10 -- how far right the mark swings, and back
 local BOB_PERIOD = 1    -- seconds for one swing there and back
+local MARK_SIZE = 40
+-- The shield art has about 9px of empty space each side at MARK_SIZE; this
+-- overlap spends it, so the shield itself starts right at the row's edge.
+local MARK_OFFSET = -10
+
+-- The bare silver shield Blizzard's group manager uses, on a padded square. Classic
+-- Era has no such art and takes the ringed tank icon, which fills its square.
+local function SetShieldArt(texture)
+    local atlas, size = "GM-icon-role-tank", MARK_SIZE
+    if not (C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)) then
+        atlas, size = nil, 26
+    end
+    texture:SetSize(size, size)
+    if atlas then
+        texture:SetAtlas(atlas)
+    else
+        WhoDoesWhat:ApplyStatusCheckIcon(texture, { wowRoleIcon = "tank",
+            icon = WhoDoesWhat.BasicWowRoles.tank.iconIdType1 })
+    end
+end
 
 -- Build one mark+glow pair; StyleHighlight says which way it reads. The mark is
--- a check or X with the tank shield tucked below it, on a
+-- a check or X drawn over a tank shield, on a
 -- gentle horizontal bounce ("this row here"); the glow is
 -- the quest-log row highlight, tinted and ADD-blended so it stretches
--- cleanly over a wide list row and pulses. Both live in their own TOOLTIP-
--- strata frames -- a texture parented straight to UIParent would draw
--- underneath the Friends/Raid window no matter where we anchor it.
+-- cleanly over a wide list row and pulses. Both live in their own HIGH-strata
+-- frames at the lowest levels: above the Raid window (MEDIUM), but under other
+-- windows opened over it, such as TradeSkillMaster's, which are HIGH too.
 local function CreateHighlight()
     local a = CreateFrame("Frame", nil, UIParent)
-    a:SetFrameStrata("TOOLTIP")
-    a:SetSize(32, 32)
+    a:SetFrameStrata("HIGH")
+    a:SetFrameLevel(0)
+    a:SetSize(MARK_SIZE, MARK_SIZE)
     local bob = CreateFrame("Frame", nil, a)
-    bob:SetSize(32, 32)
+    bob:SetFrameLevel(1)
+    bob:SetSize(MARK_SIZE, MARK_SIZE)
     bob:SetPoint("CENTER")
     a.verdict = bob:CreateTexture(nil, "OVERLAY", nil, 1)
-    a.verdict:SetSize(20, 20)
-    a.verdict:SetPoint("TOP")
+    a.verdict:SetSize(24, 24)
+    a.verdict:SetPoint("CENTER")
     local shield = bob:CreateTexture(nil, "OVERLAY")
-    shield:SetSize(16, 16)
-    shield:SetPoint("BOTTOM")
-    WhoDoesWhat:ApplyStatusCheckIcon(shield, { wowRoleIcon = "tank",
-        icon = WhoDoesWhat.BasicWowRoles.tank.iconIdType1 })
+    shield:SetPoint("CENTER")
+    SetShieldArt(shield)
     -- Moved by hand, off the clock: a bouncing Translation animation drew the
     -- mark far to the right for a frame as it turned round.
     a:SetScript("OnUpdate", function()
@@ -92,7 +112,8 @@ local function CreateHighlight()
     a:Hide()
 
     local g = CreateFrame("Frame", nil, UIParent)
-    g:SetFrameStrata("TOOLTIP")
+    g:SetFrameStrata("HIGH")
+    g:SetFrameLevel(0)
     local gt = g:CreateTexture(nil, "OVERLAY")
     gt:SetAllPoints(g)
     gt:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
@@ -127,15 +148,13 @@ local function StyleHighlight(h, kind)
 end
 
 -- Frames can't be destroyed, so retire a highlight to the pool (stop, hide,
--- unparent) instead of leaking a new pair per tank across a session.
+-- unanchor) instead of leaking a new pair per tank across a session.
 local function ReleaseHighlight(h)
     h.button = nil
     h.mark:Hide()
-    h.mark:SetParent(UIParent)
     h.mark:ClearAllPoints()
     h.glow.anim:Stop()
     h.glow:Hide()
-    h.glow:SetParent(UIParent)
     h.glow:ClearAllPoints()
     highlightPool[#highlightPool + 1] = h
 end
@@ -165,7 +184,7 @@ local function ShowHighlight(playerName, btn, attempt)
     h.button = btn
     local a = h.mark
     a:ClearAllPoints()
-    a:SetPoint("LEFT", btn, "RIGHT", 6, 0)
+    a:SetPoint("LEFT", btn, "RIGHT", MARK_OFFSET, 0)
     a:Show()
     local g = h.glow
     g:ClearAllPoints()
