@@ -58,6 +58,9 @@ local function FindRaidMemberButton(playerName)
     return nil
 end
 
+local BOB_DISTANCE = 10 -- how far right the mark swings, and back
+local BOB_PERIOD = 1    -- seconds for one swing there and back
+
 -- Build one mark+glow pair; StyleHighlight says which way it reads. The mark is
 -- a check or X with the tank shield tucked below it, on a
 -- gentle horizontal bounce ("this row here"); the glow is
@@ -69,21 +72,23 @@ local function CreateHighlight()
     local a = CreateFrame("Frame", nil, UIParent)
     a:SetFrameStrata("TOOLTIP")
     a:SetSize(32, 32)
-    a.verdict = a:CreateTexture(nil, "OVERLAY", nil, 1)
+    local bob = CreateFrame("Frame", nil, a)
+    bob:SetSize(32, 32)
+    bob:SetPoint("CENTER")
+    a.verdict = bob:CreateTexture(nil, "OVERLAY", nil, 1)
     a.verdict:SetSize(20, 20)
     a.verdict:SetPoint("TOP")
-    local shield = a:CreateTexture(nil, "OVERLAY")
+    local shield = bob:CreateTexture(nil, "OVERLAY")
     shield:SetSize(16, 16)
     shield:SetPoint("BOTTOM")
     WhoDoesWhat:ApplyStatusCheckIcon(shield, { wowRoleIcon = "tank",
         icon = WhoDoesWhat.BasicWowRoles.tank.iconIdType1 })
-    local aag = a:CreateAnimationGroup()
-    aag:SetLooping("BOUNCE")
-    local move = aag:CreateAnimation("Translation")
-    move:SetOffset(10, 0)
-    move:SetDuration(0.5)
-    move:SetSmoothing("IN_OUT")
-    a.anim = aag
+    -- Moved by hand, off the clock: a bouncing Translation animation drew the
+    -- mark far to the right for a frame as it turned round.
+    a:SetScript("OnUpdate", function()
+        bob:SetPoint("CENTER", BOB_DISTANCE / 2
+            * (1 - math.cos(2 * math.pi * (GetTime() % BOB_PERIOD) / BOB_PERIOD)), 0)
+    end)
     a:Hide()
 
     local g = CreateFrame("Frame", nil, UIParent)
@@ -125,7 +130,6 @@ end
 -- unparent) instead of leaking a new pair per tank across a session.
 local function ReleaseHighlight(h)
     h.button = nil
-    h.mark.anim:Stop()
     h.mark:Hide()
     h.mark:SetParent(UIParent)
     h.mark:ClearAllPoints()
@@ -163,7 +167,6 @@ local function ShowHighlight(playerName, btn, attempt)
     a:ClearAllPoints()
     a:SetPoint("LEFT", btn, "RIGHT", 6, 0)
     a:Show()
-    a.anim:Play()
     local g = h.glow
     g:ClearAllPoints()
     g:SetPoint("TOPLEFT", btn, "TOPLEFT", -6, 3)
@@ -254,11 +257,9 @@ promoteWatcher:SetScript("OnUpdate", function(_, elapsed)
         local visible = h.button and h.button:IsVisible()
         if visible and not h.mark:IsShown() then
             h.mark:Show()
-            h.mark.anim:Play()
             h.glow:Show()
             h.glow.anim:Play()
         elseif not visible and h.mark:IsShown() then
-            h.mark.anim:Stop()
             h.mark:Hide()
             h.glow.anim:Stop()
             h.glow:Hide()
