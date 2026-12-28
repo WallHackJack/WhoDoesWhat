@@ -141,6 +141,16 @@ local function BuildChecklistPage(f, page)
             WhoDoesWhat:RepaintBuffChecklist()
         end)
 
+    -- Forever's lists only so far, so no row for it anywhere else.
+    if WhoDoesWhat.RaidPrepSlots then
+        f.checklistRaidPrepCheck, yL = AddCompactCheckboxRow(checklistPage,
+            PAGE_X, yL, L.CHECKLIST_RAID_PREP, L.CHECKLIST_RAID_PREP_TIP,
+            function(value)
+                checklistSettings().buffChecklistRaidPrep = value
+                WhoDoesWhat:RepaintBuffChecklist()
+            end)
+    end
+
     f.checklistHideHaveCheck, yL = AddCompactCheckboxRow(checklistPage,
         PAGE_X, yL, L.CHECKLIST_HIDE_HAVE, L.CHECKLIST_HIDE_HAVE_TIP,
         function(value)
@@ -330,6 +340,9 @@ local function RefreshChecklistPage(f)
     f.checklistHeaderCheck:SetChecked(settings.buffChecklistShowHeader)
     f.checklistBackgroundCheck:SetChecked(settings.buffChecklistShowBackground ~= false)
     f.checklistSplitOthersCheck:SetChecked(settings.buffChecklistSplitOthers)
+    if f.checklistRaidPrepCheck then
+        f.checklistRaidPrepCheck:SetChecked(settings.buffChecklistRaidPrep)
+    end
     f.checklistWeaponsCheck:SetChecked(self.db.char.buffChecklistWeapons)
     f.RefreshChecklistWarn()
     f.RefreshChecklistHighlight()

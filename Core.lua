@@ -477,6 +477,8 @@ local defaults = {
         extrasAsked = {},
         -- A hunter's pet section folded down to its divider.
         buffChecklistPetCollapsed = false,
+        -- The Raid Prep section (Forever only) open under its bar.
+        buffChecklistPrepOpen = false,
         -- Whether this character has been shown the Forever welcome
         -- (ForeverWelcome.lua). Per character, because that is who it
         -- introduces the addon to.
@@ -809,6 +811,9 @@ local defaults = {
             -- A "From Others" line between your own buffs and the ones other
             -- raiders cast on you.
             buffChecklistSplitOthers = false,
+            -- The Raid Prep bar and the on-use consumables under it (Forever
+            -- only: RaidPrepSlots).
+            buffChecklistRaidPrep = true,
             buffChecklistPos = nil,
             -- Movable per-paladin live blessing coverage window. On out of the
             -- box: it is the view that says what still needs doing, and a fresh

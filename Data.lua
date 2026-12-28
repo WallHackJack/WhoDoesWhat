@@ -1157,6 +1157,145 @@ WhoDoesWhat.ConsumePriceAs = {
     [12662] = 20520, -- Demonic Rune -> Dark Rune
 }
 
+-- The Buff Checklist's Raid Prep section: the on-use consumables to have in
+-- your bags. Forever only so far; Classic Era and TBC need their own lists.
+--
+-- One icon each, in this order. `items` are best first: with nothing picked,
+-- right-click uses the first one held. `drink` only words the tooltip, and
+-- `onSelf` aims it at you whatever you target. Item ids are from the client's
+-- 1.60.1 item table.
+WhoDoesWhat.RaidPrepSlots = features.isForever and {
+    -- Major, Superior, Greater, plain, Lesser, Minor (every potion list here)
+    { key = "mana", nameKey = "PREP_MANA", drink = true,
+      items = { 13444, 13443, 6149, 3827, 3385, 2455 } },
+    -- Dark, Demonic
+    { key = "rune", nameKey = "PREP_RUNE", items = { 20520, 12662 } },
+    { key = "frenzy", nameKey = "PREP_FRENZY", drink = true,
+      items = { 250943, 250942, 250941, 250940, 250939, 250938 } },
+    { key = "spellblasting", nameKey = "PREP_SPELLBLASTING", drink = true,
+      items = { 250937, 250936, 250935, 250934, 250933, 250932 } },
+    { key = "mender", nameKey = "PREP_MENDER", drink = true,
+      items = { 250949, 250948, 250947, 250946, 250945, 250944 } },
+    -- Mighty Rage, Great Rage, Rage
+    { key = "rage", nameKey = "PREP_RAGE", drink = true, items = { 13442, 5633, 5631 } },
+    -- Greater, Lesser
+    { key = "stoneshield", nameKey = "PREP_STONESHIELD", drink = true, items = { 13455, 4623 } },
+    -- Major Discolored sits after Major: it takes some of the health back
+    { key = "healing", nameKey = "PREP_HEALING", drink = true,
+      items = { 13446, 241650, 3928, 1710, 929, 858, 118 } },
+    -- Healthstones Major to Minor, talented ones first in each rank, then
+    -- Whipper Root Tuber, Night Dragon's Breath
+    { key = "healthstone", nameKey = "PREP_HEALTHSTONE",
+      items = { 19013, 19012, 9421, 19011, 19010, 5510, 19009, 19008, 5509,
+          19007, 19006, 5511, 19005, 19004, 5512, 11951, 11952 } },
+    { key = "thistleTea", nameKey = "PREP_THISTLE_TEA", drink = true, items = { 7676 } },
+    { key = "flurry", nameKey = "PREP_FLURRY", onSelf = true, items = { 12450 } },
+    -- Dense, SAF-T Clever, EZ-Thro II, Solid, SAF-T Jumbo, Heavy, SAF-T,
+    -- EZ-Thro, Coarse, Rough; then Goblin Sapper Charge, which also hurts you,
+    -- so it is never the first choice; then Dark Iron Bomb, Thorium Grenade,
+    -- EZ-Thro Thorium Grenade
+    { key = "explosives", nameKey = "PREP_EXPLOSIVES",
+      items = { 18641, 260814, 18588, 10507, 260798, 4378, 260792, 6714, 4365, 4358,
+          10646, 16005, 15993, 260816 } },
+    { key = "crystalCharge", nameKey = "PREP_CRYSTAL_CHARGE", items = { 11566 } },
+    { key = "demonSlaying", nameKey = "PREP_DEMON_SLAYING", drink = true, items = { 9224 } },
+    { key = "beastSlaying", nameKey = "PREP_BEAST_SLAYING", drink = true, items = { 250955 } },
+    -- Spell damage against elementals
+    { key = "elementalPurging", nameKey = "PREP_ELEMENTAL_PURGING", drink = true,
+      items = { 250954 } },
+    -- Stratholme's, Anthion's
+    { key = "holyWater", nameKey = "PREP_HOLY_WATER", items = { 13180, 22151 } },
+} or nil
+
+-- Which of those each role gets: before the "|", what it needs, marked with
+-- the red X at level 60 when there is none at all in your bags; after it, what
+-- is offered but never marked. This is the table to edit.
+--
+-- "Needs" is what the role's Wowhead Forever guide lists, read 2026-12-28
+-- (wowhead.com/forever/guide/classes/<class>/<spec>/enchants-consumables-pve-dps,
+-- -tank or -healer). Never marked, listed or not: healthstones (a warlock
+-- makes them), and the ones only some raids want (slaying, purging, holy
+-- water). No guide lists Juju Flurry or Crystal Charge.
+-- A role with no guide of its own read copies its nearest neighbour.
+do
+    local MELEE = " flurry crystalCharge demonSlaying beastSlaying holyWater"
+    local RANGED = " crystalCharge demonSlaying beastSlaying holyWater"
+    local CASTER = " crystalCharge elementalPurging holyWater"
+    local rogue = "frenzy thistleTea explosives | healing healthstone" .. MELEE
+    local hunter = "mana rune frenzy explosives | healing healthstone"
+    local mage = "mana rune spellblasting explosives | healing healthstone" .. CASTER
+    local warlock = "mana rune spellblasting healing explosives | healthstone" .. CASTER
+    local paladinTank = "mana rune spellblasting stoneshield healing explosives | healthstone"
+        .. MELEE
+    local healer = "mana rune mender | healing healthstone"
+    local casterNoBombs = "mana rune spellblasting | healing healthstone explosives" .. CASTER
+    WhoDoesWhat.RaidPrepByRole = {
+        warrior_fury = "rage explosives | frenzy healing healthstone" .. MELEE,
+        warrior_arms = "rage healing explosives | frenzy healthstone" .. MELEE,
+        warrior_prot = "rage stoneshield healing explosives | frenzy healthstone" .. MELEE,
+        paladin_holy = "mana rune | mender healing healthstone",
+        paladin_ret = "mana rune spellblasting healing | frenzy healthstone explosives" .. MELEE,
+        paladin_prot = paladinTank,
+        paladin_prot_trash = paladinTank,   -- no guide
+        paladin_shockadin = casterNoBombs,  -- no guide
+        hunter_bm = hunter .. RANGED,
+        hunter_mm = hunter .. RANGED,
+        hunter_surv = hunter .. MELEE,      -- Forever's melee spec
+        rogue_combat = rogue,
+        rogue_assassin = rogue,             -- no guide
+        rogue_sub = rogue,                  -- no guide
+        priest_holy = healer,
+        priest_disc = healer,
+        priest_shadow = "mana rune spellblasting healing explosives | healthstone" .. CASTER,
+        priest_smite = casterNoBombs,       -- no guide
+        shaman_ele = casterNoBombs,
+        shaman_enh = "mana rune | frenzy healing healthstone explosives" .. MELEE,
+        shaman_resto = healer .. " explosives",
+        mage_arcane = mage,
+        mage_fire = mage,
+        mage_frost = mage,                  -- no guide
+        warlock_affl = warlock,
+        warlock_demo = warlock,             -- no guide
+        warlock_destro = warlock,
+        warlock_firetank = warlock .. " stoneshield", -- no guide
+        -- Juju Flurry can't be used shapeshifted, so no druid gets it.
+        druid_feral_dps = "mana rune rage thistleTea explosives | frenzy healing healthstone"
+            .. RANGED,
+        druid_feral_tank = "rage stoneshield healing explosives"
+            .. " | rune thistleTea frenzy healthstone" .. RANGED,
+        druid_balance = casterNoBombs,
+        druid_resto = healer .. " explosives",
+        druid_dreamstate = healer .. " explosives", -- no guide
+    }
+    -- For a custom role or none marked: the class's role to read instead, by
+    -- group role where the custom role has one.
+    WhoDoesWhat.RaidPrepFallback = {
+        Warrior = { dps = "warrior_fury", tank = "warrior_prot" },
+        Paladin = { dps = "paladin_ret", tank = "paladin_prot", healer = "paladin_holy" },
+        Hunter = { dps = "hunter_mm" },
+        Rogue = { dps = "rogue_combat" },
+        Priest = { dps = "priest_shadow", healer = "priest_holy" },
+        Shaman = { dps = "shaman_ele", healer = "shaman_resto" },
+        Mage = { dps = "mage_frost" },
+        Warlock = { dps = "warlock_affl", tank = "warlock_firetank" },
+        Druid = { dps = "druid_feral_dps", tank = "druid_feral_tank", healer = "druid_resto" },
+    }
+end
+
+-- The Raid Prep items that can be used sitting, so they don't interrupt eating
+-- (the flag StandingElixirs is read from). Everything else in the section
+-- stands you up.
+WhoDoesWhat.SittingPrepItems = {}
+for _, id in ipairs({
+    13444, 13443, 6149, 3827, 3385, 2455, -- Mana potions
+    13446, 241650, 3928, 1710, 929, 858, 118, -- Healing potions
+    13442, 5633, 5631, -- Rage potions
+    11951, 11952, 7676, -- Whipper Root, Night Dragon's Breath, Thistle Tea
+    9224, 250955, 250954, -- Demon Slaying, Beast Slaying, Elemental Purging
+}) do
+    WhoDoesWhat.SittingPrepItems[id] = true
+end
+
 -- How long, in seconds, the buff from each Buff Checklist item lasts. Used when
 -- you use one while auras are hidden (Forever's combat restrictions): the
 -- checklist cannot read the buff, so it starts the timer itself.

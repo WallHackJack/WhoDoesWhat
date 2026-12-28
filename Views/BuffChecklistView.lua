@@ -39,6 +39,11 @@ local Prof = WhoDoesWhat.Profiling
 -- GetPetBuffChecklist) under a divider reading "Pet (covered/total)", or a red
 -- "Pet Not Summoned". Clicking the divider collapses the pet's icons.
 --
+-- Below all that, on Forever, a Raid Prep bar opens and closes a section of
+-- on-use consumables for your spec (Data.lua's RaidPrepSlots and
+-- RaidPrepByRole): the same icons and pickers, full colour while you hold any
+-- of the kind. A kind your spec needs with none held gets the red X.
+--
 -- Right-click using an item is a protected action, so the grid's icons are
 -- secure buttons. That brings the Shout Bar's combat discipline with it: a
 -- secure button cannot be created, shown, hidden, moved or re-pointed mid-
@@ -509,6 +514,14 @@ for _, slots in ipairs({ ELIXIR_SLOTS, SCROLL_SLOTS, CRYSTAL_SLOTS }) do
     end
 end
 
+-- Raid Prep's pickers. Kept out of consumableCategory: these are counted in
+-- your bags, never matched to a buff.
+for _, slot in ipairs(WhoDoesWhat.RaidPrepSlots or {}) do
+    slot.pick = "prep_" .. slot.key
+    consumableChoices[slot.pick] = {}
+    for _, id in ipairs(slot.items) do consumableChoices[slot.pick][id] = true end
+end
+
 -- A consumable's aura is its use-spell, so the category of an aura on you is
 -- found by resolving each listed item's spell. Item data loads on demand, so
 -- ids not answered yet are asked for again on the next pass.
@@ -831,6 +844,7 @@ WhoDoesWhat:LocalizeOnInit(ELIXIR_SLOTS)
 WhoDoesWhat:LocalizeOnInit(SCROLL_SLOTS)
 WhoDoesWhat:LocalizeOnInit(CRYSTAL_SLOTS)
 for _, swappers in pairs(SWAPPERS) do WhoDoesWhat:LocalizeOnInit(swappers) end
+WhoDoesWhat:LocalizeOnInit(WhoDoesWhat.RaidPrepSlots or {})
 
 -- Item id sets for the food, pet food and alcohol pickers.
 local function ItemSet(ids)
@@ -1994,6 +2008,71 @@ local function CollectEntries()
     return entries, pet
 end
 
+-- Raid Prep (Forever): one entry per kind of on-use consumable your role gets
+-- (RaidPrepByRole), in RaidPrepSlots' order. `prep` marks them; `has` is
+-- holding any of the kind, and only a needed kind is ever `missing`.
+-- `prepHeld` remembers what each icon's click was last set to use: it can't
+-- change in a fight, so in one the icon keeps showing that item.
+watch.prepHeld = {}
+
+function watch.PrepRole()
+    local roleId = WhoDoesWhat:GetAssignedRole(WhoDoesWhat:PlayerKey())
+    if WhoDoesWhat.RaidPrepByRole[roleId or ""] then return roleId end
+    local _, token = UnitClass("player")
+    local class = Assign.GetClassInfoByToken(token)
+    local byGroupRole = class and WhoDoesWhat.RaidPrepFallback[class.name]
+    if not byGroupRole then return nil end
+    local _, role
+    if roleId then _, role = WhoDoesWhat:FindRoleById(roleId) end
+    return role and byGroupRole[role.wowRole or ""] or byGroupRole.dps
+end
+
+function watch.PrepEntries()
+    local out = {}
+    if not WhoDoesWhat.RaidPrepSlots
+        or not WhoDoesWhat.db.profile.settings.buffChecklistRaidPrep then
+        return out
+    end
+    local kinds = WhoDoesWhat.RaidPrepByRole[watch.PrepRole() or ""]
+    if not kinds then return out end
+    -- Slot key -> needed (true) or only offered (false).
+    local wanted, needed = {}, true
+    for word in kinds:gmatch("%S+") do
+        if word == "|" then needed = false else wanted[word] = needed end
+    end
+    -- The lists are for level 60 raids: nothing is marked while levelling.
+    local raiding = UnitLevel("player") >= 60
+    local held = {}
+    for _, item in ipairs(BagItems()) do held[item.id] = true end
+    local combat = InCombatLockdown()
+    for _, slot in ipairs(WhoDoesWhat.RaidPrepSlots) do
+        if wanted[slot.key] ~= nil then
+            local best
+            for _, id in ipairs(slot.items) do
+                if held[id] and GetItemCount(id) > 0 then best = id break end
+            end
+            local entry = {
+                id = "prep:" .. slot.key, key = slot.pick, pick = slot.pick, prep = true,
+                pickNoun = "prep", useVerb = slot.drink and "Drink" or "Use",
+                useUnit = slot.onSelf and "player" or nil,
+                name = slot.name, selfSupplied = true, icon = GetItemIcon(slot.items[1]),
+            }
+            if combat and watch.prepHeld[slot.key] then
+                local id = watch.prepHeld[slot.key]
+                entry.useItem, entry.useCount = id, GetItemCount(id)
+                entry.icon = GetItemIcon(id) or entry.icon
+            elseif best then
+                ApplyPick(entry, Picks()[slot.pick], best)
+            end
+            if not combat then watch.prepHeld[slot.key] = entry.useItem end
+            entry.has = best ~= nil
+            entry.missing = best == nil and wanted[slot.key] and raiding
+            out[#out + 1] = entry
+        end
+    end
+    return out
+end
+
 -- ---------------------------------------------------------------------------
 -- Asking
 -- ---------------------------------------------------------------------------
@@ -2114,6 +2193,9 @@ local PICKER_TITLES = {
 }
 -- A scroll slot's picker wears the slot's own name (a stat on Classic Era).
 for _, slot in ipairs(SCROLL_SLOTS) do PICKER_TITLES[slot.key] = slot.nameKey end
+for _, slot in ipairs(WhoDoesWhat.RaidPrepSlots or {}) do
+    PICKER_TITLES[slot.pick] = slot.nameKey
+end
 -- By the entry's pickNoun, an English id: the noun as the tooltips say it,
 -- and what an empty picker says.
 local PICK_NOUN_KEYS = {
@@ -2140,6 +2222,7 @@ local PICKER_EMPTY = {
     crystal = "CHECKLIST_EMPTY_CRYSTAL",
     consumable = "CHECKLIST_EMPTY_STAT",
     companion = "CHECKLIST_EMPTY_COMPANION",
+    prep = "CHECKLIST_EMPTY_PREP",
 }
 -- By the entry's useVerb, also an English id: its right-click hint.
 local USE_VERB_KEYS = {
@@ -2150,6 +2233,7 @@ local USE_VERB_KEYS = {
 }
 
 local function PickNoun(entry)
+    if entry.prep then return entry.name end
     return L[PICK_NOUN_KEYS[entry.pickNoun]]
 end
 
@@ -2484,9 +2568,10 @@ end
 
 -- While the client hides auras every icon shows the last state it could read
 -- (or a cast taken at its word), so none of it is known. A conjured stone or
--- gem is counted in your bags instead, and stays known.
+-- gem, or a Raid Prep item, is counted in your bags instead, and stays known.
 local function IsHeld(entry)
-    return WhoDoesWhat:AurasSecret() and not (entry.swap and entry.swap.conjures)
+    return WhoDoesWhat:AurasSecret() and not entry.prep
+        and not (entry.swap and entry.swap.conjures)
 end
 
 local function CanUse(entry)
@@ -2519,6 +2604,7 @@ function watch.StopsEating(entry)
     local item = entry.useItem
     if not item or not CanUse(entry) or StripsEnchant(entry) then return false end
     if entry.key == "food" then return false end -- yours or your pet's
+    if WhoDoesWhat.SittingPrepItems[item] then return false end
     local kind = ItemKind(item)
     return WhoDoesWhat.StandingElixirs[item] == true
         or (kind ~= "elixir" and kind ~= "flask")
@@ -2600,6 +2686,13 @@ local function ShowTooltip(btn)
                 or entry.poison and L.CHECKLIST_NO_POISON_ON
                 or L.CHECKLIST_NO_ENCHANT_ON:format(PickNoun(entry)), 1, 0.3, 0.3)
         end
+    elseif entry.prep then
+        -- What it uses, and how many, is the line below.
+        if entry.missing then
+            GameTooltip:AddLine(L.CHECKLIST_EMPTY_PREP, 1, 0.3, 0.3)
+        elseif not entry.has then
+            GameTooltip:AddLine(L.CHECKLIST_EMPTY_PREP, 0.6, 0.6, 0.6)
+        end
     elseif entry.has == nil then
         GameTooltip:AddLine(L.CHECKLIST_NOT_SCANNED, 0.6, 0.6, 0.6)
     elseif entry.eatingUntil and entry.eatingUntil > GetTime() then
@@ -2635,7 +2728,7 @@ local function ShowTooltip(btn)
         GameTooltip:AddLine(L.CHECKLIST_STOPS_EATING, 1, 0.3, 0.3, true)
     end
 
-    if entry.pick and not entry.bare then
+    if entry.pick and not entry.bare and not (entry.prep and not entry.useItem) then
         if entry.useSpell then
             GameTooltip:AddLine(L.CHECKLIST_USING:format(entry.useSpell), 0.8, 0.8, 0.8)
         elseif entry.useName then
@@ -2937,7 +3030,10 @@ end
 -- when it changed -- the same button can be any entry from one repaint to the
 -- next.
 local function ConfigureUse(btn, entry)
-    if InCombatLockdown() then return end
+    -- Painted in a fight, so the click may lag the icon: paint.Same lets the
+    -- first refresh after it through.
+    btn.useStale = InCombatLockdown()
+    if btn.useStale then return end
     local kind, value
     if StripsEnchant(entry) then
         kind, value = "cancelaura", tostring(entry.slot)
@@ -3279,6 +3375,8 @@ end
 -- stone that won't take on the weapon, or the pick missing with none left in
 -- your bags. It shows no glow and no count, and sorts last.
 function DeadEnd(entry)
+    -- Raid Prep: only a kind your spec needs, with none of it held.
+    if entry.prep then return entry.missing end
     return NothingToPick(entry) or entry.wrongEdge == true
         or (entry.useItem ~= nil and (entry.useCount or 0) == 0 and entry.has ~= true
             -- Eating the last one is not a dead end: Well Fed is on its way.
@@ -3296,6 +3394,7 @@ local paint = { epoch = 0 }
 function paint.Same(btn, entry)
     local old = btn.entry
     if not old or btn.paintEpoch ~= paint.epoch then return false end
+    if btn.useStale and not InCombatLockdown() then return false end
     for k, v in pairs(entry) do
         if k ~= "remaining" and old[k] ~= v then return false end
     end
@@ -3318,6 +3417,7 @@ function paint.Cooldown(btn, entry)
     local item = CanUse(entry) and entry.useItem or nil
     local filled = entry.has == true and not entry.otherActive
         and not IsExpiring(entry) and not (entry.swap and entry.swap.conjures)
+        and not entry.prep
     if filled and InCombatLockdown() then item = nil end
     btn.cooldownEnds = ShowItemCooldown(btn.cooldown, item, filled)
 end
@@ -3662,6 +3762,86 @@ local function PaintDivider(pet, collapsed)
     divider.arrow:Show()
 end
 
+-- The Raid Prep bar: a thin button the width of the window, with an arrow,
+-- opening and closing the on-use consumables under it. It stays put as they
+-- open, and is the break between them and the buffs. An ordinary frame, but
+-- what it opens is secure buttons, so a click in a fight is remembered and
+-- lands when the fight ends (paint.prepLaid is what is laid out now).
+function paint.EnsurePrepBar()
+    if paint.prepBar then return paint.prepBar end
+    local bar = CreateFrame("Button", nil, frame)
+    bar:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    local fill = bar:CreateTexture(nil, "BACKGROUND")
+    fill:SetAllPoints()
+    fill:SetColorTexture(unpack(WhoDoesWhat.Theme.window.titleBarColor))
+    local highlight = bar:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints()
+    highlight:SetColorTexture(1, 1, 1, 0.12)
+    bar.label = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    bar.arrow = bar:CreateTexture(nil, "ARTWORK")
+    UI.AttachDrag(bar, frame)
+    bar:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then
+            if IsShiftKeyDown() then
+                GameTooltip:Hide()
+                WhoDoesWhat:OpenAddonSettingsView("Checklist")
+            end
+            return
+        end
+        local char = WhoDoesWhat.db.char
+        char.buffChecklistPrepOpen = not char.buffChecklistPrepOpen
+        WhoDoesWhat:RefreshBuffChecklist()
+        if self:IsVisible() and self:IsMouseOver() then self:GetScript("OnEnter")(self) end
+    end)
+    bar:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_NONE")
+        GameTooltip:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, 0)
+        GameTooltip:SetText(L.PREP_TITLE, 1, 1, 1)
+        GameTooltip:AddLine(L.PREP_TIP, 0.6, 0.6, 0.6, true)
+        if #self.missing > 0 then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L.PREP_NONE_LEFT, 1, 0.3, 0.3)
+            for _, name in ipairs(self.missing) do GameTooltip:AddLine(name, 1, 1, 1) end
+        end
+        if InCombatLockdown() then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L.PREP_AFTER_COMBAT_TIP, 0.6, 0.6, 0.6, true)
+        end
+        GameTooltip:AddLine(" ")
+        UI.AddTooltipHint(GameTooltip, L.HINT_LEFT_CLICK,
+            WhoDoesWhat.db.char.buffChecklistPrepOpen and L.CHECKLIST_COLLAPSE or L.CHECKLIST_EXPAND)
+        UI.AddTooltipHint(GameTooltip, L.HINT_ALT_DRAG, L.HINT_MOVE)
+        UI.AddTooltipHint(GameTooltip, L.HINT_SHIFT_RIGHT_CLICK, L.CHECKLIST_SETTINGS)
+        GameTooltip:Show()
+    end)
+    bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    paint.prepBar = bar
+    return bar
+end
+
+-- Its arrow and label, red while a kind your spec needs is out. Safe in combat.
+function paint.PrepBar(entries)
+    local bar = paint.prepBar
+    bar.missing = {}
+    for _, entry in ipairs(entries) do
+        if entry.missing then bar.missing[#bar.missing + 1] = entry.name end
+    end
+    local waiting = paint.prepLaid ~= (WhoDoesWhat.db.char.buffChecklistPrepOpen and true or false)
+    bar.label:SetText(waiting and L.PREP_AFTER_COMBAT or L.PREP_TITLE)
+    if #bar.missing > 0 then
+        bar.label:SetTextColor(1, 0.25, 0.25)
+    else
+        local gold = WhoDoesWhat.Theme.gold
+        bar.label:SetTextColor(gold[1], gold[2], gold[3])
+    end
+    bar.arrow:SetTexture(paint.prepLaid and "Interface\\Buttons\\Arrow-Up-Up"
+        or "Interface\\Buttons\\Arrow-Down-Up")
+    -- The art sits off-centre in its texture (UI.CreateArrowButton's nudge).
+    bar.arrow:ClearAllPoints()
+    bar.arrow:SetPoint("RIGHT", bar.label, "LEFT", -3,
+        bar.arrow:GetHeight() * (paint.prepLaid and 2 or -4) / 12)
+end
+
 -- When the hidden-frame reveal timer below is due, or nil with none waiting.
 local pendingReveal = nil
 
@@ -3700,6 +3880,7 @@ function WhoDoesWhat:RefreshBuffChecklist()
     Prof.End("checklist.collect")
     AnnounceLost(entries)
     local collapsed = self.db.char.buffChecklistPetCollapsed and true or false
+    local prep = watch.PrepEntries()
 
     -- Mid-fight nothing secure can be shown, hidden or moved, so whatever is
     -- on screen stays where it is and just repaints from the fresh list;
@@ -3709,6 +3890,7 @@ function WhoDoesWhat:RefreshBuffChecklist()
         local byId = {}
         for _, entry in ipairs(entries) do byId[entry.id] = entry end
         for _, entry in ipairs(pet or {}) do byId[entry.id] = entry end
+        for _, entry in ipairs(prep) do byId[entry.id] = entry end
         for _, btn in ipairs(frame.buttons) do
             local entry = btn:IsShown() and btn.entry and byId[btn.entry.id]
             if entry then PaintButton(btn, entry) end
@@ -3716,6 +3898,7 @@ function WhoDoesWhat:RefreshBuffChecklist()
         if divider and divider:IsShown() and pet ~= nil then
             PaintDivider(pet, collapsed)
         end
+        if paint.prepBar and paint.prepBar:IsShown() then paint.PrepBar(prep) end
         for _, p in pairs(pickers) do PaintPicker(p) end
         return
     end
@@ -3759,7 +3942,10 @@ function WhoDoesWhat:RefreshBuffChecklist()
     -- A hunter's divider stays up while it has something to say: no pet out,
     -- or pet buffs on the list -- collapsed or not, it carries the count.
     local showDivider = pet == false or #petShown > 0
-    if #shown == 0 and not showDivider then
+    -- The closed bar alone doesn't keep the window up; an open section does.
+    paint.prepLaid = self.db.char.buffChecklistPrepOpen and true or false
+    local prepLaid = paint.prepLaid and prep or {}
+    if #shown == 0 and not showDivider and #prepLaid == 0 then
         HideFrame()
         -- Nothing is on screen to tick, so a hidden buff running down would
         -- never be noticed: wait for it on a timer instead. One at a time --
@@ -3781,7 +3967,7 @@ function WhoDoesWhat:RefreshBuffChecklist()
     local spacing = self:GetBuffChecklistSpacing()
     local pad, gap = spacing.pad, spacing.gap
     local columns = math.max(1, math.min(self:GetBuffChecklistColumns(),
-        math.max(#shown, #petLaid)))
+        math.max(#shown, #petLaid, #prepLaid)))
     local header = settings.buffChecklistShowHeader and true or false
     f.title:SetShown(header)
     f.titleBg:SetShown(header)
@@ -3874,6 +4060,25 @@ function WhoDoesWhat:RefreshBuffChecklist()
     elseif divider then
         divider:Hide()
     end
+    if #prep > 0 then
+        if #shown > 0 or showDivider then y = y + gap end
+        local bar = paint.EnsurePrepBar()
+        SizeDivider(bar, spacing)
+        bar:ClearAllPoints()
+        bar:SetPoint("TOPLEFT", f, "TOPLEFT", INSET + pad, -y)
+        bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -(INSET + pad), -y)
+        paint.PrepBar(prep)
+        bar:Show()
+        y = y + spacing.dividerH
+        dividerW = math.max(dividerW, INSET * 2 + pad * 2
+            + math.ceil(bar.label:GetStringWidth()) + spacing.arrow + 7)
+        if #prepLaid > 0 then
+            y = y + gap
+            PlaceGrid(prepLaid)
+        end
+    elseif paint.prepBar then
+        paint.prepBar:Hide()
+    end
 
     for i = used + 1, #f.buttons do
         self:ApplyStatusBarHighlight(f.buttons[i].highlightHost, false,
@@ -3895,13 +4100,13 @@ function WhoDoesWhat:RefreshBuffChecklist()
 
     -- Now the icons carry their slots, an open picker whose icon moved on can
     -- be told apart and closed.
-    FillPickers({ entries, pet or {} })
+    FillPickers({ entries, pet or {}, prepLaid })
 end
 
 local RESET_SETTINGS = {
     "buffChecklistEnabled", "buffChecklistColumns", "buffChecklistIconSize",
     "buffChecklistHideHave", "buffChecklistAlign", "buffChecklistShowHeader",
-    "buffChecklistShowBackground",
+    "buffChecklistShowBackground", "buffChecklistRaidPrep",
     "buffChecklistPopoutDirection", "buffChecklistSpacing", "buffChecklistSplitOthers",
     "buffChecklistHideOthersHave", "buffChecklistHideRaidInCombat",
     "buffChecklistGlowStyle", "buffChecklistWarnMinutes",
