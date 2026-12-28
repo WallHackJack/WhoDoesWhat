@@ -1501,6 +1501,8 @@ L["CHECKLIST_NO_STONE_ON"] = "No Firestone or Spellstone."
 -- A warlock's demon slot. %s is a demon's summon spell ("Summon Imp").
 L["CHECKLIST_SACRIFICED"] = "Sacrificed: %s"
 L["CHECKLIST_SACRIFICE_WRONG"] = "Not the sacrifice for your spec. Usual one: %s."
+-- WoW Forever, Demonology and Destruction: which one depends on the build.
+L["CHECKLIST_SACRIFICE_WRONG_EITHER"] = "Not the sacrifice for your spec. Usual ones: Imp (Shadow) or Succubus/Incubus (Fire)."
 L["CHECKLIST_NOT_SCANNED"] = "Not scanned yet."
 -- Seconds until Well Fed lands.
 L["CHECKLIST_EATING"] = "Eating: Well Fed in %ds."

@@ -396,13 +396,16 @@ WhoDoesWhat.WarlockDemons = {
 --   right  per role, the demons guides sacrifice, the usual one first. Any
 --          other is flagged. A role not listed (the tank, or none set) takes
 --          any sacrifice.
+--   either the usual one depends on the build (imp Shadow, succubus Fire), so
+--          the tooltip names both where `right` lists both.
 --   pact   the talent that keeps the buff with a second demon out, so its
 --          owner should still have one.
 -- Forever swapped the effects round. Imp (now Shadow) and succubus (now Fire)
 -- kept their buff ids; voidwalker (now mana) and felhunter (now health) traded
 -- theirs, per the client's own Demonic Sacrifice text. Its `right` list is
 -- from Wowhead's Forever guides, 2026-12: Affliction sacrifices the imp;
--- Demonology the succubus (Fire build) or the imp (Shadow build); Destruction
+-- Demonology the succubus (Fire build) or the imp (Shadow build, which Icy
+-- Veins prefers); Destruction
 -- the succubus, though theforeverguides.com says the imp, so both pass there.
 -- Elsewhere the succubus is Shadow and the imp Fire, and the damage demons pass
 -- for every damage spec.
@@ -424,6 +427,7 @@ WhoDoesWhat.DemonicSacrifice = {
         warlock_demo = { "succubus", "imp", "felguard" },
         warlock_destro = { "succubus", "imp", "felguard" },
     },
+    either = features.isForever,
     pact = features.isForever and { key = "demonicPact", talent = true,
         spell = { name = GetSpellInfo(425464) or "Demonic Pact" } } or nil,
 }

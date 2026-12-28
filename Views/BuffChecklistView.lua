@@ -1395,6 +1395,7 @@ function WhoDoesWhat:ApplyDemonicSacrifice(entry, buffs)
     entry.remaining = buff.remaining
     if wrong then
         entry.otherActive, entry.usualSacrifice = true, usual
+        entry.eitherSacrifice = info.either and right[2] ~= nil
         entry.selected = usual
         entry.has = not pact or entry.running ~= nil
     elseif not pact then
@@ -2660,7 +2661,8 @@ local function ShowTooltip(btn)
         end
         if entry.usualSacrifice then
             local c = WhoDoesWhat:GetBuffChecklistGlowColor("expiring")
-            GameTooltip:AddLine(L.CHECKLIST_SACRIFICE_WRONG:format(entry.usualSacrifice.name),
+            GameTooltip:AddLine(entry.eitherSacrifice and L.CHECKLIST_SACRIFICE_WRONG_EITHER
+                or L.CHECKLIST_SACRIFICE_WRONG:format(entry.usualSacrifice.name),
                 c.r, c.g, c.b, true)
         elseif entry.selected and entry.selected ~= entry.running then
             GameTooltip:AddLine(L.CHECKLIST_PICKED:format(entry.selected.name), 1, 0.6, 0.2)
