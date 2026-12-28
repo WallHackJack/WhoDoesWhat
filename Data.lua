@@ -1215,56 +1215,54 @@ WhoDoesWhat.RaidPrepSlots = features.isForever and {
 -- (wowhead.com/forever/guide/classes/<class>/<spec>/enchants-consumables-pve-dps,
 -- -tank or -healer). Never marked, listed or not: healthstones (a warlock
 -- makes them), and the ones only some raids want (slaying, purging, holy
--- water). No guide lists Juju Flurry or Crystal Charge. Healers need explosives
--- whatever their guide says: every healer should bring some.
+-- water). No guide lists Juju Flurry or Crystal Charge. Every role needs explosives
+-- and is offered Juju Flurry, whatever its guide says.
 -- A role with no guide of its own read copies its nearest neighbour.
 do
-    local MELEE = " flurry crystalCharge demonSlaying beastSlaying holyWater"
-    local RANGED = " crystalCharge demonSlaying beastSlaying holyWater"
-    local CASTER = " crystalCharge elementalPurging holyWater"
-    local rogue = "frenzy thistleTea explosives | healing healthstone" .. MELEE
+    local PHYSICAL = " flurry crystalCharge demonSlaying beastSlaying holyWater"
+    local CASTER = " flurry crystalCharge elementalPurging holyWater"
+    local rogue = "frenzy thistleTea explosives | healing healthstone" .. PHYSICAL
     local hunter = "mana rune frenzy explosives | healing healthstone"
-    local mage = "mana rune spellblasting explosives | healing healthstone" .. CASTER
+    local caster = "mana rune spellblasting explosives | healing healthstone" .. CASTER
     local warlock = "mana rune spellblasting healing explosives | healthstone" .. CASTER
     local paladinTank = "mana rune spellblasting stoneshield healing explosives | healthstone"
-        .. MELEE
-    local healer = "mana rune mender explosives | healing healthstone"
-    local casterNoBombs = "mana rune spellblasting | healing healthstone explosives" .. CASTER
+        .. PHYSICAL
+    local healer = "mana rune mender explosives | healing healthstone flurry"
     WhoDoesWhat.RaidPrepByRole = {
-        warrior_fury = "rage explosives | frenzy healing healthstone" .. MELEE,
-        warrior_arms = "rage healing explosives | frenzy healthstone" .. MELEE,
-        warrior_prot = "rage stoneshield healing explosives | frenzy healthstone" .. MELEE,
-        paladin_holy = "mana rune explosives | mender healing healthstone",
-        paladin_ret = "mana rune spellblasting healing | frenzy healthstone explosives" .. MELEE,
+        warrior_fury = "rage explosives | frenzy healing healthstone" .. PHYSICAL,
+        warrior_arms = "rage healing explosives | frenzy healthstone" .. PHYSICAL,
+        warrior_prot = "rage stoneshield healing explosives | frenzy healthstone" .. PHYSICAL,
+        paladin_holy = "mana rune explosives | mender healing healthstone flurry",
+        paladin_ret = "mana rune spellblasting healing explosives | frenzy healthstone" .. PHYSICAL,
         paladin_prot = paladinTank,
         paladin_prot_trash = paladinTank,   -- no guide
-        paladin_shockadin = casterNoBombs,  -- no guide
-        hunter_bm = hunter .. RANGED,
-        hunter_mm = hunter .. RANGED,
-        hunter_surv = hunter .. MELEE,      -- Forever's melee spec
+        paladin_shockadin = caster,  -- no guide
+        hunter_bm = hunter .. PHYSICAL,
+        hunter_mm = hunter .. PHYSICAL,
+        hunter_surv = hunter .. PHYSICAL,   -- Forever's melee spec
         rogue_combat = rogue,
         rogue_assassin = rogue,             -- no guide
         rogue_sub = rogue,                  -- no guide
         priest_holy = healer,
         priest_disc = healer,
         priest_shadow = "mana rune spellblasting healing explosives | healthstone" .. CASTER,
-        priest_smite = casterNoBombs,       -- no guide
-        shaman_ele = casterNoBombs,
-        shaman_enh = "mana rune | frenzy healing healthstone explosives" .. MELEE,
+        priest_smite = caster,       -- no guide
+        shaman_ele = caster,
+        shaman_enh = "mana rune explosives | frenzy healing healthstone" .. PHYSICAL,
         shaman_resto = healer,
-        mage_arcane = mage,
-        mage_fire = mage,
-        mage_frost = mage,                  -- no guide
+        mage_arcane = caster,
+        mage_fire = caster,
+        mage_frost = caster,                  -- no guide
         warlock_affl = warlock,
         warlock_demo = warlock,             -- no guide
         warlock_destro = warlock,
         warlock_firetank = warlock .. " stoneshield", -- no guide
-        -- Juju Flurry can't be used shapeshifted, so no druid gets it.
+        -- The game refuses Juju Flurry in a shapeshift form.
         druid_feral_dps = "mana rune rage thistleTea explosives | frenzy healing healthstone"
-            .. RANGED,
+            .. PHYSICAL,
         druid_feral_tank = "rage stoneshield healing explosives"
-            .. " | rune thistleTea frenzy healthstone" .. RANGED,
-        druid_balance = casterNoBombs,
+            .. " | rune thistleTea frenzy healthstone" .. PHYSICAL,
+        druid_balance = caster,
         druid_resto = healer,
         druid_dreamstate = healer, -- no guide
     }
