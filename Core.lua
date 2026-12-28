@@ -268,6 +268,16 @@ function WhoDoesWhat:IsMarkedTank(name)
     return (role and role.wowRole == "tank") and true or false
 end
 
+-- Whether Blizzard has a player promoted to Main Tank. Asks by unit token: the
+-- client matches names in its own spelling, and on Forever that is
+-- "First Last", never our "First-Last" key, so asking by key reads every
+-- promoted tank as unpromoted. `unit` is optional.
+function WhoDoesWhat:IsMainTank(name, unit)
+    unit = unit or self:UnitForPlayer(name)
+    if unit then return GetPartyAssignment("MAINTANK", unit) and true or false end
+    return GetPartyAssignment("MAINTANK", name, true) and true or false
+end
+
 -- Whether a player is marked Non-raider (the unit-menu pseudo-role, Data.lua):
 -- sitting out. Non-raiders stay in the plain group lists but drop out of the
 -- paladin-buff demand votes, buff pools/dropdowns, and the buff grid.

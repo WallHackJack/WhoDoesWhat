@@ -4,3 +4,4 @@
 - Buff Checklist: a consumable someone else put on you, such as Juju Power, fills its slot, and the tooltip says who it came from.
 - Blessed Sunfruit and Blessed Sunfruit Juice count as food buffs.
 - WoW Forever: fixed raid spec detection getting stuck on one player who couldn't be inspected.
+- WoW Forever: tanks already promoted to Main Tank are no longer reported as needing promotion.

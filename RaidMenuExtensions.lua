@@ -167,7 +167,7 @@ promoteWatcher:SetScript("OnEvent", function()
     -- tank at all (role changed, or they left the raid and their assignment was
     -- pruned), so a since-departed tank can't hold the window open forever.
     for name in pairs(pendingPromotes) do
-        if GetPartyAssignment("MAINTANK", name, true) or not WhoDoesWhat:IsMarkedTank(name) then
+        if WhoDoesWhat:IsMainTank(name) or not WhoDoesWhat:IsMarkedTank(name) then
             pendingPromotes[name] = nil
             HideHighlight(name)
         end
@@ -221,7 +221,7 @@ function WhoDoesWhat:StartPromoteWatch(playerName)
     -- klaxon and the arrow either. Guarded here rather than at each caller so
     -- both the direct tank-role set and the first-scan sweep are covered.
     if not self:ManagesBlizzardRoles() then return end
-    local mainTank = GetPartyAssignment("MAINTANK", playerName, true)
+    local mainTank = self:IsMainTank(playerName)
     local pending = pendingPromotes[playerName] and true or false
     self:LogRolePromotion("Promotion watch",
         "player=" .. tostring(playerName),
@@ -263,7 +263,7 @@ function WhoDoesWhat:SweepPromoteWatch()
     if not self:CanPromoteMainTank() then return end
     for _, name in ipairs(self:GroupMemberNames()) do
         if self:IsMarkedTank(name)
-            and not GetPartyAssignment("MAINTANK", name, true) then
+            and not self:IsMainTank(name) then
             self:StartPromoteWatch(name)
         end
     end

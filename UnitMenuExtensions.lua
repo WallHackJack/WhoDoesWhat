@@ -96,7 +96,7 @@ end
 -- We do NOT promote to MAINTANK: SetPartyAssignment is a protected action and
 -- an addon calling it just trips the "only available to the Blizzard UI"
 -- block. Demotion (ClearPartyAssignment) isn't protected, so that half stays.
--- The player-name + exactMatch args mirror Blizzard's own Set Main Tank button.
+-- The client-spelled name + exactMatch args mirror Blizzard's own Set Main Tank button.
 -- `role` may be nil (assignment cleared).
 --
 -- `manual` marks a pick a person just made on THIS client, for ONE player: a
@@ -181,11 +181,11 @@ local function ApplyBlizzardRole(unit, playerName, role, manual)
     -- role, or for a hand-picked group role in the Members window.
     if not inCombat and mayFlag and IsInRaid()
         and not (role and role.wowRole == "tank")
-        and GetPartyAssignment("MAINTANK", playerName, true) then
+        and WhoDoesWhat:IsMainTank(playerName) then
         WhoDoesWhat:LogRolePromotion("Main-tank demote",
             "player=" .. tostring(playerName),
             "wowRole=" .. tostring(role and role.wowRole or "none"))
-        ClearPartyAssignment("MAINTANK", playerName, true)
+        ClearPartyAssignment("MAINTANK", WhoDoesWhat:WhisperName(playerName), true)
     end
 end
 
@@ -205,7 +205,7 @@ function WhoDoesWhat:SyncBlizzardRoleState(playerName, role, unit, manual)
     local isTank = role and role.wowRole == "tank"
     local inRaid = IsInRaid()
     local authority = isTank and self:CanPromoteMainTank() or false
-    local mainTank = authority and GetPartyAssignment("MAINTANK", playerName, true) or false
+    local mainTank = authority and self:IsMainTank(playerName)
     self:LogRolePromotion("Promotion gate",
         "player=" .. tostring(playerName),
         "wowRole=" .. tostring(role and role.wowRole),

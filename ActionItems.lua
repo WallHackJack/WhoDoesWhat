@@ -405,7 +405,7 @@ function WhoDoesWhat:GetRosterIssues()
         -- something the addon can carry out. An assistant is told where to do
         -- it; everyone else is told who to ask.
         if real and inRaid and role and role.wowRole == "tank"
-            and not GetPartyAssignment("MAINTANK", m.name, true) then
+            and not self:IsMainTank(m.name, unit) then
             Add(self:IsRaidAssistant()
                     and Fill(L.ISSUE_PROMOTE_TANK, { name = m.name, key = RaidPanelKeyMarkup() })
                     or L.ISSUE_ASK_PROMOTE_TANK:format(m.name),

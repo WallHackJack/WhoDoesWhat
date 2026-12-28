@@ -170,7 +170,7 @@ local function DetectedRoleFor(playerKey, class, specIndex, variant)
     if detected == "druid_feral_dps" then
         if WhoDoesWhat.db.profile.assignments[playerKey] == "druid_feral_tank"
             or (UnitGroupRolesAssigned and UnitGroupRolesAssigned(playerKey) == "TANK")
-            or GetPartyAssignment("MAINTANK", playerKey, true) then
+            or WhoDoesWhat:IsMainTank(playerKey) then
             detected = "druid_feral_tank"
         end
     end
@@ -1154,7 +1154,7 @@ function WhoDoesWhat:OnTalentsReady(event, guid, isInspect, isReplay)
     -- per player, so the 60s talent rebroadcast that re-runs this won't re-nag
     -- once they're pending or promoted.
     if self:CanPromoteMainTank() and self:IsMarkedTank(key)
-        and not GetPartyAssignment("MAINTANK", key, true) then
+        and not self:IsMainTank(key) then
         self:StartPromoteWatch(key)
     end
 
