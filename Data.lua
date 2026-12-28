@@ -1137,11 +1137,13 @@ WhoDoesWhat.MeleeExtras = {
       setting = "buffChecklistBoglingRoot", nameKey = "CHECKLIST_TRACK_BOGLING_ROOT" },
     -- A fire damage proc on melee hits, 10 minutes; not Well Fed, so it stacks.
     -- `elixirs`: while its buff is up, the checklist also offers these stat
-    -- elixir slots (StatElixirItems), since the proc scales with fire and
-    -- spell damage: Firepower and Arcane.
+    -- elixir slots (StatElixirItems), Firepower and Arcane, where the proc
+    -- scales with fire and spell damage. That is Classic Era only: Forever's
+    -- 2026-12-22 hotfix ended it there (drop the isForever test to bring the
+    -- slots back), and TBC, which has no stat slots anyway, did in patch 2.2.
     { key = "dragonbreathChili", itemId = 12217, spellId = 15852,
       setting = "buffChecklistDragonbreathChili", nameKey = "CHECKLIST_TRACK_DRAGONBREATH_CHILI",
-      elixirs = { firePower = true, spellPower = true } },
+      elixirs = not features.isForever and { firePower = true, spellPower = true } or nil },
 }
 
 -- Forever's account-wide pet collection (Retail's C_PetJournal), for the

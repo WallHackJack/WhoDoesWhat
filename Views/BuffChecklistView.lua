@@ -1763,11 +1763,12 @@ local function CollectEntries()
     -- both poisons sit together ahead of the stones.
     local weaponEntries = {}
     local stone = class == "WARLOCK" and WhoDoesWhat:KnowsWarlockStones()
-    -- The weapon slot is named by what this class puts in it.
+    -- The weapon slot is named by what this class puts in it. Forever stacks
+    -- poisons and imbues with a stone or oil, so they are not in the name there.
     local weaponNoun, weaponName = "enchant", L.CHECKLIST_WEAPON_ENCHANT
     if class == "ROGUE" and not separatePoisons then
         weaponNoun, weaponName = "enchantRogue", L.CHECKLIST_WEAPON_ENCHANT_ROGUE
-    elseif class == "SHAMAN" then
+    elseif class == "SHAMAN" and not separatePoisons then
         weaponNoun, weaponName = "enchantShaman", L.CHECKLIST_WEAPON_ENCHANT_SHAMAN
     elseif stone then
         weaponNoun, weaponName = "enchantOil", L.CHECKLIST_WEAPON_ENCHANT_OIL
