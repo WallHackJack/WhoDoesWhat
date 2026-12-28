@@ -1,4 +1,5 @@
 local WhoDoesWhat = LibStub("AceAddon-3.0"):GetAddon("WhoDoesWhat")
+local UI = select(2, ...).UI
 
 
 -- ---------------------------------------------------------------------------
@@ -380,6 +381,95 @@ rankWatcher:SetScript("OnEvent", function()
     end
     couldPromote = now
 end)
+
+
+-- ---------------------------------------------------------------------------
+-- Main Tank from a click. Scripts may not set or clear the mark, but Blizzard's
+-- secure buttons carry a "maintank" action that a real click runs, on every
+-- client. A secure button locks whatever window holds it (and whatever it is
+-- anchored to) against hiding or moving in combat, so ours belongs to no
+-- window: one invisible button on UIParent, laid over the ordinary button under
+-- the mouse by screen position, and put away before combat starts.
+-- ---------------------------------------------------------------------------
+
+local clicker
+
+local function ReleaseClicker()
+    local target = clicker.target
+    if not target then return end
+    clicker.target = nil
+    target:UnlockHighlight()
+    if target:IsEnabled() then target:SetButtonState("NORMAL") end
+    clicker:Hide()
+end
+
+local function PlaceClicker()
+    local target = clicker.target
+    local scale = target:GetEffectiveScale() / clicker:GetEffectiveScale()
+    clicker:SetFrameStrata(target:GetFrameStrata())
+    clicker:SetFrameLevel(target:GetFrameLevel() + 5)
+    clicker:SetSize(target:GetWidth() * scale, target:GetHeight() * scale)
+    clicker:ClearAllPoints()
+    clicker:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT",
+        target:GetLeft() * scale, target:GetBottom() * scale)
+end
+
+local function CreateClicker()
+    clicker = CreateFrame("Button", "WhoDoesWhatMainTankClicker", UIParent,
+        "SecureActionButtonTemplate")
+    clicker:Hide()
+    -- Both edges: a secure button obeys ActionButtonUseKeyDown. Setting or
+    -- clearing twice is harmless.
+    clicker:RegisterForClicks("LeftButtonUp", "LeftButtonDown")
+    -- Resolved at the click, so a roster that moved since the hover can't send
+    -- it to whoever now holds that raid slot.
+    clicker:SetScript("PreClick", function(self)
+        if InCombatLockdown() then return end
+        local name, action
+        if self.target then name, action = self.target.mainTankAsk() end
+        local unit = name and action and WhoDoesWhat:UnitForPlayer(name)
+        self:SetAttribute("unit", unit)
+        self:SetAttribute("action", action)
+        self:SetAttribute("type1", unit and "maintank" or "none")
+    end)
+    clicker:SetScript("OnMouseDown", function(self)
+        if self.target then self.target:SetButtonState("PUSHED") end
+    end)
+    clicker:SetScript("OnMouseUp", function(self)
+        if self.target then self.target:SetButtonState("NORMAL") end
+    end)
+    -- Follows its button through a scroll or a repaint, and leaves with it.
+    clicker:SetScript("OnUpdate", function(self)
+        if InCombatLockdown() or not self.target then return end
+        if self.target:IsVisible() and self.target:IsEnabled()
+            and self.target:IsMouseOver() then
+            PlaceClicker()
+        else
+            ReleaseClicker()
+        end
+    end)
+    clicker:RegisterEvent("PLAYER_REGEN_DISABLED")
+    clicker:SetScript("OnEvent", ReleaseClicker)
+    UI.AddTooltip(clicker, function(self, tooltip)
+        if self.target then return self.target.mainTankTip(self.target, tooltip) end
+    end)
+end
+
+-- Make an ordinary button set or clear someone's Main Tank mark. `ask` returns
+-- the player's key and "set" or "clear"; `tip` fills the tooltip, as UI.AddTooltip.
+function WhoDoesWhat:AttachMainTankClick(button, ask, tip)
+    button.mainTankAsk, button.mainTankTip = ask, tip
+    UI.AddTooltip(button, tip)
+    button:HookScript("OnEnter", function(self)
+        if InCombatLockdown() or not self:IsEnabled() then return end
+        if not clicker then CreateClicker() end
+        ReleaseClicker()
+        clicker.target = self
+        PlaceClicker()
+        clicker:Show()
+        self:LockHighlight()
+    end)
+end
 
 
 -- ---------------------------------------------------------------------------

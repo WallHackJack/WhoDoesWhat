@@ -54,6 +54,10 @@ L["MEMBERS_OFFLINE"] = "%d offline"
 L["MEMBERS_ISSUES_ONE"] = "%d issue"
 L["MEMBERS_ISSUES_MANY"] = "%d issues"
 L["MEMBERS_NOTHING_TO_FIX"] = "Nothing to fix"
+L["MEMBERS_FIX"] = "Fix"
+L["MEMBERS_FIX_PROMOTE"] = "Promote %s to Main Tank"
+L["MEMBERS_FIX_DEMOTE"] = "Remove %s's Main Tank mark"
+L["MEMBERS_FIX_COMBAT"] = "Can't change Main Tank in combat."
 L["MEMBERS_COMBAT"] = "Can't change roles in combat."
 L["MEMBERS_GROUP_ROLE"] = "Group role"
 L["MEMBERS_GROUP_ROLE_TIP"] = "Blizzard's own Tank / Healer / Damage flag. Picking here changes only the flag."
@@ -323,9 +327,9 @@ L["ISSUE_NO_ROLE"] = "%s has no role yet. Pick one here, or wait for talent data
 L["ISSUE_ROLE_GONE"] = "%s's saved role no longer exists. Pick a new one."
 L["ISSUE_NO_GROUP_ROLE"] = "%s has no group role set at all. Pick Tank, Healer or Damage so Blizzard's own raid tools agree with the board."
 -- The tank, then the key that opens the raid panel (may be empty).
-L["ISSUE_PROMOTE_TANK"] = "{name} is a Tank but isn't promoted to Main Tank. Promote them in the raid UI{key} -- SetPartyAssignment is a Blizzard-UI-only action, so no addon can do it for you."
+L["ISSUE_PROMOTE_TANK"] = "{name} is a Tank but isn't promoted to Main Tank. Click Fix, or promote them in the raid UI{key}."
 L["ISSUE_ASK_PROMOTE_TANK"] = "%s is a Tank but isn't promoted to Main Tank. Ask the raid leader or an assistant to promote them."
-L["ISSUE_DEMOTE_TANK"] = "{name} is still marked as Main Tank but isn't a Tank. Remove the mark in the raid UI{key}."
+L["ISSUE_DEMOTE_TANK"] = "{name} is still marked as Main Tank but isn't a Tank. Click Fix, or remove the mark in the raid UI{key}."
 L["ISSUE_ASK_DEMOTE_TANK"] = "%s is still marked as Main Tank but isn't a Tank. Ask the raid leader or an assistant to remove the mark."
 
 -- Editing permissions

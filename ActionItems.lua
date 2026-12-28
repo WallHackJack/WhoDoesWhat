@@ -27,7 +27,7 @@ local Fill = select(2, ...).Fill
 --     Compared against nothing above -- an absent flag isn't a wrong answer --
 --     so it needs saying outright.
 --   * UNPROMOTED TANK: a raid tank nobody promoted to Main Tank. Advisory:
---     SetPartyAssignment is a Blizzard-UI-only action, so no addon can do it.
+--     SetPartyAssignment only answers a real click, so the row offers a button.
 --   * STALE MAIN TANK: the mark left on someone whose role isn't a tank.
 --
 -- Solo, the flag-derived issues are skipped: outside a group Blizzard reports
@@ -403,14 +403,17 @@ function WhoDoesWhat:GetRosterIssues()
         end
 
         -- Promoting is protected, so this is a prompt for a human, never
-        -- something the addon can carry out. An assistant is told where to do
-        -- it; everyone else is told who to ask.
+        -- something the addon carries out by itself. An assistant gets the
+        -- row's Fix button (mainTankFix) and is told where else to do it;
+        -- everyone else is told who to ask.
+        local mainTankFix
         if real and inRaid and role and role.wowRole == "tank"
             and not self:IsMainTank(m.name, unit) then
             Add(self:IsRaidAssistant()
                     and Fill(L.ISSUE_PROMOTE_TANK, { name = m.name, key = RaidPanelKeyMarkup() })
                     or L.ISSUE_ASK_PROMOTE_TANK:format(m.name),
                 canPromote)
+            mainTankFix = canPromote and "set" or nil
         end
 
         -- The inverse: a mark left on someone who isn't tanking. Someone with
@@ -421,6 +424,7 @@ function WhoDoesWhat:GetRosterIssues()
                     and Fill(L.ISSUE_DEMOTE_TANK, { name = m.name, key = RaidPanelKeyMarkup() })
                     or L.ISSUE_ASK_DEMOTE_TANK:format(m.name),
                 canPromote)
+            mainTankFix = canPromote and "clear" or nil
         end
 
         byName[m.name] = {
@@ -434,6 +438,7 @@ function WhoDoesWhat:GetRosterIssues()
             mayFlag = mayFlag,
             flagBlocker = flagBlocker,
             issues = issues,
+            mainTankFix = mainTankFix, -- "set" / "clear" / nil
         }
     end
 
