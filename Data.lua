@@ -398,7 +398,9 @@ WhoDoesWhat.WarlockDemons = {
 --          any sacrifice.
 --   pact   the talent that keeps the buff with a second demon out, so its
 --          owner should still have one.
--- Forever swapped the buffs round (imp Shadow, succubus Fire) and its list is
+-- Forever swapped the effects round. Imp (now Shadow) and succubus (now Fire)
+-- kept their buff ids; voidwalker (now mana) and felhunter (now health) traded
+-- theirs, per the client's own Demonic Sacrifice text. Its `right` list is
 -- from Wowhead's Forever guides, 2026-12: Affliction sacrifices the imp;
 -- Demonology the succubus (Fire build) or the imp (Shadow build); Destruction
 -- the succubus, though theforeverguides.com says the imp, so both pass there.
@@ -408,9 +410,9 @@ WhoDoesWhat.DemonicSacrifice = {
     spellId = 18788,
     auras = {
         [18789] = "imp",
-        [18790] = "voidwalker",
+        [18790] = features.isForever and "felhunter" or "voidwalker", -- health
         [18791] = "succubus",
-        [18792] = "felhunter",
+        [18792] = features.isForever and "voidwalker" or "felhunter", -- mana
         [35701] = "felguard", -- TBC
     },
     right = features.isForever and {

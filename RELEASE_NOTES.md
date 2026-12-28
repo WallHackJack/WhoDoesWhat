@@ -1,3 +1,4 @@
 - Buff Checklist: icons show the game's cooldown swirl after you use a consumable, so you can see when the next one can go.
 - Buff Checklist: while you eat, a red X marks whatever would interrupt it, such as jujus, scrolls and Gift of Arthas.
 - WoW Forever: a Raid Prep bar at the bottom of the Buff Checklist opens to the potions, runes, explosives and slaying potions for your spec, with how many you have. Right-click uses one, and an X marks a kind you're out of. While it's open the icons above show as if you were in a raid, and it closes itself after 30 seconds left alone.
+- WoW Forever: the Buff Checklist no longer mixes up a sacrificed Voidwalker and Felhunter.
