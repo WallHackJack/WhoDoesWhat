@@ -1215,7 +1215,8 @@ WhoDoesWhat.RaidPrepSlots = features.isForever and {
 -- (wowhead.com/forever/guide/classes/<class>/<spec>/enchants-consumables-pve-dps,
 -- -tank or -healer). Never marked, listed or not: healthstones (a warlock
 -- makes them), and the ones only some raids want (slaying, purging, holy
--- water). No guide lists Juju Flurry or Crystal Charge.
+-- water). No guide lists Juju Flurry or Crystal Charge. Healers need explosives
+-- whatever their guide says: every healer should bring some.
 -- A role with no guide of its own read copies its nearest neighbour.
 do
     local MELEE = " flurry crystalCharge demonSlaying beastSlaying holyWater"
@@ -1227,13 +1228,13 @@ do
     local warlock = "mana rune spellblasting healing explosives | healthstone" .. CASTER
     local paladinTank = "mana rune spellblasting stoneshield healing explosives | healthstone"
         .. MELEE
-    local healer = "mana rune mender | healing healthstone"
+    local healer = "mana rune mender explosives | healing healthstone"
     local casterNoBombs = "mana rune spellblasting | healing healthstone explosives" .. CASTER
     WhoDoesWhat.RaidPrepByRole = {
         warrior_fury = "rage explosives | frenzy healing healthstone" .. MELEE,
         warrior_arms = "rage healing explosives | frenzy healthstone" .. MELEE,
         warrior_prot = "rage stoneshield healing explosives | frenzy healthstone" .. MELEE,
-        paladin_holy = "mana rune | mender healing healthstone",
+        paladin_holy = "mana rune explosives | mender healing healthstone",
         paladin_ret = "mana rune spellblasting healing | frenzy healthstone explosives" .. MELEE,
         paladin_prot = paladinTank,
         paladin_prot_trash = paladinTank,   -- no guide
@@ -1250,7 +1251,7 @@ do
         priest_smite = casterNoBombs,       -- no guide
         shaman_ele = casterNoBombs,
         shaman_enh = "mana rune | frenzy healing healthstone explosives" .. MELEE,
-        shaman_resto = healer .. " explosives",
+        shaman_resto = healer,
         mage_arcane = mage,
         mage_fire = mage,
         mage_frost = mage,                  -- no guide
@@ -1264,8 +1265,8 @@ do
         druid_feral_tank = "rage stoneshield healing explosives"
             .. " | rune thistleTea frenzy healthstone" .. RANGED,
         druid_balance = casterNoBombs,
-        druid_resto = healer .. " explosives",
-        druid_dreamstate = healer .. " explosives", -- no guide
+        druid_resto = healer,
+        druid_dreamstate = healer, -- no guide
     }
     -- For a custom role or none marked: the class's role to read instead, by
     -- group role where the custom role has one.
