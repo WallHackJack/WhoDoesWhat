@@ -325,6 +325,8 @@ L["ISSUE_NO_GROUP_ROLE"] = "%s has no group role set at all. Pick Tank, Healer o
 -- The tank, then the key that opens the raid panel (may be empty).
 L["ISSUE_PROMOTE_TANK"] = "{name} is a Tank but isn't promoted to Main Tank. Promote them in the raid UI{key} -- SetPartyAssignment is a Blizzard-UI-only action, so no addon can do it for you."
 L["ISSUE_ASK_PROMOTE_TANK"] = "%s is a Tank but isn't promoted to Main Tank. Ask the raid leader or an assistant to promote them."
+L["ISSUE_DEMOTE_TANK"] = "{name} is still marked as Main Tank but isn't a Tank. Remove the mark in the raid UI{key}."
+L["ISSUE_ASK_DEMOTE_TANK"] = "%s is still marked as Main Tank but isn't a Tank. Ask the raid leader or an assistant to remove the mark."
 
 -- Editing permissions
 L["PERM_LEADER"] = "Only me (leader)"

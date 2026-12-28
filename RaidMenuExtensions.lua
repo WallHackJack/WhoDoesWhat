@@ -8,10 +8,14 @@ local WhoDoesWhat = LibStub("AceAddon-3.0"):GetAddon("WhoDoesWhat")
 -- fresh raid scan turns up all its main tanks together), so each pending
 -- player gets their OWN arrow+glow and the raid window stays open until the
 -- LAST of them is promoted.
+--
+-- The reverse runs through the same machinery where the client won't let an
+-- addon remove the mark (ClientFeatures.clearMainTank): a main tank whose role
+-- is no longer a tank gets a red glow and an X until somebody demotes them.
 -- ---------------------------------------------------------------------------
 
 local promoteWatcher = CreateFrame("Frame")
-local pendingPromotes = {} -- set: player name -> true, tanks awaiting MAINTANK
+local pendingPromotes = {} -- player name -> "promote" (tank awaiting MAINTANK) or "demote"
 local highlights = {}      -- player name -> { arrow = frame, glow = frame } shown now
 local highlightPool = {}   -- released highlight pairs, reused for the next tank
 local lastKlaxon           -- GetTime() of the last promote ping, to coalesce bursts
@@ -54,9 +58,9 @@ local function FindRaidMemberButton(playerName)
     return nil
 end
 
--- Build one arrow+glow pair. The arrow is Blizzard's quest arrow, rotated to
--- point left with a gentle horizontal bounce ("this row here"); the glow is
--- the quest-log row highlight, tinted gold and ADD-blended so it stretches
+-- Build one arrow+glow pair; StyleHighlight gives it its art. The arrow has a
+-- gentle horizontal bounce ("this row here"); the glow is
+-- the quest-log row highlight, tinted and ADD-blended so it stretches
 -- cleanly over a wide list row and pulses. Both live in their own TOOLTIP-
 -- strata frames -- a texture parented straight to UIParent would draw
 -- underneath the Friends/Raid window no matter where we anchor it.
@@ -66,8 +70,7 @@ local function CreateHighlight()
     a:SetSize(32, 32)
     local at = a:CreateTexture(nil, "OVERLAY")
     at:SetAllPoints(a)
-    at:SetTexture("Interface\\MINIMAP\\MiniMap-QuestArrow")
-    if at.SetRotation then pcall(at.SetRotation, at, math.pi / 2) end -- up -> left
+    a.texture = at
     local aag = a:CreateAnimationGroup()
     aag:SetLooping("BOUNCE")
     local move = aag:CreateAnimation("Translation")
@@ -82,8 +85,8 @@ local function CreateHighlight()
     local gt = g:CreateTexture(nil, "OVERLAY")
     gt:SetAllPoints(g)
     gt:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-    gt:SetVertexColor(1, 0.82, 0.2)
     gt:SetBlendMode("ADD")
+    g.texture = gt
     local gag = g:CreateAnimationGroup()
     gag:SetLooping("BOUNCE")
     local pulse = gag:CreateAnimation("Alpha")
@@ -95,6 +98,25 @@ local function CreateHighlight()
     g:Hide()
 
     return { arrow = a, glow = g }
+end
+
+-- Promote: Blizzard's quest arrow turned to point left at the row, gold glow.
+-- Demote: the ready check's red X, red glow. Set on every show, since pooled
+-- pairs change hands.
+local function StyleHighlight(h, kind)
+    local mark, glow = h.arrow.texture, h.glow.texture
+    local demote = kind == "demote"
+    mark:SetTexture(demote and "Interface\\RaidFrame\\ReadyCheck-NotReady"
+        or "Interface\\MINIMAP\\MiniMap-QuestArrow")
+    if mark.SetRotation then
+        pcall(mark.SetRotation, mark, demote and 0 or math.pi / 2) -- up -> left
+    end
+    glow:SetDesaturated(demote)
+    if demote then
+        glow:SetVertexColor(1, 0.1, 0.1)
+    else
+        glow:SetVertexColor(1, 0.82, 0.2)
+    end
 end
 
 -- Frames can't be destroyed, so retire a highlight to the pool (stop, hide,
@@ -131,6 +153,7 @@ local function ShowHighlight(playerName, btn, attempt)
         h = tremove(highlightPool) or CreateHighlight()
         highlights[playerName] = h
     end
+    StyleHighlight(h, pendingPromotes[playerName])
     -- Keep addon frames outside Blizzard's protected RaidFrame tree; parenting
     -- them to a raid row taints a later in-combat show.
     h.button = btn
@@ -180,22 +203,32 @@ function WhoDoesWhat:StopPromoteWatch()
     promoteWatcher:UnregisterAllEvents()
 end
 
--- Roster watcher: as tanks get promoted, drop each one's highlight. Rows can
--- shift index as the roster changes, so re-point whoever is still waiting.
-promoteWatcher:SetScript("OnEvent", function()
-    -- Retire a pending tank once they're promoted -- or once they stop being a
-    -- tank at all (role changed, or they left the raid and their assignment was
-    -- pruned), so a since-departed tank can't hold the window open forever.
-    for name in pairs(pendingPromotes) do
-        if WhoDoesWhat:IsMainTank(name) or not WhoDoesWhat:IsMarkedTank(name) then
+-- Retire a pending tank once they're promoted -- or once they stop being a
+-- tank at all (role changed, or they left the raid and their assignment was
+-- pruned), so a since-departed tank can't hold the window open forever. A
+-- pending demotion ends the opposite way: mark gone, or a tank again.
+function WhoDoesWhat:PrunePromoteWatch()
+    if not next(pendingPromotes) then return end
+    for name, kind in pairs(pendingPromotes) do
+        local isMain, isTank = self:IsMainTank(name), self:IsMarkedTank(name)
+        local waiting
+        if kind == "demote" then
+            waiting = isMain and not isTank
+        else
+            waiting = isTank and not isMain
+        end
+        if not waiting then
             pendingPromotes[name] = nil
             HideHighlight(name)
         end
     end
-    if not next(pendingPromotes) then
-        WhoDoesWhat:StopPromoteWatch()
-        return
-    end
+    if not next(pendingPromotes) then self:StopPromoteWatch() end
+end
+
+-- Roster watcher: as tanks get promoted, drop each one's highlight. Rows can
+-- shift index as the roster changes, so re-point whoever is still waiting.
+promoteWatcher:SetScript("OnEvent", function()
+    WhoDoesWhat:PrunePromoteWatch()
     for name in pairs(pendingPromotes) do
         WhoDoesWhat:PointArrowAtRaidMember(name)
     end
@@ -231,6 +264,17 @@ promoteWatcher:SetScript("OnUpdate", function(_, elapsed)
     end
 end)
 
+-- Audible "action required" ping (raid-warning klaxon). Coalesced: a sweep
+-- that turns up three unpromoted tanks at once is ONE piece of news, and
+-- three overlapping raid warnings is just noise.
+local function PlayKlaxon()
+    if PlaySound and SOUNDKIT
+        and (not lastKlaxon or GetTime() - lastKlaxon > 1) then
+        lastKlaxon = GetTime()
+        PlaySound(SOUNDKIT.RAID_WARNING)
+    end
+end
+
 -- Add a tank to the "please promote this player to main tank" flow. The leader
 -- opens Blizzard's Raid tab; we point at the row once it becomes visible and
 -- watch the roster until promotion. Idempotent per player -- a tank
@@ -252,20 +296,26 @@ function WhoDoesWhat:StartPromoteWatch(playerName)
     if mainTank then return end -- already main tank
     if pending then return end -- already waiting on them
 
-    pendingPromotes[playerName] = true
+    pendingPromotes[playerName] = "promote"
 
     self:LogRolePromotion("Raid window observed",
         "shown=" .. tostring(FriendsFrame and FriendsFrame:IsShown()),
         "selectedTab=" .. tostring(FriendsFrame and FriendsFrame.selectedTab),
         "raidButton1Exists=" .. tostring(_G["RaidGroupButton1"] ~= nil))
-    -- Audible "action required" ping (raid-warning klaxon). Coalesced: a sweep
-    -- that turns up three unpromoted tanks at once is ONE piece of news, and
-    -- three overlapping raid warnings is just noise.
-    if PlaySound and SOUNDKIT
-        and (not lastKlaxon or GetTime() - lastKlaxon > 1) then
-        lastKlaxon = GetTime()
-        PlaySound(SOUNDKIT.RAID_WARNING)
-    end
+    PlayKlaxon()
+    self:PointArrowAtRaidMember(playerName)
+    promoteWatcher:RegisterEvent("GROUP_ROSTER_UPDATE")
+end
+
+-- Point out a main tank who no longer has a tank role, for a person to demote.
+-- Silent in combat: a mid-fight swap is often swapped back, and the row stays
+-- marked for afterwards.
+function WhoDoesWhat:StartDemoteWatch(playerName)
+    if not self:ManagesBlizzardRoles() then return end
+    if pendingPromotes[playerName] then return end
+    pendingPromotes[playerName] = "demote"
+    self:LogRolePromotion("Demotion watch", "player=" .. tostring(playerName))
+    if not InCombatLockdown() then PlayKlaxon() end
     self:PointArrowAtRaidMember(playerName)
     promoteWatcher:RegisterEvent("GROUP_ROSTER_UPDATE")
 end
@@ -277,7 +327,7 @@ end
 -- saw nothing on opening the Raid tab, indefinitely: opening the tab only draws
 -- pending entries, it never discovers them.
 --
--- Idempotent through StartPromoteWatch, so a tank already pending or already
+-- Idempotent through the two Start functions, so a tank already pending or already
 -- promoted costs nothing and never re-klaxons.
 function WhoDoesWhat:SweepPromoteWatch()
     if not self.db then return end
@@ -286,6 +336,9 @@ function WhoDoesWhat:SweepPromoteWatch()
         if self:IsMarkedTank(name)
             and not self:IsMainTank(name) then
             self:StartPromoteWatch(name)
+        elseif not self.ClientFeatures.clearMainTank and self:GetAssignedRole(name)
+            and not self:IsMarkedTank(name) and self:IsMainTank(name) then
+            self:StartDemoteWatch(name)
         end
     end
 end

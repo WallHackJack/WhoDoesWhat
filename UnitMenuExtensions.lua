@@ -95,7 +95,8 @@ end
 --     marked forever because we couldn't classify them is the worse failure.
 -- We do NOT promote to MAINTANK: SetPartyAssignment is a protected action and
 -- an addon calling it just trips the "only available to the Blizzard UI"
--- block. Demotion (ClearPartyAssignment) isn't protected, so that half stays.
+-- block. Demotion (ClearPartyAssignment) isn't protected, so that half stays --
+-- except on Forever, which blocks it too (ClientFeatures.clearMainTank).
 -- The client-spelled name + exactMatch args mirror Blizzard's own Set Main Tank button.
 -- `role` may be nil (assignment cleared).
 --
@@ -179,7 +180,8 @@ local function ApplyBlizzardRole(unit, playerName, role, manual)
     -- Nothing retries afterwards now that the automatic sweeps are gone: a
     -- demotion missed to combat waits for the next time you set that player's
     -- role, or for a hand-picked group role in the Members window.
-    if not inCombat and mayFlag and IsInRaid()
+    if WhoDoesWhat.ClientFeatures.clearMainTank
+        and not inCombat and mayFlag and IsInRaid()
         and not (role and role.wowRole == "tank")
         and WhoDoesWhat:IsMainTank(playerName) then
         WhoDoesWhat:LogRolePromotion("Main-tank demote",
@@ -193,7 +195,8 @@ end
 -- demotion (ApplyBlizzardRole), plus -- since we can't promote to main tank
 -- ourselves (protected) -- the promote-watch flow for tank roles: highlight
 -- their row when the leader opens the Raid tab and clean up once promoted.
--- Skipped when they already are.
+-- Skipped when they already are. Where demoting is blocked as well, a non-tank
+-- still wearing the mark gets the same treatment in red (StartDemoteWatch).
 -- `unit` is optional: a group member's name is itself a valid unit for the
 -- APIs involved, so callers without a token (talent auto-detection) omit it.
 function WhoDoesWhat:SyncBlizzardRoleState(playerName, role, unit, manual)
@@ -213,8 +216,12 @@ function WhoDoesWhat:SyncBlizzardRoleState(playerName, role, unit, manual)
         "authority=" .. tostring(authority),
         "mainTank=" .. tostring(mainTank),
         "willPrompt=" .. tostring(isTank and inRaid and authority and not mainTank))
+    self:PrunePromoteWatch()
     if isTank and inRaid and authority and not mainTank then
         self:StartPromoteWatch(playerName)
+    elseif not isTank and not self.ClientFeatures.clearMainTank
+        and self:CanPromoteMainTank() and self:IsMainTank(playerName, unit) then
+        self:StartDemoteWatch(playerName)
     end
 end
 

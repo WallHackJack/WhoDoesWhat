@@ -5,6 +5,8 @@
 - Blessed Sunfruit and Blessed Sunfruit Juice count as food buffs.
 - WoW Forever: fixed raid spec detection getting stuck on one player who couldn't be inspected.
 - WoW Forever: tanks already promoted to Main Tank are no longer reported as needing promotion.
+- WoW Forever: a Main Tank switched to a non-tank role is marked in red with an X on the raid page, with a warning sound, so you can remove the mark.
+- The Members tab warns when someone who isn't a tank is still marked as Main Tank.
 - WoW Forever: paladins running PallyPower are detected again, and blessing assignments sent either way land on the right player, shamans included.
 - Classic Era: hunter pet blessings sent to PallyPower now show on its pet button.
 - PallyPower: paladins from another realm are matched by their full name.

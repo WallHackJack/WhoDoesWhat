@@ -170,7 +170,10 @@ local function DetectedRoleFor(playerKey, class, specIndex, variant)
     if detected == "druid_feral_dps" then
         if WhoDoesWhat.db.profile.assignments[playerKey] == "druid_feral_tank"
             or (UnitGroupRolesAssigned and UnitGroupRolesAssigned(playerKey) == "TANK")
-            or WhoDoesWhat:IsMainTank(playerKey) then
+            -- A mark we can't remove can outlive the tank role, so it is no
+            -- evidence there: it would turn a cat pick straight back to bear.
+            or (WhoDoesWhat.ClientFeatures.clearMainTank
+                and WhoDoesWhat:IsMainTank(playerKey)) then
             detected = "druid_feral_tank"
         end
     end

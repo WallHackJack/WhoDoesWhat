@@ -28,6 +28,7 @@ local Fill = select(2, ...).Fill
 --     so it needs saying outright.
 --   * UNPROMOTED TANK: a raid tank nobody promoted to Main Tank. Advisory:
 --     SetPartyAssignment is a Blizzard-UI-only action, so no addon can do it.
+--   * STALE MAIN TANK: the mark left on someone whose role isn't a tank.
 --
 -- Solo, the flag-derived issues are skipped: outside a group Blizzard reports
 -- your own flag as NONE, which would be a permanent complaint about a flag that
@@ -409,6 +410,16 @@ function WhoDoesWhat:GetRosterIssues()
             Add(self:IsRaidAssistant()
                     and Fill(L.ISSUE_PROMOTE_TANK, { name = m.name, key = RaidPanelKeyMarkup() })
                     or L.ISSUE_ASK_PROMOTE_TANK:format(m.name),
+                canPromote)
+        end
+
+        -- The inverse: a mark left on someone who isn't tanking. Someone with
+        -- no role at all already has that as their issue.
+        if real and inRaid and role and role.wowRole ~= "tank"
+            and self:IsMainTank(m.name, unit) then
+            Add(self:IsRaidAssistant()
+                    and Fill(L.ISSUE_DEMOTE_TANK, { name = m.name, key = RaidPanelKeyMarkup() })
+                    or L.ISSUE_ASK_DEMOTE_TANK:format(m.name),
                 canPromote)
         end
 

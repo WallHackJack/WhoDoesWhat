@@ -171,6 +171,10 @@ WhoDoesWhat.ClientFeatures = {
     -- the realm slot: a player key reads "First-Last" rather than
     -- "Name-Realm" (Core.lua's ShortName).
     twoPartNames = isForever,
+    -- False where the client blocks addons from taking the Main Tank mark off
+    -- someone (ClearPartyAssignment, Forever): a stale mark there is pointed
+    -- out for a person to remove (RaidMenuExtensions.lua).
+    clearMainTank = not isForever,
     -- False where pets cannot take raid buffs (Forever: no blessing, shout,
     -- Mark or scroll lands on one), so no pet is planned, tracked or listed.
     petBuffs = not isForever,
