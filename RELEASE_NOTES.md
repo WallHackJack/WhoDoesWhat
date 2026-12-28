@@ -3,7 +3,7 @@
 - Classic Era: Firepower and Arcane elixir slots appear in the Buff Checklist while Dragonbreath Chili is up.
 - Buff Checklist: a consumable someone else put on you, such as Juju Power, fills its slot, and the tooltip says who it came from.
 - Blessed Sunfruit, Blessed Sunfruit Juice and Dirge's Kickin' Chimaerok Chops count as food buffs.
-- WoW Forever: more elixirs and foods count, including Distilled Firewater, Cunning, Ferocity, the Owl and Sages, and ranged hunters are no longer asked for Firewater.
+- WoW Forever: more elixirs and foods count, including Distilled Firewater, Cunning, Ferocity, the Owl, Sages, Nature Power and Holy Power, and ranged hunters are no longer asked for Firewater.
 - Buff Checklist: warlocks with the right Demonic Sacrifice buff no longer get the missing demon warning, and a wrong sacrifice glows.
 - Buff Checklist: the weapon enchant slot is now called Stone or Oil.
 - WoW Forever: shaman imbues and warlock Firestones and Spellstones get their own Buff Checklist slots.

@@ -429,6 +429,10 @@ for _, slot in ipairs({
       statNameKey = "CHECKLIST_STAT_SHADOW_POWER", defaultIcon = 9264 }, -- Shadow Power
     { key = "frostPowerElixir", category = "frostPower", wants = true,
       statNameKey = "CHECKLIST_STAT_FROST_POWER", defaultIcon = 17708 }, -- Frost Power
+    { key = "naturePowerElixir", category = "naturePower", wants = true,
+      statNameKey = "CHECKLIST_STAT_NATURE_POWER", defaultIcon = 250343 }, -- Forever's Nature Power
+    { key = "holyPowerElixir", category = "holyPower", wants = true,
+      statNameKey = "CHECKLIST_STAT_HOLY_POWER", defaultIcon = 21546 }, -- Forever's Holy Power
     { key = "healingElixir", category = "healing", wants = true,
       statNameKey = "CHECKLIST_STAT_HEALING", defaultIcon = 250333 }, -- Greater Cleric's Elixir
     { key = "manaRegenElixir", category = "manaRegen", wants = true,

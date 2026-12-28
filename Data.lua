@@ -1087,6 +1087,8 @@ if features.isClassicEra then
         end
         -- Era's Greater Firepower id is the Elixir of Holy Power there.
         WhoDoesWhat.StatElixirItems.firePower = { 6373 }
+        WhoDoesWhat.StatElixirItems.holyPower = { 21546 }
+        WhoDoesWhat.StatElixirItems.naturePower = { 250343 }
     end
 end
 -- Attack power elixirs that give melee attack power only, nothing to a bow. Juju
@@ -1651,9 +1653,16 @@ local STAT_ELIXIR_ROWS = {
     { category = "blastedLands", nameKey = "CHECK_ELIXIR_BLASTED_LANDS", item = 8410,
       color = { r = 0.70, g = 0.30, b = 0.25 } },
 }
-if not features.isForever then
-    for i = #STAT_ELIXIR_ROWS, 1, -1 do
-        if STAT_ELIXIR_ROWS[i].forever then table.remove(STAT_ELIXIR_ROWS, i) end
+for i = #STAT_ELIXIR_ROWS, 1, -1 do
+    local row = STAT_ELIXIR_ROWS[i]
+    if row.forever and not features.isForever then
+        table.remove(STAT_ELIXIR_ROWS, i)
+    elseif row.category == "schoolPower" and features.isForever then
+        -- Forever's own school elixirs
+        row.parts[#row.parts + 1] =
+            { category = "naturePower", nameKey = "CHECKLIST_STAT_NATURE_POWER" }
+        row.parts[#row.parts + 1] =
+            { category = "holyPower", nameKey = "CHECKLIST_STAT_HOLY_POWER" }
     end
 end
 if WhoDoesWhat.StatElixirItems then
@@ -1693,6 +1702,13 @@ if WhoDoesWhat.StatElixirItems then
         firePower = CasterDps({ Mage = true, Warlock = true }),
         shadowPower = CasterDps({ Warlock = true, Priest = true }),
         frostPower = CasterDps({ Mage = true }),
+        -- Forever only: Elemental shamans and Balance druids.
+        naturePower = CasterDps({ Shaman = true, Druid = true }),
+        -- Forever only: Smite priests and Shockadins, not Shadow priests.
+        holyPower = function(m)
+            local roleId = WhoDoesWhat:GetAssignedRole(m.name)
+            return roleId == "priest_smite" or roleId == "paladin_shockadin"
+        end,
         -- A healer role; with no role marked, a priest is taken as one.
         healing = function(m)
             local roleId = WhoDoesWhat:GetAssignedRole(m.name)
