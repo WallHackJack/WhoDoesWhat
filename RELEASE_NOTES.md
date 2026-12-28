@@ -1,5 +1,5 @@
 - New Shaman Totems section: assign each shaman an Earth, Fire, Water and Air totem, or let Auto fill them in by priority.
-- WoW Forever: Auto gives each raid-wide totem to one shaman, and an A/B spot button gives a split raid a second set.
+- WoW Forever: the new raid page shows role icons, the highlight on tanks to promote, and your party's roles outside a raid.
 - Buff Checklist: Firepower and Arcane elixir slots appear while Dragonbreath Chili is up.
 - Buff Checklist: a consumable someone else put on you, such as Juju Power, fills its slot, and the tooltip says who it came from.
 - Blessed Sunfruit and Blessed Sunfruit Juice count as food buffs.
@@ -8,10 +8,7 @@
 - WoW Forever: the Buff Checklist has a Firestone/Spellstone slot for warlocks, separate from the wizard oil, and knows the Incubus.
 - WoW Forever: fixed raid spec detection getting stuck on one player who couldn't be inspected.
 - WoW Forever: tanks already promoted to Main Tank are no longer reported as needing promotion.
-- WoW Forever: a Main Tank switched to a non-tank role is marked in red with an X on the raid page, with a warning sound, so you can remove the mark.
-- Tanks to promote to Main Tank are now marked on the raid page with a green glow and checkmark instead of an arrow.
-- The Members tab warns when someone who isn't a tank is still marked as Main Tank, and tells you the command that fixes it: /mt to promote, /mtoff to remove.
+- The Members tab warns when someone who isn't a tank is still marked as Main Tank.
 - WoW Forever: paladins running PallyPower are now detected, and blessing assignments sent either way land on the right player, shamans included.
 - Classic Era: hunter pet blessings sent to PallyPower now show on its pet button.
 - PallyPower: paladins from another realm are matched by their full name.
-- WoW Forever: the new raid page shows role icons, the highlight on tanks to promote, and your party's roles outside a raid.
