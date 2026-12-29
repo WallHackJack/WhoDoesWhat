@@ -56,7 +56,6 @@
 .meter { height: 6px; border-radius: 3px; background: #30343d; overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 3px; background: var(--up); }
 
-
 .medals { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 14px 0 0; padding: 0; }
 .medals li { padding: 5px 12px; border: 1px solid #6d5a1f; border-radius: 16px; background: #2a2414; font-size: 14px; line-height: 1.35; }
 .medals b { color: var(--gold); font-weight: 600; margin-right: 7px; }
@@ -113,7 +112,7 @@
 .plot .line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .plot .fill { stroke: none; }
 .pace .mine .line { stroke: var(--gold); } .pace .mine .fill { fill: #ffd10022; }
-.pace .ghost .line { stroke: #ffffff70; stroke-width: 1.5; } .pace .ghost .fill { fill: none; }
+
 .track.health { height: 24px; }
 .health .line { stroke: #dc3c3d; } .health .fill { fill: #dc3c3d3d; }
 .track .skull { bottom: 1px; height: 16px; width: 16px; margin-left: -8px; z-index: 2; }
@@ -240,7 +239,6 @@ img.spell { border-radius: 3px; flex: none; }
 .whose .turn { display: flex; align-items: center; overflow: hidden; padding: 0 7px; font-size: 13px; line-height: 1; white-space: nowrap; color: var(--text); background: #ffffff14; box-shadow: inset 2px 0 #ffffff50; }
 .whose .turn.add { background: #ffd1002b; box-shadow: inset 2px 0 #ffd100; }
 .whose .turn span { overflow: hidden; text-overflow: ellipsis; }
-
 
 /* The opener: a picture for every press, its time under it. */
 .opener ol { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }

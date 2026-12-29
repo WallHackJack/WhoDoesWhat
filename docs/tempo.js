@@ -550,14 +550,6 @@ function burstCards(look, sheet) {
   })), el('p', 'note', `Against ${whole(usual)} a second over the time alive.`))];
 }
 
-// Ahead or behind the best other pull, by the same moment in both.
-function raceLine(mine, theirs, seconds, ghost) {
-  const end = Math.floor(Math.min(seconds, ghost.p.detail.seconds));
-  let gap = 0, lead = 0;
-  for (let t = 0; t < end; t++) { gap += (mine[t] || 0) - (theirs[t] || 0); if (gap > 0) lead++; }
-  return `This one was ahead of it for ${percent(lead / (end || 1))} of the way, and ${gap >= 0 ? 'ahead' : 'behind'} by ${isShort(Math.abs(gap))} damage at ${clock(end)}.`;
-}
-
 function marksList(grade) {
   return el('div', 'marks', ...grade.marks.map((m) => {
     const bar = el('div', 'meter', el('i'));
@@ -671,13 +663,10 @@ function raiderFight(raider, index) {
     .map(([name, casts]) => iconsLane(look, [...new Set(casts.map((c) => c.spell))], name))];
   const part = (title, lanes) => (lanes.length ? [el('h5', 'part', title), ...lanes] : []);
 
-  // The same boss, on this raider's best other try.
-  const rivals = shown.pulls.map((p, i) => ({ p, i, g: pulls[i] })).filter(({ p, i, g }) => i !== index && g && p.boss === shown.pulls[index].boss);
-  const ghost = rivals.sort((a, b) => b.g.score - a.g.score)[0];
-  const mine = pace(detail, who), theirs = ghost ? pace(ghost.p.detail, who) : [], most = Math.max(...mine, ...theirs, 1);
+  const mine = pace(detail, who), most = Math.max(...mine, 1);
   const line = (rates) => rates.slice(0, Math.ceil(detail.seconds)).map((d, t) => [Math.min(t + 0.5, detail.seconds), d / most]);
   const healer = sheet.role === 'healer', healed = healer ? healing(look) : null;
-  const damage = lane('Damage', isShort(look.damage / detail.seconds) + ' a sec', plot(look, 'pace', curve(line(mine), detail.seconds, 'mine'), ...(ghost ? [curve(line(theirs), detail.seconds, 'ghost')] : [])), 'Over the whole fight, pets included, as damage meters count it. The line is evened out over five seconds');
+  const damage = lane('Damage', isShort(look.damage / detail.seconds) + ' a sec', plot(look, 'pace', curve(line(mine), detail.seconds, 'mine')), 'Over the whole fight, pets included, as damage meters count it. The line is evened out over five seconds');
 
   // What the boss did to them, and what everybody plays around.
   const did = WDW.mechanicLanes(look, who), mechanics = part('Boss mechanics', did);
@@ -685,8 +674,6 @@ function raiderFight(raider, index) {
   const box = (...lanes) => (lanes.length ? [el('div', 'graded wide', timed(look, ...lanes))] : []);
 
   const first = grade && fixes(grade, 3);
-  // How the race against it went, where both were there.
-  const race = ghost && raceLine(mine, theirs, detail.seconds, ghost);
   const others = pulls.map((g, i) => (g && i !== index ? { g, look: WDW.look(shown.pulls[i].detail, who) } : null)).filter(Boolean);
   const medals = WDW.medals(sheet, look, grade, { pulls: others.length, score: Math.max(0, ...others.map((o) => o.g.score)),
     burst: Math.max(0, ...(sheet.strikes ? others.flatMap((o) => sheet.strikes.all(o.look).map((m) => m.burst)) : [])) });
@@ -703,8 +690,7 @@ function raiderFight(raider, index) {
   ...(sheet.role === 'healer' ? [] : burstCards(look, sheet)),
   ...(healed ? [healed] : [])),
   ...box(...part('Big cooldowns', [...big, ...used]), ...part('Raid buffs', near), ...part('Boss debuffs', help)),
-  el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...energy, ...bars])),
-  ...(ghost && !healer ? [el('p', 'note', `The pale line is this raider's best other pull here: number ${ghost.i + 1}, graded ${ghost.g.letter}. ${race}`)] : [])),
+  el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...energy, ...bars])),),
   ...box(...mechanics)];
 }
 
