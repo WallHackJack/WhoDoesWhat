@@ -9,6 +9,7 @@
 //   bosses: count, then names
 //   pulls: count, then boss * 2 + kill
 //   a count for each item, raider and fight in turn, between pulls coming last
+//   an encounter id for each boss, which the first links lack
 // where numbers are 7 bits a byte, low ones first, and text is its length, then UTF-8.
 (function (WDW) {
 'use strict';
@@ -48,6 +49,7 @@ WDW.packResult = async function (result) {
   for (const spell of spells) for (const who of raiders) {
     for (const uses of [...result.pulls.map((p) => p.uses), result.trash]) number((uses[who] || {})[spell] || 0);
   }
+  for (const boss of bosses) number(result.pulls.find((p) => p.boss === boss).enc || 0);
   const packed = await through(new Uint8Array(out), new CompressionStream('deflate-raw'));
   return btoa(String.fromCharCode(...packed)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 };
@@ -79,6 +81,10 @@ WDW.unpackResult = async function (packed) {
     if (!n || !WDW.SPELLS[id]) continue;
     add(uses, who, id, n);
     add(result.all, who, id, n);
+  }
+  if (at < bytes.length) {
+    const encs = new Map(bosses.map((boss) => [boss, number()]));
+    for (const p of result.pulls) p.enc = encs.get(p.boss);
   }
   return result;
 };

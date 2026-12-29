@@ -302,7 +302,7 @@ WDW.tally = function (piled) {
     const more = spell && piled.enchants[who][enchant] - ((piled.early[who] || {})[spell] || 0);
     if (more > 0) take(trash, { [who]: { [spell]: more } });
   }
-  return { trash, all, pulls: piled.pulls.map((p) => ({ boss: p.boss, kill: p.kill, uses: take({}, p.uses) })) };
+  return { trash, all, pulls: piled.pulls.map((p) => ({ enc: p.enc, boss: p.boss, kill: p.kill, uses: take({}, p.uses) })) };
 };
 
 // ---------------------------------------------------------------------------

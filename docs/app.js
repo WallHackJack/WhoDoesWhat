@@ -87,12 +87,28 @@ function icons(list, big, priced) {
   }));
 }
 
-function fight(title, result, edge, uses, classes, open, priced) {
+// A boss's face, a skull for one without a picture.
+function bossFace(enc) {
+  const face = WDW.bossFace(enc), box = el('div', 'face'), img = el('img');
+  img.alt = '';
+  const skull = () => { img.removeAttribute('style'); img.src = ICONS + 'inv_misc_bone_humanskull_01.jpg'; };
+  if (face) {
+    img.style.width = 100 / face.width + '%';
+    img.style.transform = `translate(${-100 * face.across}%, ${-100 * face.down}%)`;
+    img.addEventListener('error', skull, { once: true });
+    img.src = face.url;
+  } else skull();
+  box.append(el('div', '', img));
+  return box;
+}
+
+function fight(title, result, edge, uses, classes, open, priced, face) {
   const list = itemTotals(uses);
   const resultLine = el('div', 'result', result + ' ', el('span', '', total(list) + ' used'), el('b', 'gold', gold(cost(list))));
   const card = el('details', 'fight', el('summary', '',
     el('div', '', el('h3', '', title), resultLine),
     list.length ? icons(list, true, priced) : el('div', 'none', 'Nothing used.')));
+  if (face) card.querySelector('summary').prepend(face);
   card.style.setProperty('--edge', edge);
   card.open = open;
   const raiders = Object.keys(uses).map((who) => ({ who, list: itemTotals({ [who]: uses[who] }) }))
@@ -107,6 +123,21 @@ function fight(title, result, edge, uses, classes, open, priced) {
   }
   return card;
 }
+
+// Closed, "Everything used" keeps to one row of icons, "+12 more" taking the place of
+// the last two.
+const ITEM = 44, MORE = 2;
+function oneRow() {
+  const card = document.querySelector('.everything'), row = card && card.querySelector('summary .icons');
+  if (!row) return;
+  const items = [...row.querySelectorAll('.item')];
+  const fit = Math.floor((row.clientWidth + 8) / ITEM);
+  const shownItems = card.open || items.length <= fit ? items.length : Math.max(1, fit - MORE);
+  items.forEach((item, i) => { item.hidden = i >= shownItems; });
+  row.querySelector('.more')?.remove();
+  if (shownItems < items.length) row.append(el('div', 'more', `+${items.length - shownItems} more`));
+}
+window.addEventListener('resize', oneRow);
 
 // What the page can't be sure of, said under the results.
 const WCL_NOTE = 'Warcraft Logs only keeps what happens during fights. What was used between them is worked out '
@@ -123,11 +154,16 @@ function show(index) {
   $('unpriced').textContent = unknown.length ? ` No price is known for ${unknown.join(', ')}, so the gold leaves them out.` : '';
   $('share').textContent = 'Copy link';
   $('day').textContent = new Date(sum.at * 1000).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
+  const faces = sum.pulls.some((p) => WDW.bossFace(p.enc));
+  $('fights').classList.toggle('faces', faces);
   $('fights').replaceChildren(
-    fight('Everything used', raiders + ' raiders', 'var(--gold)', sum.all, sum.classes, true, true),
+    fight('Everything used', raiders + ' raiders', 'var(--gold)', sum.all, sum.classes, true, true, faces && el('div')),
     ...sum.pulls.map((p, i) => fight(`${i + 1}. ${p.boss}`, p.kill ? 'Kill' : 'Wipe',
-      p.kill ? 'var(--kill)' : 'var(--wipe)', p.uses, sum.classes, false)),
-    fight('Between pulls', 'Trash', 'var(--trash)', sum.trash, sum.classes, false));
+      p.kill ? 'var(--kill)' : 'var(--wipe)', p.uses, sum.classes, false, false, faces && bossFace(p.enc))));
+  const top = $('fights').firstElementChild;
+  top.classList.add('everything');
+  top.addEventListener('toggle', oneRow);
+  oneRow();
 }
 
 async function finish(raids, gaps, wcl) {
@@ -143,6 +179,7 @@ async function finish(raids, gaps, wcl) {
   $('copy').textContent = 'Copy import text';
   show(0);
   $('results').hidden = false;
+  oneRow();
 }
 
 // ---------------------------------------------------------------------------
@@ -242,6 +279,7 @@ async function openShared(packed) {
     $('gaps').textContent = results[0].wcl ? WCL_NOTE : '';
     show(0);
     $('results').hidden = false;
+    oneRow();
   } catch {
     say('That link is damaged or was cut short. Ask for it again.', true);
   }
