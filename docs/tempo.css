@@ -117,7 +117,6 @@
 .named { min-width: 0; }
 .key i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: var(--q); }
 
-/* A pip a fight. */
 
 .picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
 .picks button { font: 15px/1.2 system-ui, sans-serif; text-shadow: none; padding: 7px 13px; color: var(--soft); background: var(--panel); border-color: var(--line); box-shadow: none; }
@@ -261,6 +260,9 @@ img.spell { border-radius: 3px; flex: none; }
 .block:not(:has(.tile)) .sent { left: 0; right: 0; bottom: 3px; padding: 0; background: none; text-align: center; font-size: 11px; text-shadow: 0 0 2px #000, 0 0 2px #000; }
 .track.ground .block { --q: var(--hue); }
 .block.unhit { background: #ffffff1a; }
+.track .block.blast { width: 28px; }
+.block.blast.unhit .tile { filter: grayscale(1); opacity: .6; }
+.block.blast.crit .tile img { border-color: #ffd100; }
 @media (prefers-reduced-motion: reduce) { .track .block { animation: none; } }
 /* What pointing at a Death Mark shows (marks.js). */
 .tip:has(.mark-tip) { max-width: min(372px, calc(100vw - 8px)); }
@@ -341,3 +343,4 @@ img.spell { border-radius: 3px; flex: none; }
 .raider-pick:disabled, .fight-card:disabled { opacity: .4; }
 @media (max-width: 960px) { .choose { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 480px) { .fight-cards { grid-template-columns: minmax(0, 1fr); } }
+.tip .blast-line { margin: 0; }

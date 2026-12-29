@@ -438,6 +438,35 @@ function groundLane(look, bar) {
   return lane(bar.name, `${u.used} of ${u.possible}, ${whole(hits)} hits`, box, 'Each block is one Consecration, as wide as it burned and as tall as the hits it landed. The number is its hits', [bar.name]);
 }
 
+// Everything they blew up: a block for each, as tall as the enemies it hit.
+function blastLane(look) {
+  const { seconds } = look.detail, all = look.mine.filter((c) => WDW.BLASTS.includes(c.spell) && (c.t >= 0 || (c.blast && c.blast.hits.length)));
+  if (!all.length) return [];
+  const none = { hits: [], not: [], self: 0 }, box = track(look, 'blocks ground'), most = Math.max(...all.map((c) => (c.blast || none).hits.length), 1);
+  const enemies = (n) => (n === 1 ? 'one enemy' : n + ' enemies');
+  for (const c of all) {
+    const { hits, not, self } = c.blast || none, name = spellName(look.detail, c.spell), item = WDW.SPELLS[c.spell], amount = hits.reduce((n, h) => n + h[1], 0), crits = hits.filter((h) => h[2]).length;
+    // Alike enemies share a line.
+    const each = new Map();
+    for (const [foe, dealt] of hits) { const e = each.get(foe) || [0, 0]; each.set(foe, [e[0] + 1, e[1] + dealt]); }
+    const lines = [`${c.t < 0 ? 'Used just before the pull' : `At ${clock(c.t)}`}. ${hits.length ? `Hit ${enemies(hits.length)} for ${whole(amount)} damage${crits ? `, ${crits} critical` : ''}` : not.length ? 'It did nothing' : 'It hit nothing'}`,
+      ...[...each].sort((a, b) => b[1][1] - a[1][1]).map(([foe, [n, dealt]]) => `${n > 1 ? n + 'x ' : ''}${foe}: ${whole(dealt)}`),
+      ...[...new Set(not.map(([foe, how]) => `${foe}: ${(FAILED[how] || 'Absorbed').toLowerCase()}`))],
+      ...(self ? [`It also did ${whole(self)} to them`] : [])];
+    const block = piece('block blast', Math.max(0, c.t), undefined, seconds);
+    WDW.tip(block, { name, line: lines.join('. '), ...described([name]), draw: () => lines.map((text) => el('p', 'blast-line', text)) });
+    block.style.left = `min(${block.style.left}, 100% - 29px)`;
+    block.style.height = `calc(28px + (100% - 28px) * ${(hits.length / most).toFixed(3)})`;
+    block.style.setProperty('--hue', WDW.spellHue([name]) || '#cc7738');
+    if (!hits.length) block.classList.add('unhit');
+    if (crits) block.classList.add('crit');
+    block.append(el('b', 'tile', item ? WDW.picture(item[2], '', 24) : WDW.spellPicture(name, 24) || ''), el('b', 'sent', String(hits.length)));
+    box.append(block);
+  }
+  const hits = all.reduce((n, c) => n + (c.blast || none).hits.length, 0);
+  return [lane('Explosives', `${all.length}x, ${whole(hits)} hit${hits === 1 ? '' : 's'}`, box, 'Each block is one explosive, as tall as the enemies it hit. The number is how many. Gray hit nothing, or only what is immune. Shown, never graded', all.map((c) => spellName(look.detail, c.spell)))];
+}
+
 // Every one of the sheet's strikes where it hit. Where the sheet has a row for the presses it
 // is a mark on that row, colored by how good it was; else a bar as tall as it hit hard.
 function hitsLane(look, sheet, under) {
@@ -801,9 +830,9 @@ function raiderFight(raider, index) {
   if (!drinks.some((bar) => bar.potion)) drinks.unshift(POTION);
   const items = [['Potions', WDW.potionSpells], ['Runes', WDW.runeSpells], ['Healthstones', WDW.stoneSpells]].map(([name, spells]) => [name === 'Potions' ? 'Other potions' : name, look.casts(spells)]);
   const named = new Set(items.flatMap(([, casts]) => casts));
-  items.push(['Other consumables', look.mine.filter((c) => WDW.SPELLS[c.spell] && c.t >= 0 && !named.has(c))]);
+  items.push(['Other consumables', look.mine.filter((c) => WDW.SPELLS[c.spell] && c.t >= 0 && !named.has(c) && !WDW.BLASTS.includes(c.spell))]);
   const used = [...drinks.map(draws), ...items.map(([name, casts]) => [name, casts.filter((c) => !listed.has(c) && !(name === 'Other potions' && drinks.includes(POTION)))]).filter(([, casts]) => casts.length)
-    .map(([name, casts]) => iconsLane(look, [...new Set(casts.map((c) => c.spell))], name))];
+    .map(([name, casts]) => iconsLane(look, [...new Set(casts.map((c) => c.spell))], name)), ...blastLane(look)];
   const part = (title, lanes) => (lanes.length ? [el('h5', 'part', title), ...lanes] : []);
 
   const mine = pace(detail, who), most = Math.max(...mine, 1);

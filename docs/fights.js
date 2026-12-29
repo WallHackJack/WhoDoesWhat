@@ -171,6 +171,7 @@ WDW.fightReader = function (gaps = false) {
     if (!mine && swing && f[10] && isPlayer(f[10])) owners[f[1]] = f[10];
     const who = mine ? f[2] : ownerOf(f[1]);
     if (isPlayer(f[5])) {
+      if (mine && f[1] === f[5] && WDW.BLASTS.includes(+f[9])) blasted(f, t, amount);
       if (!who) {
         count(tallyOf(f[6]).taken, name, amount, crit);
         const hits = hurt[f[6]] = hurt[f[6]] || [];
@@ -202,9 +203,20 @@ WDW.fightReader = function (gaps = false) {
     const tick = f[0] === 'SPELL_PERIODIC_DAMAGE';
     if (mine && crit && tick && WDW.BLEED_TICKS[name]) detail.crits.push({ t, who, spell: name, on: f[5], amount });
     if (mine && !swing && !tick) landed(who, name, f[5], t, amount, crit);
+    if (mine && WDW.BLASTS.includes(+f[9])) blasted(f, t, amount, crit);
     if (mine && GROUND.includes(name)) burned(who, f[5], t, amount, crit);
     if (mine && marking[who]) stored(marking[who], f[5], t, name, amount, crit);
     count(tallyOf(who).damage, mine ? name : `${name} (${f[2]})`, amount, crit);
+  }
+
+  // What an explosive did, on its press: { hits: [[name, amount, crit]], not: [[name, how]], self }.
+  function blasted(f, t, amount, crit, how) {
+    const press = detail.casts.findLast((c) => c.who === f[2] && c.spell === +f[9] && t - c.t < 3);
+    if (!press) return;
+    const all = press.blast = press.blast || { hits: [], not: [], self: 0 };
+    if (f[1] === f[5]) all.self += amount;
+    else if (how) all.not.push([f[6], how]);
+    else all.hits.push([f[6], amount, crit ? 1 : 0]);
   }
 
   // The press a hit came from, to mark it if critical: the first still on its way, or for what
@@ -474,6 +486,7 @@ WDW.fightReader = function (gaps = false) {
         if (!isPlayer(f[1]) || !isCreature(f[5])) return;
         const missed = tallyOf(f[2]).missed, how = f[kind === 'SWING_MISSED' ? 9 : 12];
         missed[how] = (missed[how] || 0) + 1;
+        if (WDW.BLASTS.includes(+f[9])) return blasted(f, at - started, 0, false, how);
         if (kind !== 'SPELL_MISSED' || !MISSES.includes(how)) return;
         // The press it belongs to, a few seconds back for what flies. A finisher keeps its points.
         const press = detail.casts.findLast((c) => c.who === f[2] && c.spell === +f[9] && at - started - c.t < 3), latest = press && !press.failed && press.on === f[5];
