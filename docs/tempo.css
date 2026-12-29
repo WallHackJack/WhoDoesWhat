@@ -268,3 +268,13 @@ img.spell { border-radius: 3px; flex: none; }
 .track .brim { background: #ffd10066; border-top: 2px solid #ffd100; z-index: 1; }
 /* A new count of stacks, where it starts. */
 .up .sent.count { left: 2px; top: auto; bottom: 2px; transform: none; margin: 0; z-index: 1; }
+/* A finisher's blocks. */
+.track.blocks { height: 60px; }
+.track .block { box-sizing: border-box; background: linear-gradient(var(--q), color-mix(in srgb, var(--q) 60%, #000)); border-radius: 4px 4px 2px 2px; box-shadow: 0 0 0 1px var(--rail); animation: rise .45s ease-out; transform-origin: bottom; }
+.track .block:hover { filter: brightness(1.2); }
+.block .tile { position: absolute; left: 2px; bottom: 2px; }
+.block .tile img { display: block; width: 24px; height: 24px; box-sizing: border-box; border: 1px solid #0b0c10; border-radius: 3px; }
+.block .sent { left: 17px; bottom: 1px; padding: 1px 2px; background: #000; border-radius: 3px; }
+.block:not(:has(.tile)) .sent { left: 0; right: 0; bottom: 3px; padding: 0; background: none; text-align: center; font-size: 11px; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+.block.unhit { background: #ffffff1a; }
+@media (prefers-reduced-motion: reduce) { .track .block { animation: none; } }

@@ -306,29 +306,64 @@ function hitsLane(look, sheet, under) {
   const all = sheet.strikes ? sheet.strikes.all(look) : [], { seconds } = look.detail;
   if (!all.length) return [];
   const box = under ? under.querySelector('.track') : track(look, 'hits'), most = Math.max(...all.map((m) => m.burst), 1), name = sheet.strikes.spell, ranked = all.some((m) => m.rank !== null);
-  const pressed = [...box.querySelectorAll('.press')], left = (t) => t / seconds * 100;
+  const pressed = [...box.querySelectorAll('.press')];
   if (under) box.classList.add('marked');
   for (const m of all) {
-    const [word, letter] = m.rank === null ? ['', 'B'] : RANKS[m.rank], late = m.landed && m.landed - m.t > 1;
-    const bar = piece('hit q-' + letter, m.landed ?? m.t, undefined, seconds, `${word} ${name}`.trim(), `Pressed at ${clock(m.t)}${m.has.length ? `: ${m.has.join(', ')}` : ''}. ` + (m.burst ? `Hit for ${whole(m.burst)}${late ? ` at ${clock(m.landed)}` : ''}${m.crit ? ', a critical' : ''}.` : 'No hit was logged.'));
+    const [word, letter] = m.rank === null ? ['', 'B'] : RANKS[m.rank];
+    const bar = piece('hit q-' + letter, m.t, undefined, seconds, `${word} ${name}`.trim(), `Pressed at ${clock(m.t)}${m.has.length ? `: ${m.has.join(', ')}` : ''}. ` + (m.burst ? `Hit for ${whole(m.burst)}${m.crit ? ', a critical' : ''}.` : 'No hit was logged.'));
     if (under) {
       if (m.rank === null) bar.classList.add('plain');
       const press = pressed.find((p) => Math.abs(parseFloat(p.dataset.at) - m.t) < 0.001);
-      if (press && !press.classList.contains('iconed')) press.remove();
-      // Beside the picture, never under it: after it for what hits later, before it for the rest.
-      else if (press && late) bar.style.left = `min(max(${left(m.landed)}%, ${left(m.t)}% + 26px), 100% - 6px)`;
-      else if (press) press.style.left = `min(${left(m.t)}% + 6px, 100% - 25px)`;
+      if (press) press.remove();
     } else {
       bar.style.height = Math.max(12, m.burst / most * 100) + '%';
       if (m.crit) bar.classList.add('crit');
     }
     box.append(bar);
   }
+  return [under || lane(sheet.strikes.name, ranked ? `${all.filter((m) => m.rank === 3).length} of ${all.length} perfect` : String(all.length), box, '', [name]), hitsKey(all, !!under)];
+}
+function hitsKey(all, counted) {
   const best = all.reduce((a, b) => (b.burst > a.burst ? b : a)), count = (rank) => all.filter((m) => m.rank === rank).length;
-  const row = under || lane(sheet.strikes.name, ranked ? `${count(3)} of ${all.length} perfect` : String(all.length), box, '', [name]);
-  const key = el('p', 'note key', ...RANKS.map(([word, letter], i) => [word, letter, count(i)]).filter(([, , n]) => n).reverse().map(([word, letter, n]) => el('span', '', el('i', 'q-' + letter), under ? `${n} ${word.toLowerCase()}` : word)),
+  return el('p', 'note key', ...RANKS.map(([word, letter], i) => [word, letter, count(i)]).filter(([, , n]) => n).reverse().map(([word, letter, n]) => el('span', '', el('i', 'q-' + letter), counted ? `${n} ${word.toLowerCase()}` : word)),
     best.burst ? ` Biggest: ${whole(best.burst)} at ${clock(best.t)}.` : '');
-  return [row, key];
+}
+
+// A finisher's own row: a block for each, as wide as it lasted, colored by how good it was,
+// and as far over its picture as it hit hard. Only the picture tells what the ability does.
+const FACE = 24;
+function blocksLane(look, sheet, bar) {
+  const all = sheet.strikes.all(look), { seconds } = look.detail, name = sheet.strikes.spell, most = Math.max(...all.map((m) => m.burst), 1);
+  const box = track(look, 'blocks'), scale = railWidth() / seconds, u = bar && bar.cooldown ? look.uses(bar.spells, bar.cooldown, bar.resets, bar.shared) : null;
+  if (u) {
+    for (const [a, b] of u.ready) if (b - a > 1) box.append(piece('waiting', a, b, seconds, 'Ready', `Waiting ${clock(a)} to ${clock(b)}`));
+    u.casts.forEach((c, i) => {
+      const to = Math.min(seconds, c.t + bar.cooldown, ...(u.casts[i + 1] ? [u.casts[i + 1].t] : []));
+      box.append(piece('cooling', Math.max(0, c.t), to, seconds, 'On cooldown', `${clock(c.t)} to ${clock(to)}`));
+    });
+  }
+  all.forEach((m, i) => {
+    const [word, letter] = m.rank === null ? ['', 'B'] : RANKS[m.rank], gap = all[i + 1] ? (all[i + 1].t - m.t) * scale : Infinity, lasted = m.landed ? m.landed - m.t : 0, wide = Math.max(FACE + 4, lasted * scale);
+    const block = piece('block q-' + letter, m.t, undefined, seconds, m.burst ? `${word ? word + ': ' : ''}${whole(m.burst)} damage${m.crit ? ', a critical' : ''}` : 'No hit was logged',
+      `${m.has.length ? m.has.join(', ') + '. ' : ''}Pressed at ${clock(m.t)}${m.landed ? `, hit at ${clock(m.landed)}` : ''}`);
+    const px = Math.max(5, Math.min(wide, gap - 1));
+    block.style.width = lasted && px === lasted * scale ? `${lasted / seconds * 100}%` : px + 'px';
+    block.style.left = `min(${m.t / seconds * 100}%, 100% - ${Math.ceil(px)}px)`;
+    block.style.height = `calc(${FACE + 5}px + (100% - ${FACE + 5}px) * ${(m.burst / most).toFixed(3)})`;
+    if (!m.burst) block.classList.add('unhit');
+    const face = px >= FACE - 2 && WDW.spellPicture(name, FACE);
+    if (face) {
+      const holder = el('b', 'tile', face);
+      WDW.tip(holder, { name, line: '', ...described([name]) });
+      // Back from the picture onto the block: the block's own text again.
+      holder.addEventListener('pointerleave', (e) => { if (e.relatedTarget === block) block.dispatchEvent(new PointerEvent('pointerenter', { pointerType: e.pointerType, clientX: e.clientX, clientY: e.clientY })); });
+      block.append(holder);
+    }
+    if (m.points > 0 && px >= 9) block.append(el('b', 'sent', String(m.points)));
+    box.append(block);
+  });
+  const value = u ? `${u.used} of ${u.possible}` : String(all.length);
+  return [lane(name, value, box, 'Each block is as wide as it lasted and as tall as it hit hard', [name]), hitsKey(all, true)];
 }
 
 // Energy as a line and combo points as steps under it. The log has both at every press, and
@@ -524,7 +559,8 @@ function raiderFight(raider, index) {
   const draws = (bar) =>
     (bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
   // The finisher's presses share a row with its hits.
-  const [below = WDW.FINISHER.test(strike) && look.casts([strike]).length ? ticksLane(look, { name: strike, spells: [strike] }) : undefined, ...more] = drawn.filter(struck).map(draws), strikes = hitsLane(look, sheet, below), bars = [...(strikes.length ? strikes : below ? [below] : []), ...more, ...drawn.filter((bar) => !struck(bar) && !isBig(bar)).map(draws)];
+  const finisher = WDW.FINISHER.test(strike) && sheet.strikes.all(look).length > 0, [below, ...more] = (finisher ? [undefined] : drawn.filter(struck).map(draws));
+  const strikes = finisher ? blocksLane(look, sheet, drawn.find(struck)) : hitsLane(look, sheet, below), bars = [...(strikes.length ? strikes : below ? [below] : []), ...more, ...drawn.filter((bar) => !struck(bar) && !isBig(bar)).map(draws)];
   const near = nearLanes(look, sheet), energy = sheet.className === 'Rogue' || sheet.key === 'cat' ? energyLane(look) : sheet.className === 'Warrior' || sheet.key === 'bear' ? rageLane(look) : [];
   const big = [...drawn.filter((bar) => isBig(bar) && !struck(bar) && !isItem(bar)), ...rest].map(draws);
   // What they drank, ate and threw: the sheet's rows, then whatever those leave out.
