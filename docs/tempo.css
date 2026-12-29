@@ -85,9 +85,9 @@
 
 /* Bars against the clock. */
 .timed { position: relative; margin-top: 12px; }
-/* Bars over time go past the rest of the page on both sides, as far as the screen lets them. */
-.wide { margin-inline: min(0px, (100% - min(1800px, 100vw - 48px)) / 2); }
-.wide { margin-top: 8px; padding-block: 8px; }
+/* The whole tab goes past the rest of the page on both sides, for the bars, with everything on it the same width. */
+#tempo { margin-inline: min(0px, (100% - min(1500px, 100vw - 160px)) / 2); }
+.wide { margin-top: 12px; padding-block: 10px; }
 .wide > .timed { margin-top: 0; }
 .lane { min-height: 34px; padding: 3px 0; font-size: 16px; align-items: center !important; }
 .lane > .label, .lane > .cost { min-height: 0 !important; }
@@ -121,7 +121,7 @@
 .plot .fill { stroke: none; }
 .pace .mine .line { stroke: var(--gold); } .pace .mine .fill { fill: #ffd10022; }
 .pace .ghost .line { stroke: #ffffff70; stroke-width: 1.5; } .pace .ghost .fill { fill: none; }
-.track.health { height: 52px; }
+.track.health { height: 24px; }
 .health .line { stroke: #dc3c3d; } .health .fill { fill: #dc3c3d3d; }
 .track .skull { bottom: 1px; height: 16px; width: 16px; margin-left: -8px; z-index: 2; }
 .skull img { display: block; width: 14px; height: 14px; border-radius: 50%; }
@@ -239,3 +239,8 @@ img.spell { border-radius: 3px; flex: none; }
 .wide > .note { margin: 4px 0 0; }
 @media (max-width: 960px) { .times > :first-child { grid-column: 1 / -1; } }
 .times .axis span { bottom: 0; }
+.graded .ready-row .label, .graded .deaths .label { font-size: 16px; font-weight: 400; }
+.graded .deaths li { background: none; padding: 5px 0; margin: 0; border-top: 1px solid #ffffff12; grid-template-columns: 50px 200px minmax(0, 1fr); }
+.graded .deaths li:first-child { border-top: 0; }
+@media (max-width: 860px) { .graded .deaths li { grid-template-columns: 44px minmax(0, 1fr); } }
+@media (max-width: 960px) { .graded .ready-row .label { flex-direction: row-reverse; justify-content: flex-end; } }
