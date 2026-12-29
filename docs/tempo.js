@@ -318,6 +318,7 @@ function raiderFight(raider, index) {
   const within = sheet.within ? sheet.within(look) : look.spans;
   // What comes back rarely enough to plan around: the sheet's own, then the rest they have.
   const known = new Set(sheet.bars.flatMap((bar) => [bar.name, ...bar.spells])), isBig = (bar) => bar.cooldown >= BIG;
+  const isItem = (bar) => bar.potion || look.casts(bar.spells).some((c) => WDW.SPELLS[c.spell]) || bar.name === 'Rune' || bar.name === 'Thistle Tea';
   const rest = WDW.cooldownsOf(kit).filter((c) => !known.has(c.name) && !c.spells.some((s) => known.has(s)) && (!c.saved || look.casts(c.spells).some((c) => c.t >= 0)));
   const strike = sheet.strikes && sheet.strikes.spell, struck = (bar) => !bar.on && bar.spells.includes(strike);
   const drawn = sheet.bars.filter((bar) => has(bar) && ((bar.on !== 'self' && !bar.maybe) || look.up(bar.spells, bar.on, 'anyone').length));
@@ -325,7 +326,16 @@ function raiderFight(raider, index) {
     (bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
   // The finisher's presses go right under its hits.
   const [hits, ...key] = hitsLane(look, sheet), bars = [...(hits ? [hits] : []), ...drawn.filter(struck).map(draws), ...key, ...drawn.filter((bar) => !struck(bar) && !isBig(bar)).map(draws)];
-  const big = [...drawn.filter((bar) => isBig(bar) && !struck(bar)), ...rest].map(draws);
+  const big = [...drawn.filter((bar) => isBig(bar) && !struck(bar) && !isItem(bar)), ...rest].map(draws);
+  // What they drank, ate and threw: the sheet's rows, then whatever those leave out.
+  const drinks = drawn.filter((bar) => isBig(bar) && isItem(bar)), listed = new Set(drinks.flatMap((bar) => look.casts(bar.spells)));
+  if (!drinks.some((bar) => bar.potion)) drinks.unshift(POTION);
+  const items = [['Potions', WDW.potionSpells], ['Runes', WDW.runeSpells], ['Healthstones', WDW.stoneSpells]].map(([name, spells]) => [name === 'Potions' ? 'Other potions' : name, look.casts(spells)]);
+  const named = new Set(items.flatMap(([, casts]) => casts));
+  items.push(['Other consumables', look.mine.filter((c) => WDW.SPELLS[c.spell] && c.t >= 0 && !named.has(c))]);
+  const used = [...drinks.map(draws), ...items.map(([name, casts]) => [name, casts.filter((c) => !listed.has(c) && !(name === 'Other potions' && drinks.includes(POTION)))]).filter(([, casts]) => casts.length)
+    .map(([name, casts]) => iconsLane(look, [...new Set(casts.map((c) => c.spell))], name))];
+  const part = (title, lanes) => (lanes.length ? [el('h5', 'part', title), ...lanes] : []);
 
   // The same boss, on this raider's best other try.
   const rivals = shown.pulls.map((p, i) => ({ p, i, g: pulls[i] })).filter(({ p, i, g }) => i !== index && g && p.boss === shown.pulls[index].boss);
@@ -355,7 +365,7 @@ function raiderFight(raider, index) {
   ...(sheet.opener ? [openerStrip(look, sheet)] : []),
   ...(sheet.role === 'healer' ? [] : burstCards(look, sheet)),
   ...(healed ? [healed] : []),
-  timed(look, ...(big.length ? [el('h5', 'part', 'Big cooldowns'), ...big, el('h5', 'part', healer ? 'Casts' : 'Rotation')] : []), ...(healer ? [] : [damage]), ...bars, ...mechanics),
+  timed(look, ...part('Big cooldowns', big), ...part('Potions and consumables', used), ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...bars]), ...mechanics),
   ...(ghost && !healer ? [el('p', 'note', `The pale line is this raider's best other pull here: number ${ghost.i + 1}, graded ${ghost.g.letter}. ${race}`)] : []));
 }
 
@@ -393,6 +403,8 @@ function sharedLane(look, buff) {
 // is the first one shown next time.
 const CHOSEN = 'wdw.raider', idOf = (r) => `${WDW.displayName(r.who)} ${r.sheet.key}`;
 let chosen = '', role = '';
+// Chosen instead of a raider.
+const RAID = '*';
 try { chosen = localStorage.getItem(CHOSEN) || ''; } catch { /* off: the best is shown */ }
 function choose(raider) {
   chosen = idOf(raider);
@@ -406,7 +418,7 @@ function rolePicks() {
     const b = el('button', 'quiet', text);
     b.type = 'button';
     b.setAttribute('aria-pressed', key === role);
-    b.addEventListener('click', () => { role = key; WDW.redraw($('tempo'), draw); });
+    b.addEventListener('click', () => { role = key; if (chosen === RAID) chosen = ''; WDW.redraw($('tempo'), draw); });
     return b;
   }))];
 }
@@ -415,9 +427,13 @@ function reports(index) {
   // Whoever has two sheets shows here with the one they were playing.
   const here = graded.filter((r) => WDW.look(detail, r.who).mine.some((c) => c.t >= 0) && (r.pulls[index] || !graded.some((o) => o !== r && o.who === r.who && (o.pulls[index] || o.seconds > r.seconds))))
     .sort((a, b) => score(b) - score(a));
-  if (!here.length) return [];
+  if (!here.length) return null;
   const picks = rolePicks(), listed = here.filter((r) => !role || r.sheet.role === role);
-  const open = listed.find((r) => idOf(r) === chosen) || listed.find((r) => chosen.startsWith(WDW.displayName(r.who) + ' ')) || listed[0];
+  const raid = chosen === RAID, open = raid ? null : listed.find((r) => idOf(r) === chosen) || listed.find((r) => chosen.startsWith(WDW.displayName(r.who) + ' ')) || listed[0];
+  const all = el('button', 'raider-pick', el('div', 'badge none', el('b', '', String(raidersOf(detail).length))), el('span', '', el('b', '', 'Whole raid'), el('small', '', 'Buffs, debuffs, deaths')));
+  all.type = 'button';
+  all.setAttribute('aria-pressed', raid);
+  all.addEventListener('click', () => { chosen = RAID; WDW.redraw($('tempo'), draw); });
   const tiles = listed.map((r) => {
     const g = r.pulls[index], name = el('b', '', WDW.displayName(r.who)), b = el('button', 'raider-pick', g ? WDW.badge(g.letter, g.score) : el('div', 'badge none', el('b', '', '?')), el('span', '', name, el('small', '', r.sheet.title)));
     b.type = 'button';
@@ -426,18 +442,18 @@ function reports(index) {
     b.addEventListener('click', () => { choose(r); WDW.redraw($('tempo'), draw); });
     return b;
   });
-  return [WDW.section('Reports', 'Everyone in this fight by grade. Pick one to see how it went.', ...picks, el('div', 'raider-picks', ...tiles)),
-    ...(open ? [raiderFight(open, index)] : [el('p', 'note', 'Nobody of that kind was in this fight.')])];
+  return [WDW.section('Reports', 'The whole raid, then everyone in this fight by grade. Pick one to see how it went.', ...picks, el('div', 'raider-picks', all, ...tiles)),
+    ...(raid ? raidFight(detail) : open ? [raiderFight(open, index), ...deathSection(detail, open.who)] : [el('p', 'note', 'Nobody of that kind was in this fight.')])];
 }
 
 const POTION = { name: 'Potions', get spells() { return WDW.potionSpells; }, cooldown: WDW.POTION_SECONDS, potion: true };
 const raidersOf = (detail) => Object.keys(shown.classes).filter((who) => detail.casts.some((c) => c.who === who && c.t >= 0))
   .sort((a, b) => shown.classes[a].localeCompare(shown.classes[b]) || a.localeCompare(b));
 
-let target = 0;
+let target = 0, cooldownClass = '';
 
 // Whatever of these a raider used, as its picture where it was used.
-function iconsLane(look, spells) {
+function iconsLane(look, spells, label = WDW.raiderLabel(look.who)) {
   const { seconds } = look.detail, box = track(look, 'pressed'), casts = look.casts(spells);
   for (const c of casts) {
     const item = WDW.SPELLS[c.spell], press = piece('press iconed', Math.max(0, c.t), undefined, seconds, item[1], c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}`);
@@ -445,13 +461,34 @@ function iconsLane(look, spells) {
     press.append(WDW.picture(item[2], item[1], 20));
     box.append(press);
   }
-  return lane(WDW.raiderLabel(look.who), String(casts.length), box);
+  return lane(label, String(casts.length), box);
+}
+
+// Every raider's big buttons, a class at a time.
+function cooldownSection(look, raiders) {
+  const has = raiders.filter((who) => WDW.cooldownsOf(kits[who]).length), classes = [...new Set(has.map((who) => shown.classes[who]))];
+  if (!has.length) return [];
+  const picked = classes.includes(cooldownClass) ? cooldownClass : classes.includes((graded[0] || {}).sheet?.className) ? graded[0].sheet.className : classes[0];
+  const picks = classes.map((c) => {
+    const b = el('button', 'quiet', c);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', c === picked);
+    b.style.setProperty('--class', WDW.CLASSES[c].color);
+    b.addEventListener('click', () => { cooldownClass = c; WDW.redraw($('tempo'), draw); });
+    return b;
+  });
+  const lanes = has.filter((who) => shown.classes[who] === picked).flatMap((who) => {
+    const mine = WDW.look(look.detail, who);
+    return [el('div', 'row lane whose', WDW.raiderLabel(who)), ...WDW.cooldownsOf(kits[who]).map((c) => pressedLane(mine, c))];
+  });
+  return [WDW.section('Big cooldowns', 'Racials, trinkets and class buttons each raider was seen to use at some point in the raid.', el('div', 'picks', ...picks), timed(look, ...lanes))];
 }
 
 // Who died when, and to what.
-function deathSection(detail) {
-  if (!detail.deaths.length) return [];
-  const deaths = [...detail.deaths].sort((a, b) => a.t - b.t);
+function deathSection(detail, who) {
+  const mine = detail.deaths.filter((d) => !who || d.who === who);
+  if (!mine.length) return [];
+  const deaths = mine.sort((a, b) => a.t - b.t);
   return [WDW.section('Deaths', 'The last hits each took, newest first.', el('ol', 'deaths', ...deaths.map((d) => {
     const hits = [...d.hits].reverse(), [last] = hits;
     return el('li', '', el('time', '', clock(d.t)), WDW.raiderLabel(d.who), el('div', '', last ? el('b', '', WDW.spellPicture(last.spell), last.spell + (last.by ? ` from ${last.by}` : '')) : el('span', 'note', 'No hit was logged just before.'),
@@ -461,8 +498,12 @@ function deathSection(detail) {
 function fightView(index) {
   const pull = shown.pulls[index], { detail } = pull;
   if (!detail || !detail.units.size) return [el('p', 'note', 'Too short to show anything.')];
+  return (reports(index) || raidFight(detail)).filter(Boolean);
+}
+
+// Everything that is about the raid and not one raider.
+function raidFight(detail) {
   const look = nobody(detail), out = [];
-  out.push(...reports(index).filter(Boolean));
   const mechanics = WDW.mechanicLanes(look);
   if (mechanics.length) out.push(WDW.section('Boss mechanics', 'Bars are as tall as how many raiders or adds at once. Hover one for who and when.', timed(look, ...bossLane(look), ...mechanics)));
   const boss = look.bosses[target] || look.bosses[0];
@@ -483,6 +524,7 @@ function fightView(index) {
   const buffs = WDW.RAID_BUFFS.map((b) => (b.on !== 'raid' || look.up(b.spells, 'raid', 'anyone').length ? sharedLane(look, b) : null)).filter(Boolean);
   if (buffs.length) out.push(WDW.section('Buffs on the raid', '', timed(look, ...buffs)));
   const raiders = raidersOf(detail);
+  out.push(...cooldownSection(look, raiders));
   const runes = raiders.filter((who) => WDW.look(detail, who).casts([...WDW.runeSpells, ...WDW.stoneSpells]).length);
   out.push(WDW.section('Potions', 'Out of how many there was time for. All potions share a two-minute cooldown.', timed(look, ...raiders.map((who) => pressedLane(WDW.look(detail, who), POTION, WDW.raiderLabel(who))))));
   if (runes.length) out.push(WDW.section('Runes and healthstones', '', timed(look, ...runes.map((who) => iconsLane(WDW.look(detail, who), [...WDW.runeSpells, ...WDW.stoneSpells])))));
