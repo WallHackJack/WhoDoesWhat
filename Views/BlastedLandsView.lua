@@ -9,8 +9,9 @@ local Fill = select(2, ...).Fill
 -- You can carry one of each buff's item, so a raid's worth is one used at the
 -- turn-in (the prepop) plus up to five in the bags. A row for each: the
 -- prepop's dropdown, then a checkbox per buff, with the reagents it is handed
--- in for and what they cost. Under them, everything picked added up. A buff
--- picked both ways is turned in twice and counts twice.
+-- in for and what they cost. Under them, everything picked added up,
+-- against what your bags hold. A buff picked both ways is turned in twice and
+-- counts twice.
 --
 -- Picks are per character. Auto keeps them on your role's
 -- (BlastedLandsByRole, Data.lua) until you change one yourself. Prices are the
@@ -23,11 +24,14 @@ local ICON = 24
 local TOTAL_ICON = 34
 local REAGENT_X = 390      -- the reagents column
 local REAGENT_STEP = 74    -- an icon, its "x10" and a gap
-local TOTAL_STEP = 88
+local TOTAL_STEP = 112     -- an icon, its "20/20", a tick and a gap
 local DIM = 0.4            -- a row that isn't picked
 
 local GREY = { 0.62, 0.62, 0.62 }
 local RED = { 1, 0.32, 0.28 }
+local GREEN = { 0.30, 0.85, 0.35 }
+local WHITE = { 1, 1, 1 }
+local TICK = " |TInterface\\RaidFrame\\ReadyCheck-Ready:16:16|t"
 local GOLD = { 1, 0.82, 0 }
 local NONE = "none"
 
@@ -196,6 +200,20 @@ local function SetReagents(icons, reagents)
     end
 end
 
+-- The total's icons: how many of each your bags hold out of what is needed,
+-- never past it, green with a tick once there is enough.
+local function SetTotals(icons, total)
+    SetReagents(icons, total)
+    for i, reagent in ipairs(total) do
+        local needed = reagent[2]
+        local held = math.min(GetItemCount(reagent[1]) or 0, needed)
+        local enough = held >= needed
+        local text = icons[i].count
+        text:SetText(held .. "/" .. needed .. (enough and TICK or ""))
+        text:SetTextColor(unpack(enough and GREEN or WHITE))
+    end
+end
+
 -- A row at `y`: its stripe, three reagent icons and the cost on the right.
 local function MakeRow(parent, y, index)
     local row = CreateFrame("Frame", nil, parent)
@@ -270,7 +288,7 @@ local function Refresh()
     end
 
     local total = TotalReagents(prepop, carry)
-    SetReagents(page.totalIcons, total)
+    SetTotals(page.totalIcons, total)
     page.empty:SetShown(#total == 0)
     page.totalCost:SetShown(#total > 0)
     local unpriced = SetCost(page.totalCost, total)
@@ -283,7 +301,7 @@ local function Refresh()
     end
 end
 
--- Repaint if the page is up: your role changed, or an item's name came in.
+-- Repaint if the page is up: your role or bags changed, or an item's name came in.
 function WhoDoesWhat:RefreshBlastedLandsView()
     if page and page:IsVisible() then Refresh() end
 end
@@ -390,6 +408,7 @@ function WhoDoesWhat:BuildBlastedLandsPage(parent)
     f:SetScript("OnShow", Refresh)
     -- Item names come in from the server a moment after first asked for.
     f:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    f:RegisterEvent("BAG_UPDATE_DELAYED") -- the total's bag counts
     f:SetScript("OnEvent", function(self)
         if self.queued or not self:IsVisible() then return end
         self.queued = true

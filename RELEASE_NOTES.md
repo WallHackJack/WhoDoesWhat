@@ -4,5 +4,5 @@
 - WoW Forever: the Buff Checklist no longer mixes up a sacrificed Voidwalker and Felhunter, and names both usual sacrifices for Demonology and Destruction.
 - Buff Checklist: after the wrong Demonic Sacrifice, right-clicking the demon slot summons the demon you picked.
 - Classic Era and WoW Forever: the status bars are shorter. Similar elixirs share one bar, whose tooltip says which ones each raider is missing, and the Blasted Lands and alcohol bars are hidden. Click More at the bottom for a bar each.
-- Classic Era and WoW Forever: a new Blasted Lands tab works out your Blasted Lands buffs. Pick a prepop and the ones to carry, or let Auto pick for your spec, and it totals the reagents to bring and what they cost.
+- Classic Era and WoW Forever: a new Blasted Lands tab works out your Blasted Lands buffs. Pick a prepop and the ones to carry, or let Auto pick for your spec, and it totals the reagents to bring, how many you already have, and what they cost.
 - Buff Checklist: right-clicking a poison you're out of crafts one, if you know it and have the reagents. If not, the tooltip says what's missing.
