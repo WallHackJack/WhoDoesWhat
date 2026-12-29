@@ -159,8 +159,9 @@ WDW.readySection = function (graded, detail) {
     // A druid is here once, as what suits what they brought.
     .sort((a, b) => b.ready.share - a.ready.share).filter((r, i, list) => list.findIndex((o) => o.who === r.who) === i);
   if (!all.length) return null;
-  return WDW.section('Ready at the pull', 'What everyone had on themselves as the fight began: flask, food, elixirs and weapon, against the best for their spec. A dim one is missing, an orange one has a better choice; hover for which. The points go on their grade.',
-    ...all.map((r) => el('div', 'ready-row', WDW.raiderLabel(r.who), el('div', 'share', percent(r.ready.share)), el('div', 'worth ' + (Math.round(r.ready.points) < 0 ? 'down' : 'up'), signed(r.ready.points)), el('div', 'ready-icons', ...[...r.ready.places].sort((a, b) => b.weight - a.weight).filter((p) => !p.unseen).map((p) => face(p, 26))))));
+  return el('section', 'graded wide', el('h5', '', 'Ready at the pull'), el('div', 'ready-rows',
+    ...all.map((r) => el('div', 'ready-row', WDW.raiderLabel(r.who), el('div', 'share', percent(r.ready.share)), el('div', 'worth ' + (Math.round(r.ready.points) < 0 ? 'down' : 'up'), signed(r.ready.points)), el('div', 'ready-icons', ...[...r.ready.places].sort((a, b) => b.weight - a.weight).filter((p) => !p.unseen).map((p) => face(p, 26)))))),
+    el('p', 'note', 'What everyone had on themselves as the fight began: flask, food, elixirs and weapon, against the best for their spec. A dim one is missing, an orange one has a better choice; hover for which. The points go on their grade.'));
 };
 
 // { share, of: 1 } for a row of pips, by fight.
