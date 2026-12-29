@@ -1295,6 +1295,14 @@ WhoDoesWhat.ConsumeReagents = {}
 for _, buff in ipairs(blastedLandsBuffs) do
     WhoDoesWhat.ConsumeReagents[buff.item] = buff.reagents
 end
+-- Left out of the ledger, in raids already saved too: on Forever, rogue
+-- poisons, which a rogue makes for next to nothing.
+WhoDoesWhat.ConsumeIgnored = {}
+if features.isForever then
+    for _, entry in ipairs(WhoDoesWhat.PoisonItems) do
+        WhoDoesWhat.ConsumeIgnored[entry[1]] = true
+    end
+end
 
 -- The Buff Checklist's Raid Prep section: the on-use consumables to have in
 -- your bags. Forever only so far; Classic Era and TBC need their own lists.

@@ -3,3 +3,4 @@
 - Buff Checklist: rogues can right-click a poison they're out of to craft one, and the tooltip says which reagents are missing.
 - WoW Forever: Raid Prep now includes Magic Resistance Potions, Juju Ember and Juju Chill.
 - Consumes: jujus and Blasted Lands buffs now cost what their turn-ins do instead of nothing, in raids already recorded too.
+- WoW Forever: rogue poisons no longer count in the Consumes tab, since rogues make their own.

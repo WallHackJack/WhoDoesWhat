@@ -81,7 +81,9 @@ local function ItemTotals(raid, uses, onlyWho)
     local byItem = {}
     for who, items in pairs(uses or {}) do
         if not onlyWho or who == onlyWho then
-            for id, count in pairs(items) do byItem[id] = (byItem[id] or 0) + count end
+            for id, count in pairs(items) do
+                if not WhoDoesWhat.ConsumeIgnored[id] then byItem[id] = (byItem[id] or 0) + count end
+            end
         end
     end
     local list = {}
@@ -100,9 +102,13 @@ end
 local function RaiderTotals(raid, uses)
     local list = {}
     for who, items in pairs(uses or {}) do
-        local copper = 0
-        for id, count in pairs(items) do copper = copper + count * (raid.prices[id] or 0) end
-        list[#list + 1] = { who = who, copper = copper }
+        local copper
+        for id, count in pairs(items) do
+            if not WhoDoesWhat.ConsumeIgnored[id] then
+                copper = (copper or 0) + count * (raid.prices[id] or 0)
+            end
+        end
+        if copper then list[#list + 1] = { who = who, copper = copper } end
     end
     table.sort(list, function(a, b)
         if a.copper ~= b.copper then return a.copper > b.copper end

@@ -92,7 +92,9 @@ local function BuildSpellMap()
     -- toward what was spent. Never a buff the scan or a death sees, since a
     -- weapon enchant shows on nobody's auras and survives dying.
     local weapon = {}
-    for _, entry in ipairs(WhoDoesWhat.WeaponEnchantItems or {}) do weapon[#weapon + 1] = entry[1] end
+    for _, entry in ipairs(WhoDoesWhat.WeaponEnchantItems or {}) do
+        if not WhoDoesWhat.ConsumeIgnored[entry[1]] then weapon[#weapon + 1] = entry[1] end
+    end
     MapItems(weapon)
     for _, lists in ipairs({ WhoDoesWhat.StatElixirItems or {},
         WhoDoesWhat.ScrollItems or {}, WhoDoesWhat.ElixirItems or {} }) do
@@ -313,7 +315,9 @@ local function CleanItems(items)
     for id, count in pairs(items) do
         if type(id) ~= "number" or type(count) ~= "number" then return nil end
         count = math.floor(count)
-        if count > 0 and count < 1000 then out[id] = count end
+        if count > 0 and count < 1000 and not WhoDoesWhat.ConsumeIgnored[id] then
+            out[id] = count
+        end
         n = n + 1
         if n > 200 then return nil end
     end
@@ -633,15 +637,17 @@ function WhoDoesWhat:SummarizeConsumeRaid(raid)
     local function Cost(uses)
         local total, perWho = 0, {}
         for who, items in pairs(uses or {}) do
-            local s = byWho[who] or { who = who, copper = 0, count = 0, items = {} }
-            byWho[who] = s
             for item, count in pairs(items) do
-                local copper = count * (raid.prices[item] or 0)
-                total = total + copper
-                perWho[who] = (perWho[who] or 0) + copper
-                s.copper = s.copper + copper
-                s.count = s.count + count
-                s.items[item] = (s.items[item] or 0) + count
+                if not WhoDoesWhat.ConsumeIgnored[item] then
+                    local s = byWho[who] or { who = who, copper = 0, count = 0, items = {} }
+                    byWho[who] = s
+                    local copper = count * (raid.prices[item] or 0)
+                    total = total + copper
+                    perWho[who] = (perWho[who] or 0) + copper
+                    s.copper = s.copper + copper
+                    s.count = s.count + count
+                    s.items[item] = (s.items[item] or 0) + count
+                end
             end
         end
         return total, perWho
