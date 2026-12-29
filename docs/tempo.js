@@ -140,13 +140,15 @@ function pressedLane(look, bar, label = bar.name) {
   u.casts.forEach((c, i) => {
     const from = Math.max(0, c.t), next = u.casts[i + 1], name = spellName(look.detail, c.spell);
     const begun = (a) => Math.abs(a.from - from) < 1.5, left = (a) => begun(a) && a.to - a.from > 3;
-    const buff = (bar.lasts && look.auras(bar.lasts, 'self', 'anyone').find(begun)) || (!bar.window && (look.auras([name], 'self', 'anyone').find(left) || look.auras([name], 'boss', 'me').find(left)));
+    const buff = (bar.lasts && look.auras(bar.lasts, 'self', 'anyone').find(begun)) || (!bar.window && (look.auras([name, look.name(c.spell)], 'self', 'anyone').find(left) || look.auras([name], 'boss', 'me').find(left)));
     const until = Math.min(seconds, buff ? buff.to : from + (bar.window || 0));
     // Something may have brought it back early.
     const back = Math.min(...u.ready.map(([a]) => a).filter((a) => a > from + 0.5), Infinity);
     const cooled = Math.min(seconds, c.t + bar.cooldown, next ? next.t : Infinity, back);
     box.append(piece('cooling', from, cooled, seconds, name, `On cooldown ${clock(from)} to ${clock(cooled)}`));
     const full = until > from && piece('up', from, until, seconds, name, `${clock(from)} to ${clock(until)}${withPoints(c)}`);
+    const brew = full && bar.potion && WDW.potionHue(name);
+    if (brew) full.style.setProperty('--hue', brew);
     if (full) { if (spends(bar)) full.append(sent(c)); box.append(full); }
     const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}`);
     const item = WDW.SPELLS[c.spell];

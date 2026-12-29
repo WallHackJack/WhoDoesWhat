@@ -800,6 +800,11 @@ WDW.HUES = {
   Garrote: '#8f1f24', Hemorrhage: '#ab2020', Rupture: '#d23a3a', 'Slice and Dice': '#ecc233', 'Blade Flurry': '#e08a2e', 'Adrenaline Rush': '#e6a84f',
   Premeditation: '#8d86b8', Vanish: '#7f8fa8', "Blackhand's Breadth": '#a9a39a', Rip: '#a3231f', Rake: '#d0562e', 'Power Infusion': '#e3c548',
 };
+// A potion's bar goes by what is in the bottle. Spellblasting and any other keep the page's own.
+const BREWS = [[/Frenzy/, '#d9382f'], [/Rage/, '#e0632b'], [/Healing/, '#ee5a5a'], [/Mender/, '#48a860'], [/Mana/, '#3d8fe0'], [/Stoneshield|Ironshield/, '#a8916a'], [/Invulnerability/, '#e0c04a'],
+  [/Swiftness|Nature Protection/, '#4fa82e'], [/Fire Protection/, '#f0672f'], [/Frost Protection|Free Action/, '#6fa8d0'], [/Shadow Protection|Rejuvenation/, '#b05ad8'], [/Arcane Protection|Demon Slaying/, '#c65fd0'],
+  [/Holy Protection/, '#e59ac0'], [/Magic Resistance/, '#a0509a'], [/Beast Slaying/, '#a89a3e'], [/Elemental Purging/, '#7a5af0'], [/Haste/, '#d08a50'], [/Destruction/, '#d0803c']];
+WDW.potionHue = (name) => (BREWS.find(([what]) => what.test(name)) || [])[1] || '';
 // The color for the first of these abilities that has one, or '' for none.
 WDW.spellHue = function (names) {
   const all = [].concat(names), own = all.find((name) => WDW.HUES[name]), id = PICTURES.get(all.find((name) => PICTURES.has(name)));
