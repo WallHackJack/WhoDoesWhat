@@ -132,6 +132,11 @@ WDW.signed = signed;
 
 const stateOf = (p) => (p.bonus ? 'bonus' : p.unseen ? 'unseen' : p.worth >= 0.95 ? 'full' : p.worth ? 'some' : 'none');
 const bestOf = (p) => either([...new Set(p.best.map(nameOf))].slice(0, 3));
+// The bonuses that would suit a spec (not chili, which the log can miss), any one of the Blasted Lands ones being enough.
+const suits = (sheet) => (sheet.role === 'healer' ? [[10692, 10693]] : sheet.role === 'tank' ? [[5665], [11371], [10668, 10667, 10669]]
+  : sheet.melee ? [[5665], agile === WANTS[sheet.key] ? [10669, 10667] : [10667, 10669]] : hunter === WANTS[sheet.key] ? [[5665], [10669]] : [[10692]]);
+const BLASTED = [10667, 10668, 10669, 10692, 10693];
+const spare = (sheet, ready) => suits(sheet).filter((list) => !ready.bonus.some((s) => list.includes(s) || (BLASTED.includes(s) && BLASTED.includes(list[0]))));
 // The best they had on, then bonuses, then what has a better choice, then what is missing.
 const ORDER = ['full', 'bonus', 'some', 'none', 'unseen'];
 const inOrder = (ready) => [...ready.places, ...ready.bonus.map((s) => ({ bonus: true, name: nameOf(s), had: [s], best: [], weight: 0 }))]
@@ -159,6 +164,7 @@ WDW.readyPanel = function (sheet, detail, who) {
   return [el('div', 'ready', el('h5', '', 'Ready at the pull ', el('b', '', percent(ready.share)), el('span', 'worth ' + (Math.round(ready.points) < 0 ? 'down' : 'up'), `${signed(ready.points)} on the grade`)),
     el('ul', '', ...order.map((p) => el('li', stateOf(p), face(p, 30), el('span', '', el('b', '', p.name), el('span', 'note', p.bonus ? 'Bonus' : p.unseen ? "Can't tell" : p.had.length ? [...new Set(p.had.map(nameOf))].join(' and ') : 'Nothing'))))),
     short.length ? el('p', 'note', 'Would add the most: ', short.map((p) => `${bestOf(p)}`).join('; ') + '.') : el('p', 'note', 'Nothing left to add.'),
+    ...(spare(sheet, ready).length ? [el('p', 'note', `Not on, but a nice bonus: ${spare(sheet, ready).map((list) => nameOf(list[0])).join(', ')}.`)] : []),
     ...(ready.also.length ? [el('p', 'note', `Also on: ${[...new Set(ready.also.map(nameOf))].join(', ')}.`)] : []))];
 };
 
