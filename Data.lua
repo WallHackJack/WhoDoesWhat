@@ -1155,9 +1155,8 @@ end
 -- repeatable quest on Wowhead 2026-12-28, the same on Forever and Classic Era.
 -- Every one gives 25 of its stat for an hour. All five share a one hour
 -- cooldown (SpellCategory 103) and only one buff can be up; each item is
--- unique, so you carry at most one of each. Nil where the tab isn't offered:
--- on TBC these are battle and guardian elixirs.
-WhoDoesWhat.BlastedLandsBuffs = features.isClassicEra and {
+-- unique, so you carry at most one of each.
+local blastedLandsBuffs = {
     { key = "strength", item = 8410, statKey = "CHECKLIST_STAT_STRENGTH", -- R.O.I.D.S.
       reagents = { { 8391, 3 }, { 8392, 2 }, { 8393, 1 } } },
     { key = "agility", item = 8412, statKey = "CHECKLIST_STAT_AGILITY", -- Ground Scorpok Assay
@@ -1168,7 +1167,9 @@ WhoDoesWhat.BlastedLandsBuffs = features.isClassicEra and {
       reagents = { { 8394, 10 }, { 8396, 2 } } },
     { key = "spirit", item = 8424, statKey = "CHECKLIST_STAT_SPIRIT", -- Gizzard Gum
       reagents = { { 8396, 10 }, { 8391, 2 } } },
-} or nil
+}
+-- Nil where the tab isn't offered: on TBC these are battle and guardian elixirs.
+WhoDoesWhat.BlastedLandsBuffs = features.isClassicEra and blastedLandsBuffs or nil
 -- Their reagents, in the order the tab's total lists them: Snickerfang Jowl,
 -- Blasted Boar Lung, Scorpok Pincer, Basilisk Brain, Vulture Gizzard.
 WhoDoesWhat.BlastedLandsReagents = { 8391, 8392, 8393, 8394, 8396 }
@@ -1276,11 +1277,24 @@ WhoDoesWhat.CombatConsumables = {
     -- TBC: Haste, Destruction, Ironshield
     22838, 22839, 22849,
 }
--- Priced as another item: a Demonic Rune sells as nothing, but it is a Dark
--- Rune's worth to whoever drinks it.
+-- Consumables that can't be sold, so the auction house has no price for them.
+-- Priced as another item: a Demonic Rune is a Dark Rune's worth to whoever
+-- drinks it, and Winterspring's turn-in gives three jujus for three E'ko.
 WhoDoesWhat.ConsumePriceAs = {
     [12662] = 20520, -- Demonic Rune -> Dark Rune
+    [12450] = 12430, -- Juju Flurry -> Frostsaber E'ko
+    [12451] = 12431, -- Juju Power -> Winterfall E'ko
+    [12455] = 12432, -- Juju Ember -> Shardtooth E'ko
+    [12457] = 12434, -- Juju Chill -> Chillwind E'ko
+    [12458] = 12433, -- Juju Guile -> Wildkin E'ko
+    [12459] = 12435, -- Juju Escape -> Ice Thistle E'ko
+    [12460] = 12436, -- Juju Might -> Frostmaul E'ko
 }
+-- Priced as what they are turned in for: item -> { { reagent, count }, ... }.
+WhoDoesWhat.ConsumeReagents = {}
+for _, buff in ipairs(blastedLandsBuffs) do
+    WhoDoesWhat.ConsumeReagents[buff.item] = buff.reagents
+end
 
 -- The Buff Checklist's Raid Prep section: the on-use consumables to have in
 -- your bags. Forever only so far; Classic Era and TBC need their own lists.

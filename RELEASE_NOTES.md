@@ -2,3 +2,4 @@
 - Classic Era and WoW Forever: the status bars are shorter, with similar elixirs sharing one bar. Click More at the bottom for a bar each.
 - Buff Checklist: rogues can right-click a poison they're out of to craft one, and the tooltip says which reagents are missing.
 - WoW Forever: Raid Prep now includes Magic Resistance Potions, Juju Ember and Juju Chill.
+- Consumes: jujus and Blasted Lands buffs now cost what their turn-ins do instead of nothing, in raids already recorded too.

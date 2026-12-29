@@ -113,8 +113,19 @@ local function Changed()
 end
 
 -- TSM's market value, else Auctionator's price, else nil (a conjured
--- healthstone). ConsumePriceAs prices one item as another.
+-- healthstone). ConsumePriceAs prices one item as another, and ConsumeReagents
+-- as what it is turned in for, once all of that has a price.
 local function MarketPrice(itemId)
+    local reagents = WhoDoesWhat.ConsumeReagents[itemId]
+    if reagents then
+        local copper = 0
+        for _, reagent in ipairs(reagents) do
+            local price = MarketPrice(reagent[1])
+            if not price or price <= 0 then return nil end
+            copper = copper + price * reagent[2]
+        end
+        return copper
+    end
     local id = WhoDoesWhat.ConsumePriceAs[itemId] or itemId
     if TSM_API and TSM_API.GetCustomPriceValue then
         local ok, value = pcall(TSM_API.GetCustomPriceValue, "dbmarket", "i:" .. id)
@@ -170,6 +181,34 @@ end
 local function Price(raid, itemId)
     if raid.prices[itemId] == nil then raid.prices[itemId] = PriceOf(itemId) end
     return raid.prices[itemId]
+end
+
+-- Price what `raid` holds at nothing, now that it may have a price: an item no
+-- scan had seen, or one an older version couldn't price (jujus, the Blasted
+-- Lands buffs). The raiders' lifetime totals gain the difference.
+local function FillMissingPrices(raid)
+    local filled = {}
+    for itemId, price in pairs(raid.prices) do
+        if price == 0 then
+            local now = PriceOf(itemId)
+            if now > 0 then filled[itemId] = now end
+        end
+    end
+    if not next(filled) then return end
+    for itemId, price in pairs(filled) do raid.prices[itemId] = price end
+    local totals = Ledger().totals
+    local function AddUses(uses)
+        for who, items in pairs(uses or {}) do
+            local mine = totals[who]
+            for itemId, count in pairs(items) do
+                if mine and filled[itemId] then
+                    mine.copper = mine.copper + count * filled[itemId]
+                end
+            end
+        end
+    end
+    AddUses(raid.trash)
+    for _, a in ipairs(raid.attempts) do AddUses(a.uses) end
 end
 
 -- A raider's lifetime totals move by `count` of `itemId`.
@@ -586,7 +625,9 @@ end
 --   trash     copper between pulls
 --   spenders[] { who, copper, count, items = { [item] = count } }, dearest first
 --   copper    the raid's total; lost, the deaths' total
+-- Anything saved without a price is priced first, if it has one by now.
 function WhoDoesWhat:SummarizeConsumeRaid(raid)
+    FillMissingPrices(raid)
     local sum = { pulls = {}, trash = 0, spenders = {}, copper = 0, lost = 0 }
     local byWho = {}
     local function Cost(uses)
