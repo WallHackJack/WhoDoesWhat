@@ -4,13 +4,16 @@
 'use strict';
 window.whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };
 
-let link = null, line = '', show = 0;
+let link = null, line = '', show = 0, place = null;
+const root = document.documentElement.style;
 const point = (type, x, y) => link.dispatchEvent(new MouseEvent(type, { bubbles: true, view: window, clientX: x, clientY: y }));
 
 function hide() {
   if (!link) return;
   point('mouseout', 0, 0);
   link.remove();
+  root.removeProperty('--x');
+  root.removeProperty('--y');
   link = null;
 }
 
@@ -21,6 +24,7 @@ window.addEventListener('message', (e) => {
   const { item, at } = e.data;
   line = String(e.data.line);
   show = e.data.show;
+  place = at;
   link = document.createElement('a');
   link.href = 'https://www.wowhead.com/forever/item=' + Number(item);
   link.dataset.wowhead = `item=${Number(item)}&domain=forever`;
@@ -42,6 +46,11 @@ new MutationObserver(() => {
       ours.textContent = line;
       cell.append(ours);
     } else if (cell.querySelector('.ours').textContent !== line) cell.querySelector('.ours').textContent = line;
+    const { width, height } = tip.getBoundingClientRect();
+    const x = Math.max(4, Math.min(place.x, innerWidth - width - 4)) + 'px';
+    const y = (place.y - height - 6 >= 4 ? place.y - height - 6 : place.y + place.h + 6) + 'px';
+    if (root.getPropertyValue('--x') !== x) root.setProperty('--x', x);
+    if (root.getPropertyValue('--y') !== y) root.setProperty('--y', y);
     parent.postMessage({ shown: show }, '*');
     return;
   }

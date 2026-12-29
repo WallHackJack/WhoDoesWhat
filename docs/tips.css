@@ -2,3 +2,6 @@
 html, body { margin: 0; height: 100%; background: transparent !important; overflow: hidden; }
 body > a { position: absolute; }
 .ours { color: #fff; padding-top: 6px; }
+/* Right over the item, or under it, where tips.js says; the item's icon is there already. */
+.wowhead-tooltip { position: fixed !important; left: var(--x, -2000px) !important; top: var(--y, -2000px) !important; }
+.whtt-tooltip-icon, .wowhead-tooltip > p { display: none !important; }
