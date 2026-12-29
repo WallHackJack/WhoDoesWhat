@@ -534,7 +534,7 @@ const POTION = { name: 'Potions', get spells() { return WDW.potionSpells; }, coo
 const raidersOf = (detail) => Object.keys(shown.classes).filter((who) => detail.casts.some((c) => c.who === who && c.t >= 0))
   .sort((a, b) => shown.classes[a].localeCompare(shown.classes[b]) || a.localeCompare(b));
 
-let target = 0;
+let target = null;
 
 // Whatever of these a raider used, as its picture where it was used.
 function iconsLane(look, spells, label = WDW.raiderLabel(look.who)) {
@@ -618,26 +618,50 @@ function fightView(index) {
 // A box of bars for the whole raid, with what there is to say about it underneath.
 const raidBox = (look, title, lanes, note) => el('section', 'graded wide', timed(look, el('h5', 'part', title), ...lanes), ...(note ? [el('p', 'note', note)] : []));
 
+// Who has what kept on them: whoever the main target is at the time, or one of them alone.
+function debuffBox(look) {
+  const { seconds } = look.detail, turns = look.focus.filter((f) => !f.brief && f.unit), follow = turns.length > 0;
+  const boss = look.bosses[target] || (follow ? null : look.bosses[0]), on = boss ? boss.guid : 'boss';
+  const reach = boss && look.bosses.length > 1 ? WDW.spans.cross(WDW.spans.cross(boss.melee.length ? boss.melee : look.open, [[0, boss.died ?? seconds]]), look.main(boss)) : look.open;
+  const seen = (d) => look.up(d.spells, on, 'anyone').length > 0;
+  const lanes = WDW.RAID_DEBUFFS.filter(seen).map((d) => keptLane(look, { ...d, by: 'anyone' }, on, reach));
+  const missing = WDW.RAID_DEBUFFS.filter((d) => ['Sunder Armor', 'Faerie Fire', 'Curse of Recklessness', 'Curse of the Elements', 'Judgement of Wisdom'].includes(d.name) && !seen(d)).map((d) => d.name);
+  const button = (index, text) => {
+    const pick = el('button', 'quiet', text);
+    pick.type = 'button';
+    pick.setAttribute('aria-pressed', index === (boss ? look.bosses.indexOf(boss) : null));
+    // Only this box changes, so the rest of the page stays as it is.
+    pick.addEventListener('click', () => {
+      target = index;
+      const next = debuffBox(look);
+      box.replaceWith(next);
+      next.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+    });
+    return pick;
+  };
+  const picks = look.bosses.length > 1 ? [el('div', 'picks', ...(follow ? [button(null, 'Main target')] : []), ...look.bosses.map((b, i) => button(i, b.name)))] : [];
+  // Whose turn it is, over the bars that follow it.
+  const whose = [];
+  if (!boss) {
+    const rail = el('div', 'track whose'), parts = look.bosses.flatMap((b) => look.main(b).map(([from, to]) => ({ b, from, to }))).sort((x, y) => x.from - y.from);
+    for (const { b, from, to } of parts) {
+      const part = piece('turn' + (turns.some((f) => f.unit === b) ? ' add' : ''), from, to, seconds, b.name, `The main target ${clock(from)} to ${clock(to)}`);
+      part.append(el('span', '', b.name));
+      rail.append(part);
+    }
+    whose.push(lane('Main target', '', rail, 'The bars below are what was on it at the time, and the shares are out of the time it was in reach.'));
+  }
+  const box = raidBox(look, boss ? `Debuffs on ${boss.name}` : 'Debuffs on the main target', [...picks, ...whose, ...lanes], missing.length ? `Never on it: ${missing.join(', ')}.` : '');
+  return box;
+}
+
 // Everything that is about the raid and not one raider.
 function raidFight(detail, roles = new Map()) {
   const look = nobody(detail), out = [];
   const mechanics = WDW.mechanicLanes(look);
   const prepared = WDW.readySection(graded, detail);
   if (prepared) out.push(prepared);
-  const boss = look.bosses[target] || look.bosses[0];
-  if (boss) {
-    const reach = look.bosses.length > 1 ? WDW.spans.cross(WDW.spans.cross(boss.melee.length ? boss.melee : look.open, [[0, boss.died ?? detail.seconds]]), look.main(boss)) : look.open;
-    const lanes = WDW.RAID_DEBUFFS.filter((d) => look.up(d.spells, boss.guid, 'anyone').length).map((d) => keptLane(look, { ...d, by: 'anyone' }, boss.guid, reach));
-    const missing = WDW.RAID_DEBUFFS.filter((d) => ['Sunder Armor', 'Faerie Fire', 'Curse of Recklessness', 'Curse of the Elements', 'Judgement of Wisdom'].includes(d.name) && !look.up(d.spells, boss.guid, 'anyone').length).map((d) => d.name);
-    const pick = look.bosses.length > 1 ? [el('div', 'picks', ...look.bosses.map((b) => {
-      const button = el('button', 'quiet', b.name);
-      button.type = 'button';
-      button.setAttribute('aria-pressed', b === boss);
-      button.addEventListener('click', () => { target = look.bosses.indexOf(b); WDW.redraw($('tempo'), draw); });
-      return button;
-    }))] : [];
-    out.push(raidBox(look, `Debuffs on ${boss.name}`, [...pick, ...lanes], missing.length ? `Never on it: ${missing.join(', ')}.` : ''));
-  }
+  if (look.bosses.length) out.push(debuffBox(look));
   const buffs = WDW.RAID_BUFFS.map((b) => (b.on !== 'raid' || look.up(b.spells, 'raid', 'anyone').length ? sharedLane(look, b) : null)).filter(Boolean);
   if (buffs.length) out.push(raidBox(look, 'Buffs on the raid', buffs));
   const raiders = raidersOf(detail);
@@ -766,7 +790,7 @@ let graded = [];
 function open(i) {
   WDW.hideTip();
   fight = i;
-  target = 0;
+  target = null;
   draw();
   const picked = $('fight-picks').querySelector('[aria-pressed=true]');
   picked.focus({ preventScroll: true });

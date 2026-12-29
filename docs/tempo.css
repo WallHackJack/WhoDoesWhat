@@ -244,3 +244,8 @@ img.spell { border-radius: 3px; flex: none; }
 .graded .deaths li:first-child { border-top: 0; }
 @media (max-width: 860px) { .graded .deaths li { grid-template-columns: 44px minmax(0, 1fr); } }
 @media (max-width: 960px) { .graded .ready-row .label { flex-direction: row-reverse; justify-content: flex-end; } }
+/* Whose debuffs the bars under it are. */
+.track.whose { background: none; height: 20px; }
+.whose .turn { display: flex; align-items: center; overflow: hidden; padding: 0 7px; font-size: 13px; line-height: 1; white-space: nowrap; color: var(--text); background: #ffffff14; box-shadow: inset 2px 0 #ffffff50; }
+.whose .turn.add { background: #ffd1002b; box-shadow: inset 2px 0 #ffd100; }
+.whose .turn span { overflow: hidden; text-overflow: ellipsis; }
