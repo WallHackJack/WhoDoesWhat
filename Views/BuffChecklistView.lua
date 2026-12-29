@@ -2623,6 +2623,14 @@ function watch.StopsEating(entry)
         or (kind ~= "elixir" and kind ~= "flask")
 end
 
+-- Whether a right-click tries to make this poison: the one you use is X'd out,
+-- with none left in your bags (PoisonCrafting.lua).
+function watch.Crafts(entry)
+    return entry.slot ~= nil and not entry.bare and entry.has ~= true
+        and (entry.useCount or 0) == 0
+        and WhoDoesWhat:PoisonRecipe(entry.useItem) ~= nil
+end
+
 local function AddTimeLeftLine(btn, text)
     local remaining = btn.expiresAt and (btn.expiresAt - GetTime())
     if remaining and remaining > 0 then
@@ -2757,6 +2765,9 @@ local function ShowTooltip(btn)
                 GameTooltip:AddLine(entry.wrongEdge
                     and L.CHECKLIST_WRONG_EDGE:format(name)
                     or L.CHECKLIST_OUT_OF:format(name), 1, 0.3, 0.3)
+                local problem = watch.Crafts(entry)
+                    and WhoDoesWhat:PoisonCraftProblem(entry.useItem, name)
+                if problem then GameTooltip:AddLine(problem, 1, 0.3, 0.3, true) end
             end
         else
             GameTooltip:AddLine(L.CHECKLIST_NONE_PICKED:format(PickNoun(entry)),
@@ -2794,6 +2805,10 @@ local function ShowTooltip(btn)
                 and L.CHECKLIST_HINT_CAST:format(entry.useSpell)
                 or L[USE_VERB_KEYS[entry.useVerb]]:format(entry.useName
                     or ItemName(entry.useItem)))
+        elseif watch.Crafts(entry)
+            and not WhoDoesWhat:PoisonCraftProblem(entry.useItem, ItemName(entry.useItem)) then
+            UI.AddTooltipHint(GameTooltip, L.HINT_RIGHT_CLICK,
+                L.CHECKLIST_HINT_CRAFT:format(ItemName(entry.useItem)))
         end
     end
     local ask = not entry.selfSupplied and (entry.isShout and L.CHECKLIST_HINT_ASK_PARTY
@@ -3065,6 +3080,9 @@ local function ConfigureUse(btn, entry)
         -- No secure action: PostClick summons it.
     elseif entry.useSpell then
         kind, value = "spell", entry.useSpell
+    elseif watch.Crafts(entry) then
+        -- PreClick drops this while Poisons is open; PostClick crafts.
+        kind, value = "macro", WhoDoesWhat:OpenPoisonsMacro()
     elseif CanUse(entry) and consumableCategory[entry.useItem] ~= "flask" then
         -- A flask has no secure action here: PostClick asks first.
         kind, value = ItemUseAction(entry, entry.useItem)
@@ -3091,11 +3109,12 @@ local function ConfigureUse(btn, entry)
     end
     -- A slot with a picker: the snippet opens it on left-click, and on
     -- right-click while there is nothing to use (a bare weapon's right-click
-    -- strips its enchant instead). Its contents are filled at the end of the
-    -- same refresh (FillPickers).
+    -- strips its enchant instead, and an X'd out poison's crafts one). Its
+    -- contents are filled at the end of the same refresh (FillPickers).
     btn:SetAttribute("picks", entry.pick and true or nil)
     btn:SetAttribute("pickOnRight",
-        (entry.pick and not entry.bare and not CanUse(entry)) and true or nil)
+        (entry.pick and not entry.bare and not CanUse(entry)
+            and not watch.Crafts(entry)) and true or nil)
     btn.pickerFrame = entry.pick and EnsurePicker(entry.pick) or nil
     if entry.pick then
         SecureHandlerSetFrameRef(btn, "picker", btn.pickerFrame)
@@ -3266,12 +3285,20 @@ local function CreateButton(index)
     btn:SetScript("OnEnter", ShowTooltip)
     btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     UI.AttachDrag(btn, frame)
+    btn:SetScript("PreClick", function(self, mouseButton)
+        if mouseButton == "RightButton" and self.entry and watch.Crafts(self.entry) then
+            WhoDoesWhat:ArmPoisonCraft(self)
+        end
+    end)
     btn:SetScript("PostClick", function(self, mouseButton, down)
         local entry = self.entry
         if down or not entry or IsAltKeyDown() then return end
         local plainRight = mouseButton == "RightButton" and not IsShiftKeyDown()
         if plainRight and consumableCategory[entry.useItem] == "flask" and CanUse(entry) then
             WhoDoesWhat:ConfirmFlask(entry.useItem)
+        elseif plainRight and watch.Crafts(entry) then
+            -- The new poison reaches your bags as its own refresh.
+            WhoDoesWhat:CraftPoison(entry.useItem, ItemName(entry.useItem))
         elseif plainRight then
             -- Whatever that used lands shortly; follow it, then once more in
             -- case the aura or the bag count took its time.

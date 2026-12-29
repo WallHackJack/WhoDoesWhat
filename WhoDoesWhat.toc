@@ -71,6 +71,7 @@ ConsumeLedger.lua
 Assignments.lua
 AssignmentsActions.lua
 TotemAssignments.lua
+PoisonCrafting.lua
 ActionItems.lua
 FakeRaid.lua
 Sync.lua

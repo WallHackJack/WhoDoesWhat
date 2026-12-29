@@ -1578,6 +1578,15 @@ L["CHECKLIST_FLASK_DRINK"] = "Drink"
 L["CHECKLIST_HINT_FEED"] = "Feed %s"
 L["CHECKLIST_HINT_READ"] = "Read %s"
 L["CHECKLIST_HINT_APPLY"] = "Apply %s"
+L["CHECKLIST_HINT_CRAFT"] = "Craft %s"
+-- Right-clicking a poison you have run out of. %s is the poison, but for
+-- POISON_MISSING, where it is a list of POISON_REAGENT.
+L["POISON_NOT_LEARNED"] = "You haven't learned to make %s."
+L["POISON_REAGENT"] = "{count} {item}"
+L["POISON_MISSING"] = "Reagents missing: %s."
+L["POISON_CLICK_AGAIN"] = "Poisons is open. Right-click again to craft %s."
+L["POISON_NO_WINDOW"] = "Couldn't open Poisons to craft %s. Have you learned it?"
+L["POISON_NOT_LISTED"] = "%s isn't in your Poisons window. Either you haven't learned it or a filter hides it."
 L["CHECKLIST_HINT_ASK_PARTY"] = "Ask your party"
 L["CHECKLIST_HINT_ASK"] = "Ask %s"
 -- Asking for a buff (party chat, or a whisper in the caster's language).

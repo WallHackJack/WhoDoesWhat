@@ -678,6 +678,58 @@ for _, pair in ipairs(WhoDoesWhat.PoisonItems) do
     table.insert(WhoDoesWhat.WeaponEnchantItems, pair)
 end
 
+-- Poison item -> the spell that makes it and what it takes ({ item, count }),
+-- for PoisonCrafting.lua. From the client's own spell tables: Classic Era
+-- 1.15.9 and Forever 1.60.1 agree, TBC 2.5.6 takes different reagents.
+WhoDoesWhat.PoisonRecipes = features.isClassicEra and {
+    [6947] = { spell = 8681, reagents = { { 2928, 1 }, { 3371, 1 } } }, -- Instant Poison
+    [6949] = { spell = 8687, reagents = { { 2928, 3 }, { 3372, 1 } } }, -- Instant Poison II
+    [6950] = { spell = 8691, reagents = { { 8924, 1 }, { 3372, 1 } } }, -- Instant Poison III
+    [8926] = { spell = 11341, reagents = { { 8924, 2 }, { 8925, 1 } } }, -- Instant Poison IV
+    [8927] = { spell = 11342, reagents = { { 8924, 3 }, { 8925, 1 } } }, -- Instant Poison V
+    [8928] = { spell = 11343, reagents = { { 8924, 4 }, { 8925, 1 } } }, -- Instant Poison VI
+    [2892] = { spell = 2835, reagents = { { 5173, 1 }, { 3372, 1 } } }, -- Deadly Poison
+    [2893] = { spell = 2837, reagents = { { 5173, 2 }, { 3372, 1 } } }, -- Deadly Poison II
+    [8984] = { spell = 11357, reagents = { { 5173, 3 }, { 8925, 1 } } }, -- Deadly Poison III
+    [8985] = { spell = 11358, reagents = { { 5173, 5 }, { 8925, 1 } } }, -- Deadly Poison IV
+    [20844] = { spell = 25347, reagents = { { 5173, 7 }, { 8925, 1 } } }, -- Deadly Poison V
+    [10918] = { spell = 13220, reagents = { { 2930, 1 }, { 5173, 1 }, { 3372, 1 } } }, -- Wound Poison
+    [10920] = { spell = 13228, reagents = { { 2930, 1 }, { 5173, 2 }, { 3372, 1 } } }, -- Wound Poison II
+    [10921] = { spell = 13229, reagents = { { 8923, 1 }, { 5173, 2 }, { 8925, 1 } } }, -- Wound Poison III
+    [10922] = { spell = 13230, reagents = { { 8923, 2 }, { 5173, 2 }, { 8925, 1 } } }, -- Wound Poison IV
+    [3775] = { spell = 3420, reagents = { { 2930, 1 }, { 3371, 1 } } }, -- Crippling Poison
+    [3776] = { spell = 3421, reagents = { { 8923, 3 }, { 8925, 1 } } }, -- Crippling Poison II
+    [5237] = { spell = 5763, reagents = { { 2928, 1 }, { 2930, 1 }, { 3371, 1 } } }, -- Mind-numbing Poison
+    [6951] = { spell = 8694, reagents = { { 2928, 4 }, { 2930, 4 }, { 3372, 1 } } }, -- Mind-numbing Poison II
+    [9186] = { spell = 11400, reagents = { { 8924, 2 }, { 8923, 2 }, { 8925, 1 } } }, -- Mind-numbing Poison III
+} or {
+    [6947] = { spell = 8681, reagents = { { 2928, 1 }, { 3371, 1 } } }, -- Instant Poison
+    [6949] = { spell = 8687, reagents = { { 2928, 1 }, { 3372, 1 } } }, -- Instant Poison II
+    [6950] = { spell = 8691, reagents = { { 8924, 2 }, { 3372, 1 } } }, -- Instant Poison III
+    [8926] = { spell = 11341, reagents = { { 8924, 1 }, { 8925, 1 } } }, -- Instant Poison IV
+    [8927] = { spell = 11342, reagents = { { 8924, 2 }, { 8925, 1 } } }, -- Instant Poison V
+    [8928] = { spell = 11343, reagents = { { 8924, 2 }, { 8925, 1 } } }, -- Instant Poison VI
+    [21927] = { spell = 26892, reagents = { { 2931, 1 }, { 8925, 1 } } }, -- Instant Poison VII
+    [2892] = { spell = 2835, reagents = { { 5173, 1 }, { 3372, 1 } } }, -- Deadly Poison
+    [2893] = { spell = 2837, reagents = { { 5173, 2 }, { 3372, 1 } } }, -- Deadly Poison II
+    [8984] = { spell = 11357, reagents = { { 5173, 1 }, { 8925, 1 } } }, -- Deadly Poison III
+    [8985] = { spell = 11358, reagents = { { 5173, 2 }, { 8925, 1 } } }, -- Deadly Poison IV
+    [20844] = { spell = 25347, reagents = { { 5173, 2 }, { 8925, 1 } } }, -- Deadly Poison V
+    [22053] = { spell = 26969, reagents = { { 2931, 1 }, { 8925, 1 } } }, -- Deadly Poison VI
+    [22054] = { spell = 27282, reagents = { { 2931, 1 }, { 8925, 1 } } }, -- Deadly Poison VII
+    [10918] = { spell = 13220, reagents = { { 2930, 1 }, { 3372, 1 } } }, -- Wound Poison
+    [10920] = { spell = 13228, reagents = { { 2930, 1 }, { 5173, 1 }, { 3372, 1 } } }, -- Wound Poison II
+    [10921] = { spell = 13229, reagents = { { 8923, 1 }, { 8925, 1 } } }, -- Wound Poison III
+    [10922] = { spell = 13230, reagents = { { 8923, 1 }, { 5173, 1 }, { 8925, 1 } } }, -- Wound Poison IV
+    [22055] = { spell = 27283, reagents = { { 8923, 2 }, { 8925, 1 } } }, -- Wound Poison V
+    [3775] = { spell = 3420, reagents = { { 2930, 1 }, { 3371, 1 } } }, -- Crippling Poison
+    [3776] = { spell = 3421, reagents = { { 8923, 1 }, { 8925, 1 } } }, -- Crippling Poison II
+    [5237] = { spell = 5763, reagents = { { 2928, 1 }, { 3371, 1 } } }, -- Mind-numbing Poison
+    [6951] = { spell = 8694, reagents = { { 8923, 1 }, { 3372, 1 } } }, -- Mind-numbing Poison II
+    [9186] = { spell = 11400, reagents = { { 8923, 1 }, { 8925, 1 } } }, -- Mind-numbing Poison III
+    [21835] = { spell = 26786, reagents = { { 2931, 1 }, { 5173, 1 }, { 8925, 1 } } }, -- Anesthetic Poison
+}
+
 -- Forever's Firestones and Spellstones, the same shape: an imbue of their own
 -- that sits beside a wizard oil the way a poison does, so a warlock's weapon
 -- gets a slot for one. Kept out of the list above: elsewhere they are off-hand
