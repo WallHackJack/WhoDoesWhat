@@ -172,6 +172,16 @@ const FOE = /^(?:Creature|Vehicle|GameObject)-|^0*$/;
 WDW.focusOf = (detail) => [...detail.foes].filter(([, foe]) => (FOCUS[detail.enc] || []).includes(foe.name))
   .map(([guid, foe]) => ({ guid, ...foe, brief: detail.enc in BRIEF, to: foe.died ?? detail.seconds, unit: detail.units.get(guid) }));
 
+// Massive hits somebody can take for the others, and what that spares them. Each one the log
+// proves is worth a point, up to SOAK_MOST in a fight; nobody loses any for not soaking.
+const SOAKS = {
+  'Shadow Strike': 'it takes nearly all of a tank’s armor', 'Cosmic Wrath': 'about 6,700 damage on a tank', 'Chain Lightning': 'about 3,500 damage, and it jumps on',
+  'Arcane Orb': 'each of the first three to step in spares every raider about 1,500 damage',
+};
+const SOAK_MOST = 3;
+WDW.soaksOf = (detail, who) => (detail.soaks || []).filter((s) => SOAKS[s.spell] && (!who || s.who === who));
+WDW.soakPoints = (detail, who) => Math.min(SOAK_MOST, WDW.soaksOf(detail, who).length);
+
 // When the boss was off somewhere, each { name, says, from, to }.
 const phases = new WeakMap();
 WDW.phasesOf = function (detail) {
@@ -198,10 +208,11 @@ WDW.phasesOf = function (detail) {
 // The rows for a fight: what the table says of it, or all there is to say of a new boss.
 function rowsOf(detail) {
   const off = (PHASES[detail.enc] || []).map((p) => ({ kind: 'phase', name: p.name, spells: [], says: p.says, key: true }));
+  off.push({ kind: 'soak', name: 'Soaked', spells: [], says: `Massive hits somebody took for the others. Each adds a point to their grade, up to ${SOAK_MOST} a fight` });
   if (MECHANICS[detail.enc]) return [...off, ...MECHANICS[detail.enc]];
   const debuffs = new Set(detail.auras.filter((a) => (detail.foes.has(a.by) || /^0*$/.test(a.by)) && !FOE.test(a.on) && a.on !== 'raid').map((a) => detail.spells[a.spell]));
   const adds = new Set([...detail.foes.values()].filter((f) => f.called).map((f) => f.name));
-  return [...[...adds].map((name) => add(name)), ...[...debuffs].filter((name) => name && !DULL.test(name)).map((name) => on(name))];
+  return [...off, ...[...adds].map((name) => add(name)), ...[...debuffs].filter((name) => name && !DULL.test(name)).map((name) => on(name))];
 }
 
 // ---------------------------------------------------------------------------
@@ -256,6 +267,24 @@ function faced(name) {
 }
 
 const DRAW = {
+  soak(look, r, who) {
+    const { piece, track, lane } = WDW.pieces, { detail } = look, all = WDW.soaksOf(detail, who), box = track(look, 'help');
+    if (!all.length) return [];
+    // Several who stepped into the same one share a mark.
+    const marks = [];
+    for (const s of all) {
+      const last = marks.at(-1);
+      if (last && !s.into && last.spell === s.spell && s.t - last.t < 6) last.names.push(WDW.displayName(s.who));
+      else marks.push({ ...s, names: [WDW.displayName(s.who)] });
+    }
+    for (const s of marks) {
+      const press = piece('press iconed', s.t, undefined, detail.seconds, s.spell, `${s.into ? `Into ${s.names[0]}’s ${s.into}` : `Soaked by ${s.names.join(', ')}`} at ${clock(s.t)}: ${SOAKS[s.spell]}`);
+      press.style.left = `min(${press.style.left}, 100% - 20px)`;
+      press.append(WDW.spellPicture(s.spell, 22));
+      box.append(press);
+    }
+    return [lane(r.name, plural(all.length, 'hit') + (who ? `, +${WDW.soakPoints(detail, who)} on the grade` : ''), box, r.says)];
+  },
   phase(look, r) {
     const { piece, track, lane } = WDW.pieces, all = WDW.phasesOf(look.detail).filter((p) => p.name === r.name), box = track(look, 'phase');
     if (!all.length) return [];
@@ -318,6 +347,7 @@ WDW.mechanicLanes = function (look, who) {
   const out = [];
   for (const r of rowsOf(look.detail)) {
     if (!who) out.push(...DRAW[r.kind](look, r));
+    else if (r.kind === 'soak') out.push(...DRAW.soak(look, r, who));
     else if (r.kind === 'on') out.push(ownLane(look, r, who));
     else if (r.key) out.push(...DRAW[r.kind](look, r));
   }
