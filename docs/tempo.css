@@ -318,3 +318,5 @@ img.spell { border-radius: 3px; flex: none; }
 /* A critical tick of a bleed, and a critical Hemorrhage. */
 .track > .up.crit { background: color-mix(in srgb, var(--hue) 35%, #ffb340); border-radius: 0; }
 .track > .mark-at.crit { background: #ffc24a; }
+/* The most a Death Mark could deal, as it moved (marks.js). */
+.track .cap-line { height: 0; border-top: 2px dotted #ffffff8c; pointer-events: none; z-index: 1; animation: none; }

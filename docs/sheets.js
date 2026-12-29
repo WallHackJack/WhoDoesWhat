@@ -162,7 +162,7 @@ const SUB_OPENER = [
   { name: 'Death Mark', spells: ['Death Mark'] }];
 const subtlety = {
   key: 'subtlety', className: 'Rogue', specs: ['Subtlety'], title: 'Subtlety Rogue', role: 'damage', melee: true,
-  strikes: { spell: 'Death Mark', name: 'Death Mark hits', all: (look) => WDW.deathMarks(look), tip: (look, m) => ({ name: WDW.markName(m), line: WDW.markLine(m), draw: () => WDW.markTip(look, m) }) },
+  strikes: { spell: 'Death Mark', name: 'Death Mark hits', all: (look) => WDW.deathMarks(look), caps: (look) => WDW.markCaps(look), tip: (look, m) => ({ name: WDW.markName(m), line: WDW.markLine(m), draw: () => WDW.markTip(look, m) }) },
   opener: SUB_OPENER,
   // From the first press of it to the first Death Mark going off: { from, to, amount }.
   opened(look) {

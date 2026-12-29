@@ -35,7 +35,7 @@ const PREPULL = 20;
 const REMEMBER = 1800;
 // Only one of a shaman's air totems stands at a time, for five minutes at most.
 const AIR = /^(?:Windfury|Grace of Air|Grounding|Windwall|Nature Resistance|Tranquil Air|Sentry) Totem$|^Totemic Recall$/;
-const TOTEM_SECONDS = 300;
+const TOTEM_SECONDS = 300, CRUSADER = 15;
 // A boss no weapon has reached for this long was out of reach.
 const AWAY = 4;
 WDW.WINDFURY = 10614;
@@ -104,6 +104,8 @@ WDW.fightReader = function (gaps = false) {
   const ownerOf = (guid) => names[owners[guid]];
   // Everyone's buffs and debuffs right now, fights or not: on -> "by spell" -> aura.
   const open = new Map(), totems = new Map();
+  // Attack power as each raider's own lines last gave it, and Crusader: how many are up, since when.
+  const might = {}, holy = {};
   let first = null, recent = [], begun = {}, hurt = {}, procs = [], swings = [], pull = null, started = 0, detail = null, orb = null, marking = {};
 
   const idOf = (guid, name) => (isPlayer(guid) ? name : guid);
@@ -193,6 +195,27 @@ WDW.fightReader = function (gaps = false) {
     else mark.hits.push([t, name, amount, crit ? 1 : 0]);
   }
 
+  // Attack power stands on a raider's own presses and swings, when they changed.
+  function strength(f, at) {
+    const swing = f[0] === 'SWING_DAMAGE';
+    if (!(swing ? f[9] === f[1] : f[0] === 'SPELL_CAST_SUCCESS' && (gaps || f[12] === f[1]))) return;
+    const now = +f[swing ? 13 : 16];
+    if (!now || might[f[2]] === now) return;
+    might[f[2]] = now;
+    if (detail) (detail.power[f[2]] = detail.power[f[2]] || []).push([at - started, now]);
+  }
+  // Crusader goes off for each weapon by itself: a second one started while the first is up
+  // is the other weapon's, a renewed one the same weapon's.
+  function crusader(who, kind, at) {
+    const was = holy[who] && at - holy[who].at < CRUSADER + 1 ? holy[who].up : 0, gone = kind === 'SPELL_AURA_REMOVED';
+    const up = gone ? Math.max(0, was - 1) : kind === 'SPELL_AURA_APPLIED' ? Math.min(2, was + 1) : Math.max(1, was);
+    holy[who] = { up, at: gone && holy[who] ? holy[who].at : at };
+    if (!detail) return;
+    const all = detail.holy[who] = detail.holy[who] || { procs: [], up: was ? [[0, was]] : [] };
+    if (!gone) all.procs.push(at - started);
+    if (up !== was) all.up.push([at - started, up]);
+  }
+
   // A shaman's Windfury is gone, by now at the latest.
   function fell(who, at) {
     const since = totems.get(who);
@@ -277,6 +300,7 @@ WDW.fightReader = function (gaps = false) {
       const kind = f[0];
       first = first ?? at;
       if (isPlayer(f[1])) names[f[1]] = f[2];
+      if (isPlayer(f[1])) strength(f, at);
       if (detail) rage(f, at - started);
       // Only read for what the one hit has left.
       if (kind === 'SWING_DAMAGE_LANDED') return;
@@ -304,6 +328,7 @@ WDW.fightReader = function (gaps = false) {
         if (!isPlayer(f[5]) && !isCreature(f[5])) return;
         spells[f[9]] = f[10];
         const on = idOf(f[5], f[6]), by = idOf(f[1], f[2]);
+        if (f[9] === '20007' || f[9] === 20007) crusader(on, kind, at);
         if (kind === 'SPELL_AURA_REMOVED') close(on, by + ' ' + f[9], at);
         else {
           if (gaps && detail && !kind.startsWith('SPELL_AURA_APPLIED') && !(open.has(on) && open.get(on).has(by + ' ' + f[9]))) had(on, by + ' ' + f[9]);
@@ -366,7 +391,9 @@ WDW.fightReader = function (gaps = false) {
       // One that ran out where the log couldn't see.
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], crits: [], rage: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
+      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
+      for (const who in might) detail.power[who] = [[0, might[who]]];
+      for (const who in holy) if (holy[who].up && at - holy[who].at < CRUSADER) detail.holy[who] = { procs: [], up: [[0, holy[who].up]] };
       for (const c of recent) {
         if (at - c.at <= PREPULL) detail.casts.push({ ...c, t: c.at - at, begun: c.begun - at });
         (detail.last[c.who] = detail.last[c.who] || {})[c.spell] = at - c.at;
@@ -375,7 +402,8 @@ WDW.fightReader = function (gaps = false) {
     // What a raider wore as the pull began, which the log lists then. One that ended out of
     // sight is still open here and is dropped; one put on out of sight is added. Some are
     // never listed (Battle Shout, forms, auras), so those stay.
-    worn(who, auras, nameOf, at, gear) {
+    worn(who, auras, nameOf, at, gear, stats) {
+      if (stats) detail.stats[who] = stats;
       detail.wore[who] = auras.map((a) => a[1]);
       detail.gear[who] = gear;
       const mine = open.get(who) || new Map(), now = new Set(auras.map((a) => a[1]));
@@ -424,6 +452,8 @@ WDW.fightReader = function (gaps = false) {
         const mine = swings.filter(([t, by]) => by === who && stood.some((a) => t >= a.from && t <= a.to)).map(([t]) => t), edges = [0, ...detail.gusts.filter((g) => g[1] === who).map(([t]) => t), detail.seconds];
         for (let i = 1; i < edges.length; i++) if (mine.filter((t) => t > edges[i - 1] && t < edges[i]).length >= DRY) detail.still.push([edges[i - 1], edges[i], who]);
       }
+      // Only Death Marks ask for it.
+      for (const who in detail.power) if (!detail.marks.some((m) => m.who === who)) delete detail.power[who];
       pull.detail = detail;
       pull = detail = null;
     },

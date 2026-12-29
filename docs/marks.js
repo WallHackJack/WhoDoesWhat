@@ -18,20 +18,58 @@ const STORED = 0.144;
 const storedOf = (points, name, amount) => (BLEEDS.includes(name) ? 2 : DIRECT.test(name) ? 1 : 0) * STORED * points * amount;
 // The caps in the ability's text by points, as shares of the one at five.
 const CAPS = [0, 0.28, 0.46, 0.64, 0.82, 1];
-// The cap at five points, by attack power: fitted to the 150 capped ones in the logs, most
-// within 4%. Critical strike raises it too, but the log doesn't tell it.
-const capOf = (power, lit) => 2000 + 0.95 * (power || 2050) + (lit ? 190 : 0);
+// The cap at five points: a base and attack power, times one plus the chance to crit. Fitted
+// to 131 capped ones in the logs: half within 1%, nine in ten within 3%. The log has agility,
+// gear and stones at the pull and every buff since, but no crit chance, so its size here is
+// the fit's, and only the differences mean something. It is read as the mark goes off.
+const STONE = 2506, BASE = 2302.5, PER_POWER = 0.371;
+const capOf = (power, crit) => (BASE + PER_POWER * power) * (1 + crit / 100);
+// Before the log gave stats, by attack power alone.
+const roughCap = (power, lit) => 2000 + 0.95 * (power || 2050) + (lit ? 190 : 0);
+// What moves it in a fight: [name, spells, attack power, crit].
+const MOVES = [["Elune's Light", ["Elune's Light"], 0, 10], ['Leader of the Pack', ['Leader of the Pack'], 0, 5], ['Moonkin Aura', ['Moonkin Aura'], 0, 3],
+  ['Major Frenzy Potion', ['Major Frenzy Potion'], 80, 0], ['Potion of Beast Slaying', ['Potion of Beast Slaying'], 140, 0]];
+const stepAt = (steps, t) => { let now = 0; for (const [from, n] of steps || []) if (from <= t) now = n; else break; return now; };
+// The cap at that moment and what of it came from where, or null without the stats for it.
+function capAt(look, t) {
+  const { detail, who } = look, stats = detail.stats && detail.stats[who], steps = detail.power && detail.power[who];
+  if (!stats || !stats.agility || !steps) return null;
+  const gear = detail.gear[who] || [], stones = gear.filter((g) => g[3] === STONE).length, weapons = Math.max(gear.filter((g) => g[2] === 1900).length, stepAt((detail.holy[who] || {}).up, t)), holy = stepAt((detail.holy[who] || {}).up, t);
+  const on = MOVES.filter(([, spells]) => look.isUp(spells, 'self', 'anyone', t));
+  const power = (stepAt(steps, t) || steps[0][1]), beast = on.some(([name]) => name === 'Potion of Beast Slaying') ? 140 : 0;
+  const crit = 3.28 + stats.agility / 34.9 + stats.crit / 14 + 2 * stones + on.reduce((sum, [, , , c]) => sum + c, 0), cap = capOf(power + beast, crit);
+  const from = on.map(([name, , ap, c]) => [name, cap - capOf(power + beast - ap, crit - c)]);
+  if (holy) from.push([holy > 1 ? 'both Crusaders' : 'Crusader', cap - capOf(power + beast - 100 * holy, crit)]);
+  if (stones) from.push([`${stones === 1 ? 'an elemental sharpening stone' : 'elemental sharpening stones'}`, cap - capOf(power + beast, crit - 2 * stones)]);
+  // The same with what a rogue can bring up themselves.
+  const lack = MOVES.filter(([name]) => (name === "Elune's Light" || name === 'Major Frenzy Potion') && !on.some(([n]) => n === name));
+  const best = capOf(power + beast + lack.reduce((sum, [, , ap]) => sum + ap, 0) + 100 * (weapons - holy), crit + lack.reduce((sum, [, , , c]) => sum + c, 0) + 2 * (2 - stones));
+  const missing = [...lack.map(([name]) => name), ...(holy < weapons ? [holy ? 'the second Crusader' : weapons > 1 ? 'both Crusaders' : 'Crusader'] : []), ...(stones < 2 ? ['elemental sharpening stones'] : [])];
+  return { cap, power, from, best, missing };
+}
 // What three Hemorrhages in the window make it: nearly always the cap.
 const ENOUGH = 3;
 // Judged by the share of the most, with some allowance for luck.
 const LEVELS = [0.7, 0.85, 0.95];
 
-const known = new WeakMap();
+const known = new WeakMap(), scales = new WeakMap();
 // Every Death Mark: [{ t, points, energy, landed, burst, most, share, judged, rank, capped, stored,
 // bleeds: [{ name, share, ticks, amount, lost }], hemos, ... }]. `rank` is null where it can't be judged.
 WDW.deathMarks = function (look) {
   if (!known.has(look)) known.set(look, all(look));
   return known.get(look);
+};
+// The cap through the whole fight, for five points or what Power Overwhelming lets them count
+// for: [[from, to, cap]].
+WDW.markCaps = function (look) {
+  if (!WDW.deathMarks(look).length || !capAt(look, 0)) return [];
+  const out = [], own = scales.get(look) || 1;
+  for (let t = 0; t < look.detail.seconds; t += 0.5) {
+    if (look.dead.some(([a, b]) => t >= a && t < b)) continue;
+    const cap = capAt(look, t).cap * own * (look.isUp(['Power Overwhelming'], 'self', 'anyone', t) ? CAPS[4] : 1), last = out.at(-1), to = Math.min(look.detail.seconds, t + 0.5);
+    if (last && last[1] === t && Math.abs(last[2] - cap) < 12) last[1] = to; else out.push([t, to, cap]);
+  }
+  return out;
 };
 function all(look) {
   const { detail } = look, tally = (detail.tally[look.who] || { damage: {} }).damage;
@@ -46,16 +84,22 @@ function all(look) {
     const usual = Object.entries(sums).reduce((sum, [name, s]) => sum + storedOf(c.worth || c.points, name, s.times * mean(name)), 0);
     const target = detail.units.get(c.on), reach = target ? cross(target.melee, look.alive) : look.alive;
     return { t: c.t, points: c.points, worth: c.worth || c.points, lent: !!c.worth, energy: c.energy, on: c.on, landed: kept.landed ?? null, burst, stored, usual, sums, within, away: length(within) - length(cross(within, reach)),
-      cap: capOf(kept.power, look.isUp(["Elune's Light"], 'self', 'anyone', c.t)) };
+      ...(({ cap, ...stand }) => ({ cap, stand: stand.power ? stand : null }))(capAt(look, Math.max(c.t, to - 0.4)) || { cap: roughCap(kept.power, look.isUp(["Elune's Light"], 'self', 'anyone', c.t)) }) };
   });
   // A rogue whose own capped ones came out lower or higher has a cap of their own.
   const seen = marks.filter((m) => m.points && m.landed !== null && m.stored > m.burst * 1.02 + 30).map((m) => m.burst / (m.cap * CAPS[m.worth])).sort((a, b) => b - a);
-  const own = !seen.length ? 1 : seen.length > 1 && seen[1] > seen[0] * 0.95 ? Math.min(1.1, (seen[0] + seen[1]) / 2) : Math.max(0.94, Math.min(1.1, seen[0]));
+  const near = seen.filter((r) => r > seen[0] * 0.95), own = !seen.length ? 1 : Math.max(0.94, Math.min(1.1, near[Math.floor(near.length / 2)]));
+  scales.set(look, own);
   const share = (names, on, by, within) => length(cross(look.up(names, on, by), within)) / (length(within) || 1);
   return marks.map((m) => {
     // Where a finisher can't count for five, the most is what it can.
-    const top = m.lent ? 4 : 5, most = Math.max(m.burst, m.cap * own * CAPS[top]), limit = most * CAPS[m.worth] / CAPS[top];
-    const capped = m.landed !== null && m.stored > m.burst * 1.02 + 30 && m.burst > limit * 0.93, got = m.burst / most;
+    const top = m.lent ? 4 : 5;
+    let most = Math.max(m.burst, m.cap * own * CAPS[top]);
+    const limit = most * CAPS[m.worth] / CAPS[top];
+    const capped = m.landed !== null && m.stored > m.burst * 1.02 + 30 && m.burst > limit * 0.93;
+    // One that ran into its cap tells the cap itself.
+    if (capped && m.worth === top) most = m.burst;
+    const got = m.burst / most;
     const hemo = share(['Hemorrhage'], m.on || 'boss', 'me', m.within), span = length(m.within) || 1;
     const bleeds = BLEEDS.map((name) => {
       const up = share([name], m.on || 'boss', 'me', m.within), s = m.sums[name] || { times: 0, amount: 0, crits: 0 }, missed = (1 - up) * span / WDW.BLEED_TICKS[name];
@@ -69,7 +113,7 @@ function all(look) {
     // Half of what bad luck with criticals took is given back.
     const judged = Math.min(1, got + Math.max(0, Math.min(m.usual, limit) / most - got) / 2);
     const excused = m.landed === null || !m.points || m.away > 1.5;
-    return { ...m, most, capped, bleeds, hemos, landedHemos, hemo, slice: share(['Slice and Dice'], 'self', 'me', m.within), share: got, judged,
+    return { ...m, most, scale: own * CAPS[m.worth], capped, bleeds, hemos, landedHemos, hemo, slice: share(['Slice and Dice'], 'self', 'me', m.within), share: got, judged,
       full: m.worth >= top, exact: capped && m.worth === top, burstLost: { points: less(Math.min(at5, most) - m.burst), hemos: less(Math.max(0, ENOUGH - landedHemos) * storedOf(m.worth, 'Hemorrhage', mean('Hemorrhage'))),
         hemo: hemo < 0.97 ? less((1 - hemo) * bleeds.reduce((sum, b) => sum + storedOf(m.worth, b.name, b.amount), 0) * 0.4) : 0 },
       rank: excused ? null : LEVELS.filter((from) => judged >= from).length,
@@ -150,17 +194,29 @@ WDW.markTip = function (look, m) {
   row(good(m.landedHemos >= ENOUGH || m.capped), 'Hemorrhages inside', `${m.hemos} cast` + (m.landedHemos < m.hemos ? `, ${m.landedHemos} hit` : ''), m.capped ? 0 : m.burstLost.hemos);
   row('', 'Slice and Dice', m.slice ? `up ${percent(m.slice)}` : 'not up');
   row('', 'Weapon hits', `${times((m.sums.Melee || { times: 0 }).times, 'swing')}` + (m.crits[1] ? `, ${m.crits[0]} of ${m.crits[1]} crit` : ''));
+  if (m.stand && m.landed !== null && m.worth) {
+    const line = WDW.markCaps(look), caps = line.map(([, , cap]) => cap), s = m.scale;
+    row('', 'Its cap', `${m.capped ? '' : 'about '}${whole(m.capped ? m.burst : m.cap * s)}`);
+    row('', 'Attack power', whole(m.stand.power));
+    if (caps.length) row('', 'Cap over the fight', `${whole(Math.min(...caps))} to ${whole(Math.max(...caps))}`);
+    if (m.stand.missing.length) row('', 'Highest it could go', `about ${whole(m.stand.best * s)}`);
+  }
   if (m.energy !== null) row('', 'Energy when pressed', String(m.energy));
   out.append(rows);
   const helped = boosts(look, m);
   out.append(el('div', 'mark-boosts', el('span', '', 'Consumables and buffs'), ...(helped.length ? helped.map(([name, face, pressed]) => { const pic = face(); return el('span', 'boost', ...(pic ? [pic] : []), name + (pressed ? ', used inside' : '')); }) : [el('span', 'none', 'none running')])));
+  if (m.stand && m.landed !== null && m.worth) {
+    const from = m.stand.from.filter(([, n]) => n * m.scale >= 10).sort((a, b) => b[1] - a[1]);
+    out.append(el('div', 'mark-boosts', el('span', '', 'What raised the cap'), ...(from.length ? from.map(([name, n]) => el('span', 'boost', `${name} +${whole(n * m.scale)}`)) : [el('span', 'none', 'nothing extra')])));
+    if (m.stand.missing.length) out.append(el('div', 'mark-boosts', el('span', '', 'Would raise it more'), ...m.stand.missing.map((name) => el('span', 'boost', name))));
+  }
   const [worst] = m.exact ? [] : causes(m);
   const say = m.landed === null ? 'The target died or the fight ended before it went off.'
     : m.away > 1.5 ? `The target couldn't be hit for ${m.away.toFixed(1)} of the ${WINDOW} seconds, so it isn't judged.`
     : m.capped ? `Hit its cap for ${m.points} combo point${m.points === 1 ? '' : 's'}: ${whole(m.stored - m.burst)} more was stored than it could deal.` + (m.full ? '' : ' Five points raise the cap.')
     : worst ? `Cost the most: ${worst[0]}, about ${whole(worst[1])} damage.` + (m.judged > m.share + 0.03 ? ' Few criticals too, and half of that is forgiven.' : '')
     : m.judged > m.share + 0.02 ? 'Nothing was missing, but few of the hits were criticals. Half of that is forgiven.' : m.rank === 3 ? 'Nothing was missing.' : 'Bleeds and points were there: more strikes inside would have filled it.';
-  out.append(el('p', 'mark-say', say), el('p', 'note', `Pressed at ${clock(m.t)}${m.landed === null ? '' : `, went off at ${clock(m.landed)}. ${m.exact ? '' : 'The most is worked out from attack power. '}Losses are estimates.`}${m.lent ? ' With Power Overwhelming a finisher is free but counts for one point fewer, so the most is lower.' : ''}`));
+  out.append(el('p', 'mark-say', say), el('p', 'note', `Pressed at ${clock(m.t)}${m.landed === null ? '' : `, went off at ${clock(m.landed)}. ${m.exact ? '' : 'The cap is worked out from attack power, gear and buffs, mostly within 2%. '}Losses are estimates.`}${m.lent ? ' With Power Overwhelming a finisher is free but counts for one point fewer, so the most is lower.' : ''}`));
   return [out];
 };
 })(globalThis.WDW = globalThis.WDW || {});

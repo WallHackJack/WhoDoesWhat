@@ -133,7 +133,7 @@ WDW.logReader = function () {
     } else if (kind === 4) {
       if (pull) readCombatant(line, f[1], pull, raid);
       if (pull && fights && raid.names[f[1]]) {
-        fights.worn(raid.names[f[1]], pull.worn.get(f[1]), (guid) => raid.names[guid] || guid, t, WDW.gearIn(line));
+        fights.worn(raid.names[f[1]], pull.worn.get(f[1]), (guid) => raid.names[guid] || guid, t, WDW.gearIn(line), { agility: +f[4] || 0, crit: +f[12] || 0 });
       }
     } else if (f[9] !== '1') {
       // The last field marks one only playing dead.

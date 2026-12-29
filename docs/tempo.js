@@ -401,7 +401,7 @@ function hitsKey(all, counted) {
 // and as far over its picture as it hit hard. Only the picture tells what the ability does.
 const FACE = 24;
 function blocksLane(look, sheet, bar) {
-  const all = sheet.strikes.all(look), { seconds } = look.detail, name = sheet.strikes.spell, most = Math.max(...all.map((m) => m.burst), 1);
+  const all = sheet.strikes.all(look), { seconds } = look.detail, name = sheet.strikes.spell, caps = sheet.strikes.caps ? sheet.strikes.caps(look) : [], most = Math.max(...all.map((m) => m.burst), ...caps.map(([, , cap]) => cap), 1);
   const box = track(look, 'blocks'), scale = railWidth() / seconds, u = bar && bar.cooldown ? look.uses(bar.spells, bar.cooldown, bar.resets, bar.shared) : null;
   if (u) {
     box.append(...idleLines(look, bar, u));
@@ -409,6 +409,12 @@ function blocksLane(look, sheet, bar) {
       const to = Math.min(seconds, c.t + bar.cooldown, ...(u.casts[i + 1] ? [u.casts[i + 1].t] : []));
       box.append(...cooling(Math.max(0, c.t), to, seconds, 'On cooldown', `${clock(c.t)} to ${clock(to)}`));
     });
+  }
+  // The most one could deal as attack power and crit came and went: a block that reaches it is capped.
+  for (const [a, b, cap] of caps) {
+    const line = piece('cap-line', a, b, seconds);
+    line.style.bottom = `calc(${FACE + 5}px + (100% - ${FACE + 5}px) * ${(cap / most).toFixed(3)} - 1px)`;
+    box.append(line);
   }
   all.forEach((m, i) => {
     const [word, letter] = m.rank === null ? ['', 'B'] : RANKS[m.rank], gap = all[i + 1] ? (all[i + 1].t - m.t) * scale : Infinity, lasted = m.landed ? m.landed - m.t : 0, wide = Math.max(FACE + 4, lasted * scale);
@@ -437,7 +443,7 @@ function blocksLane(look, sheet, bar) {
     box.append(press);
   }
   const value = u ? `${u.used} of ${u.possible}` : String(all.length);
-  return [lane(name, value, box, 'Each block is as wide as it lasted and as tall as it hit hard', [name]), hitsKey(all, true)];
+  return [lane(name, value, box, `Each block is as wide as it lasted and as tall as it hit hard${caps.length ? '. The dotted line is the cap, which moves with attack power and crit' : ''}`, [name]), hitsKey(all, true)];
 }
 
 // Energy as a line and combo points as steps under it. The log has both at every press, and
@@ -575,6 +581,24 @@ function healing(look) {
 
 // What others gave this raider: Windfury for those who swing, and what else helps them.
 const FOR = { 'Leader of the Pack': 'physical', 'Battle Shout': 'melee', 'Trueshot Aura': 'physical', 'Moonkin Aura': 'caster' };
+// Crusader on their weapons: half as tall with one up, taller with both, a line at every proc.
+function crusaderLane(look, sheet) {
+  const { detail } = look, { seconds } = detail, mine = detail.holy && detail.holy[look.who], has = (detail.gear[look.who] || []).filter((g) => g[2] === 1900).length;
+  if (sheet.role === 'healer' || !(sheet.melee || sheet.className === 'Hunter') || (!mine && !has)) return [];
+  const { procs, up } = mine || { procs: [], up: [] }, box = colored(track(look, 'kept marked'), { name: 'Holy Strength', spells: ['Holy Strength'] }), stood = [];
+  up.forEach(([from, n], i) => {
+    const to = up[i + 1] ? up[i + 1][0] : Math.min(seconds, from + 15);
+    if (!n || to <= from) return;
+    stood.push([from, to]);
+    const bar = piece('up', from, to, seconds, n > 1 ? 'Crusader on both weapons' : 'Crusader', `${clock(from)} to ${clock(to)}, ${n * 100} Strength`);
+    bar.style.height = n > 1 ? '80%' : '45%';
+    box.append(bar);
+  });
+  for (const t of procs) box.append(piece('press', t, undefined, seconds, 'Crusader proc', `At ${clock(t)}`));
+  const alive = WDW.spans.without([[0, seconds]], look.dead), share = length(alive) ? length(WDW.spans.cross(WDW.spans.union(stood), alive)) / length(alive) : 0;
+  return [lane('Crusader', `${percent(share)}, ${procs.length}x`, box, 'Every line is a proc: 100 Strength for 15 seconds. The bar is taller while both weapons have one up', ['Holy Strength'])];
+}
+
 function nearLanes(look, sheet) {
   const { detail } = look, hunter = sheet.className === 'Hunter', healer = sheet.role === 'healer', kind = sheet.melee ? ['melee', 'physical'] : hunter ? ['physical'] : ['caster'];
   const own = new Set(sheet.bars.map((bar) => bar.name)), out = [];
@@ -657,6 +681,7 @@ function raiderFight(raider, index) {
 
   // What the boss did to them, and what everybody plays around.
   const did = WDW.mechanicLanes(look, who), mechanics = part('Boss mechanics', did);
+  big.push(...crusaderLane(look, sheet));
   const box = (...lanes) => (lanes.length ? [el('div', 'graded wide', timed(look, ...lanes))] : []);
 
   const first = grade && fixes(grade, 3);

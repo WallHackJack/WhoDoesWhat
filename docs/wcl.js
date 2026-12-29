@@ -268,7 +268,7 @@ async function readFights(report, info, everyone, who, pullOf, between, onProgre
       const name = who.get(e.sourceID), worn = e.auras || [];
       for (const a of worn) if (a.name && !names.has(a.ability)) names.set(a.ability, a.name);
       reader.worn(name, worn.map((a) => [a.source, a.ability]), (by) => unit(by)[1], (info.startTime + e.timestamp) / 1000,
-        (e.gear || []).map((g) => [g.id || 0, g.itemLevel || 0, +g.permanentEnchant || 0, +g.temporaryEnchant || 0]));
+        (e.gear || []).map((g) => [g.id || 0, g.itemLevel || 0, +g.permanentEnchant || 0, +g.temporaryEnchant || 0]), { agility: e.agility || 0, crit: e.critMelee || 0 });
       // A potion still working was drunk just before.
       for (const a of worn) if (WDW.potionSpells.includes(a.ability) && !WDW.SPELLS[a.ability][3]) reader.before(name, a.ability, 5);
       return null;
