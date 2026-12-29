@@ -101,6 +101,54 @@ const opener = (weight, steps) => ({
 });
 
 // ---------------------------------------------------------------------------
+// The last seconds of a boss
+// ---------------------------------------------------------------------------
+
+// About as long as it takes to build five points again, from our logs: with less than that
+// left there is no better finisher to come, so any points are the right ones to spend.
+const LAST = 10;
+// Seconds until what a press was aimed at died, or Infinity. A press on themselves goes by the
+// end of the fight, where that was a kill.
+WDW.left = function (look, c) {
+  const boss = look.bosses.find((b) => b.guid === c.on), end = boss && boss.died !== undefined ? boss.died : look.detail.kill ? look.detail.seconds : Infinity;
+  return end < c.t - 1 ? Infinity : Math.max(0, end - c.t);
+};
+WDW.isLast = (look, c) => c.points > 0 && WDW.left(look, c) <= LAST;
+// Letting these fall off then costs nothing; what was still up counts as before.
+const upToTheEnd = (mark, spell, on) => ({ ...mark, get(look, within, kit) {
+  const { seconds, kill } = look.detail;
+  return mark.get(look, kill ? cross(within, WDW.spans.union([[0, seconds - LAST], ...look.up([spell], on, 'me')])) : within, kit);
+} });
+// Finishers that take a while to pay, by how long they last with 1 to 5 points.
+const SLOW = { 'Slice and Dice': [13, 17, 22, 26, 30], Rupture: [14, 16, 18, 20, 22], Rip: [12, 12, 12, 12, 12], 'Death Mark': [6, 6, 6, 6, 6] };
+// Those pressed with the boss nearly dead, which died with most of it unused:
+// [{ name, t, left }]. Its health, 8% or less, is how the raider could tell.
+WDW.tooLate = function (look) {
+  const out = [];
+  if (!look.detail.kill) return out;
+  const health = (b, t) => (b.hp.filter(([at]) => at <= t).at(-1) || [0, 1])[1];
+  for (const c of look.casts(Object.keys(SLOW))) {
+    const name = look.name(c.spell), left = WDW.left(look, c), target = look.bosses.find((b) => b.guid === c.on);
+    if (c.t < 0 || !c.points || left > 8 || left >= SLOW[name][Math.min(5, c.points) - 1] * (name === 'Death Mark' ? 1 : 0.5)) continue;
+    const alive = target ? [target] : look.bosses.filter((b) => b.hp.length && !(b.died < c.t));
+    if (!alive.length || Math.min(...alive.map((b) => health(b, c.t))) > 0.08) continue;
+    // Its burst made it, or it had run out and there was still a little time to use it.
+    if (name === 'Death Mark' && look.detail.hits.some((h) => h.who === look.who && h.spell === name && h.t > c.t + 1)) continue;
+    if (name === 'Slice and Dice' && left > 4 && !look.isUp([name], 'self', 'me', c.t - 0.3)) continue;
+    out.push({ name, t: c.t, left });
+  }
+  return out;
+};
+const lastPoints = (weight, spell) => ({
+  key: 'last', name: 'Points spent as the boss dies', weight, zero: 0, full: 1, show: percent,
+  get(look) {
+    const late = WDW.tooLate(look), good = look.casts([spell]).filter((c) => c.t >= 0 && WDW.isLast(look, c)).length;
+    return late.length + good ? { value: good / (late.length + good), late } : null;
+  },
+  fix: (m) => `With the boss nearly dead, ${spell} at any combo points. ${m.late.slice(0, 2).map((l) => `${l.name} at ${clock(l.t)} had only ${Math.max(1, Math.round(l.left))} second${Math.round(l.left) > 1 ? 's' : ''} left to pay off`).join(', and ')}.`,
+});
+
+// ---------------------------------------------------------------------------
 // Subtlety rogue
 // ---------------------------------------------------------------------------
 
@@ -146,11 +194,12 @@ const subtlety = {
       get: (look) => { const all = WDW.deathMarks(look); return all.length ? { value: all.filter((m) => m.rank >= 2).length / all.length, bad: all.filter((m) => m.rank < 2).map((m) => m.t) } : null; },
       fix: (m) => `Get Garrote and Rupture rolling at 4 or 5 points before you mark. Weak ones at ${m.bad.slice(0, 4).map(clock).join(', ')}${m.bad.length > 4 ? ` and ${m.bad.length - 4} more` : ''}.` },
     kept('garrote', 'Garrote', 'Garrote', 13, 0.6, 0.97),
-    kept('rupture', 'Rupture', 'Rupture', 12, 0.55, 0.9, 8),
+    upToTheEnd(kept('rupture', 'Rupture', 'Rupture', 12, 0.55, 0.9, 8), 'Rupture', 'boss'),
     kept('hemorrhage', 'Hemorrhage', 'Hemorrhage', 10, 0.6, 0.95),
     rate('shank', 'Shanks', 'Shank', 10, 3, 5.3, 'Press Shank as soon as it is ready.'),
     capped(8),
     big(10, [ELUNE, FRENZY, TEA, { name: 'Premeditation', spells: ['Premeditation'], cooldown: 120, resets: ['Preparation'] }]),
+    lastPoints(5, 'Eviscerate'),
     opener(5, SUB_OPENER),
   ],
 };
@@ -161,13 +210,14 @@ const subtlety = {
 
 // Every Ferocious Bite: [{ t, points, energy, rip, burst, crit, safe, good }]. The
 // rule is five points and three seconds of Rip left, which is graded, and 70 energy (40 on
-// Clearcasting), which hardly anybody waits for and so is only shown.
+// Clearcasting), which hardly anybody waits for and so is only shown. As the boss dies any is good.
 WDW.bites = function (look) {
   const bursts = look.detail.hits.filter((h) => h.who === look.who && h.spell === 'Ferocious Bite');
-  return look.casts(['Ferocious Bite']).filter((c) => c.t >= 0).map(({ t, points, energy, cost, on }) => {
+  return look.casts(['Ferocious Bite']).filter((c) => c.t >= 0).map((c) => {
+    const { t, points, energy, cost, on } = c, last = WDW.isLast(look, c);
     const rip = Math.max(0, ...look.auras(['Rip'], on || 'boss', 'me').filter((a) => a.from <= t && a.to >= t).map((a) => a.to - t));
     const clear = look.isUp(['Clearcasting'], 'self', 'anyone', t - 0.1), hit = bursts.find((h) => Math.abs(h.t - t) < 0.6);
-    return { t, points, energy, rip, clear, burst: hit ? hit.amount : 0, crit: !!hit && hit.crit, safe: points >= 5 && rip >= 3, good: points >= 5 && rip >= 3 && (energy === null || energy >= (clear ? 40 : cost ? 70 : 0)) };
+    return { t, points, energy, rip, clear, burst: hit ? hit.amount : 0, crit: !!hit && hit.crit, last, safe: last || (points >= 5 && rip >= 3), good: last || (points >= 5 && rip >= 3 && (energy === null || energy >= (clear ? 40 : cost ? 70 : 0))) };
   });
 };
 const CAT_OPENER = [
@@ -178,7 +228,7 @@ const cat = {
   key: 'cat', className: 'Druid', specs: ['Feral', 'Guardian'], title: 'Feral Cat', role: 'damage', melee: true,
   short: 'Too little time as a cat to grade.',
   strikes: { spell: 'Ferocious Bite', name: 'Bites', all: (look) => WDW.bites(look).map((b) => ({ ...b, rank: b.good ? 3 : b.safe ? 1 : 0,
-    has: [`${b.points} points`, b.energy === null ? 'free' : `${b.energy} energy${b.clear ? ' on Clearcasting' : ''}`, b.rip ? `${b.rip.toFixed(1)} seconds of Rip left` : 'no Rip up'] })) },
+    has: [`${b.points} points`, b.energy === null ? 'free' : `${b.energy} energy${b.clear ? ' on Clearcasting' : ''}`, b.rip ? `${b.rip.toFixed(1)} seconds of Rip left` : 'no Rip up', ...(b.last ? ['the boss about to die'] : [])] })) },
   opener: CAT_OPENER,
   // Only the time in cat form is a cat's to answer for.
   within: (look) => {
@@ -199,7 +249,7 @@ const cat = {
     { name: 'Barkskin', spells: ['Barkskin'], cooldown: 60, lasts: ['Barkskin'], ifSeen: true, saved: true },
   ],
   marks: [
-    kept('rip', 'Rip', 'Rip', 22, 0.45, 0.9, 8),
+    upToTheEnd(kept('rip', 'Rip', 'Rip', 22, 0.45, 0.9, 8), 'Rip', 'boss'),
     kept('rake', 'Rake', 'Rake', 15, 0.5, 0.93),
     rate('shift', 'Shifting Powers', 'Shifting Power', 18, 2.5, 6.5, 'Shift for energy more often.', { grace: 5, unless: 'Power Overwhelming' }),
     rate('shred', 'Shreds', 'Shred', 14, 6, 15, 'Shred more.'),
@@ -209,6 +259,7 @@ const cat = {
     capped(8),
     big(10, [ELUNE, FRENZY, TEA]),
     { ...kept('faerie', 'Faerie Fire', 'Faerie Fire', 4, 0.6, 0.97, 8, 'anyone') },
+    lastPoints(5, 'Ferocious Bite'),
     opener(5, CAT_OPENER),
   ],
 };
@@ -231,7 +282,7 @@ WDW.medals = function (sheet, look, grade, best) {
   } else if (sheet.key === 'cat') {
     if (mark('rip').value >= 0.85 && mark('rake').value >= 0.85) give('Bled dry', 'Rip and Rake hardly ever fell off');
     if (mark('shift').value >= 6) give('Shapeshifter', `${mark('shift').value.toFixed(1)} Shifting Powers a minute`);
-    if (WDW.bites(look).filter((b) => b.good).length >= 2) give('Big teeth', 'Two or more perfect Ferocious Bites');
+    if (WDW.bites(look).filter((b) => b.good && b.points >= 5).length >= 2) give('Big teeth', 'Two or more perfect Ferocious Bites');
   } else {
     const all = sheet.strikes ? sheet.strikes.all(look) : [], top = Math.max(0, ...all.map((m) => m.burst));
     if (top && top > best.burst && best.pulls) give('Big one', `This raider's hardest ${sheet.strikes.spell} of the night: ${top.toLocaleString()}`);
@@ -253,7 +304,7 @@ WDW.medals = function (sheet, look, grade, best) {
 
 WDW.SHEETS = [subtlety, cat];
 // What specs.js builds its sheets from.
-WDW.marks = { kept, rate, capped, big, opener, ELUNE, TEA, FRENZY, BREADTH };
+WDW.marks = { kept, rate, capped, big, opener, upToTheEnd, lastPoints, ELUNE, TEA, FRENZY, BREADTH };
 
 // ---------------------------------------------------------------------------
 // The whole raid's bars

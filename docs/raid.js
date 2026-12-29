@@ -327,6 +327,8 @@ WDW.pile = function (raid, from = -Infinity, to = Infinity) {
   const group = new Set(pulls.flatMap((p) => [...p.worn.keys()]));
   const out = { zone: raid.zone, codes: raid.codes, trash: {}, worn: {}, early: {}, enchants: {}, lost: {}, classes: {}, specs: {},
     pulls: [] };
+  // How it ended counts in the grades (sheets.js).
+  for (const p of pulls) if (p.detail) p.detail.kill = p.kill;
   const kept = pulls.map((p) => within(p.at) && { enc: p.enc, boss: p.boss, at: Math.floor(p.at), kill: p.kill, uses: {}, lost: {}, detail: p.detail });
   out.pulls = kept.filter(Boolean);
   const specs = specsOf(raid);

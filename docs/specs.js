@@ -12,7 +12,7 @@
 (function (WDW) {
 'use strict';
 
-const { percent, clock, marks: { kept, rate, capped, big, opener, ELUNE, TEA, FRENZY, BREADTH }, spans: { union, cross, without, settled, length, inside } } = WDW;
+const { percent, clock, marks: { kept, rate, capped, big, opener, upToTheEnd, lastPoints, ELUNE, TEA, FRENZY, BREADTH }, spans: { union, cross, without, settled, length, inside } } = WDW;
 
 // ---------------------------------------------------------------------------
 // Marks more than one of them uses
@@ -102,7 +102,8 @@ const withBuff = (buff, need = 1, word = buff) => (look, c, t) => {
 };
 const eviscerates = (need) => strikes('Eviscerate', 'Eviscerates', (look, c) => {
   const slice = look.isUp(['Slice and Dice'], 'self', 'anyone', c.t);
-  return { rank: c.points >= need && slice ? 3 : c.points >= need - 1 && slice ? 2 : c.points >= need - 1 || slice ? 1 : 0, has: [`${c.points} points`, slice ? 'Slice and Dice up' : 'no Slice and Dice'] };
+  const last = WDW.isLast(look, c);
+  return { rank: last || (c.points >= need && slice) ? 3 : c.points >= need - 1 && slice ? 2 : c.points >= need - 1 || slice ? 1 : 0, has: [`${c.points} points`, slice ? 'Slice and Dice up' : 'no Slice and Dice', ...(last ? ['the boss about to die'] : [])] };
 });
 
 // ---------------------------------------------------------------------------
@@ -213,7 +214,7 @@ sheet('combat', 'Rogue', 'Combat', 'Combat Rogue', 'damage', {
   melee: true, strikes: eviscerates(5), bursts: ['Adrenaline Rush', 'Blade Flurry'],
   bars: [every('Sinister Strike', ['Sinister Strike', 'Backstab']), SLICE, POISON, onBoss('Garrote', { optional: true }), press('Shank', 8), own('Adrenaline Rush', 300), own('Blade Flurry', 120), COLD, ELUNE, EUREKA, BREADTH, FRENZY, TEA],
   marks: [
-    worn('slice', 'Slice and Dice', 'Slice and Dice', 22, 0.55, 0.93, { grace: 8 }),
+    upToTheEnd(worn('slice', 'Slice and Dice', 'Slice and Dice', 22, 0.55, 0.93, { grace: 8 }), 'Slice and Dice', 'self'), lastPoints(5, 'Eviscerate'),
     rate('sinister', 'Combo builders', ['Sinister Strike', 'Backstab'], 18, 11, 22, 'Press Sinister Strike more.'),
     rate('shank', 'Shanks', 'Shank', 13, 2.5, 6.5, ready('Shank')),
     timely(12, 'Eviscerates at 5 points', 0.2, 0.85, 'Eviscerate at 5 points, with Slice and Dice up.'),
@@ -226,7 +227,7 @@ sheet('assassination', 'Rogue', 'Assassination', 'Assassination Rogue', 'damage'
   melee: true, strikes: eviscerates(3),
   bars: [every('Mutilate'), SLICE, POISON, onBoss('Garrote', { optional: true }), onSelf('Venom', { says: 'From Shank' }), press('Shank', 10), COLD, ELUNE, EUREKA, BREADTH, FRENZY, TEA, saved('Vanish', 210)],
   marks: [
-    worn('slice', 'Slice and Dice', 'Slice and Dice', 20, 0.5, 0.93, { grace: 8 }),
+    upToTheEnd(worn('slice', 'Slice and Dice', 'Slice and Dice', 20, 0.5, 0.93, { grace: 8 }), 'Slice and Dice', 'self'), lastPoints(5, 'Eviscerate'),
     rate('mutilate', 'Mutilates', 'Mutilate', 20, 6, 12.5, 'Press Mutilate more.'),
     rate('eviscerate', 'Eviscerates', 'Eviscerate', 12, 3, 8, 'Spend your points: Eviscerate more.'),
     timely(10, 'Eviscerates with Slice and Dice', 0.2, 0.85, 'Eviscerate at 3 points or more, with Slice and Dice up.'),
