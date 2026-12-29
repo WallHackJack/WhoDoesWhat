@@ -111,7 +111,7 @@ const eviscerates = (need) => strikes('Eviscerate', 'Eviscerates', (look, c) => 
 
 const BLASTING = ['Minor', 'Lesser', '', 'Greater', 'Superior', 'Major'].flatMap((size) => ['Spellblasting', "Mender's"].map((kind) => `${size} ${kind} Potion`.trim()));
 const POTION = { name: 'Potion', spells: WDW.potionSpells, cooldown: WDW.POTION_SECONDS, lasts: BLASTING, potion: true, icons: true };
-const RUNE = { name: 'Rune', spells: WDW.runeSpells, cooldown: 120, icons: true, ifSeen: true };
+const RUNE = { name: 'Rune', spells: WDW.runeSpells, shared: WDW.stoneSpells, cooldown: WDW.LOCKOUT, icons: true, ifSeen: true };
 const press = (name, cooldown, more) => ({ name, spells: [name], cooldown, lasts: [name], ...more });
 const own = (name, cooldown, more) => press(name, cooldown, { ifSeen: true, ...more });
 const saved = (name, cooldown) => own(name, cooldown, { saved: true });
