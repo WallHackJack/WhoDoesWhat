@@ -14,17 +14,24 @@ local Fill = select(2, ...).Fill
 -- per raid, the first time it turns up in it.
 --
 -- Step one: the local player's own uses, which their client reports even
--- mid-fight on a restricted client (Forever).
+-- mid-fight on a restricted client (Forever), and the buffs they walked in
+-- with, drunk before the raid.
 -- Step two: other raiders. Each WhoDoesWhat user sends their own numbers to
 -- the group (USES, after each pull and after trash fights), and those replace
--- whatever we had for them. Raiders without the addon are credited from a
--- buff scan out of combat: a flask, elixir or scroll that appears, or is
--- renewed, counts once, charged to whoever cast it. The buff scan can't run
--- where the client hides auras (Forever in instances), so there only addon
--- users are counted.
--- Raiders without the addon also have their healing potions, healthstones
--- and explosives read off Blizzard's damage meter after each pull, at one use
--- per item per pull: the meter gives amounts, not casts, so it's a floor.
+-- whatever we had for them. Raiders without the addon are pieced together:
+--   their casts, wherever the client shows them: always on Era and TBC, never
+--     in a fight on Forever;
+--   a buff scan while auras are readable (on Forever, out of combat): a flask,
+--     elixir, scroll or potion buff that appears, or is renewed, counts once,
+--     charged to whoever cast it;
+--   Blizzard's damage meter after each fight: healing potions, healthstones,
+--     explosives, and Dark and Demonic Runes by the damage they do to their
+--     user. The meter gives amounts, not casts, so it's a floor.
+-- What none of those can see on Forever is a mana potion, or a buff shorter
+-- than the fight it was drunk in (a Frenzy Potion's 30 seconds). Details reads
+-- the same meter, and the combat log is closed to addons there. The log file
+-- does have it all, so Tools/ReadCombatLog hands that over between sessions
+-- ("The combat log" below).
 -- And each pull notes the elixirs and scrolls that a death took off a raider
 -- (flasks and weapon stones and oils survive death), priced as the wipe's
 -- lost buffs; they all still count toward what each raider spent. The Consumes tab
@@ -41,6 +48,12 @@ local ATTEMPT_MATCH_SECONDS = 2 * 60 * 60
 -- ones that leave a buff (the buff scan's list); and items whose spell
 -- hasn't loaded yet (GET_ITEM_INFO_RECEIVED finishes them).
 local spellToItem, buffToItem, pendingItems = {}, {}, {}
+-- Aura -> item for everything the buff scan counts: buffToItem's, plus the
+-- potions that leave a short buff, which a death isn't charged for.
+local auraToItem = {}
+-- Item -> its use-spell. Two items can share one (the two Firewaters), and then
+-- spellToItem knows only the last.
+local itemSpell = {}
 -- Flasks, which survive a death, so a wipe doesn't cost them.
 local flaskItems = {}
 -- The pull whose damage meter is still to be read once combat ends.
@@ -48,6 +61,14 @@ local pendingMeter
 -- The boss attempt in progress, and this raid's uses since the last pull
 -- ({ at, who, item }), which the next pull claims if they are recent enough.
 local attempt, recent = nil, {}
+-- When the latest pull ran, on GetTime's clock: { raid, a, from, to }.
+local fight
+-- When each raider was last seen casting an item ({ [who] = { [item] = at } }),
+-- so the scan doesn't count the buff it left again.
+local castAt = {}
+-- Other raiders' casts counted since combat began, which the damage meter's
+-- reading of a trash fight leaves out.
+local combatCasts = {}
 -- What we last sent of our own between-pulls uses, so an unchanged pile
 -- isn't sent again.
 local lastTrashSent
@@ -61,7 +82,7 @@ end
 -- `quiet`: the settings checkbox, which shows the change itself.
 function WhoDoesWhat:SetConsumeLedgerEnabled(enabled, quiet)
     self.db.profile.settings.consumeLedger = enabled == true
-    if not enabled then attempt, lastTrashSent = nil, nil; wipe(recent) end
+    if not enabled then attempt, fight, lastTrashSent = nil, nil, nil; wipe(recent) end
     self:LogUiBuilding("Consume ledger " .. (enabled and "enabled." or "disabled."))
     if not quiet then
         self:Print(enabled and L.LEDGER_TURNED_ON or L.LEDGER_TURNED_OFF)
@@ -73,6 +94,8 @@ local function MapItems(ids, buff)
         local _, spellId = GetItemSpell(id)
         if spellId then
             spellToItem[spellId] = id
+            auraToItem[spellId] = id
+            itemSpell[id] = spellId
             if buff then buffToItem[spellId] = id end
             pendingItems[id] = nil
         else
@@ -88,6 +111,10 @@ local function BuildSpellMap()
     MapItems(WhoDoesWhat.CombatConsumables)
     MapItems(WhoDoesWhat.HealthstoneItems)
     MapItems(WhoDoesWhat.CrystalItems)
+    -- Whatever the Raid Prep section offers is counted, without listing it twice.
+    for _, slot in ipairs(WhoDoesWhat.RaidPrepSlots or {}) do MapItems(slot.items) end
+    MapItems(WhoDoesWhat.ConsumeBuffItems, true)
+    MapItems(WhoDoesWhat.AlcoholItems, true)
     -- Weapon stones, oils and poisons: our own uses (and other addon users'),
     -- toward what was spent. Never a buff the scan or a death sees, since a
     -- weapon enchant shows on nobody's auras and survives dying.
@@ -104,6 +131,7 @@ local function BuildSpellMap()
     for auraId, itemId in pairs(WhoDoesWhat.ConsumableAuraItems) do
         spellToItem[auraId] = itemId
         buffToItem[auraId] = itemId
+        auraToItem[auraId] = itemId
     end
     for _, lists in ipairs({ WhoDoesWhat.StatElixirItems or {}, WhoDoesWhat.ElixirItems or {} }) do
         for _, id in ipairs(lists.flask or {}) do flaskItems[id] = true end
@@ -172,12 +200,31 @@ local function CurrentRaid()
         raid = { key = key, zone = zone, day = day, prices = {}, trash = {}, attempts = {} }
         raids[#raids + 1] = raid
     end
-    -- Raiders who send their own numbers, and the buffs last seen on the
-    -- rest ({ [who] = { [spell] = expiration } }). Saved, so a /reload
-    -- doesn't count every flask in the raid again.
+    -- Raiders who send their own numbers.
     raid.senders = raid.senders or {}
-    raid.seen = raid.seen or {}
+    raid.seen = nil -- older versions'; now Seen below
     return raid
+end
+
+-- The consumable buffs already counted on each raider: { [spell] = the time()
+-- it ends, or 0 if it has no end }. Saved, and shared by every raid, so neither
+-- a /reload nor walking into the next raid counts the same flask again.
+local function Seen(who)
+    local ledger = Ledger()
+    ledger.seen = ledger.seen or {}
+    local seen = ledger.seen[who] or {}
+    ledger.seen[who] = seen
+    return seen
+end
+
+-- The same, less what has run out. A buff that is merely missing (they are out
+-- of range, or a ghost) stays: it is the same one when it shows up again.
+local function LiveSeen(who)
+    local seen, now = Seen(who), time()
+    for spellId, ends in pairs(seen) do
+        if ends > 0 and ends <= now then seen[spellId] = nil end
+    end
+    return seen
 end
 
 local function Price(raid, itemId)
@@ -245,31 +292,47 @@ local function SetUses(raid, uses, who, items)
     uses[who] = next(items) and items or nil
 end
 
--- One use of `itemId` by `who` (a roster key): into the boss attempt under
--- way, else the raid's between-pulls pile, and the raider's lifetime totals.
--- `noPrepull` keeps it out of the next pull's pre-pot window (a buff found by
--- the scan, which may have been drunk long before).
-local function Record(who, itemId, noPrepull)
+-- One use of `itemId` by `who` (a roster key), into the pull it was for: the one
+-- under way, or the last one if it was used during that. Else the raid's
+-- between-pulls pile. And always the raider's lifetime totals.
+-- `at` is when it was used, by GetTime; nil for a buff the scan can't date, which
+-- may have been drunk long before and so is never a pre-pot.
+local function Record(who, itemId, at)
     local raid = CurrentRaid()
     if not raid then return end
-    if attempt then
+    local now = GetTime()
+    if attempt and (not at or at >= fight.from - PREPULL_SECONDS) then
         Add(attempt.uses, who, itemId, 1)
+    elseif not attempt and at and fight and fight.raid == raid
+        and at >= fight.from - PREPULL_SECONDS and at <= fight.to then
+        Add(fight.a.uses, who, itemId, 1)
     else
         Add(raid.trash, who, itemId, 1)
-        if not noPrepull then
-            local now = GetTime()
+        if at and not attempt then
             for i = #recent, 1, -1 do
                 if now - recent[i].at > PREPULL_SECONDS then table.remove(recent, i) end
             end
-            recent[#recent + 1] = { at = now, who = who, item = itemId }
+            if now - at <= PREPULL_SECONDS then
+                recent[#recent + 1] = { at = at, who = who, item = itemId }
+            end
         end
     end
     AddTotal(raid, who, itemId, 1)
     Changed()
 end
 
+-- `who` was seen casting `spellId`. Nothing if it isn't a tracked item's.
+local function RecordCast(who, spellId)
+    local itemId = spellToItem[spellId]
+    if not itemId then return end
+    castAt[who] = castAt[who] or {}
+    castAt[who][itemId] = GetTime()
+    Add(combatCasts, who, itemId, 1)
+    Record(who, itemId, GetTime())
+end
+
 function WhoDoesWhat:RecordConsumeUse(who, itemId)
-    if self:ConsumeLedgerEnabled() then Record(who, itemId) end
+    if self:ConsumeLedgerEnabled() then Record(who, itemId, GetTime()) end
 end
 
 -- ---------------------------------------------------------------------------
@@ -346,7 +409,6 @@ function WhoDoesWhat:ReceiveConsumeUses(sender, msg)
     local trash = CleanItems(msg.trash)
     if not trash then return end
     raid.senders[sender] = true
-    raid.seen[sender] = nil
     SetUses(raid, raid.trash, sender, trash)
     if type(msg.pull) == "table" then
         local items = CleanItems(msg.pull.items)
@@ -357,24 +419,25 @@ function WhoDoesWhat:ReceiveConsumeUses(sender, msg)
 end
 
 -- ---------------------------------------------------------------------------
--- The buff scan, for raiders without the addon
+-- The buff scan, for our own prepops and raiders without the addon
 -- ---------------------------------------------------------------------------
 
 local GetBuffDataByIndex = C_UnitAuras and C_UnitAuras.GetBuffDataByIndex
 
 local function ForEachBuff(unit, fn)
     for i = 1, 40 do
-        local spellId, expiration, source
+        local spellId, expiration, source, duration
         if GetBuffDataByIndex then
             local aura = GetBuffDataByIndex(unit, i)
             if not aura then return end
             spellId, expiration, source = aura.spellId, aura.expirationTime, aura.sourceUnit
+            duration = aura.duration
         else
-            local name, _, _, _, _, exp, src, _, _, id = UnitBuff(unit, i)
+            local name, _, _, _, dur, exp, src, _, _, id = UnitBuff(unit, i)
             if not name then return end
-            spellId, expiration, source = id, exp, src
+            spellId, expiration, source, duration = id, exp, src, dur
         end
-        if not WhoDoesWhat:IsSecret(spellId) then fn(spellId, expiration, source) end
+        if not WhoDoesWhat:IsSecret(spellId) then fn(spellId, expiration, source, duration) end
     end
 end
 
@@ -396,39 +459,75 @@ local function KeyOf(unit)
     if who and not WhoDoesWhat:IsSecret(who) then return who end
 end
 
-local function ScanBuffs()
+-- A readable number above zero, else nil.
+local function Known(value)
+    if not WhoDoesWhat:IsSecret(value) and value and value > 0 then return value end
+end
+
+-- Who put a buff there, when that is someone in the group we can name.
+local function CasterKey(source)
+    if WhoDoesWhat:IsSecret(source) or not source or not UnitExists(source) then return nil end
+    if not (UnitIsUnit(source, "player") or UnitInRaid(source) or UnitInParty(source)) then
+        return nil
+    end
+    return KeyOf(source)
+end
+
+local function ScanUnit(raid, unit)
+    local who, me = KeyOf(unit), WhoDoesWhat:PlayerKey()
+    if not who or (who ~= me and raid.senders[who]) then return end
+    local seen = LiveSeen(who)
+    ForEachBuff(unit, function(spellId, expiration, source, duration)
+        local itemId = auraToItem[spellId]
+        if not itemId then return end
+        expiration, duration = Known(expiration), Known(duration)
+        local ends = expiration and time() + (expiration - GetTime()) or 0
+        local last = seen[spellId]
+        if last and ends - last < RENEW_SECONDS then return end
+        seen[spellId] = ends
+        local caster = CasterKey(source)
+        -- Our own buff from someone out of sight isn't ours to pay for.
+        if who == me and not caster then return end
+        local credit = caster or who
+        -- What we put on others was counted as we cast it, and a sender counts
+        -- their own.
+        if (credit == me and who ~= me) or (credit ~= me and raid.senders[credit]) then return end
+        local at = expiration and duration and expiration - duration
+        local cast = castAt[credit] and castAt[credit][itemId]
+        if cast and (not at or math.abs(cast - at) < 5) then return end
+        Record(credit, itemId, at)
+    end)
+end
+
+-- Every group member's, or just the unit tokens in `only`.
+local function ScanBuffs(only)
     if not WhoDoesWhat:ConsumeLedgerEnabled() or WhoDoesWhat:AurasSecret() then return end
     local raid = CurrentRaid()
     if not raid then return end
-    local me = WhoDoesWhat:PlayerKey()
-    for _, unit in ipairs(GroupUnits()) do
-        local who = UnitExists(unit) and WhoDoesWhat:UnitKey(unit)
-        if who and not WhoDoesWhat:IsSecret(who) and who ~= me
-            and not raid.senders[who] then
-            local seen = raid.seen[who] or {}
-            raid.seen[who] = seen
-            local now = {}
-            ForEachBuff(unit, function(spellId, expiration, source)
-                local itemId = buffToItem[spellId]
-                if not itemId then return end
-                if WhoDoesWhat:IsSecret(expiration) then expiration = nil end
-                expiration = (expiration and expiration > 0) and expiration or 0
-                now[spellId] = expiration
-                local last = seen[spellId]
-                if last == nil or (expiration > 0 and expiration - last >= RENEW_SECONDS) then
-                    local caster = source and not WhoDoesWhat:IsSecret(source)
-                        and UnitExists(source) and WhoDoesWhat:UnitKey(source)
-                    local credit = (caster and not WhoDoesWhat:IsSecret(caster)
-                        and (UnitInRaid(source) or UnitInParty(source))) and caster or who
-                    -- Our own casts and a sender's are already counted.
-                    if credit ~= me and not raid.senders[credit] then
-                        Record(credit, itemId, true)
-                    end
-                end
-            end)
-            raid.seen[who] = now
-        end
+    for _, unit in ipairs(GroupUnits(true)) do
+        if not only or only[unit] then ScanUnit(raid, unit) end
     end
+end
+
+-- Is this the one token GroupUnits lists the unit under? Events fire once for
+-- each token a unit goes by.
+local function IsGroupToken(unit)
+    if IsInRaid() then return unit:match("^raid%d+$") ~= nil end
+    return unit == "player" or unit:match("^party%d$") ~= nil
+end
+
+-- Buffs changed out of combat: look at those units a moment later, which
+-- catches a pre-pot before the fight hides it.
+local changedUnits
+local function QueueScan(unit)
+    if InCombatLockdown() or not IsInInstance() or not IsGroupToken(unit) then return end
+    if changedUnits then changedUnits[unit] = true; return end
+    changedUnits = { [unit] = true }
+    C_Timer.After(1, function()
+        local units = changedUnits
+        changedUnits = nil
+        ScanBuffs(units)
+    end)
 end
 
 -- ---------------------------------------------------------------------------
@@ -472,27 +571,48 @@ end
 
 local METER_CURRENT = Enum and Enum.DamageMeterSessionType
     and Enum.DamageMeterSessionType.Current or 1
-local METER_TYPES = {
-    Enum and Enum.DamageMeterType and Enum.DamageMeterType.HealingDone or 2,
-    Enum and Enum.DamageMeterType and Enum.DamageMeterType.DamageDone or 0,
-}
+local METER_KIND = Enum and Enum.DamageMeterType or {}
+local METER_DAMAGE_TAKEN = METER_KIND.DamageTaken or 7
+local METER_TYPES = { METER_KIND.HealingDone or 2, METER_KIND.DamageDone or 0, METER_DAMAGE_TAKEN }
+
+-- The newest fight the meter holds: its id, and its length in seconds if known.
+local function LatestSession()
+    local meter = C_DamageMeter
+    if not (meter and meter.GetAvailableCombatSessions) then return nil end
+    local ok, sessions = pcall(meter.GetAvailableCombatSessions)
+    if not ok or type(sessions) ~= "table" or WhoDoesWhat:IsSecret(sessions) then return nil end
+    local id, seconds
+    for _, session in ipairs(sessions) do
+        local sessionId = session.sessionID
+        if sessionId and not WhoDoesWhat:IsSecret(sessionId) and (not id or sessionId > id) then
+            id, seconds = sessionId, Known(session.durationSeconds)
+        end
+    end
+    return id, seconds
+end
+
+-- How many of `itemId` an amount on the meter takes, at least: by what one can
+-- do, and never more than its two minute cooldown leaves room for.
+local function UsesIn(itemId, amount, seconds)
+    local most = WhoDoesWhat.ConsumeMostPerUse[itemId]
+    amount = Known(amount)
+    if not (most and amount and seconds) then return 1 end
+    return math.max(1, math.min(math.ceil(amount / most), 1 + math.floor(seconds / 120)))
+end
 
 -- The fight just ended, read once combat is over (the meter is secret in
--- combat). Each tracked potion, healthstone or explosive that shows up in a
--- raider's spells counts once for the pull, unless it was counted already.
-local function ReadMeter(a)
-    local meter = C_DamageMeter
+-- combat), for everyone who doesn't send their own numbers:
+-- { [who] = { [item] = uses } }.
+local function MeterUses(raid, seconds)
+    local meter, found = C_DamageMeter, {}
     if not (meter and meter.GetCombatSessionFromType
-        and meter.GetCombatSessionSourceFromType) then return end
-    local raid = CurrentRaid()
-    if not raid then return end
+        and meter.GetCombatSessionSourceFromType) then return found end
     local me = WhoDoesWhat:PlayerKey()
     local byGuid = {}
     for _, unit in ipairs(GroupUnits(true)) do
         local who, guid = KeyOf(unit), UnitGUID(unit)
         if who and guid and not WhoDoesWhat:IsSecret(guid) then byGuid[guid] = who end
     end
-    a.meter = a.meter or {}
     local IsSecret = WhoDoesWhat.IsSecret
     for _, kind in ipairs(METER_TYPES) do
         local ok, session = pcall(meter.GetCombatSessionFromType, METER_CURRENT, kind)
@@ -508,14 +628,13 @@ local function ReadMeter(a)
                             local spellId = spell.spellID
                             local itemId = spellId and not IsSecret(WhoDoesWhat, spellId)
                                 and spellToItem[spellId]
-                            if itemId and not buffToItem[spellId] then
-                                local seen = a.meter[who] or {}
-                                a.meter[who] = seen
-                                if not seen[itemId] then
-                                    seen[itemId] = true
-                                    Add(a.uses, who, itemId, 1)
-                                    AddTotal(raid, who, itemId, 1)
-                                end
+                            -- Damage taken is only a use when it's the rune's own.
+                            if itemId and not buffToItem[spellId]
+                                and (kind ~= METER_DAMAGE_TAKEN
+                                    or WhoDoesWhat.ConsumeHurtsUser[itemId]) then
+                                found[who] = found[who] or {}
+                                found[who][itemId] = math.max(found[who][itemId] or 0,
+                                    UsesIn(itemId, spell.totalAmount, seconds))
                             end
                         end
                     end
@@ -523,7 +642,40 @@ local function ReadMeter(a)
             end
         end
     end
+    return found
+end
+
+-- Bring `uses` up to what the meter shows, beyond what `counted` already has.
+local function AddMeterUses(raid, uses, counted, seconds)
+    for who, items in pairs(MeterUses(raid, seconds)) do
+        for itemId, count in pairs(items) do
+            local more = count - (counted[who] and counted[who][itemId] or 0)
+            if more > 0 then
+                Add(uses, who, itemId, more)
+                AddTotal(raid, who, itemId, more)
+            end
+        end
+    end
     Changed()
+end
+
+local function ReadMeter(a)
+    local raid = CurrentRaid()
+    if not raid then return end
+    local id, seconds = LatestSession()
+    raid.meterSession = id
+    AddMeterUses(raid, a.uses, a.uses, seconds)
+end
+
+-- A trash fight, once each: the same one can still be the newest at the end of
+-- the next bit of combat, or after a /reload.
+local function ReadTrashMeter()
+    local raid = CurrentRaid()
+    if not raid then return end
+    local id, seconds = LatestSession()
+    if not id or id == raid.meterSession then return end
+    raid.meterSession = id
+    AddMeterUses(raid, raid.trash, combatCasts, seconds)
 end
 
 local function ReadPendingMeter()
@@ -531,6 +683,165 @@ local function ReadPendingMeter()
     if not a or InCombatLockdown() then return end
     pendingMeter = nil
     ReadMeter(a)
+end
+
+-- ---------------------------------------------------------------------------
+-- The combat log, read outside the game
+-- ---------------------------------------------------------------------------
+
+-- Tools/ReadCombatLog.ps1 turns WoW's log files into an addon of their own,
+-- WhoDoesWhat_CombatLog, which holds one global:
+--   WhoDoesWhatCombatLog = { version = 1, raids = { { zone,
+--       pulls = { { enc, at = time(), uses } }, trash = uses, worn = uses,
+--       early = uses, enchants } } }
+-- where `uses` is { [name] = { [spell] = casts } }. It lists every spell the raid
+-- cast; which of them are consumables is decided here. `worn` is the buffs people
+-- had on at a pull that the log never saw them cast: drunk before it started, or
+-- a juju, which the game leaves out of the log. `enchants` is
+-- { [name] = { [temporary weapon enchant] = weapons } } at their first pull, and
+-- `early` what they cast before it: a stone or oil that isn't in `early` was put on
+-- before the log started.
+local LOG_VERSION = 1
+-- How far the log's clock and ours may differ on when a pull began.
+local LOG_MATCH_SECONDS = 60
+
+-- A log's "First-Last-Normal-US" or "Name-Realm-US" as a roster key.
+local function LogKey(name)
+    if WhoDoesWhat.ClientFeatures.isForever then return name:match("^[^-]+%-[^-]+") or name end
+    local first, realm = name:match("^([^-]+)%-([^-]+)")
+    if not first or realm == GetNormalizedRealmName() then return first or name end
+    return first .. "-" .. realm
+end
+
+-- Add the consumables in a log's `uses` to `into`, by raider.
+local function AddLogUses(into, uses, map)
+    for name, spells in pairs(uses or {}) do
+        local who = LogKey(name)
+        for spellId, count in pairs(spells) do
+            local itemId = map[spellId]
+            if itemId and not WhoDoesWhat.ConsumeIgnored[itemId] then
+                -- A flask outlives a death, so one worn all night is one flask.
+                if map == auraToItem and flaskItems[itemId] then count = 1 end
+                Add(into, who, itemId, count)
+            end
+        end
+    end
+end
+
+-- The weapon stones and oils put on before the log started.
+local function AddEarlyEnchants(into, logRaid)
+    for name, enchants in pairs(logRaid.enchants or {}) do
+        local early = logRaid.early and logRaid.early[name] or {}
+        for _, entry in ipairs(WhoDoesWhat.WeaponEnchantItems or {}) do
+            local itemId, spellId = entry[1], itemSpell[entry[1]]
+            local more = (enchants[entry[2]] or 0) - (spellId and early[spellId] or 0)
+            if spellId and more > 0 and not WhoDoesWhat.ConsumeIgnored[itemId] then
+                Add(into, LogKey(name), itemId, more)
+            end
+        end
+    end
+end
+
+-- The saved raid a log's raid is, with its pulls: raid, { [pull] = attempt }.
+-- They are the same raid if they share a pull.
+local function MatchLogRaid(logRaid)
+    local raids = Ledger().raids
+    for i = #raids, 1, -1 do
+        local found = {}
+        for _, pull in ipairs(logRaid.pulls or {}) do
+            for _, a in ipairs(raids[i].attempts) do
+                if a.encounter == pull.enc and math.abs((a.at or 0) - pull.at) <= LOG_MATCH_SECONDS then
+                    found[pull] = a
+                    break
+                end
+            end
+        end
+        if next(found) then return raids[i], found end
+    end
+end
+
+-- Correct a saved raid from the log. For each raider and item, whichever knows of
+-- more uses wins whole, so doing it again changes nothing. Returns how many uses
+-- that added. Items with the same use-spell are one item here, under whichever of
+-- them the raider's own numbers name.
+local function ApplyLogRaid(logRaid)
+    local raid, found = MatchLogRaid(logRaid)
+    if not raid then return 0 end
+    -- Each pile of the saved raid, with what the log has for it.
+    local logTrash = {}
+    local piles = { { uses = raid.trash, log = logTrash } }
+    AddLogUses(logTrash, logRaid.trash, spellToItem)
+    AddLogUses(logTrash, logRaid.worn, auraToItem)
+    AddEarlyEnchants(logTrash, logRaid)
+    for _, pull in ipairs(logRaid.pulls) do
+        local a, log = found[pull], logTrash
+        if a then
+            log = {}
+            piles[#piles + 1] = { uses = a.uses, log = log }
+        end
+        AddLogUses(log, pull.uses, spellToItem)
+    end
+    -- Attempts the log has no pull for keep what they have, but it still counts.
+    local logged = {}
+    for _, pile in ipairs(piles) do logged[pile.uses] = true end
+    for _, a in ipairs(raid.attempts) do
+        if not logged[a.uses] then piles[#piles + 1] = { uses = a.uses, log = {} } end
+    end
+
+    local function Shared(itemId) return spellToItem[itemSpell[itemId]] or itemId end
+    local inLog, inLedger, named = {}, {}, {}
+    for _, pile in ipairs(piles) do
+        for who, items in pairs(pile.log) do
+            for itemId, count in pairs(items) do Add(inLog, who, Shared(itemId), count) end
+        end
+        for who, items in pairs(pile.uses) do
+            for itemId, count in pairs(items) do
+                Add(inLedger, who, Shared(itemId), count)
+                Add(named, who, itemId, count)
+            end
+        end
+    end
+    local added = 0
+    for who, items in pairs(inLog) do
+        local replace = {} -- { [shared item] = the item to save it as }
+        for shared, count in pairs(items) do
+            local more = count - (inLedger[who] and inLedger[who][shared] or 0)
+            if more >= 0 then
+                added = added + more
+                local best, most = shared, 0
+                for itemId, n in pairs(named[who] or {}) do
+                    if Shared(itemId) == shared and n > most then best, most = itemId, n end
+                end
+                replace[shared] = best
+            end
+        end
+        for _, pile in ipairs(piles) do
+            local new = {}
+            for itemId, count in pairs(pile.uses[who] or {}) do
+                if not replace[Shared(itemId)] then new[itemId] = count end
+            end
+            for itemId, count in pairs(pile.log[who] or {}) do
+                local as = replace[Shared(itemId)]
+                if as then new[as] = (new[as] or 0) + count end
+            end
+            SetUses(raid, pile.uses, who, new)
+        end
+    end
+    raid.fromLog = true
+    return added
+end
+
+local function ApplyCombatLog()
+    local log = WhoDoesWhatCombatLog
+    if type(log) ~= "table" or log.version ~= LOG_VERSION
+        or not WhoDoesWhat:ConsumeLedgerEnabled() then return end
+    for _, logRaid in ipairs(log.raids or {}) do
+        local added = ApplyLogRaid(logRaid)
+        if added > 0 then
+            WhoDoesWhat:Print(Fill(L.LEDGER_FROM_LOG, { zone = logRaid.zone, count = added }))
+        end
+    end
+    Changed()
 end
 
 -- ---------------------------------------------------------------------------
@@ -548,6 +859,7 @@ local function OnEncounterStart(encounterId, boss)
         worn = WornAtPull() }
     raid.attempts[#raid.attempts + 1] = attempt
     local now = GetTime()
+    fight = { raid = raid, a = attempt, from = now }
     for _, use in ipairs(recent) do
         if now - use.at <= PREPULL_SECONDS then
             Add(raid.trash, use.who, use.item, -1)
@@ -562,6 +874,7 @@ local function OnEncounterEnd(success)
     attempt = nil
     if not ended then return end
     ended.kill = success == 1 or nil
+    fight.to = GetTime()
     NoteDeaths(ended)
     -- A moment for the last potion's cast to land, then tell the group, and
     -- read the meter once combat lets go of it.
@@ -576,24 +889,47 @@ end
 local watcher = CreateFrame("Frame")
 watcher:RegisterEvent("PLAYER_LOGIN")
 watcher:RegisterEvent("GET_ITEM_INFO_RECEIVED")
-watcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+watcher:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+watcher:RegisterEvent("UNIT_AURA")
 watcher:RegisterEvent("ENCOUNTER_START")
 watcher:RegisterEvent("ENCOUNTER_END")
+watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
 watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
 watcher:RegisterEvent("READY_CHECK")
 watcher:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
         BuildSpellMap()
+        -- A while, for the items' spells to load.
+        C_Timer.After(10, ApplyCombatLog)
+        -- Buffs that ran out since, on people we may never see again.
+        for who in pairs(Ledger().seen or {}) do
+            if not next(LiveSeen(who)) then Ledger().seen[who] = nil end
+        end
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         local id = ...
         if pendingItems[id] then MapItems({ id }, pendingItems[id] == "buff") end
     elseif not WhoDoesWhat:ConsumeLedgerEnabled() then
         return
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-        local _, _, spellId = ...
-        if not spellId or WhoDoesWhat:IsSecret(spellId) then return end
-        local itemId = spellToItem[spellId]
-        if itemId then Record(WhoDoesWhat:PlayerKey(), itemId) end
+        local unit, _, spellId = ...
+        if not spellId or WhoDoesWhat:IsSecret(spellId) or not spellToItem[spellId] then return end
+        local me = WhoDoesWhat:PlayerKey()
+        if unit == "player" then
+            RecordCast(me, spellId)
+        elseif IsGroupToken(unit) then
+            local raid, who = CurrentRaid(), KeyOf(unit)
+            if raid and who and who ~= me and not raid.senders[who] then
+                RecordCast(who, spellId)
+            end
+        end
+    elseif event == "UNIT_AURA" then
+        QueueScan((...))
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        -- What everyone walked in with. A few seconds, for the buffs to load.
+        C_Timer.After(5, function() ScanBuffs() end)
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        wipe(combatCasts)
     elseif event == "ENCOUNTER_START" then
         OnEncounterStart(...)
     elseif event == "ENCOUNTER_END" then
@@ -601,12 +937,15 @@ watcher:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_REGEN_ENABLED" then
         -- After a trash fight: share our pile if it changed, and look at buffs
         -- again now they're readable.
+        -- One look right away, before the shorter potion buffs run out.
+        ScanBuffs()
         if not attempt then
             C_Timer.After(3, function()
                 if attempt or InCombatLockdown() then return end
                 ReadPendingMeter()
-                SendOwnUses(nil)
+                ReadTrashMeter()
                 ScanBuffs()
+                SendOwnUses(nil)
             end)
         end
     elseif event == "READY_CHECK" then
@@ -681,6 +1020,13 @@ function WhoDoesWhat:SummarizeConsumeRaid(raid)
         return a.who < b.who
     end)
     return sum
+end
+
+-- Did `who` never send their own numbers for this raid? Then it holds only what we
+-- could see of them, without their mana potions and the like, unless a combat log
+-- has filled those in since (raid.fromLog).
+function WhoDoesWhat:ConsumesArePartial(raid, who)
+    return who ~= self:PlayerKey() and not (raid.senders and raid.senders[who])
 end
 
 -- A raider's lifetime totals: { copper, [item] = count }, or nil.

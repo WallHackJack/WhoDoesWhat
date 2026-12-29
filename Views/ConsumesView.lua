@@ -174,6 +174,25 @@ local function MakeIcon()
     return b
 end
 
+-- The mark beside a raider whose own numbers never reached us.
+local function MakeWarning()
+    local w = CreateFrame("Frame", nil, page.content)
+    w:SetSize(16, 16)
+    local tex = w:CreateTexture(nil, "ARTWORK")
+    tex:SetAllPoints()
+    tex:SetTexture(UI.WARNING_ICON)
+    w:EnableMouse(true)
+    w:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(L.LEDGER_PARTIAL_TITLE:format(WhoDoesWhat:DisplayName(self.who)))
+        GameTooltip:AddLine(page.raid.fromLog and L.LEDGER_PARTIAL_LOG_TIP
+            or L.LEDGER_PARTIAL_TIP, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    w:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return w
+end
+
 -- `big`: a fight's icon, with "x100" under it; otherwise a raider's, with
 -- the count on its corner.
 local function PlaceIcon(card, entry, x, y, big)
@@ -296,6 +315,13 @@ local function DrawFight(fight, y, width)
                 WhoDoesWhat:DisplayName(r.who))
             name:SetTextColor(ClassColor(r.who))
             name:SetWidth(SUB_NAME_W - 8)
+            if WhoDoesWhat:ConsumesArePartial(raid, r.who) then
+                local warn = Take(page.warnings)
+                warn:SetParent(card)
+                warn:SetFrameLevel(card:GetFrameLevel() + 2)
+                warn:SetPoint("TOPLEFT", card, "TOPLEFT", 9, -(h + 5))
+                warn.who = r.who
+            end
             Text(card, "GameFontHighlightSmall", GOLD, 28 + SUB_NAME_W, h + 8, Money(r.copper))
             IconRow(card, ItemTotals(raid, fight.uses, r.who),
                 28 + SUB_NAME_W + SUB_COST_W, h + 3, width - 12, false)
@@ -342,6 +368,7 @@ local function Refresh()
 
     ReleaseAll(page.cards)
     ReleaseAll(page.icons)
+    ReleaseAll(page.warnings)
     ReleaseAll(page.texts)
     ReleaseAll(page.rules)
     local width = math.max(400, page.content:GetWidth() - 4)
@@ -506,6 +533,7 @@ function WhoDoesWhat:BuildConsumesPage(parent)
 
     f.cards = NewPool(MakeCard)
     f.icons = NewPool(MakeIcon)
+    f.warnings = NewPool(MakeWarning)
     f.texts = NewPool(function() return content:CreateFontString(nil, "OVERLAY") end)
     f.rules = NewPool(function()
         local t = content:CreateTexture(nil, "ARTWORK")

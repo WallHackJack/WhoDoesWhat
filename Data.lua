@@ -1252,8 +1252,9 @@ WhoDoesWhat.ConsumableAuraItems = {
 }
 
 -- Consumables used mid-fight, for the consume ledger (ConsumeLedger.lua),
--- which also counts every Buff Checklist elixir, flask, scroll and juju. Each
--- is matched by its use-spell; an id a client lacks is simply never seen.
+-- which also counts every Buff Checklist elixir, flask, scroll and juju, and
+-- everything in Raid Prep. Each is matched by its use-spell; an id a client
+-- lacks is simply never seen.
 WhoDoesWhat.CombatConsumables = {
     -- Mana: Minor, Lesser, plain, Greater, Superior, Major, Super, Fel
     2455, 3385, 3827, 6149, 13443, 13444, 22832, 31677,
@@ -1274,9 +1275,37 @@ WhoDoesWhat.CombatConsumables = {
     10646, 18641, 15993, 4390, 8956,
     -- Whipper Root Tuber, Night Dragon's Breath
     11951, 11952,
+    -- Lesser and Greater Stoneshield, Living Action, Dreamless Sleep and Greater
+    -- Dreamless Sleep, Flask of Petrification
+    4623, 13455, 20008, 12190, 20002, 13506,
+    -- Juju Flurry, Juju Escape, Thistle Tea, Powerful Anti-Venom
+    12450, 12459, 7676, 19440,
+    -- Crystal Restore, Force, Ward, Yield, Charge, Spire
+    11562, 11563, 11564, 11565, 11566, 11567,
+    -- Stratholme and Anthion's Holy Water, Dark Iron Bomb, Arcane Bomb
+    13180, 22151, 16005, 16040,
     -- TBC: Haste, Destruction, Ironshield
     22838, 22839, 22849,
 }
+-- Longer buffs the Buff Checklist has no slot for, which a death takes too:
+-- Demonslaying, Beast Slaying, Elemental Purging, Juju Ember and Chill, the
+-- Spirit, Sheen and Swiftness of Zanza, Weak, Strong and Mighty Troll's Blood,
+-- Bogling Root.
+WhoDoesWhat.ConsumeBuffItems = {
+    9224, 250955, 250954, 12455, 12457, 20079, 20080, 20081, 3382, 3388, 3826, 5206,
+}
+-- The most one use can show on the damage meter, to tell two potions in a fight
+-- from one. From a Forever combat log for the Major Healing Potion (they can crit
+-- there: 3135 seen) and the runes (up to 962), and the rest scaled to match.
+WhoDoesWhat.ConsumeMostPerUse = {
+    -- Healing: Minor, Lesser, plain, Greater, Superior, Major, Super
+    [118] = 170, [858] = 340, [929] = 670, [1710] = 1100, [3928] = 1700, [13446] = 3300,
+    [22829] = 4700,
+    [20520] = 1300, [12662] = 1300, -- Dark Rune, Demonic Rune
+}
+-- Consumables that hurt whoever uses them, so the meter shows them as damage
+-- taken: Dark Rune, Demonic Rune.
+WhoDoesWhat.ConsumeHurtsUser = { [20520] = true, [12662] = true }
 -- Consumables that can't be sold, so the auction house has no price for them.
 -- Priced as another item: a Demonic Rune is a Dark Rune's worth to whoever
 -- drinks it, and Winterspring's turn-in gives three jujus for three E'ko.

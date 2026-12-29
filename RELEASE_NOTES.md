@@ -4,3 +4,6 @@
 - WoW Forever: Raid Prep now includes Magic Resistance Potions, Juju Ember and Juju Chill.
 - Consumes: jujus and Blasted Lands buffs now cost what their turn-ins do instead of nothing, in raids already recorded too.
 - WoW Forever: rogue poisons no longer count in the Consumes tab, since rogues make their own.
+- Consumes: buffs you drank before entering the raid now count, including Blasted Lands buffs.
+- Consumes: now tracks frenzy, spellblasting, mender's, stoneshield and slaying potions, Juju Flurry, Ember and Chill, dynamite, Crystal Charges, thistle tea, rum and more.
+- Consumes: raiders without WhoDoesWhat get a warning icon, and more of what they used is picked up after each fight, Dark Runes included.
