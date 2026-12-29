@@ -171,12 +171,13 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .stats { display: flex; flex-wrap: wrap; gap: 4px 24px; padding-bottom: 6px; color: var(--gold); }
 .losses { padding-top: 8px; }
 
-/* Over everything and through to it: tooltip.js. */
-.tips { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; z-index: 10; background: transparent; visibility: hidden; }
-.tips.ready { visibility: visible; }
-.tip { position: fixed; z-index: 11; max-width: 300px; padding: 8px 10px; background: #070c21f2; border: 1px solid #cfcfcf; border-radius: 5px; pointer-events: none; }
-.tip b { display: block; font-weight: 400; font-size: 16px; }
-.tip span { font-size: 15px; }
+/* As in game: tooltip.js. */
+.tip { position: fixed; z-index: 11; max-width: min(340px, calc(100vw - 8px)); padding: 9px 11px; font-size: 14px; line-height: 1.4; color: #fff; background: linear-gradient(#0a1030f5, #04061af5); border: 1px solid #b9bcc6; border-radius: 5px; box-shadow: 0 0 0 1px #000, 0 6px 20px #000a; pointer-events: none; }
+.tip b { display: block; font-weight: 400; font-size: 17px; }
+.tip div { display: flex; justify-content: space-between; gap: 24px; }
+.tip .gap { height: 8px; }
+.tip .ours { margin-top: 6px; padding-top: 6px; border-top: 1px solid #ffffff2e; color: var(--gold); }
+
 #results > .note { margin-top: 12px; max-width: 75ch; }
 footer { margin-top: 48px; color: var(--soft); font-size: 14px; }
 

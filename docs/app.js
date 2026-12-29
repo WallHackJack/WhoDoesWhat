@@ -38,7 +38,6 @@ function show(index) {
 function reveal() {
   $('results').hidden = false;
   $('results').scrollIntoView({ block: 'start' });
-  WDW.loadTips();
 }
 
 // `parts` is what to show: [{ raid, from, to, start }], the last three only for part of one.

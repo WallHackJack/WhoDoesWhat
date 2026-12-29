@@ -4,7 +4,7 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-const ICONS = 'https://wow.zamimg.com/images/wow/icons/medium/';
+const ICONS = 'art/icons/';
 const KINDS = [['buff', 'Buffs'], ['use', 'On-Use'], ['special', 'Special']];
 const CHILI = 12217;
 
@@ -101,7 +101,7 @@ function picture(icon, name, size) {
   // An icon that won't load leaves the name's initials.
   img.addEventListener('error', () => img.replaceWith(
     el('b', '', name.split(/[\s-]+/).map((w) => w[0]).join('').slice(0, 3))));
-  img.src = ICONS + icon + '.jpg';
+  img.src = ICONS + icon + '.webp';
   return img;
 }
 
@@ -217,12 +217,10 @@ function section(title, note, ...children) {
 function bossFace(enc) {
   const face = WDW.bossFace(enc), box = el('div', 'face'), img = el('img');
   img.alt = '';
-  const skull = () => { img.removeAttribute('style'); img.src = ICONS + 'inv_misc_bone_humanskull_01.jpg'; };
+  const skull = () => { img.src = ICONS + 'inv_misc_bone_humanskull_01.webp'; };
   if (face) {
-    img.style.width = 100 / face.width + '%';
-    img.style.transform = `translate(${-100 * face.across}%, ${-100 * face.down}%)`;
     img.addEventListener('error', skull, { once: true });
-    img.src = face.url;
+    img.src = face;
   } else skull();
   box.append(img);
   return box;
