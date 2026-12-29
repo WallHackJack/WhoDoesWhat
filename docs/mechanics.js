@@ -33,13 +33,15 @@ const FACES = {
 // `during` names debuffs that are up for as long, or `casts` what the boss casts only then,
 // again within `every` seconds. `before` and `after` are the most seconds it takes the boss to
 // get away and the raid to be back on it: that much of the time out of reach belongs to it too.
+// `tells` is what it does to the raid, for the hover text, and `ticks` marks each of its casts.
+// What marks a phase needs no row of its own in MECHANICS.
 const PHASES = {
   1084: [{ name: 'Air phase', casts: ['Fireball'], every: 30, before: 12, after: 6, says: 'She is in the air, out of reach of weapons' }],
   3487: [
-    { name: 'Orb phase', casts: ['Inexorable Advance'], every: 12, before: 2, after: 6, says: 'He teleports away and sends orbs through the room' },
-    { name: 'Beaten', casts: ['Time Stop', 'Open Portal'], every: 20, before: 0, after: 6, says: 'He is beaten and opens a portal' },
+    { name: 'Orb phase', casts: ['Inexorable Advance'], every: 12, before: 2, after: 6, says: 'He teleports away and sends orbs through the room', tells: 'Inexorable Advance: run to the other side', ticks: 'A wave of orbs sets off' },
+    { name: 'Beaten', casts: ['Time Stop', 'Open Portal'], every: 20, before: 0, after: 6, says: 'He is beaten and opens a portal', tells: 'Time Stop holds the whole raid' },
   ],
-  3490: [{ name: 'Shadow phase', during: ['Deepening Shadows'], before: 3, after: 6, says: 'The lights are out and she is out of reach' }],
+  3490: [{ name: 'Shadow phase', during: ['Deepening Shadows'], before: 3, after: 6, says: 'The lights are out and she is out of reach', tells: 'Deepening Shadows hurts the whole raid every second' }],
 };
 
 const MECHANICS = {
@@ -79,7 +81,7 @@ const MECHANICS = {
   // Del'lynar Songwood
   3487: [
     boss('Arcane Cascade', 'The images channel: get 8 yards away', key), on('Arcane Vulnerability', 'From taking an Arcane Orb: the next one hurts far more', key), cast('Arcane Orb', 'Up to three raiders can soak it for the rest'),
-    on('Runic Tempest', 'Hurts everyone within 5 yards: move out', key), cast('Inexorable Advance', 'They cross the room: run to the other side'), on('Overflowing Mana', 'Standing in the puddles'), on('Time Stop', 'The fight is over'),
+    on('Runic Tempest', 'Hurts everyone within 5 yards: move out', key), on('Overflowing Mana', 'Standing in the puddles'),
   ],
   // Torment of the Sayaad
   3485: [
@@ -89,7 +91,7 @@ const MECHANICS = {
   // Sonya Darkhallow
   3490: [
     add('Avatar of Vengeance', 'The main target while it lives: Sonya takes 99% less damage', { ...key, hue: '#a33fd0' }), boss('Assimilate', 'Sonya is stunned and takes more damage: burn her', { helps: true, key: true }),
-    on('Deepening Shadows', 'The lights are out: damage every second', { ...key, hue: '#6f4fb8' }), on('Mark of the Raven', "An owl's beam: put a pillar between you", key), on('Trap of Night', 'Stepped on a rune and rooted', self),
+    on('Mark of the Raven', "An owl's beam: put a pillar between you", key), on('Trap of Night', 'Stepped on a rune and rooted', self),
     on('Fan of Knives', 'Bleeding for 15 seconds'), on('Shadow Strike', 'The tank loses nearly all armor'), cast('Shadow Barrage', 'Three in every darkness: run 15 yards out'), on('Shadow Pool', 'Standing in a pool'),
     add('Spirit of Vengeance', "Can't be killed, and leaves with the Avatar", { lasts: true }),
   ],
@@ -185,7 +187,7 @@ WDW.phasesOf = function (detail) {
     for (const [a, b] of seen) {
       const left = away.find(([c, d]) => c < a && d > a), back = away.find(([c, d]) => c <= b && d > b);
       const from = left ? Math.max(left[0], a - p.before) : a, to = back ? Math.min(back[1], b + p.after) : b;
-      if (to - from > 3) out.push({ name: p.name, says: p.says, from, to });
+      if (to - from > 3) out.push({ name: p.name, says: p.says, tells: p.tells, from, to, ticks: p.ticks ? detail.doings.filter((c) => !c.begun && bosses.has(c.guid) && p.casts.includes(detail.spells[c.spell]) && c.t >= from && c.t <= to).map((c) => c.t).filter((t, i, all) => !i || t - all[i - 1] > 1) : [], tick: p.ticks });
     }
   }
   out.sort((a, b) => a.from - b.from).forEach((p, i) => { if (out[i + 1]) p.to = Math.min(p.to, out[i + 1].from); });
@@ -257,7 +259,7 @@ const DRAW = {
   phase(look, r) {
     const { piece, track, lane } = WDW.pieces, all = WDW.phasesOf(look.detail).filter((p) => p.name === r.name), box = track(look, 'phase');
     if (!all.length) return [];
-    for (const p of all) box.append(piece('off', p.from, p.to, look.detail.seconds, p.name, `${clock(p.from)} to ${clock(p.to)}, ${long(p.from, p.to)}`));
+    for (const p of all) box.append(piece('off', p.from, p.to, look.detail.seconds, p.name, `${clock(p.from)} to ${clock(p.to)}, ${long(p.from, p.to)}.` + (p.tells ? ` ${p.tells}.` : '')), ...p.ticks.map((t) => piece('press', t, undefined, look.detail.seconds, p.name, `${p.tick} at ${clock(t)}`)));
     return [lane(r.name, plural(all.length, 'time'), box, r.says)];
   },
   on(look, r) {
