@@ -308,7 +308,7 @@ WDW.MATERIALS = {
   8766: ["Morning Glory Dew", 'item_8766', 'Odds & Ends'],
   12184: ["Raptor Flesh", 'item_12184', 'Odds & Ends'],
   12203: ["Red Wolf Meat", 'item_12203', 'Odds & Ends'],
-  13755: ["Winter Squid", 'item_13755', 'Odds & Ends'],
+  13755: ["Raw Winter Squid", 'item_13755', 'Odds & Ends'],
   13760: ["Raw Sunscale Salmon", 'item_13760', 'Odds & Ends'],
   13889: ["Raw Whitescale Salmon", 'item_13889', 'Odds & Ends'],
 };

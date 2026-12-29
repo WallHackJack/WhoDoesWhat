@@ -4,6 +4,7 @@
 //
 // Bars: { name, on: 'boss' | 'self', spells }           something kept up
 //             `maybe` hides it in a fight where nobody had it
+//             `optional` hides it in a fight where this raider never pressed it
 //       { name, spells, cooldown, resets, lasts }       something pressed; `lasts` names its buff
 // Marks: { key, name, weight, zero, full, show, get(look, within, kit), fix(mark) }
 // Strikes: the hits worth a look one by one, { spell, name, all(look) } giving
