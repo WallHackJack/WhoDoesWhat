@@ -52,8 +52,12 @@ local function SelectedRaid()
     return raids[#raids], #raids
 end
 
+-- Gold and silver only, to the nearest silver; coppers show just for what costs
+-- too little for that.
 local function Money(copper)
-    return GetMoneyString(math.floor(copper or 0), true)
+    copper = math.floor(copper or 0)
+    local silver = math.floor(copper / 100 + 0.5) * 100
+    return GetMoneyString(silver > 0 and silver or copper, true)
 end
 
 local itemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
@@ -354,7 +358,8 @@ local function DrawFight(fight, y, width)
             Text(card, "GameFontHighlightSmall", GREY, 28, h + 6, L.LEDGER_NO_SPENDERS)
             h = h + SUB_H
         end
-        for _, r in ipairs(raiders) do
+        for i, r in ipairs(raiders) do
+            local top = h
             local name = Text(card, "GameFontHighlight", WHITE, 28, h + 11,
                 WhoDoesWhat:DisplayName(r.who))
             name:SetTextColor(ClassColor(r.who))
@@ -369,6 +374,12 @@ local function DrawFight(fight, y, width)
             Text(card, "GameFontHighlightSmall", GOLD, 28 + SUB_NAME_W, h + 12, Money(r.copper))
             h = h + SUB_H + IconRows(card, ItemTotals(raid, fight.uses, r.who),
                 28 + SUB_NAME_W + SUB_COST_W, h + 3, width - ICONS_RIGHT, false)
+            if i % 2 == 0 then
+                local stripe = Take(page.stripes)
+                stripe:SetParent(card)
+                stripe:SetPoint("TOPLEFT", card, "TOPLEFT", 6, -top)
+                stripe:SetPoint("BOTTOMRIGHT", card, "TOPRIGHT", -6, -h)
+            end
         end
         if fight.lost and fight.lost > 0 then
             local names = {}
@@ -416,6 +427,7 @@ local function Refresh()
     ReleaseAll(page.warnings)
     ReleaseAll(page.texts)
     ReleaseAll(page.rules)
+    ReleaseAll(page.stripes)
     local width = math.max(400, page.content:GetWidth() - 4)
     local raid = SelectedRaid()
     page.raid = raid
@@ -597,6 +609,12 @@ function WhoDoesWhat:BuildConsumesPage(parent)
     f.mores = NewPool(MakeMore)
     f.warnings = NewPool(MakeWarning)
     f.texts = NewPool(function() return content:CreateFontString(nil, "OVERLAY") end)
+    -- Shading behind every other raider's row.
+    f.stripes = NewPool(function()
+        local t = content:CreateTexture(nil, "BACKGROUND", nil, 1)
+        t:SetColorTexture(1, 1, 1, 0.06)
+        return t
+    end)
     f.rules = NewPool(function()
         local t = content:CreateTexture(nil, "ARTWORK")
         t:SetColorTexture(1, 1, 1, 0.08)
