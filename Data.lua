@@ -1319,8 +1319,12 @@ WhoDoesWhat.ConsumePriceAs = {
     [12459] = 12435, -- Juju Escape -> Ice Thistle E'ko
     [12460] = 12436, -- Juju Might -> Frostmaul E'ko
 }
--- Priced as what they are turned in for: item -> { { reagent, count }, ... }.
-WhoDoesWhat.ConsumeReagents = {}
+-- Priced as what they are turned in for: item -> { { reagent, count }, ... },
+-- with `makes` where one turn-in gives several.
+WhoDoesWhat.ConsumeReagents = {
+    -- Crystal Charge: Red and Yellow Power Crystals (Wowhead, Forever's quest 4385)
+    [11566] = { { 11186, 10 }, { 11188, 10 }, makes = 6 },
+}
 for _, buff in ipairs(blastedLandsBuffs) do
     WhoDoesWhat.ConsumeReagents[buff.item] = buff.reagents
 end

@@ -155,7 +155,7 @@ local function MarketPrice(itemId)
             if not price or price <= 0 then return nil end
             copper = copper + price * reagent[2]
         end
-        return copper
+        return math.floor(copper / (reagents.makes or 1) + 0.5)
     end
     local id = WhoDoesWhat.ConsumePriceAs[itemId] or itemId
     if TSM_API and TSM_API.GetCustomPriceValue then

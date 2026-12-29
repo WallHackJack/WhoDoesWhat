@@ -2,7 +2,7 @@
 - Classic Era and WoW Forever: the status bars are shorter, with similar elixirs sharing one bar. Click More at the bottom for a bar each.
 - Buff Checklist: rogues can right-click a poison they're out of to craft one, and the tooltip says which reagents are missing.
 - WoW Forever: Raid Prep now includes Magic Resistance Potions, Juju Ember and Juju Chill.
-- Consumes: jujus and Blasted Lands buffs now cost what their turn-ins do instead of nothing, in raids already recorded too.
+- Consumes: jujus, Crystal Charges and Blasted Lands buffs now cost what their turn-ins do instead of nothing, in raids already recorded too.
 - WoW Forever: rogue poisons no longer count in the Consumes tab, since rogues make their own.
 - Consumes: buffs you drank before entering the raid now count, including Blasted Lands buffs.
 - Consumes: now tracks frenzy, spellblasting, mender's, stoneshield and slaying potions, Juju Flurry, Ember and Chill, dynamite, Crystal Charges, thistle tea, rum and more.
