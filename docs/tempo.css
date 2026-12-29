@@ -309,3 +309,4 @@ img.spell { border-radius: 3px; flex: none; }
 .mark-rows.whole em { display: none; }
 .mark-rows.whole > span:nth-child(4n + 3) { grid-column: 3 / 5; }
 .mark-rows > span:nth-child(4n + 3) { white-space: nowrap; }
+.track .unpressed { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: #ff9a8f; font-size: 12px; font-weight: 400; }

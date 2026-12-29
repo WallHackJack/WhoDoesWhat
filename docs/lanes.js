@@ -149,7 +149,7 @@ class Look {
     return Math.min(Infinity, ...Object.keys(last).filter((id) => names.includes(this.name(id)) || names.includes(+id)).map((id) => last[id]));
   }
   // How often something with a cooldown was used and could have been: { used, possible,
-  // ready: spans it sat ready }. A long one is ready with the boss away too; an attack isn't. Using it sooner than its cooldown (Preparation) is fine.
+  // ready: spans it sat ready, idle: the same with the boss away or not }. A long one is ready with the boss away too; an attack isn't. Using it sooner than its cooldown (Preparation) is fine.
   // `shared` are others on the same cooldown, whose uses leave less room for these.
   uses(names, cooldown, resets = [], shared = null) {
     const { spans: within } = this, casts = this.casts(names), all = shared ? this.casts([...names, ...shared]) : casts;
@@ -176,7 +176,7 @@ class Look {
       possible++;
     }
     const used = casts.length;
-    return { used, possible: Math.max(used, possible + pre - (all.length - used)), ready: cross(union(ready), cooldown < 60 ? within : this.alive), casts, all };
+    return { used, possible: Math.max(used, possible + pre - (all.length - used)), ready: cross(union(ready), cooldown < 60 ? within : this.alive), idle: cross(union(ready), this.alive), casts, all };
   }
   // Seconds spent at full energy, which is energy wasted. It isn't logged, so it is worked
   // out from what each press left behind, ten a second and what else gave energy.

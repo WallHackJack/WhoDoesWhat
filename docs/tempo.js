@@ -68,12 +68,13 @@ function piece(className, from, to, seconds, name, line) {
 function track(look, className = '', reach = false, lasting = false) {
   const { seconds } = look.detail, box = el('div', 'track ' + className);
   const uncounted = lasting ? 'so a gap here is not held against anyone. While it was up it still did damage, and that counts' : "so this isn't counted";
+  // A raider's own rows have only the phases with a name; the gray stripes are for the whole raid's.
   if (reach) {
     const phases = WDW.phasesOf(look.detail), away = WDW.spans.without(WDW.spans.without([[0, seconds]], look.open), look.brief);
-    for (const [a, b] of WDW.spans.without(away, phases.map((p) => [p.from, p.to]))) if (b - a > 1.5) box.append(piece('away', a, b, seconds, 'Boss out of reach', `Nobody in melee could hit it ${clock(a)} to ${clock(b)}, ${uncounted}`));
+    if (!look.who) for (const [a, b] of WDW.spans.without(away, phases.map((p) => [p.from, p.to]))) if (b - a > 1.5) box.append(piece('away', a, b, seconds, 'Boss out of reach', `Nobody in melee could hit it ${clock(a)} to ${clock(b)}, ${uncounted}`));
     for (const p of phases) for (const [a, b] of WDW.spans.cross(away, [[p.from, p.to]])) box.append(piece('off', a, b, seconds, p.name, `${p.says}, ${clock(p.from)} to ${clock(p.to)}, ${uncounted}`));
   }
-  if (reach) for (const [a, b] of look.adds) box.append(piece('away adds', a, b, seconds, 'On something else', `Hitting adds ${clock(a)} to ${clock(b)}, so not graded`));
+  if (reach && !look.who) for (const [a, b] of look.adds) box.append(piece('away adds', a, b, seconds, 'On something else', `Hitting adds ${clock(a)} to ${clock(b)}, so not graded`));
   for (const [a, b] of look.dead) box.append(piece('dead', a, b, seconds, 'Dead', `${clock(a)} to ${clock(b)}`));
   // Another main target, from its spawn to its death.
   for (const f of look.focus) if (!f.brief) box.append(piece('turned', f.from, f.to, seconds));
@@ -192,17 +193,33 @@ function buffFrom(look, c) {
   return look.auras(names, 'self', 'anyone').find((a) => beganAt(from)(a) && a.to - a.from > 3);
 }
 
-// Pressed: the press, a full bar only for as long as it left a buff or a debuff, a thin
-// gray line while it was on cooldown and a gold one while it sat ready.
+// Cooldowns as a thin gray line, on potions and runes too. Jack took them out on Dec 29 2026 and
+// may want them back: true draws them all again.
+const COOLING = false;
+const cooling = (...of) => (COOLING ? [piece('cooling', ...of)] : []);
+// A thin gold line for as long as it was ready again and not pressed. Nothing before the first
+// press, and words where there never was one.
+function idleLines(look, bar, u) {
+  const { seconds } = look.detail, first = Math.min(...u.all.map((c) => c.t));
+  if (bar.saved) return [];
+  if (!u.all.length) return u.possible ? [el('b', 'unpressed', 'Not pressed')] : [];
+  return u.idle.filter(([a, b]) => a > first && b - a > 1).map(([a, b]) => {
+    const away = b - a - length(WDW.spans.cross([[a, b]], look.open));
+    return piece('waiting', a, b, seconds, 'Ready, not pressed', `${clock(a)} to ${clock(b)}, ${Math.round(b - a)} seconds` + (away > 1.5 ? `. The boss was out of reach for ${Math.round(away)} of them` : ''));
+  });
+}
+
+// Pressed: the press, a full bar only for as long as it left a buff or a debuff, and the time
+// it was ready again.
 function pressedLane(look, bar, label = bar.name) {
   const { seconds } = look.detail, box = colored(track(look, bar.potion ? 'pressed potion' : 'pressed'), bar);
   const u = look.uses(bar.spells, bar.cooldown, bar.resets, bar.shared);
-  if (!bar.saved) for (const [a, b] of u.ready) if (b - a > 1) box.append(piece('waiting', a, b, seconds, bar.name, `Ready and waiting ${clock(a)} to ${clock(b)}`));
+  box.append(...idleLines(look, bar, u));
   // Still coming back from before the pull.
   const wait = bar.cooldown - look.before(bar.spells), back = Math.min(wait, seconds, ...u.all.map((c) => c.t), ...u.ready.map(([a]) => a));
-  if (wait > 0 && back > 0) box.append(piece('cooling', 0, back, seconds, bar.name, `Pressed ${Math.round(bar.cooldown - wait)} seconds before the pull, so on cooldown until ${wait > seconds ? 'after the fight' : clock(wait)}`));
+  if (wait > 0 && back > 0) box.append(...cooling(0, back, seconds, bar.name, `Pressed ${Math.round(bar.cooldown - wait)} seconds before the pull, so on cooldown until ${wait > seconds ? 'after the fight' : clock(wait)}`));
   // Something else on the same cooldown was used instead.
-  for (const c of u.all) if (!u.casts.includes(c)) box.append(piece('cooling', Math.max(0, c.t), Math.min(seconds, c.t + bar.cooldown), seconds, spellName(look.detail, c.spell), 'Used instead, on the same cooldown'));
+  for (const c of u.all) if (!u.casts.includes(c)) box.append(...cooling(Math.max(0, c.t), Math.min(seconds, c.t + bar.cooldown), seconds, spellName(look.detail, c.spell), 'Used instead, on the same cooldown'));
   u.casts.forEach((c, i) => {
     const from = Math.max(0, c.t), next = u.casts[i + 1], name = spellName(look.detail, c.spell);
     const begun = beganAt(from), left = (a) => begun(a) && a.to - a.from > 3;
@@ -211,7 +228,7 @@ function pressedLane(look, bar, label = bar.name) {
     // Something may have brought it back early.
     const back = Math.min(...u.ready.map(([a]) => a).filter((a) => a > from + 0.5), Infinity);
     const cooled = Math.min(seconds, c.t + bar.cooldown, next ? next.t : Infinity, back);
-    box.append(piece('cooling', from, cooled, seconds, name, `On cooldown ${clock(from)} to ${clock(cooled)}`));
+    box.append(...cooling(from, cooled, seconds, name, `On cooldown ${clock(from)} to ${clock(cooled)}`));
     const full = until > from && piece('up', from, until, seconds, name, `${clock(from)} to ${clock(until)}${withPoints(c)}`);
     const brew = full && bar.potion && WDW.potionHue(name);
     if (brew) full.style.setProperty('--hue', brew);
@@ -344,10 +361,10 @@ function blocksLane(look, sheet, bar) {
   const all = sheet.strikes.all(look), { seconds } = look.detail, name = sheet.strikes.spell, most = Math.max(...all.map((m) => m.burst), 1);
   const box = track(look, 'blocks'), scale = railWidth() / seconds, u = bar && bar.cooldown ? look.uses(bar.spells, bar.cooldown, bar.resets, bar.shared) : null;
   if (u) {
-    for (const [a, b] of u.ready) if (b - a > 1) box.append(piece('waiting', a, b, seconds, 'Ready', `Waiting ${clock(a)} to ${clock(b)}`));
+    box.append(...idleLines(look, bar, u));
     u.casts.forEach((c, i) => {
       const to = Math.min(seconds, c.t + bar.cooldown, ...(u.casts[i + 1] ? [u.casts[i + 1].t] : []));
-      box.append(piece('cooling', Math.max(0, c.t), to, seconds, 'On cooldown', `${clock(c.t)} to ${clock(to)}`));
+      box.append(...cooling(Math.max(0, c.t), to, seconds, 'On cooldown', `${clock(c.t)} to ${clock(to)}`));
     });
   }
   all.forEach((m, i) => {
@@ -716,7 +733,7 @@ function iconsLane(look, spells, label = WDW.raiderLabel(look.who)) {
   // What keeps the next one waiting, one from another row included.
   for (const [group, wait] of [[WDW.potionSpells, WDW.POTION_SECONDS], [[...WDW.runeSpells, ...WDW.stoneSpells], WDW.LOCKOUT]]) {
     if (!spells.some((id) => group.includes(id))) continue;
-    for (const c of look.casts(group)) if (c.t + wait > 0) box.append(piece('cooling', Math.max(0, c.t), Math.min(seconds, c.t + wait), seconds, spellName(look.detail, c.spell), `On cooldown ${clock(c.t)} to ${clock(Math.min(seconds, c.t + wait))}`));
+    for (const c of look.casts(group)) if (c.t + wait > 0) box.append(...cooling(Math.max(0, c.t), Math.min(seconds, c.t + wait), seconds, spellName(look.detail, c.spell), `On cooldown ${clock(c.t)} to ${clock(Math.min(seconds, c.t + wait))}`));
   }
   for (const c of casts) {
     const buff = buffFrom(look, c), from = Math.max(0, c.t);
