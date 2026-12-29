@@ -23,6 +23,8 @@ const CAPS = [0, 0.28, 0.46, 0.64, 0.82, 1];
 // gear and stones at the pull and every buff since, but no crit chance, so its size here is
 // the fit's, and only the differences mean something. It is read as the mark goes off.
 const STONE = 2506, BASE = 2302.5, PER_POWER = 0.371;
+// What Grace of Air gives, the 10% of Blessing of Kings with it, by the attack power that comes at once.
+const AIRY = 84;
 const capOf = (power, crit) => (BASE + PER_POWER * power) * (1 + crit / 100);
 // Before the log gave stats, by attack power alone.
 const roughCap = (power, lit) => 2000 + 0.95 * (power || 2050) + (lit ? 190 : 0);
@@ -37,8 +39,11 @@ function capAt(look, t) {
   const gear = detail.gear[who] || [], stones = gear.filter((g) => g[3] === STONE).length, weapons = Math.max(gear.filter((g) => g[2] === 1900).length, stepAt((detail.holy[who] || {}).up, t)), holy = stepAt((detail.holy[who] || {}).up, t);
   const on = MOVES.filter(([, spells]) => look.isUp(spells, 'self', 'anyone', t));
   const power = (stepAt(steps, t) || steps[0][1]), beast = on.some(([name]) => name === 'Potion of Beast Slaying') ? 140 : 0;
-  const crit = 3.28 + stats.agility / 34.9 + stats.crit / 14 + 2 * stones + on.reduce((sum, [, , , c]) => sum + c, 0), cap = capOf(power + beast, crit);
+  // The agility is the pull's: a Grace of Air dropped or lost since then moves it.
+  const graced = WDW.totemUp(detail, 'Grace of Air Totem'), grace = (at) => (graced.some(([a, b]) => at >= a && at < b) ? 1 : 0), agility = stats.agility + AIRY * (grace(t) - grace(0));
+  const crit = 3.28 + agility / 34.9 + stats.crit / 14 + 2 * stones + on.reduce((sum, [, , , c]) => sum + c, 0), cap = capOf(power + beast, crit);
   const from = on.map(([name, , ap, c]) => [name, cap - capOf(power + beast - ap, crit - c)]);
+  if (grace(t)) from.push(['Grace of Air', cap - capOf(power + beast - AIRY, crit - AIRY / 34.9)]);
   if (holy) from.push([holy > 1 ? 'both Crusaders' : 'Crusader', cap - capOf(power + beast - 100 * holy, crit)]);
   if (stones) from.push([`${stones === 1 ? 'an elemental sharpening stone' : 'elemental sharpening stones'}`, cap - capOf(power + beast, crit - 2 * stones)]);
   // The same with what a rogue can bring up themselves.

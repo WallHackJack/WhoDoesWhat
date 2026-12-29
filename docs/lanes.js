@@ -307,4 +307,9 @@ WDW.kits = function (pulls) {
   for (const { detail } of pulls) if (detail) for (const c of detail.casts) (kits[c.who] = kits[c.who] || new Set()).add(detail.spells[c.spell]);
   return kits;
 };
+
+// When one of these totems stood, whoever's it was. Totems reach the whole raid on Forever, not
+// only the shaman's group: attack power in our logs rises for everybody nearby as one goes down.
+// They leave no buff in the log, so who was within their 30 yards can't be told.
+WDW.totemUp = (detail, name) => WDW.spans.union(detail.totems.filter((x) => x.name === name && x.to > 0).map((x) => [Math.max(0, x.t), Math.min(detail.seconds, x.to)]).filter(([a, b]) => b > a));
 })(globalThis.WDW = globalThis.WDW || {});

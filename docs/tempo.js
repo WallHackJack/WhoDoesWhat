@@ -159,7 +159,11 @@ function keptLane(look, bar, on, within = bar.afar && on !== 'self' ? look.afarS
   const box = colored(track(look, (bar.proc ? 'proc' : 'kept') + (bar.presses || spends(bar) ? ' marked' : pressed.length ? ' marked' : ''), !['self', 'raid'].includes(on) && (bar.afar || (look.far && WDW.farOff(bar.spells, 'boss')) ? 'afar' : true), WDW.lasts(bar.spells, on)), bar);
   const auras = look.auras(bar.spells, on, bar.by || 'me');
   // Every press by anybody that put it up again, and where it came from no press the log has.
-  const strokes = bar.presses || bar.proc || spends(bar) || mine.length || ['self', 'raid'].includes(on) ? [] : look.detail.casts.filter((c) => c.t >= 0 && c.t <= seconds && (bar.by === 'anyone' || !look.who || c.who === look.who) && bar.spells.includes(look.name(c.spell))).flatMap((c) => {
+  // What others gave a raider, like Battle Shout, is marked beside the raider's own presses of it.
+  const given = on === 'self' && bar.by === 'anyone' && !!look.who;
+  // One that anybody could have pressed has icons for theirs, not a mark for each.
+  const marks = bar.presses && bar.by !== 'anyone';
+  const strokes = marks || bar.proc || spends(bar) || on === 'raid' || (given ? false : mine.length || on === 'self') ? [] : look.detail.casts.filter((c) => c.t >= 0 && c.t <= seconds && !(given && c.who === look.who) && (bar.by === 'anyone' || !look.who || c.who === look.who) && bar.spells.includes(look.name(c.spell))).flatMap((c) => {
     // One that hits all around has no target of its own.
     const a = auras.find((x) => (c.on ? x.on === c.on : x.by === c.who) && look.name(x.spell) === look.name(c.spell) && x.from <= c.t + 0.3 && x.to > c.t + 0.1);
     return a ? [{ t: c.t, name: look.name(c.spell), by: c.who, c, n: bar.stacks ? (a.steps.filter(([t]) => t <= c.t + 0.3).at(-1) || a.steps[0])[1] : 0 }] : [];
@@ -255,7 +259,7 @@ function keptLane(look, bar, on, within = bar.afar && on !== 'self' ? look.afarS
     press.append(WDW.spellPicture([bar.name, ...bar.spells]), spends(bar) ? sent(c) : '');
     box.append(press);
   }
-  for (const c of presses) {
+  if (marks) for (const c of presses) {
     box.append(asMissed(piece('mark-at', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}${how(c)}`), c));
   }
   // Where its stacks ran out on them.
@@ -770,6 +774,29 @@ function crusaderLane(look, sheet) {
   return [lane('Crusader', `${percent(share)}, ${procs.length}x`, box, 'Every line is a proc: 100 Strength for 15 seconds. The bar is taller while both weapons have one up', ['Holy Strength'])];
 }
 
+// Strength of Earth and Grace of Air while they stood, for a raider while alive or for the raid.
+const STATS_TOTEMS = ['Strength of Earth Totem', 'Grace of Air Totem'];
+function statTotem(look, name) {
+  const { detail } = look, { seconds } = detail, up = WDW.totemUp(detail, name);
+  // A shaman could always have had Strength up; Grace of Air takes Windfury's place.
+  if (!up.length && (name !== STATS_TOTEMS[0] || !raidersOf(detail).some((who) => shown.classes[who] === 'Shaman'))) return [];
+  const box = colored(track(look, 'kept marked'), { name, spells: [name] }), stood = WDW.spans.without(up, look.dead || []);
+  for (const [a, b] of stood) {
+    const whose = [...new Set(detail.totems.filter((x) => x.name === name && x.t < b && x.to > a).map((x) => WDW.displayName(x.who)))];
+    box.append(piece('up', a, b, seconds, name, `${clock(a)} to ${clock(b)}, from ${whose.join(' and ')}`));
+  }
+  // Their own as pictures and everybody else's as pips; the whole raid's all as pictures.
+  const wide = 28 / railWidth() * seconds, put = [];
+  for (const x of detail.totems.filter((x) => x.name === name && x.t >= 0 && x.t < seconds).sort((a, b) => a.t - b.t)) {
+    if (put.some((t) => x.t - t < wide)) continue;
+    const ours = !look.who || x.who === look.who, mark = piece(ours ? 'press' : 'mark-at other', x.t, undefined, seconds, name, `${WDW.displayName(x.who)} at ${clock(x.t)}`);
+    if (ours) { iconed(mark); mark.append(WDW.spellPicture([name]) || ''); put.push(x.t); }
+    box.append(mark);
+  }
+  const share = length(look.spans) ? length(WDW.spans.cross(stood, look.spans)) / length(look.spans) : 0;
+  return [lane(name.replace(' Totem', ''), percent(share), box, `The totem standing${look.who ? ' while this raider was alive' : ''}. It reaches anyone in the raid within 30 yards, which the log can't show, so this takes everyone as near enough. ${name === STATS_TOTEMS[1] ? 'A shaman has either this or Windfury up, never both. ' : ''}Shown, never graded`, [name])];
+}
+
 function nearLanes(look, sheet) {
   const { detail } = look, hunter = sheet.className === 'Hunter', healer = sheet.role === 'healer', kind = sheet.melee ? ['melee', 'physical'] : hunter ? ['physical', 'ranged'] : ['caster'];
   const own = new Set(sheet.bars.map((bar) => bar.name)), out = [];
@@ -781,6 +808,8 @@ function nearLanes(look, sheet) {
     const share = length(look.spans) ? length(WDW.spans.cross(stood, look.spans)) / length(look.spans) : 0;
     out.push(lane('Windfury Totem', `${percent(share)}, ${hits.length}x`, box, 'The totem standing while this raider was alive, less any long stretch in which none of their swings set it off. Every line is one of their own Windfury hits', []));
   }
+  // Strength does nothing for a bow.
+  if (sheet.role !== 'healer' && (sheet.melee || hunter)) for (const name of STATS_TOTEMS) if (!hunter || name !== STATS_TOTEMS[0]) out.push(...statTotem(look, name));
   for (const buff of WDW.RAID_BUFFS) {
     if (buff.on === 'raid' || (own.has(buff.name) && !buff.single)) continue;
     // Their own on themselves shows where they pressed it.
@@ -1105,7 +1134,7 @@ function raidFight(detail, roles = new Map()) {
   const prepared = WDW.readySection(graded, detail);
   if (prepared) out.push(prepared);
   if (look.bosses.length) out.push(debuffBox(look));
-  const buffs = WDW.RAID_BUFFS.map((b) => (b.on !== 'raid' || look.up(b.spells, 'raid', 'anyone').length ? sharedLane(look, b) : null)).filter(Boolean);
+  const buffs = WDW.RAID_BUFFS.flatMap((b) => [b.on !== 'raid' || look.up(b.spells, 'raid', 'anyone').length ? sharedLane(look, b) : null, ...(b.on === 'raid' ? STATS_TOTEMS.flatMap((name) => statTotem(look, name)) : [])]).filter(Boolean);
   if (buffs.length) out.push(raidBox(look, 'Buffs on the raid', buffs));
   const raiders = raidersOf(detail);
   out.push(...cooldownSection(look, raiders, roles));
