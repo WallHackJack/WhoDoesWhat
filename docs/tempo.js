@@ -415,6 +415,28 @@ function nearLanes(look, sheet) {
   return out;
 }
 
+// What others keep on the boss that makes this raider hit harder, there or not: missing is
+// the point. On whoever the main target is. Shadow Weaving, Improved Scorch and the like
+// only help the one who cast them on Forever, so those stay with their own.
+function helpsOf(sheet) {
+  if (sheet.role === 'healer') return [];
+  const physical = sheet.melee || sheet.className === 'Hunter', names = physical ? ['Sunder Armor', 'Faerie Fire'] : ['Curse of the Elements'];
+  if (sheet.className === 'Hunter') names.push("Hunter's Mark");
+  if (sheet.className === 'Paladin') names.push('Judgement of the Crusader');
+  if (sheet.className === 'Shaman' && physical) names.push('Curse of the Elements');
+  // One that is this raider's own job is with their rotation, graded.
+  return names.filter((name) => !sheet.marks.some((m) => m.name === name) && !sheet.bars.some((bar) => bar.name === name && bar.presses));
+}
+function helpLanes(look, names) {
+  const used = (name) => look.up([name], 'boss', 'anyone').length > 0;
+  return names.map((name) => {
+    let bar = WDW.RAID_DEBUFFS.find((d) => d.name === name) || { name, spells: [name] };
+    // A rogue's Expose Armor does the same job.
+    if (name === 'Sunder Armor' && used('Expose Armor')) bar = used(name) ? { name: 'Sunder, Expose Armor', spells: [name, 'Expose Armor'] } : { name: 'Expose Armor', spells: ['Expose Armor'] };
+    return keptLane(look, { ...bar, by: 'anyone', says: "Anyone's counts, on whoever is the main target. Shown, not graded" }, 'boss');
+  });
+}
+
 function raiderFight(raider, index) {
   const { who, sheet, pulls } = raider, { detail } = shown.pulls[index], look = WDW.look(detail, who), grade = pulls[index];
   if (!look.mine.some((c) => c.t >= 0)) return [];
@@ -426,7 +448,8 @@ function raiderFight(raider, index) {
   const rest = WDW.cooldownsOf(kit).filter((c) => !known.has(c.name) && !c.spells.some((s) => known.has(s)) && (!c.saved || look.casts(c.spells).some((c) => c.t >= 0)));
   const strike = sheet.strikes && sheet.strikes.spell, struck = (bar) => !bar.on && bar.spells.includes(strike);
   // Everybody's Windfury has its own place on a fighter's page.
-  const drawn = sheet.bars.filter((bar) => has(bar) && !(sheet.melee && bar.on === 'raid') && ((bar.on !== 'self' && !bar.maybe) || look.up(bar.spells, bar.on, 'anyone').length));
+  const helps = helpsOf(sheet), help = helpLanes(look, helps);
+  const drawn = sheet.bars.filter((bar) => has(bar) && !(bar.by === 'anyone' && helps.includes(bar.name)) && !(sheet.melee && bar.on === 'raid') && ((bar.on !== 'self' && !bar.maybe) || look.up(bar.spells, bar.on, 'anyone').length));
   const draws = (bar) =>
     (bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
   // The finisher's presses share a row with its hits.
@@ -473,7 +496,7 @@ function raiderFight(raider, index) {
   ...(sheet.opener ? [openerStrip(look, sheet, others.map((o) => o.look))] : []),
   ...(sheet.role === 'healer' ? [] : burstCards(look, sheet)),
   ...(healed ? [healed] : [])),
-  ...box(...part('Big cooldowns', [...big, ...used]), ...part('Raid buffs', near)),
+  ...box(...part('Big cooldowns', [...big, ...used]), ...part('Raid buffs', near), ...part('Boss debuffs', help)),
   el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...energy, ...bars])),
   ...(ghost && !healer ? [el('p', 'note', `The pale line is this raider's best other pull here: number ${ghost.i + 1}, graded ${ghost.g.letter}. ${race}`)] : [])),
   ...box(...mechanics)];
