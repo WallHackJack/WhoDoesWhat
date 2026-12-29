@@ -84,6 +84,10 @@ WDW.markCuts = function (pulls) {
 // they count for a raider, and their absence doesn't count against one.
 WDW.LASTING = ['Garrote', 'Rupture', 'Rip', 'Rake', 'Rend', 'Deep Wound', 'Lacerate', 'Deadly Poison III', 'Deadly Poison IV', 'Deadly Poison V', 'Serpent Sting', 'Immolation Trap', 'Moonfire', 'Insect Swarm', 'Flame Shock',
   'Corruption', 'Immolate', 'Bane of Agony', 'Bane of Doom', 'Curse of Agony', 'Curse of Doom', 'Siphon Life', 'Shadow Word: Pain', 'Devouring Plague', 'Pyroblast', 'Ignite'];
+// Put up from a distance.
+WDW.FAR_OFF = ['Corruption', 'Immolate', 'Bane of Agony', 'Bane of Doom', 'Curse of Agony', 'Curse of Doom', 'Siphon Life', 'Shadow Word: Pain', 'Devouring Plague', 'Vampiric Embrace', 'Serpent Sting', 'Moonfire', 'Insect Swarm',
+  'Faerie Fire', 'Curse of Recklessness', 'Curse of the Elements', 'Curse of Shadow', "Hunter's Mark"];
+WDW.farOff = (names, on) => on === 'boss' && names.every((n) => WDW.FAR_OFF.includes(n));
 WDW.lasts = (names, on) => on === 'boss' && names.every((n) => WDW.LASTING.includes(n));
 
 // Seconds to get to a new main target.
@@ -116,14 +120,21 @@ class Look {
     this.held = WDW.heldOf(detail, who);
     this.lost = union([...this.dead, ...this.held.map((h) => [h.from, h.to])]);
     // When a boss was in reach of a weapon, and when this raider was alive to hit it.
-    this.open = without(union(this.bosses.flatMap((b) => cross(b.melee, this.main(b)))),
-      [...this.brief.map(([, to]) => [to, to + SWITCH]), ...this.focus.filter((f) => !f.brief).flatMap((f) => [[f.from, f.from + SWITCH], ...(f.died === undefined ? [] : [[f.died, f.died + SWITCH]])])]);
+    const between = (reach) => without(union(this.bosses.flatMap((b) => cross(reach(b), this.main(b)))), [...this.brief.map(([, to]) => [to, to + SWITCH]), ...this.focus.filter((f) => !f.brief).flatMap((f) => [[f.from, f.from + SWITCH], ...(f.died === undefined ? [] : [[f.died, f.died + SWITCH]])])]);
+    const near = between((b) => b.melee), swung = length(union(this.bosses.flatMap((b) => b.from[who] || [])));
+    this.open = near;
+    // Casts still reach some that no weapon can, like Onyxia in the air: what is put up from
+    // afar can be kept up then, by whoever hardly swung a weapon. How fast they press isn't
+    // asked for, with adds about and fire to run from.
+    this.afar = union([...near, ...between((b) => b.shot || [])]);
+    this.far = !!who && swung < length(without(near, this.lost)) * 0.15;
     // Busy with something else's weapon range, by their own melee: no time to answer for
     // what is on the boss.
     const boss = new Set(this.bosses), mine = this.bosses.flatMap((b) => cross(b.from[who] || [], this.main(b)));
     const other = [...detail.units.values()].flatMap((u) => (boss.has(u) || this.focus.some((f) => f.unit === u) ? without(u.from[who] || [], this.main(u)) : u.from[who] || []));
     this.adds = without(without(union(other), union(mine)), this.brief).filter(([a, b]) => b - a > 3);
     this.spans = without(without(this.open, this.lost), this.adds);
+    this.afarSpans = without(without(this.afar, this.lost), this.adds);
   }
   // When this boss is the one to be on.
   main(boss) {
@@ -139,6 +150,13 @@ class Look {
     for (const u of this.detail.units.values()) (this.bosses.includes(u) ? own : other).push(...(u.from[this.who] || []));
     const off = without(union(other), union(own)).filter(([a, b]) => b - a > 3);
     return union([...within, ...without(without(cross(this.brief, union(this.bosses.flatMap((b) => b.melee))), this.lost), off)]);
+  }
+  // Casters show what they are on by what they cast at: three seconds or more of nothing but
+  // something else is time on adds, as melee swings are for the rest.
+  get elsewhere() {
+    const on = [], off = [], bosses = new Set(this.bosses.map((b) => b.guid)), join = (spans) => union(spans.map(([a, b]) => [a, b + 1.5]));
+    for (const c of this.mine) if (c.t >= 0 && c.on) (bosses.has(c.on) ? on : off).push([Math.max(0, c.begun - 1), c.t + 1.5]);
+    return without(join(off), join(on)).filter(([a, b]) => b - a > 3);
   }
   // Alive and in their own hands.
   get alive() { return without([[0, this.detail.seconds]], this.lost); }
@@ -177,6 +195,7 @@ class Look {
   share(names, on, by, within = this.spans) {
     const up = this.up(names, on, by);
     if (length(within) && WDW.lasts(names, on)) within = union([...within, ...without(cross(up, this.alive), this.open)]);
+    if (length(within) && this.far && WDW.farOff(names, on)) within = union([...within, ...without(without(this.afarSpans, this.open), this.elsewhere)]);
     const all = length(within);
     return all ? length(cross(up, within)) / all : null;
   }
