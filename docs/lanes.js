@@ -68,6 +68,9 @@ class Look {
     this.name = (id) => detail.spells[id];
     this.mine = detail.casts.filter((c) => c.who === who);
     this.dead = this.deadSpans();
+    // Mind controlled, stunned or running in fear (mechanics.js): nothing to answer for.
+    this.held = WDW.heldOf(detail, who);
+    this.lost = union([...this.dead, ...this.held.map((h) => [h.from, h.to])]);
     // When a boss was in reach of a weapon, and when this raider was alive to hit it.
     this.open = without(union(this.bosses.flatMap((b) => cross(b.melee, this.main(b)))),
       [...this.brief.map(([, to]) => [to, to + SWITCH]), ...this.focus.filter((f) => !f.brief).flatMap((f) => [[f.from, f.from + SWITCH], ...(f.died === undefined ? [] : [[f.died, f.died + SWITCH]])])]);
@@ -76,7 +79,7 @@ class Look {
     const boss = new Set(this.bosses), mine = this.bosses.flatMap((b) => cross(b.from[who] || [], this.main(b)));
     const other = [...detail.units.values()].flatMap((u) => (boss.has(u) || this.focus.some((f) => f.unit === u) ? without(u.from[who] || [], this.main(u)) : u.from[who] || []));
     this.adds = without(without(union(other), union(mine)), this.brief).filter(([a, b]) => b - a > 3);
-    this.spans = without(without(this.open, this.dead), this.adds);
+    this.spans = without(without(this.open, this.lost), this.adds);
   }
   // When this boss is the one to be on.
   main(boss) {
@@ -91,9 +94,10 @@ class Look {
     const own = [], other = [];
     for (const u of this.detail.units.values()) (this.bosses.includes(u) ? own : other).push(...(u.from[this.who] || []));
     const off = without(union(other), union(own)).filter(([a, b]) => b - a > 3);
-    return union([...within, ...without(without(cross(this.brief, union(this.bosses.flatMap((b) => b.melee))), this.dead), off)]);
+    return union([...within, ...without(without(cross(this.brief, union(this.bosses.flatMap((b) => b.melee))), this.lost), off)]);
   }
-  get alive() { return without([[0, this.detail.seconds]], this.dead); }
+  // Alive and in their own hands.
+  get alive() { return without([[0, this.detail.seconds]], this.lost); }
   // Casting, channeling or waiting out the global cooldown, a second for those who live on energy.
   get active() {
     if (this.activeSpans) return this.activeSpans;

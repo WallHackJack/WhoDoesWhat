@@ -182,6 +182,19 @@ const SOAK_MOST = 3;
 WDW.soaksOf = (detail, who) => (detail.soaks || []).filter((s) => SOAKS[s.spell] && (!who || s.who === who));
 WDW.soakPoints = (detail, who) => Math.min(SOAK_MOST, WDW.soaksOf(detail, who).length);
 
+// What takes a raider out of their own hands, and how. Nothing can be pressed then, so that
+// time is marked through all their rows and isn't graded. Short ones pass without a mark.
+const HELD = {
+  'Primal Attraction': 'Mind controlled', 'Crushing Waters': 'Caught in a bubble', 'Dreadful Screech': 'Running in fear', 'Bellowing Roar': 'Running in fear',
+  'Cyclonic Winds': 'Stunned', 'Savage Slam': 'Stunned', 'Hammer of Justice': 'Stunned by a mind controlled paladin',
+};
+const HELD_LEAST = 3.9;
+// [{ from, to, spell, says }] for one raider.
+WDW.heldOf = (detail, who) => detail.auras.filter((a) => a.on === who && HELD[detail.spells[a.spell]] && Math.min(a.to, detail.seconds) - Math.max(0, a.from) >= HELD_LEAST)
+  .map((a) => ({ from: Math.max(0, a.from), to: Math.min(a.to, detail.seconds), spell: detail.spells[a.spell], says: HELD[detail.spells[a.spell]] }))
+  // Two at once are marked one after the other.
+  .sort((a, b) => a.from - b.from).reduce((all, h) => { const from = Math.max(h.from, all.length ? all.at(-1).to : 0); return h.to - from > 0.3 ? [...all, { ...h, from }] : all; }, []);
+
 // When the boss was off somewhere, each { name, says, from, to }.
 const phases = new WeakMap();
 WDW.phasesOf = function (detail) {
