@@ -590,5 +590,7 @@ WDW.ABILITIES = {
 };
 // Where the text's own numbers would seem to argue with the fight's.
 const NOTES = { 'Death Mark': '\n\nThese caps are for one rogue as they stood when this text was copied from the game. In a raid, attack power and critical strikes raise them, so hits can go higher.' };
-WDW.about = (name) => (WDW.ABILITIES[name] || '') + (NOTES[name] || '');
+// Not in the game's text yet: in our own words, from talent lists and what the logs show.
+const OWN = { Vengeance: 'A critical strike raises the paladin\'s Physical and Holy damage by 3% for 30 sec with all three talent points. Stacks up to 5 times. Damage over time does not set it off.' };
+WDW.about = (name) => (WDW.ABILITIES[name] || OWN[name] || '') + (NOTES[name] || '');
 })(globalThis.WDW = globalThis.WDW || {});
