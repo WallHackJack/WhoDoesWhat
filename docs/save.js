@@ -1,0 +1,110 @@
+// The raid on the page as one HTML file, to send to people or upload to Discord. It
+// carries this page's own scripts and styles as they are now, so it keeps working however
+// the site changes later, and the raid's results with every fight in full. Pictures come
+// from the site. Left out: wcl.js, so nothing of a sign-in, and the visitor's kept grades,
+// client ID and price list, but for the price of what this raid used.
+//
+// Every script and style index.html loads goes in by itself. A new picture needs nothing
+// either: addresses in the file start from the site (its <base>).
+(function (WDW) {
+'use strict';
+
+const LEFT_OUT = /\/wcl\.js$/;
+// The page before anything was drawn on it.
+const blank = document.querySelector('main').cloneNode(true);
+const box = document.getElementById('saved-raid');
+
+const base64 = (bytes) => new Promise((done, failed) => {
+  const reader = new FileReader();
+  reader.onload = () => done(reader.result.slice(reader.result.indexOf(',') + 1));
+  reader.onerror = () => failed(reader.error);
+  reader.readAsDataURL(new Blob([bytes]));
+});
+
+// The copy the browser already has, so what is saved is what is running.
+async function own(url) {
+  const answer = await fetch(url, { cache: 'force-cache' });
+  if (!answer.ok) throw new Error(`Couldn't load ${url} to put it in the file.`);
+  return answer;
+}
+const textOf = async (url) => (await (await own(url)).text()).replace(/\r\n?/g, '\n');
+
+// Maps and Sets as { $map: [...] } and { $set: [...] }; a millionth is finer than any log.
+const plain = (key, value) => (value instanceof Map ? { $map: [...value] } : value instanceof Set ? { $set: [...value] }
+  : typeof value === 'number' && !Number.isInteger(value) ? Math.round(value * 1e6) / 1e6 : value);
+const lively = (key, value) => (value && value.$map ? new Map(value.$map) : value && value.$set ? new Set(value.$set) : value);
+
+async function packed(result, note) {
+  const prices = {}, used = [result.all, result.trashLost, ...result.pulls.map((p) => p.lost)];
+  for (const uses of used) for (const who in uses) for (const spell in uses[who]) {
+    if (!WDW.SPELLS[spell]) continue;
+    const item = WDW.SPELLS[spell][0], price = WDW.priceOf(item, result.prices);
+    if (price !== undefined) prices[item] = price;
+  }
+  // The fights of a log share one list of ability names.
+  const spells = Object.assign({}, ...result.pulls.map((p) => p.detail && p.detail.spells));
+  const pulls = result.pulls.map((p) => (p.detail ? { ...p, detail: { ...p.detail, spells: undefined } } : p));
+  const text = JSON.stringify({ note, spells, result: { ...result, prices, pulls } }, plain);
+  return base64(await WDW.through(new TextEncoder().encode(text), new CompressionStream('deflate-raw')));
+}
+
+// What a saved file holds: { note, result }, or null on the site.
+WDW.saved = !!box;
+WDW.openSaved = async function () {
+  const bytes = Uint8Array.from(atob(box.textContent.trim()), (c) => c.charCodeAt(0));
+  const { note, spells, result } = JSON.parse(new TextDecoder().decode(await WDW.through(bytes, new DecompressionStream('deflate-raw'))), lively);
+  for (const p of result.pulls) if (p.detail) p.detail.spells = spells;
+  return { note, result };
+};
+
+WDW.saveFile = async function (result, note) {
+  const site = new URL('.', location.origin + location.pathname).href, { origin } = location;
+  const title = `${result.zone}, ${new Date(result.at * 1000).toLocaleDateString([], { dateStyle: 'medium' })}`.replace(/[&<]/g, (c) => ({ '&': '&amp;', '<': '&lt;' })[c]);
+  // Only these very scripts and styles may run in the file.
+  const hashes = { script: [], style: [] };
+  const inline = async (tag, text) => {
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    hashes[tag].push(`'sha256-${await base64(hash)}'`);
+    return `<${tag}>${text}</${tag}>\n`;
+  };
+
+  let css = '';
+  for (const link of document.querySelectorAll('link[rel=stylesheet]')) css += await textOf(link.href) + '\n';
+  // Fonts go inside: browsers are strict about fetching those for a file.
+  for (const [whole, name] of css.matchAll(/url\(([\w-]+\.woff2)\)/g)) {
+    css = css.replace(whole, `url(data:font/woff2;base64,${await base64(await (await own(new URL(name, site))).blob())})`);
+  }
+  const style = await inline('style', css);
+
+  let scripts = '';
+  for (const script of document.querySelectorAll('script[src]')) {
+    if (LEFT_OUT.test(new URL(script.src).pathname)) continue;
+    // Neither may stand in a script inside a page.
+    scripts += await inline('script', (await textOf(script.src)).replace(/<(?=\/script|!--)/gi, '\\x3c'));
+  }
+
+  const file = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${hashes.script.join(' ')}; style-src ${hashes.style.join(' ')}; img-src ${origin}; font-src data:; base-uri ${origin}; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<base href="${site}">
+<title>${title}</title>
+<link rel="icon" href="logo.png">
+${style}</head>
+<body class="shared saved">
+${blank.outerHTML}
+<script type="text/plain" id="saved-raid">${await packed(result, note)}</script>
+${scripts}</body>
+</html>
+`;
+
+  const link = document.createElement('a'), day = new Date(result.at * 1000).toLocaleDateString('en-CA');
+  link.href = URL.createObjectURL(new Blob([file], { type: 'text/html' }));
+  link.download = `${result.zone.replace(/[^\p{L}\p{N}' -]+/gu, '')} ${day}.html`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+};
+})(globalThis.WDW = globalThis.WDW || {});

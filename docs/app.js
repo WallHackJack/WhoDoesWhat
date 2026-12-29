@@ -35,9 +35,10 @@ function show(index) {
   // Whatever a log throws at the other two, the consumes still show.
   for (const tab of [WDW.showTempo, WDW.showStats]) try { tab(shown); } catch (e) { console.error(e); }
   $('share').textContent = 'Copy link';
+  $('save').textContent = 'Save as a file';
 }
 
-// The tabs over a raid. A shared raid has only its consumes.
+// The tabs over a raid. A raid shared by link has only its consumes.
 const TABS = ['consumes', 'tempo', 'stats'];
 WDW.openTab = function (name) {
   for (const tab of TABS) {
@@ -275,18 +276,35 @@ async function copy(button, text) {
 }
 $('copy').addEventListener('click', () => copy($('copy'), importText));
 $('share').addEventListener('click', async () =>
-  copy($('share'), location.href.split('#')[0] + '#r=' + await WDW.packResult(shown)));
+  copy($('share'), (WDW.saved ? document.baseURI : location.href.split('#')[0]) + '#r=' + await WDW.packResult(shown)));
+
+// The whole raid, fights and all, as a page of its own (save.js).
+$('save').addEventListener('click', async () => {
+  $('save').disabled = true;
+  $('save').textContent = 'Saving…';
+  try {
+    await WDW.saveFile(shown, $('gaps').textContent);
+    $('save').textContent = 'Saved';
+  } catch (error) {
+    console.error(error);
+    $('save').textContent = 'Save as a file';
+    say("The file couldn't be made. Reload the page and try again.", true);
+  }
+  $('save').disabled = false;
+});
 
 // Somebody's shared raid: only the results, with nothing to read or import.
-async function openShared(packed) {
+async function openShared(unpacking, damaged) {
   document.body.classList.add('shared');
+  $('priced').textContent = 'Gold uses the prices of whoever shared this.';
   try {
-    results = [await WDW.unpackResult(packed)];
-    $('gaps').textContent = results[0].wcl ? WCL_NOTE : '';
+    const { result, note } = await unpacking;
+    results = [result];
+    $('gaps').textContent = note;
     show(0);
     reveal();
   } catch {
-    say('That link is damaged or was cut short. Ask for it again.', true);
+    say(damaged, true);
   }
 }
 window.addEventListener('hashchange', () => location.reload());
@@ -316,9 +334,10 @@ $('list').addEventListener('click', () => {
   $('pasted').textContent = '';
   showPrices();
 });
+if (WDW.saved) return openShared(WDW.openSaved(), 'This file is damaged or was cut short. Ask for it again.');
 if (location.hash.startsWith('#r=')) {
-  $('priced').textContent = 'Gold uses the prices of whoever shared this.';
-  return openShared(location.hash.slice(3));
+  return openShared(WDW.unpackResult(location.hash.slice(3)).then((result) => ({ result, note: result.wcl ? WCL_NOTE : '' })),
+    'That link is damaged or was cut short. Ask for it again.');
 }
 showPrices();
 $('client').value = WDW.clientId();

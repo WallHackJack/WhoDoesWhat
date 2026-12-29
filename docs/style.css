@@ -20,7 +20,7 @@ h1 { font-size: 30px; line-height: 1.2; color: var(--gold); }
 h2 { font-size: 18px; line-height: 1.3; }
 header { display: flex; gap: 18px; align-items: center; }
 header img { flex: none; border-radius: 8px; }
-.guest, .shared .own, .shared .sources, .shared #copy, .shared #counts, .shared #own-prices { display: none; }
+.guest, .shared .own, .shared .sources, .shared #copy, .shared #save, .shared #counts, .shared #own-prices { display: none; }
 .shared .guest { display: block; }
 header p { margin-top: 6px; color: var(--soft); max-width: 62ch; }
 a { color: var(--gold); }

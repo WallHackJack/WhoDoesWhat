@@ -20,7 +20,7 @@
 const VERSION = 2, MOST = 5000;
 const CLASSES = ['', 'Warrior', 'Paladin', 'Hunter', 'Rogue', 'Priest', 'Shaman', 'Mage', 'Warlock', 'Druid'];
 
-const through = async (bytes, stream) =>
+const through = WDW.through = async (bytes, stream) =>
   new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 
 WDW.packResult = async function (result) {
