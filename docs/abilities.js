@@ -35,6 +35,7 @@ WDW.ABILITIES = {
   "Auto Shot": "Automatically shoots the target until cancelled.",
   "Avalanche Wave": "Basaltus stomps the ground, dealing 937 Physical damage to all players, launching them high into the air.",
   "Avatar of Vengeance": "Reduces damage by 99%.",
+  "Backstab": "Backstab the target, causing 180% weapon damage plus 271 to the target. Must be behind the target. Requires a dagger in the main hand. Awards 1 combo point.",
   "Bane of Agony": "Afflicts the target with agony, causing 679 Shadow damage over 24 sec. This damage is dealt slowly at first, and builds up as the Bane reaches its full duration. Only one Bane per Warlock can be active on any one target.",
   "Bane of Doom": "Afflicts the target with impending doom, causing 2,062 Shadow damage after 1 min. If the target dies from this damage, there is a chance that a Doomguard will be summoned. Cannot be cast on players. Only one Bane per Warlock can be active on any one target.",
   "Bane of Havoc": "Afflicts the target for 5 min, causing 15% of all damage done by the Warlock to other targets to also be dealt to the cursed target. Bane of Havoc is limited to 1 target, and only one Bane per Warlock can be active on any one target.",
@@ -118,6 +119,7 @@ WDW.ABILITIES = {
   "Cure Poison": "Cures 1 poison effect on the target.",
   "Curse of Blood": "Increases the Physical damage taken by an enemy by 651 for 10 min.",
   "Curse of Recklessness": "Curses the target with recklessness, reducing the target's armor by 505 for 2 min. Cursed enemies will not flee and will ignore Fear and Horror effects. Only one Curse per Warlock can be active on any one target.",
+  "Curse of Tongues": "Forces the target to speak in Demonic, increasing the casting time of all spells by 60%. Only one Curse per Warlock can be active on any one target. Lasts 30 sec.",
   "Curse of Weakness": "Physical damage caused by the target is reduced by 37 for 2 min. Only one Curse per Warlock can be active on any one target.",
   "Curse of the Elements": "Curses the target for 5 min, reducing Magic resistances by 75 and increasing Magic damage taken by 10%. Only one Curse per Warlock can be active on any one target.",
   "Curse of the Mountain": "Inflicts 205 to 275 Shadow damage every 2 sec and roots the target in place.",
@@ -127,6 +129,7 @@ WDW.ABILITIES = {
   "Dark Rune": "Restores 900 to 1,500 mana at the cost of 600 to 1,000 life.",
   "Dash": "Increases movement speed by 60% for 15 sec. Does not break prowling.",
   "Deadly Poison IV": "Coats a weapon with poison that lasts for 30 minutes.\nEach strike has a 30% chance of poisoning the enemy for 96 Nature damage over 12 sec. Stacks up to 5 times on a single target. 240 charges.",
+  "Deadly Poison V": "Coats a weapon with poison that lasts for 30 minutes.\nEach strike has a 30% chance of poisoning the enemy for 124 Nature damage over 12 sec. Stacks up to 5 times on a single target. 240 charges.",
   "Death Coil": "Causes the enemy target to run in horror for 3 sec and causes 477 Shadow damage. The caster gains 100% of the damage caused in health.",
   "Death Mark": "Finishing move that marks the target, storing a portion of the damage dealt by your attacks per Combo Point. Garrote and Rupture damage is stored at twice the rate. After 6 sec, the stored damage is dealt, up to a maximum increased by Attack Power and Critical Strike chance:\n 1 point : 12% stored, 1,030 damage cap\n 2 points: 24% stored, 1,691 damage cap\n 3 points: 36% stored, 2,352 damage cap\n 4 points: 48% stored, 3,014 damage cap\n 5 points: 60% stored, 3,675 damage cap",
   "Death Wish": "When activated, increases your Physical damage done by 20% and makes you immune to Fear effects, but increases all damage you take by 5%. Lasts 30 sec.",
@@ -449,10 +452,12 @@ WDW.ABILITIES = {
   "Scorch": "Scorch the enemy for 221 to 254 Fire damage.",
   "Seal of Command": "Gives the Paladin a chance to deal additional Holy damage equal to 70% of normal weapon damage. Only one Seal can be active on the Paladin at any one time. Lasts 30 sec.\n\nUnleashing this Seal's energy will judge an enemy, instantly causing 186 to 204 Holy damage, 373 to 408 if the target is stunned or incapacitated.",
   "Seal of Fury": "Fills the Paladin with divine fury for 30 sec, causing melee attacks to deal an additional 35 Holy damage. While a shield is equipped, each attack also grants an absorb shield equal to 100% of the Holy damage dealt. Only one Seal can be active on the Paladin at any one time.\n\nUnleashing this Seal's energy inflicts 154 to 165 Holy damage to an enemy and taunts the target to attack you for 3 sec.",
+  "Seal of Justice": "Fills the Paladin with the spirit of justice for 30 sec, giving each melee attack a chance to stun for 2 sec. Only one Seal can be active on the Paladin at any one time.\n\nUnleashing this Seal's energy will judge an enemy for 10 sec, preventing them from fleeing. Your melee strikes will refresh the spell's duration. Only one Judgement per Paladin can be active at any one time.",
   "Seal of Light": "Fills the Paladin with divine light for 30 sec, giving each melee attack a chance to heal the Paladin for 94. Only one Seal can be active on the Paladin at any one time.\n\nUnleashing this Seal's energy will judge an enemy for 40 sec, granting melee attacks made against the judged enemy a chance of healing the attacker for 61. Your melee strikes will refresh the spell's duration. Only one Judgement per Paladin can be active at any one time.",
   "Seal of Righteousness": "Fills the Paladin with holy spirit for 30 sec, granting each melee attack an additional 28 to 85 Holy damage. Slower weapons cause more Holy damage per swing. Only one Seal can be active on the Paladin at any one time.\n\nUnleashing this Seal's energy will cause 204 to 221 Holy damage to an enemy.",
   "Seal of Wisdom": "Fills the Paladin with divine wisdom for 30 sec, giving each melee attack a chance to restore 90 of the Paladin's mana. Only one Seal can be active on the Paladin at any one time.\n\nUnleashing this Seal's energy will judge an enemy for 40 sec, granting attacks and spells used against the judged enemy a chance to restore 59 mana to the attacker. Your melee strikes will refresh the spell's duration. Only one Judgement per Paladin can be active at any one time.",
   "Seal of the Crusader": "Fills the Paladin with the spirit of a crusader for 30 sec, granting 325 melee attack power. The Paladin also attacks 40% faster, but deals less damage with each attack. Only one Seal can be active on the Paladin at any one time.\n\nUnleashing this Seal's energy will judge an enemy for 40 sec, increasing Holy damage taken by up to 161. Your melee strikes will refresh the spell's duration. Only one Judgement per Paladin can be active at any one time.",
+  "Searing Pain": "Inflict searing pain on the enemy target, causing 141 to 160 Fire damage. Causes a high amount of threat.",
   "Searing Totem": "Summons a Searing Totem with 5 health at your feet for 55 sec that repeatedly attacks an enemy within 20 yards for 41 to 56 Fire damage.",
   "Second Wind": "Restores 63 Mana every 1 sec for 10 sec. This effect is doubled in Mountainous areas.",
   "Seed of Eternity": "Increases healing received by up to 252 for 20 sec.",
@@ -589,7 +594,7 @@ WDW.ABILITIES = {
   "Zarla's Snack Pouch": "Calls forth a Black Dragon Whelp to protect you in battle for a short period of time.",
 };
 // Where the text's own numbers would seem to argue with the fight's.
-const NOTES = { 'Death Mark': '\n\nThese caps are for one rogue as they stood when this text was copied from the game. In a raid, attack power and critical strikes raise them, so hits can go higher.' };
+const NOTES = { 'Searing Pain': '\n\nWith the Demonic Brand talent it also brands the target, so the demon hits it harder.', 'Death Mark': '\n\nThese caps are for one rogue as they stood when this text was copied from the game. In a raid, attack power and critical strikes raise them, so hits can go higher.' };
 // Not in the game's text yet: in our own words, from talent lists and what the logs show.
 const OWN = {
   Vengeance: "A critical strike raises the paladin's Physical and Holy damage by 3% for 30 sec with all three talent points. Stacks up to 5 times. Damage over time does not set it off.",
@@ -601,7 +606,6 @@ const OWN = {
   'Missile Barrage': 'Arcane Blast, and at half the chance Arcane Wrath, Fireball and Frostbolt, can make the next Arcane Missiles free and twice as quick.\n\nCast Arcane Missiles within 15 sec, or it is wasted.',
   "Winter's Chill": "Frostbolt puts it on the target, up to 5 stacks. The mage's next Cone of Cold on it hits harder for every stack.",
   'Demonic Brand': "Searing Pain brands the target for 10 sec: the demon's next 6 attacks on it do extra damage.",
-  'Searing Pain': 'A quick Fire spell. With the Demonic Brand talent it also brands the target, so the demon hits it harder.',
   'Shadow Weaving': "Every Shadow damage spell puts a stack on the target, up to 5, for 15 sec. Each one raises that priest's own Shadow damage to it by 2%.",
   'Shadow Vulnerability': "A critical Shadow Bolt raises that warlock's own Shadow damage to the target by up to 20% for 12 sec.",
   'Pain Suppression': 'The target takes less damage for a short time.',
