@@ -150,6 +150,18 @@ const tea = (weight) => ({
   },
   fix: (m) => { const worst = [...m.drunk].sort((a, b) => b.over - a.over)[0]; return `Drink Thistle Tea with 20 energy or less. At ${clock(worst.t)}, ${worst.over} of its ${worst.given} went over the cap.`; },
 });
+// A finisher put over a stronger one of their own, which is gone at once: a full one ruined
+// costs half the weight, one that was nearly over or nearly as strong little. The mark is only as
+// heavy as what was lost, so it can never lift a grade.
+const RUINED = 0.6;
+const weaker = (weight, spells) => ({
+  key: 'weaker', name: 'Weaker over a stronger one', weight, zero: 0, full: -1, show: (v) => `${Math.max(0, v)}x`,
+  get(look) {
+    const bad = look.casts(spells).filter((c) => c.t >= 0 && !c.failed && c.cut && c.cut.left > WDW.CUT && c.cut.lost > 0).map((c) => ({ t: c.t, name: look.name(c.spell), points: c.points, ...c.cut }));
+    return bad.length ? { value: bad.length, weight: weight / 2 * Math.min(2, bad.reduce((sum, b) => sum + Math.min(1, b.lost / RUINED), 0)), bad } : null;
+  },
+  fix: (m) => { const [b, ...rest] = [...m.bad].sort((x, y) => y.lost - x.lost); return `Never put a weaker ${b.name} over a stronger one. At ${clock(b.t)}, ${b.points} point${b.points === 1 ? '' : 's'} replaced ${b.was} with ${Math.round(b.left)} seconds left.${rest.length ? ` Again at ${rest.sort((x, y) => x.t - y.t).slice(0, 3).map((x) => clock(x.t)).join(', ')}.` : ''}`; },
+});
 const lastPoints = (weight, spell) => ({
   key: 'last', name: 'Points spent as the boss dies', weight, zero: 0, full: 1, show: percent,
   get(look) {
@@ -200,7 +212,7 @@ const subtlety = {
     rate('shank', 'Shanks', 'Shank', 10, 3, 5.3, 'Press Shank as soon as it is ready.'),
     capped(8),
     big(10, [ELUNE, FRENZY, TEA, { name: 'Premeditation', spells: ['Premeditation'], cooldown: 120, resets: ['Preparation'] }]),
-    lastPoints(5, 'Eviscerate'), tea(3),
+    lastPoints(5, 'Eviscerate'), tea(3), weaker(25, ['Rupture', 'Slice and Dice']),
     opener(5, SUB_OPENER),
   ],
 };
@@ -271,7 +283,7 @@ const cat = {
     capped(8),
     big(10, [ELUNE, FRENZY, TEA]),
     { ...kept('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 4, 0.6, 0.97, 8, 'anyone') },
-    lastPoints(5, 'Ferocious Bite'), tea(3),
+    lastPoints(5, 'Ferocious Bite'), tea(3), weaker(25, ['Rip']),
     opener(5, CAT_OPENER),
   ],
 };
@@ -314,7 +326,7 @@ WDW.medals = function (sheet, look, grade, best) {
 
 WDW.SHEETS = [subtlety, cat];
 // What specs.js builds its sheets from.
-WDW.marks = { kept, rate, capped, big, opener, upToTheEnd, lastPoints, tea, ELUNE, TEA, FRENZY, BREADTH };
+WDW.marks = { kept, rate, capped, big, opener, upToTheEnd, lastPoints, tea, weaker, ELUNE, TEA, FRENZY, BREADTH };
 
 // ---------------------------------------------------------------------------
 // The whole raid's bars

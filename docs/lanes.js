@@ -54,7 +54,8 @@ WDW.overfilled = function (look, c) {
 const REPLACED = { 'Slice and Dice': [13, 17, 22, 26, 30], Rupture: [14, 16, 18, 20, 22], Rip: [12, 12, 12, 12, 12], Garrote: 18, Rake: 9, Rend: 21,
   Corruption: 18, 'Siphon Life': 30, 'Bane of Agony': 24, 'Shadow Word: Pain': 18, 'Devouring Plague': 24, 'Serpent Sting': 15, 'Insect Swarm': 14 };
 WDW.CUT = 3;
-// Tells every press of those what it cut off: `cut` is { left, was }, seconds and points.
+// Tells every press of those what it cut off: `cut` is { left, was, full, lost }: seconds, points, how
+// long the old one lasted in all, and the share of it that went with a weaker one put over it.
 WDW.markCuts = function (pulls) {
   const seen = {}, runs = [], worthOf = (c) => c.worth || c.points || 0;
   const keyOf = (name, c) => `${c.who} ${name} ${Array.isArray(REPLACED[name]) ? worthOf(c) : ''}`, leastOf = (name, c) => (Array.isArray(REPLACED[name]) ? REPLACED[name][worthOf(c) - 1] : REPLACED[name]);
@@ -75,8 +76,12 @@ WDW.markCuts = function (pulls) {
     }
   }
   for (const [name, old, c] of runs) {
-    const usual = Object.entries(seen[keyOf(name, old)] || {}).sort((a, b) => b[1] - a[1])[0], left = old.t + (usual ? +usual[0] : leastOf(name, old)) - c.t;
-    if (left > 0.5) c.cut = { left, was: Array.isArray(REPLACED[name]) ? old.points : 0 };
+    const usual = Object.entries(seen[keyOf(name, old)] || {}).sort((a, b) => b[1] - a[1])[0], full = usual ? +usual[0] : leastOf(name, old), left = old.t + full - c.t;
+    if (left <= 0.5) continue;
+    // Rip and Rupture tick for less with fewer points; Slice and Dice is the same but shorter.
+    const [was, now] = [worthOf(old), worthOf(c)], byPoints = Array.isArray(REPLACED[name]) && now < was;
+    c.cut = { left, was: Array.isArray(REPLACED[name]) ? old.points : 0, full,
+      lost: !byPoints ? 0 : name === 'Slice and Dice' ? Math.max(0, left - leastOf(name, c)) / full : left / full * (1 - now / was) };
   }
 };
 
