@@ -104,7 +104,7 @@ async function ask(report, query, variables) {
 const REPORT = `query($code: String!) { reportData { report(code: $code) {
   title startTime endTime zone { name }
   fights { id encounterID originalEncounterID name kill startTime endTime gameZone { id name } }
-  masterData { gameVersion actors { id name server type subType icon petOwner } abilities { gameID name } }
+  masterData { gameVersion actors { id gameID name server type subType icon petOwner } abilities { gameID name } }
 } } }`;
 const EVENTS = `query($code: String!, $type: EventDataType!, $from: Float!, $to: Float!, $filter: String, $fights: [Int], $resources: Boolean) {
   reportData { report(code: $code) {
@@ -186,7 +186,7 @@ async function readOne(report, raids, onProgress) {
     if (spec) raid.specs[who.get(a.id)] = spec;
   }
   const to = info.endTime - info.startTime;
-  const share = sessionStorage.getItem('wdw.try') ? 0.5 : 1;
+  const share = 0.5;
   const take = (type, filter, done, put) => events(report, type, to, (e) => {
     const raid = raidOf.get(e.fight);
     if (raid) put(e, raid, seconds(e.timestamp), who.get(e.sourceID));
@@ -206,13 +206,14 @@ async function readOne(report, raids, onProgress) {
   await take('Buffs', `ability.id in (${buffSpells()})`, [0.2, 0.25], (e, raid, at, guid) => {
     if (e.type === 'removebuff' && guid && e.sourceID === e.targetID) raid.ended.push({ at, guid, spell: e.abilityGameID });
   });
+  const between = [];
   await take('Casts', undefined, [0.25, 1], (e, raid, at, guid) => {
+    if (e.type === 'cast' && e.abilityGameID !== MELEE && !pullOf.has(e.fight)) between.push([at, e]);
     if (e.type === 'cast' && guid) raid.casts.push({ at, guid, spell: e.abilityGameID });
   });
   // The insides of each boss fight. Should they fail, the consumes are still good.
-  if (!sessionStorage.getItem('wdw.try')) return;
   try {
-    await readFights(report, info, everyone, who, pullOf, (d) => onProgress(share + (1 - share) * d));
+    await readFights(report, info, everyone, who, pullOf, between, (d) => onProgress(share + (1 - share) * d));
   } catch (e) {
     console.error(e);
     for (const pull of pullOf.values()) delete pull.detail;
@@ -222,19 +223,21 @@ async function readOne(report, raids, onProgress) {
 // How a blow that did nothing failed, by Warcraft Logs' hit types.
 const FAILED = { 0: 'MISS', 7: 'DODGE', 8: 'PARRY', 9: 'DEFLECT', 10: 'IMMUNE', 14: 'RESIST' };
 const MELEE = 1, CRITICAL = 2;
+const SHIELDS = new Set(['Thorns', 'Retribution Aura', 'Fire Shield', 'Lightning Shield']);
 const AURAS = { applybuff: 'APPLIED', applydebuff: 'APPLIED', refreshbuff: 'REFRESH', refreshdebuff: 'REFRESH', removebuff: 'REMOVED', removedebuff: 'REMOVED',
   applybuffstack: 'APPLIED_DOSE', applydebuffstack: 'APPLIED_DOSE', removebuffstack: 'REMOVED_DOSE', removedebuffstack: 'REMOVED_DOSE' };
 
 // Every event of the boss fights, handed to fights.js as the combat log line it came from:
 // the same fields in the same places, only those fights.js looks at.
-async function readFights(report, info, everyone, who, pullOf, onProgress) {
+async function readFights(report, info, everyone, who, pullOf, between, onProgress) {
   const reader = WDW.fightReader(true), actors = new Map(everyone.map((a) => [a.id, a])), names = new Map(info.masterData.abilities.map((a) => [a.gameID, a.name]));
   // [guid, name] of whoever an event is by or on.
   const unit = (id, instance) => {
     const a = actors.get(id);
     if (!a) return ['', 'nil'];
     if (a.type === 'Player') return ['Player-' + id, who.get(id)];
-    return [`${a.petOwner ? 'Pet' : 'Creature'}-${id}-${a.petOwner ? 0 : instance || 0}`, a.name.replace(/^zzOLD/, '')];
+    // As the log has them, the creature's own number second to last.
+    return [`${a.petOwner ? 'Pet' : 'Creature'}-0-0-0-0-${a.gameID || 0}-${id}.${a.petOwner ? 0 : instance || 0}`, a.name.replace(/^zzOLD/, '')];
   };
   const line = (kind, e, rest) => {
     const [from, by] = unit(e.sourceID, e.sourceInstance), [to, on] = unit(e.targetID, e.targetInstance), f = [kind, from, by, '', '', to, on, '', ''];
@@ -246,6 +249,8 @@ async function readFights(report, info, everyone, who, pullOf, onProgress) {
   const pulls = [...pullOf].filter(([, pull]) => pull.end - pull.at > 5), done = new Set();
   for (const [id, pull] of pulls) {
     const fight = info.fights.find((f) => f.id === id), stop = fight.endTime + 1, at = (e) => (info.startTime + e.timestamp) / 1000;
+    // What was pressed on the way here may still be on cooldown.
+    while (between.length && between[0][0] < pull.at) { const [when, e] = between.shift(); reader.fields(line('SPELL_CAST_SUCCESS', e), when); }
     reader.begin(pull, pull.at);
     for (const pet of owned) reader.fields(line('SPELL_SUMMON', { sourceID: pet.petOwner, targetID: pet.id, abilityGameID: 0 }), pull.at);
     await events(report, 'All', stop, (e) => {
@@ -277,6 +282,8 @@ async function readFights(report, info, everyone, who, pullOf, onProgress) {
     }
     if (e.type === 'damage') {
       const swing = spell === MELEE, base = swing ? 28 : 31, absorbed = e.absorbed || 0, amount = e.amount + (e.overkill || 0);
+      // Ticks and shields that did nothing aren't blows that missed.
+      if (!amount && (e.tick || SHIELDS.has(names.get(spell)))) return null;
       if (!amount && !absorbed && FAILED[e.hitType]) return line(swing ? 'SWING_MISSED' : 'SPELL_MISSED', e, { [swing ? 9 : 12]: FAILED[e.hitType] });
       // The log calls a blow that was all absorbed a miss as well.
       if (!amount) return null;

@@ -30,7 +30,8 @@ const TOTEM_SECONDS = 300;
 // A boss no weapon has reached for this long was out of reach.
 const AWAY = 4;
 WDW.WINDFURY = 10614;
-const WINDFURY_PROC = 10610;
+// Its hits, and how many swings in a row without one mean it was gone: one in five sets it off.
+const WINDFURY_PROC = 10610, DRY = 20;
 
 // A line's fields; a quoted name may hold a comma.
 function split(line, start) {
@@ -78,7 +79,7 @@ WDW.fightReader = function (gaps = false) {
   const ownerOf = (guid) => names[owners[guid]];
   // Everyone's buffs and debuffs right now, fights or not: on -> "by spell" -> aura.
   const open = new Map(), totems = new Map();
-  let recent = [], begun = {}, hurt = {}, procs = [], pull = null, started = 0, detail = null;
+  let recent = [], begun = {}, hurt = {}, procs = [], swings = [], pull = null, started = 0, detail = null;
 
   const idOf = (guid, name) => (isPlayer(guid) ? name : guid);
   const tallyOf = (who) => detail.tally[who] = detail.tally[who] || blank();
@@ -144,7 +145,8 @@ WDW.fightReader = function (gaps = false) {
       stretch(u.melee, t);
       stretch(u.from[who] = u.from[who] || [], t);
     }
-    if (gaps && +f[9] === WINDFURY_PROC) procs.push(t);
+    if (gaps && +f[9] === WINDFURY_PROC) procs.push([t, who]);
+    if (gaps && swing) swings.push([t, who]);
     u.damage += amount;
     const second = Math.max(0, Math.floor(t)), rate = detail.dps[who] = detail.dps[who] || [];
     rate[second] = (rate[second] || 0) + amount;
@@ -244,6 +246,7 @@ WDW.fightReader = function (gaps = false) {
       started = at;
       hurt = {};
       procs = [];
+      swings = [];
       if (gaps) { open.clear(); totems.clear(); }
       recent = recent.filter((c) => at - c.at < REMEMBER);
       detail = { seconds: 0, spells, units: new Map(), auras: [], casts: [], hits: [], gains: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {} };
@@ -273,9 +276,18 @@ WDW.fightReader = function (gaps = false) {
       if (!detail) return;
       detail.seconds = at - started;
       for (const [who, since] of totems) if (at - since > TOTEM_SECONDS) fell(who, at);
-      // A totem put down before the pull shows only by what it does: its hits, joined up.
+      // A totem put down before the pull shows only by what it does: its hits, joined up
+      // unless those who had it swung on and on for nothing in between.
+      const lucky = new Set(procs.map(([, who]) => who)), swung = swings.filter(([, who]) => lucky.has(who)).map(([t]) => t);
+      const dry = (from, to) => swung.filter((t) => t > from && t < to).length >= DRY;
+      const spans = [];
+      for (const [t] of procs) {
+        const last = spans.at(-1);
+        if (last && !dry(last[1], t)) last[1] = t; else spans.push([dry(0, t) ? t : 0, t]);
+      }
+      if (spans.length && !dry(spans.at(-1)[1], at - started)) spans.at(-1)[1] = at - started;
       const seen = detail.auras.filter((a) => a.spell === WDW.WINDFURY).map((a) => [a.from, a.to]);
-      for (const [a, b] of procs.reduce((spans, t) => { const last = spans.at(-1); if (last && t - last[1] < 15) last[1] = t; else spans.push([t < 15 ? 0 : t, t]); return spans; }, [])) {
+      for (const [a, b] of spans) {
         const free = Math.min(b, ...seen.filter(([, to]) => to > a).map(([from]) => from), ...[...totems.values()].map((t) => t - started));
         if (free - a > 5) detail.auras.push({ on: 'raid', by: '', spell: WDW.WINDFURY, from: a, to: free, steps: [[a, 1]] });
       }
