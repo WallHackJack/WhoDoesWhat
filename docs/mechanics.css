@@ -4,7 +4,8 @@
 .track .up.step { border-radius: 0; animation: none; }
 .track .turned { background: #ffd1000f; border: dashed #ffd100a0; border-width: 0 1px; pointer-events: none; }
 .track .spawn { width: 3px; margin-left: -1px; background: #ffd100; border-radius: 1px; z-index: 2; }
-.track .press.stopped { background: var(--rail); box-shadow: 0 0 0 1px var(--hue); }
+.track .press.iconed.stopped { background: none; box-shadow: none; filter: grayscale(1) brightness(.75); }
+.track .press.stopped:not(.iconed) { background: var(--rail); box-shadow: 0 0 0 1px var(--hue); }
 /* Only the boss has a falling line; how an add ended is in the hover text. */
 .health .focus { display: none; }
 .key i.focus { background: #ffd100; }

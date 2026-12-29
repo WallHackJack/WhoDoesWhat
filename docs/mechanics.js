@@ -278,9 +278,9 @@ const DRAW = {
       else marks.push({ ...s, names: [WDW.displayName(s.who)] });
     }
     for (const s of marks) {
-      const press = piece('press iconed', s.t, undefined, detail.seconds, s.spell, `${s.into ? `Into ${s.names[0]}’s ${s.into}` : `Soaked by ${s.names.join(', ')}`} at ${clock(s.t)}: ${SOAKS[s.spell]}`);
-      press.style.left = `min(${press.style.left}, 100% - 20px)`;
-      press.append(WDW.spellPicture(s.spell, 22));
+      const press = piece('press', s.t, undefined, detail.seconds, s.spell, `${s.into ? `Into ${s.names[0]}’s ${s.into}` : `Soaked by ${s.names.join(', ')}`} at ${clock(s.t)}: ${SOAKS[s.spell]}`);
+      WDW.pieces.iconed(press);
+      press.append(WDW.spellPicture(s.spell));
       box.append(press);
     }
     return [lane(r.name, plural(all.length, 'hit') + (who ? `, +${WDW.soakPoints(detail, who)} on the grade` : ''), box, r.says)];
@@ -314,13 +314,28 @@ const DRAW = {
     return [lane(r.name, plural(spans.length, 'time'), box, r.says, r.spells)];
   },
   cast(look, r) {
-    const { piece, track, lane, colored } = WDW.pieces, { detail } = look, all = detail.doings.filter((c) => r.spells.includes(detail.spells[c.spell]));
+    const { piece, track, lane, colored, iconed, railWidth } = WDW.pieces, { detail } = look, all = detail.doings.filter((c) => r.spells.includes(detail.spells[c.spell]));
     // Begun casts matter where stopping them is the point; it is known by nothing coming of them.
     const ticks = [];
     for (const c of all.filter((c) => c.begun === !!r.stop)) if (!ticks.length || c.t - ticks.at(-1).t > 0.4) ticks.push(c);
     if (!ticks.length) return [];
     const done = (c) => all.some((x) => !x.begun && x.guid === c.guid && x.t >= c.t && x.t < c.t + 6), box = colored(track(look, 'phase'), r);
-    for (const c of ticks) box.append(piece('press' + (r.stop && !done(c) ? ' stopped' : ''), c.t, undefined, detail.seconds, r.name, `At ${clock(c.t)}` + (detail.foes.has(c.guid) ? ` from ${detail.foes.get(c.guid).name}` : '') + (r.stop ? (done(c) ? ', and it went off' : ', and it never went off') : '')));
+    const tells = (c) => `${clock(c.t)}` + (detail.foes.has(c.guid) ? ` from ${detail.foes.get(c.guid).name}` : '') + (r.stop ? (done(c) ? ', and it went off' : ', and it never went off') : '');
+    const pictured = !!WDW.spellPicture([r.name, ...r.spells]), groups = [];
+    // Casts too close together for a picture each share one, with their number on it.
+    for (const c of ticks) {
+      const last = groups.at(-1);
+      if (pictured && last && (c.t - last[0].t) / detail.seconds * railWidth() < 28) last.push(c);
+      else groups.push([c]);
+    }
+    for (const g of groups) {
+      const press = piece('press' + (r.stop && !g.some(done) ? ' stopped' : ''), g[0].t, undefined, detail.seconds, r.name, g.length > 1 ? `${g.length} casts, at ${some(g.map(tells))}` : `At ${tells(g[0])}`);
+      if (pictured) {
+        iconed(press);
+        press.append(WDW.spellPicture([r.name, ...r.spells]), g.length > 1 ? el('b', 'sent', String(g.length)) : '');
+      }
+      box.append(press);
+    }
     return [lane(r.name, r.stop ? `${ticks.filter((c) => !done(c)).length} of ${ticks.length} stopped` : plural(ticks.length, 'time'), box, r.says, r.spells)];
   },
   add(look, r) {
