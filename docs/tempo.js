@@ -348,7 +348,7 @@ function nearLanes(look, sheet) {
 function raiderFight(raider, index) {
   const { who, sheet, pulls } = raider, { detail } = shown.pulls[index], look = WDW.look(detail, who), grade = pulls[index];
   if (!look.mine.some((c) => c.t >= 0)) return [];
-  const kit = kits[who] || new Set(), has = (bar) => !bar.ifSeen || bar.spells.some((s) => kit.has(s));
+  const kit = kits[who] || new Set(), has = (bar) => (!bar.ifSeen || bar.spells.some((s) => kit.has(s))) && (!bar.optional || look.casts(bar.spells).length > 0);
   const within = sheet.within ? sheet.within(look) : look.spans;
   // What comes back rarely enough to plan around: the sheet's own, then the rest they have.
   const known = new Set(sheet.bars.flatMap((bar) => [bar.name, ...bar.spells])), isBig = (bar) => bar.cooldown >= BIG;
