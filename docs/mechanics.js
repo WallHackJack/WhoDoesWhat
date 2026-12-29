@@ -8,6 +8,7 @@
 //         put on themselves; `each` gives every raider a row, as tall as its stacks out of `each`.
 //   boss  something on the boss or an add of its own.
 //   cast  a tick for every time one went off, and with `stop` for every time one was begun.
+//   phase the boss is out of reach (from PHASES, added by itself).
 //   add   something that spawns: up from its spawn to its death. `lasts` for one that never dies.
 // `key` rows show in every raider's own chart too, not only in the raid's.
 (function (WDW) {
@@ -19,6 +20,19 @@ const key = { key: true }, self = { self: true };
 
 // Adds that are the main target while they live, by encounter. Grades and uptimes follow.
 const FOCUS = { 3490: ['Avatar of Vengeance'] };
+
+// The stretches of a fight when the boss itself is out of reach for everybody, by encounter.
+// `during` names debuffs that are up for as long, or `casts` what the boss casts only then,
+// again within `every` seconds. `before` and `after` are the most seconds it takes the boss to
+// get away and the raid to be back on it: that much of the time out of reach belongs to it too.
+const PHASES = {
+  1084: [{ name: 'Air phase', casts: ['Fireball'], every: 30, before: 12, after: 6, says: 'She is in the air, out of reach of weapons' }],
+  3487: [
+    { name: 'Orb phase', casts: ['Inexorable Advance'], every: 12, before: 2, after: 6, says: 'He teleports away and sends orbs through the room' },
+    { name: 'Beaten', casts: ['Time Stop', 'Open Portal'], every: 20, before: 0, after: 6, says: 'He is beaten and opens a portal' },
+  ],
+  3490: [{ name: 'Shadow phase', during: ['Deepening Shadows'], before: 3, after: 6, says: 'The lights are out and she is out of reach' }],
+};
 
 const MECHANICS = {
   // Onyxia
@@ -67,7 +81,7 @@ const MECHANICS = {
   // Sonya Darkhallow
   3490: [
     add('Avatar of Vengeance', 'The main target while it lives: Sonya takes 99% less damage', key), boss('Assimilate', 'Sonya is stunned and takes more damage: burn her', { helps: true, key: true }),
-    on('Deepening Shadows', 'The lights are out: damage every second', key), on('Mark of the Raven', "An owl's beam: put a pillar between you", key), on('Trap of Night', 'Stepped on a rune and rooted', self),
+    on('Deepening Shadows', 'The lights are out: damage every second', { ...key, hue: '#6f4fb8' }), on('Mark of the Raven', "An owl's beam: put a pillar between you", key), on('Trap of Night', 'Stepped on a rune and rooted', self),
     on('Fan of Knives', 'Bleeding for 15 seconds'), on('Shadow Strike', 'The tank loses nearly all armor'), cast('Shadow Barrage', 'Three in every darkness: run 15 yards out'), on('Shadow Pool', 'Standing in a pool'),
     add('Spirit of Vengeance', "Can't be killed, and leaves with the Avatar", { lasts: true }),
   ],
@@ -148,9 +162,33 @@ const FOE = /^(?:Creature|Vehicle|GameObject)-|^0*$/;
 WDW.focusOf = (detail) => [...detail.foes].filter(([, foe]) => (FOCUS[detail.enc] || []).includes(foe.name))
   .map(([guid, foe]) => ({ guid, ...foe, to: foe.died ?? detail.seconds, unit: detail.units.get(guid) }));
 
+// When the boss was off somewhere, each { name, says, from, to }.
+const phases = new WeakMap();
+WDW.phasesOf = function (detail) {
+  if (phases.has(detail)) return phases.get(detail);
+  const { union, without } = WDW.spans, away = without([[0, detail.seconds]], WDW.look(detail, '').open), out = [];
+  const bosses = new Set(WDW.bossesOf(detail).map((b) => b.guid));
+  for (const p of PHASES[detail.enc] || []) {
+    const seen = [];
+    if (p.during) seen.push(...union(detail.auras.filter((a) => p.during.includes(detail.spells[a.spell]) && !FOE.test(a.on)).map((a) => [a.from, a.to])));
+    else for (const { t } of detail.doings.filter((c) => bosses.has(c.guid) && p.casts.includes(detail.spells[c.spell])).sort((a, b) => a.t - b.t)) {
+      if (seen.length && t - seen.at(-1)[1] < p.every) seen.at(-1)[1] = t; else seen.push([t, t]);
+    }
+    for (const [a, b] of seen) {
+      const left = away.find(([c, d]) => c < a && d > a), back = away.find(([c, d]) => c <= b && d > b);
+      const from = left ? Math.max(left[0], a - p.before) : a, to = back ? Math.min(back[1], b + p.after) : b;
+      if (to - from > 3) out.push({ name: p.name, says: p.says, from, to });
+    }
+  }
+  out.sort((a, b) => a.from - b.from).forEach((p, i) => { if (out[i + 1]) p.to = Math.min(p.to, out[i + 1].from); });
+  phases.set(detail, out);
+  return out;
+};
+
 // The rows for a fight: what the table says of it, or all there is to say of a new boss.
 function rowsOf(detail) {
-  if (MECHANICS[detail.enc]) return MECHANICS[detail.enc];
+  const off = (PHASES[detail.enc] || []).map((p) => ({ kind: 'phase', name: p.name, spells: [], says: p.says, key: true }));
+  if (MECHANICS[detail.enc]) return [...off, ...MECHANICS[detail.enc]];
   const debuffs = new Set(detail.auras.filter((a) => (detail.foes.has(a.by) || /^0*$/.test(a.by)) && !FOE.test(a.on) && a.on !== 'raid').map((a) => detail.spells[a.spell]));
   const adds = new Set([...detail.foes.values()].filter((f) => f.called).map((f) => f.name));
   return [...[...adds].map((name) => add(name)), ...[...debuffs].filter((name) => name && !DULL.test(name)).map((name) => on(name))];
@@ -188,7 +226,7 @@ const aurasOf = (detail, r) => detail.auras.filter((a) => r.spells.includes(deta
 
 // One raider's own time under something, as tall as its stacks where they count.
 function ownLane(look, r, who, label) {
-  const { piece, track, lane } = WDW.pieces, { detail } = look, { seconds } = detail, box = track(look, r.helps ? 'help' : 'foe');
+  const { piece, track, lane, colored } = WDW.pieces, { detail } = look, { seconds } = detail, box = colored(track(look, r.helps ? 'help' : 'foe'), r);
   const mine = aurasOf(detail, r).filter((a) => a.on === who), most = r.each || r.stacks;
   let top = 1;
   if (!mine.length) return null;
@@ -202,8 +240,14 @@ function ownLane(look, r, who, label) {
 }
 
 const DRAW = {
+  phase(look, r) {
+    const { piece, track, lane } = WDW.pieces, all = WDW.phasesOf(look.detail).filter((p) => p.name === r.name), box = track(look, 'phase');
+    if (!all.length) return [];
+    for (const p of all) box.append(piece('off', p.from, p.to, look.detail.seconds, p.name, `${clock(p.from)} to ${clock(p.to)}, ${long(p.from, p.to)}`));
+    return [lane(r.name, plural(all.length, 'time'), box, r.says)];
+  },
   on(look, r) {
-    const { track, lane } = WDW.pieces, { detail } = look, auras = aurasOf(detail, r), box = track(look, r.helps ? 'help' : 'foe');
+    const { track, lane, colored } = WDW.pieces, { detail } = look, auras = aurasOf(detail, r), box = colored(track(look, r.helps ? 'help' : 'foe'), r);
     if (!auras.length) return [];
     const wearers = [...new Set(auras.map((a) => a.on))];
     const at = (a, t) => a.steps.filter(([s]) => s <= t + 0.01).at(-1)?.[1] || 1;
@@ -213,7 +257,7 @@ const DRAW = {
     return r.each ? [all, ...wearers.sort().map((who) => ownLane(look, r, who, WDW.raiderLabel(who)))] : [all];
   },
   boss(look, r) {
-    const { piece, track, lane } = WDW.pieces, { detail } = look, auras = aurasOf(detail, r), box = track(look, r.helps ? 'help' : 'phase');
+    const { piece, track, lane, colored } = WDW.pieces, { detail } = look, auras = aurasOf(detail, r), box = colored(track(look, r.helps ? 'help' : 'phase'), r);
     if (!auras.length) return [];
     if (r.stacks) for (const a of auras) a.steps.forEach(([from, n], i) => {
       const node = piece('up step', from, (a.steps[i + 1] || [a.to])[0], detail.seconds, r.name, `${plural(n, 'stack')} on ${detail.foes.get(a.on).name} at ${clock(from)}`);
@@ -225,12 +269,12 @@ const DRAW = {
     return [lane(r.name, plural(spans.length, 'time'), box, r.says, r.spells)];
   },
   cast(look, r) {
-    const { piece, track, lane } = WDW.pieces, { detail } = look, all = detail.doings.filter((c) => r.spells.includes(detail.spells[c.spell]));
+    const { piece, track, lane, colored } = WDW.pieces, { detail } = look, all = detail.doings.filter((c) => r.spells.includes(detail.spells[c.spell]));
     // Begun casts matter where stopping them is the point; it is known by nothing coming of them.
     const ticks = [];
     for (const c of all.filter((c) => c.begun === !!r.stop)) if (!ticks.length || c.t - ticks.at(-1).t > 0.4) ticks.push(c);
     if (!ticks.length) return [];
-    const done = (c) => all.some((x) => !x.begun && x.guid === c.guid && x.t >= c.t && x.t < c.t + 6), box = track(look, 'phase');
+    const done = (c) => all.some((x) => !x.begun && x.guid === c.guid && x.t >= c.t && x.t < c.t + 6), box = colored(track(look, 'phase'), r);
     for (const c of ticks) box.append(piece('press' + (r.stop && !done(c) ? ' stopped' : ''), c.t, undefined, detail.seconds, r.name, `At ${clock(c.t)}` + (detail.foes.has(c.guid) ? ` from ${detail.foes.get(c.guid).name}` : '') + (r.stop ? (done(c) ? ', and it went off' : ', and it never went off') : '')));
     return [lane(r.name, r.stop ? `${ticks.filter((c) => !done(c)).length} of ${ticks.length} stopped` : plural(ticks.length, 'time'), box, r.says, r.spells)];
   },
