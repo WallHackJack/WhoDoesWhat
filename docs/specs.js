@@ -540,13 +540,29 @@ sheet('holypaladin', 'Paladin', 'Holy', 'Holy Paladin', 'healer', {
 // ---------------------------------------------------------------------------
 
 const FARSEER = own('Rage of the Farseer', 180), MASTERY = own('Lightning Mastery', 120), SHOCKED = (weight) => kept('flame', 'Flame Shock', 'Flame Shock', weight, 0.45, 0.93, 6);
+// Windfury standing, whoever's it is: one is enough. Not asked of a shaman beside another who has it.
+const STANDS = (weight) => ({
+  key: 'windfury', name: 'Windfury Totem up', weight, zero: 0.3, full: 0.95, show: percent,
+  get(look, within) {
+    // The two can't stand together, so waiting for a hit that Grounding Totem then took is no gap.
+    const waits = look.detail.totems.filter((x) => x.who === look.who && x.name === 'Grounding Totem').flatMap((x) => {
+      const took = look.detail.soaks.filter((h) => h.who === look.who && h.into === x.name && h.t >= x.t && h.t <= x.to + 0.5).at(-1);
+      return took ? [[x.t, Math.min(x.to, took.t + 2)]] : [];
+    });
+    const all = WDW.spans.without(settled(within, 6), union(waits)), auras = look.auras(['Windfury Totem'], 'raid', 'anyone');
+    if (!length(all) || (!auras.some((a) => a.by === look.who) && auras.some((a) => a.by))) return null;
+    const up = union(auras.map((a) => [a.from, a.to]));
+    return { value: length(cross(up, all)) / length(all), hole: look.hole(up, all) };
+  },
+  fix: (m) => `Keep Windfury Totem standing. It was up ${percent(m.value)} of the time${m.hole ? `, and gone for ${Math.round(m.hole[1] - m.hole[0])} seconds from ${clock(m.hole[0])}` : ''}.`,
+});
 sheet('enhancement', 'Shaman', 'Enhancement', 'Enhancement Shaman', 'damage', {
   melee: true, bursts: ['Rage of the Farseer'],
   strikes: strikes('Lightning Bolt', 'Lightning Bolts', (look, c, t) => (c.t < 3 ? { rank: 3, has: ['the opener'] } : withBuff('Maelstrom Weapon', 5)(look, c, t))),
   bars: [onBoss('Flame Shock'), press('Earth Shock', 5.5), onSelf('Maelstrom Weapon', { proc: true, stacks: 5, says: 'Five make Lightning Bolt instant' }), onSelf('Flurry'), onSelf('Lightning Shield'), { name: 'Windfury Totem', on: 'raid', spells: ['Windfury Totem'], by: 'anyone', says: "Anyone's" },
-    press('Stormstrike', 8), { name: 'Fire totem casts', spells: ['Searing Totem', 'Magma Totem'], ticks: true, says: 'Every Searing or Magma Totem put down' }, press('Fire Nova', 6), FARSEER, ELUNE, BREADTH, POTION, RUNE],
+    press('Stormstrike', 8), press('Fire Nova', 6), FARSEER, ELUNE, BREADTH, POTION, RUNE],
   marks: [
-    rate('stormstrike', 'Stormstrikes', 'Stormstrike', 20, 3.5, 7.2, ready('Stormstrike')), SHOCKED(12), rate('earth', 'Earth Shocks', 'Earth Shock', 14, 2, 6.7, 'Earth Shock whenever Flame Shock is up and shocks are ready.'),
+    STANDS(18), rate('stormstrike', 'Stormstrikes', 'Stormstrike', 20, 3.5, 7.2, ready('Stormstrike')), SHOCKED(12), rate('earth', 'Earth Shocks', 'Earth Shock', 14, 2, 6.7, 'Earth Shock whenever Flame Shock is up and shocks are ready.'),
     rate('nova', 'Fire Novas', 'Fire Nova', 12, 1.8, 7.5, 'Fire Nova needs a fire totem down: keep one, and press it more.'), rate('bolt', 'Maelstrom bolts', 'Lightning Bolt', 10, 1.5, 4.2, 'Every five Maelstrom are an instant Lightning Bolt.'),
     timely(8, 'Bolts at 5 Maelstrom', 0.5, 1, 'Wait for the fifth stack of Maelstrom Weapon.'), worn('shield', 'Lightning Shield', 'Lightning Shield', 4, 0.3, 0.95), big(14, [FARSEER, ELUNE, POTION]),
   ],
@@ -555,7 +571,7 @@ sheet('enhancement', 'Shaman', 'Enhancement', 'Enhancement Shaman', 'damage', {
 sheet('elemental', 'Shaman', 'Elemental', 'Elemental Shaman', 'damage', {
   within: casting, bursts: ['Lightning Mastery'],
   strikes: strikes('Chain Lightning', 'Chain Lightnings'),
-  bars: [every('Lightning Bolt'), onBoss('Flame Shock'), proc('Clearcasting', 'A free spell: Chain Lightning in a long fight'), { name: 'Chain Lightning', spells: ['Chain Lightning'], ticks: true, says: 'Shown for its own sake: in a long fight it costs a lot of mana' }, { name: 'Fire totem casts', spells: ['Searing Totem', 'Magma Totem'], ticks: true, says: 'Every Searing or Magma Totem put down' }, own('Fire Nova', 6),
+  bars: [every('Lightning Bolt'), onBoss('Flame Shock'), proc('Clearcasting', 'A free spell: Chain Lightning in a long fight'), { name: 'Chain Lightning', spells: ['Chain Lightning'], ticks: true, says: 'Shown for its own sake: in a long fight it costs a lot of mana' }, own('Fire Nova', 6),
     MASTERY, saved('Mana Tide Totem', 300), ELUNE, BEAST, WEAKNESSES, POTION, RUNE],
   marks: [
     SHOCKED(22), busy(32, 0.5, 0.92), rate('bolts', 'Lightning Bolts and Chains', ['Lightning Bolt', 'Chain Lightning'], 26, 10, 24.5, 'Lightning Bolt is the filler for everything: cast it more.'), big(20, [MASTERY, ELUNE, POTION]),
@@ -674,7 +690,7 @@ Object.assign(WDW.HUES, {
   'Echo of Command': '#dba04a', Vengeance: '#e6c84e', Consecration: '#d08024', 'Holy Strike': '#c8c0a0', 'Holy Shock': '#eaa67a', 'Infusion of Light': '#e8c0a0',
   'Divine Favor': '#c08238', Shieldsworn: '#d9bc58', 'Holy Shield': '#dc8c34', 'Flash of Light': '#e6b070', 'Holy Light': '#ebca68',
   // Shaman
-  'Earth Shock': '#b8982a', 'Maelstrom Weapon': '#6f8fe0', 'Windfury Totem': '#5a68c8', 'Fire Nova': '#d9a01c', 'Chain Lightning': '#3f7cc8',
+  'Earth Shock': '#b8982a', 'Maelstrom Weapon': '#6f8fe0', 'Windfury Totem': '#5a68c8', 'Mana Spring Totem': '#4a9fd0', 'Magma Totem': '#d9502c', 'Fire Nova': '#d9a01c', 'Chain Lightning': '#3f7cc8',
   // What anybody can have
   'Analyzing Weaknesses': '#e2a070', Serenity: '#48acc0',
 });

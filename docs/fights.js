@@ -21,6 +21,7 @@
 //     enc:    the encounter's number,
 //     foes:   Map(guid -> { name, from, to, died, called }),   every creature not a raider's own, first and
 //             last seen; `called` when another of them summoned it
+//     totems: [{ who, name, spell, slot, t, to, why, moved: [t] }],   `t` under 0 for one from before the pull
 //     soaks: [{ t, who, spell, into }],   big hits taken for others, `into` a totem or themselves
 //     doings: [{ t, guid, spell, begun }] }   what those cast, `begun` for the start of a cast
 // Times are seconds from the pull. A player goes by the name the log uses, which is what
@@ -36,6 +37,10 @@ const PREPULL = 20;
 // Nothing here has a longer cooldown than Rebirth's half hour.
 const REMEMBER = 1800;
 // Only one of a shaman's air totems stands at a time, for five minutes at most.
+const TOTEMS = {};
+for (const [slot, seconds, names] of [['Air', 300, 'Windfury,Grace of Air,Windwall,Nature Resistance,Tranquil Air,Sentry'], ['Air', 45, 'Grounding'], ['Earth', 300, 'Strength of Earth,Stoneskin,Tremor'], ['Earth', 45, 'Earthbind'], ['Earth', 15, 'Stoneclaw'],
+  ['Fire', 55, 'Searing'], ['Fire', 20, 'Magma'], ['Fire', 300, 'Frost Resistance,Flametongue'], ['Water', 300, 'Mana Spring,Healing Stream,Fire Resistance,Poison Cleansing,Disease Cleansing'], ['Water', 12, 'Mana Tide']])
+  for (const name of names.split(',')) TOTEMS[name + ' Totem'] = [slot, seconds];
 const AIR = /^(?:Windfury|Grace of Air|Grounding|Windwall|Nature Resistance|Tranquil Air|Sentry) Totem$|^Totemic Recall$/;
 // No class has both.
 const GROUND = ['Consecration', 'Hurricane'];
@@ -187,6 +192,7 @@ WDW.fightReader = function (gaps = false) {
       if (gaps) procs.push([t, who]);
     }
     if (swing) swings.push([t, who]);
+    if (!mine && name === 'Magma Totem' && down.has(who) && down.get(who).Fire) down.get(who).Fire.last = at;
     u.damage += amount;
     const second = Math.max(0, Math.floor(t)), rate = detail.dps[who] = detail.dps[who] || [];
     rate[second] = (rate[second] || 0) + amount;
@@ -248,6 +254,31 @@ WDW.fightReader = function (gaps = false) {
     const all = detail.holy[who] = detail.holy[who] || { procs: [], up: was ? [[0, was]] : [] };
     if (!gone) all.procs.push(at - started);
     if (up !== was) all.up.push([at - started, up]);
+  }
+
+  // Every totem that stands, by shaman and element: there is one of each at a time.
+  const down = new Map();
+  function gone(who, slot, at, why) {
+    const mine = down.get(who), one = mine && mine[slot];
+    if (!one) return;
+    delete mine[slot];
+    stoodFor(one, at, why);
+  }
+  function stoodFor(one, at, why) {
+    // The log never says that one ran out. Magma Totem has two lengths, by talent.
+    const long = TOTEMS[one.name][1], end = one.at + (one.name === 'Magma Totem' && one.last - one.at > long + 1 ? 40 : long);
+    if (!detail || Math.min(end, at) <= started) return;
+    detail.totems.push({ who: one.who, name: one.name, spell: one.spell, slot: TOTEMS[one.name][0], t: one.at - started, to: Math.min(end, at) - started, why: end < at ? 'ran out' : why, moved: one.moved.filter((t) => t >= started).map((t) => t - started) });
+  }
+  function planted(f, at) {
+    const who = f[2], name = f[10], kind = TOTEMS[name];
+    if (name === 'Totemic Recall') for (const slot of Object.keys(down.get(who) || {})) gone(who, slot, at, 'taken back with Totemic Recall');
+    else if (name === 'Totemic Call') for (const one of Object.values(down.get(who) || {})) one.moved.push(at);
+    else if (kind) {
+      gone(who, kind[0], at, `made way for ${(down.get(who) || {})[kind[0]]?.name === name ? 'a new one' : name}`);
+      if (!down.has(who)) down.set(who, {});
+      down.get(who)[kind[0]] = { who, name, spell: +f[9], at, last: at, moved: [] };
+    }
   }
 
   // A shaman's Windfury is gone, by now at the latest.
@@ -331,6 +362,7 @@ WDW.fightReader = function (gaps = false) {
 
   function cast(f, at) {
     const who = f[2], spell = +f[9];
+    if (f[10].startsWith('Totemic') || TOTEMS[f[10]]) planted(f, at);
     if (AIR.test(f[10])) {
       fell(who, at);
       if (spell === WDW.WINDFURY || /^Windfury/.test(f[10])) { put('raid', who, WDW.WINDFURY, at); totems.set(who, at); }
@@ -377,7 +409,7 @@ WDW.fightReader = function (gaps = false) {
         const on = idOf(f[5], f[6]);
         // Flasks survive it.
         for (const [key, aura] of [...(open.get(on) || new Map())]) if (!isFlask(aura.spell)) close(on, key, at);
-        if (isPlayer(f[5])) { fell(on, at); points[on] = 0; }
+        if (isPlayer(f[5])) { fell(on, at); for (const slot of Object.keys(down.get(on) || {})) gone(on, slot, at, 'gone when they died'); points[on] = 0; }
         else { fallen.add(on); for (const who in held) if (held[who].on === on) points[who] = 0; }
         if (detail && isPlayer(f[5])) {
           const t = at - started, before = detail.deaths.find((d) => d.who === on && Math.abs(t - d.t - SPIRIT) < 0.5);
@@ -460,11 +492,11 @@ WDW.fightReader = function (gaps = false) {
       swings = [];
       orb = null;
       marking = {};
-      if (gaps) { open.clear(); totems.clear(); }
+      if (gaps) { open.clear(); totems.clear(); down.clear(); }
       // One that ran out where the log couldn't see.
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
+      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], totems: [], doings: [] };
       for (const who in might) detail.power[who] = [[0, might[who]]];
       for (const who in holy) if (holy[who].up && at - holy[who].at < CRUSADER) detail.holy[who] = { procs: [], up: [[0, holy[who].up]] };
       for (const c of recent) {
@@ -494,6 +526,7 @@ WDW.fightReader = function (gaps = false) {
       if (!detail) return;
       detail.seconds = at - started;
       for (const [who, since] of totems) if (at - since > TOTEM_SECONDS) fell(who, at);
+      for (const mine of down.values()) for (const one of Object.values(mine)) stoodFor(one, at, 'stood to the end');
       // A totem put down before the pull shows only by what it does: its hits, joined up
       // unless those who had it swung on and on for nothing in between.
       const lucky = new Set(procs.map(([, who]) => who)), swung = swings.filter(([, who]) => lucky.has(who)).map(([t]) => t);

@@ -685,6 +685,34 @@ function healing(look) {
     + all.slice(0, 4).map(([name, d]) => `${name} ${percent(d[1] / total)}`).join(', ') + '.');
 }
 
+// Every totem a shaman put down, an element to a row since only one of each can stand.
+function totemLanes(look) {
+  const { seconds } = look.detail, mine = (look.detail.totems || []).filter((x) => x.who === look.who && x.to > 0).sort((a, b) => a.t - b.t), alive = WDW.spans.without([[0, seconds]], look.dead);
+  return ['Air', 'Earth', 'Fire', 'Water'].map((slot) => {
+    const all = mine.filter((x) => x.slot === slot), names = [...new Set(all.map((x) => x.name))];
+    if (!all.length) return null;
+    const box = track(look, 'kept'), stood = WDW.spans.union(all.map((x) => [Math.max(0, x.t), Math.min(seconds, x.to)]));
+    const said = (x) => `${x.t < 0 ? 'Put down before the pull' : `Put down at ${clock(x.t)}`}, stood ${Math.round(x.to - x.t)} seconds${x.t < 0 ? ' in all' : ''}: ${x.why}` + (x.moved.length ? `. Moved with Totemic Call at ${x.moved.map(clock).join(', ')}` : '');
+    for (const x of all) {
+      const up = piece('up', Math.max(0, x.t), Math.min(seconds, x.to), seconds, x.name, said(x));
+      up.style.setProperty('--hue', WDW.spellHue([x.name]) || 'var(--up)');
+      box.append(up);
+    }
+    // Every one shows its picture, over the last where they come fast.
+    for (const x of all) {
+      const from = Math.max(0, x.t), face = WDW.spellPicture(x.name);
+      if (!face) continue;
+      const press = piece('press', from, undefined, seconds, x.name, said(x));
+      iconed(press);
+      press.append(face);
+      box.append(press);
+    }
+    const count = all.filter((x) => x.t >= 0).length;
+    return lane(names.length === 1 ? names[0] : `${slot} totems`, `${percent(length(alive) ? length(WDW.spans.cross(stood, alive)) / length(alive) : 0)}, ${count}x`, box,
+      `${names.length === 1 ? '' : names.map((n) => `${n} ${all.filter((x) => x.name === n).length}x`).join(', ') + '. '}How much of the fight one stood, and how many were put down in it`, names);
+  }).filter(Boolean);
+}
+
 // What others gave this raider: Windfury for those who swing, and what else helps them.
 const FOR = { 'Leader of the Pack': 'physical', 'Battle Shout': 'melee', 'Trueshot Aura': 'ranged', 'Moonkin Aura': 'caster' };
 // Crusader on their weapons: half as tall with one up, taller with both, a line at every proc.
@@ -811,7 +839,7 @@ function raiderFight(raider, index) {
   ...(sheet.role === 'healer' ? [] : burstCards(look, sheet)),
   ...(healed ? [healed] : [])),
   ...box(...part('Big cooldowns', [...big, ...used]), ...part('Raid buffs', near), ...part('Boss debuffs', help)),
-  el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...energy, ...bars])),),
+  el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...energy, ...bars]), ...(sheet.className === 'Shaman' ? part('Totems', totemLanes(look)) : [])),),
   ...box(...mechanics)];
 }
 
