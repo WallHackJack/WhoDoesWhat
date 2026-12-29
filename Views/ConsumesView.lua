@@ -8,7 +8,7 @@ local Fill = select(2, ...).Fill
 --
 -- Along the top, the ledger's on/off switch, the raid picker and the two
 -- announce buttons. Under them, one card per fight: its name, kill or wipe and
--- cost on the left, and on the right what the raid used in it as a row of
+-- cost on the left, and on the right what the raid used in it as rows of
 -- item icons, dearest first, each with its count beneath ("x100"). Clicking a
 -- card opens it to show each raider's share the same way, and what deaths
 -- cost. A last card, open from the start, is the whole raid. Display only:
@@ -23,6 +23,7 @@ local CARD_GAP = 6
 local INFO_W = 230         -- the card's left column: name, result, cost
 local ICON = 34            -- a fight's item icons
 local ICON_GAP = 8
+local ICON_ROW_H = 52      -- from one row of them to the next, counts included
 local SUB_H = 28           -- a raider's row inside an open card
 local SUB_ICON = 22
 local SUB_GAP = 4
@@ -230,20 +231,18 @@ local function Text(parent, font, color, x, y, text)
     return fs
 end
 
--- A row of icons from `x` to `right`; what doesn't fit becomes "+N more".
-local function IconRow(card, list, x, y, right, big)
+-- Icons from `x` to `right`, wrapping onto as many rows as they need. Returns
+-- the height the rows after the first add.
+local function IconRows(card, list, x, y, right, big)
     local size, gap = big and ICON or SUB_ICON, big and ICON_GAP or SUB_GAP
     local step = size + gap
-    local fits = math.max(0, math.floor((right - x + gap) / step))
-    local shown = #list <= fits and #list or math.max(0, fits - 1)
-    for i = 1, shown do
-        PlaceIcon(card, list[i], x + (i - 1) * step, y, big)
+    local rowStep = big and ICON_ROW_H or step
+    local perRow = math.max(1, math.floor((right - x + gap) / step))
+    for i, entry in ipairs(list) do
+        local col, row = (i - 1) % perRow, math.floor((i - 1) / perRow)
+        PlaceIcon(card, entry, x + col * step, y + row * rowStep, big)
     end
-    if #list > shown then
-        local more = Text(card, "GameFontHighlightSmall", GREY, x + shown * step + 2,
-            y + size / 2 - 6, Fill(L.LEDGER_MORE_ITEMS, { count = #list - shown }))
-        more:SetWordWrap(false)
-    end
+    return math.max(0, math.ceil(#list / perRow) - 1) * rowStep
 end
 
 local function MakeCard()
@@ -290,14 +289,14 @@ local function DrawFight(fight, y, width)
     cost:ClearAllPoints()
     cost:SetPoint("LEFT", result, "RIGHT", 10, 0)
 
+    local h = CARD_H
     local list = ItemTotals(raid, fight.uses)
     if #list == 0 then
         Text(card, "GameFontHighlightSmall", GREY, INFO_W, 22, L.LEDGER_NOTHING_USED)
     else
-        IconRow(card, list, INFO_W, 6, width - 12, true)
+        h = h + IconRows(card, list, INFO_W, 6, width - 12, true)
     end
 
-    local h = CARD_H
     if open then
         h = h + 4
         local rule = Take(page.rules)
@@ -323,9 +322,8 @@ local function DrawFight(fight, y, width)
                 warn.who = r.who
             end
             Text(card, "GameFontHighlightSmall", GOLD, 28 + SUB_NAME_W, h + 8, Money(r.copper))
-            IconRow(card, ItemTotals(raid, fight.uses, r.who),
+            h = h + SUB_H + IconRows(card, ItemTotals(raid, fight.uses, r.who),
                 28 + SUB_NAME_W + SUB_COST_W, h + 3, width - 12, false)
-            h = h + SUB_H
         end
         if fight.lost and fight.lost > 0 then
             local names = {}
