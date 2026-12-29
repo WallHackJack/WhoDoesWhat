@@ -87,7 +87,7 @@ public static class WdwLog {
     // fire it breathes. So one is counted at the first proc, and another at the
     // first after its ten minutes or a death: the fewest that explain them all.
     const int ChiliEaten = 15852;
-    const string ChiliProc = ",15851,";
+    const string ChiliProc = ",15851,\"";
     const double ChiliSeconds = 600;
 
     public static string Quote(string s) {
