@@ -104,13 +104,6 @@ class Look {
     const channels = this.detail.auras.filter((a) => a.by === this.who && WDW.CHANNELS.includes(this.name(a.spell))).map((a) => [a.from, a.to]);
     return this.activeSpans = cross(union([...this.mine.filter((c) => c.t >= 0).map((c) => [Math.max(0, c.begun), Math.max(c.t, c.begun + (c.energy === null ? 1.5 : 1)) + 0.1]), ...channels]), this.alive);
   }
-  // Damage a second between two times.
-  pace(from, to) {
-    const rate = this.detail.dps[this.who] || [], a = Math.floor(from), b = Math.max(a + 1, Math.ceil(to));
-    let sum = 0;
-    for (let i = a; i < b; i++) sum += rate[i] || 0;
-    return sum / (b - a);
-  }
   deadSpans() {
     const { detail, who } = this;
     return union(detail.deaths.filter((d) => d.who === who).map(({ t, spirit }) => {

@@ -236,8 +236,9 @@ const cat = {
     { name: 'Ferocious Bite', spells: ['Ferocious Bite'], ticks: true },
     { name: 'Rake', on: 'boss', spells: ['Rake'] },
     { name: 'Shifting Power', spells: ['Shifting Power'], cooldown: 8, says: 'A red border where it gave more energy than there was room for' },
-    // In our logs a Shred hits for 17% more with any bleed on the target, whoever's it is.
-    { name: 'Shred', spells: ['Shred', 'Claw'], ticks: true, wants: { spell: 'Shred', on: WDW.BLEEDS }, says: 'Claw too. Red where nothing was bleeding on the target: with a bleed on it, anyone\'s, Shred hits about 17% harder' },
+    // In our logs Shred and Claw hit for 12 to 16% more with any bleed on the target, whoever's it
+    // is, with attack power and slaying potions evened out. Probably 3% a point of a talent.
+    { name: 'Shred', spells: ['Shred', 'Claw'], ticks: true, wants: { spells: ['Shred', 'Claw'], on: WDW.BLEEDS }, says: 'Claw too. Red where nothing was bleeding on the target: with a bleed on it, anyone\'s, both hit up to about 15% harder' },
     { name: 'Clearcasting', on: 'self', spells: ['Clearcasting'], proc: true, says: 'Your next ability is free' },
     { ...WDW.LESS_ARMOR, on: 'boss', by: 'anyone' },
     { name: 'Dire Bear Form', on: 'self', spells: ['Dire Bear Form', 'Bear Form'], proc: true, says: "Time as a bear isn't graded" },
@@ -260,8 +261,6 @@ const cat = {
   ],
 };
 
-// The buffs worth saving everything for: what was done while they ran is a burst window.
-subtlety.bursts = cat.bursts = ["Elune's Light", 'Major Frenzy Potion', 'Superior Frenzy Potion', 'Mighty Rage', "Blackhand's Breadth"];
 
 // What a pull was good for besides its grade: [{ name, line }]. `best` is the raider's night so
 // far as tempo.js sums it up: { burst, score } over the other pulls.
