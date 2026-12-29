@@ -131,6 +131,13 @@ function keptLane(look, bar, on, within = look.spans, known) {
   return lane(bar.name, percent(known ? known.value : share) + (bar.presses ? `, ${presses.length}x` : ''), box, bar.says, bar.spells);
 }
 
+// The buff a press left on them, if it left one that lasted.
+const beganAt = (from) => (a) => Math.abs(a.from - from) < 1.5;
+function buffFrom(look, c) {
+  const from = Math.max(0, c.t), names = [spellName(look.detail, c.spell), look.name(c.spell)];
+  return look.auras(names, 'self', 'anyone').find((a) => beganAt(from)(a) && a.to - a.from > 3);
+}
+
 // Pressed: the press, a full bar only for as long as it left a buff or a debuff, a thin
 // gray line while it was on cooldown and a gold one while it sat ready.
 function pressedLane(look, bar, label = bar.name) {
@@ -139,8 +146,8 @@ function pressedLane(look, bar, label = bar.name) {
   if (!bar.saved) for (const [a, b] of u.ready) if (b - a > 1) box.append(piece('ready', a, b, seconds, bar.name, `Ready and waiting ${clock(a)} to ${clock(b)}`));
   u.casts.forEach((c, i) => {
     const from = Math.max(0, c.t), next = u.casts[i + 1], name = spellName(look.detail, c.spell);
-    const begun = (a) => Math.abs(a.from - from) < 1.5, left = (a) => begun(a) && a.to - a.from > 3;
-    const buff = (bar.lasts && look.auras(bar.lasts, 'self', 'anyone').find(begun)) || (!bar.window && (look.auras([name, look.name(c.spell)], 'self', 'anyone').find(left) || look.auras([name], 'boss', 'me').find(left)));
+    const begun = beganAt(from), left = (a) => begun(a) && a.to - a.from > 3;
+    const buff = (bar.lasts && look.auras(bar.lasts, 'self', 'anyone').find(begun)) || (!bar.window && (buffFrom(look, c) || look.auras([name], 'boss', 'me').find(left)));
     const until = Math.min(seconds, buff ? buff.to : from + (bar.window || 0));
     // Something may have brought it back early.
     const back = Math.min(...u.ready.map(([a]) => a).filter((a) => a > from + 0.5), Infinity);
@@ -456,7 +463,15 @@ let target = 0, cooldownClass = '';
 
 // Whatever of these a raider used, as its picture where it was used.
 function iconsLane(look, spells, label = WDW.raiderLabel(look.who)) {
-  const { seconds } = look.detail, box = track(look, 'pressed'), casts = look.casts(spells);
+  const { seconds } = look.detail, box = track(look, 'pressed potion'), casts = look.casts(spells);
+  for (const c of casts) {
+    const buff = buffFrom(look, c), from = Math.max(0, c.t);
+    if (buff) {
+      const name = WDW.SPELLS[c.spell][1], until = Math.min(seconds, buff.to), up = piece('up', from, until, seconds, name, `${clock(from)} to ${clock(until)}`), brew = WDW.potionHue(name);
+      if (brew) up.style.setProperty('--hue', brew);
+      box.append(up);
+    }
+  }
   for (const c of casts) {
     const item = WDW.SPELLS[c.spell], press = piece('press iconed', Math.max(0, c.t), undefined, seconds, item[1], c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}`);
     iconed(press);
