@@ -31,6 +31,9 @@ const inside = (spans, t) => spans.some(([a, b]) => t >= a && t <= b);
 Object.assign(WDW, { spans: { union, cross, without, settled, length, inside } });
 
 // Cast once and then held, for as long as what they leave on someone lasts.
+// Penance logs a cast for each of its bolts: the presses are what comes after a pause.
+const BOLTS = ['Penance'];
+WDW.pressed = (casts, nameOf) => { const last = {}; return casts.filter((c) => { const name = nameOf(c), before = last[name]; last[name] = c.t; return !BOLTS.includes(name) || before === undefined || c.t - before > 3; }); };
 WDW.CHANNELS = ['Mind Flay', 'Wrack', 'Hurricane', 'Blizzard', 'Rain of Fire', 'Hellfire', 'Volley', 'Drain Life', 'Drain Soul', 'Drain Mana', 'Evocation', 'Tranquility'];
 
 // Potions of every kind share this.

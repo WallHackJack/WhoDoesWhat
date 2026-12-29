@@ -378,7 +378,7 @@ const problem = (row) => { row.classList.add('problem'); return row; };
 WDW.pieces = { piece, track, lane, timed, colored, iconed, railWidth };
 
 function ticksLane(look, bar) {
-  const box = colored(track(look, 'pressed'), bar), casts = look.casts(bar.spells).filter((c) => c.t >= 0);
+  const box = colored(track(look, 'pressed'), bar), casts = WDW.pressed(look.casts(bar.spells), (c) => look.name(c.spell)).filter((c) => c.t >= 0);
   const bare = (c) => bar.wants && !c.failed && bar.wants.spells.includes(spellName(look.detail, c.spell)) && WDW.unbled(look.detail, c) && !(bar.wants.last && WDW.isLast(look, c));
   for (const c of casts) {
     const press = asMissed(piece('press', c.t, undefined, look.detail.seconds, bar.name, `At ${clock(c.t)}` + withPoints(c) + (c.energy === null ? '' : `${spends(bar) && c.points > 0 ? ' and' : ' with'} ${c.energy} energy`) + how(c) + (bare(c) ? '. No bleed on the target' : '')), c);
@@ -773,13 +773,15 @@ function marksList(grade) {
 }
 const fixes = (grade, count) => [...grade.marks].sort((a, b) => b.lost - a.lost).filter((m) => m.lost >= 1.5).slice(0, count);
 
-// What a healer healed with, the most first, and how much of it was not needed.
+// What a healer healed and shielded with, the most first, and how much healing was not needed.
+// A shield that ran out unused leaves nothing in the log.
 function healing(look) {
   const t = look.detail.tally[look.who];
   if (!t) return null;
-  const all = Object.entries(t.healing).sort((a, b) => b[1][1] - a[1][1]), total = all.reduce((sum, [, d]) => sum + d[1], 0), over = t.spilled.healing;
+  const all = [...Object.entries(t.healing), ...Object.entries(t.shields)].sort((a, b) => b[1][1] - a[1][1]), sum = (of) => Object.values(of).reduce((n, d) => n + d[1], 0);
+  const healed = sum(t.healing), held = sum(t.shields), total = healed + held, over = t.spilled.healing, each = (n) => whole(n / look.detail.seconds);
   if (!total) return null;
-  return el('p', 'note', `Healed ${whole(total / look.detail.seconds)} a second, and ${percent(over / (total + over))} on top was more than anyone needed. Most of it: `
+  return el('p', 'note', `${held >= total * 0.01 ? `Healed ${each(healed)} a second and absorbed ${each(held)} more with shields.` : `Healed ${each(healed)} a second.`}${healed + over ? ` Of the healing cast, ${percent(over / (healed + over))} was more than anyone needed.` : ''} Most of it all: `
     + all.slice(0, 4).map(([name, d]) => `${name} ${percent(d[1] / total)}`).join(', ') + '.');
 }
 

@@ -32,7 +32,7 @@
 
 // Del'lynar's Arcane Orb: thrown, and landing on whoever steps into it.
 const ORB = 1295752, ORB_HIT = 1295764;
-const EVENTS = /^(?:SPELL_(?:CAST_(?:SUCCESS|START)|ENERGIZE|MISSED|AURA_(?:APPLIED|REMOVED|REFRESH)|SUMMON|DAMAGE|PERIODIC_DAMAGE|HEAL|PERIODIC_HEAL|INTERRUPT|DISPEL)|SWING_(?:DAMAGE|MISSED)|SWING_DAMAGE_LANDED(?=,C)|RANGE_(?:DAMAGE|MISSED)|DAMAGE_SHIELD|UNIT_DIED)(?:_DOSE)?,/;
+const EVENTS = /^(?:SPELL_(?:CAST_(?:SUCCESS|START)|ENERGIZE|MISSED|AURA_(?:APPLIED|REMOVED|REFRESH)|SUMMON|DAMAGE|PERIODIC_DAMAGE|HEAL|PERIODIC_HEAL|INTERRUPT|DISPEL|ABSORBED)|SWING_(?:DAMAGE|MISSED)|SWING_DAMAGE_LANDED(?=,C)|RANGE_(?:DAMAGE|MISSED)|DAMAGE_SHIELD|UNIT_DIED)(?:_DOSE)?,/;
 // Casts this long before a pull were for it, as in raid.js.
 const PREPULL = 20;
 // Nothing here has a longer cooldown than Rebirth's half hour.
@@ -90,8 +90,9 @@ const isCreature = (guid) => guid.startsWith('Creature-') || guid.startsWith('Ve
 
 // What a player did, by spell: { [spell name] = [times, total, crits] }. `missed` has how
 // theirs failed ({ PARRY: 3 }), `stopped` and `cleansed` the spells they put an end to, `to`
-// the damage by who took it, and `spilled` the combo points, energy and healing there was no room for.
-const blank = () => ({ damage: {}, healing: {}, taken: {}, missed: {}, stopped: {}, cleansed: {}, to: {}, spilled: { points: 0, energy: 0, healing: 0 } });
+// the damage by who took it, and `spilled` the combo points, energy and healing there was no room for,
+// `over` that healing by spell, and `shields` what each of a raider's shields took, on anybody.
+const blank = () => ({ damage: {}, healing: {}, over: {}, shields: {}, taken: {}, missed: {}, stopped: {}, cleansed: {}, to: {}, spilled: { points: 0, energy: 0, healing: 0 } });
 const LAST_HITS = 6;
 const stretch = (spans, t) => {
   const last = spans.at(-1);
@@ -417,6 +418,13 @@ WDW.fightReader = function (gaps = false) {
       const kind = f[0];
       first = first ?? at;
       if (isPlayer(f[1])) names[f[1]] = f[2];
+      // What a shield took, for whoever put it up. The blow's own spell is missing from a swing,
+      // so the end is where to count from: caster, flags, shield, how much, of how much, critical.
+      if (kind === 'SPELL_ABSORBED') {
+        const n = f.length, by = isPlayer(f[n - 10]) ? f[n - 9] : ownerOf(f[n - 10]);
+        if (detail && by) count(tallyOf(by).shields, f[n - 5], +f[n - 3] || 0, false);
+        return;
+      }
       if (isPlayer(f[1])) strength(f, at);
       if (detail) { rage(f, at - started); mana(f, at - started); }
       // Only read for what the one hit has left.
@@ -502,7 +510,7 @@ WDW.fightReader = function (gaps = false) {
         press.failed = how;
         if (FINISHER.test(f[10])) points[f[2]] = press.points;
       } else if (kind.endsWith('HEAL')) {
-        if (isPlayer(f[1])) { count(tallyOf(f[2]).healing, f[10], Math.max(0, +f[31] - +f[33]), f[35] === '1'); tallyOf(f[2]).spilled.healing += +f[33] || 0; if (kind === 'SPELL_HEAL') landed(f[2], f[10], f[5], at - started, +f[31] || 0, f[35] === '1' || f[35] === 1); }
+        if (isPlayer(f[1])) { count(tallyOf(f[2]).healing, f[10], Math.max(0, +f[31] - +f[33]), f[35] === '1'); const mine = tallyOf(f[2]), over = +f[33] || 0; mine.spilled.healing += over; mine.over[f[10]] = (mine.over[f[10]] || 0) + over; if (kind === 'SPELL_HEAL') landed(f[2], f[10], f[5], at - started, +f[31] || 0, f[35] === '1' || f[35] === 1); }
       } else damage(f, at);
     },
     begin(into, at) {

@@ -14,7 +14,7 @@ const whole = (n) => Math.round(n).toLocaleString();
 // ---------------------------------------------------------------------------
 
 function sums(who, pulls) {
-  const mine = { who, pulls: 0, seconds: 0, alive: 0, damage: {}, healing: {}, taken: {}, casts: {}, missed: {}, stopped: {}, cleansed: {}, points: 0, energy: 0, over: 0, onBoss: 0, active: 0, wore: [], gear: null, killers: {}, deaths: 0, dead: 0, looks: [] };
+  const mine = { who, pulls: 0, seconds: 0, alive: 0, damage: {}, healing: {}, shields: {}, taken: {}, casts: {}, missed: {}, stopped: {}, cleansed: {}, points: 0, energy: 0, over: 0, onBoss: 0, active: 0, wore: [], gear: null, killers: {}, deaths: 0, dead: 0, looks: [] };
   const merge = (into, from) => { for (const name in from) { const to = into[name] = into[name] || [0, 0, 0]; from[name].forEach((n, i) => { to[i] += n; }); } };
   for (const { detail } of pulls) {
     const look = WDW.look(detail, who), casts = look.mine.filter((c) => c.t >= 0);
@@ -26,7 +26,7 @@ function sums(who, pulls) {
     mine.deaths += look.deaths.length;
     mine.dead += length(look.dead);
     const t = detail.tally[who];
-    if (t) { merge(mine.damage, t.damage); merge(mine.healing, t.healing); merge(mine.taken, t.taken); merge(mine.stopped, t.stopped); merge(mine.cleansed, t.cleansed);
+    if (t) { merge(mine.damage, t.damage); merge(mine.healing, t.healing); merge(mine.shields, t.shields); merge(mine.taken, t.taken); merge(mine.stopped, t.stopped); merge(mine.cleansed, t.cleansed);
       for (const how in t.missed) mine.missed[how] = (mine.missed[how] || 0) + t.missed[how];
       mine.points += t.spilled.points; mine.energy += t.spilled.energy; mine.over += t.spilled.healing || 0;
       for (const boss of look.bosses) mine.onBoss += t.to[boss.guid] || 0; }
@@ -34,7 +34,7 @@ function sums(who, pulls) {
     if (detail.wore[who]) mine.wore.push(detail.wore[who]);
     mine.gear = detail.gear[who] || mine.gear;
     for (const d of look.deaths) { const last = d.hits.at(-1), by = last ? last.spell : 'Unknown'; mine.killers[by] = (mine.killers[by] || 0) + 1; }
-    for (const c of casts) { const name = WDW.spellName(detail, c.spell); mine.casts[name] = (mine.casts[name] || 0) + 1; }
+    for (const c of WDW.pressed(look.mine, (c) => look.name(c.spell)).filter((c) => c.t >= 0)) { const name = WDW.spellName(detail, c.spell); mine.casts[name] = (mine.casts[name] || 0) + 1; }
   }
   mine.times = (what) => Object.values(mine[what]).reduce((sum, d) => sum + d[0], 0);
   mine.total = (what) => Object.values(mine[what]).reduce((sum, d) => sum + d[1], 0);
@@ -65,6 +65,7 @@ function rowsFor(people, kits) {
     ['Fights', (m) => plain(m.pulls)],
     ['Damage a second', (m) => plain(m.total('damage') / (m.seconds || 1))],
     ['Healing a second', (m) => (m.total('healing') / (m.seconds || 1) >= 20 ? plain(m.total('healing') / m.seconds) : null)],
+    ['Absorbed a second', (m) => (m.total('shields') / (m.seconds || 1) >= 20 ? { ...plain(m.total('shields') / m.seconds), more: 'Damage their shields took, not counted in the healing' } : null)],
     ['Healing not needed', (m) => { const all = m.total('healing') + m.over; return m.total('healing') / (m.seconds || 1) >= 20 ? { value: m.over / all, text: percent(m.over / all), low: true, full: 1, more: `${whole(m.over)} healed on people who were full already` } : null; }],
     ['Casts a minute', (m) => { const n = per(Object.values(m.casts).reduce((a, b) => a + b, 0), m); return plain(n, n.toFixed(1)); }],
     ['Active', (m) => (m.alive ? { value: m.active / m.alive, text: percent(m.active / m.alive), full: 1, more: 'Casting or on the global cooldown, of the time alive. Classes that wait for energy sit lower.' } : null)],
@@ -161,6 +162,10 @@ function rowsFor(people, kits) {
   groups.push(['Did not land', [['MISS', 'Missed'], ['DODGE', 'Dodged'], ['PARRY', 'Parried'], ['BLOCK', 'Blocked'], ['RESIST', 'Resisted'], ['IMMUNE', 'Immune']].map(([how, name]) => [name, (m) =>
     (m.missed[how] ? { value: m.missed[how] / swung(m), text: `${m.missed[how].toLocaleString()} (${(m.missed[how] / swung(m) * 100).toFixed(1)}%)`, low: true, ...(how === 'PARRY' ? { more: 'Bosses can only parry what comes from the front' } : {}) } : null)])]);
   if (people.some((m) => m.total('healing') / (m.seconds || 1) >= 20)) groups.push(['Healing, by share', top(totals('healing'), 10).map(share('healing', 'healing'))]);
+  if (people.some((m) => m.total('shields') / (m.seconds || 1) >= 20)) groups.push(['Absorbed, by share', top(totals('shields'), 6).map((name) => [name, (m) => {
+    const d = m.shields[name];
+    return d ? { value: d[1] / m.total('shields'), text: percent(d[1] / m.total('shields')), more: `${whole(d[1])} absorbed in ${d[0].toLocaleString()} blows` } : null;
+  }])]);
   groups.push(['Damage taken from', top(totals('taken'), 12).map((name) => [name, (m) => {
     const d = m.taken[name];
     return d ? { value: d[1], text: whole(d[1]), low: true, more: `${d[0].toLocaleString()} hits` } : null;
@@ -288,7 +293,7 @@ function draw() {
       pick('Kills only', killsOnly, '', () => { killsOnly = !killsOnly; WDW.redraw($('stats'), draw); })),
     ...(people.length ? [table(people, kits)] : [el('p', 'note', 'Nobody picked was in these fights.')]),
     ...(byClass[chosen].some((who) => sheeted.has(who)) ? [] : [el('p', 'note', 'No fight here was long enough to grade any of them.')]),
-    el('p', 'note', 'Damage and healing are over the whole of each fight, pets included and shields left out. Casts are over the time alive. What is kept up counts only while alive with the boss in reach of weapons.'),
+    el('p', 'note', 'Damage and healing are over the whole of each fight, pets included. What shields absorb has rows of its own. Casts are over the time alive. What is kept up counts only while alive with the boss in reach of weapons.'),
     ...rankings());
 }
 

@@ -291,6 +291,11 @@ async function readFights(report, info, everyone, who, pullOf, between, onProgre
       return line(swing ? 'SWING_DAMAGE' : e.tick ? 'SPELL_PERIODIC_DAMAGE' : 'SPELL_DAMAGE', e, { ...(swing ? {} : hurt), [base]: amount, [base + 6]: absorbed, [base + 7]: e.hitType === CRITICAL ? 1 : 0 });
     }
     if (e.type === 'heal') return line('SPELL_HEAL', e, { 31: e.amount + (e.overheal || 0), 33: e.overheal || 0, 35: e.hitType === CRITICAL ? 1 : 0 });
+    // By whoever put the shield up, on whom it held, with the blow it took beside it.
+    if (e.type === 'absorbed') {
+      const [guid, name] = unit(e.sourceID, e.sourceInstance);
+      return line('SPELL_ABSORBED', { ...e, sourceID: e.attackerID, sourceInstance: e.attackerInstance, abilityGameID: e.extraAbilityGameID }, { 12: guid, 13: name, 16: spell, 17: names.get(spell) || 'Spell ' + spell, 19: e.amount || 0, 20: 0, 21: 0 });
+    }
     if (e.type === 'resourcechange') return line('SPELL_ENERGIZE', e, { 31: e.resourceChange - (e.waste || 0), 32: e.waste || 0, 33: e.resourceChangeType });
     if (e.type === 'interrupt' || e.type === 'dispel') return line('SPELL_' + e.type.toUpperCase(), e, { 13: names.get(e.extraAbilityGameID) || '' });
     if (e.type === 'death') return line('UNIT_DIED', e, { 9: e.feign ? 1 : 0 });
