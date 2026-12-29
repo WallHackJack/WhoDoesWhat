@@ -23,9 +23,12 @@ const without = (spans, holes) => {
   for (const [c, d] of holes) left = left.flatMap(([a, b]) => [[a, Math.min(b, c)], [Math.max(a, d), b]].filter(([x, y]) => y > x));
   return left;
 };
+// The same with a few seconds let go at the start, and after any long wait: nobody has
+// everything up the moment they arrive.
+const settled = (spans, grace) => spans.map(([a, b], i) => [i && a - spans[i - 1][1] < 10 ? a : a + grace, b]).filter(([a, b]) => b > a);
 const length = (spans) => spans.reduce((sum, [a, b]) => sum + b - a, 0);
 const inside = (spans, t) => spans.some(([a, b]) => t >= a && t <= b);
-Object.assign(WDW, { spans: { union, cross, without, length, inside } });
+Object.assign(WDW, { spans: { union, cross, without, settled, length, inside } });
 
 // Potions of every kind share this.
 WDW.POTION_SECONDS = 120;
@@ -49,9 +52,25 @@ class Look {
     this.dead = this.deadSpans();
     // When a boss was in reach of a weapon, and when this raider was alive to hit it.
     this.open = union(this.bosses.flatMap((b) => b.melee));
-    this.spans = without(this.open, this.dead);
+    // Busy with something else's weapon range, by their own melee: no time to answer for
+    // what is on the boss.
+    const boss = new Set(this.bosses), at = (mine) => [...detail.units.values()].filter((u) => boss.has(u) === mine).flatMap((u) => u.from[who] || []);
+    this.adds = without(union(at(false)), union(at(true))).filter(([a, b]) => b - a > 3);
+    this.spans = without(without(this.open, this.dead), this.adds);
   }
   get seconds() { return length(this.spans); }
+  get alive() { return without([[0, this.detail.seconds]], this.dead); }
+  // Casting or waiting out the global cooldown, a second for those who live on energy.
+  get active() {
+    return cross(union(this.mine.filter((c) => c.t >= 0).map((c) => [Math.max(0, c.begun), Math.max(c.t, c.begun + (c.energy === null ? 1.5 : 1)) + 0.1])), this.alive);
+  }
+  // Damage a second between two times.
+  pace(from, to) {
+    const rate = this.detail.dps[this.who] || [], a = Math.floor(from), b = Math.max(a + 1, Math.ceil(to));
+    let sum = 0;
+    for (let i = a; i < b; i++) sum += rate[i] || 0;
+    return sum / (b - a);
+  }
   deadSpans() {
     const { detail, who } = this;
     return union(detail.deaths.filter((d) => d.who === who).map(({ t, spirit }) => {
@@ -68,6 +87,8 @@ class Look {
     const targets = on === 'self' ? [this.who] : on === 'boss' ? this.bosses.map((b) => b.guid) : [on];
     return this.detail.auras.filter((a) => targets.includes(a.on) && names.includes(this.name(a.spell)) && (by !== 'me' || a.by === this.who));
   }
+  // Everything this raider put on a boss.
+  get onBosses() { return this.detail.auras.filter((a) => a.by === this.who && this.bosses.some((b) => b.guid === a.on)); }
   up(names, on, by) { return union(this.auras(names, on, by).map((a) => [a.from, a.to])); }
   isUp(names, on, by, t) { return this.auras(names, on, by).some((a) => a.from <= t + 0.05 && a.to >= t); }
   // Share of `within` that these were up, or null when there was no such time.

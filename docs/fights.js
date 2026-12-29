@@ -3,21 +3,23 @@
 // starts and ends; each pull then carries a `detail` for the Tempo and Stats tabs:
 //   { seconds, spells: { [id] = name },
 //     units:  Map(guid -> { guid, name, max, damage, died, hp: [[t, share]],
-//           melee: [[from, to]] }),   when raiders' weapons reached it
+//           melee: [[from, to]],   when raiders' weapons reached it
+//           from: { [who] = [[from, to]] } }),   and each raider's own
 //     auras:  [{ on, by, spell, from, to, steps: [[t, stacks]] }],
-//     casts:  [{ t, who, spell, on, energy, cap, cost, points }],   t under 0 for just before the pull
+//     casts:  [{ t, who, spell, on, begun, energy, cap, cost, points }],   t under 0 for just before the pull
 //     hits:   [{ t, who, spell, amount, crit }],   the few spells in KEEP_HITS
 //     gains:  [{ t, who, amount }],   energy given by anything but time
 //     dps:    { [who] = [damage in each second] },
-//     deaths: [{ t, who, spirit }],   `spirit` for a priest who healed on a while as one
+//     deaths: [{ t, who, hits, spirit }],   the last few hits, and `spirit` for a priest who healed on a while as one
 //     last:   { [who] = { [spell] = seconds before the pull } },
-//     tally:  { [who] = { damage, healing, taken, interrupts, dispels } } }
+//     wore:   { [who] = [spell] },   gear: { [who] = [[item, level, enchant, oil or stone]] },   as it began
+//     tally:  { [who] = blank() below } }
 // Times are seconds from the pull. A player goes by the name the log uses, which is what
 // raid.js piles by, and a creature by its guid. Pets and totems count for their owner.
 (function (WDW) {
 'use strict';
 
-const EVENTS = /^(?:SPELL_(?:CAST_SUCCESS|ENERGIZE|AURA_(?:APPLIED|REMOVED|REFRESH)|SUMMON|DAMAGE|PERIODIC_DAMAGE|HEAL|PERIODIC_HEAL|INTERRUPT|DISPEL)|SWING_DAMAGE|RANGE_DAMAGE|DAMAGE_SHIELD|UNIT_DIED)(?:_DOSE)?,/;
+const EVENTS = /^(?:SPELL_(?:CAST_(?:SUCCESS|START)|ENERGIZE|MISSED|AURA_(?:APPLIED|REMOVED|REFRESH)|SUMMON|DAMAGE|PERIODIC_DAMAGE|HEAL|PERIODIC_HEAL|INTERRUPT|DISPEL)|SWING_(?:DAMAGE|MISSED)|RANGE_(?:DAMAGE|MISSED)|DAMAGE_SHIELD|UNIT_DIED)(?:_DOSE)?,/;
 // Casts this long before a pull were for it, as in raid.js.
 const PREPULL = 20;
 // Nothing here has a longer cooldown than Rebirth's half hour.
@@ -48,8 +50,15 @@ const SPIRIT = 15;
 const isPlayer = (guid) => guid.startsWith('Player-');
 const isCreature = (guid) => guid.startsWith('Creature-') || guid.startsWith('Vehicle-');
 
-// What a player did, by spell: { [spell name] = [times, total, crits] }.
-const blank = () => ({ damage: {}, healing: {}, taken: {}, interrupts: 0, dispels: 0 });
+// What a player did, by spell: { [spell name] = [times, total, crits] }. `missed` has how
+// theirs failed ({ PARRY: 3 }), `stopped` and `cleansed` the spells they put an end to, `to`
+// the damage by who took it, and `spilled` the combo points and energy there was no room for.
+const blank = () => ({ damage: {}, healing: {}, taken: {}, missed: {}, stopped: {}, cleansed: {}, to: {}, spilled: { points: 0, energy: 0 } });
+const LAST_HITS = 6;
+const stretch = (spans, t) => {
+  const last = spans.at(-1);
+  if (last && t - last[1] <= AWAY) last[1] = t; else spans.push([t, t + 0.5]);
+};
 function count(into, name, amount, crit) {
   const mine = into[name] = into[name] || [0, 0, 0];
   mine[0]++;
@@ -63,7 +72,7 @@ WDW.fightReader = function () {
   const ownerOf = (guid) => names[owners[guid]];
   // Everyone's buffs and debuffs right now, fights or not: on -> "by spell" -> aura.
   const open = new Map(), totems = new Map();
-  let recent = [], pull = null, started = 0, detail = null;
+  let recent = [], begun = {}, hurt = {}, pull = null, started = 0, detail = null;
 
   const idOf = (guid, name) => (isPlayer(guid) ? name : guid);
   const tallyOf = (who) => detail.tally[who] = detail.tally[who] || blank();
@@ -90,7 +99,7 @@ WDW.fightReader = function () {
   // A creature being fought, from the health its line carries.
   function unit(guid, name, t, hp, max) {
     let u = detail.units.get(guid);
-    if (!u) detail.units.set(guid, u = { guid, name, max: 0, damage: 0, hp: [], melee: [] });
+    if (!u) detail.units.set(guid, u = { guid, name, max: 0, damage: 0, hp: [], melee: [], from: {} });
     if (max > 0) {
       u.max = Math.max(u.max, max);
       if (!u.hp.length || t - u.hp.at(-1)[0] >= 1) u.hp.push([t, hp / max]);
@@ -107,7 +116,12 @@ WDW.fightReader = function () {
     if (!mine && swing && f[10] && isPlayer(f[10])) owners[f[1]] = f[10];
     const who = mine ? f[2] : ownerOf(f[1]);
     if (isPlayer(f[5])) {
-      if (!who) count(tallyOf(f[6]).taken, name, amount, crit);
+      if (!who) {
+        count(tallyOf(f[6]).taken, name, amount, crit);
+        const hits = hurt[f[6]] = hurt[f[6]] || [];
+        hits.push({ t, spell: name, by: f[2] === 'nil' ? '' : f[2], amount });
+        if (hits.length > LAST_HITS) hits.shift();
+      }
       return;
     }
     if (!isCreature(f[5])) return;
@@ -115,12 +129,14 @@ WDW.fightReader = function () {
     const u = unit(f[5], f[6], t, swing ? 0 : +f[14], swing ? 0 : +f[15]);
     if (!who) return;
     if (swing && mine) {
-      const last = u.melee.at(-1);
-      if (last && t - last[1] <= AWAY) last[1] = t; else u.melee.push([t, t + 0.5]);
+      stretch(u.melee, t);
+      stretch(u.from[who] = u.from[who] || [], t);
     }
     u.damage += amount;
     const second = Math.max(0, Math.floor(t)), rate = detail.dps[who] = detail.dps[who] || [];
     rate[second] = (rate[second] || 0) + amount;
+    const to = tallyOf(who).to;
+    to[f[5]] = (to[f[5]] || 0) + amount;
     if (mine && KEEP_HITS.test(name)) detail.hits.push({ t, who, spell: name, amount, crit });
     count(tallyOf(who).damage, mine ? name : `${name} (${f[2]})`, amount, crit);
   }
@@ -143,11 +159,12 @@ WDW.fightReader = function () {
     const kinds = (f[22] || '').split('|'), now = (f[23] || '').split('|');
     // A free one logs only one of the two; its points are the ones given since.
     const energy = kinds.indexOf('3'), combo = now[kinds.indexOf('4')], part = (field) => (energy < 0 ? null : +(f[field] || '').split('|')[energy] || 0);
-    const mine = { at, who, spell, on: isCreature(f[5]) ? f[5] : '', energy: part(23), cap: part(24), cost: part(25), points: combo === undefined ? points[who] || 0 : +combo };
+    const since = begun[who] && begun[who].spell === spell && at - begun[who].at < 12 ? begun[who].at : at;
+    const mine = { at, who, spell, begun: since, on: isCreature(f[5]) ? f[5] : '', energy: part(23), cap: part(24), cost: part(25), points: combo === undefined ? points[who] || 0 : +combo };
     if (combo !== undefined) points[who] = +combo;
     if (FINISHER.test(f[10])) points[who] = 0;
     recent.push(mine);
-    if (detail) detail.casts.push({ ...mine, t: at - started });
+    if (detail) detail.casts.push({ ...mine, t: at - started, begun: since - started });
   }
 
   return {
@@ -163,7 +180,8 @@ WDW.fightReader = function () {
         if (isPlayer(f[5])) { fell(on, at); points[on] = 0; }
         if (detail && isPlayer(f[5])) {
           const t = at - started, before = detail.deaths.find((d) => d.who === on && Math.abs(t - d.t - SPIRIT) < 0.5);
-          if (before) before.spirit = true; else detail.deaths.push({ t, who: on });
+          if (before) before.spirit = true; else detail.deaths.push({ t, who: on, hits: (hurt[on] || []).filter((h) => t - h.t < 12) });
+          hurt[on] = [];
         }
         else if (detail && detail.units.has(on)) detail.units.get(on).died = at - started;
         return;
@@ -180,18 +198,25 @@ WDW.fightReader = function () {
         if (isPlayer(f[1])) owners[f[5]] = f[1];
         return;
       }
+      if (kind === 'SPELL_CAST_START') { if (isPlayer(f[1])) begun[f[2]] = { spell: +f[9], at }; return; }
       if (kind === 'SPELL_CAST_SUCCESS') {
         if (!isPlayer(f[1])) { if (f[13] && isPlayer(f[13])) owners[f[1]] = f[13]; return; }
         spells[f[9]] = f[10];
         return cast(f, at);
       }
       // amount, wasted, power type
-      if (kind === 'SPELL_ENERGIZE' && f[33] === '4') { points[f[6]] = Math.min(5, (points[f[6]] || 0) + +f[31]); return; }
+      if (kind === 'SPELL_ENERGIZE' && f[33] === '4') { points[f[6]] = Math.min(5, (points[f[6]] || 0) + +f[31]); if (detail && isPlayer(f[5])) tallyOf(f[6]).spilled.points += +f[32] || 0; return; }
       if (!detail) return;
       if (kind === 'SPELL_ENERGIZE') {
+        if (isPlayer(f[5]) && f[33] === '3') tallyOf(f[6]).spilled.energy += +f[32] || 0;
         if (isPlayer(f[5]) && f[33] === '3') detail.gains.push({ t: at - started, who: f[6], amount: +f[31] });
       } else if (kind === 'SPELL_INTERRUPT' || kind === 'SPELL_DISPEL') {
-        if (isPlayer(f[1])) tallyOf(f[2])[kind === 'SPELL_DISPEL' ? 'dispels' : 'interrupts']++;
+        const who = isPlayer(f[1]) ? f[2] : ownerOf(f[1]);
+        if (who) count(tallyOf(who)[kind === 'SPELL_DISPEL' ? 'cleansed' : 'stopped'], f[13], 0, false);
+      } else if (kind.endsWith('_MISSED')) {
+        if (!isPlayer(f[1]) || !isCreature(f[5])) return;
+        const missed = tallyOf(f[2]).missed, how = f[kind === 'SWING_MISSED' ? 9 : 12];
+        missed[how] = (missed[how] || 0) + 1;
       } else if (kind.endsWith('HEAL')) {
         if (isPlayer(f[1])) count(tallyOf(f[2]).healing, f[10], Math.max(0, +f[31] - +f[33]), f[35] === '1');
       } else damage(f, at);
@@ -199,17 +224,20 @@ WDW.fightReader = function () {
     begin(into, at) {
       pull = into;
       started = at;
+      hurt = {};
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, spells, units: new Map(), auras: [], casts: [], hits: [], gains: [], dps: {}, deaths: [], last: {}, tally: {} };
+      detail = { seconds: 0, spells, units: new Map(), auras: [], casts: [], hits: [], gains: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {} };
       for (const c of recent) {
-        if (at - c.at <= PREPULL) detail.casts.push({ ...c, t: c.at - at });
+        if (at - c.at <= PREPULL) detail.casts.push({ ...c, t: c.at - at, begun: c.begun - at });
         (detail.last[c.who] = detail.last[c.who] || {})[c.spell] = at - c.at;
       }
     },
     // What a raider wore as the pull began, which the log lists then. One that ended out of
     // sight is still open here and is dropped; one put on out of sight is added. Some are
     // never listed (Battle Shout, forms, auras), so those stay.
-    worn(who, auras, nameOf, at) {
+    worn(who, auras, nameOf, at, line) {
+      detail.wore[who] = auras.map((a) => a[1]);
+      detail.gear[who] = [...line.matchAll(/\((\d+),(\d+),\((?:(\d+),(\d+),\d+)?\),\([^)]*\),\([^)]*\)\)/g)].map((m) => m.slice(1, 5).map((n) => +n || 0));
       const mine = open.get(who) || new Map(), now = new Set(auras.map((a) => a[1]));
       for (const id of now) listed.add(id);
       for (const [key, aura] of mine) if (listed.has(aura.spell) && !now.has(aura.spell) && aura.from < at - 1) mine.delete(key);

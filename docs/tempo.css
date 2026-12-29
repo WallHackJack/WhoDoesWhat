@@ -52,6 +52,25 @@
 .opener p .match { color: var(--text); }
 .opener p .missed { color: #ffb74d; text-decoration: underline dotted; text-underline-offset: 3px; }
 
+.medals { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 14px 0 0; padding: 0; }
+.medals li { padding: 5px 12px; border: 1px solid #6d5a1f; border-radius: 16px; background: #2a2414; font-size: 14px; line-height: 1.35; }
+.medals b { color: var(--gold); font-weight: 600; margin-right: 7px; }
+.bursts { margin-top: 16px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; margin-bottom: 6px; }
+.card { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: baseline; padding: 9px 12px; background: var(--raised); border-radius: 5px; font-size: 14px; }
+.card > b { font-weight: 600; }
+.card > strong { font-size: 24px; line-height: 1.3; }
+.card > strong.good { color: var(--kill); } .card > strong.bad { color: #ffb74d; }
+.card > :last-child { grid-column: 1 / -1; }
+.whose { padding-top: 12px; }
+.deaths { list-style: none; margin: 0; padding: 0; }
+.deaths li { display: grid; grid-template-columns: 50px 190px minmax(0, 1fr); gap: 14px; align-items: baseline; padding: 7px 10px; background: var(--panel); margin-bottom: 3px; font-size: 15px; }
+.deaths .label { justify-content: flex-start; min-height: 0; }
+.deaths time { color: var(--soft); font-variant-numeric: tabular-nums; }
+.deaths b { font-weight: 500; display: block; }
+.pips.pressing .pip i { background: var(--press); }
+.picks select { font: 15px/1.2 system-ui, sans-serif; max-width: 220px; padding: 6px 10px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+
 /* Bars against the clock. */
 .timed { position: relative; margin-top: 12px; }
 .lane { min-height: 30px; padding: 3px 0; font-size: 15px; align-items: center !important; }
@@ -64,6 +83,7 @@
 .kept { --hue: var(--up); } .pressed { --hue: var(--press); } .potion { --hue: var(--potion); } .proc { --hue: #8b91a0; }
 .proc { height: 12px; }
 .track .away { background: repeating-linear-gradient(135deg, #ffffff0f 0 3px, transparent 3px 7px); }
+.track .adds { background: repeating-linear-gradient(135deg, #ffb74d38 0 3px, transparent 3px 7px); z-index: 1; }
 .track .dead { z-index: 2; background: #000a; border-left: 2px solid var(--wipe); }
 .track .cooling { background: linear-gradient(90deg, color-mix(in srgb, var(--hue) 42%, transparent), color-mix(in srgb, var(--hue) 12%, transparent)); border-radius: 4px; }
 .track .ready { height: 3px; background: #d2a23a; border-radius: 2px; }
@@ -149,7 +169,12 @@
   .ladder li > time { display: none; }
   .compare th, .compare td { min-width: 104px; padding: 5px 8px; }
   .compare tbody th { min-width: 128px; }
+  .compare thead th { font-size: 14px; }
+  .compare thead img { display: none; }
   .fight-pick { width: 58px; }
+  .deaths li { grid-template-columns: 44px minmax(0, 1fr); gap: 2px 10px; }
+  .deaths li > div:last-child { grid-column: 2; }
+  .deaths .label { flex-direction: row; }
 }
 @media (max-width: 480px) { #tabs button { padding: 8px 12px 10px; font-size: 19px; } }
 @media (prefers-reduced-motion: reduce) { .track .up, .track .hit { animation: none; } .pip i { transition: none; } }
