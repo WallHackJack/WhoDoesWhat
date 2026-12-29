@@ -183,10 +183,21 @@ $('report').addEventListener('submit', async (e) => {
   await WDW.signIn(report);
 });
 
+// For browsers that keep the clipboard from a page opened as a file.
+function copyOldWay() {
+  const box = el('textarea');
+  box.value = importText;
+  document.body.append(box);
+  box.select();
+  const copied = document.execCommand('copy');
+  box.remove();
+  if (!copied) throw new Error('not copied');
+}
+
 $('raids').addEventListener('change', (e) => show(+e.target.value));
 $('copy').addEventListener('click', async () => {
   try {
-    await navigator.clipboard.writeText(importText);
+    await navigator.clipboard.writeText(importText).catch(copyOldWay);
     $('copy').textContent = 'Copied';
   } catch {
     say('Your browser blocked the copy. Allow clipboard access for this page and try again.', true);
