@@ -8,7 +8,7 @@ const ICONS = 'https://wow.zamimg.com/images/wow/icons/medium/';
 const CLASS_COLORS = { Warrior: '#C69B6D', Paladin: '#F48CBA', Hunter: '#AAD372', Rogue: '#FFF468',
   Priest: '#FFFFFF', Shaman: '#0070DD', Mage: '#3FC7EB', Warlock: '#8788EE', Druid: '#FF7C0A' };
 
-let piles = [], results = [], shown = null, importText = '', busy = false;
+let results = [], shown = null, importText = '', busy = false;
 
 // Text from a log or a report only ever goes in as text, never as HTML.
 function el(tag, className, ...children) {
@@ -166,21 +166,103 @@ function show(index) {
   oneRow();
 }
 
+// `parts` is what to show: [{ raid, from, to, start }], the last three only for part of one.
+async function fill(parts, wcl) {
+  const piles = parts.map((p) => WDW.pile(p.raid, p.from, p.to));
+  results = piles.map((p, i) => ({ ...WDW.tally(p), zone: p.zone, classes: p.classes,
+    at: p.pulls.length ? p.pulls[0].at : Math.floor(parts[i].start), wcl }));
+  $('raids').replaceChildren(...results.map((r, i) => new Option(
+    `${r.zone}, ${new Date(r.at * 1000).toLocaleDateString()}`, i)));
+  $('raids').hidden = piles.length < 2;
+  $('copy').textContent = 'Copy import text';
+  // The addon finds its raid by the pulls.
+  const known = piles.filter((p) => p.pulls.length);
+  $('copy').disabled = !known.length;
+  show(0);
+  const mine = results, text = await WDW.encode(known);
+  if (results === mine) importText = text;
+}
+
 async function finish(raids, gaps, wcl) {
   const withPulls = raids.filter((r) => r.pulls.length);
   if (!withPulls.length) throw new Error('There are no boss pulls in there, so there is nothing to show.');
-  piles = withPulls.map(WDW.pile);
-  results = piles.map((p) => ({ ...WDW.tally(p), zone: p.zone, classes: p.classes, at: p.pulls[0].at, wcl }));
-  importText = await WDW.encode(piles);
-  $('raids').replaceChildren(...piles.map((p, i) => new Option(
-    `${p.zone}, ${new Date(p.pulls[0].at * 1000).toLocaleDateString()}`, i)));
-  $('raids').hidden = piles.length < 2;
   $('gaps').textContent = gaps + (raids.some((r) => r.chiliProcs.length) ? CHILI_NOTE : '');
-  $('copy').textContent = 'Copy import text';
-  show(0);
+  if (wcl) await fill(withPulls.map((raid) => ({ raid })), wcl); else await pickFrom(withPulls);
+  $('range').hidden = !!wcl;
   $('results').hidden = false;
   oneRow();
 }
+
+// ---------------------------------------------------------------------------
+// Which part of a log counts
+// ---------------------------------------------------------------------------
+
+// Every stretch of every raid in the log, and the first and last that count.
+let rows = [], first = 0, last = 0;
+
+const clock = (at) => new Date(at * 1000).toLocaleTimeString([], { timeStyle: 'short' });
+
+function describe(pulls) {
+  const kills = pulls.filter((p) => p.kill).length, wipes = pulls.length - kills;
+  return [wipes && (wipes > 1 ? wipes + ' wipes' : 'Wipe'), kills && (kills > 1 ? kills + ' kills' : 'Kill')].filter(Boolean).join(', ');
+}
+
+async function pickFrom(raids) {
+  rows = [];
+  for (const raid of raids) {
+    const own = WDW.stretches(raid);
+    own.forEach((s, i) => rows.push({ ...s, raid, name: s.pulls.length ? s.pulls[0].boss
+      : i === 0 ? `Trash before ${own[1].pulls[0].boss}` : `Trash after ${own[i - 1].pulls[0].boss}` }));
+  }
+  const list = [el('div', 'stretch-head', el('span', '', 'Start'), el('span', '', 'End'))];
+  rows.forEach((row, i) => {
+    if (raids.length > 1 && (!i || rows[i - 1].raid !== row.raid)) {
+      const only = el('button', '', 'Only this raid');
+      only.type = 'button';
+      only.addEventListener('click', () => pick(i, rows.findLastIndex((r) => r.raid === row.raid)));
+      const day = new Date(row.start * 1000).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+      list.push(el('div', 'stretch-raid', el('h3', '', `${row.raid.zone}, ${day}`), only));
+    }
+    const choice = (name, what, choose) => {
+      const input = el('input');
+      Object.assign(input, { type: 'radio', name, value: i });
+      input.setAttribute('aria-label', `${what} ${row.name}, ${clock(row.start)}`);
+      input.addEventListener('change', choose);
+      return el('label', '', input);
+    };
+    const boss = row.pulls.length > 0;
+    row.box = el('div', boss ? 'stretch' : 'stretch trash',
+      choice('first', 'Start with', () => pick(i, Math.max(i, last))),
+      choice('last', 'End with', () => pick(Math.min(i, first), i)),
+      boss ? el('div', '', el('b', '', row.name), el('i', '', describe(row.pulls))) : el('div', '', row.name),
+      el('time', '', `${clock(row.start)} to ${clock(row.end)}`));
+    row.box.style.setProperty('--edge', !boss ? 'var(--trash)' : row.pulls.some((p) => p.kill) ? 'var(--kill)' : 'var(--wipe)');
+    list.push(row.box);
+  });
+  $('stretches').replaceChildren(...list);
+  await pick(0, rows.length - 1);
+}
+
+async function pick(from, to) {
+  first = from;
+  last = to;
+  const parts = [];
+  rows.forEach((row, i) => {
+    const inside = i >= first && i <= last, part = parts[parts.length - 1];
+    row.box.classList.toggle('in', inside);
+    row.box.querySelector('[name=first]').checked = i === first;
+    row.box.querySelector('[name=last]').checked = i === last;
+    if (!inside) return;
+    if (part && part.raid === row.raid) part.to = row.to;
+    else parts.push({ raid: row.raid, from: row.from, to: row.to, start: row.start });
+  });
+  const whole = first === 0 && last === rows.length - 1;
+  $('everything').hidden = whole;
+  $('range-now').textContent = whole ? 'The whole log'
+    : first === last ? `Only ${rows[first].name}` : `${rows[first].name} to ${rows[last].name}`;
+  await fill(parts);
+}
+$('everything').addEventListener('click', () => pick(0, rows.length - 1));
 
 // ---------------------------------------------------------------------------
 // Where it comes from
@@ -190,7 +272,7 @@ async function finish(raids, gaps, wcl) {
 async function run(message, work) {
   if (busy) return;
   busy = true;
-  $('results').hidden = true;
+  $('results').hidden = $('range').hidden = true;
   say(message);
   progress(0);
   try {

@@ -95,7 +95,10 @@ WDW.logReader = function () {
       raid = null;
       if (f.length < 4 || f[3] === '0') return;
       raid = reader.raids.find((r) => r.map === f[1] && t - r.last < SAME_RAID_SECONDS);
-      if (!raid) reader.raids.push(raid = WDW.newRaid(f[1], f[2]));
+      if (!raid) {
+        reader.raids.push(raid = WDW.newRaid(f[1], f[2]));
+        raid.first = t;
+      }
       // The name you zoned in under; later ones are parts of the instance.
       if (raid.zone === 'UNKNOWN AREA') raid.zone = f[2];
       raid.last = t;
@@ -217,14 +220,44 @@ function betweenFights(raid) {
   return found;
 }
 
+// The raid cut at its bosses, in order: [{ pulls, from, to, start, end }], one stretch
+// for the pulls in a row on one boss, with the trash on the way to it, and one with no
+// pulls each for the trash before the first boss and after the last. `from` and `to` are
+// for pile(), leaving nothing out between two stretches; `start` and `end` are for people.
+WDW.stretches = function (raid) {
+  const bosses = [];
+  for (const p of raid.pulls) {
+    const last = bosses[bosses.length - 1];
+    if (last && last[0].enc === p.enc && last[0].boss === p.boss) last.push(p); else bosses.push([p]);
+  }
+  const out = [];
+  let from = -Infinity;
+  const cut = (pulls, start, end, to) => { out.push({ pulls, from, to, start, end }); from = to; };
+  const pulled = raid.pulls[0].at;
+  if (pulled - PREPULL_SECONDS > raid.first) cut([], raid.first, pulled, pulled - PREPULL_SECONDS);
+  let end;
+  for (const pulls of bosses) {
+    const last = pulls[pulls.length - 1];
+    end = last.end ?? last.at;
+    cut(pulls, pulls[0].at, end, end);
+  }
+  if (raid.last > end) cut([], end, raid.last, Infinity); else out[out.length - 1].to = Infinity;
+  return out;
+};
+
+// `from` and `to` keep only what was used between them, if given. The whole raid is still
+// what decides how much that was: a flask from before `from` isn't counted again.
 // `uses` is { [name] = { [spell] = count } }. `worn` is the buffs people had on at a
 // pull that were never seen cast, `enchants` their weapons' temporary enchants at
 // their first pull, and `early` what they cast before it.
-WDW.pile = function (raid) {
+WDW.pile = function (raid, from = -Infinity, to = Infinity) {
   const { names, pulls } = raid;
+  const within = (at) => at >= from && at < to;
   const group = new Set(pulls.flatMap((p) => [...p.worn.keys()]));
   const out = { zone: raid.zone, trash: {}, worn: {}, early: {}, enchants: {}, classes: {},
-    pulls: pulls.map((p) => ({ enc: p.enc, boss: p.boss, at: Math.floor(p.at), kill: p.kill, uses: {} })) };
+    pulls: [] };
+  const kept = pulls.map((p) => within(p.at) && { enc: p.enc, boss: p.boss, at: Math.floor(p.at), kill: p.kill, uses: {} });
+  out.pulls = kept.filter(Boolean);
   for (const guid of group) {
     if (names[guid] && raid.classes[guid]) out.classes[names[guid]] = raid.classes[guid];
   }
@@ -234,19 +267,20 @@ WDW.pile = function (raid) {
     const key = c.guid + ' ' + c.spell;
     if (!firstCast.has(key)) firstCast.set(key, c.at);
     const i = pulls.findIndex((p) => p.at - PREPULL_SECONDS <= c.at && c.at <= (p.end ?? p.at));
-    add(i < 0 ? out.trash : out.pulls[i].uses, names[c.guid], c.spell, 1);
+    if (i < 0 ? within(c.at) : kept[i]) add(i < 0 ? out.trash : kept[i].uses, names[c.guid], c.spell, 1);
   }
   // Known consumables are settled here; the rest is below. A log file misses what was
   // used out of its owner's sight, so its buffs are checked too, but every stone and
   // oil it lacks is one from before it started.
   const settled = (spell) => WDW.SPELLS[spell] && (raid.gaps || WDW.SPELLS[spell][3] !== 'w');
   for (const f of betweenFights(raid)) {
-    if (names[f.guid] && settled(f.spell)) add(out.trash, names[f.guid], f.spell, f.count);
+    if (names[f.guid] && settled(f.spell) && within(f.at)) add(out.trash, names[f.guid], f.spell, f.count);
   }
   // Buffs worn at a pull and not seen cast before it. One never seen cast counts
   // again whenever it is back after a gap or a death.
   const lastWorn = new Map();
   pulls.forEach((pull, i) => {
+    const worn = kept[i] ? out.worn : {};
     for (const [wearer, auras] of pull.worn) for (const [caster, spell] of auras) {
       const name = names[caster];
       if (!group.has(caster) || !name || (settled(spell) && caster === wearer)) continue;
@@ -254,10 +288,10 @@ WDW.pile = function (raid) {
       const cast = firstCast.get(caster + ' ' + spell), last = lastWorn.get(key);
       if (cast !== undefined) {
         if (cast <= pull.at || caster !== wearer || last !== undefined) continue;
-        add(out.worn, name, spell, 1);
+        add(worn, name, spell, 1);
       } else if (last === undefined || last !== i - 1 || raid.deaths.some((d) =>
         d.guid === wearer && d.at > pulls[last].at && d.at < pull.at)) {
-        add(out.worn, name, spell, 1);
+        add(worn, name, spell, 1);
       }
       lastWorn.set(key, i);
     }
@@ -267,10 +301,10 @@ WDW.pile = function (raid) {
   for (const pull of pulls) for (const [guid, ids] of pull.enchants) {
     if (firstPull.has(guid) || !names[guid]) continue;
     firstPull.set(guid, pull.at);
-    for (const id of ids) if (!settled(WDW.ENCHANTS[id])) add(out.enchants, names[guid], id, 1);
+    if (within(pull.at)) for (const id of ids) if (!settled(WDW.ENCHANTS[id])) add(out.enchants, names[guid], id, 1);
   }
   for (const c of raid.casts) {
-    if (firstPull.has(c.guid) && c.at < firstPull.get(c.guid)) add(out.early, names[c.guid], c.spell, 1);
+    if (firstPull.has(c.guid) && within(firstPull.get(c.guid)) && c.at < firstPull.get(c.guid)) add(out.early, names[c.guid], c.spell, 1);
   }
   return out;
 };

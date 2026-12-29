@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <main>
@@ -28,6 +28,7 @@
     </div>
     <form class="source" id="report">
       <h2>Warcraft Logs report</h2>
+      <p class="warn">Less accurate than the log file. Warcraft Logs leaves out what was used between fights, so some of it has to be worked out and some is missed.</p>
       <label for="link">Report link</label>
       <input id="link" type="text" autocomplete="off" spellcheck="false" placeholder="https://forever.warcraftlogs.com/reports/…">
       <label for="client">Your client ID</label>
@@ -47,6 +48,13 @@
 
   <p id="status" role="status" hidden></p>
   <progress id="progress" max="1" value="0" hidden></progress>
+
+  <details id="range" open hidden>
+    <summary><h2>What counts</h2> <span id="range-now"></span></summary>
+    <p class="note">Pick where your raid starts and where it ends. Everything between counts, and each boss brings the trash on the way to it.</p>
+    <div id="stretches"></div>
+    <button id="everything" type="button">Count the whole log</button>
+  </details>
 
   <section id="results" hidden>
     <div class="import">
@@ -84,12 +92,13 @@
     <p>Part of <a href="https://github.com/WallHackJack/WhoDoesWhat">WhoDoesWhat</a>. Not affiliated with Warcraft Logs or Blizzard Entertainment.</p>
   </footer>
 </main>
-<script src="items.js"></script>
-<script src="prices.js"></script>
-<script src="bosses.js"></script>
-<script src="raid.js"></script>
-<script src="wcl.js"></script>
-<script src="share.js"></script>
-<script src="app.js"></script>
+<!-- Raise every v= with each change, or browsers mix old files with new ones for ten minutes. -->
+<script src="items.js?v=4"></script>
+<script src="prices.js?v=4"></script>
+<script src="bosses.js?v=4"></script>
+<script src="raid.js?v=4"></script>
+<script src="wcl.js?v=4"></script>
+<script src="share.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
