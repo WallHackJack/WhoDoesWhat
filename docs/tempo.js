@@ -1068,41 +1068,8 @@ function raidFight(detail, roles = new Map()) {
 }
 
 // ---------------------------------------------------------------------------
-// The whole night
+// Picking a raider and a fight
 // ---------------------------------------------------------------------------
-
-// One pip a fight, filled as far as it went, each opening its fight.
-function pips(values, describe, className = '', before = () => {}) {
-  return el('div', 'pips ' + className, ...values.map((v, i) => {
-    const pip = el('button', 'pip', el('i')), pull = shown.pulls[i];
-    pip.type = 'button';
-    if (v === null) pip.classList.add('off');
-    else {
-      pip.firstChild.style.height = Math.max(4, Math.min(1, v.share) * 100) + '%';
-      if (v.letter) pip.classList.add('q-' + v.letter);
-      if (v.over) pip.classList.add(v.over);
-    }
-    WDW.tip(pip, { name: `${i + 1}. ${pull.boss}`, line: v === null ? 'Nothing to show' : describe(v) });
-    pip.setAttribute('role', 'button');
-    pip.addEventListener('click', () => { before(); open(i); });
-    return pip;
-  }));
-}
-// `get(detail, i)` gives { share, of: seconds } or null for each fight.
-function nightRow(label, get, describe, className, spells = []) {
-  const values = shown.pulls.map((p, i) => (p.detail && p.detail.units.size ? get(p.detail, i) : null)), real = values.filter(Boolean);
-  if (!real.some((v) => v.share)) return null;
-  const total = real.reduce((sum, v) => sum + v.of, 0);
-  const text = real[0].used === undefined ? percent(real.reduce((sum, v) => sum + v.share * v.of, 0) / total)
-    : `${real.reduce((sum, v) => sum + v.used, 0)} of ${real.reduce((sum, v) => sum + v.of, 0)}`;
-  const row = pips(values, describe, className), hue = WDW.spellHue([label, ...spells]);
-  if (hue) for (const name of ['--up', '--press']) row.style.setProperty(name, hue);
-  return lane(label, text, row, '', spells);
-}
-const usesOf = (detail, who, bar) => {
-  const u = WDW.look(detail, who).uses(bar.spells, bar.cooldown, bar.resets);
-  return u.possible ? { share: u.used / u.possible, used: u.used, of: u.possible } : null;
-};
 
 // Says so when pulls were left out, so the count of fights here explains itself.
 function leftOut() {
@@ -1112,43 +1079,60 @@ function leftOut() {
   return [el('p', 'note', `Not counted here or in Stats, because the boss was pulled and reset: ${each}.`)];
 }
 
-function nightView() {
-  const out = [], up = (v) => `Up ${percent(v.share)} of the time`, drunk = (v) => `${v.used} of ${v.of}`;
-  if (graded.length) out.push(WDW.section('Grades', "A first try at grading how each spec was played, not how much it did. Healers are graded on habits alone, since how much there was to heal isn't theirs to choose. Every fight is a pip: pick one to open it.", ...rolePicks(), ...graded.filter((r) => !role || r.sheet.role === role).map((r) => {
-    const lost = new Map();
-    for (const g of r.pulls) if (g) for (const m of g.marks) { const l = lost.get(m.key) || { name: m.name, points: 0 }; l.points += m.lost * g.seconds; lost.set(m.key, l); }
-    const [worst] = [...lost.values()].sort((a, b) => b.points - a.points), seconds = r.pulls.reduce((sum, g) => sum + (g ? g.seconds : 0), 0);
-    return el('article', 'graded brief', el('div', 'graded-head', WDW.badge(r.letter, r.score, true),
-      el('div', 'graded-name', WDW.raiderLabel(r.who), el('p', 'note', r.sheet.title), ...(worst ? [el('p', 'note', `Costs the most: ${worst.name}, ${Math.round(worst.points / seconds)} points a fight`)] : [])),
-      pips(r.pulls.map((g) => g && { share: g.score / 100, letter: g.letter, score: g.score }), (v) => `${v.letter}, ${Math.round(v.score)} out of 100`, 'tall', () => choose(r))));
+// Where the tab opens: every raider beside every fight. One picked stays lit and asks for
+// the other, whichever came first, and both together open the report. Until then the grades
+// are for the fight picked, or the raider's in each fight.
+let wanted = '', first = -1;
+const wasIn = (r, i) => !!r.pulls[i] || (!!shown.pulls[i].detail && WDW.look(shown.pulls[i].detail, r.who).mine.some((c) => c.t >= 0));
+function settle() {
+  if (wanted && first >= 0) return open(first);
+  WDW.redraw($('tempo'), draw);
+  // Where the two are one under the other, on to what is still to pick.
+  const next = wanted ? $('tempo').querySelector('.choose-fights') : first >= 0 && $('tempo').querySelector('.choose-raiders');
+  if (next && next.getBoundingClientRect().left === next.parentNode.getBoundingClientRect().left && matchMedia('(max-width: 960px)').matches) next.scrollIntoView({ behavior: 'smooth' });
+}
+function pickButton(className, on, act, ...inside) {
+  const b = el('button', className, ...inside);
+  b.type = 'button';
+  b.setAttribute('aria-pressed', on);
+  b.addEventListener('click', act);
+  return b;
+}
+function chooser() {
+  const raider = graded.find((r) => idOf(r) === wanted), pull = shown.pulls[first];
+  const someone = (id, ...inside) => pickButton('raider-pick', wanted === id, () => {
+    if (wanted === id) wanted = '';
+    else {
+      wanted = id;
+      if (id === RAID) chosen = RAID; else choose(graded.find((r) => idOf(r) === id));
+    }
+    settle();
+  }, ...inside);
+  const tile = (r) => {
+    const there = !pull || wasIn(r, first), g = pull ? r.pulls[first] : r, name = el('b', '', WDW.displayName(r.who));
+    const b = someone(idOf(r), g ? WDW.badge(g.letter, g.score) : el('div', 'badge none', el('b', '', there ? '?' : '')), el('span', '', name, el('small', '', there ? r.sheet.title : 'Not in this fight')));
+    name.style.color = WDW.CLASSES[r.sheet.className].color;
+    b.disabled = !there;
+    return b;
+  };
+  const score = (r) => (pull ? (r.pulls[first] || { score: -1 }).score : r.score);
+  const groups = [['tank', 'Tanks'], ['damage', 'Damage'], ['healer', 'Healers']].map(([key, title]) => [title, graded.filter((r) => r.sheet.role === key).sort((a, b) => score(b) - score(a))]).filter(([, list]) => list.length);
+  const raiders = el('section', 'choose-raiders' + (pull ? ' next' : ''), el('h3', '', 'Raiders'),
+    el('div', 'raider-picks', someone(RAID, el('div', 'badge none', el('b', '', String(pull && pull.detail ? raidersOf(pull.detail).length : Object.keys(shown.classes).length))), el('span', '', el('b', '', 'Whole raid'), el('small', '', 'Buffs, debuffs, deaths')))),
+    ...groups.flatMap(([title, list]) => [el('h4', '', title), el('div', 'raider-picks', ...list.map(tile))]));
+  const fights = el('section', 'choose-fights' + (wanted ? ' next' : ''), el('h3', '', 'Fights'), el('div', 'fight-cards', ...shown.pulls.map((p, i) => {
+    const boss = p.detail && WDW.bossesOf(p.detail)[0], g = raider && raider.pulls[i], deaths = p.detail ? p.detail.deaths.length : 0;
+    const left = !p.kill && boss && boss.hp.length ? ` at ${percent(boss.hp.at(-1)[1])}` : '', there = !raider || wasIn(raider, i);
+    const b = pickButton(`fight-card ${p.kill ? 'kill' : 'wipe'}`, i === first, () => { first = first === i ? -1 : i; settle(); }, WDW.faceOf(p.enc),
+      el('span', '', el('b', '', p.boss), el('small', '', el('i', '', (p.kill ? 'Kill' : 'Wipe') + left), there ? `${p.detail ? ` in ${clock(p.detail.seconds)}` : ''}${deaths ? `, ${deaths} death${deaths === 1 ? '' : 's'}` : ''}` : ', not there')),
+      ...(g ? [WDW.badge(g.letter, g.score)] : []));
+    b.disabled = !there;
+    return b;
   })));
-  const prepared = graded.filter((r) => !role || r.sheet.role === role).map((r) => nightRow(WDW.raiderLabel(r.who), (detail) => WDW.readyShare(r.sheet, detail, r.who), (v) => `${percent(v.share)} ready`)).filter(Boolean);
-  if (prepared.length) out.push(WDW.section('Ready at the pull', 'What each had on themselves as the fight began, against the best for their spec. A pink top is past 100%, with bonus items. Open a fight to see what was missing.', ...prepared));
-  const debuffs = WDW.RAID_DEBUFFS.map((d) => nightRow(d.name, (detail) => {
-    const look = nobody(detail), boss = look.bosses[0], within = boss && WDW.spans.cross(look.open, look.main(boss)), share = boss && look.share(d.spells, boss.guid, 'anyone', within);
-    return boss && share !== null ? { share, of: length(within) } : null;
-  }, up, '', d.spells)).filter(Boolean);
-  if (debuffs.length) out.push(WDW.section('Debuffs on the boss', "Share of the time it was in reach. Where there are two, it's the one the raid hit most.", ...debuffs));
-  const windfury = nightRow('Windfury Totem', (detail) => { const look = nobody(detail); return { share: look.share(['Windfury Totem'], 'raid', 'anyone', look.open) || 0, of: length(look.open) }; }, up);
-  const shared = WDW.RAID_BUFFS.filter((b) => b.on !== 'raid' && !b.single).map((b) => nightRow(b.name, (detail) => {
-    const auras = detail.auras.filter((a) => b.spells.includes(detail.spells[a.spell]) && gets(b, a.on)), wearers = [...new Set(auras.map((a) => a.on))];
-    const covered = wearers.reduce((sum, who) => sum + length(WDW.spans.union(auras.filter((a) => a.on === who).map((a) => [a.from, a.to]))), 0);
-    return wearers.length ? { share: covered / wearers.length / detail.seconds, of: detail.seconds } : null;
-  }, up));
-  const buffs = [windfury, ...shared].filter(Boolean);
-  if (buffs.length) out.push(WDW.section('Buffs on the raid', 'Share of the time, across whoever had it in that fight.', ...buffs));
-  const raiders = Object.keys(shown.classes).sort((a, b) => shown.classes[a].localeCompare(shown.classes[b]) || a.localeCompare(b));
-  const pressed = raiders.map((who) => nightRow(WDW.raiderLabel(who), (detail) => {
-    if (!raidersOf(detail).includes(who)) return null;
-    const all = WDW.cooldownsOf(kits[who]).filter((c) => !c.saved).map((c) => WDW.look(detail, who).uses(c.spells, c.cooldown, c.resets)), of = all.reduce((sum, u) => sum + u.possible, 0), used = all.reduce((sum, u) => sum + u.used, 0);
-    return of ? { share: used / of, used, of } : null;
-  }, drunk, 'pressing')).filter(Boolean);
-  const potions = raiders.map((who) => nightRow(WDW.raiderLabel(who), (detail) => (raidersOf(detail).includes(who) ? usesOf(detail, who, POTION) : null), drunk, 'potion')).filter(Boolean);
-  const dry = raiders.filter((who) => !shown.pulls.some((p) => p.detail && p.detail.casts.some((c) => c.who === who && WDW.potionSpells.includes(c.spell))));
-  if (potions.length) out.push(WDW.section('Potions', 'Drunk in fights or just before, out of how many there was time for.', ...potions,
-    ...(dry.length ? [el('p', 'note', 'None at all: ', ...dry.flatMap((who, i) => [i ? ', ' : '', WDW.raiderName(who)]), '.')] : [])));
-  if (pressed.length) out.push(WDW.section('Big cooldowns', 'Racials, trinkets and class buttons, out of how many there was time for. Open a fight to see which.', ...pressed));
-  return [...out, ...leftOut()];
+  const ask = el('p', 'choose-ask', wanted ? `Now pick a fight for ${raider ? WDW.displayName(raider.who) : 'the whole raid'}` : pull ? `Now pick a raider for ${pull.boss}` : 'Pick a raider and a fight');
+  ask.setAttribute('role', 'status');
+  return [ask, el('div', 'choose', raiders, fights),
+    el('p', 'note', 'Grades are a first try at how each spec was played, not how much it did. Healers are graded on habits alone, since how much there was to heal is not theirs to choose.'), ...leftOut()];
 }
 
 // ---------------------------------------------------------------------------
@@ -1160,10 +1144,12 @@ function strip() {
     const b = el('button', 'fight-pick', ...inside);
     b.type = 'button';
     b.setAttribute('aria-pressed', i === fight);
-    b.addEventListener('click', () => open(i));
+    b.addEventListener('click', () => (i < 0 ? back() : open(i)));
     return b;
   };
-  return [button(-1, el('b', '', 'All')), ...shown.pulls.map((p, i) => {
+  const all = button(-1, el('b', '', 'All'));
+  all.title = 'All raiders and fights';
+  return [all, ...shown.pulls.map((p, i) => {
     const boss = p.detail && WDW.bossesOf(p.detail)[0], left = boss && boss.hp.length ? ` ${percent(boss.hp.at(-1)[1])}` : '';
     const b = button(i, WDW.faceOf(p.enc), ...(p.kill ? [] : [el('span', '', left.trim())]));
     b.classList.add(p.kill ? 'kill' : 'wipe');
@@ -1176,10 +1162,11 @@ function strip() {
 
 function draw() {
   const pull = shown.pulls[fight];
-  $('fight-picks').replaceChildren(...strip());
+  $('fight-picks').replaceChildren(...(pull ? strip() : []));
   $('raider-now').hidden = true;
   $('tempo').replaceChildren(...(pull ? [el('div', 'fight-title', el('h3', '', `${fight + 1}. ${pull.boss}`), el('p', '', el('span', pull.kill ? 'kill' : 'wipe', pull.kill ? 'Kill' : 'Wipe'), pull.detail ? ` in ${clock(pull.detail.seconds)}` : ''))] : []),
-    ...(pull ? fightView(fight) : nightView()));
+    ...(pull ? fightView(fight) : chooser()));
+  $('switch').hidden = !pull || $('tempo').hidden;
 }
 // Draws a panel again with the keyboard still on the same button.
 WDW.redraw = function (panel, draw) {
@@ -1188,6 +1175,15 @@ WDW.redraw = function (panel, draw) {
   if (at >= 0) buttons()[at]?.focus({ preventScroll: true });
 };
 let graded = [];
+// To the raiders and fights again, with the raider still picked.
+function back() {
+  WDW.hideTip();
+  wanted = chosen === RAID || graded.some((r) => idOf(r) === chosen) ? chosen : '';
+  first = fight = -1;
+  draw();
+  $('tempo').querySelector('[aria-pressed=true], button')?.focus({ preventScroll: true });
+  WDW.toTop();
+}
 function open(i) {
   WDW.hideTip();
   fight = i;
@@ -1203,7 +1199,8 @@ WDW.openFight = (i) => { WDW.openTab('tempo'); open(i); };
 WDW.showTempo = function (all) {
   const result = WDW.fightsOnly(all);
   shown = result;
-  fight = -1;
+  wanted = '';
+  first = fight = -1;
   const nothing = WDW.nothingIn(result);
   if (nothing) { graded = []; $('fight-picks').replaceChildren(); $('tempo').replaceChildren(el('p', 'note', nothing)); return; }
   kits = WDW.kits(result.pulls);

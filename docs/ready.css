@@ -30,5 +30,4 @@ div.ready .fold:hover b, div.ready .fold:hover .note { color: var(--text); }
 @media (max-width: 600px) { .ready-row { grid-template-columns: minmax(0, 1fr) 48px 32px; } .ready-icons { grid-column: 1 / -1; } div.ready ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Past 100%, with bonus items. */
 .ready-row > .over, div.ready h5 b.over, .compare td.best b.over, .compare td b.over { color: #ff7ac8; font-weight: 700; }
-.pip.over i { border-top: 5px solid #ff7ac8; }
 .meter:has(+ b.over) i, b.over + .meter i { box-shadow: inset -5px 0 #ff7ac8; }

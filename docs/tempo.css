@@ -26,7 +26,7 @@
 .fight-pick[aria-pressed=true] { background: var(--raised); box-shadow: 0 0 0 2px var(--gold); }
 .fight-pick .face { width: 100%; height: 100%; margin: 0; }
 .fight-pick > span { position: absolute; inset: auto 0 0; font: 600 11px/1.15 system-ui, sans-serif; text-shadow: none; background: #000b; color: #ff9d95; }
-#raider-now { flex: none; display: flex; align-items: center; gap: 9px; max-width: 270px; margin-left: auto; padding: 2px 10px 2px 4px; text-align: left; font: 14px/1.2 system-ui, sans-serif; text-shadow: none; color: var(--text); background: var(--panel); border-color: #565b66; box-shadow: none; }
+#raider-now { flex: none; display: flex; align-items: center; gap: 9px; width: 236px; padding: 2px 10px 2px 4px; text-align: left; font: 14px/1.2 system-ui, sans-serif; text-shadow: none; color: var(--text); background: var(--panel); border-color: #565b66; box-shadow: none; }
 #raider-now:hover { background: var(--raised); }
 #raider-now .badge { --size: 34px; }
 #raider-now .badge b { font-size: 14px; } #raider-now .badge span { font-size: 9px; }
@@ -43,7 +43,6 @@
 .graded-head { display: grid; grid-template-columns: 84px minmax(150px, 230px) minmax(0, 1fr); gap: 18px; align-items: center; }
 .graded .label { justify-content: flex-start; font-size: 20px; font-weight: 600; }
 .graded .lane .label { justify-content: flex-end; font-size: inherit; font-weight: 400; }
-.graded.brief { margin-top: 6px; padding: 12px 16px; }
 .graded h5 { margin: 0 0 4px; font-size: 15px; color: var(--gold); }
 .fixes ol { margin: 0; padding-left: 20px; }
 .fixes li { font-size: 15px; }
@@ -65,7 +64,6 @@
 .deaths .label { justify-content: flex-start; min-height: 0; }
 .deaths time { color: var(--soft); font-variant-numeric: tabular-nums; }
 .deaths b { font-weight: 500; display: block; }
-.pips.pressing .pip i { background: var(--press); }
 .picks select { font: 15px/1.2 system-ui, sans-serif; max-width: 220px; padding: 6px 10px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
 
 /* Bars against the clock. */
@@ -120,13 +118,6 @@
 .key i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: var(--q); }
 
 /* A pip a fight. */
-.pips { display: flex; gap: 3px; height: 26px; }
-.pips.tall { height: 58px; }
-.pip { flex: 1 1 0; max-width: 100px; min-width: 6px; position: relative; padding: 0; overflow: hidden; border: 0; border-radius: 4px; background: var(--rail); box-shadow: none; }
-.pip:hover:enabled { background: #262a33; box-shadow: 0 0 0 1px var(--soft); }
-.pip i { position: absolute; inset: auto 0 0; border-radius: 4px; background: var(--q, var(--up)); transition: height .3s; }
-.pips.potion .pip i { background: var(--potion); }
-.pip.off { opacity: .45; }
 
 .picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
 .picks button { font: 15px/1.2 system-ui, sans-serif; text-shadow: none; padding: 7px 13px; color: var(--soft); background: var(--panel); border-color: var(--line); box-shadow: none; }
@@ -159,7 +150,7 @@
 /* Narrower than this the names go above, so that the bars always get a good length. */
 @media (max-width: 960px) {
   .lane { grid-template-columns: 1fr auto; row-gap: 5px; padding: 5px 0; }
-  .lane > .track, .lane > .pips { grid-column: 1 / -1; }
+  .lane > .track { grid-column: 1 / -1; }
   .graded .lane .label { justify-content: flex-start; }
   .lane > .label:has(.who) { flex-direction: row-reverse; justify-content: flex-end; }
 }
@@ -183,7 +174,7 @@
   .deaths .label { flex-direction: row; }
 }
 @media (max-width: 480px) { #raider-now { max-width: 45%; } #raider-now small { display: none; } }
-@media (prefers-reduced-motion: reduce) { .track .up, .track .hit { animation: none; } .pip i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .track .up, .track .hit { animation: none; } }
 
 /* Ability pictures beside their names. */
 img.spell { border-radius: 3px; flex: none; }
@@ -328,3 +319,25 @@ img.spell { border-radius: 3px; flex: none; }
 /* Steps of one bar, which meet with square corners. */
 .track .up.runs-on { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .track .up.runs-in { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+/* Raiders beside fights, to pick one of each. */
+.choose-ask { margin: 18px 0 0; font: 400 26px/1.2 Philosopher, system-ui, sans-serif; }
+.choose { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 14px; margin: 12px 0 14px; align-items: start; }
+.choose > section { padding: 12px 14px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; scroll-margin-top: calc(var(--bar, 52px) + 8px); transition: border-color .2s; }
+.choose > .next { border-color: var(--gold); }
+.choose h3 { margin: 0 0 8px; font-size: 15px; color: var(--gold); }
+.choose h4 { margin: 12px 0 5px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.choose .raider-pick, .fight-card { background: var(--rail); }
+.fight-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 6px; }
+.fight-card { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 5px 9px 5px 5px; text-align: left; font: 15px/1.25 system-ui, sans-serif; text-shadow: none; color: var(--text); border-color: var(--line); border-left: 3px solid var(--kill); box-shadow: none; }
+.fight-card.wipe { border-left-color: var(--wipe); }
+.fight-card:hover:enabled { background: var(--raised); }
+.fight-card[aria-pressed=true] { background: var(--raised); box-shadow: 0 0 0 2px var(--gold); }
+.fight-card .face { flex: none; width: 44px; height: 44px; margin: 0; }
+.fight-card > span { flex: 1; min-width: 0; }
+.fight-card span > b, .fight-card small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fight-card span > b { font: 400 17px/1.25 Philosopher, system-ui, sans-serif; }
+.fight-card small { font-size: 13px; color: var(--soft); }
+.fight-card small i { font-style: normal; color: var(--kill); } .fight-card.wipe small i { color: var(--wipe); }
+.raider-pick:disabled, .fight-card:disabled { opacity: .4; }
+@media (max-width: 960px) { .choose { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .fight-cards { grid-template-columns: minmax(0, 1fr); } }

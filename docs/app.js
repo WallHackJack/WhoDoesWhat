@@ -41,7 +41,7 @@ function show(index) {
 }
 
 // The tabs over a raid. A raid shared by link has only its consumes.
-const TABS = ['consumes', 'tempo', 'stats'];
+const TABS = ['tempo', 'consumes', 'stats'];
 WDW.openTab = function (name) {
   for (const tab of TABS) {
     const on = tab === name, button = $('tab-' + tab);
@@ -98,8 +98,12 @@ $('new').addEventListener('click', () => {
   scrollTo(0, 0);
 });
 
-// Brings the report up once there is one.
+// Brings the report up once there is one: Tempo first, unless it holds only the consumes. The
+// same log counted differently stays on the tab it was on.
+let fresh = true;
 function reveal() {
+  if (fresh) WDW.openTab(shown.pulls.some((p) => p.detail) ? 'tempo' : 'consumes');
+  fresh = false;
   importing(false);
   loaded(true);
   scrollTo(0, 0);
@@ -126,6 +130,7 @@ async function fill(parts, wcl) {
 
 async function finish(raids, gaps, wcl) {
   const withPulls = raids.filter((r) => r.pulls.length);
+  fresh = true;
   if (!withPulls.length) throw new Error('There are no boss pulls in there, so there is nothing to show.');
   $('gaps').textContent = gaps + (raids.some((r) => r.chiliProcs.length) ? CHILI_NOTE : '');
   $('counts').hidden = !!wcl;
