@@ -321,3 +321,7 @@ img.spell { border-radius: 3px; flex: none; }
 .track > .mark-at.crit { background: #ffc24a; }
 /* The most a Death Mark could deal, as it moved (marks.js). */
 .track .cap-line { height: 0; border-top: 2px dotted #ffffff8c; pointer-events: none; z-index: 1; animation: none; }
+.mana .line { stroke: #4aa3ff; stroke-width: 1.75; } .mana .fill { fill: #2f6fd04d; }
+.track .lift { background: #4aa3ff33; } .track .lifted { top: 2px; bottom: auto; width: 18px; height: 18px; z-index: 1; }
+.lifted img { display: block; width: 18px; height: 18px; box-sizing: border-box; border: 1px solid #0b0c10; border-radius: 3px; }
+.track .given { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap; font-size: 13px; color: var(--text); text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none; }

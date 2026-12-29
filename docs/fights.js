@@ -9,6 +9,7 @@
 //     casts:  [{ t, who, spell, on, begun, energy, cap, cost, points }],   t under 0 for just before the pull
 //     hits:   [{ t, who, spell, amount, crit }],   the few spells in KEEP_HITS
 //     gains:  [{ t, who, amount }],   energy given by anything but time
+//     mana:   { [who] = { cap, at: [[t, mana, cost]], got: [[t, spell, amount]] } },   `got` is what came all at once
 //     ground: { [who] = [{ t, hits, crits, amount, foes }] },   each Consecration with all it did
 //     rage:   { [who] = [[t, rage, cost]] },   out of 100 on every line that has it; null when they lived on something else
 //     dropped: [{ t, who, points }],   combo points left on a living target by building on another
@@ -64,6 +65,9 @@ function split(line, start) {
 
 // Spells whose every hit matters on its own.
 const KEEP_HITS = /^(?:Death Mark|Ferocious Bite|Eviscerate|Execute|Mortal Strike|Shield Slam|Pyroblast|Ice Lance|Starfire|Mind Blast|Shadow Bolt|Conflagrate|Lightning Bolt|Chain Lightning|Aimed Shot|Raptor Strike|Hammer of Wrath|Judgement of (?:Command|Righteousness|Fury)|Primal Bite|Lacerate)$/;
+
+// Big ones cast on somebody, where it matters on whom.
+const GIVEN = WDW.GIVEN = /^(?:Innervate|Power Infusion|Pain Suppression|Lay on Hands|Light's Vigil|Fear Ward|Rebirth|Divine Intervention|Contingency Plan|Blessing of (?:Protection|Freedom|Sacrifice))$/;
 
 // What spends combo points, all of them.
 const FINISHER = WDW.FINISHER = /^(?:Death Mark|Rupture|Eviscerate|Slice and Dice|Kidney Shot|Expose Armor|Rip|Ferocious Bite)$/;
@@ -294,6 +298,21 @@ WDW.fightReader = function (gaps = false) {
     one.foes.add(on);
   }
 
+  // Mana (0) the same way, at most once a second unless it was spent.
+  function mana(f, t) {
+    if (f[0].startsWith('SWING') && f[0] !== 'SWING_DAMAGE') return;
+    const from = f[0].startsWith('SWING') ? 9 : 12, kinds = f[from + 10], who = kinds && isPlayer(f[from]) && names[f[from]];
+    if (!who) return;
+    const i = kinds.split('|').indexOf('0'), part = (field) => +(f[field] || '').split('|')[i] || 0, cap = i < 0 ? 0 : part(from + 12);
+    if (!cap) return;
+    const all = detail.mana[who] = detail.mana[who] || { cap: 0, at: [], got: [] }, cost = f[0] === 'SPELL_CAST_SUCCESS' ? part(from + 13) : 0, last = all.at.at(-1);
+    all.cap = Math.max(all.cap, cap);
+    if (last && !cost && t - last[0] < 1) return;
+    all.at.push([Math.round(t * 10) / 10, part(from + 11), cost]);
+  }
+  // Mana that comes all at once, from a bottle and the like.
+  const MANA = /^(?:Restore Mana|Dark Rune|Demonic Rune|Replenish Mana|Rejuvenation Potion|Lay on Hands)$/;
+
   // Rage (1), in tenths in the log, as it stood on this line for whoever the line describes.
   function rage(f, t) {
     const from = f[0].startsWith('SWING') ? 9 : 12, who = f[from + 10] && isPlayer(f[from]) && names[f[from]], kinds = f[from + 10];
@@ -319,6 +338,8 @@ WDW.fightReader = function (gaps = false) {
     const energy = kinds.indexOf('3'), combo = now[kinds.indexOf('4')], part = (field) => (energy < 0 ? null : +(f[field] || '').split('|')[energy] || 0);
     const since = begun[who] && begun[who].spell === spell && at - begun[who].at < 12 ? begun[who].at : at;
     const mine = { at, who, spell, begun: since, on: isCreature(f[5]) ? f[5] : '', energy: part(23), cap: part(24), cost: part(25), points: combo === undefined ? points[who] || 0 : +combo };
+    // Whoever else it was cast on.
+    if (GIVEN.test(f[10]) && isPlayer(f[5]) && f[5] !== f[1]) mine.to = f[6];
     if (combo !== undefined) points[who] = +combo;
     if (FINISHER.test(f[10])) {
       // While everything is free the log leaves the points out, and one stays behind: with five
@@ -343,7 +364,7 @@ WDW.fightReader = function (gaps = false) {
       first = first ?? at;
       if (isPlayer(f[1])) names[f[1]] = f[2];
       if (isPlayer(f[1])) strength(f, at);
-      if (detail) rage(f, at - started);
+      if (detail) { rage(f, at - started); mana(f, at - started); }
       // Only read for what the one hit has left.
       if (kind === 'SWING_DAMAGE_LANDED') return;
       if (detail) witness(f, at - started);
@@ -408,6 +429,7 @@ WDW.fightReader = function (gaps = false) {
       }
       if (!detail) return;
       if (kind === 'SPELL_ENERGIZE') {
+        if (f[33] === '0' && MANA.test(f[10]) && detail.mana[f[6]]) detail.mana[f[6]].got.push([at - started, +f[9], +f[31]]);
         if (isPlayer(f[5]) && f[33] === '3') tallyOf(f[6]).spilled.energy += +f[32] || 0;
         if (isPlayer(f[5]) && f[33] === '3') detail.gains.push({ t: at - started, who: f[6], amount: +f[31] });
       } else if (kind === 'SPELL_INTERRUPT' || kind === 'SPELL_DISPEL') {
@@ -439,7 +461,7 @@ WDW.fightReader = function (gaps = false) {
       // One that ran out where the log couldn't see.
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
+      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
       for (const who in might) detail.power[who] = [[0, might[who]]];
       for (const who in holy) if (holy[who].up && at - holy[who].at < CRUSADER) detail.holy[who] = { procs: [], up: [[0, holy[who].up]] };
       for (const c of recent) {

@@ -232,8 +232,12 @@ function keptLane(look, bar, on, within = look.spans, known) {
 const beganAt = (from) => (a) => Math.abs(a.from - from) < 1.5;
 function buffFrom(look, c) {
   const from = Math.max(0, c.t), names = [spellName(look.detail, c.spell), look.name(c.spell)];
+  if (c.to) return look.detail.auras.find((a) => a.on === c.to && a.by === look.who && names.includes(look.name(a.spell)) && beganAt(from)(a));
   return look.auras(names, 'self', 'anyone').find((a) => beganAt(from)(a) && a.to - a.from > 3);
 }
+
+// Who one was cast on, where that could be anybody.
+const onWhom = (look, c) => (c.to ? ` on ${WDW.displayName(c.to)}` : WDW.GIVEN.test(look.name(c.spell)) ? ' on themselves' : '');
 
 // Cooldowns as a thin gray line, on potions and runes too. Jack took them out on Dec 29 2026 and
 // may want them back: true draws them all again.
@@ -271,16 +275,23 @@ function pressedLane(look, bar, label = bar.name) {
     const back = Math.min(...u.ready.map(([a]) => a).filter((a) => a > from + 0.5), Infinity);
     const cooled = Math.min(seconds, c.t + bar.cooldown, next ? next.t : Infinity, back);
     box.append(...cooling(from, cooled, seconds, name, `On cooldown ${clock(from)} to ${clock(cooled)}`));
-    const full = until > from && piece('up', from, until, seconds, name, `${clock(from)} to ${clock(until)}${withPoints(c)}`);
+    const full = until > from && piece('up', from, until, seconds, name, `${clock(from)} to ${clock(until)}${onWhom(look, c)}${withPoints(c)}`);
     const brew = full && bar.potion && WDW.potionHue(name);
     if (brew) full.style.setProperty('--hue', brew);
     if (full) box.append(full);
-    const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${withPoints(c)}${how(c)}`);
+    const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${onWhom(look, c)}${withPoints(c)}${how(c)}`);
     asMissed(press, c);
     const item = WDW.SPELLS[c.spell];
     const face = item ? WDW.picture(item[2], item[1], 26) : (bar.cooldown >= 20 || spends(bar) || bar.cooldown / seconds * railWidth() >= 25) && WDW.spellPicture(name);
     if (face) { iconed(press); press.append(face, spends(bar) ? sent(c) : ''); }
     box.append(press);
+    // Their name after it, or before it where the fight ends too soon, if there is room.
+    if (c.to && bar.cooldown >= BIG) {
+      const px = railWidth() / seconds, end = Math.max(until, from + 28 / px), after = (Math.min(seconds, next ? next.t : Infinity) - end) * px, before = (from - (i ? u.casts[i - 1].t + 60 / px : 0)) * px, named = el('span', 'given', WDW.displayName(c.to));
+      if (after >= 70) { named.style.left = `calc(${end / seconds * 100}% + 6px)`; named.style.maxWidth = `${after - 10}px`; }
+      else if (before >= 70) { named.style.right = `calc(${100 - from / seconds * 100}% + 6px)`; named.style.maxWidth = `${before - 10}px`; }
+      if (after >= 70 || before >= 70) box.append(named);
+    }
   });
   const row = lane(label, bar.saved && !(bar.burst && !u.used && u.possible) ? String(u.used) : !u.possible && wait > 0 ? 'on cooldown' : `${u.used} of ${u.possible}`, box, bar.says, bar.spells);
   // A potion or a big button of theirs with nothing at all in it is a big problem. One they were
@@ -536,6 +547,49 @@ function rageLane(look) {
   return [lane('Rage', `full ${percent(share)}`, box, 'As the log has it at every swing, press and blow taken. The number is how long it sat at 100, where more is wasted')];
 }
 
+// Mana as a line from one time the log has it to the next, since it comes back all the time.
+function manaLane(look) {
+  const { seconds } = look.detail, mana = (look.detail.mana || {})[look.who];
+  if (!mana || mana.at.length < 5) return [];
+  const box = track(look, 'plot mana'), all = mana.at, x = (t) => (Math.min(t, seconds) / seconds * 1000).toFixed(1), y = (n) => ((1 - Math.min(1, n / mana.cap)) * (PLOT - 4) + 2).toFixed(1), share = (n) => percent(Math.min(1, n / mana.cap));
+  for (const p of WDW.phasesOf(look.detail)) box.append(piece('phase-tint', p.from, p.to, seconds, p.name, `${clock(p.from)} to ${clock(p.to)}`));
+  // One line for each time alive, with what it was at any second.
+  const alive = WDW.spans.without([[0, seconds]], look.dead), runs = alive.map(([a, b]) => all.filter(([t]) => t >= a && t <= b).flatMap(([t, n, cost]) => (cost ? [[t, n], [t, Math.max(0, n - cost)]] : [[t, n]]))).filter((r) => r.length);
+  if (!runs.length) return [];
+  let line = '', fill = '';
+  for (const run of runs) {
+    // The first and last known hold to the ends of that life.
+    const [a, b] = alive.find(([from, to]) => run[0][0] >= from && run[0][0] <= to), points = [[a, run[0][1]], ...run, [b, run.at(-1)[1]]], path = points.map(([t, n]) => `${x(t)},${y(n)}`).join(' L');
+    line += `M${path} `;
+    fill += `M${x(a)},${PLOT} L${path} L${x(b)},${PLOT} Z `;
+  }
+  const was = (t) => {
+    const run = runs.find((r) => t >= r[0][0] && t <= r.at(-1)[0]), i = run ? run.findLastIndex(([at]) => at <= t) : -1, one = run && run[i], next = run && run[i + 1];
+    return !one ? null : next && next[0] > one[0] ? one[1] + (next[1] - one[1]) * (t - one[0]) / (next[0] - one[0]) : one[1];
+  };
+  const wide = seconds / Math.max(20, Math.min(90, railWidth() / 10));
+  for (let t = 0; t < seconds - wide / 2; t += wide) {
+    const n = was(t + wide / 2);
+    if (n !== null) box.append(piece('read', t, Math.min(seconds, t + wide), seconds, `${whole(Math.round(n))} mana, ${share(n)}`, `At ${clock(t + wide / 2)}`));
+  }
+  // What filled it back up.
+  const gave = (names) => look.auras(names, 'self', 'anyone').filter((a) => a.to > 0).map((a) => ({ t: Math.max(0, a.from), to: Math.min(seconds, a.to), spell: a.spell, line: `${clock(Math.max(0, a.from))} to ${clock(a.to)}` + (a.by && a.by !== look.who ? `, from ${WDW.displayName(a.by)}` : '') }));
+  const lifts = [...gave(['Innervate']), ...look.casts(['Evocation']).filter((c) => c.t >= 0).map((c) => ({ t: c.t, spell: c.spell, line: `At ${clock(c.t)}` })),
+    ...mana.got.filter(([t]) => t >= 0).map(([t, spell, amount]) => ({ t, spell, line: `At ${clock(t)}: ${whole(amount)} mana` }))].sort((a, b) => a.t - b.t);
+  for (const l of lifts) {
+    const name = spellName(look.detail, l.spell), item = WDW.SPELLS[l.spell], face = item ? WDW.picture(item[2], item[1], 18) : WDW.spellPicture(name, 18);
+    if (l.to) box.append(piece('lift', l.t, l.to, seconds, name, l.line));
+    if (!face) continue;
+    const mark = piece('lifted', l.t, undefined, seconds, name, l.line);
+    mark.style.left = `min(${mark.style.left}, 100% - 20px)`;
+    mark.append(face);
+    box.append(mark);
+  }
+  box.prepend(svg('svg', { viewBox: `0 0 1000 ${PLOT}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { class: 'fill', d: fill }), svg('path', { class: 'line', d: line })));
+  const low = Math.min(...runs.flat().map(([, n]) => n));
+  return [lane('Mana', `lowest ${share(low)}`, box, `Out of ${whole(mana.cap)}, as the log has it at every spell. The pictures are what gave a lot back at once. Shown, not graded`)];
+}
+
 // The first presses as pictures with their times, and the guide's under them. Where the
 // sheet says what ends an opener: how long it took, beside this raider's other pulls. Told, never graded.
 function openerStrip(look, sheet, others) {
@@ -630,10 +684,11 @@ function nearLanes(look, sheet) {
     out.push(lane('Windfury Totem', `${percent(share)}, ${hits.length}x`, box, 'The totem standing while this raider was alive, less any long stretch in which none of their swings set it off. Every line is one of their own Windfury hits', []));
   }
   for (const buff of WDW.RAID_BUFFS) {
-    if (buff.on === 'raid' || own.has(buff.name)) continue;
-    const got = look.auras(buff.spells, 'self', 'anyone').length;
+    if (buff.on === 'raid' || (own.has(buff.name) && !buff.single)) continue;
+    // Their own on themselves shows where they pressed it.
+    const got = look.auras(buff.spells, 'self', 'anyone').some((a) => !own.has(buff.name) || a.by !== look.who);
     if (buff.single ? !got : !kind.includes(FOR[buff.name]) || healer || !detail.auras.some((a) => buff.spells.includes(detail.spells[a.spell]) && shown.classes[a.on])) continue;
-    out.push(keptLane(look, { ...buff, by: 'anyone', proc: buff.single }, 'self', look.spans));
+    out.push(keptLane(look, { ...buff, by: 'anyone', proc: buff.single, counted: buff.single }, 'self', look.spans));
   }
   return out;
 }
@@ -683,7 +738,7 @@ function raiderFight(raider, index) {
   // The finisher's presses share a row with its hits.
   const finisher = WDW.FINISHER.test(strike) && sheet.strikes.all(look).length > 0, [below, ...more] = (finisher ? [undefined] : drawn.filter(struck).map(draws));
   const strikes = finisher ? blocksLane(look, sheet, drawn.find(struck)) : hitsLane(look, sheet, below), bars = [...(strikes.length ? strikes : below ? [below] : []), ...more, ...drawn.filter((bar) => !struck(bar) && !isBig(bar)).map(draws)];
-  const near = nearLanes(look, sheet), energy = sheet.className === 'Rogue' || sheet.key === 'cat' ? energyLane(look) : sheet.className === 'Warrior' || sheet.key === 'bear' ? rageLane(look) : [];
+  const near = nearLanes(look, sheet), energy = sheet.className === 'Rogue' || sheet.key === 'cat' ? energyLane(look) : sheet.className === 'Warrior' || sheet.key === 'bear' ? rageLane(look) : manaLane(look);
   const big = [...drawn.filter((bar) => isBig(bar) && !struck(bar) && !isItem(bar)), ...rest].map(draws);
   // What they drank, ate and threw: the sheet's rows, then whatever those leave out.
   const drinks = drawn.filter((bar) => isBig(bar) && isItem(bar)), listed = new Set(drinks.flatMap((bar) => look.casts(bar.spells)));
@@ -736,7 +791,8 @@ const nobody = (detail) => WDW.look(detail, '');
 function sharedLane(look, buff) {
   const { detail } = look, { seconds } = detail;
   if (buff.on === 'raid') return keptLane(look, { ...buff, by: 'anyone' }, 'raid');
-  const auras = detail.auras.filter((a) => buff.spells.includes(detail.spells[a.spell]) && shown.classes[a.on]);
+  // Power Infusion on somebody else gives its caster one too.
+  const all = detail.auras.filter((a) => buff.spells.includes(detail.spells[a.spell]) && shown.classes[a.on]), auras = buff.single ? all.filter((a) => a.on !== a.by || !all.some((o) => o.on !== a.on && o.by === a.by && Math.abs(o.from - a.from) < 1)) : all;
   if (!auras.length) return null;
   const box = colored(track(look, buff.single ? 'proc' : 'kept'), buff);
   if (buff.single) {
@@ -855,11 +911,11 @@ function cooldownSection(look, raiders, roles) {
       if (!line) lines.push(line = { box: track(mine, 'pressed'), free: 0 });
       line.free = Math.max(until, from + room);
       if (until > from) {
-        const up = piece('up', from, until, seconds, name, `${clock(from)} to ${clock(until)}`), hue = bar ? bar.hue || WDW.spellHue([bar.name, ...bar.spells]) : WDW.potionHue(name) || 'var(--potion)';
+        const up = piece('up', from, until, seconds, name, `${clock(from)} to ${clock(until)}${onWhom(look, c)}`), hue = bar ? bar.hue || WDW.spellHue([bar.name, ...bar.spells]) : WDW.potionHue(name) || 'var(--potion)';
         if (hue) up.style.setProperty('--hue', hue);
         line.box.append(up);
       }
-      const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${how(c)}`), face = item ? WDW.picture(item[2], item[1], 26) : WDW.spellPicture(name);
+      const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${onWhom(look, c)}${how(c)}`), face = item ? WDW.picture(item[2], item[1], 26) : WDW.spellPicture(name);
       asMissed(press, c);
       if (face) { iconed(press); press.append(face); }
       line.box.append(press);

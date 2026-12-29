@@ -348,5 +348,7 @@ WDW.RAID_BUFFS = [
   { name: 'Moonkin Aura', spells: ['Moonkin Aura'] },
   { name: 'Power Infusion', spells: ['Power Infusion'], single: true },
   { name: 'Innervate', spells: ['Innervate'], single: true },
+  { name: 'Pain Suppression', spells: ['Pain Suppression'], single: true },
+  { name: 'Blessing of Protection', spells: ['Blessing of Protection'], single: true },
 ];
 })(globalThis.WDW = globalThis.WDW || {});
