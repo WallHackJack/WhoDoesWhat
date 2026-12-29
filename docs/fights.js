@@ -34,8 +34,8 @@ const TOTEM_SECONDS = 300;
 // A boss no weapon has reached for this long was out of reach.
 const AWAY = 4;
 WDW.WINDFURY = 10614;
-// Its hits, and how many swings in a row without one mean it was gone: one in five sets it off.
-const WINDFURY_PROC = 10610, DRY = 20;
+// Its hits, and how many swings in a row without one mean it was gone: about one in twelve sets it off.
+const WINDFURY_PROC = 10610, DRY = 55;
 
 // A line's fields; a quoted name may hold a comma.
 function split(line, start) {
@@ -311,6 +311,7 @@ WDW.fightReader = function (gaps = false) {
       }
       if (spans.length && !dry(spans.at(-1)[1], at - started)) spans.at(-1)[1] = at - started;
       const seen = detail.auras.filter((a) => a.spell === WDW.WINDFURY).map((a) => [a.from, a.to]);
+      if (spans.length) spells[WDW.WINDFURY] = 'Windfury Totem';
       for (const [a, b] of spans) {
         const free = Math.min(b, ...seen.filter(([, to]) => to > a).map(([from]) => from), ...[...totems.values()].map((t) => t - started));
         if (free - a > 5) detail.auras.push({ on: 'raid', by: '', spell: WDW.WINDFURY, from: a, to: free, steps: [[a, 1]] });
