@@ -4,6 +4,18 @@ The same releases the About window shows, for reading outside the game. The
 list the window draws lives in [Releases.lua](Releases.lua); update both when
 cutting a tag.
 
+## 2.3.0 — 2026-12-28
+
+- Classic Era and WoW Forever: a new Blasted Lands tab adds up the reagents
+  and gold for the Blasted Lands buffs you want, and shows how many reagents
+  you already have.
+- Classic Era and WoW Forever: the status bars are shorter, with similar
+  elixirs sharing one bar. Click More at the bottom for a bar each.
+- Buff Checklist: rogues can right-click a poison they're out of to craft
+  one, and the tooltip says which reagents are missing.
+- WoW Forever: Raid Prep now includes Magic Resistance Potions, Juju Ember
+  and Juju Chill.
+
 ## 2.2.1 — 2026-12-28
 
 - WoW Forever: a new Raid Prep bar at the bottom of the Buff Checklist opens

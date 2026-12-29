@@ -1,8 +1,4 @@
-- WoW Forever: a new Raid Prep bar at the bottom of the Buff Checklist opens to the potions, runes, explosives, slaying potions and resistances for your spec, with an X on any you're out of.
-- Buff Checklist: consumables show a cooldown swirl, so you can see when the next one can go.
-- Buff Checklist: while you eat, a red X marks anything that would interrupt it, such as jujus and scrolls.
-- WoW Forever: the Buff Checklist no longer mixes up a sacrificed Voidwalker and Felhunter, and names both usual sacrifices for Demonology and Destruction.
-- Buff Checklist: after the wrong Demonic Sacrifice, right-clicking the demon slot summons the demon you picked.
-- Classic Era and WoW Forever: the status bars are shorter. Similar elixirs share one bar, whose tooltip says which ones each raider is missing, and the Blasted Lands and alcohol bars are hidden. Click More at the bottom for a bar each.
-- Classic Era and WoW Forever: a new Blasted Lands tab works out your Blasted Lands buffs. Pick a prepop and the ones to carry, or let Auto pick for your spec, and it totals the reagents to bring, how many you already have, and what they cost.
-- Buff Checklist: right-clicking a poison you're out of crafts one, if you know it and have the reagents. If not, the tooltip says what's missing.
+- Classic Era and WoW Forever: a new Blasted Lands tab adds up the reagents and gold for the Blasted Lands buffs you want, and shows how many reagents you already have.
+- Classic Era and WoW Forever: the status bars are shorter, with similar elixirs sharing one bar. Click More at the bottom for a bar each.
+- Buff Checklist: rogues can right-click a poison they're out of to craft one, and the tooltip says which reagents are missing.
+- WoW Forever: Raid Prep now includes Magic Resistance Potions, Juju Ember and Juju Chill.

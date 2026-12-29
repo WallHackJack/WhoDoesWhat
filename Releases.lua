@@ -8,6 +8,16 @@ local WhoDoesWhat = LibStub("AceAddon-3.0"):GetAddon("WhoDoesWhat")
 -- Newest first. The first entry is presented as the latest release.
 WhoDoesWhat.Releases = {
     {
+        version = "2.3.0",
+        date = "2026-12-28",
+        notes = {
+            "Classic Era and WoW Forever: a new Blasted Lands tab adds up the reagents and gold for the Blasted Lands buffs you want, and shows how many reagents you already have.",
+            "Classic Era and WoW Forever: the status bars are shorter, with similar elixirs sharing one bar. Click More at the bottom for a bar each.",
+            "Buff Checklist: rogues can right-click a poison they're out of to craft one, and the tooltip says which reagents are missing.",
+            "WoW Forever: Raid Prep now includes Magic Resistance Potions, Juju Ember and Juju Chill.",
+        },
+    },
+    {
         version = "2.2.1",
         date = "2026-12-28",
         notes = {
