@@ -75,6 +75,11 @@ for (const list of document.querySelectorAll('.drop')) {
   list.addEventListener('toggle', (e) => {
     button.setAttribute('aria-expanded', e.newState === 'open');
     if (e.newState !== 'open') return;
+    // What was copied or saved last may be another page by now.
+    if (list.id === 'exports' && !$('save').disabled) {
+      label('share', 'Copy link');
+      label('save', 'Save as a file');
+    }
     const wide = document.documentElement.clientWidth, at = button.getBoundingClientRect();
     list.style.left = Math.max(8, Math.min(at.left, wide - list.offsetWidth - 8)) + 'px';
   });
@@ -335,7 +340,8 @@ $('save').addEventListener('click', async () => {
   $('save').disabled = true;
   label('save', 'Saving…');
   try {
-    await WDW.saveFile(shown, $('gaps').textContent);
+    await WDW.saveFile(shown, $('gaps').textContent,
+      { tab: TABS.find((tab) => !$(tab).hidden), tempo: WDW.tempoPlace(), stats: WDW.statsPlace() });
     label('save', 'Saved');
   } catch (error) {
     console.error(error);
@@ -350,7 +356,7 @@ async function openShared(unpacking, damaged) {
   $('home').href = './';
   $('priced').textContent = 'Gold uses the prices of whoever shared this.';
   try {
-    const { result, note, made } = await unpacking;
+    const { result, note, made, place } = await unpacking;
     if (WDW.saved) {
       if (made) $('made').textContent = `Generated on ${new Date(made).toLocaleDateString([], { dateStyle: 'medium' })}`;
       $('back').textContent = 'Return to live WhoDoesWhat Site';
@@ -359,6 +365,12 @@ async function openShared(unpacking, damaged) {
     $('gaps').textContent = note;
     show(0);
     reveal();
+    // A saved file opens on what was on the screen when it was saved.
+    if (place) safely(() => {
+      WDW.openTab(place.tab);
+      WDW.tempoPlace(place.tempo);
+      WDW.statsPlace(place.stats);
+    });
   } catch {
     say(damaged, true);
   }

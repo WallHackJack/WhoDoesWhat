@@ -903,10 +903,11 @@ const CHOSEN = 'wdw.raider', idOf = (r) => `${WDW.displayName(r.who)} ${r.sheet.
 let chosen = '', role = '';
 // Chosen instead of a raider.
 const RAID = '*';
-try { chosen = localStorage.getItem(CHOSEN) || ''; } catch { /* off: the best is shown */ }
+// A saved file opens on the raider it was saved on, whoever its viewer looked at before.
+try { chosen = (!WDW.saved && localStorage.getItem(CHOSEN)) || ''; } catch { /* off: the best is shown */ }
 function choose(raider) {
   chosen = idOf(raider);
-  try { localStorage.setItem(CHOSEN, chosen); } catch { /* off: until the page closes */ }
+  if (!WDW.saved) try { localStorage.setItem(CHOSEN, chosen); } catch { /* off: until the page closes */ }
 }
 const ROLES = [['', 'Everyone'], ['damage', 'Damage'], ['tank', 'Tanks'], ['healer', 'Healers']];
 function rolePicks(panel = $('tempo')) {
@@ -1224,6 +1225,16 @@ function open(i) {
   WDW.toTop();
 }
 WDW.openFight = (i) => { WDW.openTab('tempo'); open(i); };
+
+// What is on the screen here, for a saved file to open on, and back to it.
+WDW.tempoPlace = function (place) {
+  if (!place) return { fight, first, wanted, role, chosen: chosen === RAID || graded.some((r) => chosen.startsWith(WDW.displayName(r.who) + ' ')) ? chosen : '' };
+  if (WDW.nothingIn(shown)) return;
+  ({ fight, first, wanted, role, chosen } = place);
+  draw();
+  const picked = $('fight-picks').querySelector('[aria-pressed=true]');
+  if (picked) $('fight-picks').scrollLeft = picked.offsetLeft - $('fight-picks').clientWidth / 2;
+};
 
 WDW.showTempo = function (all) {
   const result = WDW.fightsOnly(all);

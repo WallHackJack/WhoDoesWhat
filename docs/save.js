@@ -34,7 +34,7 @@ const plain = (key, value) => (value instanceof Map ? { $map: [...value] } : val
   : value);
 const lively = (key, value) => (value && value.$map ? new Map(value.$map) : value && value.$set ? new Set(value.$set) : value);
 
-async function packed(result, note) {
+async function packed(result, note, place) {
   const prices = {}, used = [result.all, result.trashLost, ...result.pulls.map((p) => p.lost)];
   for (const uses of used) for (const who in uses) for (const spell in uses[who]) {
     if (!WDW.SPELLS[spell]) continue;
@@ -44,20 +44,20 @@ async function packed(result, note) {
   // The fights of a log share one list of ability names.
   const spells = Object.assign({}, ...result.pulls.map((p) => p.detail && p.detail.spells));
   const pulls = result.pulls.map((p) => (p.detail ? { ...p, detail: { ...p.detail, spells: undefined } } : p));
-  const text = JSON.stringify({ note, made: Date.now(), spells, result: { ...result, prices, pulls } }, plain);
+  const text = JSON.stringify({ note, place, made: Date.now(), spells, result: { ...result, prices, pulls } }, plain);
   return base64(await WDW.through(new TextEncoder().encode(text), new CompressionStream('deflate-raw')));
 }
 
-// What a saved file holds: { note, result, made: when it was saved }.
+// What a saved file holds: { note, result, made: when it was saved, place: what was on the screen }.
 WDW.saved = !!box;
 WDW.openSaved = async function () {
   const bytes = Uint8Array.from(atob(box.textContent.trim()), (c) => c.charCodeAt(0));
-  const { note, made, spells, result } = JSON.parse(new TextDecoder().decode(await WDW.through(bytes, new DecompressionStream('deflate-raw'))), lively);
+  const { note, place, made, spells, result } = JSON.parse(new TextDecoder().decode(await WDW.through(bytes, new DecompressionStream('deflate-raw'))), lively);
   for (const p of result.pulls) if (p.detail) p.detail.spells = spells;
-  return { note, result, made };
+  return { note, result, made, place };
 };
 
-WDW.saveFile = async function (result, note) {
+WDW.saveFile = async function (result, note, place) {
   const site = new URL('.', location.origin + location.pathname).href, { origin } = location;
   const title = `${result.zone}, ${new Date(result.at * 1000).toLocaleDateString([], { dateStyle: 'medium' })}`.replace(/[&<]/g, (c) => ({ '&': '&amp;', '<': '&lt;' })[c]);
   // Only these very scripts and styles may run in the file.
@@ -96,7 +96,7 @@ WDW.saveFile = async function (result, note) {
 ${style}</head>
 <body class="shared saved">
 ${blank}
-<script type="text/plain" id="saved-raid">${await packed(result, note)}</script>
+<script type="text/plain" id="saved-raid">${await packed(result, note, place)}</script>
 ${scripts}</body>
 </html>
 `;

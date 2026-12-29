@@ -297,6 +297,14 @@ function draw() {
 // Every raid in a log goes in the book, shown or not.
 WDW.keepGrades = function (results) { for (const r of results.map(WDW.fightsOnly)) if (r.pulls.some((p) => p.detail)) keep(gradesOf(r), r.resets.map((p) => p.at)); };
 
+// The same as WDW.tempoPlace.
+WDW.statsPlace = function (place) {
+  if (!place) return { chosen, picked, killsOnly };
+  if (!place.chosen) return;
+  ({ chosen, picked, killsOnly } = place);
+  draw();
+};
+
 WDW.showStats = function (all) {
   const result = WDW.fightsOnly(all);
   shown = result;
