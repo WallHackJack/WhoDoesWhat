@@ -14,7 +14,7 @@ html { overflow-anchor: none; }
 @font-face { font-family: Philosopher; font-weight: 700; src: url(philosopher-bold.woff2) format("woff2"); font-display: swap; }
 button, #zone, #day, .title h4, .stretch b, .kind > .label, .stats .name { font-family: Philosopher, system-ui, sans-serif; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
-main { max-width: 1040px; margin: 0 auto; padding: 32px 16px 48px; }
+main { max-width: 1800px; margin: 0 auto; padding: 32px clamp(16px, 2vw, 40px) 48px; }
 h1, h2, p, ol { margin: 0; }
 h1 { font-size: 30px; line-height: 1.2; color: var(--gold); }
 h2 { font-size: 18px; line-height: 1.3; }

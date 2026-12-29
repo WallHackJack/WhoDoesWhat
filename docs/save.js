@@ -29,9 +29,9 @@ async function own(url) {
 }
 const textOf = async (url) => (await (await own(url)).text()).replace(/\r\n?/g, '\n');
 
-// Maps and Sets as { $map: [...] } and { $set: [...] }; a millionth is finer than any log.
+// Maps and Sets as { $map: [...] } and { $set: [...] }.
 const plain = (key, value) => (value instanceof Map ? { $map: [...value] } : value instanceof Set ? { $set: [...value] }
-  : typeof value === 'number' && !Number.isInteger(value) ? Math.round(value * 1e6) / 1e6 : value);
+  : value);
 const lively = (key, value) => (value && value.$map ? new Map(value.$map) : value && value.$set ? new Set(value.$set) : value);
 
 async function packed(result, note) {
