@@ -103,7 +103,18 @@ const withKey = (row, key) => {
   label.classList.add('keyed');
   return row;
 };
+// Bars that step up and down along a row have square corners where one step meets the next.
+function squared(box) {
+  const steps = [...box.children].filter((n) => n.classList.contains('up') && !n.classList.contains('crit')).map((node) => ({ node, from: parseFloat(node.style.left), to: parseFloat(node.style.left) + parseFloat(node.style.width) })).sort((a, b) => a.from - b.from);
+  steps.forEach((s, i) => {
+    const next = steps[i + 1];
+    if (!next || next.from - s.to > 0.15 || !(s.node.style.height || next.node.style.height)) return;
+    s.node.classList.add('runs-on');
+    next.node.classList.add('runs-in');
+  });
+}
 const lane = (label, value, box, says, spells = [], key) => {
+  if (box.classList && box.classList.contains('track')) squared(box);
   const name = typeof label === 'string' ? el('div', label ? 'label ability' : 'label', label && front([label, ...spells]), label) : label;
   if (typeof label === 'string' && label) {
     const more = described([label, ...spells.filter((s) => spells.length === 1 || String(s).startsWith(label))]);

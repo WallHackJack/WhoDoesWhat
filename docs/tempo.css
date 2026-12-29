@@ -325,3 +325,6 @@ img.spell { border-radius: 3px; flex: none; }
 .keyed > :first-child { flex: none; }
 .keyed .key > span { white-space: nowrap; }
 .track .press.over:not(.iconed) { background: #ff3b30; }
+/* Steps of one bar, which meet with square corners. */
+.track .up.runs-on { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.track .up.runs-in { border-top-left-radius: 0; border-bottom-left-radius: 0; }

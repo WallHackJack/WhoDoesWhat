@@ -36,6 +36,10 @@ WDW.CHANNELS = ['Mind Flay', 'Wrack', 'Hurricane', 'Blizzard', 'Rain of Fire', '
 // Potions of every kind share this.
 WDW.POTION_SECONDS = 120;
 
+// Their cooldowns start as the buff is used up, not at the press: no two in six logs came
+// sooner than that, and Amplify Curse came to the tenth of a second. Combustion is by Classic's rule.
+WDW.HELD = ['Presence of Mind', "Nature's Swiftness", 'Inner Focus', 'Cold Blood', 'Divine Favor', 'Amplify Curse', 'Combustion'];
+
 // Your own that hurt by themselves. They go on while nobody can reach the boss, so there
 // they count for a raider, and their absence doesn't count against one.
 WDW.LASTING = ['Garrote', 'Rupture', 'Rip', 'Rake', 'Rend', 'Deep Wound', 'Lacerate', 'Deadly Poison III', 'Deadly Poison IV', 'Deadly Poison V', 'Serpent Sting', 'Immolation Trap', 'Moonfire', 'Insect Swarm', 'Flame Shock',
@@ -141,6 +145,11 @@ class Look {
     const last = this.detail.last[this.who] || {};
     return Math.min(Infinity, ...Object.keys(last).filter((id) => names.includes(this.name(id)) || names.includes(+id)).map((id) => last[id]));
   }
+  // When a press began its cooldown: most at once, but some only as what they gave is used up.
+  spent(c) {
+    const held = WDW.HELD.includes(this.name(c.spell)) && this.detail.auras.find((a) => a.on === this.who && a.spell === c.spell && a.from <= c.t + 0.3 && a.to > c.t);
+    return held ? held.to : c.t;
+  }
   // How often something with a cooldown was used and could have been: { used, possible,
   // ready: spans it sat ready, idle: the same with the boss away or not }. A long one is ready with the boss away too; an attack isn't. Using it sooner than its cooldown (Preparation) is fine.
   // `shared` are others on the same cooldown, whose uses leave less room for these.
@@ -151,12 +160,14 @@ class Look {
     // In time order: when it became ready again.
     const free = resets.length ? this.casts(resets).map((c) => c.t) : [];
     const ready = [];
-    let at = Math.max(0, cooldown - before), possible = 0;
-    for (const t of [...all.map((c) => c.t).filter((t) => t >= 0), this.detail.seconds]) {
-      const reset = free.find((f) => f < at && f < t);
-      if (reset !== undefined) at = reset;
+    let at = Math.max(0, cooldown - before), possible = 0, pressed = -before;
+    for (const c of [...all.filter((c) => c.t >= 0), { t: this.detail.seconds }]) {
+      // What was reset before the last press did nothing for the cooldown that press began.
+      const { t } = c, reset = free.find((f) => f > pressed && f < at && f < t);
+      if (reset !== undefined) at = Math.max(0, reset);
       if (t > at) ready.push([at, t]);
-      at = Math.max(t, 0) + cooldown;
+      pressed = t;
+      at = (c.spell === undefined ? t : this.spent(c)) + cooldown;
     }
     // Pressing it when it's ready and the boss is there, given a few seconds to start and
     // enough of the fight left to matter.

@@ -175,7 +175,7 @@ const subtlety = {
     { name: 'Hemorrhage', on: 'boss', spells: ['Hemorrhage'], presses: true, says: 'Your bleeds do 40% more while it is up. Every line is one Hemorrhage, orange if it was critical' },
     { name: 'Slice and Dice', on: 'self', spells: ['Slice and Dice'], says: 'Not graded: guides disagree on it for Death Mark builds' },
     { name: 'Death Mark', spells: ['Death Mark'], cooldown: 10, window: 6 },
-    { name: 'Shank', spells: ['Shank'], cooldown: 10 },
+    { name: 'Shank', spells: ['Shank'], cooldown: 10, resets: ['Preparation'] },
     { name: 'Ghostly Strike', spells: ['Ghostly Strike'], cooldown: 20, resets: ['Preparation'] },
     { name: 'Premeditation', spells: ['Premeditation'], cooldown: 120, resets: ['Preparation'], core: true },
     { name: 'Vanish', spells: ['Vanish'], cooldown: 210, resets: ['Preparation'], core: true },
