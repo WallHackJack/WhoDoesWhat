@@ -6,7 +6,7 @@
 const QUALITY = ['#9d9d9d', '#ffffff', '#1eff00', '#0070dd', '#a335ee'];
 let tip = null, current = null;
 
-function show(box, { item, name, line }) {
+function show(box, { item, name, line, draw }) {
   current = box;
   const { el } = WDW, [quality, ...lines] = WDW.TIPS[item] || [WDW.UNCOMMON.includes(item) ? 2 : 1];
   const title = el('b', '', name);
@@ -16,12 +16,13 @@ function show(box, { item, name, line }) {
     const row = el('div', left ? '' : 'gap', el('span', '', left), ...(right ? [el('span', '', right)] : []));
     if (color) row.style.color = '#' + color;
     return row;
-  }), el('div', 'ours', line));
+  }), el('div', 'ours', el('section', '', ...(draw ? draw() : [line]))));
   tip.hidden = false;
   // Right over the item, or under it at the top of the window.
   const at = box.getBoundingClientRect(), size = tip.getBoundingClientRect();
   tip.style.left = Math.max(4, Math.min(at.left, document.documentElement.clientWidth - size.width - 4)) + 'px';
-  tip.style.top = (at.top - size.height - 6 >= 4 ? at.top - size.height - 6 : at.bottom + 6) + 'px';
+  tip.style.top = (at.top - size.height - 6 >= 4 ? at.top - size.height - 6
+    : Math.max(4, Math.min(at.bottom + 6, innerHeight - size.height - 4))) + 'px';
 }
 
 function hide() {

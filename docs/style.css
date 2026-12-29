@@ -88,17 +88,17 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .raid-head { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; align-items: start; margin: 24px 0 0; }
 .raid-head h2 { font-size: 32px; font-weight: 400; line-height: 1.2; }
 .totals { text-align: right; line-height: 1.25; }
-#total { font-size: 28px; font-weight: 600; color: var(--gold); }
+#total { font-size: 28px; font-weight: 600; }
+#total .name { color: var(--gold); }
 #lost { font-size: 17px; }
 #lost, .lost, .losses { color: var(--wipe); }
 
 /* Coins, their letters kept for whoever copies or can't see them. */
-.money { white-space: nowrap; }
-.coin { display: inline-block; width: .74em; height: .74em; margin: 0 .28em 0 .1em; overflow: hidden; text-indent: 2em; border-radius: 50%; vertical-align: -.03em; box-shadow: inset -.06em -.08em .1em #0008, 0 0 1px #000; }
-.coin:last-child { margin-right: 0; }
-.coin.g { background: radial-gradient(circle at 35% 30%, #fff3a8, #e8b820 45%, #93600c); }
-.coin.s { background: radial-gradient(circle at 35% 30%, #fff, #b4b8c0 45%, #63676f); }
-.coin.c { background: radial-gradient(circle at 35% 30%, #ffd0a8, #c4713a 45%, #6d3212); }
+.money { white-space: nowrap; color: #fff; font-variant-numeric: tabular-nums; }
+.amount + .amount { margin-left: .3em; }
+.coin { display: inline-block; width: .88em; height: .88em; margin-left: .14em; overflow: hidden; text-indent: 2em; vertical-align: -.1em; background: url(art/gold.svg) center / contain no-repeat; }
+.s .coin { background-image: url(art/silver.svg); }
+.c .coin { background-image: url(art/copper.svg); }
 
 .part { margin-top: 24px; }
 .part h3 { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; font-size: 19px; font-weight: 600; color: var(--gold); }
@@ -124,8 +124,9 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .row:not(.tall) { align-items: start; }
 .row:not(.tall) > .label, .row:not(.tall) > .cost { min-height: 32px; display: flex; align-items: center; }
 .closed .row > .label, .closed .row > .cost { min-height: 0; }
-.cost { color: var(--gold); font-variant-numeric: tabular-nums; }
-.lost .cost { color: inherit; }
+.cost { justify-content: flex-end; text-align: right; }
+/* Under one another, the coins line up. */
+.cost .s .digits, .list .s .digits { display: inline-block; min-width: 2ch; text-align: right; }
 .row > .icons { padding: 1px 0; }
 .card.open .body > .row:nth-child(even) { background: rgb(255 255 255 / 4%); }
 
@@ -168,7 +169,8 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .result > :first-child { color: var(--edge); }
 .inside { margin: 0 10px 0 12px; padding: 8px 0 10px; border-top: 1px solid var(--line); }
 .inside > .row:nth-child(even) { background: rgb(255 255 255 / 4%); }
-.stats { display: flex; flex-wrap: wrap; gap: 4px 24px; padding-bottom: 6px; color: var(--gold); }
+.stats { display: flex; flex-wrap: wrap; gap: 4px 24px; padding-bottom: 6px; }
+.stats .name { color: var(--gold); }
 .losses { padding-top: 8px; }
 
 /* As in game: tooltip.js. */
@@ -176,7 +178,10 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .tip b { display: block; font-weight: 400; font-size: 17px; }
 .tip div { display: flex; justify-content: space-between; gap: 24px; }
 .tip .gap { height: 8px; }
-.tip .ours { margin-top: 6px; padding-top: 6px; border-top: 1px solid #ffffff2e; color: var(--gold); }
+.tip p { margin: 0; }
+.tip .list { display: grid; grid-template-columns: auto auto; gap: 1px 18px; }
+.tip .list > :nth-child(even) { text-align: right; }
+.tip .ours { margin-top: 6px; padding-top: 6px; border-top: 1px solid #ffffff2e; }
 
 #results > .note { margin-top: 12px; max-width: 75ch; }
 footer { margin-top: 48px; color: var(--soft); font-size: 14px; }

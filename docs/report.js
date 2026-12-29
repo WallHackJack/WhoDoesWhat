@@ -46,7 +46,8 @@ function coins(copper) {
 }
 const plain = (copper) => coins(copper).map(([n, unit]) => n.toLocaleString() + unit).join(' ');
 function money(copper) {
-  return el('span', 'money', ...coins(copper).flatMap(([n, unit]) => [n.toLocaleString(), el('span', 'coin ' + unit, unit)]));
+  return el('span', 'money', ...coins(copper).map(([n, unit]) =>
+    el('span', 'amount ' + unit, el('span', 'digits', n.toLocaleString()), el('span', 'coin', unit))));
 }
 
 // `uses` added up by item, dearest first as in game.
@@ -109,7 +110,9 @@ function itemIcon(item, big) {
   const box = el('span', WDW.UNCOMMON.includes(item.id) ? 'item uncommon' : 'item', picture(item.icon, item.name, big ? 40 : 28),
     el('span', 'n', big ? 'x' + item.count : item.count > 1 ? String(item.count) : ''));
   WDW.tip(box, { item: item.id, name: item.name, line: `Used ${item.count}` + (item.price === undefined ? ', price unknown'
-    : item.price ? `, for ${plain(item.cost)}` + (item.count > 1 ? ` (${plain(item.price)} each)` : '') : ', free') });
+    : item.price ? `, for ${plain(item.cost)}` + (item.count > 1 ? ` (${plain(item.price)} each)` : '') : ', free'),
+  // The same with coins.
+  draw: item.price && (() => [`Used ${item.count}, for `, money(item.cost), ...(item.count > 1 ? [' (', money(item.price), ' each)'] : [])]) });
   return box;
 }
 
@@ -131,7 +134,10 @@ function fit(row) {
   row.querySelector('.more')?.remove();
   if (count === items.length) return;
   const more = el('span', 'more', `+${items.length - count} more`);
-  more.title = row.list.slice(count).map((item) => `${item.name} x${item.count}, ${plain(item.cost)}`).join('\n');
+  const rest = row.list.slice(count), shownRest = rest.slice(0, 20);
+  WDW.tip(more, { name: `${rest.length} more`, line: rest.map((item) => `${item.name} x${item.count}, ${plain(item.cost)}`).join('. '),
+    draw: () => [el('div', 'list', ...shownRest.flatMap((item) => [el('span', '', `${item.name} x${item.count}`), item.price ? money(item.cost) : el('span', '', item.price === 0 ? 'free' : '?')])),
+      ...(rest.length > 20 ? [el('p', '', `and ${rest.length - 20} more`)] : [])] });
   row.append(more);
 }
 const fitting = new ResizeObserver((rows) => rows.forEach((r) => fit(r.target)));
@@ -339,7 +345,7 @@ WDW.showReport = function (result) {
   const unknown = list.filter((item) => item.price === undefined).map((item) => item.name);
   $('zone').textContent = result.zone;
   $('day').textContent = new Date(result.at * 1000).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
-  $('total').replaceChildren('Total: ', money(cost(list)));
+  $('total').replaceChildren(el('span', 'name', 'Total:'), ' ', money(cost(list)));
   $('lost').replaceChildren('Lost to deaths: ', money(costOf(lost)));
   $('lost').hidden = !costOf(lost);
   $('unpriced').textContent = unknown.length ? ` No price is known for ${unknown.join(', ')}, so the gold leaves them out.` : '';
