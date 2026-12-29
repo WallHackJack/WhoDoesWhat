@@ -118,6 +118,8 @@ const every = (name, spells = [name], more) => ({ name, spells, ticks: true, ifS
 const press = (name, cooldown, more) => ({ name, spells: [name], cooldown, lasts: [name], ...more });
 const own = (name, cooldown, more) => press(name, cooldown, { ifSeen: true, ...more });
 const saved = (name, cooldown) => own(name, cooldown, { saved: true });
+// Kept for the fight that needs it, but one it was ready for and never pressed in still shows (Jack).
+const RECKLESS = own('Recklessness', 1800, { saved: true, burst: true });
 const onBoss = (name, more) => ({ name, on: 'boss', spells: [name], ...more });
 const anyones = (name, spells = [name], more) => ({ name, on: 'boss', by: 'anyone', spells, says: "Anyone's counts", ...more });
 const onSelf = (name, more) => ({ name, on: 'self', spells: [name], ...more });
@@ -149,7 +151,7 @@ sheet('fury', 'Warrior', 'Fury', 'Fury Warrior', 'damage', {
   bars: [
     onSelf('Battle Shout'), onSelf('Flurry', { says: 'Three faster swings after a critical hit' }), SUNDER,
     press('Bloodthirst', 6, { lasts: [] }), press('Whirlwind', 8), press('Reckless Swings', 15), every('Heroic Strike', ['Heroic Strike', 'Cleave'], { says: 'Cleave too', optional: true }),
-    own('Death Wish', 180), saved('Recklessness', 1800), RAGE, ELUNE, BREADTH, FRENZY,
+    own('Death Wish', 180), RECKLESS, RAGE, ELUNE, BREADTH, FRENZY,
   ],
   marks: [
     rate('bloodthirst', 'Bloodthirsts', 'Bloodthirst', 20, 2.5, 6.6, 'Save 30 rage for Bloodthirst as it comes back.'),
@@ -170,7 +172,7 @@ sheet('arms', 'Warrior', 'Arms', 'Arms Warrior', 'damage', {
     onBoss('Rend', { says: 'Swings at a rended target set off Bloodthrill, a free Overpower' }), onBoss('Deep Wound'), onSelf('Battle Shout'),
     press('Mortal Strike', 6, { lasts: [] }), proc('Bloodthrill', 'Overpower is ready'), press('Overpower', 5), press('Spearing Strike', 15), press('Slam', 10), press('Whirlwind', 10),
     { name: 'Execute', spells: ['Execute'], ticks: true, says: 'Under 20% health' },
-    every('Heroic Strike', ['Heroic Strike', 'Cleave'], { says: 'Cleave too', optional: true }), own('Sweeping Strikes', 30, { saved: true }), saved('Recklessness', 1800), RAGE, ELUNE, BREADTH, FRENZY,
+    every('Heroic Strike', ['Heroic Strike', 'Cleave'], { says: 'Cleave too', optional: true }), own('Sweeping Strikes', 30, { saved: true }), RECKLESS, RAGE, ELUNE, BREADTH, FRENZY,
   ],
   marks: [
     rate('mortal', 'Mortal Strikes', 'Mortal Strike', 20, 3, 7.2, 'Save 30 rage for Mortal Strike as it comes back.'),

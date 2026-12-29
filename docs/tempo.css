@@ -267,7 +267,7 @@ img.spell { border-radius: 3px; flex: none; }
 .rage .line { stroke: #ff5a4a; stroke-width: 1.5; } .rage .fill { fill: #c8343a55; }
 .track .brim { background: #ffd10066; border-top: 2px solid #ffd100; z-index: 1; }
 /* A new count of stacks, where it starts. */
-.up .sent.count { left: 2px; top: auto; bottom: 2px; transform: none; margin: 0; z-index: 1; }
+.track > .sent.count { bottom: 2px; margin-left: 2px; z-index: 2; text-shadow: 0 0 3px #000, 0 0 2px #000; }
 /* A finisher's blocks. */
 .track.blocks { height: 60px; }
 .track .block { box-sizing: border-box; background: linear-gradient(var(--q), color-mix(in srgb, var(--q) 60%, #000)); border-radius: 4px 4px 2px 2px; box-shadow: 0 0 0 1px var(--rail); animation: rise .45s ease-out; transform-origin: bottom; }
@@ -310,3 +310,8 @@ img.spell { border-radius: 3px; flex: none; }
 .mark-rows.whole > span:nth-child(4n + 3) { grid-column: 3 / 5; }
 .mark-rows > span:nth-child(4n + 3) { white-space: nowrap; }
 .track .unpressed { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: #ff9a8f; font-size: 12px; font-weight: 400; }
+/* A potion or big cooldown never used at all. */
+.lane.problem .track { background: repeating-linear-gradient(135deg, #ff4b3e26 0 3px, transparent 3px 8px), #3a1213; }
+.lane.problem .label, .lane.problem .cost { color: #ff7a6e; }
+.lane.problem .unpressed { padding: 2px 6px; margin-left: -2px; color: #ff9d94; font-weight: 600; background: #2a0c0ddd; border-radius: 3px; }
+.track:has(> .press.iconed) > .sent.count { margin-left: 15px; padding: 1px 2px; background: #000; border-radius: 3px; }

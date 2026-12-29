@@ -151,14 +151,23 @@ function keptLane(look, bar, on, within = look.spans, known) {
       box.append(press);
     }
   } else if (bar.stacks) {
+    const counts = [], changes = [];
     for (const a of auras) a.steps.forEach(([from, n], i) => {
       const to = Math.min(a.to, (a.steps[i + 1] || [a.to])[0]), node = piece('up', from, to, seconds, bar.name, `${n} of ${bar.stacks}, ${clock(from)} to ${clock(to)}`);
       node.style.height = Math.max(20, n / bar.stacks * (box.classList.contains('marked') ? 80 : 100)) + '%';
-      // The new count wherever it changes, if there is room before the next change.
-      const change = a.steps.slice(i + 1).find(([, m]) => m !== n), until = change ? change[0] : a.to;
-      if ((!i || a.steps[i - 1][1] !== n) && (until - from) / seconds * railWidth() > 12) node.append(el('b', 'sent count', String(n)));
+      if (!i || a.steps[i - 1][1] !== n) changes.push([from, n]);
       box.append(node);
     });
+    // The count at every change, then at every press that only kept it up, where there is room.
+    // They are laid over the bars, so that pointing at a bar never covers one.
+    const kept = look.detail.casts.filter((c) => c.t >= 0 && !c.failed && (bar.by === 'anyone' || c.who === look.who) && bar.spells.includes(look.name(c.spell))).flatMap((c) => {
+      const a = auras.find((x) => x.on === c.on && x.from <= c.t && x.to > c.t + 0.3);
+      return a && !a.steps.some(([t]) => Math.abs(t - c.t) < 0.5) ? [[c.t, a.steps.filter(([t]) => t <= c.t).at(-1)[1]]] : [];
+    });
+    const ends = [...changes.map(([t]) => t), ...auras.map((a) => a.to)], room = 12 / railWidth() * seconds;
+    for (const [t, n] of changes) if (ends.every((e) => e <= t || e - t > room)) counts.push([t, n]);
+    for (const [t, n] of kept) if (counts.every(([o]) => Math.abs(o - t) > room) && ends.every((e) => e <= t || e - t > room)) counts.push([t, n]);
+    for (const [t, n] of counts) { const count = el('b', 'sent count', String(n)); count.style.left = `min(${t / seconds * 100}%, 100% - 27px)`; box.append(count); }
   } else for (const [a, b] of WDW.spans.union(auras.map((x) => [x.from, x.to]))) {
     // Whose it was, where it could be anybody's.
     const by = bar.by === 'anyone' ? [...new Set(auras.filter((x) => x.from < b && x.to > a && shown.classes[x.by]).map((x) => WDW.displayName(x.by)))] : [];
@@ -201,8 +210,8 @@ const cooling = (...of) => (COOLING ? [piece('cooling', ...of)] : []);
 // press, and words where there never was one.
 function idleLines(look, bar, u) {
   const { seconds } = look.detail, first = Math.min(...u.all.map((c) => c.t));
+  if (!u.all.length) return u.possible && (!bar.saved || bar.burst) ? [el('b', 'unpressed', 'Not pressed')] : [];
   if (bar.saved) return [];
-  if (!u.all.length) return u.possible ? [el('b', 'unpressed', 'Not pressed')] : [];
   return u.idle.filter(([a, b]) => a > first && b - a > 1).map(([a, b]) => {
     const away = b - a - length(WDW.spans.cross([[a, b]], look.open));
     return piece('waiting', a, b, seconds, 'Ready, not pressed', `${clock(a)} to ${clock(b)}, ${Math.round(b - a)} seconds` + (away > 1.5 ? `. The boss was out of reach for ${Math.round(away)} of them` : ''));
@@ -240,8 +249,13 @@ function pressedLane(look, bar, label = bar.name) {
     if (face) { iconed(press); press.append(face, spends(bar) ? sent(c) : ''); }
     box.append(press);
   });
-  return lane(label, bar.saved ? String(u.used) : !u.possible && wait > 0 ? 'on cooldown' : `${u.used} of ${u.possible}`, box, bar.says, bar.spells);
+  const row = lane(label, bar.saved && !(bar.burst && !u.used && u.possible) ? String(u.used) : !u.possible && wait > 0 ? 'on cooldown' : `${u.used} of ${u.possible}`, box, bar.says, bar.spells);
+  // A potion or a big button of theirs with nothing at all in it is a big problem. One they were
+  // never seen to use in this log they may not have.
+  const theirs = bar.potion || bar.spells.some((s) => kits[look.who] && kits[look.who].has(s));
+  return (!bar.saved || bar.burst) && !bar.core && bar.cooldown >= BIG && !u.all.length && u.possible && theirs ? problem(row) : row;
 }
+const problem = (row) => { row.classList.add('problem'); return row; };
 
 WDW.pieces = { piece, track, lane, timed, colored, iconed, railWidth };
 
@@ -780,9 +794,11 @@ function cooldownSection(look, raiders, roles) {
     // Buttons kept for trouble don't count as missed.
     const due = uses.filter(([bar]) => !bar.saved), used = due.reduce((n, [, u]) => n + u.used, 0), possible = due.reduce((n, [, u]) => n + u.possible, 0);
     const says = [...uses.map(([bar, u]) => `${bar.name} ${bar.saved ? u.used : `${u.used} of ${u.possible}`}`), `Combat potions ${drunk.used}`].join(', ');
-    const box = el('div', 'stack', ...(lines.length ? lines.map((l) => l.box) : [track(mine, 'pressed')])), out = lane(WDW.raiderLabel(who), possible ? `${used} of ${possible}` : '', box, says);
+    const none = !all.length && possible > 0, blank = track(mine, 'pressed');
+    if (none) blank.append(el('b', 'unpressed', 'Nothing pressed'));
+    const box = el('div', 'stack', ...(lines.length ? lines.map((l) => l.box) : [blank])), out = lane(WDW.raiderLabel(who), possible ? `${used} of ${possible}` : '', box, says);
     out.title = '';
-    return out;
+    return none ? problem(out) : out;
   };
   const teams = TEAMS.map(([role, title]) => [title, raiders.filter((who) => (roles.get(who) || 'damage') === role)]).filter(([, list]) => list.length);
   return [raidBox(look, 'Big cooldowns', teams.flatMap(([title, list]) => [el('h5', 'part team', title), ...list.map(row)]),
