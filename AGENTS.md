@@ -28,6 +28,8 @@ For the user-facing overview, see [README.md](README.md). For the detailed imple
 - `AssignmentsActions.lua`: tank, CC, and misdirect mutation API.
 - `TotemAssignments.lua`: shaman totem model (per-shaman totems, spots, Auto priority).
 - `PoisonCrafting.lua`: crafts a rogue poison you are out of, from the Buff Checklist.
+- `ConsumeLedger.lua`: who used which consumables on each pull, and what they cost (the Consumes tab).
+- `Tools/ReadCombatLog.cmd`: run outside the game; hands WoW's combat log to the consume ledger through a generated addon, `WhoDoesWhat_CombatLog`. Not packaged.
 - `Sync.lua`: versioned AceComm board synchronization.
 - `PallyPowerBridge.lua`: computed-plan translation to PallyPower.
 - `UnitMenuExtensions.lua` / `RaidMenuExtensions.lua`: Blizzard UI integration.

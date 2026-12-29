@@ -18,5 +18,7 @@ ignore:
     - SYNCING.md
     - .vscode
     - .pkgmeta
+    # Run from a checkout, not by the game.
+    - Tools
     # The bracketed test language, for developer copies only.
     - Locales/Pseudo.lua
