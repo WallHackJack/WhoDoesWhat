@@ -73,6 +73,8 @@ public class WdwRaid {
     public List<WdwPull> Pulls = new List<WdwPull>();
     public List<WdwCast> Casts = new List<WdwCast>();
     public List<KeyValuePair<double, string>> Deaths = new List<KeyValuePair<double, string>>();
+    // Each raider's (guid's) latest Dragonbreath Chili: when its first proc was.
+    public Dictionary<string, double> Chili = new Dictionary<string, double>();
     public Dictionary<string, string> Names = new Dictionary<string, string>();
 }
 
@@ -81,6 +83,12 @@ public static class WdwLog {
     const double PrepullSeconds = 20;
     // Back in the same instance within this long is the same raid.
     const double SameRaidSeconds = 6 * 3600;
+    // The game logs neither eating a Dragonbreath Chili nor its buff, only the
+    // fire it breathes. So one is counted at the first proc, and another at the
+    // first after its ten minutes or a death: the fewest that explain them all.
+    const int ChiliEaten = 15852;
+    const string ChiliProc = ",15851,";
+    const double ChiliSeconds = 600;
 
     public static string Quote(string s) {
         return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
@@ -144,7 +152,8 @@ public static class WdwLog {
     }
 
     static readonly string[] Wanted = { "SPELL_CAST_SUCCESS,Player-", "ZONE_CHANGE,",
-        "ENCOUNTER_START,", "ENCOUNTER_END,", "COMBATANT_INFO,", "UNIT_DIED," };
+        "ENCOUNTER_START,", "ENCOUNTER_END,", "COMBATANT_INFO,", "UNIT_DIED,",
+        "SPELL_DAMAGE,Player-", "SPELL_MISSED,Player-" };
 
     public static void Read(string path, List<WdwRaid> raids) {
         WdwRaid raid = null;
@@ -160,6 +169,7 @@ public static class WdwLog {
                 int start = gap + 2, kind = -1;
                 for (int i = 0; i < Wanted.Length && kind < 0; i++)
                     if (string.CompareOrdinal(line, start, Wanted[i], 0, Wanted[i].Length) == 0) kind = i;
+                if (kind >= 6 && line.IndexOf(ChiliProc, start, StringComparison.Ordinal) < 0) continue;
                 double t;
                 if (kind < 0 || !Time(line.Substring(0, gap), out t)) continue;
                 readable = true;
@@ -183,7 +193,16 @@ public static class WdwLog {
                 } else if (kind == 2) raid.Pulls.Add(new WdwPull { Encounter = int.Parse(f[1]), At = t });
                 else if (kind == 3) { if (pull != null) pull.End = t; }
                 else if (kind == 4) { if (pull != null) ReadCombatant(line, f[1], pull); }
-                else raid.Deaths.Add(new KeyValuePair<double, string>(t, f[5]));
+                else if (kind == 5) {
+                    raid.Deaths.Add(new KeyValuePair<double, string>(t, f[5]));
+                    raid.Chili.Remove(f[5]);
+                } else {
+                    double eaten;
+                    if (raid.Chili.TryGetValue(f[1], out eaten) && t - eaten <= ChiliSeconds) continue;
+                    raid.Chili[f[1]] = t;
+                    raid.Names[f[1]] = f[2];
+                    raid.Casts.Add(new WdwCast { At = t, Guid = f[1], Spell = ChiliEaten });
+                }
             }
         }
         if (!readable) Console.WriteLine("  Nothing readable in it.");

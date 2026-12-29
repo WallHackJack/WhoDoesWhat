@@ -1290,9 +1290,10 @@ WhoDoesWhat.CombatConsumables = {
 -- Longer buffs the Buff Checklist has no slot for, which a death takes too:
 -- Demonslaying, Beast Slaying, Elemental Purging, Juju Ember and Chill, the
 -- Spirit, Sheen and Swiftness of Zanza, Weak, Strong and Mighty Troll's Blood,
--- Bogling Root.
+-- Bogling Root, Dragonbreath Chili.
 WhoDoesWhat.ConsumeBuffItems = {
     9224, 250955, 250954, 12455, 12457, 20079, 20080, 20081, 3382, 3388, 3826, 5206,
+    12217,
 }
 -- The most one use can show on the damage meter, to tell two potions in a fight
 -- from one. From a Forever combat log for the Major Healing Potion (they can crit
