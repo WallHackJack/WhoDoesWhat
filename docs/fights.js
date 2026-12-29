@@ -32,7 +32,7 @@
 
 // Del'lynar's Arcane Orb: thrown, and landing on whoever steps into it.
 const ORB = 1295752, ORB_HIT = 1295764;
-const EVENTS = /^(?:SPELL_(?:CAST_(?:SUCCESS|START)|ENERGIZE|MISSED|AURA_(?:APPLIED|REMOVED|REFRESH)|SUMMON|DAMAGE|PERIODIC_DAMAGE|HEAL|PERIODIC_HEAL|INTERRUPT|DISPEL|ABSORBED)|SWING_(?:DAMAGE|MISSED)|SWING_DAMAGE_LANDED(?=,C)|RANGE_(?:DAMAGE|MISSED)|DAMAGE_SHIELD|UNIT_DIED)(?:_DOSE)?,/;
+const EVENTS = /^(?:SPELL_(?:CAST_(?:SUCCESS|START)|ENERGIZE|MISSED|AURA_(?:APPLIED|REMOVED|REFRESH)|SUMMON|DAMAGE|PERIODIC_DAMAGE|HEAL|PERIODIC_HEAL|INTERRUPT|DISPEL|ABSORBED|INSTAKILL)|ENVIRONMENTAL_DAMAGE|SWING_(?:DAMAGE|MISSED)|SWING_DAMAGE_LANDED(?=,C)|RANGE_(?:DAMAGE|MISSED)|DAMAGE_SHIELD|UNIT_DIED)(?:_DOSE)?,/;
 // Casts this long before a pull were for it, as in raid.js.
 const PREPULL = 20;
 // Nothing here has a longer cooldown than Rebirth's half hour.
@@ -165,6 +165,12 @@ WDW.fightReader = function (gaps = false) {
     return u;
   }
 
+  // The last few things that hurt a raider, for when they die of them.
+  function struck(f, t, spell, amount) {
+    const hits = hurt[f[6]] = hurt[f[6]] || [];
+    hits.push({ t, spell, by: f[2] === 'nil' || f[1] === f[5] ? '' : f[2], amount });
+    if (hits.length > LAST_HITS) hits.shift();
+  }
   function damage(f, at) {
     // Melee lines have no spell, so what follows sits three fields earlier.
     const swing = f[0] === 'SWING_DAMAGE', base = swing ? 28 : 31, t = at - started;
@@ -175,13 +181,10 @@ WDW.fightReader = function (gaps = false) {
     const who = mine ? f[2] : ownerOf(f[1]);
     if (isPlayer(f[5])) {
       if (mine && f[1] === f[5] && WDW.BLASTS.includes(+f[9])) blasted(f, t, amount);
-      if (!who) {
-        count(tallyOf(f[6]).taken, name, amount, crit);
-        const hits = hurt[f[6]] = hurt[f[6]] || [];
-        hits.push({ t, spell: name, by: f[2] === 'nil' ? '' : f[2], amount });
-        if (hits.length > LAST_HITS) hits.shift();
-      }
-      return;
+      // From anybody: mind controlled raiders hit the others, some of a boss's spells hit in the
+      // name of whoever has them, and its adds can count as a raider's (Fragmented Soul).
+      count(tallyOf(f[6]).taken, swing && who ? `Melee (${mine ? 'raiders' : f[2]})` : name, amount, crit);
+      return struck(f, t, name, amount);
     }
     if (!isCreature(f[5])) return;
     // A melee line's health is the attacker's.
@@ -428,6 +431,9 @@ WDW.fightReader = function (gaps = false) {
         if (detail && by) count(tallyOf(by).shields, f[n - 5], +f[n - 3] || 0, false);
         return;
       }
+      // What kills at once has no damage to it, and a fall has no spell.
+      if (kind === 'SPELL_INSTAKILL') { if (detail && isPlayer(f[5])) struck(f, at - started, f[10], 0); return; }
+      if (kind === 'ENVIRONMENTAL_DAMAGE') { if (detail && isPlayer(f[5])) { count(tallyOf(f[6]).taken, f[28], +f[29] || 0, false); struck(f, at - started, f[28], +f[29] || 0); } return; }
       if (isPlayer(f[1])) strength(f, at);
       if (detail) { rage(f, at - started); mana(f, at - started); }
       // Only read for what the one hit has left.
@@ -477,7 +483,8 @@ WDW.fightReader = function (gaps = false) {
       }
       if (kind === 'SPELL_CAST_START') { if (isPlayer(f[1])) begun[f[2]] = { spell: +f[9], at }; return; }
       if (kind === 'SPELL_CAST_SUCCESS') {
-        if (!isPlayer(f[1])) { if (f[13] && isPlayer(f[13])) owners[f[1]] = f[13]; return; }
+        if (!isPlayer(f[1])) { // An enemy with a raider for an owner is still an enemy: the log says so of a boss's adds.
+        if (f[13] && isPlayer(f[13]) && !(+f[3] & 0x40)) owners[f[1]] = f[13]; return; }
         spells[f[9]] = f[10];
         return cast(f, at);
       }
