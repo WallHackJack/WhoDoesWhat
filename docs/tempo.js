@@ -18,18 +18,16 @@ const isShort = (n) => (n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n
 // "Restore Mana" is a potion's spell; people know the potion.
 const spellName = WDW.spellName = (detail, id) => (WDW.SPELLS[id] || [])[1] || detail.spells[id] || 'Spell ' + id;
 
-// Raiders with a sheet, best first: [{ who, sheet, pulls: [grade or null], score }]. The
-// score is the pulls' own, by how long each lasted.
+// Raiders with a sheet, best first: [{ who, sheet, pulls: [grade or null], score, seconds }].
+// The score is the pulls' own, by how long each lasted. A druid can be here as cat and bear.
 WDW.gradedRaiders = function (result) {
   const out = [], all = WDW.kits(result.pulls);
-  for (const who in result.classes) {
-    const sheet = WDW.sheetFor(result.classes[who], result.specs[who]);
-    if (!sheet) continue;
+  for (const who in result.classes) for (const sheet of WDW.sheetsFor(result.classes[who], result.specs[who])) {
     const pulls = result.pulls.map((p) => (p.detail ? WDW.grade(sheet, p.detail, who, all[who]) : null)), real = pulls.filter(Boolean);
     if (!real.length) continue;
     const seconds = real.reduce((sum, g) => sum + g.seconds, 0);
     const score = real.reduce((sum, g) => sum + g.score * g.seconds, 0) / seconds;
-    out.push({ who, sheet, pulls, score, letter: WDW.letter(score) });
+    out.push({ who, sheet, pulls, score, seconds, letter: WDW.letter(score) });
   }
   return out.sort((a, b) => b.score - a.score);
 };
@@ -197,22 +195,20 @@ function timed(look, ...lanes) {
 // ---------------------------------------------------------------------------
 
 const RANKS = [['Poor', 'F'], ['Fine', 'C'], ['Good', 'A'], ['Perfect', 'S']];
-// Every Death Mark or Bite as a bar where it hit, as tall as it hit hard.
+// Every one of the sheet's strikes as a bar where it hit, as tall as it hit hard.
 function hitsLane(look, sheet) {
-  const cat = sheet.key === 'cat', all = cat ? WDW.bites(look).map((b) => ({ ...b, rank: b.good ? 3 : b.points >= 5 && b.rip >= 3 ? 1 : 0 })) : WDW.deathMarks(look);
+  const all = sheet.strikes ? sheet.strikes.all(look) : [];
   if (!all.length) return [];
-  const box = track(look, 'hits'), most = Math.max(...all.map((m) => m.burst), 1), name = cat ? 'Ferocious Bite' : 'Death Mark';
+  const box = track(look, 'hits'), most = Math.max(...all.map((m) => m.burst), 1), name = sheet.strikes.spell, ranked = all.some((m) => m.rank !== null);
   for (const m of all) {
-    const [word, letter] = RANKS[m.rank];
-    const has = cat ? [`${m.points} points`, m.energy === null ? 'free' : `${m.energy} energy${m.clear ? ' on Clearcasting' : ''}`, m.rip ? `${m.rip.toFixed(1)} seconds of Rip left` : 'no Rip up']
-      : [`${m.points} points`, ...[['garrote', 'Garrote'], ['rupture', 'Rupture'], ['hemo', 'Hemorrhage']].map(([key, spell]) => (m[key] ? spell + ' up' : `no ${spell}`))];
-    const bar = piece('hit q-' + letter, m.t, undefined, look.detail.seconds, `${word} ${name}`, `${clock(m.t)}: ${has.join(', ')}. ` + (m.burst ? `Hit for ${whole(m.burst)}${m.crit ? ', a critical' : ''}.` : 'No hit was logged.'));
+    const [word, letter] = m.rank === null ? ['', 'B'] : RANKS[m.rank];
+    const bar = piece('hit q-' + letter, m.t, undefined, look.detail.seconds, `${word} ${name}`.trim(), `${clock(m.t)}${m.has.length ? `: ${m.has.join(', ')}` : ''}. ` + (m.burst ? `Hit for ${whole(m.burst)}${m.crit ? ', a critical' : ''}.` : 'No hit was logged.'));
     bar.style.height = Math.max(12, m.burst / most * 100) + '%';
     if (m.crit) bar.classList.add('crit');
     box.append(bar);
   }
   const best = all.reduce((a, b) => (b.burst > a.burst ? b : a));
-  const row = lane(cat ? 'Bites' : 'Death Mark hits', `${all.filter((m) => m.rank === 3).length} of ${all.length} perfect`, box);
+  const row = lane(sheet.strikes.name, ranked ? `${all.filter((m) => m.rank === 3).length} of ${all.length} perfect` : String(all.length), box, '', [name]);
   const key = el('p', 'note key', ...RANKS.filter((_, i) => all.some((m) => m.rank === i)).reverse().map(([word, letter]) => el('span', '', el('i', 'q-' + letter), word)),
     best.burst ? ` Biggest: ${whole(best.burst)} at ${clock(best.t)}.` : '');
   return [row, key];
@@ -231,17 +227,19 @@ function openerStrip(look, sheet) {
 // What was made of each big buff: the damage in it beside the usual, and what else ran.
 function burstCards(look, sheet) {
   const { detail, who } = look, alive = length(look.alive), usual = look.damage / (alive || 1);
-  const windows = look.detail.auras.filter((a) => a.on === who && a.to - a.from > 3 && sheet.bursts.includes(look.name(a.spell))).sort((a, b) => a.from - b.from);
+  const windows = look.detail.auras.filter((a) => a.on === who && a.to - a.from > 3 && sheet.bursts.includes(look.name(a.spell))).sort((a, b) => a.from - b.from)
+    // Some buffs are two spells of one name, put on together.
+    .filter((a, i, all) => !all.slice(0, i).some((b) => look.name(b.spell) === look.name(a.spell) && Math.abs(a.from - b.from) < 1));
   if (!windows.length || !usual) return [];
-  const finisher = sheet.key === 'cat' ? 'Ferocious Bite' : 'Death Mark';
+  const finisher = sheet.strikes && sheet.strikes.spell;
   return [el('div', 'bursts', el('h5', '', 'Burst windows'), el('div', 'cards', ...windows.map((w) => {
     const rate = look.pace(w.from, w.to), times = rate / usual, name = look.name(w.spell);
     const landed = detail.hits.filter((h) => h.who === who && h.spell === finisher && h.t >= w.from && h.t <= w.to);
     const withIt = [...new Set([...windows.filter((o) => o !== w && Math.min(o.to, w.to) - Math.max(o.from, w.from) > 3).map((o) => look.name(o.spell)),
-      ...(length(WDW.spans.cross(look.up(['Windfury Totem'], 'raid', 'anyone'), [[w.from, w.to]])) > (w.to - w.from) / 2 ? ['Windfury'] : [])])];
+      ...(sheet.melee && length(WDW.spans.cross(look.up(['Windfury Totem'], 'raid', 'anyone'), [[w.from, w.to]])) > (w.to - w.from) / 2 ? ['Windfury'] : [])])];
     return el('div', 'card', el('b', '', WDW.spellPicture(name, 22), name), el('span', 'note', `${clock(w.from)} to ${clock(w.to)}`),
       el('strong', times >= 1.25 ? 'good' : times < 0.9 ? 'bad' : '', `${times.toFixed(1)}x`), el('span', '', `${whole(rate)} a sec`),
-      el('span', 'note', `${landed.length} ${finisher} hit${landed.length === 1 ? '' : 's'}` + (withIt.length ? `, with ${withIt.join(' and ')}` : ', on its own')));
+      el('span', 'note', (finisher ? `${landed.length} ${finisher} hit${landed.length === 1 ? '' : 's'}, ` : '') + (withIt.length ? `with ${withIt.join(' and ')}` : 'on its own')));
   })), el('p', 'note', `Against ${whole(usual)} a second over the time alive.`))];
 }
 
@@ -264,12 +262,22 @@ function marksList(grade) {
 }
 const fixes = (grade, count) => [...grade.marks].sort((a, b) => b.lost - a.lost).filter((m) => m.lost >= 1.5).slice(0, count);
 
+// What a healer healed with, the most first, and how much of it was not needed.
+function healing(look) {
+  const t = look.detail.tally[look.who];
+  if (!t) return null;
+  const all = Object.entries(t.healing).sort((a, b) => b[1][1] - a[1][1]), total = all.reduce((sum, [, d]) => sum + d[1], 0), over = t.spilled.healing;
+  if (!total) return null;
+  return el('p', 'note', `Healed ${whole(total / look.detail.seconds)} a second, and ${percent(over / (total + over))} on top was more than anyone needed. Most of it: `
+    + all.slice(0, 4).map(([name, d]) => `${name} ${percent(d[1] / total)}`).join(', ') + '.');
+}
+
 function raiderFight(raider, index) {
   const { who, sheet, pulls } = raider, { detail } = shown.pulls[index], look = WDW.look(detail, who), grade = pulls[index];
   if (!look.mine.some((c) => c.t >= 0)) return null;
   const kit = kits[who] || new Set(), has = (bar) => !bar.ifSeen || bar.spells.some((s) => kit.has(s));
   const within = sheet.within ? sheet.within(look) : look.spans;
-  const bars = sheet.bars.filter((bar) => has(bar) && (bar.on !== 'self' || look.up(bar.spells, 'self', 'anyone').length)).map((bar) =>
+  const bars = sheet.bars.filter((bar) => has(bar) && ((bar.on !== 'self' && !bar.maybe) || look.up(bar.spells, bar.on, 'anyone').length)).map((bar) =>
     (bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name))));
 
   // The same boss, on this raider's best other try.
@@ -277,6 +285,7 @@ function raiderFight(raider, index) {
   const ghost = rivals.sort((a, b) => b.g.score - a.g.score)[0];
   const mine = pace(detail, who), theirs = ghost ? pace(ghost.p.detail, who) : [], most = Math.max(...mine, ...theirs, 1);
   const line = (rates) => rates.slice(0, Math.ceil(detail.seconds)).map((d, t) => [Math.min(t + 0.5, detail.seconds), d / most]);
+  const healer = sheet.role === 'healer', healed = healer ? healing(look) : null;
   const damage = lane('Damage', isShort(look.damage / detail.seconds) + ' a sec', plot(look, 'pace', curve(line(mine), detail.seconds, 'mine'), ...(ghost ? [curve(line(theirs), detail.seconds, 'ghost')] : [])), 'Over the whole fight, pets included, as damage meters count it. The line is evened out over five seconds');
 
   // What the boss did to them, and what everybody plays around.
@@ -287,19 +296,20 @@ function raiderFight(raider, index) {
   const race = ghost && raceLine(mine, theirs, detail.seconds, ghost);
   const others = pulls.map((g, i) => (g && i !== index ? { g, look: WDW.look(shown.pulls[i].detail, who) } : null)).filter(Boolean);
   const medals = WDW.medals(sheet, look, grade, { pulls: others.length, score: Math.max(0, ...others.map((o) => o.g.score)),
-    burst: Math.max(0, ...(sheet.key === 'subtlety' ? others.flatMap((o) => WDW.deathMarks(o.look).map((m) => m.burst)) : [])) });
+    burst: Math.max(0, ...(sheet.strikes ? others.flatMap((o) => sheet.strikes.all(o.look).map((m) => m.burst)) : [])) });
   return el('article', 'graded', el('div', 'graded-head',
     grade ? WDW.badge(grade.letter, grade.score, true) : el('div', 'badge big none', el('b', '', '?')),
     el('div', 'graded-name', WDW.raiderLabel(who), el('p', 'note', sheet.title + (look.deaths.length ? `, died at ${look.deaths.map((d) => clock(d.t)).join(' and ')}` : ''))),
     grade ? el('div', 'fixes', el('h5', '', first.length ? 'Fix this first' : 'Nothing to fix'), first.length ? el('ol', '', ...first.map((m) => el('li', '', m.fix(m), el('span', 'worth', `${Math.round(m.lost)} points`))))
       : el('p', 'note', 'Full marks nearly everywhere. Go again!'))
-      : el('p', 'note', sheet.key === 'cat' ? 'Too little time as a cat to grade.' : 'Too short to grade.')),
+      : el('p', 'note', sheet.short || 'Too short to grade.')),
   ...(medals.length ? [el('ul', 'medals', ...medals.map((m) => el('li', '', el('b', '', m.name), el('span', '', m.line))))] : []),
   ...(grade ? [marksList(grade)] : []),
-  openerStrip(look, sheet),
-  ...burstCards(look, sheet),
-  timed(look, damage, ...hitsLane(look, sheet), ...bars, ...mechanics),
-  ...(ghost ? [el('p', 'note', `The pale line is this raider's best other pull here: number ${ghost.i + 1}, graded ${ghost.g.letter}. ${race}`)] : []));
+  ...(sheet.opener ? [openerStrip(look, sheet)] : []),
+  ...(sheet.role === 'healer' ? [] : burstCards(look, sheet)),
+  ...(healed ? [healed] : []),
+  timed(look, ...(healer ? [] : [damage]), ...hitsLane(look, sheet), ...bars, ...mechanics),
+  ...(ghost && !healer ? [el('p', 'note', `The pale line is this raider's best other pull here: number ${ghost.i + 1}, graded ${ghost.g.letter}. ${race}`)] : []));
 }
 
 // ---------------------------------------------------------------------------
@@ -330,6 +340,47 @@ function sharedLane(look, buff) {
     box.append(node);
   }
   return lane(buff.name, percent(covered / seconds), box, 'Across everyone who had it at some point in the fight', buff.spells);
+}
+
+// One report at a time, by the raider picked here, who stays picked from fight to fight and
+// is the first one shown next time.
+const CHOSEN = 'wdw.raider', idOf = (r) => `${WDW.displayName(r.who)} ${r.sheet.key}`;
+let chosen = '', role = '';
+try { chosen = localStorage.getItem(CHOSEN) || ''; } catch { /* off: the best is shown */ }
+function choose(raider) {
+  chosen = idOf(raider);
+  try { localStorage.setItem(CHOSEN, chosen); } catch { /* off: until the page closes */ }
+}
+const ROLES = [['', 'Everyone'], ['damage', 'Damage'], ['tank', 'Tanks'], ['healer', 'Healers']];
+function rolePicks() {
+  const has = ROLES.filter(([key]) => !key || graded.some((r) => r.sheet.role === key));
+  if (!has.some(([key]) => key === role)) role = '';
+  return has.length < 3 ? [] : [el('div', 'picks', ...has.map(([key, text]) => {
+    const b = el('button', 'quiet', text);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', key === role);
+    b.addEventListener('click', () => { role = key; WDW.redraw($('tempo'), draw); });
+    return b;
+  }))];
+}
+function reports(index) {
+  const { detail } = shown.pulls[index], score = (r) => (r.pulls[index] ? r.pulls[index].score : -1);
+  // Whoever has two sheets shows here with the one they were playing.
+  const here = graded.filter((r) => WDW.look(detail, r.who).mine.some((c) => c.t >= 0) && (r.pulls[index] || !graded.some((o) => o !== r && o.who === r.who && (o.pulls[index] || o.seconds > r.seconds))))
+    .sort((a, b) => score(b) - score(a));
+  if (!here.length) return [];
+  const picks = rolePicks(), listed = here.filter((r) => !role || r.sheet.role === role);
+  const open = listed.find((r) => idOf(r) === chosen) || listed.find((r) => chosen.startsWith(WDW.displayName(r.who) + ' ')) || listed[0];
+  const tiles = listed.map((r) => {
+    const g = r.pulls[index], name = el('b', '', WDW.displayName(r.who)), b = el('button', 'raider-pick', g ? WDW.badge(g.letter, g.score) : el('div', 'badge none', el('b', '', '?')), el('span', '', name, el('small', '', r.sheet.title)));
+    b.type = 'button';
+    name.style.color = WDW.CLASSES[r.sheet.className].color;
+    b.setAttribute('aria-pressed', r === open);
+    b.addEventListener('click', () => { choose(r); WDW.redraw($('tempo'), draw); });
+    return b;
+  });
+  return [WDW.section('Reports', 'Everyone in this fight by grade. Pick one to see how it went.', ...picks, el('div', 'raider-picks', ...tiles)),
+    ...(open ? [raiderFight(open, index)] : [el('p', 'note', 'Nobody of that kind was in this fight.')])];
 }
 
 const POTION = { name: 'Potions', get spells() { return WDW.potionSpells; }, cooldown: WDW.POTION_SECONDS, potion: true, icons: true };
@@ -384,7 +435,7 @@ function fightView(index) {
   const pull = shown.pulls[index], { detail } = pull;
   if (!detail || !detail.units.size) return [el('p', 'note', 'Too short to show anything.')];
   const look = nobody(detail), out = [];
-  for (const raider of graded) { const view = raiderFight(raider, index); if (view) out.push(view); }
+  out.push(...reports(index).filter(Boolean));
   const mechanics = WDW.mechanicLanes(look);
   if (mechanics.length) out.push(WDW.section('Boss mechanics', 'Bars are as tall as how many raiders or adds at once. Hover one for who and when.', timed(look, ...bossLane(look), ...mechanics)));
   const boss = look.bosses[target] || look.bosses[0];
@@ -417,7 +468,7 @@ function fightView(index) {
 // ---------------------------------------------------------------------------
 
 // One pip a fight, filled as far as it went, each opening its fight.
-function pips(values, describe, className = '') {
+function pips(values, describe, className = '', before = () => {}) {
   return el('div', 'pips ' + className, ...values.map((v, i) => {
     const pip = el('button', 'pip', el('i')), pull = shown.pulls[i];
     pip.type = 'button';
@@ -428,7 +479,7 @@ function pips(values, describe, className = '') {
     }
     WDW.tip(pip, { name: `${i + 1}. ${pull.boss}`, line: v === null ? 'Nothing to show' : describe(v) });
     pip.setAttribute('role', 'button');
-    pip.addEventListener('click', () => open(i));
+    pip.addEventListener('click', () => { before(); open(i); });
     return pip;
   }));
 }
@@ -448,13 +499,13 @@ const usesOf = (detail, who, bar) => {
 
 function nightView() {
   const out = [], up = (v) => `Up ${percent(v.share)} of the time`, drunk = (v) => `${v.used} of ${v.of}`;
-  if (graded.length) out.push(WDW.section('Grades', 'A first try at grading, for Subtlety rogues and feral cats so far. Every fight is a pip: pick one to open it.', ...graded.map((r) => {
+  if (graded.length) out.push(WDW.section('Grades', "A first try at grading how each spec was played, not how much it did. Healers are graded on habits alone, since how much there was to heal isn't theirs to choose. Every fight is a pip: pick one to open it.", ...rolePicks(), ...graded.filter((r) => !role || r.sheet.role === role).map((r) => {
     const lost = new Map();
     for (const g of r.pulls) if (g) for (const m of g.marks) { const l = lost.get(m.key) || { name: m.name, points: 0 }; l.points += m.lost * g.seconds; lost.set(m.key, l); }
     const [worst] = [...lost.values()].sort((a, b) => b.points - a.points), seconds = r.pulls.reduce((sum, g) => sum + (g ? g.seconds : 0), 0);
     return el('article', 'graded brief', el('div', 'graded-head', WDW.badge(r.letter, r.score, true),
       el('div', 'graded-name', WDW.raiderLabel(r.who), el('p', 'note', r.sheet.title), ...(worst ? [el('p', 'note', `Costs the most: ${worst.name}, ${Math.round(worst.points / seconds)} points a fight`)] : [])),
-      pips(r.pulls.map((g) => g && { share: g.score / 100, letter: g.letter, score: g.score }), (v) => `${v.letter}, ${Math.round(v.score)} out of 100`, 'tall')));
+      pips(r.pulls.map((g) => g && { share: g.score / 100, letter: g.letter, score: g.score }), (v) => `${v.letter}, ${Math.round(v.score)} out of 100`, 'tall', () => choose(r))));
   })));
   const debuffs = WDW.RAID_DEBUFFS.map((d) => nightRow(d.name, (detail) => {
     const look = nobody(detail), boss = look.bosses[0], within = boss && WDW.spans.cross(look.open, look.main(boss)), share = boss && look.share(d.spells, boss.guid, 'anyone', within);

@@ -14,7 +14,7 @@ const whole = (n) => Math.round(n).toLocaleString();
 // ---------------------------------------------------------------------------
 
 function sums(who, pulls) {
-  const mine = { who, pulls: 0, seconds: 0, alive: 0, damage: {}, healing: {}, taken: {}, casts: {}, missed: {}, stopped: {}, cleansed: {}, points: 0, energy: 0, onBoss: 0, active: 0, wore: [], gear: null, killers: {}, deaths: 0, dead: 0, looks: [] };
+  const mine = { who, pulls: 0, seconds: 0, alive: 0, damage: {}, healing: {}, taken: {}, casts: {}, missed: {}, stopped: {}, cleansed: {}, points: 0, energy: 0, over: 0, onBoss: 0, active: 0, wore: [], gear: null, killers: {}, deaths: 0, dead: 0, looks: [] };
   const merge = (into, from) => { for (const name in from) { const to = into[name] = into[name] || [0, 0, 0]; from[name].forEach((n, i) => { to[i] += n; }); } };
   for (const { detail } of pulls) {
     const look = WDW.look(detail, who), casts = look.mine.filter((c) => c.t >= 0);
@@ -28,7 +28,7 @@ function sums(who, pulls) {
     const t = detail.tally[who];
     if (t) { merge(mine.damage, t.damage); merge(mine.healing, t.healing); merge(mine.taken, t.taken); merge(mine.stopped, t.stopped); merge(mine.cleansed, t.cleansed);
       for (const how in t.missed) mine.missed[how] = (mine.missed[how] || 0) + t.missed[how];
-      mine.points += t.spilled.points; mine.energy += t.spilled.energy;
+      mine.points += t.spilled.points; mine.energy += t.spilled.energy; mine.over += t.spilled.healing || 0;
       for (const boss of look.bosses) mine.onBoss += t.to[boss.guid] || 0; }
     mine.active += length(look.active);
     if (detail.wore[who]) mine.wore.push(detail.wore[who]);
@@ -58,12 +58,14 @@ const plain = (value, text = whole(value)) => ({ value, text });
 // [name, cell for a raider's sums]; a row nobody has anything in is left out.
 function rowsFor(people, kits) {
   const per = (n, m) => (m.alive ? n / m.alive * 60 : 0), groups = [];
-  const graded = new Map(WDW.gradedRaiders(killsOnly ? { ...shown, pulls: shown.pulls.filter((p) => p.kill) } : shown).map((r) => [r.who, r]));
+  // A druid graded as both cat and bear goes by the longer one here.
+  const graded = new Map(WDW.gradedRaiders(killsOnly ? { ...shown, pulls: shown.pulls.filter((p) => p.kill) } : shown).sort((a, b) => a.seconds - b.seconds).map((r) => [r.who, r]));
   groups.push(['Overview', [
     ['Grade', (m) => { const g = graded.get(m.who); return g ? { value: g.score, text: `${g.letter} ${Math.round(g.score)}`, letter: g.letter, full: 100 } : null; }],
     ['Fights', (m) => plain(m.pulls)],
     ['Damage a second', (m) => plain(m.total('damage') / (m.seconds || 1))],
     ['Healing a second', (m) => (m.total('healing') / (m.seconds || 1) >= 20 ? plain(m.total('healing') / m.seconds) : null)],
+    ['Healing not needed', (m) => { const all = m.total('healing') + m.over; return m.total('healing') / (m.seconds || 1) >= 20 ? { value: m.over / all, text: percent(m.over / all), low: true, full: 1, more: `${whole(m.over)} healed on people who were full already` } : null; }],
     ['Casts a minute', (m) => { const n = per(Object.values(m.casts).reduce((a, b) => a + b, 0), m); return plain(n, n.toFixed(1)); }],
     ['Active', (m) => (m.alive ? { value: m.active / m.alive, text: percent(m.active / m.alive), full: 1, more: 'Casting or on the global cooldown, of the time alive. Classes that wait for energy sit lower.' } : null)],
     ['Damage on bosses', (m) => (m.total('damage') ? { value: m.onBoss / m.total('damage'), text: percent(m.onBoss / m.total('damage')), full: 1, more: `${whole(m.onBoss)} of ${whole(m.total('damage'))}` } : null)],
@@ -109,11 +111,12 @@ function rowsFor(people, kits) {
   }])]);
   const listed = new Set(bars.map((b) => b.name));
   groups.push(['Big cooldowns, used of possible', WDW.COOLDOWNS.filter((c) => !listed.has(c.name)).map((c) => [c.name, (m) => ((kits[m.who] || new Set()).has(c.name) ? (c.saved ? plain(uses(m.looks, c).used) : outOf(uses(m.looks, c))) : null)])]);
-  const finishers = [['Death Mark', 'Death Marks, perfect', (look) => WDW.deathMarks(look).map((d) => d.rank === 3)], ['Ferocious Bite', 'Bites at the right time', (look) => WDW.bites(look).map((b) => b.good)]];
-  groups.push(['Finishers', [
-    ...finishers.map(([spell, name, get]) => [name, (m) => {
-      if (!m.casts[spell]) return null;
-      const all = m.looks.flatMap(get);
+  // The hits each spec's sheet looks at one by one.
+  const timed = [...new Map([...sheets.values()].filter((s) => s && s.strikes).map((s) => [s.key, s])).values()];
+  groups.push(['Hits and finishers', [
+    ...timed.map((sheet) => [`${sheet.strikes.name}, perfect`, (m) => {
+      const all = sheets.get(m.who) === sheet ? m.looks.flatMap((look) => sheet.strikes.all(look)).filter((s) => s.rank !== null).map((s) => s.rank === 3) : [];
+      if (!all.length) return null;
       return { value: all.filter(Boolean).length / all.length, text: `${all.filter(Boolean).length} of ${all.length}`, full: 1 };
     }]),
     ['Average points spent', (m) => {
@@ -199,7 +202,7 @@ function table(people, kits) {
 // ---------------------------------------------------------------------------
 
 // Every graded pull this browser has seen, kept in it alone.
-const KEPT = 'wdw.grades', MOST = 600;
+const KEPT = 'wdw.grades', MOST = 6000;
 const readKept = () => { try { return JSON.parse(localStorage.getItem(KEPT) || '[]').filter((p) => [p.who, p.sheet, p.title, p.className, p.boss].every((s) => typeof s === 'string') && [p.at, p.score, p.dps].every(Number.isFinite)); } catch { return []; } };
 function gradesOf(result) {
   return WDW.gradedRaiders(result).flatMap((r) => r.pulls.map((g, i) => g && { who: WDW.displayName(r.who), sheet: r.sheet.key, title: r.sheet.title, className: r.sheet.className, boss: result.pulls[i].boss,
@@ -280,7 +283,7 @@ function draw() {
       adder(byClass, classes),
       pick('Kills only', killsOnly, '', () => { killsOnly = !killsOnly; WDW.redraw($('stats'), draw); })),
     ...(people.length ? [table(people, kits)] : [el('p', 'note', 'Nobody picked was in these fights.')]),
-    ...(byClass[chosen].some((who) => sheeted.has(who)) ? [] : [el('p', 'note', 'Bars, cooldowns and grades are made one spec at a time. Subtlety rogue and feral cat are in so far.')]),
+    ...(byClass[chosen].some((who) => sheeted.has(who)) ? [] : [el('p', 'note', 'No fight here was long enough to grade any of them.')]),
     el('p', 'note', 'Damage and healing are over the whole of each fight, pets included and shields left out. Casts are over the time alive. What is kept up counts only while alive with the boss in reach of weapons.'),
     ...rankings());
 }

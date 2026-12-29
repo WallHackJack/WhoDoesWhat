@@ -1,9 +1,13 @@
 // What matters for each spec: the bars the Tempo tab draws and the marks a pull is graded
-// on. Another spec is another entry in SHEETS; the page needs nothing else.
+// on. Another spec is another entry in SHEETS; the page needs nothing else. The two here are
+// the first ones, with the marks every spec shares; specs.js has all the others.
 //
 // Bars: { name, on: 'boss' | 'self', spells }           something kept up
+//             `maybe` hides it in a fight where nobody had it
 //       { name, spells, cooldown, resets, lasts }       something pressed; `lasts` names its buff
 // Marks: { key, name, weight, zero, full, show, get(look, within, kit), fix(mark) }
+// Strikes: the hits worth a look one by one, { spell, name, all(look) } giving
+//       [{ t, burst, crit, rank, has }], rank being 0 to 3, or null where any time is as good.
 //       `zero` earns nothing and `full` everything. The numbers start from SixtySim's
 //       (sixtysim.com) three-minute fights and what its top players press a minute, then
 //       leave room for bosses that move. They are a first try, not a verdict.
@@ -17,20 +21,22 @@ const clock = (t) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Mat
 Object.assign(WDW, { percent, clock });
 
 // `grace` is how long it may take to get it going.
-const kept = (key, name, spell, weight, zero, full, grace = 4, by = 'me') => ({
+const kept = (key, name, spell, weight, zero, full, grace = 4, by = 'me', on = 'boss') => ({
   key, name, weight, zero, full, show: percent,
   get(look, all) {
     const within = settled(all, grace);
-    return { value: look.share([spell], 'boss', by, within), hole: look.hole(look.up([spell], 'boss', by), within) };
+    const spells = [].concat(spell);
+    return { value: look.share(spells, on, by, within), hole: look.hole(look.up(spells, on, by), within) };
   },
-  fix: (m) => `${spell} was missing ${percent(1 - m.value)} of the time.` + (m.hole ? ` Longest gap: ${clock(m.hole[0])} to ${clock(m.hole[1])}.` : ''),
+  fix: (m) => `${name} was missing ${percent(1 - m.value)} of the time.` + (m.hole ? ` Longest gap: ${clock(m.hole[0])} to ${clock(m.hole[1])}.` : ''),
 });
-// `unless` names a buff that makes pressing it pointless.
-const rate = (key, name, spell, weight, zero, full, fix, { grace = 2, unless } = {}) => ({
+// `unless` names a buff that makes pressing it pointless, `only(look, kit)` says who it is for.
+const rate = (key, name, spell, weight, zero, full, fix, { grace = 2, unless, only } = {}) => ({
   key, name, weight, zero, full, show: minute, fix: (m) => `${fix} You got ${m.value.toFixed(1)} a minute, and ${full} is full marks.`,
-  get(look, all) {
+  get(look, all, kit) {
+    if (only && !only(look, kit)) return null;
     const within = unless ? WDW.spans.without(all, look.up([unless], 'self', 'anyone')) : all;
-    return length(within) < 20 ? null : look.casts([spell]).filter((c) => inside(within, c.t)).length / length(settled(within, grace)) * 60;
+    return length(within) < 20 ? null : look.casts([].concat(spell)).filter((c) => inside(within, c.t)).length / length(settled(within, grace)) * 60;
   },
 });
 const capped = (weight) => ({
@@ -114,7 +120,9 @@ const SUB_OPENER = [
   { name: 'Hemorrhage', spells: ['Hemorrhage'] }, { name: 'Premeditation', spells: ['Premeditation'] },
   { name: 'Death Mark', spells: ['Death Mark'] }];
 const subtlety = {
-  key: 'subtlety', className: 'Rogue', specs: ['Subtlety'], title: 'Subtlety Rogue',
+  key: 'subtlety', className: 'Rogue', specs: ['Subtlety'], title: 'Subtlety Rogue', role: 'damage', melee: true,
+  strikes: { spell: 'Death Mark', name: 'Death Mark hits', all: (look) => WDW.deathMarks(look).map((m) => ({ ...m,
+    has: [`${m.points} points`, ...[['garrote', 'Garrote'], ['rupture', 'Rupture'], ['hemo', 'Hemorrhage']].map(([key, spell]) => (m[key] ? spell + ' up' : `no ${spell}`))] })) },
   opener: SUB_OPENER,
   bars: [
     { name: 'Garrote', on: 'boss', spells: ['Garrote'] },
@@ -164,7 +172,10 @@ const CAT_OPENER = [
   { name: 'Combat potion', any: true, spells: FRENZY.spells }, { name: 'Shred', spells: ['Shred'] },
   { name: 'Rip', spells: ['Rip'] }, { name: 'Shifting Power', spells: ['Shifting Power'] }];
 const cat = {
-  key: 'cat', className: 'Druid', specs: ['Feral', 'Guardian'], title: 'Feral Cat',
+  key: 'cat', className: 'Druid', specs: ['Feral', 'Guardian'], title: 'Feral Cat', role: 'damage', melee: true,
+  short: 'Too little time as a cat to grade.',
+  strikes: { spell: 'Ferocious Bite', name: 'Bites', all: (look) => WDW.bites(look).map((b) => ({ ...b, rank: b.good ? 3 : b.safe ? 1 : 0,
+    has: [`${b.points} points`, b.energy === null ? 'free' : `${b.energy} energy${b.clear ? ' on Clearcasting' : ''}`, b.rip ? `${b.rip.toFixed(1)} seconds of Rip left` : 'no Rip up'] })) },
   opener: CAT_OPENER,
   // Only the time in cat form is a cat's to answer for.
   within: (look) => {
@@ -213,16 +224,22 @@ WDW.medals = function (sheet, look, grade, best) {
     if (longest >= 5) give('Executioner', `${longest} perfect Death Marks in a row`);
     if (top && top > best.burst && best.pulls) give('Big one', `The hardest Death Mark of the night for this raider: ${top.toLocaleString()}`);
     if (mark('garrote').value >= 0.95 && mark('rupture').value >= 0.9) give('Bled dry', 'Garrote and Rupture hardly ever fell off');
-  } else {
+  } else if (sheet.key === 'cat') {
     if (mark('rip').value >= 0.85 && mark('rake').value >= 0.85) give('Bled dry', 'Rip and Rake hardly ever fell off');
     if (mark('shift').value >= 6) give('Shapeshifter', `${mark('shift').value.toFixed(1)} Shifting Powers a minute`);
     if (WDW.bites(look).filter((b) => b.good).length >= 2) give('Big teeth', 'Two or more perfect Ferocious Bites');
+  } else {
+    const all = sheet.strikes ? sheet.strikes.all(look) : [], top = Math.max(0, ...all.map((m) => m.burst));
+    if (top && top > best.burst && best.pulls) give('Big one', `This raider's hardest ${sheet.strikes.spell} of the night: ${top.toLocaleString()}`);
+    if (all.length >= 5 && all.every((m) => m.rank === 3)) give('Flawless', `All ${all.length} ${sheet.strikes.name} at the right time`);
+    for (const [name, key, from, line] of sheet.medals || []) if (mark(key).value >= from) give(name, line);
   }
   if (!grade) return out;
+  if (mark('busy').value >= 0.95) give('Never idle', `Casting ${percent(mark('busy').value)} of the time`);
   if (mark('opener').value === 1) give('By the book', "Every step of the guide's opener");
   if (mark('capped').value >= 0 && mark('capped').value < 0.01) give('Not a drop', 'Hardly any energy wasted');
   if (mark('big').value === 1) give('Empty pockets', 'Every potion and big cooldown used as often as there was time for');
-  if (!missed.PARRY && look.casts(['Hemorrhage', 'Shred', 'Shank']).length > 25) give('Always behind it', 'Nothing was parried');
+  if (sheet.melee && !missed.PARRY && look.mine.length > 25) give('Always behind it', 'Nothing was parried');
   const [light, potion] = [look.up(["Elune's Light"], 'self', 'anyone'), look.up(FRENZY.lasts, 'self', 'anyone')];
   if (length(cross(light, potion)) >= 10) give('All at once', "Elune's Light and a potion together");
   if (best.pulls && grade.score > best.score) give('Personal best', 'Best grade of the night for this raider');
@@ -231,6 +248,8 @@ WDW.medals = function (sheet, look, grade, best) {
 };
 
 WDW.SHEETS = [subtlety, cat];
+// What specs.js builds its sheets from.
+WDW.marks = { kept, rate, capped, big, opener, ELUNE, TEA, FRENZY, BREADTH };
 
 // ---------------------------------------------------------------------------
 // The whole raid's bars

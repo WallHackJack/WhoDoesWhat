@@ -30,6 +30,9 @@ const length = (spans) => spans.reduce((sum, [a, b]) => sum + b - a, 0);
 const inside = (spans, t) => spans.some(([a, b]) => t >= a && t <= b);
 Object.assign(WDW, { spans: { union, cross, without, settled, length, inside } });
 
+// Cast once and then held, for as long as what they leave on someone lasts.
+WDW.CHANNELS = ['Mind Flay', 'Wrack', 'Hurricane', 'Blizzard', 'Rain of Fire', 'Hellfire', 'Volley', 'Drain Life', 'Drain Soul', 'Drain Mana', 'Evocation', 'Tranquility'];
+
 // Potions of every kind share this.
 WDW.POTION_SECONDS = 120;
 
@@ -74,9 +77,11 @@ class Look {
   }
   get seconds() { return length(this.spans); }
   get alive() { return without([[0, this.detail.seconds]], this.dead); }
-  // Casting or waiting out the global cooldown, a second for those who live on energy.
+  // Casting, channeling or waiting out the global cooldown, a second for those who live on energy.
   get active() {
-    return cross(union(this.mine.filter((c) => c.t >= 0).map((c) => [Math.max(0, c.begun), Math.max(c.t, c.begun + (c.energy === null ? 1.5 : 1)) + 0.1])), this.alive);
+    if (this.activeSpans) return this.activeSpans;
+    const channels = this.detail.auras.filter((a) => a.by === this.who && WDW.CHANNELS.includes(this.name(a.spell))).map((a) => [a.from, a.to]);
+    return this.activeSpans = cross(union([...this.mine.filter((c) => c.t >= 0).map((c) => [Math.max(0, c.begun), Math.max(c.t, c.begun + (c.energy === null ? 1.5 : 1)) + 0.1]), ...channels]), this.alive);
   }
   // Damage a second between two times.
   pace(from, to) {
@@ -180,15 +185,16 @@ WDW.Look = Look;
 WDW.LETTERS = [[95, 'S'], [85, 'A'], [70, 'B'], [55, 'C'], [40, 'D'], [0, 'F']];
 WDW.letter = (score) => WDW.LETTERS.find(([from]) => Math.round(score) >= from)[1];
 
-// The spec's sheet for a raider, or null while there is none.
-WDW.sheetFor = (className, spec) => WDW.SHEETS.find((s) => s.className === className && s.specs.includes(spec)) || null;
+// The sheets for a raider's spec: one, or two for a druid who may be a cat and a bear by turns.
+WDW.sheetsFor = (className, spec) => WDW.SHEETS.filter((s) => s.className === className && s.specs.includes(spec));
 
 // One pull graded: { score, letter, marks: [{ ...metric, value, points, lost }] }, or null
 // for one too short to say anything about.
 const SHORTEST = 45;
 WDW.grade = function (sheet, detail, who, kit) {
   const look = WDW.look(detail, who), within = sheet.within ? sheet.within(look) : look.spans;
-  if (length(within) < SHORTEST) return null;
+  // Not there, or only for the first moments of it.
+  if (length(within) < SHORTEST || look.mine.filter((c) => c.t >= 0).length < 3) return null;
   const marks = sheet.marks.map((mark) => {
     const got = mark.get(look, within, kit);
     if (got === null || got === undefined) return null;

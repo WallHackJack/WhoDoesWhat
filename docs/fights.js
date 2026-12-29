@@ -46,7 +46,7 @@ function split(line, start) {
 }
 
 // Spells whose every hit matters on its own.
-const KEEP_HITS = /^(?:Death Mark|Ferocious Bite|Eviscerate)$/;
+const KEEP_HITS = /^(?:Death Mark|Ferocious Bite|Eviscerate|Execute|Mortal Strike|Shield Slam|Pyroblast|Ice Lance|Starfire|Mind Blast|Shadow Bolt|Conflagrate|Lightning Bolt|Chain Lightning|Aimed Shot|Raptor Strike|Hammer of Wrath|Judgement of (?:Command|Righteousness|Fury)|Primal Bite)$/;
 
 // What spends combo points, all of them.
 const FINISHER = /^(?:Death Mark|Rupture|Eviscerate|Slice and Dice|Kidney Shot|Expose Armor|Rip|Ferocious Bite)$/;
@@ -58,8 +58,8 @@ const isCreature = (guid) => guid.startsWith('Creature-') || guid.startsWith('Ve
 
 // What a player did, by spell: { [spell name] = [times, total, crits] }. `missed` has how
 // theirs failed ({ PARRY: 3 }), `stopped` and `cleansed` the spells they put an end to, `to`
-// the damage by who took it, and `spilled` the combo points and energy there was no room for.
-const blank = () => ({ damage: {}, healing: {}, taken: {}, missed: {}, stopped: {}, cleansed: {}, to: {}, spilled: { points: 0, energy: 0 } });
+// the damage by who took it, and `spilled` the combo points, energy and healing there was no room for.
+const blank = () => ({ damage: {}, healing: {}, taken: {}, missed: {}, stopped: {}, cleansed: {}, to: {}, spilled: { points: 0, energy: 0, healing: 0 } });
 const LAST_HITS = 6;
 const stretch = (spans, t) => {
   const last = spans.at(-1);
@@ -262,7 +262,7 @@ WDW.fightReader = function (gaps = false) {
         const missed = tallyOf(f[2]).missed, how = f[kind === 'SWING_MISSED' ? 9 : 12];
         missed[how] = (missed[how] || 0) + 1;
       } else if (kind.endsWith('HEAL')) {
-        if (isPlayer(f[1])) count(tallyOf(f[2]).healing, f[10], Math.max(0, +f[31] - +f[33]), f[35] === '1');
+        if (isPlayer(f[1])) { count(tallyOf(f[2]).healing, f[10], Math.max(0, +f[31] - +f[33]), f[35] === '1'); tallyOf(f[2]).spilled.healing += +f[33] || 0; }
       } else damage(f, at);
     },
     begin(into, at) {
