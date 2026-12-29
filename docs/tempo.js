@@ -484,6 +484,47 @@ function groundLane(look, bar) {
   return lane(bar.name, `${u.used} of ${u.possible}, ${whole(hits)} hits`, box, 'Each block is one Consecration, as wide as it burned and as tall as the hits it landed. The number is its hits', [bar.name]);
 }
 
+// Poisons cured: every press with its picture, who it was for and how long it stayed. They come
+// a second apart, so each takes the first line with room for it, with the names where that
+// leaves the row a fair height.
+function curesLane(look, bar) {
+  const { seconds } = look.detail, scale = railWidth() / seconds, casts = look.casts(bar.spells).filter((c) => c.t >= 0), box = track(look, 'cures'), LINE = 22;
+  const all = casts.map((c) => {
+    const name = look.name(c.spell), on = c.to || look.who, aura = look.detail.auras.find((a) => a.on === on && a.by === look.who && a.spell === c.spell && Math.abs(a.from - c.t) < 0.5);
+    return { c, name, on, until: aura ? aura.to : c.t };
+  });
+  // The first free line for each, left to right: `wide` is how far one reaches, `before` how far back.
+  const lines = (wide, before = () => 0) => {
+    const ends = [];
+    return all.map((x) => {
+      const from = x.c.t * scale, free = ends.findIndex((e) => e <= from - before(x)), line = free < 0 ? ends.length : free;
+      ends[line] = from + wide(x) + 3;
+      return line;
+    });
+  };
+  const bars = (x) => Math.max(20, (x.until - x.c.t) * scale), short = (x) => WDW.displayName(x.on).split(' ')[0], called = (x) => 6 + short(x).length * 7.5;
+  // At the very end the name goes in front.
+  const late = (x) => x.c.t * scale + bars(x) + called(x) > seconds * scale;
+  let at = lines((x) => bars(x) + (late(x) ? 0 : called(x)), (x) => (late(x) ? called(x) : 0)), named = true;
+  if (Math.max(...at) > 5) { at = lines(bars); named = false; }
+  box.style.height = (Math.max(...at) + 1) * LINE + 2 + 'px';
+  all.forEach((x, i) => {
+    const { c, name } = x, lasted = x.until - c.t, what = c.cured || [], kinds = [...new Set(what)].map((k) => (what.filter((w) => w === k).length > 1 ? `${k} ${what.filter((w) => w === k).length} times` : k));
+    const says = `At ${clock(c.t)}${onWhom(look, c)}${lasted > 0.5 ? `, on them for ${Math.round(lasted)} seconds` : ''}. ${kinds.length ? `Cured ${kinds.join(' and ')}` : 'Cured nothing'}`;
+    const press = piece('cure', c.t, undefined, seconds, name, says), face = WDW.spellPicture(name, 18);
+    press.style.left = `min(${c.t / seconds * 100}%, 100% - 20px)`;
+    press.style.top = at[i] * LINE + 2 + 'px';
+    press.style.setProperty('--long', `${Math.min(seconds - c.t, lasted) * scale}px`);
+    press.style.setProperty('--hue', WDW.spellHue([name]) || 'var(--up)');
+    if (!kinds.length) press.classList.add('idle');
+    if (face) press.append(face);
+    if (named) press.append(el('span', late(x) ? 'late' : '', short(x)));
+    box.append(press);
+  });
+  const cured = all.reduce((n, x) => n + (x.c.cured || []).length, 0);
+  return lane(bar.name, `${casts.length}x, ${cured} cured`, box, 'Each icon is one press, with who it was for. The bar is how long Abolish Poison stayed on them, and a faded icon cured nothing. Shown only where one was cast, never graded', bar.spells.filter((s) => all.some((x) => x.name === s)));
+}
+
 // Shots on one cooldown: a block for every press in its own color, as tall as all it did, with
 // how many a Multi-Shot hit. The picture is as wide as there is room for.
 function volleyLane(look, bar) {
@@ -922,7 +963,7 @@ function raiderFight(raider, index) {
   // Rows that show their own hits need none drawn for them.
   const low = (sheet.strikes && sheet.strikes.low) || drawn.some((bar) => bar.volley && struck(bar));
   const draws = (bar) =>
-    (bar.volley ? volleyLane(look, bar) : low && struck(bar) ? lowLane(look, sheet, bar) : bar.ground ? groundLane(look, bar) : bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
+    (bar.volley ? volleyLane(look, bar) : low && struck(bar) ? lowLane(look, sheet, bar) : bar.ground ? groundLane(look, bar) : bar.cures ? curesLane(look, bar) : bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
   // The finisher's presses share a row with its hits.
   const finisher = !low && WDW.FINISHER.test(strike) && sheet.strikes.all(look).length > 0, [below, ...more] = (finisher || low ? [undefined] : drawn.filter(struck).map(draws));
   const strikes = finisher ? blocksLane(look, sheet, drawn.find(struck)) : low ? [] : hitsLane(look, sheet, below), bars = [...(strikes.length ? strikes : below ? [below] : []), ...more, ...drawn.filter((bar) => (low || !struck(bar)) && !isBig(bar)).map(draws)];

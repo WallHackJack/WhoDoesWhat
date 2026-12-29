@@ -582,7 +582,7 @@ sheet('restoshaman', 'Shaman', 'Restoration', 'Restoration Shaman', 'healer', {
 
 WDW.SHEETS.push(...sheets);
 // Any druid may stop for one. Only shown where they did, and never graded.
-for (const s of WDW.SHEETS) if (s.className === 'Druid') s.bars.push({ name: 'Hurricane', spells: ['Hurricane'], ground: true, optional: true });
+for (const s of WDW.SHEETS) if (s.className === 'Druid') s.bars.push({ name: 'Hurricane', spells: ['Hurricane'], ground: true, optional: true }, { name: 'Poison cures', spells: ['Abolish Poison', 'Cure Poison'], cures: true, optional: true });
 
 // ---------------------------------------------------------------------------
 // Big damage cooldowns pressed together, for everyone who does damage
