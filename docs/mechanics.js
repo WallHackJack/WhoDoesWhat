@@ -238,6 +238,31 @@ const people = (list, most) => some([...new Set(list)].map((who) => WDW.displayN
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const long = (a, b) => plural(Math.max(1, Math.round(b - a)), 'second');
 
+// Its picture at every time it came: [[t, what it says, whom or how many]]. Those too close for a
+// picture each share one, with how many raiders or adds that was.
+function stamped(box, look, r, times, face = () => WDW.spellPicture([r.name, ...r.spells])) {
+  const { piece, iconed, railWidth } = WDW.pieces, { seconds } = look.detail, groups = [];
+  if (!face()) return;
+  for (const x of [...times].filter(([t]) => t <= seconds).sort((a, b) => a[0] - b[0])) {
+    const last = groups.at(-1);
+    if (last && (x[0] - last[0][0]) / seconds * railWidth() < 28) last.push(x); else groups.push([x]);
+  }
+  for (const g of groups) {
+    const press = piece('press', Math.max(0, g[0][0]), undefined, seconds, r.name, some(g.map(([, says]) => says), 6)), count = typeof g[0][2] === 'number' ? g.at(-1)[2] : new Set(g.map(([, , whom]) => whom)).size;
+    iconed(press);
+    press.append(face(), count > 1 ? el('b', 'sent', String(count)) : '');
+    box.append(press);
+  }
+}
+// When an aura came, and came again.
+const comes = (a) => [Math.max(0, a.from), ...(a.again || [])];
+// How long that one lasted, or that it was put on again.
+const ran = (a, t) => (t > a.from + 0.01 && t > 0 ? `again at ${clock(t)}` : `${clock(a.from)} to ${clock(a.to)}, ${long(a.from, a.to)}`);
+// A bar with pictures on it leaves them the top fifth.
+const LOW = 0.8;
+// More stacks than this come too fast to number each.
+const FEW = 9;
+
 // Bars as tall as how many of `spans` ([from, to, what]) run at once.
 function piled(box, look, spans, className, most, tell) {
   const { piece } = WDW.pieces, { seconds } = look.detail, edges = [...new Set(spans.flatMap(([a, b]) => [a, b]))].sort((a, b) => a - b);
@@ -250,7 +275,7 @@ function piled(box, look, spans, className, most, tell) {
   const top = most || Math.max(...steps.map(([, , now]) => now.length));
   for (const [a, b, now] of steps) {
     const node = piece(className, a, b, seconds, ...tell(a, b, now));
-    node.style.height = Math.max(25, Math.min(1, now.length / top) * 100) + '%';
+    node.style.height = Math.max(25, Math.min(1, now.length / top) * 100) * LOW + '%';
     box.append(node);
   }
 }
@@ -267,9 +292,10 @@ function ownLane(look, r, who, label) {
   for (const a of mine) for (const [i, [from, n]] of (most ? a.steps : [[a.from, 1]]).entries()) {
     const to = most && a.steps[i + 1] ? a.steps[i + 1][0] : a.to, node = piece('up', from, to, seconds, r.name, `${clock(a.from)} to ${clock(a.to)}, ${long(a.from, a.to)}` + (most ? `, at ${plural(n, 'stack')} here` : ''));
     top = Math.max(top, n);
-    if (most) { node.classList.add('step'); node.style.height = (most > 9 ? 45 + 55 * Math.min(1, n / most) : Math.max(20, Math.min(1, n / most) * 100)) + '%'; }
+    if (most) { node.classList.add('step'); node.style.height = (most > FEW ? 45 + 55 * Math.min(1, n / most) : Math.max(20, Math.min(1, n / most) * 100)) * LOW + '%'; }
     box.append(node);
   }
+  stamped(box, look, r, mine.flatMap((a) => (most && most <= FEW ? a.steps.map(([t, n]) => [t, `${plural(n, 'stack')} at ${clock(t)}`, n]) : comes(a).map((t) => [t, ran(a, t), '']))));
   return lane(label || r.name, most ? plural(top, 'stack') : plural(mine.length, 'time'), box, r.says, r.spells);
 }
 
@@ -311,6 +337,7 @@ const DRAW = {
     const at = (a, t) => a.steps.filter(([s]) => s <= t + 0.01).at(-1)?.[1] || 1;
     piled(box, look, auras.map((a) => [a.from, Math.max(a.to, a.from + 0.3), a]), 'up', 0, (a, b, now) => [r.name,
       `${clock(a)} to ${clock(b)}, on ${r.stacks ? some(now.map(([, , x]) => `${WDW.displayName(x.on)} (${at(x, a)})`)) : people(now.map(([, , x]) => x.on))}`]);
+    stamped(box, look, r, auras.flatMap((a) => comes(a).map((t) => [t, `${WDW.displayName(a.on)} ${ran(a, t)}`, a.on])));
     const all = lane(r.name, plural(wearers.length, 'raider'), box, r.says, r.spells);
     return r.each ? [all, ...wearers.sort().map((who) => ownLane(look, r, who, WDW.raiderLabel(who)))] : [all];
   },
@@ -319,11 +346,13 @@ const DRAW = {
     if (!auras.length) return [];
     if (r.stacks) for (const a of auras) a.steps.forEach(([from, n], i) => {
       const node = piece('up step', from, (a.steps[i + 1] || [a.to])[0], detail.seconds, r.name, `${plural(n, 'stack')} on ${detail.foes.get(a.on).name} at ${clock(from)}`);
-      node.style.height = Math.max(20, Math.min(1, n / r.stacks) * 100) + '%';
+      node.style.height = Math.max(20, Math.min(1, n / r.stacks) * 100) * LOW + '%';
       box.append(node);
     });
     const spans = union(auras.map((a) => [a.from, a.to]));
     if (!r.stacks) for (const [a, b] of spans) box.append(piece('up', a, b, detail.seconds, r.name, `${clock(a)} to ${clock(b)}, ${long(a, b)}, on ${some([...new Set(auras.filter((x) => x.from < b && x.to > a).map((x) => detail.foes.get(x.on).name))])}`));
+    const name = (a) => detail.foes.get(a.on).name;
+    stamped(box, look, r, auras.flatMap((a) => (r.stacks && r.stacks <= FEW ? a.steps.map(([t, n]) => [t, `${plural(n, 'stack')} on ${name(a)} at ${clock(t)}`, n]) : comes(a).map((t) => [t, `${name(a)} ${ran(a, t)}`, a.on]))));
     return [lane(r.name, plural(spans.length, 'time'), box, r.says, r.spells)];
   },
   cast(look, r) {
@@ -359,7 +388,8 @@ const DRAW = {
     piled(box, look, spans, 'up', 0, (a, b, now) => [r.name, (now.length > 1 ? `${now.length} up, ${clock(a)} to ${clock(b)}` : `Up ${clock(now[0][0])} to ${clock(now[0][1])}`)
       + (now.length === 1 ? (now[0][2].died === undefined ? r.lasts ? '' : ', not killed' : `, killed in ${long(now[0][0], now[0][1])}`) : '')]);
     let last = -9;
-    for (const [from] of spans) { if (from - last > 1) box.append(piece('spawn', from, undefined, detail.seconds, r.name, `${spans.filter(([a]) => a >= from && a <= from + 1).length > 1 ? spans.filter(([a]) => a >= from && a <= from + 1).length + ' spawn' : 'Spawns'} at ${clock(from)}`)); last = from; }
+    if (!FACES[r.name]) for (const [from] of spans) { if (from - last > 1) box.append(piece('spawn', from, undefined, detail.seconds, r.name, `${spans.filter(([a]) => a >= from && a <= from + 1).length > 1 ? spans.filter(([a]) => a >= from && a <= from + 1).length + ' spawn' : 'Spawns'} at ${clock(from)}`)); last = from; }
+    if (FACES[r.name]) stamped(box, look, r, spans.map(([from], i) => [from, `Spawns at ${clock(from)}`, 'add ' + i]), () => faced(r.name));
     const dead = all.filter((f) => f.died !== undefined);
     if (all.length <= 12) for (const f of dead) {
       const skull = piece('skull', f.died, undefined, detail.seconds, r.name, `Died at ${clock(f.died)}, after ${long(f.from, f.died)}`);
