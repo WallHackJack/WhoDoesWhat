@@ -11,7 +11,7 @@ local Fill = select(2, ...).Fill
 -- cost on the left, and on the right what the raid used in it as rows of
 -- item icons, dearest first, each with its count beneath ("x100"). Clicking a
 -- card opens it to show each raider's share the same way, and what deaths
--- cost. A last card, open from the start, is the whole raid. Display only:
+-- cost. The first card, open from the start, is the whole raid. Display only:
 -- the numbers come from the ledger's own records.
 
 local MARGIN = 12
@@ -456,6 +456,23 @@ local function Refresh()
     sub:SetPoint("TOPRIGHT", page.content, "TOPRIGHT", -6, -(y + 30))
     y = y + 56
 
+    -- The whole raid: every fight and the trash between them, merged.
+    y = SectionTitle(y, L.LEDGER_SPENDERS)
+    local all = {}
+    local function Merge(uses)
+        for who, items in pairs(uses or {}) do
+            local mine = all[who] or {}
+            all[who] = mine
+            for id, count in pairs(items) do mine[id] = (mine[id] or 0) + count end
+        end
+    end
+    for _, a in ipairs(raid.attempts) do Merge(a.uses) end
+    Merge(raid.trash)
+    y = DrawFight({ key = "raid", title = L.LEDGER_WHOLE_RAID,
+        result = Fill(L.LEDGER_RAIDERS_COUNT, { count = #sum.spenders }), resultColor = GREY,
+        accent = GOLD, copper = sum.copper, uses = all, maxRows = 2 }, y, width)
+
+    y = y + 8
     y = SectionTitle(y, L.LEDGER_FIGHTS)
     if #raid.attempts == 0 then
         Text(page.content, "GameFontHighlightSmall", GREY, 4, y + 2, L.LEDGER_NO_PULLS)
@@ -478,23 +495,6 @@ local function Refresh()
     y = DrawFight({ key = "trash", title = L.LEDGER_BETWEEN_PULLS,
         result = L.LEDGER_TRASH_RESULT, resultColor = GREY, accent = { 0.5, 0.5, 0.5 },
         copper = sum.trash, uses = raid.trash, maxRows = 1 }, y, width)
-
-    -- The whole raid: every fight and the trash between them, merged.
-    y = y + 8
-    y = SectionTitle(y, L.LEDGER_SPENDERS)
-    local all = {}
-    local function Merge(uses)
-        for who, items in pairs(uses or {}) do
-            local mine = all[who] or {}
-            all[who] = mine
-            for id, count in pairs(items) do mine[id] = (mine[id] or 0) + count end
-        end
-    end
-    for _, a in ipairs(raid.attempts) do Merge(a.uses) end
-    Merge(raid.trash)
-    y = DrawFight({ key = "raid", title = L.LEDGER_WHOLE_RAID,
-        result = Fill(L.LEDGER_RAIDERS_COUNT, { count = #sum.spenders }), resultColor = GREY,
-        accent = GOLD, copper = sum.copper, uses = all, maxRows = 2 }, y, width)
 
     UI.SetScrollHeight(page.scroll, y + 12)
 end

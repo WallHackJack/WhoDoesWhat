@@ -124,10 +124,10 @@ function show(index) {
   $('share').textContent = 'Copy link';
   $('day').textContent = new Date(sum.at * 1000).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
   $('fights').replaceChildren(
+    fight('Everything used', raiders + ' raiders', 'var(--gold)', sum.all, sum.classes, true, true),
     ...sum.pulls.map((p, i) => fight(`${i + 1}. ${p.boss}`, p.kill ? 'Kill' : 'Wipe',
       p.kill ? 'var(--kill)' : 'var(--wipe)', p.uses, sum.classes, false)),
-    fight('Between pulls', 'Trash', 'var(--trash)', sum.trash, sum.classes, false),
-    fight('Everything used', raiders + ' raiders', 'var(--gold)', sum.all, sum.classes, true, true));
+    fight('Between pulls', 'Trash', 'var(--trash)', sum.trash, sum.classes, false));
 }
 
 async function finish(raids, gaps, wcl) {
