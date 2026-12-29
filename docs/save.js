@@ -11,7 +11,7 @@
 
 const LEFT_OUT = /\/wcl\.js$/;
 // The page before anything was drawn on it.
-const blank = document.querySelector('main').cloneNode(true);
+const blank = [...document.querySelectorAll('body > :not(script)')].map((part) => part.outerHTML).join('\n');
 const box = document.getElementById('saved-raid');
 
 const base64 = (bytes) => new Promise((done, failed) => {
@@ -95,7 +95,7 @@ WDW.saveFile = async function (result, note) {
 <link rel="icon" href="logo.png">
 ${style}</head>
 <body class="shared saved">
-${blank.outerHTML}
+${blank}
 <script type="text/plain" id="saved-raid">${await packed(result, note)}</script>
 ${scripts}</body>
 </html>

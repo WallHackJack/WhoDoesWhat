@@ -28,14 +28,16 @@ const WCL_NOTE = 'Warcraft Logs only keeps what happens during fights. What was 
   + 'from the buffs, stones and oils people had on later, so it is the fewest that explain those. A Flask of Natural Precision drunk between fights leaves no trace there at all. The combat log file has a little more. In Tempo and Stats, Windfury Totem is worked out from its hits when it was dropped before the pull.';
 const CHILI_NOTE = ' Dragonbreath Chilies are an estimate: logs show only their fire, so this is the fewest that explain it.';
 
+// An export's name, over what it says about itself.
+const label = (id, text) => { $(id).querySelector('b').textContent = text; };
 const safely = (work) => { try { work(); } catch (e) { console.error(e); } };
 function show(index) {
   shown = results[index];
   WDW.showReport(shown);
   // Whatever a log throws at the other two, the consumes still show.
   for (const tab of [WDW.showTempo, WDW.showStats]) try { tab(shown); } catch (e) { console.error(e); }
-  $('share').textContent = 'Copy link';
-  $('save').textContent = 'Save as a file';
+  label('share', 'Copy link');
+  label('save', 'Save as a file');
 }
 
 // The tabs over a raid. A raid shared by link has only its consumes.
@@ -47,20 +49,60 @@ WDW.openTab = function (name) {
     button.setAttribute('aria-selected', on);
     button.tabIndex = on ? 0 : -1;
   }
+  $('switch').hidden = name !== 'tempo' || !$('fight-picks').children.length;
 };
-$('tabs').addEventListener('click', (e) => { if (e.target.id.startsWith('tab-')) WDW.openTab(e.target.id.slice(4)); });
+$('tabs').addEventListener('click', (e) => { if (e.target.id.startsWith('tab-')) { WDW.openTab(e.target.id.slice(4)); WDW.toTop(); } });
 $('tabs').addEventListener('keydown', (e) => {
   const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key], at = TABS.indexOf(document.activeElement.id.slice(4));
   if (!step || at < 0) return;
   const next = TABS[(at + step + TABS.length) % TABS.length];
   WDW.openTab(next);
+  WDW.toTop();
   $('tab-' + next).focus();
+});
+
+// The bar covers the top of the page: what is scrolled to stops under it, and so do the
+// lists that hang from it.
+new ResizeObserver(() => document.documentElement.style.setProperty('--bar', $('bar').offsetHeight + 'px')).observe($('bar'));
+// Back up to where the report starts, for whoever is past it.
+WDW.toTop = function () {
+  const past = $('results').getBoundingClientRect().top - $('bar').offsetHeight;
+  if (past < 0) scrollBy(0, past);
+};
+for (const list of document.querySelectorAll('.drop')) {
+  const button = document.querySelector(`[popovertarget=${list.id}]`);
+  // Under its button, but never past the edge of the window.
+  list.addEventListener('toggle', (e) => {
+    button.setAttribute('aria-expanded', e.newState === 'open');
+    if (e.newState !== 'open') return;
+    const wide = document.documentElement.clientWidth, at = button.getBoundingClientRect();
+    list.style.left = Math.max(8, Math.min(at.left, wide - list.offsetWidth - 8)) + 'px';
+  });
+}
+window.addEventListener('resize', () => { for (const list of document.querySelectorAll('.drop:popover-open')) list.hidePopover(); });
+
+// With a raid on the page the bar takes over from the header, and the places to read
+// from wait behind New import.
+function importing(on) {
+  document.body.classList.toggle('importing', on);
+  $('new').setAttribute('aria-expanded', on);
+  $('new').textContent = on ? 'Close import' : 'New import';
+}
+function loaded(on) {
+  $('results').hidden = $('bar').hidden = !on;
+  document.body.classList.toggle('loaded', on);
+}
+$('new').addEventListener('click', () => {
+  importing(!document.body.classList.contains('importing'));
+  say('');
+  scrollTo(0, 0);
 });
 
 // Brings the report up once there is one.
 function reveal() {
-  $('results').hidden = false;
-  $('results').scrollIntoView({ block: 'start' });
+  importing(false);
+  loaded(true);
+  scrollTo(0, 0);
 }
 
 // `parts` is what to show: [{ raid, from, to, start }], the last three only for part of one.
@@ -70,8 +112,9 @@ async function fill(parts, wcl) {
     at: p.pulls.length ? p.pulls[0].at : Math.floor(parts[i].start), wcl }));
   $('raids').replaceChildren(...results.map((r, i) => new Option(
     `${r.zone}, ${new Date(r.at * 1000).toLocaleDateString()}`, i)));
+  $('zone').hidden = piles.length > 1;
   $('raids').hidden = piles.length < 2;
-  $('copy').textContent = 'Copy import text';
+  label('copy', 'Copy import text');
   // The addon finds its raid by the pulls.
   const known = piles.filter((p) => p.pulls.length);
   $('copy').disabled = !known.length;
@@ -182,7 +225,7 @@ $('make').addEventListener('click', async () => {
     if (part && part.raid === row.raid) part.to = row.to;
     else parts.push({ raid: row.raid, from: row.from, to: row.to, start: row.start });
   }
-  $('range-now').textContent = rangeName();
+  $('counts').textContent = rangeName();
   $('range').close();
   await fill(parts);
   reveal();
@@ -197,7 +240,9 @@ $('everything').addEventListener('click', () => pick(0, rows.length - 1));
 async function run(message, work) {
   if (busy) return;
   busy = true;
-  $('results').hidden = $('unmade').hidden = true;
+  const before = !$('results').hidden;
+  loaded(false);
+  $('unmade').hidden = true;
   say(message);
   progress(0);
   try {
@@ -208,6 +253,8 @@ async function run(message, work) {
     say(error instanceof TypeError && /fetch/i.test(error.message)
       ? "Couldn't reach Warcraft Logs. Check your connection, or whether an ad blocker stops this page."
       : error.message, true);
+    // Nothing came of it, so the raid that was there still is.
+    if (before) loaded(true);
   }
   progress(null);
   busy = false;
@@ -266,29 +313,28 @@ function copyOldWay(text) {
 }
 
 $('raids').addEventListener('change', (e) => show(+e.target.value));
-async function copy(button, text) {
+async function copy(id, text) {
   try {
     await navigator.clipboard.writeText(text).catch(() => copyOldWay(text));
-    button.textContent = 'Copied';
+    label(id, 'Copied');
   } catch {
-    say('Your browser blocked the copy. Allow clipboard access for this page and try again.', true);
+    label(id, 'Blocked. Allow clipboard access and try again');
   }
 }
-$('copy').addEventListener('click', () => copy($('copy'), importText));
+$('copy').addEventListener('click', () => copy('copy', importText));
 $('share').addEventListener('click', async () =>
-  copy($('share'), (WDW.saved ? document.baseURI : location.href.split('#')[0]) + '#r=' + await WDW.packResult(shown)));
+  copy('share', location.href.split('#')[0] + '#r=' + await WDW.packResult(shown)));
 
 // The whole raid, fights and all, as a page of its own (save.js).
 $('save').addEventListener('click', async () => {
   $('save').disabled = true;
-  $('save').textContent = 'Saving…';
+  label('save', 'Saving…');
   try {
     await WDW.saveFile(shown, $('gaps').textContent);
-    $('save').textContent = 'Saved';
+    label('save', 'Saved');
   } catch (error) {
     console.error(error);
-    $('save').textContent = 'Save as a file';
-    say("The file couldn't be made. Reload the page and try again.", true);
+    label('save', "Couldn't make the file. Reload the page and try again");
   }
   $('save').disabled = false;
 });

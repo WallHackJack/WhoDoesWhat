@@ -7,7 +7,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { overflow-anchor: none; }
+html { overflow-anchor: none; scroll-padding-top: var(--bar, 0); }
 /* The game-like font, only in some places: buttons, the raid's title and date, boss
    names, and Buffs, On-Use and Special. */
 @font-face { font-family: Philosopher; src: url(philosopher.woff2) format("woff2"); font-display: swap; }
@@ -20,7 +20,7 @@ h1 { font-size: 30px; line-height: 1.2; color: var(--gold); }
 h2 { font-size: 18px; line-height: 1.3; }
 header { display: flex; gap: 18px; align-items: center; }
 header img { flex: none; border-radius: 8px; }
-.guest, .shared .own, .shared .sources, .shared #copy, .shared #save, .shared #counts, .shared #own-prices { display: none; }
+.guest, .shared .own, .shared .sources, .shared #counts, .shared #own-prices { display: none; }
 .shared .guest { display: block; }
 header p { margin-top: 6px; color: var(--soft); max-width: 62ch; }
 a { color: var(--gold); }
@@ -83,11 +83,32 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .stretch-raid h3 { margin: 0; font-size: 16px; color: var(--gold); }
 .stretch-raid button { font-size: 14px; padding: 4px 12px; background: var(--raised); color: var(--text); border: 1px solid var(--line); }
 
-.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
-.toolbar .note { flex: 1 1 100%; }
-.raid-head { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; align-items: start; margin: 24px 0 0; }
-.raid-head h2 { font-size: 32px; font-weight: 400; line-height: 1.2; }
-.totals { text-align: right; line-height: 1.25; }
+/* The bar over a raid: which one, the tabs, and on Tempo the fight and the raider. */
+#bar { position: sticky; top: 0; z-index: 10; background: #121418f7; border-bottom: 1px solid var(--line); box-shadow: 0 4px 14px #0008; }
+.bar-row { display: flex; align-items: center; gap: 6px 14px; max-width: 1040px; margin: 0 auto; padding: 0 16px; min-height: 52px; }
+.bar-row > img { flex: none; border-radius: 5px; }
+.bar-raid { min-width: 0; line-height: 1.25; }
+.bar-raid h2 { font-size: 20px; font-weight: 400; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-raid .note { display: flex; gap: 10px; font-size: 13px; white-space: nowrap; }
+#day { flex: none; font-size: 14px; }
+.bar-raid select { padding: 1px 4px; font-size: 15px; }
+#counts { min-width: 0; max-width: 230px; overflow: hidden; text-overflow: ellipsis; padding: 0; font: inherit; color: var(--soft); text-shadow: none; background: none; border: 0; box-shadow: none; text-decoration: underline dotted; text-underline-offset: 3px; }
+#counts:hover { color: var(--text); }
+.bar-buttons { display: flex; gap: 8px; margin-left: auto; }
+.bar-row > .guest { margin-left: auto; font-size: 14px; }
+.bar-buttons button { font-size: 16px; padding: 4px 12px; white-space: nowrap; }
+.opens::after { content: ""; display: inline-block; flex: none; width: 7px; height: 7px; margin: 0 1px 3px 9px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.drop { position: fixed; inset: calc(var(--bar, 52px) + 4px) auto auto 8px; margin: 0; padding: 10px; max-width: calc(100vw - 16px); max-height: calc(100dvh - var(--bar, 52px) - 16px); overflow-y: auto; color: var(--text); background: var(--panel); border: 1px solid #6b6654; border-radius: 6px; box-shadow: 0 0 0 1px #000, 0 12px 40px #000; }
+#exports { width: 330px; }
+#exports button { display: block; width: 100%; padding: 8px 10px; text-align: left; background: none; border: 0; box-shadow: none; }
+#exports button:hover:enabled { background: var(--raised); }
+#exports b { display: block; font-weight: 400; }
+#exports small { display: block; font: 13px/1.35 system-ui, sans-serif; color: var(--soft); text-shadow: none; }
+.loaded main { padding-top: 0; }
+#results { display: flow-root; }
+.importing .sources { padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.loaded header, .loaded:not(.importing) .sources { display: none; }
+.totals { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: baseline; margin-top: 18px; line-height: 1.25; }
 #total { font-size: 28px; font-weight: 600; }
 #total .name { color: var(--gold); }
 #lost { font-size: 17px; }
@@ -162,7 +183,6 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .faced .head { grid-template-columns: 76px 238px minmax(0, 1fr); padding-left: 0; }
 .face { position: relative; overflow: hidden; width: 76px; height: 76px; margin: -8px 0; background: #0006; }
 .face img { position: absolute; left: 50%; top: 50%; width: 100%; transform: translate(-50%, -50%); }
-#day { font-size: 16px; }
 .kind > .label, .stats .name { font-size: 19px; }
 .title h4 { margin: 0; font-size: 21px; font-weight: 400; line-height: 1.25; }
 .result { display: flex; gap: 12px; font-size: 17px; color: var(--gold); }
@@ -197,14 +217,23 @@ footer { margin-top: 48px; color: var(--soft); font-size: 14px; }
   .faced .head { grid-template-columns: 76px minmax(0, 1fr); }
   .head > .icons, .head > .note { grid-column: 1 / -1; padding: 10px 0 0 12px; }
 }
+/* No room for it all on one line: the raid above, the tabs under it. */
+@media (max-width: 800px) {
+  .bar-row { flex-wrap: wrap; min-height: 0; padding: 5px 12px 0; }
+  #switch { flex-wrap: nowrap; padding-bottom: 5px; }
+  .bar-raid { flex: 1; }
+  #tabs { order: 1; flex: 1 1 100%; }
+}
+/* A phone on its side has no height to spare. */
+@media (max-height: 460px) { #bar { position: static; } }
 @media (max-width: 640px) {
+  .bar-buttons button { font-size: 15px; padding: 3px 9px; }
+  #day:has(+ #counts:not([hidden]):not(:empty)) { display: none; }
   .stretch, .stretch-head { grid-template-columns: 44px 40px 40px minmax(0, 1fr); }
   .stretch time { grid-column: 4; padding: 0 8px 4px 0; }
   .stretch label, .stretch > :first-child { grid-row: 1 / 3; }
   .stretch > div { padding-top: 4px; }
   header { align-items: flex-start; }
   header img { width: 56px; height: 56px; }
-  .totals { text-align: left; }
-  .raid-head h2 { font-size: 27px; }
   #total { font-size: 25px; }
 }

@@ -447,14 +447,14 @@ function choose(raider) {
   try { localStorage.setItem(CHOSEN, chosen); } catch { /* off: until the page closes */ }
 }
 const ROLES = [['', 'Everyone'], ['damage', 'Damage'], ['tank', 'Tanks'], ['healer', 'Healers']];
-function rolePicks() {
+function rolePicks(panel = $('tempo')) {
   const has = ROLES.filter(([key]) => !key || graded.some((r) => r.sheet.role === key));
   if (!has.some(([key]) => key === role)) role = '';
   return has.length < 3 ? [] : [el('div', 'picks', ...has.map(([key, text]) => {
     const b = el('button', 'quiet', text);
     b.type = 'button';
     b.setAttribute('aria-pressed', key === role);
-    b.addEventListener('click', () => { role = key; if (chosen === RAID) chosen = ''; WDW.redraw($('tempo'), draw); });
+    b.addEventListener('click', () => { role = key; WDW.redraw(panel, draw); });
     return b;
   }))];
 }
@@ -464,22 +464,26 @@ function reports(index) {
   const here = graded.filter((r) => WDW.look(detail, r.who).mine.some((c) => c.t >= 0) && (r.pulls[index] || !graded.some((o) => o !== r && o.who === r.who && (o.pulls[index] || o.seconds > r.seconds))))
     .sort((a, b) => score(b) - score(a));
   if (!here.length) return null;
-  const picks = rolePicks(), listed = here.filter((r) => !role || r.sheet.role === role);
-  const raid = chosen === RAID, open = raid ? null : listed.find((r) => idOf(r) === chosen) || listed.find((r) => chosen.startsWith(WDW.displayName(r.who) + ' ')) || listed[0];
+  const picks = rolePicks($('raider-list')), listed = here.filter((r) => !role || r.sheet.role === role);
+  const raid = chosen === RAID, open = raid ? null : here.find((r) => idOf(r) === chosen) || here.find((r) => chosen.startsWith(WDW.displayName(r.who) + ' ')) || listed[0] || here[0];
   const all = el('button', 'raider-pick', el('div', 'badge none', el('b', '', String(raidersOf(detail).length))), el('span', '', el('b', '', 'Whole raid'), el('small', '', 'Buffs, debuffs, deaths')));
   all.type = 'button';
   all.setAttribute('aria-pressed', raid);
-  all.addEventListener('click', () => { chosen = RAID; WDW.redraw($('tempo'), draw); });
-  const tiles = listed.map((r) => {
+  const pick = (choosing) => () => { choosing(); $('raider-list').hidePopover(); draw(); $('raider-now').focus({ preventScroll: true }); };
+  all.addEventListener('click', pick(() => { chosen = RAID; }));
+  const tile = (r) => {
     const g = r.pulls[index], name = el('b', '', WDW.displayName(r.who)), b = el('button', 'raider-pick', g ? WDW.badge(g.letter, g.score) : el('div', 'badge none', el('b', '', '?')), el('span', '', name, el('small', '', r.sheet.title)));
     b.type = 'button';
     name.style.color = WDW.CLASSES[r.sheet.className].color;
     b.setAttribute('aria-pressed', r === open);
-    b.addEventListener('click', () => { choose(r); WDW.redraw($('tempo'), draw); });
+    b.addEventListener('click', pick(() => choose(r)));
     return b;
-  });
-  return [WDW.section('Reports', 'The whole raid, then everyone in this fight by grade. Pick one to see how it went.', ...picks, el('div', 'raider-picks', all, ...tiles)),
-    ...(raid ? raidFight(detail, new Map(here.map((r) => [r.who, r.sheet.role]))) : open ? [...raiderFight(open, index), ...deathSection(detail, open.who)] : [el('p', 'note', 'Nobody of that kind was in this fight.')])];
+  };
+  // The one shown stands in the bar, and the list hangs from it.
+  $('raider-list').replaceChildren(...picks, el('div', 'raider-picks', all, ...listed.map(tile)));
+  $('raider-now').replaceChildren(...(raid ? all.cloneNode(true) : tile(open)).childNodes);
+  $('raider-now').hidden = false;
+  return [...(raid ? raidFight(detail, new Map(here.map((r) => [r.who, r.sheet.role]))) : [...raiderFight(open, index), ...deathSection(detail, open.who)])];
 }
 
 const POTION = { name: 'Potions', get spells() { return WDW.potionSpells; }, cooldown: WDW.POTION_SECONDS, potion: true };
@@ -683,18 +687,22 @@ function strip() {
     b.addEventListener('click', () => open(i));
     return b;
   };
-  return el('div', 'strip', button(-1, el('b', '', 'All'), el('span', '', 'fights')), ...shown.pulls.map((p, i) => {
+  return [button(-1, el('b', '', 'All')), ...shown.pulls.map((p, i) => {
     const boss = p.detail && WDW.bossesOf(p.detail)[0], left = boss && boss.hp.length ? ` ${percent(boss.hp.at(-1)[1])}` : '';
-    const b = button(i, WDW.faceOf(p.enc), el('span', p.kill ? 'kill' : 'wipe', p.kill ? 'Kill' : 'Wipe' + left));
+    const b = button(i, WDW.faceOf(p.enc), ...(p.kill ? [] : [el('span', '', left.trim())]));
+    b.classList.add(p.kill ? 'kill' : 'wipe');
     b.title = `${i + 1}. ${p.boss}` + (p.detail ? `, ${clock(p.detail.seconds)}` : '');
-    b.setAttribute('aria-label', `${b.title}, ${p.kill ? 'kill' : 'wipe'}`);
+    b.setAttribute('aria-label', `${b.title}, ${p.kill ? 'kill' : 'wipe' + left}`);
+    b.title = b.getAttribute('aria-label');
     return b;
-  }));
+  })];
 }
 
 function draw() {
   const pull = shown.pulls[fight];
-  $('tempo').replaceChildren(strip(), ...(pull ? [el('div', 'fight-title', el('h3', '', `${fight + 1}. ${pull.boss}`), el('p', '', el('span', pull.kill ? 'kill' : 'wipe', pull.kill ? 'Kill' : 'Wipe'), pull.detail ? ` in ${clock(pull.detail.seconds)}` : ''))] : []),
+  $('fight-picks').replaceChildren(...strip());
+  $('raider-now').hidden = true;
+  $('tempo').replaceChildren(...(pull ? [el('div', 'fight-title', el('h3', '', `${fight + 1}. ${pull.boss}`), el('p', '', el('span', pull.kill ? 'kill' : 'wipe', pull.kill ? 'Kill' : 'Wipe'), pull.detail ? ` in ${clock(pull.detail.seconds)}` : ''))] : []),
     ...(pull ? fightView(fight) : nightView()));
 }
 // Draws a panel again with the keyboard still on the same button.
@@ -709,9 +717,10 @@ function open(i) {
   fight = i;
   target = 0;
   draw();
-  $('tempo').querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
-  const top = $('tabs').getBoundingClientRect().top;
-  if (top < 0) scrollBy(0, top - 8);
+  const picked = $('fight-picks').querySelector('[aria-pressed=true]');
+  picked.focus({ preventScroll: true });
+  $('fight-picks').scrollLeft = picked.offsetLeft - $('fight-picks').clientWidth / 2;
+  WDW.toTop();
 }
 WDW.openFight = (i) => { WDW.openTab('tempo'); open(i); };
 
@@ -719,7 +728,7 @@ WDW.showTempo = function (result) {
   shown = result;
   fight = -1;
   const nothing = WDW.nothingIn(result);
-  if (nothing) { graded = []; $('tempo').replaceChildren(el('p', 'note', nothing)); return; }
+  if (nothing) { graded = []; $('fight-picks').replaceChildren(); $('tempo').replaceChildren(el('p', 'note', nothing)); return; }
   kits = WDW.kits(result.pulls);
   graded = WDW.gradedRaiders(result);
   draw();
