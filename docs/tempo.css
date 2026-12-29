@@ -89,7 +89,7 @@
 .track > i { position: absolute; bottom: 0; height: 100%; font-style: normal; }
 .track .up { background: linear-gradient(color-mix(in srgb, var(--hue) 100%, #fff 14%), var(--hue)); border-radius: 4px; transform-origin: left; animation: grow .45s ease-out; }
 /* Lower where presses or hits are marked on it, so that those stand above it. */
-.marked > .up { height: 80%; }
+.marked > .up, .track:has(> .press, > .mark-at, > .hit) > .up { height: 80%; }
 .track > i.up:hover, .track > i.press:hover { filter: brightness(1.25); }
 .kept { --hue: var(--up); } .pressed { --hue: var(--press); } .potion { --hue: var(--potion); } .proc { --hue: #8b91a0; }
 .proc { height: 15px; }
