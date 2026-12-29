@@ -83,6 +83,39 @@ WDW.markCuts = function (pulls) {
     c.cut = { left, was: Array.isArray(REPLACED[name]) ? old.points : 0, full,
       lost: !byPoints ? 0 : name === 'Slice and Dice' ? Math.max(0, left - leastOf(name, c)) / full : left / full * (1 - now / was) };
   }
+  for (const { detail } of pulls) if (detail) {
+    const sure = WDW.SURE.map((s) => s.name);
+    for (const who of new Set(detail.casts.filter((c) => sure.includes(detail.spells[c.spell])).map((c) => c.who)))
+      for (const x of WDW.clashes(WDW.look(detail, who))) if (x.late) x.late.clash = x.why;
+  }
+};
+
+// What makes every hit critical, or the next one, and so wastes Elune's Light (Jack). `lasts` is
+// 0 where it goes with the next hit.
+WDW.SURE = [{ name: 'Recklessness', lasts: 15, why: 'Recklessness makes abilities critical anyway, so Elune\'s Light adds next to nothing' },
+  { name: 'Cold Blood', lasts: 0, why: 'Cold Blood makes the next hit critical anyway, so Elune\'s Light does nothing for it' }];
+const LIGHT = "Elune's Light", LIGHT_LASTS = 15;
+// Every one of those against Elune's Light: { name, t, share, late }. `share` is how much of it
+// was wasted and `late` the press to blame, the later of the two. What the fight left no room to
+// keep apart isn't held against anyone: share 0.
+WDW.clashes = function (look) {
+  const auras = (name, t) => look.auras([name], 'self', 'anyone').find((a) => Math.abs(a.from - t) < 1.5);
+  const lights = look.casts([LIGHT]).map((c) => { const a = auras(LIGHT, c.t); return { c, t: c.t, to: a ? a.to : c.t + LIGHT_LASTS }; });
+  if (!lights.length) return [];
+  const end = look.alive.length ? look.alive.at(-1)[1] : 0;
+  return WDW.SURE.flatMap((s) => look.casts([s.name]).map((c) => {
+    const aura = auras(s.name, c.t), from = s.lasts ? c.t : look.spent(c), to = s.lasts ? (aura ? aura.to : c.t + s.lasts) : from;
+    const over = (l) => (s.lasts ? (Math.min(to, l.to) - Math.max(from, l.t)) / s.lasts : from >= l.t && from <= l.to ? 1 : 0);
+    const light = lights.reduce((a, b) => (over(b) > over(a) ? b : a)), share = Math.min(1, over(light));
+    const made = { name: s.name, t: c.t, share: 0, late: null };
+    if (share < 0.15) return made;
+    // Apart: the later one after the earlier has ended, or the earlier one that much sooner.
+    const [first, second] = light.t <= c.t ? [light, { t: c.t, to }] : [{ t: c.t, to }, light];
+    const after = end - first.to >= Math.max(3, second.to - second.t);
+    const need = first.to - (first === light && !s.lasts ? from : second.t);
+    const before = look.uses([first === light ? LIGHT : s.name], WDW.COOLDOWNS.find((x) => x.name === (first === light ? LIGHT : s.name)).cooldown).ready.some(([a, b]) => b >= first.t - 0.5 && first.t - Math.max(a, 5) >= need);
+    return after || before ? { ...made, share, late: light.t <= c.t ? c : light.c, why: s.why } : made;
+  }));
 };
 
 // Your own that hurt by themselves. They go on while nobody can reach the boss, so there

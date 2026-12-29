@@ -138,14 +138,14 @@ const withPoints = (c) => (c.points > 0 ? ` with ${c.points} combo point${c.poin
 // A press that came to nothing: gray, smaller and in front of the ones beside it. One that hit
 // critically has a yellow border.
 const FAILED = { MISS: 'Missed', DODGE: 'Dodged', PARRY: 'Parried', IMMUNE: 'Immune', EVADE: 'Evaded', RESIST: 'Resisted', DEFLECT: 'Deflected', REFLECT: 'Reflected' };
-const how = (c) => cutting(c) + (c.failed ? `. ${FAILED[c.failed]}` : c.crit ? (c.crits > 1 ? `. ${c.crits} critical hits, the biggest for ${whole(c.crit)}` : `. Critical for ${whole(c.crit)}`) : '');
+const how = (c) => cutting(c) + (c.clash ? `. Wasted: ${c.clash}` : '') + (c.failed ? `. ${FAILED[c.failed]}` : c.crit ? (c.crits > 1 ? `. ${c.crits} critical hits, the biggest for ${whole(c.crit)}` : `. Critical for ${whole(c.crit)}`) : '');
 // What it cut off of the one before.
 function cutting(c) {
   if (!c.cut) return '';
   const n = c.cut.left < 10 ? c.cut.left.toFixed(1) : Math.round(c.cut.left);
   return `. Replaced the last one with ${n} seconds left${c.cut.was ? `, ${c.cut.was} point${c.cut.was === 1 ? '' : 's'} replaced by ${c.points}` : ''}`;
 }
-const asMissed = (node, c) => { if (c.failed) node.classList.add('failed'); else if (c.crit) node.classList.add('crit'); if (c.cut && c.cut.left > WDW.CUT) node.classList.add('cut'); return node; };
+const asMissed = (node, c) => { if (c.failed) node.classList.add('failed'); else if (c.crit) node.classList.add('crit'); if (c.clash || (c.cut && c.cut.left > WDW.CUT)) node.classList.add('cut'); return node; };
 
 // About how many pixels long the bars are.
 const railWidth = () => (innerWidth > 960 ? Math.max(Math.min(1500, innerWidth - 160), Math.min(1000, innerWidth - 40)) - 380 : innerWidth - 66);
