@@ -88,8 +88,8 @@
 .track { position: relative; height: 25px; background: var(--rail); border-radius: 4px; }
 .track > i { position: absolute; bottom: 0; height: 100%; font-style: normal; }
 .track .up { background: linear-gradient(color-mix(in srgb, var(--hue) 100%, #fff 14%), var(--hue)); border-radius: 4px; transform-origin: left; animation: grow .45s ease-out; }
-/* Lower where presses or hits are marked on it, so that those stand out. */
-.marked > .up { height: 80%; bottom: 10%; }
+/* Lower where presses or hits are marked on it, so that those stand above it. */
+.marked > .up { height: 80%; }
 .track > i.up:hover, .track > i.press:hover { filter: brightness(1.25); }
 .kept { --hue: var(--up); } .pressed { --hue: var(--press); } .potion { --hue: var(--potion); } .proc { --hue: #8b91a0; }
 .proc { height: 15px; }
@@ -209,7 +209,7 @@ img.spell { border-radius: 3px; flex: none; }
 .lane > .label.ability { justify-content: flex-start; text-align: left; }
 .graded .lane .label.ability { justify-content: flex-start; }
 .ability .spell { width: 22px; height: 22px; border-radius: 3px; }
-.track .mark-at { width: 3px; margin-left: -1px; background: #ffc9c2; border-radius: 1px; box-shadow: 0 0 0 1px #0008; }
+.track .mark-at { width: 3px; margin-left: -1px; background: #ffe3de; border-radius: 1px; box-shadow: 0 0 0 1px #0008; }
 /* Combo points: on the corner of a picture, in the bar, or beside a line. */
 .sent { position: absolute; font: 700 13px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff; pointer-events: none; }
 .press.iconed .sent { right: -3px; bottom: -2px; padding: 1px 2px; background: #000; border-radius: 3px; }
@@ -256,3 +256,15 @@ img.spell { border-radius: 3px; flex: none; }
 .guide { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .guide li { min-width: 0; } .opener .guide li .spell { border-width: 1px; }
 .opener .guide li.missed .spell { border: 1px dashed #ffb74d; opacity: .55; }
+/* A finisher's hits over its presses, as one row. */
+.stack.joined { gap: 0; }
+.joined > .track.hits { height: 52px; border-radius: 4px 4px 0 0; }
+.joined > .track:last-child { border-radius: 0 0 4px 4px; height: 28px; }
+.joined > .track:last-child > .iconed { bottom: 0; }
+.lane:has(> .joined) { border-top: 0; }
+.lane:has(> .joined) > .cost { white-space: pre-line; line-height: 1.35; }
+.track .phase-tint { background: #ff8ad02b; }
+.energy .guess { stroke-dasharray: 4 4; opacity: .7; } .energy .points.idle { fill: #c8343a55; }
+.track .lost-points { top: 1px; bottom: auto; height: auto; margin-left: -6px; display: flex; align-items: center; gap: 1px; padding: 1px 3px; font-size: 13px; line-height: 1; color: #fff; background: #0b0c10d9; border-radius: 3px; z-index: 1; }
+.lost-points b, .key .is-lost { color: #ff4b4b; font-weight: 800; } .key .is-lost { margin-right: 6px; }
+.joined .iconed .sent { right: auto; left: -2px; }

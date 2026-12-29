@@ -9,6 +9,7 @@
 //     casts:  [{ t, who, spell, on, begun, energy, cap, cost, points }],   t under 0 for just before the pull
 //     hits:   [{ t, who, spell, amount, crit }],   the few spells in KEEP_HITS
 //     gains:  [{ t, who, amount }],   energy given by anything but time
+//     dropped: [{ t, who, points }],   combo points left on a living target by building on another
 //     dps:    { [who] = [damage in each second] },
 //     deaths: [{ t, who, hits, spirit }],   the last few hits, and `spirit` for a priest who healed on a while as one
 //     last:   { [who] = { [spell] = seconds before the pull } },
@@ -53,6 +54,8 @@ const KEEP_HITS = /^(?:Death Mark|Ferocious Bite|Eviscerate|Execute|Mortal Strik
 
 // What spends combo points, all of them.
 const FINISHER = WDW.FINISHER = /^(?:Death Mark|Rupture|Eviscerate|Slice and Dice|Kidney Shot|Expose Armor|Rip|Ferocious Bite)$/;
+// What builds combo points, and those that give two.
+const BUILDER = /^(?:Hemorrhage|Sinister Strike|Backstab|Ghostly Strike|Garrote|Shank|Cheap Shot|Gouge|Ambush|Premeditation|Mutilate|Claw|Rake|Shred|Ravage|Pounce|Mangle.*)$/, TWO = /^(?:Boot Knife|Cheap Shot|Premeditation|Ambush)$/;
 // A holy priest's spirit lasts this long after they die, and then "dies" again.
 const SPIRIT = 15;
 
@@ -86,7 +89,7 @@ WDW.mayHide = (detail, spell) => WDW.UNLISTED.includes(spell) && detail.since < 
 // `gaps` is for Warcraft Logs, which keeps nothing from between fights: whatever ends or is
 // renewed in a fight without having started in it was there from the pull.
 WDW.fightReader = function (gaps = false) {
-  const spells = {}, owners = {}, names = {}, points = {}, listed = new Set();
+  const spells = {}, owners = {}, names = {}, points = {}, held = {}, fallen = new Set(), listed = new Set();
   // The player a pet or totem belongs to, by name.
   const ownerOf = (guid) => names[owners[guid]];
   // Everyone's buffs and debuffs right now, fights or not: on -> "by spell" -> aura.
@@ -222,6 +225,7 @@ WDW.fightReader = function (gaps = false) {
     const mine = { at, who, spell, begun: since, on: isCreature(f[5]) ? f[5] : '', energy: part(23), cap: part(24), cost: part(25), points: combo === undefined ? points[who] || 0 : +combo };
     if (combo !== undefined) points[who] = +combo;
     if (FINISHER.test(f[10])) points[who] = 0;
+    if (BUILDER.test(f[10]) && mine.on && (!held[who] || held[who].on !== mine.on)) held[who] = { on: mine.on, at, was: held[who] && held[who].on };
     recent.push(mine);
     if (detail) detail.casts.push({ ...mine, t: at - started, begun: since - started });
   }
@@ -242,6 +246,7 @@ WDW.fightReader = function (gaps = false) {
         // Flasks survive it.
         for (const [key, aura] of [...(open.get(on) || new Map())]) if (!isFlask(aura.spell)) close(on, key, at);
         if (isPlayer(f[5])) { fell(on, at); points[on] = 0; }
+        else { fallen.add(on); for (const who in held) if (held[who].on === on) points[who] = 0; }
         if (detail && isPlayer(f[5])) {
           const t = at - started, before = detail.deaths.find((d) => d.who === on && Math.abs(t - d.t - SPIRIT) < 0.5);
           if (before) before.spirit = true; else detail.deaths.push({ t, who: on, hits: (hurt[on] || []).filter((h) => t - h.t < 12) });
@@ -275,7 +280,17 @@ WDW.fightReader = function (gaps = false) {
         return cast(f, at);
       }
       // amount, wasted, power type
-      if (kind === 'SPELL_ENERGIZE' && f[33] === '4') { points[f[6]] = Math.min(5, (points[f[6]] || 0) + +f[31]); if (detail && isPlayer(f[5])) tallyOf(f[6]).spilled.points += +f[32] || 0; return; }
+      if (kind === 'SPELL_ENERGIZE' && f[33] === '4') {
+        // Building on someone new throws away the points on the last one, and the log gives
+        // the difference: 4 points, then 1 on somebody else, is -3.
+        const who = f[6], amount = +f[31], wasted = +f[32] || 0, gives = TWO.test(f[10]) ? 2 : 1, on = held[who], last = on && (at - on.at < 0.3 ? on.was : on.on);
+        if (amount < 0) {
+          points[who] = gives;
+          if (detail && last && !fallen.has(last)) detail.dropped.push({ t: at - started, who, points: gives - amount });
+        } else points[who] = Math.min(5, (points[who] || 0) + amount);
+        if (detail && isPlayer(f[5])) tallyOf(who).spilled.points += wasted;
+        return;
+      }
       if (!detail) return;
       if (kind === 'SPELL_ENERGIZE') {
         if (isPlayer(f[5]) && f[33] === '3') tallyOf(f[6]).spilled.energy += +f[32] || 0;
@@ -302,7 +317,7 @@ WDW.fightReader = function (gaps = false) {
       // One that ran out where the log couldn't see.
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
+      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
       for (const c of recent) {
         if (at - c.at <= PREPULL) detail.casts.push({ ...c, t: c.at - at, begun: c.begun - at });
         (detail.last[c.who] = detail.last[c.who] || {})[c.spell] = at - c.at;
