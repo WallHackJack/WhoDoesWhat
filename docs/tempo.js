@@ -301,18 +301,26 @@ function energyLane(look) {
     el('p', 'note key', el('span', '', el('i', 'is-energy'), 'Energy'), el('span', '', el('i', 'is-points'), 'Combo points, up to five'))];
 }
 
-// The first presses beside the guide's, in order.
-function openerStrip(look, sheet) {
-  const pressed = look.mine.filter((c) => c.t > -25 && c.t < 25), { hit } = WDW.followed(look, sheet.opener);
-  const last = Math.max(9, ...hit.map(([, j]) => j)), seen = new Set(hit.map(([i]) => i));
-  const step = (text, className, note) => {
-    const li = el('li', className, front([text], 28), el('b', '', text), el('span', '', note));
-    WDW.tip(li, { name: text, line: '', ...described([text]) });
+// The first presses as pictures with their times, and the guide's under them. Where the
+// sheet says what ends an opener: how long it took, beside this raider's other pulls. Told, never graded.
+function openerStrip(look, sheet, others) {
+  const near = look.mine.filter((c) => c.t > -25 && c.t < 25), { hit } = WDW.followed(look, sheet.opener);
+  const right = new Set(hit.map(([, j]) => near[j])), seen = new Set(hit.map(([i]) => i)), run = sheet.opened && sheet.opened(look);
+  const pressed = run ? look.mine.filter((c) => (c.t < run.from ? right.has(c) : c.t <= run.to)) : near.slice(0, Math.max(9, ...hit.map(([, j]) => j)) + 1);
+  const step = (name, className, under, line, size = 34) => {
+    const picture = front([name], size), li = el('li', className, picture.matches('img') ? picture : el('b', '', name), ...(under ? [el('span', '', under)] : []));
+    WDW.tip(li, { name, line, ...described([name]) });
     return li;
   };
-  return el('div', 'opener', el('h5', '', 'Opener'),
-    el('ol', '', ...pressed.slice(0, last + 1).map((c, j) => step(spellName(look.detail, c.spell), hit.some(([, k]) => k === j) ? 'match' : '', c.t < 0 ? 'before' : c.t.toFixed(1) + 's'))),
-    el('p', 'note', 'Guide: ', ...sheet.opener.flatMap((s, i) => [i ? ', ' : '', el('span', seen.has(i) ? 'match' : 'missed', s.name)]), '.'));
+  const out = [], zero = run ? run.from : 0;
+  const presses = pressed.map((c) => step(spellName(look.detail, c.spell), right.has(c) ? 'match' : '', c.t < 0 ? 'before' : (c.t - zero).toFixed(1), `${c.t < 0 ? 'Before the pull' : `${c.t.toFixed(1)} seconds after the pull`}${right.has(c) ? ", in the guide's order" : ''}`));
+  if (run) {
+    const took = run.to - run.from, rest = others.map((o) => sheet.opened(o)).filter(Boolean).map((r) => r.to - r.from).sort((a, b) => a - b);
+    presses.push(step(run.spell, 'landed', took.toFixed(1), `Hit for ${whole(run.amount)}, ${took.toFixed(1)} seconds after the first press`));
+    out.push(el('p', 'note', `From the first press to ${run.until}.` + (rest.length < 2 ? '' : took <= rest[0] ? ` The fastest of ${rest.length + 1} pulls.` : ` Fastest ${rest[0].toFixed(1)} s, usually ${rest[rest.length >> 1].toFixed(1)} s.`)));
+  }
+  return el('div', 'opener', el('h5', '', 'Opener ', ...(run ? [el('b', '', `${(run.to - run.from).toFixed(1)} s`)] : [])), ...out, el('ol', '', ...presses),
+    el('div', 'guide', el('span', 'note', 'Guide'), el('ol', '', ...sheet.opener.map((s, i) => step(s.name, seen.has(i) ? '' : 'missed', '', seen.has(i) ? 'Done in order' : 'Late, missing or out of order', 22)))));
 }
 
 // What was made of each big buff: the damage in it beside the usual, and what else ran.
@@ -440,7 +448,7 @@ function raiderFight(raider, index) {
   ...(medals.length ? [el('ul', 'medals', ...medals.map((m) => el('li', '', el('b', '', m.name), el('span', '', m.line))))] : []),
   ...(grade ? [marksList(grade)] : []),
   ...WDW.readyPanel(sheet, detail, who),
-  ...(sheet.opener ? [openerStrip(look, sheet)] : []),
+  ...(sheet.opener ? [openerStrip(look, sheet, others.map((o) => o.look))] : []),
   ...(sheet.role === 'healer' ? [] : burstCards(look, sheet)),
   ...(healed ? [healed] : [])),
   ...box(...part('Big cooldowns', [...big, ...used]), ...part('Raid buffs', near)),

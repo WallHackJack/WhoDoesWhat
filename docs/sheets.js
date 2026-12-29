@@ -89,7 +89,7 @@ function followed(look, steps) {
   steps.forEach((step, i) => { const j = step.any ? pressed.findIndex((spell) => step.spells.includes(spell)) : -1; if (j >= 0) hit.push([i, j]); });
   for (let i = 0, j = 0; i < steps.length && j < pressed.length;) {
     if (fits(i, j)) { hit.push([i, j]); i++; j++; }
-    else if (table[i][j + 1] >= table[i + 1][j]) j++; else i++;
+    else if (table[i][j + 1] > table[i + 1][j]) j++; else i++;
   }
   return { share: hit.length / steps.length, hit };
 }
@@ -158,7 +158,7 @@ WDW.deathMarks = function (look) {
   const bursts = look.detail.hits.filter((h) => h.who === look.who && h.spell === 'Death Mark');
   return look.casts(['Death Mark']).filter((c) => c.t >= 0).map(({ t, points, energy, on: target }) => {
     const on = (spell) => look.isUp([spell], target || 'boss', 'me', t), hit = bursts.find((h) => h.t > t + 1 && h.t < t + 8);
-    const mark = { t, points, energy, garrote: on('Garrote'), rupture: on('Rupture'), hemo: on('Hemorrhage'), burst: hit ? hit.amount : 0, crit: !!hit && hit.crit };
+    const mark = { t, points, energy, garrote: on('Garrote'), rupture: on('Rupture'), hemo: on('Hemorrhage'), burst: hit ? hit.amount : 0, crit: !!hit && hit.crit, landed: hit ? hit.t : null };
     const bleeds = mark.garrote + mark.rupture;
     mark.rank = points >= 5 && bleeds === 2 && mark.hemo ? 3 : points >= 4 && bleeds === 2 ? 2 : points >= 4 && bleeds ? 1 : 0;
     return mark;
@@ -175,6 +175,11 @@ const subtlety = {
   strikes: { spell: 'Death Mark', name: 'Death Mark hits', all: (look) => WDW.deathMarks(look).map((m) => ({ ...m,
     has: [`${m.points} points`, ...[['garrote', 'Garrote'], ['rupture', 'Rupture'], ['hemo', 'Hemorrhage']].map(([key, spell]) => (m[key] ? spell + ' up' : `no ${spell}`))] })) },
   opener: SUB_OPENER,
+  // From the first press of it to the first Death Mark going off: { from, to, amount }.
+  opened(look) {
+    const parts = [...SUB_OPENER, ELUNE, BREADTH].flatMap((s) => s.spells), first = look.casts(parts).find((c) => c.t >= 0), mark = WDW.deathMarks(look).find((m) => m.landed !== null);
+    return first && mark && mark.landed - first.t < 40 ? { from: first.t, to: mark.landed, amount: mark.burst, spell: 'Death Mark', until: "the first Death Mark's damage" } : null;
+  },
   bars: [
     { name: 'Garrote', on: 'boss', spells: ['Garrote'] },
     { name: 'Rupture', on: 'boss', spells: ['Rupture'] },

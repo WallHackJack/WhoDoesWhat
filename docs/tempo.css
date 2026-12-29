@@ -56,13 +56,6 @@
 .meter { height: 6px; border-radius: 3px; background: #30343d; overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 3px; background: var(--up); }
 
-.opener ol { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 6px; padding: 0; }
-.opener li { padding: 4px 9px; background: var(--raised); border-radius: 4px; border-bottom: 2px solid #4a4f5a; font-size: 14px; line-height: 1.25; }
-.opener li b { display: block; font-weight: 500; }
-.opener li span { font-size: 12px; color: var(--soft); }
-.opener li.match { border-color: var(--kill); }
-.opener p .match { color: var(--text); }
-.opener p .missed { color: #ffb74d; text-decoration: underline dotted; text-underline-offset: 3px; }
 
 .medals { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 14px 0 0; padding: 0; }
 .medals li { padding: 5px 12px; border: 1px solid #6d5a1f; border-radius: 16px; background: #2a2414; font-size: 14px; line-height: 1.35; }
@@ -202,8 +195,6 @@
 /* Ability pictures beside their names. */
 img.spell { border-radius: 3px; flex: none; }
 .compare th .spell, .card .spell, .deaths .spell { margin-right: 7px; vertical-align: -5px; }
-.opener li:has(.spell) { display: grid; grid-template-columns: 28px auto; column-gap: 8px; padding-left: 5px; }
-.opener li .spell { grid-row: span 2; align-self: center; }
 
 /* Everyone's grade in one fight, to pick a report by. */
 .raider-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 6px; }
@@ -249,3 +240,19 @@ img.spell { border-radius: 3px; flex: none; }
 .whose .turn { display: flex; align-items: center; overflow: hidden; padding: 0 7px; font-size: 13px; line-height: 1; white-space: nowrap; color: var(--text); background: #ffffff14; box-shadow: inset 2px 0 #ffffff50; }
 .whose .turn.add { background: #ffd1002b; box-shadow: inset 2px 0 #ffd100; }
 .whose .turn span { overflow: hidden; text-overflow: ellipsis; }
+
+
+/* The opener: a picture for every press, its time under it. */
+.opener ol { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.opener h5 b { margin-left: 6px; font-size: 18px; color: var(--text); font-variant-numeric: tabular-nums; }
+.opener > .note { margin: -2px 0 8px; }
+.opener li { display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 38px; }
+.opener li b { font-weight: 500; font-size: 14px; }
+.opener li span { font-size: 13px; line-height: 1; color: var(--soft); font-variant-numeric: tabular-nums; }
+.opener li .spell { box-sizing: content-box; border: 2px solid #4a4f5a; border-radius: 5px; }
+.opener li.match .spell { border-color: var(--kill); }
+.opener li.landed .spell { border-color: var(--gold); box-shadow: 0 0 8px #ffd10066; }
+.opener li.landed span { color: var(--gold); font-weight: 600; }
+.guide { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.guide li { min-width: 0; } .opener .guide li .spell { border-width: 1px; }
+.opener .guide li.missed .spell { border: 1px dashed #ffb74d; opacity: .55; }
