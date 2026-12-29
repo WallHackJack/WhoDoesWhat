@@ -40,9 +40,9 @@ const PLACES = {
   armor: ['Armor', { 1250920: 1, 11348: 0.9, 11349: 0.5, 12175: 0.5, 8095: 0.4, 8094: 0.3, 673: 0.2, 8091: 0.1 }],
   rum: ['Alcohol', { 25804: 1, 22789: 0.7, 25722: 0.7, 22790: 0.4 }],
 };
-// Nice to have, never missed: each one somebody had on adds a little, up to a few.
+// Nice to have, never missed: each one somebody had on adds to their share, past 100%.
 const BONUS = [5665, 15852, 10667, 10668, 10669, 10692, 10693, 11371, 16325, 16326];
-const CHILI = 15852, BONUS_UP = 0.5, BONUS_MOST = 2;
+const CHILI = 15852, BONUS_SHARE = 0.05;
 
 // Per kind of spec: [place, how much it matters], with what fills it where that differs.
 const flask = (weight, fills) => ['flask', weight, 'Flask', fills], food = (weight, best) => ['food', weight, 'Food', eat(best)];
@@ -77,8 +77,8 @@ const TWO_HANDED_OUT = ['subtlety', 'combat', 'assassination', 'fury'];
 const MAIN = 15, OFF = 16;
 
 // Where a raid usually is: ready to this share moves no grade. Everything on adds MOST_UP
-// points, nothing at all takes MOST_DOWN.
-const USUAL = 0.75, MOST_UP = 5, MOST_DOWN = 10;
+// points, nothing at all takes MOST_DOWN. Bonuses go on along the same line, to TOP.
+const USUAL = 0.75, MOST_UP = 5, MOST_DOWN = 10, TOP = 8;
 
 const looked = new WeakMap();
 // { share, points, places: [{ name, worth, weight, had: [spell], best: [spell], unseen }], also: [spell] }
@@ -107,13 +107,14 @@ WDW.readyAt = function (sheet, detail, who) {
     return { place, name, weight, worth, had, best, unseen: !had.length && place !== 'rum' && Object.keys(fills).some((s) => fills[s] >= 0.8 && WDW.mayHide(detail, +s)) };
   });
   const told = places.filter((p) => !p.unseen), all = told.reduce((sum, p) => sum + p.weight, 0);
-  const share = told.reduce((sum, p) => sum + p.weight * p.worth, 0) / all;
+  const base = told.reduce((sum, p) => sum + p.weight * p.worth, 0) / all;
   for (const p of places) p.short = p.unseen ? 0 : p.weight * (1 - p.worth) / all;
   // No log shows a chili being eaten or worn, only its fire on whoever they hit.
   if (((detail.tally[who] || {}).damage || {})['Dragonbreath Chili']) on.add(CHILI);
   const bonus = BONUS.filter((s) => on.has(s) && !used.has(s));
   bonus.forEach((s) => used.add(s));
-  const made = { share, bonus, points: (share >= USUAL ? (share - USUAL) / (1 - USUAL) * MOST_UP : (share - USUAL) / USUAL * MOST_DOWN) + Math.min(BONUS_MOST, bonus.length * BONUS_UP), places,
+  const share = base + bonus.length * BONUS_SHARE;
+  const made = { share, bonus, points: Math.min(TOP, share >= USUAL ? (share - USUAL) / (1 - USUAL) * MOST_UP : (share - USUAL) / USUAL * MOST_DOWN), places,
     also: [...on].filter((s) => WDW.SPELLS[s] && !used.has(s)) };
   known.set(key, made);
   return made;
@@ -129,6 +130,8 @@ const nameOf = (spell) => (WDW.FOOD_STAT[spell] ? WDW.FOOD_STAT[spell] + ' food'
 const either = (names) => (names.length > 1 ? names.slice(0, -1).join(', ') + ' or ' + names.at(-1) : names[0]);
 const signed = (points) => { const n = Math.round(points); return n > 0 ? '+' + n : n < 0 ? '−' + -n : '±0'; };
 WDW.signed = signed;
+// Bonuses took it past everything there is to have on.
+const over = WDW.overFull = (share) => (Math.round(share * 100) > 100 ? 'over' : '');
 
 const stateOf = (p) => (p.bonus ? 'bonus' : p.unseen ? 'unseen' : p.worth >= 0.95 ? 'full' : p.worth ? 'some' : 'none');
 const bestOf = (p) => either([...new Set(p.best.map(nameOf))].slice(0, 3));
@@ -143,7 +146,7 @@ const inOrder = (ready) => [...ready.places, ...ready.bonus.map((s) => ({ bonus:
   .sort((a, b) => ORDER.indexOf(stateOf(a)) - ORDER.indexOf(stateOf(b)) || b.weight - a.weight);
 function says(p) {
   const had = [...new Set(p.had.map(nameOf))].join(' and ');
-  if (p.bonus) return p.had[0] === CHILI ? 'A bonus. Known by its fire during the fight, since no log shows it being eaten' : 'A bonus, never held against anyone without it';
+  if (p.bonus) return p.had[0] === CHILI ? 'A bonus, worth 5% more. Known by its fire during the fight, since no log shows it being eaten' : 'A bonus, worth 5% more, and never held against anyone without it';
   if (p.unseen) return "The log can't show whether one was on, so this isn't counted";
   if (!p.had.length) return `Nothing. Best: ${bestOf(p)}`;
   return p.worth >= 0.95 ? `${had}. As good as it gets` : p.place === 'weapon' && p.had.length === 1 && p.worth <= 0.5 ? `${had}, on one weapon or a weak one. Best: ${bestOf(p)}` : `${had}. Better: ${bestOf(p)}`;
@@ -161,7 +164,7 @@ WDW.readyPanel = function (sheet, detail, who) {
   if (!ready) return [];
   const order = inOrder(ready);
   const short = [...ready.places].filter((p) => p.short * MOST_DOWN >= 0.3).sort((a, b) => b.short - a.short).slice(0, 3);
-  return [el('div', 'ready', el('h5', '', 'Ready at the pull ', el('b', '', percent(ready.share)), el('span', 'worth ' + (Math.round(ready.points) < 0 ? 'down' : 'up'), `${signed(ready.points)} on the grade`)),
+  return [el('div', 'ready', el('h5', '', 'Ready at the pull ', el('b', over(ready.share), percent(ready.share)), el('span', 'worth ' + (Math.round(ready.points) < 0 ? 'down' : 'up'), `${signed(ready.points)} on the grade`)),
     el('ul', '', ...order.map((p) => el('li', stateOf(p), face(p, 30), el('span', '', el('b', '', p.name), el('span', 'note', p.bonus ? 'Bonus' : p.unseen ? "Can't tell" : p.had.length ? [...new Set(p.had.map(nameOf))].join(' and ') : 'Nothing'))))),
     short.length ? el('p', 'note', 'Would add the most: ', short.map((p) => `${bestOf(p)}`).join('; ') + '.') : el('p', 'note', 'Nothing left to add.'),
     ...(spare(sheet, ready).length ? [el('p', 'note', `Not on, but a nice bonus: ${spare(sheet, ready).map((list) => nameOf(list[0])).join(', ')}.`)] : []),
@@ -175,10 +178,10 @@ WDW.readySection = function (graded, detail) {
     .sort((a, b) => b.ready.share - a.ready.share).filter((r, i, list) => list.findIndex((o) => o.who === r.who) === i);
   if (!all.length) return null;
   return el('section', 'graded wide', el('h5', '', 'Ready at the pull'), el('div', 'ready-rows',
-    ...all.map((r) => el('div', 'ready-row', WDW.raiderLabel(r.who), el('div', 'share', percent(r.ready.share)), el('div', 'worth ' + (Math.round(r.ready.points) < 0 ? 'down' : 'up'), signed(r.ready.points)), el('div', 'ready-icons', ...inOrder(r.ready).filter((p) => !p.unseen).map((p) => face(p, 26)))))),
-    el('p', 'note', 'What everyone had on themselves as the fight began: flask, food, elixirs and weapon, against the best for their spec. Green is the best there is, pink a bonus, yellow has a better choice and dim is missing; hover for which. The points go on their grade.'));
+    ...all.map((r) => el('div', 'ready-row', WDW.raiderLabel(r.who), el('div', 'share ' + over(r.ready.share), percent(r.ready.share)), el('div', 'worth ' + (Math.round(r.ready.points) < 0 ? 'down' : 'up'), signed(r.ready.points)), el('div', 'ready-icons', ...inOrder(r.ready).filter((p) => !p.unseen).map((p) => face(p, 26)))))),
+    el('p', 'note', 'What everyone had on themselves as the fight began: flask, food, elixirs and weapon, against the best for their spec. Green is the best there is, pink a bonus that can take it past 100%, yellow has a better choice and dim is missing; hover for which. The points go on their grade.'));
 };
 
 // { share, of: 1 } for a row of pips, by fight.
-WDW.readyShare = (sheet, detail, who) => { const r = WDW.readyAt(sheet, detail, who); return r && { share: r.share, of: 1 }; };
+WDW.readyShare = (sheet, detail, who) => { const r = WDW.readyAt(sheet, detail, who); return r && { share: r.share, of: 1, over: over(r.share) }; };
 })(globalThis.WDW = globalThis.WDW || {});

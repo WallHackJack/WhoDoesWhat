@@ -848,6 +848,7 @@ function pips(values, describe, className = '', before = () => {}) {
     else {
       pip.firstChild.style.height = Math.max(4, Math.min(1, v.share) * 100) + '%';
       if (v.letter) pip.classList.add('q-' + v.letter);
+      if (v.over) pip.classList.add(v.over);
     }
     WDW.tip(pip, { name: `${i + 1}. ${pull.boss}`, line: v === null ? 'Nothing to show' : describe(v) });
     pip.setAttribute('role', 'button');
@@ -882,7 +883,7 @@ function nightView() {
       pips(r.pulls.map((g) => g && { share: g.score / 100, letter: g.letter, score: g.score }), (v) => `${v.letter}, ${Math.round(v.score)} out of 100`, 'tall', () => choose(r))));
   })));
   const prepared = graded.filter((r) => !role || r.sheet.role === role).map((r) => nightRow(WDW.raiderLabel(r.who), (detail) => WDW.readyShare(r.sheet, detail, r.who), (v) => `${percent(v.share)} ready`)).filter(Boolean);
-  if (prepared.length) out.push(WDW.section('Ready at the pull', 'What each had on themselves as the fight began, against the best for their spec. Open a fight to see what was missing.', ...prepared));
+  if (prepared.length) out.push(WDW.section('Ready at the pull', 'What each had on themselves as the fight began, against the best for their spec. A pink top is past 100%, with bonus items. Open a fight to see what was missing.', ...prepared));
   const debuffs = WDW.RAID_DEBUFFS.map((d) => nightRow(d.name, (detail) => {
     const look = nobody(detail), boss = look.bosses[0], within = boss && WDW.spans.cross(look.open, look.main(boss)), share = boss && look.share(d.spells, boss.guid, 'anyone', within);
     return boss && share !== null ? { share, of: length(within) } : null;

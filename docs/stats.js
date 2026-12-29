@@ -79,10 +79,10 @@ function rowsFor(people, kits) {
   const oiled = (gear) => gear && gear.some((g) => WDW.ENCHANTS[g[3]]);
   // Pulls where the log can't tell whether one was on aren't held against anyone.
   const mean = (list) => list.reduce((sum, n) => sum + n, 0) / list.length;
-  const prepared = (m) => { const g = graded.get(m.who); return g ? shown.pulls.filter((p) => p.detail && (!killsOnly || p.kill)).map((p) => WDW.readyAt(g.sheet, p.detail, m.who)).filter(Boolean) : []; };
+  const prepared = (m) => { const g = graded.get(m.who); return g ? shown.pulls.filter((p) => p.detail && p.detail.units.size && (!killsOnly || p.kill)).map((p) => WDW.readyAt(g.sheet, p.detail, m.who)).filter(Boolean) : []; };
   const having = (m, place) => { const all = prepared(m).map((r) => r.places.find((p) => p.place === place)).filter((p) => p && !p.unseen); return all.length ? outOf({ used: all.filter((p) => p.had.length).length, possible: all.length }) : null; };
   groups.push(['Ready at the pull', [
-    ['Ready', (m) => { const all = prepared(m); return all.length ? { value: mean(all.map((r) => r.share)), text: percent(mean(all.map((r) => r.share))), full: 1, more: `Flask, food, elixirs and weapon against the best for the spec. ${WDW.signed(mean(all.map((r) => r.points)))} on the grade on average` } : null; }],
+    ['Ready', (m) => { const all = prepared(m); return all.length ? { value: mean(all.map((r) => r.share)), text: percent(mean(all.map((r) => r.share))), full: 1, over: WDW.overFull(mean(all.map((r) => r.share))), more: `Flask, food, elixirs and weapon against the best for the spec. ${WDW.signed(mean(all.map((r) => r.points)))} on the grade on average` } : null; }],
     ['Flask', (m) => having(m, 'flask')],
     ['Food buff', (m) => having(m, 'food')],
     ['Elixirs and other buffs', (m) => { const n = m.wore.reduce((sum, w) => sum + new Set(w.filter((id) => kind(id) === 'buff')).size, 0) / (m.wore.length || 1); return n ? { value: n, text: n.toFixed(1) + ' on average', more: list(m.wore.flat().filter((id) => kind(id) === 'buff').reduce((all, id) => { const name = WDW.SPELLS[id][1]; all[name] = (all[name] || 0) + 1; return all; }, {})) } : null; }],
@@ -190,7 +190,7 @@ function table(people, kits) {
       first.scope = 'row';
       body.push(el('tr', '', first, ...cells.map((c) => {
         if (!c) return el('td', 'none', '–');
-        const bar = people.length > 1 || c.full ? el('div', 'meter', el('i')) : '', number = el('b', c.letter ? 'q-' + c.letter : '', c.text);
+        const bar = people.length > 1 || c.full ? el('div', 'meter', el('i')) : '', number = el('b', c.letter ? 'q-' + c.letter : c.over || '', c.text);
         if (bar) bar.firstChild.style.width = Math.min(1, c.value / (c.full || most || 1)) * 100 + '%';
         const cell = el('td', real.length > 1 && c.value === best && !real.every((o) => o.value === best) ? 'best' : '', number, bar);
         if (c.more) cell.title = c.more;
