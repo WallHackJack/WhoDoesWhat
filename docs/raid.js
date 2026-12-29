@@ -9,7 +9,7 @@
 // where `gaps` says the source leaves out what happens between fights and `ended` is
 // then the consumable buffs seen to end,
 // with times in seconds since 1970. pile() sorts that into fights the way
-// Tools/ReadCombatLog.ps1 does (keep the two in step), tally() turns spells into
+// Tools/ReadCombatLog.ps1 does (keep the two in step, bar betweenFights), tally() turns spells into
 // consumables for this page, and encode() makes the text WhoDoesWhat imports
 // (ConsumeLedger.lua, "The combat log").
 (function (WDW) {
@@ -167,7 +167,7 @@ const BUFF_SECONDS = { 17038: 1800, 25804: 900, 25722: 900, 5665: 600, 16323: 18
   11364: 180, 1252558: 300, 1252559: 300 };
 const FLASK_SECONDS = 7200, WEAPON_SECONDS = 1800;
 
-// What must have been used between fights, where the source leaves that out: a buff
+// What must have been used unseen, mostly between fights in a report: a buff
 // or weapon stone on at a pull, or ending in a fight, was put on again if the last one
 // known had run out, died with its wearer or was missing at a pull since. Each counts
 // from when it turned up, so this is the fewest that explain what was worn.
@@ -236,10 +236,12 @@ WDW.pile = function (raid) {
     const i = pulls.findIndex((p) => p.at - PREPULL_SECONDS <= c.at && c.at <= (p.end ?? p.at));
     add(i < 0 ? out.trash : out.pulls[i].uses, names[c.guid], c.spell, 1);
   }
-  // Known consumables are settled here when there are gaps; the rest is below.
-  const settled = (spell) => raid.gaps && WDW.SPELLS[spell];
-  if (raid.gaps) {
-    for (const f of betweenFights(raid)) if (names[f.guid]) add(out.trash, names[f.guid], f.spell, f.count);
+  // Known consumables are settled here; the rest is below. A log file misses what was
+  // used out of its owner's sight, so its buffs are checked too, but every stone and
+  // oil it lacks is one from before it started.
+  const settled = (spell) => WDW.SPELLS[spell] && (raid.gaps || WDW.SPELLS[spell][3] !== 'w');
+  for (const f of betweenFights(raid)) {
+    if (names[f.guid] && settled(f.spell)) add(out.trash, names[f.guid], f.spell, f.count);
   }
   // Buffs worn at a pull and not seen cast before it. One never seen cast counts
   // again whenever it is back after a gap or a death.
