@@ -596,7 +596,8 @@ const DRUNK = { name: 'Combat potion', lasts: 30, spells: WDW.combatPotions, coo
 // It is the pet alone that hits harder, and what gives its hunter critical strikes gives the pet
 // none (25% with Elune's Light and 26% without in our logs). Rapid Fire speeds up both.
 const PET = 'Bestial Wrath', FOR_PETS = ['Rapid Fire'];
-const APART = { Recklessness: "Elune's Light", "Elune's Light": 'Recklessness' };
+const WASTED = WDW.SURE.find((s) => s.name === 'Recklessness').wastes;
+const APART = { Recklessness: WASTED, ...Object.fromEntries(WASTED.map((n) => [n, ['Recklessness']])) };
 const LOCKED = ['Eye of the Beast', 'Analyzing Weaknesses'];
 // Waiting longer than this for the other one isn't asked of anybody.
 const PATIENCE = 30;
@@ -620,11 +621,12 @@ WDW.stacking = function (look) {
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const [few, more] = [all[i], all[j]].sort((a, b) => a.presses.length - b.presses.length || b.cooldown - a.cooldown);
     if (LOCKED.includes(few.name) && LOCKED.includes(more.name)) continue;
-    // Every hit is critical under Recklessness, so Elune's Light belongs beside it, not in it
-    // (Jack), and whatever went with the one couldn't go with the other.
-    const [one, other] = [few, more].map((c) => APART[c.name]);
-    if (one === more.name) continue;
-    const elsewhere = (name, p) => name && all.some((c) => c.name === name && c.presses.some((x) => Math.min(x.to, p.to) > Math.max(x.t, p.t)));
+    // Every hit is critical under Recklessness, so what gives critical strikes belongs beside
+    // it, not in it (Jack), and whatever went with the one couldn't go with the other. Death Wish
+    // is Recklessness's first.
+    const [one, other] = [few, more].map((c) => APART[c.name] || []), burst = [few, more].every((c) => c.name === 'Recklessness' || c.name === 'Death Wish');
+    if (one.includes(more.name)) continue;
+    const elsewhere = (names, p) => !burst && all.some((c) => names.includes(c.name) && c.presses.some((x) => Math.min(x.to, p.to) > Math.max(x.t, p.t)));
     if ([few, more].some((c) => c.name === PET) && ![few, more].some((c) => FOR_PETS.includes(c.name))) continue;
     const taken = new Set();
     for (const a of few.presses) {
@@ -665,21 +667,26 @@ const stacked = (weight) => ({
 for (const s of WDW.SHEETS) if (s.role === 'damage') s.marks.push(stacked(18));
 
 // Critical strikes given twice: only for those who pressed both in the fight.
-const sure = (weight, name) => ({
-  key: 'sure', name: `${name} apart from Elune's Light`, weight, zero: 0, full: 1, show: percent,
+const sure = (weight, name, from = "Elune's Light") => ({
+  key: 'sure', name: `${name} apart from ${from}`, weight, zero: 0, full: 1, show: percent,
   get(look) {
     const all = WDW.clashes(look);
-    return all.length ? { value: 1 - all.reduce((n, x) => n + x.share, 0) / all.length, clashes: all.filter((x) => x.late) } : null;
+    // Each press once, whatever it wasted: keeping it out of one buff doesn't make up for another.
+    const by = {};
+    for (const x of all) by[x.t] = Math.min(1, (by[x.t] || 0) + x.share);
+    const each = Object.values(by);
+    return all.length ? { value: 1 - each.reduce((n, x) => n + x, 0) / each.length, clashes: all.filter((x) => x.late) } : null;
   },
   fix(m) {
-    const x = m.clashes[0];
-    return `Keep ${name} and Elune's Light apart${x ? `, not together as at ${clock(Math.max(0, x.late.t))}` : ''}. ${x ? x.why : ''}.`;
+    const x = [...m.clashes].sort((a, b) => b.share - a.share)[0];
+    return `Keep ${name} and ${x ? x.buff : from} apart${x ? `, not together as at ${clock(Math.max(0, x.late.t))}` : ''}. ${x ? x.why : ''}.`;
   },
 });
 for (const s of WDW.SHEETS) if (s.role === 'damage') {
-  if (s.className === 'Warrior') s.marks.push(sure(4, 'Recklessness'));
+  if (s.className === 'Warrior') s.marks.push(sure(4, 'Recklessness', 'crit buffs'));
   if (s.className === 'Rogue') s.marks.push(sure(3, 'Cold Blood'));
 }
+for (const s of WDW.SHEETS) if (s.className === 'Paladin' && s.role === 'healer') s.marks.push(sure(3, 'Divine Favor'));
 
 // ---------------------------------------------------------------------------
 // A bar is the color of its ability's picture (spells.js). These have no picture, a gray one,

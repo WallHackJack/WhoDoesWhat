@@ -90,31 +90,35 @@ WDW.markCuts = function (pulls) {
   }
 };
 
-// What makes every hit critical, or the next one, and so wastes Elune's Light (Jack). `lasts` is
-// 0 where it goes with the next hit.
-WDW.SURE = [{ name: 'Recklessness', lasts: 15, why: 'Recklessness makes abilities critical anyway, so Elune\'s Light adds next to nothing' },
-  { name: 'Cold Blood', lasts: 0, why: 'Cold Blood makes the next hit critical anyway, so Elune\'s Light does nothing for it' }];
-const LIGHT = "Elune's Light", LIGHT_LASTS = 15;
-// Every one of those against Elune's Light: { name, t, share, late }. `share` is how much of it
-// was wasted and `late` the press to blame, the later of the two. What the fight left no room to
-// keep apart isn't held against anyone: share 0.
+// What makes every hit critical, or the next one, and so wastes what only gives critical strikes
+// (Jack, of Elune's Light). `lasts` is 0 where it goes with the next hit.
+const CRITS = { "Elune's Light": 15, 'Analyzing Weaknesses': 20, "Blackhand's Breadth": 20 };
+WDW.SURE = [{ name: 'Recklessness', lasts: 15, wastes: Object.keys(CRITS), why: 'abilities critical' },
+  { name: 'Cold Blood', lasts: 0, wastes: ["Elune's Light"], why: 'the next hit critical' }, { name: 'Divine Favor', lasts: 0, wastes: ["Elune's Light"], why: 'the next heal critical' }];
+// Every one of those against each such buff they pressed: { name, buff, t, share, late }. `share`
+// is how much of it was wasted and `late` the press to blame, the later of the two. What the
+// fight left no room to keep apart isn't held against anyone: share 0.
 WDW.clashes = function (look) {
-  const auras = (name, t) => look.auras([name], 'self', 'anyone').find((a) => Math.abs(a.from - t) < 1.5);
-  const lights = look.casts([LIGHT]).map((c) => { const a = auras(LIGHT, c.t); return { c, t: c.t, to: a ? a.to : c.t + LIGHT_LASTS }; });
-  if (!lights.length) return [];
   const end = look.alive.length ? look.alive.at(-1)[1] : 0;
-  return WDW.SURE.flatMap((s) => look.casts([s.name]).map((c) => {
-    const aura = auras(s.name, c.t), from = s.lasts ? c.t : look.spent(c), to = s.lasts ? (aura ? aura.to : c.t + s.lasts) : from;
-    const over = (l) => (s.lasts ? (Math.min(to, l.to) - Math.max(from, l.t)) / s.lasts : from >= l.t && from <= l.to ? 1 : 0);
-    const light = lights.reduce((a, b) => (over(b) > over(a) ? b : a)), share = Math.min(1, over(light));
-    const made = { name: s.name, t: c.t, share: 0, late: null };
-    if (share < 0.15) return made;
-    // Apart: the later one after the earlier has ended, or the earlier one that much sooner.
-    const [first, second] = light.t <= c.t ? [light, { t: c.t, to }] : [{ t: c.t, to }, light];
-    const after = end - first.to >= Math.max(3, second.to - second.t);
-    const need = first.to - (first === light && !s.lasts ? from : second.t);
-    const before = look.uses([first === light ? LIGHT : s.name], WDW.COOLDOWNS.find((x) => x.name === (first === light ? LIGHT : s.name)).cooldown).ready.some(([a, b]) => b >= first.t - 0.5 && first.t - Math.max(a, 5) >= need);
-    return after || before ? { ...made, share, late: light.t <= c.t ? c : light.c, why: s.why } : made;
+  const lasted = (name, t) => { const a = [...look.auras([name], 'self', 'anyone'), ...look.auras([name], 'boss', 'me')].find((x) => Math.abs(x.from - t) < 1.5); return a && a.to; };
+  const ready = (name, first, need) => look.uses([name], WDW.COOLDOWNS.find((x) => x.name === name).cooldown).ready.some(([a, b]) => b >= first.t - 0.5 && first.t - Math.max(a, 5) >= need);
+  return WDW.SURE.flatMap((s) => look.casts([s.name]).flatMap((c) => {
+    const from = s.lasts ? c.t : look.spent(c), to = s.lasts ? lasted(s.name, c.t) || c.t + s.lasts : from;
+    return s.wastes.flatMap((buff) => {
+      const lights = look.casts([buff]).map((x) => {
+        const over = lasted(buff, x.t) || x.t + CRITS[buff];
+        // The first critical strike ends this one, so what it had left is what was wasted.
+        return { c: x, t: x.t, to: buff === 'Analyzing Weaknesses' && s.lasts && over > c.t ? x.t + CRITS[buff] : over };
+      });
+      if (!lights.length) return [];
+      const over = (l) => (s.lasts ? (Math.min(to, l.to) - Math.max(from, l.t)) / s.lasts : from >= l.t && from <= l.to ? 1 : 0);
+      const light = lights.reduce((a, b) => (over(b) > over(a) ? b : a)), share = Math.min(1, over(light)), made = { name: s.name, buff, t: c.t, share: 0, late: null };
+      if (share < 0.15) return [made];
+      // Apart: the later one after the earlier has ended, or the earlier one that much sooner.
+      const lit = light.t <= c.t, [first, second] = lit ? [light, { t: c.t, to }] : [{ t: c.t, to }, light];
+      const after = end - first.to >= Math.max(3, second.to - second.t), before = ready(lit ? buff : s.name, first, first.to - (lit && !s.lasts ? from : second.t));
+      return [after || before ? { ...made, share, late: lit ? c : light.c, why: `${s.name} makes ${s.why} anyway, so ${buff} adds next to nothing` } : made];
+    });
   }));
 };
 
