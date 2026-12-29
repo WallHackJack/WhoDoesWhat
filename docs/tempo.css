@@ -26,15 +26,20 @@
 .fight-pick[aria-pressed=true] { background: var(--raised); box-shadow: 0 0 0 2px var(--gold); }
 .fight-pick .face { width: 100%; height: 100%; margin: 0; }
 .fight-pick > span { position: absolute; inset: auto 0 0; font: 600 11px/1.15 system-ui, sans-serif; text-shadow: none; background: #000b; color: #ff9d95; }
-#raider-now { flex: none; display: flex; align-items: center; gap: 9px; width: 236px; padding: 2px 10px 2px 4px; text-align: left; font: 14px/1.2 system-ui, sans-serif; text-shadow: none; color: var(--text); background: var(--panel); border-color: #565b66; box-shadow: none; }
+#raider-now { flex: none; display: flex; align-items: center; gap: 9px; width: 252px; padding: 2px 10px 2px 4px; text-align: left; font: 14px/1.2 system-ui, sans-serif; text-shadow: none; color: var(--text); background: var(--panel); border-color: #565b66; box-shadow: none; }
 #raider-now:hover { background: var(--raised); }
 #raider-now .badge { --size: 34px; }
 #raider-now .badge b { font-size: 14px; } #raider-now .badge span { font-size: 9px; }
-#raider-now > span { min-width: 0; }
+#raider-now .spec { width: 32px; height: 32px; margin-left: 1px; }
+#raider-now > span { flex: 1; min-width: 0; }
 #raider-now > span > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #raider-now small { font-size: 12px; color: var(--soft); }
 #raider-list { width: 940px; }
-#raider-list .picks { margin: 0 0 10px; }
+#raider-list .raider-picks + .raider-picks { margin-top: 14px; }
+#raider-list .raider-pick { padding: 5px 7px; gap: 8px; }
+#raider-list .badge { --size: 34px; }
+#raider-list .badge b { font-size: 14px; } #raider-list .badge span { font-size: 9px; }
+#raider-list .raider-pick .spec { width: 32px; height: 32px; }
 .fight-title { margin-top: 14px; }
 .fight-title h3 { margin: 0; font: 400 26px/1.2 Philosopher, system-ui, sans-serif; }
 .fight-title p { color: var(--soft); }
@@ -172,7 +177,7 @@
   .deaths li > div:last-child { grid-column: 2; }
   .deaths .label { flex-direction: row; }
 }
-@media (max-width: 480px) { #raider-now { max-width: 45%; } #raider-now small { display: none; } }
+@media (max-width: 480px) { #raider-now { max-width: 45%; } #raider-now small, #raider-now .spec ~ .badge { display: none; } #raider-list .raider-pick { padding: 5px; gap: 6px; } #raider-list .badge { --size: 28px; } #raider-list .badge span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .track .up, .track .hit { animation: none; } }
 
 /* Ability pictures beside their names. */
@@ -184,7 +189,8 @@ img.spell { border-radius: 3px; flex: none; }
 .raider-pick { display: flex; align-items: center; gap: 10px; padding: 7px 10px; text-align: left; font: 15px/1.25 system-ui, sans-serif; text-shadow: none; background: var(--panel); border-color: var(--line); box-shadow: none; min-width: 0; }
 .raider-pick:hover:enabled { background: var(--raised); }
 .raider-pick[aria-pressed=true] { background: var(--raised); box-shadow: 0 0 0 2px var(--gold); }
-.raider-pick > span { min-width: 0; }
+.raider-pick .spec { width: 34px; height: 34px; }
+.raider-pick > span { flex: 1; min-width: 0; }
 .raider-pick b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .raider-pick small { display: block; font-size: 13px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .raider-pick .badge b { font-size: 17px; overflow: visible; }
@@ -260,7 +266,7 @@ img.spell { border-radius: 3px; flex: none; }
 .track.ground .block { --q: var(--hue); }
 .block.unhit { background: #ffffff1a; }
 .track .block.blast { width: 28px; }
-.block.blast.unhit .tile { filter: grayscale(1); opacity: .6; }
+.block.blast.unhit .tile img { border: 2px solid #ff3b30; box-shadow: 0 0 3px #ff3b30a0; }
 .block.blast.crit .tile img { border-color: #ffd100; }
 @media (prefers-reduced-motion: reduce) { .track .block { animation: none; } }
 /* What pointing at a Death Mark shows (marks.js). */

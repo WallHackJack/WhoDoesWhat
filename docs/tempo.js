@@ -449,9 +449,9 @@ function blastLane(look) {
     // Alike enemies share a line.
     const each = new Map();
     for (const [foe, dealt] of hits) { const e = each.get(foe) || [0, 0]; each.set(foe, [e[0] + 1, e[1] + dealt]); }
-    const lines = [`${c.t < 0 ? 'Used just before the pull' : `At ${clock(c.t)}`}. ${hits.length ? `Hit ${enemies(hits.length)} for ${whole(amount)} damage${crits ? `, ${crits} critical` : ''}` : not.length ? 'It did nothing' : 'It hit nothing'}`,
+    const lines = [`${c.t < 0 ? 'Used just before the pull' : `At ${clock(c.t)}`}. ${hits.length ? `Hit ${enemies(hits.length)} for ${whole(amount)} damage${crits ? `, ${crits} critical` : ''}` : not.length ? 'Wasted: it damaged nobody' : 'Wasted: nobody was in reach'}`,
       ...[...each].sort((a, b) => b[1][1] - a[1][1]).map(([foe, [n, dealt]]) => `${n > 1 ? n + 'x ' : ''}${foe}: ${whole(dealt)}`),
-      ...[...new Set(not.map(([foe, how]) => `${foe}: ${(FAILED[how] || 'Absorbed').toLowerCase()}`))],
+      ...[...new Set(not.map(([foe, how]) => (how === 'IMMUNE' ? `${foe} is immune` : `${foe}: ${(FAILED[how] || 'Absorbed').toLowerCase()}`)))],
       ...(self ? [`It also did ${whole(self)} to them`] : [])];
     const block = piece('block blast', Math.max(0, c.t), undefined, seconds);
     WDW.tip(block, { name, line: lines.join('. '), ...described([name]), draw: () => lines.map((text) => el('p', 'blast-line', text)) });
@@ -464,7 +464,7 @@ function blastLane(look) {
     box.append(block);
   }
   const hits = all.reduce((n, c) => n + (c.blast || none).hits.length, 0);
-  return [lane('Explosives', `${all.length}x, ${whole(hits)} hit${hits === 1 ? '' : 's'}`, box, 'Each block is one explosive, as tall as the enemies it hit. The number is how many. Gray hit nothing, or only what is immune. Shown, never graded', all.map((c) => spellName(look.detail, c.spell)))];
+  return [lane('Explosives', `${all.length}x, ${whole(hits)} hit${hits === 1 ? '' : 's'}`, box, 'Each block is one explosive, as tall as the enemies it hit. The number is how many. A red outline damaged nobody: nothing was in reach, or only what is immune. Shown, never graded', all.map((c) => spellName(look.detail, c.spell)))];
 }
 
 // Every one of the sheet's strikes where it hit. Where the sheet has a row for the presses it
@@ -900,7 +900,7 @@ function sharedLane(look, buff) {
 // One report at a time, by the raider picked here, who stays picked from fight to fight and
 // is the first one shown next time.
 const CHOSEN = 'wdw.raider', idOf = (r) => `${WDW.displayName(r.who)} ${r.sheet.key}`;
-let chosen = '', role = '';
+let chosen = '';
 // Chosen instead of a raider.
 const RAID = '*';
 // A saved file opens on the raider it was saved on, whoever its viewer looked at before.
@@ -909,41 +909,48 @@ function choose(raider) {
   chosen = idOf(raider);
   if (!WDW.saved) try { localStorage.setItem(CHOSEN, chosen); } catch { /* off: until the page closes */ }
 }
-const ROLES = [['', 'Everyone'], ['damage', 'Damage'], ['tank', 'Tanks'], ['healer', 'Healers']];
-function rolePicks(panel = $('tempo')) {
-  const has = ROLES.filter(([key]) => !key || graded.some((r) => r.sheet.role === key));
-  if (!has.some(([key]) => key === role)) role = '';
-  return has.length < 3 ? [] : [el('div', 'picks', ...has.map(([key, text]) => {
-    const b = el('button', 'quiet', text);
-    b.type = 'button';
-    b.setAttribute('aria-pressed', key === role);
-    b.addEventListener('click', () => { role = key; WDW.redraw(panel, draw); });
-    return b;
-  }))];
+// A raider to pick: spec icon, name in the class's color, the spec or `note`, and the grade.
+const TEAM_ORDER = ['tank', 'damage', 'healer'];
+function raiderFace(r, grade, note = r.sheet.title) {
+  const { className, specs } = r.sheet, name = el('b', '', WDW.displayName(r.who)), icon = WDW.picture(WDW.specIcon(className, specs[0]), '', 34);
+  icon.className = 'spec';
+  name.style.color = WDW.CLASSES[className].color;
+  return [icon, el('span', '', name, el('small', '', note)), ...(grade ? [WDW.badge(grade.letter, grade.score)] : [])];
 }
+const raidFace = (n) => [el('div', 'badge none', el('b', '', String(n))), el('span', '', el('b', '', 'Whole raid'), el('small', '', 'Buffs, debuffs, deaths'))];
+// The arrows go through a list of buttons as Tab does.
+function arrows(list) {
+  list.addEventListener('keydown', (e) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key], all = [...list.querySelectorAll('button')], to = e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : step && all.indexOf(document.activeElement) + step;
+    if (to === undefined || !all.length) return;
+    e.preventDefault();
+    all[(to + all.length) % all.length].focus();
+  });
+}
+arrows($('raider-list'));
+$('raider-list').addEventListener('toggle', (e) => { if (e.newState === 'open') $('raider-list').querySelector('[aria-pressed=true]')?.focus(); });
 function reports(index) {
   const { detail } = shown.pulls[index], score = (r) => (r.pulls[index] ? r.pulls[index].score : -1);
   // Whoever has two sheets shows here with the one they were playing.
   const here = graded.filter((r) => WDW.look(detail, r.who).mine.some((c) => c.t >= 0) && (r.pulls[index] || !graded.some((o) => o !== r && o.who === r.who && (o.pulls[index] || o.seconds > r.seconds))))
     .sort((a, b) => score(b) - score(a));
   if (!here.length) return null;
-  const picks = rolePicks($('raider-list')), listed = here.filter((r) => !role || r.sheet.role === role);
-  const raid = chosen === RAID, open = raid ? null : here.find((r) => idOf(r) === chosen) || here.find((r) => chosen.startsWith(WDW.displayName(r.who) + ' ')) || listed[0] || here[0];
-  const all = el('button', 'raider-pick', el('div', 'badge none', el('b', '', String(raidersOf(detail).length))), el('span', '', el('b', '', 'Whole raid'), el('small', '', 'Buffs, debuffs, deaths')));
+  const raid = chosen === RAID, open = raid ? null : here.find((r) => idOf(r) === chosen) || here.find((r) => chosen.startsWith(WDW.displayName(r.who) + ' ')) || here[0];
+  const all = el('button', 'raider-pick', ...raidFace(raidersOf(detail).length));
   all.type = 'button';
   all.setAttribute('aria-pressed', raid);
   const pick = (choosing) => () => { choosing(); $('raider-list').hidePopover(); draw(); $('raider-now').focus({ preventScroll: true }); };
   all.addEventListener('click', pick(() => { chosen = RAID; }));
   const tile = (r) => {
-    const g = r.pulls[index], name = el('b', '', WDW.displayName(r.who)), b = el('button', 'raider-pick', g ? WDW.badge(g.letter, g.score) : el('div', 'badge none', el('b', '', '?')), el('span', '', name, el('small', '', r.sheet.title)));
+    const b = el('button', 'raider-pick', ...raiderFace(r, r.pulls[index]));
     b.type = 'button';
-    name.style.color = WDW.CLASSES[r.sheet.className].color;
     b.setAttribute('aria-pressed', r === open);
     b.addEventListener('click', pick(() => choose(r)));
     return b;
   };
   // The one shown stands in the bar, and the list hangs from it.
-  $('raider-list').replaceChildren(...picks, el('div', 'raider-picks', all, ...listed.map(tile)));
+  $('raider-list').replaceChildren(el('div', 'raider-picks', all),
+    ...TEAM_ORDER.map((role) => here.filter((r) => r.sheet.role === role)).filter((list) => list.length).map((list) => el('div', 'raider-picks', ...list.map(tile))));
   $('raider-now').replaceChildren(...(raid ? all.cloneNode(true) : tile(open)).childNodes);
   $('raider-now').hidden = false;
   return [...(raid ? raidFight(detail, new Map(here.map((r) => [r.who, r.sheet.role]))) : [...raiderFight(open, index), ...deathSection(detail, open.who)])];
@@ -1139,16 +1146,15 @@ function chooser() {
     settle();
   }, ...inside);
   const tile = (r) => {
-    const there = !pull || wasIn(r, first), g = pull ? r.pulls[first] : r, name = el('b', '', WDW.displayName(r.who));
-    const b = someone(idOf(r), g ? WDW.badge(g.letter, g.score) : el('div', 'badge none', el('b', '', there ? '?' : '')), el('span', '', name, el('small', '', there ? r.sheet.title : 'Not in this fight')));
-    name.style.color = WDW.CLASSES[r.sheet.className].color;
+    const there = !pull || wasIn(r, first), g = pull ? r.pulls[first] : r;
+    const b = someone(idOf(r), ...raiderFace(r, g, there ? undefined : 'Not in this fight'));
     b.disabled = !there;
     return b;
   };
   const score = (r) => (pull ? (r.pulls[first] || { score: -1 }).score : r.score);
   const groups = [['tank', 'Tanks'], ['damage', 'Damage'], ['healer', 'Healers']].map(([key, title]) => [title, graded.filter((r) => r.sheet.role === key).sort((a, b) => score(b) - score(a))]).filter(([, list]) => list.length);
   const raiders = el('section', 'choose-raiders' + (pull ? ' next' : ''), el('h3', '', 'Raiders'),
-    el('div', 'raider-picks', someone(RAID, el('div', 'badge none', el('b', '', String(pull && pull.detail ? raidersOf(pull.detail).length : Object.keys(shown.classes).length))), el('span', '', el('b', '', 'Whole raid'), el('small', '', 'Buffs, debuffs, deaths')))),
+    el('div', 'raider-picks', someone(RAID, ...raidFace(pull && pull.detail ? raidersOf(pull.detail).length : Object.keys(shown.classes).length))),
     ...groups.flatMap(([title, list]) => [el('h4', '', title), el('div', 'raider-picks', ...list.map(tile))]));
   const fights = el('section', 'choose-fights' + (wanted ? ' next' : ''), el('h3', '', 'Fights'), el('div', 'fight-cards', ...shown.pulls.map((p, i) => {
     const boss = p.detail && WDW.bossesOf(p.detail)[0], g = raider && raider.pulls[i], deaths = p.detail ? p.detail.deaths.length : 0;
@@ -1228,9 +1234,9 @@ WDW.openFight = (i) => { WDW.openTab('tempo'); open(i); };
 
 // What is on the screen here, for a saved file to open on, and back to it.
 WDW.tempoPlace = function (place) {
-  if (!place) return { fight, first, wanted, role, chosen: chosen === RAID || graded.some((r) => chosen.startsWith(WDW.displayName(r.who) + ' ')) ? chosen : '' };
+  if (!place) return { fight, first, wanted, chosen: chosen === RAID || graded.some((r) => chosen.startsWith(WDW.displayName(r.who) + ' ')) ? chosen : '' };
   if (WDW.nothingIn(shown)) return;
-  ({ fight, first, wanted, role, chosen } = place);
+  ({ fight, first, wanted, chosen } = place);
   draw();
   const picked = $('fight-picks').querySelector('[aria-pressed=true]');
   if (picked) $('fight-picks').scrollLeft = picked.offsetLeft - $('fight-picks').clientWidth / 2;
