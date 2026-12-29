@@ -1,5 +1,5 @@
-/* The Enchants tab (enchants.js): as wide as Tempo, for a column to every slot. */
-#enchants { margin-inline: min(0px, (100% - min(1500px, 100vw - 160px)) / 2); }
+/* The Enchants tab (enchants.js): wider than the page, for a column to every slot. */
+#enchants { margin-inline: min(0px, (100% - min(1500px, 100vw - 48px)) / 2); }
 .enchant-key { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 16px 0 10px; padding: 0; font-size: 14px; color: var(--soft); }
 .enchant-key li { display: flex; align-items: center; gap: 8px; }
 .enchant-key .enchant { width: 66px; }
@@ -11,14 +11,25 @@
 .enchant-table .bad { color: var(--wipe); }
 .enchant-table tbody tr { border-top: 1px solid #ffffff12; }
 .enchant-table tbody tr:hover > * { background: var(--panel); }
-.enchant-table tbody th { position: sticky; left: 0; z-index: 1; padding-right: 12px; background: var(--bg); font-size: 16px; }
+.enchant-table tbody th { position: sticky; left: 0; z-index: 1; min-width: 172px; padding-right: 10px; background: var(--bg); font-size: 16px; }
 .enchant-table tbody .label { flex-direction: row-reverse; justify-content: flex-end; text-align: left; line-height: 1.2; }
+/* Names break between words only: the table would squash them to a letter a line. */
+.enchant-table .who { overflow-wrap: normal; }
 .enchant-table .have { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.enchant { display: block; position: relative; min-width: 74px; padding: 4px 5px; border: 1px solid #6f9f4a66; border-radius: 4px; background: #6f9f4a1f; color: var(--text); text-align: center; line-height: 1.35; white-space: nowrap; }
+.enchant { display: block; position: relative; min-width: 58px; padding: 4px 5px; border: 1px solid #6f9f4a66; border-radius: 4px; background: #6f9f4a1f; color: var(--text); text-align: center; line-height: 1.35; white-space: nowrap; }
 .enchant.weak { border-color: #ffd10066; background: #ffd10014; color: var(--gold); }
 .enchant.bare { border: 1px dashed var(--wipe); background: repeating-linear-gradient(45deg, #ff5c502e 0 5px, #ff5c5012 5px 10px); color: #ff8f86; }
 .enchant.free { border-color: transparent; background: none; color: var(--soft); }
 /* Another piece worn in that slot had nothing on it. */
 .enchant.also::after { content: ""; position: absolute; top: -1px; right: -1px; border: 6px solid; border-color: var(--wipe) var(--wipe) transparent transparent; border-top-right-radius: 4px; }
 .tip .ours p b { display: inline; font: inherit; font-weight: 600; }
+/* Room for all twelve columns on a small window: smaller, and two words on two lines. */
+@media (max-width: 1320px) {
+  .enchant-table table { font-size: 13px; }
+  .enchant-table th, .enchant-table td { padding: 2px; }
+  .enchant-table thead th { font-size: 13px; }
+  .enchant-table small { font-size: 11px; }
+  .enchant-table tbody th { min-width: 128px; font-size: 14px; }
+  .enchant-table .enchant { min-width: 50px; padding: 3px 2px; line-height: 1.2; white-space: normal; }
+}
 @media (max-width: 700px) { .enchant-table tbody th { font-size: 14px; min-width: 104px; padding-right: 6px; } .enchant-key { gap: 6px 14px; font-size: 13px; } .enchant-table .spec { display: none; } }
