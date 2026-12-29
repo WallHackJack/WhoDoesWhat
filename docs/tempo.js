@@ -61,14 +61,15 @@ function piece(className, from, to, seconds, name, line) {
 function track(look, className = '', reach = false) {
   const { seconds } = look.detail, box = el('div', 'track ' + className);
   if (reach) {
-    const phases = WDW.phasesOf(look.detail), away = WDW.spans.without([[0, seconds]], look.open);
+    const phases = WDW.phasesOf(look.detail), away = WDW.spans.without(WDW.spans.without([[0, seconds]], look.open), look.brief);
     for (const [a, b] of WDW.spans.without(away, phases.map((p) => [p.from, p.to]))) if (b - a > 1.5) box.append(piece('away', a, b, seconds, 'Boss out of reach', `Nobody in melee could hit it ${clock(a)} to ${clock(b)}, so this isn't counted`));
     for (const p of phases) for (const [a, b] of WDW.spans.cross(away, [[p.from, p.to]])) box.append(piece('off', a, b, seconds, p.name, `${p.says}, ${clock(p.from)} to ${clock(p.to)}, so this isn't counted`));
   }
   if (reach) for (const [a, b] of look.adds) box.append(piece('away adds', a, b, seconds, 'On something else', `Hitting adds ${clock(a)} to ${clock(b)}, so not graded`));
   for (const [a, b] of look.dead) box.append(piece('dead', a, b, seconds, 'Dead', `${clock(a)} to ${clock(b)}`));
   // Another main target, from its spawn to its death.
-  for (const f of look.focus) box.append(piece('turned', f.from, f.to, seconds));
+  for (const f of look.focus) if (!f.brief) box.append(piece('turned', f.from, f.to, seconds));
+  for (const [a, b] of look.brief) box.append(piece('turned brief', a, b, seconds, 'Totems are the main target', `${clock(a)} to ${clock(b)}, so what is kept on the boss isn't counted`));
   return box;
 }
 

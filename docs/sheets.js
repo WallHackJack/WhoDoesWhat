@@ -35,7 +35,7 @@ const rate = (key, name, spell, weight, zero, full, fix, { grace = 2, unless, on
   key, name, weight, zero, full, show: minute, fix: (m) => `${fix} You got ${m.value.toFixed(1)} a minute, and ${full} is full marks.`,
   get(look, all, kit) {
     if (only && !only(look, kit)) return null;
-    const within = unless ? WDW.spans.without(all, look.up([unless], 'self', 'anyone')) : all;
+    const time = look.paced(all), within = unless ? WDW.spans.without(time, look.up([unless], 'self', 'anyone')) : time;
     return length(within) < 20 ? null : look.casts([].concat(spell)).filter((c) => inside(within, c.t)).length / length(settled(within, grace)) * 60;
   },
 });
