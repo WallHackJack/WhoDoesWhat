@@ -9,6 +9,7 @@
 //     casts:  [{ t, who, spell, on, begun, energy, cap, cost, points }],   t under 0 for just before the pull
 //     hits:   [{ t, who, spell, amount, crit }],   the few spells in KEEP_HITS
 //     gains:  [{ t, who, amount }],   energy given by anything but time
+//     ground: { [who] = [{ t, hits, crits, amount, foes }] },   each Consecration with all it did
 //     rage:   { [who] = [[t, rage, cost]] },   out of 100 on every line that has it; null when they lived on something else
 //     dropped: [{ t, who, points }],   combo points left on a living target by building on another
 //     dps:    { [who] = [damage in each second] },
@@ -184,6 +185,7 @@ WDW.fightReader = function (gaps = false) {
     to[f[5]] = (to[f[5]] || 0) + amount;
     if (mine && KEEP_HITS.test(name) && !(name === 'Lacerate' && f[0] === 'SPELL_PERIODIC_DAMAGE')) detail.hits.push({ t, who, spell: name, amount, crit });
     if (mine && crit && WDW.BLEED_TICKS[name] !== undefined) detail.crits.push({ t, who, spell: name, on: f[5], amount });
+    if (mine && name === 'Consecration') burned(who, f[5], t, amount, crit);
     if (mine && marking[who]) stored(marking[who], f[5], t, name, amount, crit);
     count(tallyOf(who).damage, mine ? name : `${name} (${f[2]})`, amount, crit);
   }
@@ -253,6 +255,20 @@ WDW.fightReader = function (gaps = false) {
     }
   }
 
+  // It burns once a second for eight, the first time a second after the press, so what comes
+  // sooner is still the one before.
+  const laid = (t) => ({ t, hits: 0, crits: 0, amount: 0, foes: new Set() });
+  function burned(who, on, t, amount, crit) {
+    const all = detail.ground[who] = detail.ground[who] || [];
+    let one = all.findLast((g) => g.t <= t - 0.6 && t - g.t < 9.5);
+    // Put down just before the pull.
+    if (!one) { one = laid(t - 1); all.push(one); all.sort((a, b) => a.t - b.t); }
+    one.hits++;
+    one.amount += amount;
+    if (crit) one.crits++;
+    one.foes.add(on);
+  }
+
   // Rage (1), in tenths in the log, as it stood on this line for whoever the line describes.
   function rage(f, t) {
     const from = f[0].startsWith('SWING') ? 9 : 12, who = f[from + 10] && isPlayer(f[from]) && names[f[from]], kinds = f[from + 10];
@@ -288,6 +304,7 @@ WDW.fightReader = function (gaps = false) {
     }
     if (BUILDER.test(f[10]) && mine.on && (!held[who] || held[who].on !== mine.on)) held[who] = { on: mine.on, at, was: held[who] && held[who].on };
     recent.push(mine);
+    if (detail && f[10] === 'Consecration') (detail.ground[who] = detail.ground[who] || []).push(laid(at - started));
     if (detail && f[10] === 'Death Mark') detail.marks.push(marking[who] = { t: at - started, who, on: mine.on, power: +f[16] || 0, hits: [] });
     if (detail) detail.casts.push({ ...mine, t: at - started, begun: since - started });
   }
@@ -397,7 +414,7 @@ WDW.fightReader = function (gaps = false) {
       // One that ran out where the log couldn't see.
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
+      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
       for (const who in might) detail.power[who] = [[0, might[who]]];
       for (const who in holy) if (holy[who].up && at - holy[who].at < CRUSADER) detail.holy[who] = { procs: [], up: [[0, holy[who].up]] };
       for (const c of recent) {

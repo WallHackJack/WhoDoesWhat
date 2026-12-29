@@ -274,6 +274,7 @@ img.spell { border-radius: 3px; flex: none; }
 .block .tile img { display: block; width: 24px; height: 24px; box-sizing: border-box; border: 1px solid #0b0c10; border-radius: 3px; }
 .block .sent { left: 17px; bottom: 1px; padding: 1px 2px; background: #000; border-radius: 3px; }
 .block:not(:has(.tile)) .sent { left: 0; right: 0; bottom: 3px; padding: 0; background: none; text-align: center; font-size: 11px; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+.track.ground .block { --q: var(--hue); }
 .block.unhit { background: #ffffff1a; }
 @media (prefers-reduced-motion: reduce) { .track .block { animation: none; } }
 /* What pointing at a Death Mark shows (marks.js). */

@@ -202,7 +202,7 @@ function keptLane(look, bar, on, within = look.spans, known) {
   if (bar.named) {
     // Which of them it was, the longest first: mostly one by its name, several as what they are.
     const which = bar.spells.map((s) => [s, look.share([s], on, bar.by || 'me', within) || 0]).filter(([, n]) => n >= 0.01).sort((a, b) => b[1] - a[1]);
-    if (which.length) return lane(which.filter(([, n]) => n >= 0.05).length < 2 ? which[0][0] : 'Seals', percent(known ? known.value : share), box, 'Time with any seal up: ' + which.map(([s, n]) => `${s} ${percent(n)}`).join(', '), which.map(([s]) => s));
+    if (which.length) return lane(which.filter(([, n]) => n >= 0.05).length < 2 ? which[0][0] : bar.named[0], percent(known ? known.value : share), box, `Time with any ${bar.named[1]} up: ${which.map(([s, n]) => `${s} ${percent(n)}`).join(', ')}` + (bar.says ? `. ${bar.says}` : ''), which.map(([s]) => s));
   }
   // Pressed for its own sake too: a mark for every time.
   const presses = bar.presses ? look.casts(bar.spells).filter((c) => c.t >= 0) : [];
@@ -226,7 +226,7 @@ function keptLane(look, bar, on, within = look.spans, known) {
     mark.append(el('b', '', '\u2715'), el('span', '', String(d.stacks)));
     box.append(mark);
   }
-  return lane(bar.name, percent(known ? known.value : share) + (bar.presses ? `, ${presses.length}x` : ''), box, bar.says, bar.spells);
+  return lane(bar.name, bar.counted ? `${auras.length} time${auras.length === 1 ? '' : 's'}` : percent(known ? known.value : share) + (bar.presses ? `, ${presses.length}x` : ''), box, bar.says, bar.spells);
 }
 
 // The buff a press left on them, if it left one that lasted.
@@ -372,6 +372,27 @@ function timed(look, ...lanes) {
 // Seconds a cooldown lasts to count as a big one, unless the sheet calls it `core` to the rotation.
 const BIG = 60;
 const RANKS = [['Poor', 'F'], ['Fine', 'C'], ['Good', 'A'], ['Perfect', 'S']];
+// Ground that burns: a block for each, as wide as it burned and as tall as it hit often.
+const BURNS = 8;
+function groundLane(look, bar) {
+  const { seconds } = look.detail, all = ((look.detail.ground || {})[look.who] || []).filter((g) => g.t >= 0 || g.hits), u = look.uses(bar.spells, bar.cooldown);
+  const box = colored(track(look, 'blocks ground'), bar), most = Math.max(...all.map((g) => g.hits), 1), scale = railWidth() / seconds;
+  box.append(...idleLines(look, bar, u));
+  all.forEach((g, i) => {
+    const from = Math.max(0, g.t), to = Math.min(seconds, g.t + BURNS, all[i + 1] ? all[i + 1].t : Infinity), px = (to - from) * scale, foes = g.foes.size;
+    const block = piece('block', from, to, seconds, g.hits ? `${g.hits} hit${g.hits === 1 ? '' : 's'}, ${whole(g.amount)} damage` : 'It hit nothing',
+      `${g.t < 0 ? 'Put down before the pull' : `Pressed at ${clock(g.t)}`}${g.hits ? `, hit ${foes === 1 ? 'one enemy' : foes + ' enemies'}${g.crits ? `, ${g.crits} critical` : ''}` : ''}`);
+    block.style.height = `calc(18px + (100% - 18px) * ${(g.hits / most).toFixed(3)})`;
+    if (!g.hits) block.classList.add('unhit');
+    const face = px >= FACE + 4 && WDW.spellPicture(bar.name, FACE);
+    if (face) block.append(el('b', 'tile', face));
+    if (px >= 9) block.append(el('b', 'sent', String(g.hits)));
+    box.append(block);
+  });
+  const hits = all.reduce((n, g) => n + g.hits, 0);
+  return lane(bar.name, `${u.used} of ${u.possible}, ${whole(hits)} hits`, box, 'Each block is one Consecration, as wide as it burned and as tall as the hits it landed. The number is its hits', [bar.name]);
+}
+
 // Every one of the sheet's strikes where it hit. Where the sheet has a row for the presses it
 // is a mark on that row, colored by how good it was; else a bar as tall as it hit hard.
 function hitsLane(look, sheet, under) {
@@ -619,14 +640,19 @@ function nearLanes(look, sheet) {
 // What others keep on the boss that makes this raider hit harder, there or not: missing is
 // the point. On whoever the main target is. Shadow Weaving, Improved Scorch and the like
 // only help the one who cast them on Forever, so those stay with their own.
-function helpsOf(sheet) {
-  if (sheet.role === 'healer') return [];
+function helpsOf(sheet, look) {
+  const judged = [];
+  // Whichever a paladin's Judgement left on it, each on a row of its own.
+  if (sheet.className === 'Paladin' && look) judged.push(...WDW.JUDGED.filter((name) => look.up([name], 'boss', 'anyone').length));
+  if (sheet.role === 'healer') return judged;
   const physical = sheet.melee || sheet.className === 'Hunter', names = physical ? ['Sunder Armor', WDW.LESS_ARMOR.name] : ['Curse of the Elements'];
   if (sheet.className === 'Hunter') names.push("Hunter's Mark");
-  if (sheet.className === 'Paladin') names.push('Judgement of the Crusader');
+  if (sheet.className === 'Paladin') names.push(...new Set(['Judgement of the Crusader', ...judged]));
   if (sheet.className === 'Shaman' && physical) names.push('Curse of the Elements');
   // One that is this raider's own job is with their rotation, graded.
-  return names.filter((name) => !sheet.marks.some((m) => m.name === name) && !sheet.bars.some((bar) => bar.name === name && bar.presses));
+  // A warlock's own Curse of the Elements has its row there already.
+  const own = (name) => look && sheet.className === 'Warlock' && look.up([name], 'boss', 'me').length > 0;
+  return names.filter((name) => !own(name) && !sheet.marks.some((m) => m.name === name) && !sheet.bars.some((bar) => bar.name === name && bar.presses));
 }
 function helpLanes(look, names) {
   const used = (name) => look.up([name], 'boss', 'anyone').length > 0;
@@ -634,7 +660,7 @@ function helpLanes(look, names) {
     let bar = WDW.RAID_DEBUFFS.find((d) => d.name === name) || { name, spells: [name] };
     // A rogue's Expose Armor does the same job.
     if (name === 'Sunder Armor' && used('Expose Armor')) bar = used(name) ? { name: 'Sunder, Expose Armor', spells: [name, 'Expose Armor'] } : { name: 'Expose Armor', spells: ['Expose Armor'] };
-    return keptLane(look, { ...bar, by: 'anyone', says: `${bar.each ? bar.says : "Anyone's counts"}, on whoever is the main target. Shown, not graded` }, 'boss');
+    return keptLane(look, { ...bar, by: 'anyone', says: `${bar.each ? bar.says : "Anyone's counts"}, on whoever is the main target. ${WDW.JUDGED.includes(name) ? 'The grade asks for any one judgement' : 'Shown, not graded'}` }, 'boss');
   });
 }
 
@@ -649,10 +675,10 @@ function raiderFight(raider, index) {
   const rest = WDW.cooldownsOf(kit).filter((c) => !known.has(c.name) && !c.spells.some((s) => known.has(s)) && (!c.saved || look.casts(c.spells).some((c) => c.t >= 0)));
   const strike = sheet.strikes && sheet.strikes.spell, struck = (bar) => !bar.on && bar.spells.includes(strike);
   // Everybody's Windfury has its own place on a fighter's page.
-  const helps = helpsOf(sheet), help = helpLanes(look, helps);
+  const helps = helpsOf(sheet, look), help = helpLanes(look, helps);
   const drawn = sheet.bars.filter((bar) => has(bar) && !(bar.by === 'anyone' && helps.includes(bar.name)) && !(sheet.melee && bar.on === 'raid') && ((bar.on !== 'self' && !bar.maybe) || look.up(bar.spells, bar.on, 'anyone').length));
   const draws = (bar) =>
-    (bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
+    (bar.ground ? groundLane(look, bar) : bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
   // The finisher's presses share a row with its hits.
   const finisher = WDW.FINISHER.test(strike) && sheet.strikes.all(look).length > 0, [below, ...more] = (finisher ? [undefined] : drawn.filter(struck).map(draws));
   const strikes = finisher ? blocksLane(look, sheet, drawn.find(struck)) : hitsLane(look, sheet, below), bars = [...(strikes.length ? strikes : below ? [below] : []), ...more, ...drawn.filter((bar) => !struck(bar) && !isBig(bar)).map(draws)];

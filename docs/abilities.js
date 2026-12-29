@@ -591,6 +591,26 @@ WDW.ABILITIES = {
 // Where the text's own numbers would seem to argue with the fight's.
 const NOTES = { 'Death Mark': '\n\nThese caps are for one rogue as they stood when this text was copied from the game. In a raid, attack power and critical strikes raise them, so hits can go higher.' };
 // Not in the game's text yet: in our own words, from talent lists and what the logs show.
-const OWN = { Vengeance: 'A critical strike raises the paladin\'s Physical and Holy damage by 3% for 30 sec with all three talent points. Stacks up to 5 times. Damage over time does not set it off.' };
+const OWN = {
+  Vengeance: "A critical strike raises the paladin's Physical and Holy damage by 3% for 30 sec with all three talent points. Stacks up to 5 times. Damage over time does not set it off.",
+  'Shadow Trance': "From the Nightfall talent: Corruption, Wrack, Drain Life and Drain Soul each have a small chance to set it off when they do damage. The next Shadow Bolt is instant.\n\nCast Shadow Bolt before the trance runs out after 10 sec, or it is wasted.",
+  Flurry: 'After a critical strike, the next 3 swings are up to 30% faster, depending on talent points. Lasts up to 15 sec.',
+  'Deep Wound': 'Critical strikes make the target bleed for 60% of average weapon damage over 12 sec with all three talent points.',
+  Bloodthrill: 'Main hand swings at a target bleeding from Rend have a chance to allow an Overpower.\n\nPress Overpower within 5 sec, or it is wasted.',
+  'Quick Shots': 'From talented Aspect of the Hawk: a ranged attack sometimes makes shots faster for 12 sec.',
+  'Missile Barrage': 'Arcane Blast, and at half the chance Arcane Wrath, Fireball and Frostbolt, can make the next Arcane Missiles free and twice as quick.\n\nCast Arcane Missiles within 15 sec, or it is wasted.',
+  "Winter's Chill": "Frostbolt puts it on the target, up to 5 stacks. The mage's next Cone of Cold on it hits harder for every stack.",
+  'Demonic Brand': "Searing Pain brands the target for 10 sec: the demon's next 6 attacks on it do extra damage.",
+  'Searing Pain': 'A quick Fire spell. With the Demonic Brand talent it also brands the target, so the demon hits it harder.',
+  'Shadow Weaving': "Every Shadow damage spell puts a stack on the target, up to 5, for 15 sec. Each one raises that priest's own Shadow damage to it by 2%.",
+  'Shadow Vulnerability': "A critical Shadow Bolt raises that warlock's own Shadow damage to the target by up to 20% for 12 sec.",
+  'Pain Suppression': 'The target takes less damage for a short time.',
+  Eclipse: 'Each Wrath makes the next 2 Starfires half a second quicker. Holds up to 4 charges for 15 sec.\n\nCast Starfire while there are charges.',
+  'Echo of Command': "Swings with Seal of Command up build this, to 3. After a change to another seal, the next swing spends them all, each with a chance of one more Seal of Command hit.\n\nChange seals and swing within 15 sec, or they are wasted.",
+  'Shadow and Flame': 'With all five talent points, Conflagrate raises Shadow damage by 20% for 20 sec, and Shadowburn does the same for Fire damage.',
+  Potion: 'Any potion with a use in a fight. They all share a 2 min cooldown.',
+  Rune: 'Demonic Rune or Dark Rune: mana for some health, every 2 min.',
+  'Combat potion': 'Any potion that raises damage, such as Major Frenzy or Mighty Rage. All potions share a 2 min cooldown.',
+};
 WDW.about = (name) => (WDW.ABILITIES[name] || OWN[name] || '') + (NOTES[name] || '');
 })(globalThis.WDW = globalThis.WDW || {});
