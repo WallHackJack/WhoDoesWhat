@@ -164,8 +164,8 @@ sheet('arms', 'Warrior', 'Arms', 'Arms Warrior', 'damage', {
   strikes: strikes('Mortal Strike', 'Mortal Strikes'),
   bursts: ['Recklessness', 'Sweeping Strikes'],
   bars: [
-    onBoss('Rend', { says: 'Swings at a rended target set off Bloodthrill, a free Overpower' }), onBoss('Deep Wound'), onSelf('Battle Shout'), proc('Bloodthrill', 'Overpower is ready'),
-    press('Mortal Strike', 6, { lasts: [] }), press('Overpower', 5), press('Spearing Strike', 15), press('Slam', 10), press('Whirlwind', 10),
+    onBoss('Rend', { says: 'Swings at a rended target set off Bloodthrill, a free Overpower' }), onBoss('Deep Wound'), onSelf('Battle Shout'),
+    press('Mortal Strike', 6, { lasts: [] }), proc('Bloodthrill', 'Overpower is ready'), press('Overpower', 5), press('Spearing Strike', 15), press('Slam', 10), press('Whirlwind', 10),
     { name: 'Execute', spells: ['Execute'], ticks: true, says: 'Under 20% health' },
     own('Sweeping Strikes', 30, { saved: true }), saved('Recklessness', 1800), RAGE, ELUNE, BREADTH, FRENZY,
   ],
@@ -185,7 +185,7 @@ sheet('warriortank', 'Warrior', 'Protection', 'Protection Warrior', 'tank', {
   melee: true, strikes: strikes('Shield Slam', 'Shield Slams'),
   bars: [
     SUNDER, anyones('Thunder Clap'), DEMO, onBoss('Rend'), onSelf('Battle Shout'), onSelf('Shield Block', { proc: true, says: 'Two blocks, or seven seconds' }),
-    press('Shield Slam', 6), press('Revenge', 5), press('Shield Block', 5, { name: 'Shield Block pressed', lasts: [] }),
+    press('Shield Block', 5, { name: 'Shield Block pressed', lasts: [] }), press('Shield Slam', 6), press('Revenge', 5),
     saved('Last Stand', 180), saved('Shield Wall', 900), RAGE, ELUNE, POTION,
   ],
   marks: [
@@ -299,10 +299,10 @@ const BLASTED = {
   },
   fix: (m) => `Arcane Blast averaged ${(m.value * 4).toFixed(1)} of its 4 stacks. When it runs out, cast it four times again soon.`,
 };
-const MAGE_BARS = [press('Fire Blast', 6), proc('Heating Up', 'Three stacks make Pyroblast instant'), proc('Clearcasting', 'Your next spell is free')];
+const MAGE_BARS = [press('Fire Blast', 6), proc('Heating Up', 'Three stacks make Pyroblast instant'), onBoss('Pyroblast'), proc('Clearcasting', 'Your next spell is free')];
 sheet('arcane', 'Mage', 'Arcane', 'Arcane Mage', 'damage', {
   within: casting, strikes: PYRO, bursts: ['Arcane Power'],
-  bars: [onSelf('Arcane Blast', { stacks: 4 }), onBoss('Pyroblast'), onBoss('Ignite'), { ...SCORCHED, maybe: true }, ...MAGE_BARS, proc('Missile Barrage', 'Arcane Missiles are quick and cheap'), own('Arcane Wrath', 10), ARCANE, PRESENCE, EUREKA, BEAST, WEAKNESSES, POTION, GEM, EVOCATION],
+  bars: [onSelf('Arcane Blast', { stacks: 4 }), ...MAGE_BARS, onBoss('Ignite'), { ...SCORCHED, maybe: true }, proc('Missile Barrage', 'Arcane Missiles are quick and cheap'), own('Arcane Wrath', 10), ARCANE, PRESENCE, EUREKA, BEAST, WEAKNESSES, POTION, GEM, EVOCATION],
   marks: [
     busy(20), rate('fireblast', 'Fire Blasts', 'Fire Blast', 16, 4, 8.3, 'Fire Blast heats up Pyroblast: press it whenever it is ready.'),
     rate('pyroblast', 'Pyroblasts', 'Pyroblast', 14, 1.4, 4, 'More Heating Up means more Pyroblasts.'),
@@ -314,7 +314,7 @@ sheet('arcane', 'Mage', 'Arcane', 'Arcane Mage', 'damage', {
 });
 sheet('fire', 'Mage', 'Fire', 'Fire Mage', 'damage', {
   within: casting, strikes: PYRO, bursts: ['Combustion', 'Arcane Power'],
-  bars: [SCORCHED, onBoss('Ignite'), onBoss('Pyroblast'), onSelf('Arcane Blast', { stacks: 4 }), ...MAGE_BARS, own('Combustion', 180), ARCANE, PRESENCE, EUREKA, BEAST, WEAKNESSES, POTION, GEM, EVOCATION],
+  bars: [SCORCHED, ...MAGE_BARS, onBoss('Ignite'), onSelf('Arcane Blast', { stacks: 4 }), own('Combustion', 180), ARCANE, PRESENCE, EUREKA, BEAST, WEAKNESSES, POTION, GEM, EVOCATION],
   marks: [
     busy(22), rate('fireblast', 'Fire Blasts', 'Fire Blast', 16, 4, 8.3, 'Fire Blast heats up Pyroblast: press it whenever it is ready.'),
     rate('pyroblast', 'Pyroblasts', 'Pyroblast', 18, 1.4, 4, 'More Heating Up means more Pyroblasts.'),
@@ -326,7 +326,7 @@ sheet('fire', 'Mage', 'Fire', 'Fire Mage', 'damage', {
 });
 sheet('frost', 'Mage', 'Frost', 'Frost Mage', 'damage', {
   within: casting, strikes: strikes('Ice Lance', 'Ice Lances', withBuff('Fingers of Frost')),
-  bars: [anyones("Winter's Chill", ["Winter's Chill"], { stacks: 5 }), onSelf('Frigid Power', { says: 'From Ice Barrier' }), onSelf('Ice Barrier'), proc('Fingers of Frost', 'Ice Lance hits as if they were frozen'), proc('Missile Barrage', 'Arcane Missiles are quick and cheap'),
+  bars: [anyones("Winter's Chill", ["Winter's Chill"], { stacks: 5 }), onSelf('Ice Barrier'), onSelf('Frigid Power', { says: 'From Ice Barrier' }), proc('Fingers of Frost', 'Ice Lance hits as if they were frozen'), proc('Missile Barrage', 'Arcane Missiles are quick and cheap'),
     own('Cone of Cold', 10), EUREKA, BEAST, POTION, GEM, EVOCATION],
   marks: [
     busy(24), rate('frostbolt', 'Frostbolts', 'Frostbolt', 24, 7, 13.6, 'Frostbolt is the filler for everything: cast it more.'),
@@ -482,7 +482,7 @@ const SEALED = (weight) => worn('seal', 'A seal', SEALS, weight, 0.6, 0.98), JUD
 const FAVOR = own('Divine Favor', 120);
 sheet('retribution', 'Paladin', 'Retribution', 'Retribution Paladin', 'damage', {
   melee: true, strikes: strikes('Hammer of Wrath', 'Hammers of Wrath'),
-  bars: [SEAL, onSelf('Echo of Command', { proc: true, stacks: 3, says: 'From changing seals' }), onSelf('Vengeance', { stacks: 5 }), JUDGEMENT, GROUND, press('Judgement', 8), press('Holy Strike', 10, { says: 'Six seconds for a Protection paladin' }), press('Consecration', 8, { name: 'Consecration cast', lasts: [] }), own('Holy Shock', 10), WRATH, FAVOR, ELUNE, BREADTH, POTION],
+  bars: [SEAL, onSelf('Echo of Command', { proc: true, stacks: 3, says: 'From changing seals' }), onSelf('Vengeance', { stacks: 5 }), JUDGEMENT, press('Judgement', 8), GROUND, press('Consecration', 8, { name: 'Consecration cast', lasts: [] }), press('Holy Strike', 10, { says: 'Six seconds for a Protection paladin' }), own('Holy Shock', 10), WRATH, FAVOR, ELUNE, BREADTH, POTION],
   marks: [
     JUDGES, rate('strike', 'Holy Strikes', 'Holy Strike', 18, 2.8, 5.9, ready('Holy Strike')), rate('consecration', 'Consecrations', 'Consecration', 16, 2.2, 6.7, ready('Consecration')),
     SEALED(10), finish('Hammer of Wrath', 10, 1.5, 8.5), worn('vengeance', 'Vengeance', 'Vengeance', 6, 0.6, 0.97, { own: true }), shared('judged', 'Judgement on the boss', JUDGED, 6, 0.5, 0.98),
@@ -492,7 +492,7 @@ sheet('retribution', 'Paladin', 'Retribution', 'Retribution Paladin', 'damage', 
 });
 sheet('paladintank', 'Paladin', 'Protection', 'Protection Paladin', 'tank', {
   melee: true, strikes: strikes('Judgement', 'Judgement hits', null, ['Judgement of Righteousness', 'Judgement of Fury', 'Judgement of Command']),
-  bars: [SEAL, onSelf('Shieldsworn', { says: 'From Holy Strike: it sets off Holy Shield' }), onSelf('Righteous Fury', { says: "Shown, not graded: it isn't always in the log" }), JUDGEMENT, GROUND, press('Judgement', 8), press('Holy Strike', 6), press('Consecration', 8, { name: 'Consecration cast', lasts: [] }), own('Holy Shield', 10), own('Swift Judgement', 60), WRATH, saved("Templar's Bulwark", 280), ELUNE, POTION],
+  bars: [SEAL, onSelf('Righteous Fury', { says: "Shown, not graded: it isn't always in the log" }), JUDGEMENT, press('Judgement', 8), GROUND, press('Consecration', 8, { name: 'Consecration cast', lasts: [] }), onSelf('Shieldsworn', { says: 'From Holy Strike: it sets off Holy Shield' }), press('Holy Strike', 6), own('Holy Shield', 10), own('Swift Judgement', 60), WRATH, saved("Templar's Bulwark", 280), ELUNE, POTION],
   marks: [
     rate('strike', 'Holy Strikes', 'Holy Strike', 18, 4, 8.7, ready('Holy Strike')), JUDGES, rate('consecration', 'Consecrations', 'Consecration', 16, 2.5, 7, 'Keep Consecration under the boss.'),
     rate('shield', 'Holy Shields', 'Holy Shield', 14, 2, 5.4, ready('Holy Shield'), { only: (look, kit) => tanked(look) && knows('Holy Shield')(look, kit) }), worn('shieldsworn', 'Shieldsworn', 'Shieldsworn', 10, 0.45, 0.85, { own: true }), SEALED(8),
@@ -517,8 +517,8 @@ const FARSEER = own('Rage of the Farseer', 180), MASTERY = own('Lightning Master
 sheet('enhancement', 'Shaman', 'Enhancement', 'Enhancement Shaman', 'damage', {
   melee: true, bursts: ['Rage of the Farseer'],
   strikes: strikes('Lightning Bolt', 'Lightning Bolts', (look, c, t) => (c.t < 3 ? { rank: 3, has: ['the opener'] } : withBuff('Maelstrom Weapon', 5)(look, c, t))),
-  bars: [onBoss('Flame Shock'), onSelf('Maelstrom Weapon', { proc: true, stacks: 5, says: 'Five make Lightning Bolt instant' }), onSelf('Flurry'), onSelf('Lightning Shield'), { name: 'Windfury Totem', on: 'raid', spells: ['Windfury Totem'], by: 'anyone', says: "Anyone's" },
-    press('Stormstrike', 8), press('Earth Shock', 5.5), press('Fire Nova', 6), { name: 'Fire totem', spells: ['Searing Totem', 'Magma Totem'], ticks: true, says: 'Searing or Magma Totem' }, FARSEER, ELUNE, BREADTH, POTION, RUNE],
+  bars: [onBoss('Flame Shock'), press('Earth Shock', 5.5), onSelf('Maelstrom Weapon', { proc: true, stacks: 5, says: 'Five make Lightning Bolt instant' }), onSelf('Flurry'), onSelf('Lightning Shield'), { name: 'Windfury Totem', on: 'raid', spells: ['Windfury Totem'], by: 'anyone', says: "Anyone's" },
+    press('Stormstrike', 8), { name: 'Fire totem', spells: ['Searing Totem', 'Magma Totem'], ticks: true, says: 'Searing or Magma Totem' }, press('Fire Nova', 6), FARSEER, ELUNE, BREADTH, POTION, RUNE],
   marks: [
     rate('stormstrike', 'Stormstrikes', 'Stormstrike', 20, 3.5, 7.2, ready('Stormstrike')), SHOCKED(12), rate('earth', 'Earth Shocks', 'Earth Shock', 14, 2, 6.7, 'Earth Shock whenever Flame Shock is up and shocks are ready.'),
     rate('nova', 'Fire Novas', 'Fire Nova', 12, 1.8, 7.5, 'Fire Nova needs a fire totem down: keep one, and press it more.'), rate('bolt', 'Maelstrom bolts', 'Lightning Bolt', 10, 1.5, 4.2, 'Every five Maelstrom are an instant Lightning Bolt.'),
@@ -547,4 +547,36 @@ sheet('restoshaman', 'Shaman', 'Restoration', 'Restoration Shaman', 'healer', {
 });
 
 WDW.SHEETS.push(...sheets);
+
+// ---------------------------------------------------------------------------
+// A bar is the color of its ability's picture (spells.js). These have no picture, a gray one,
+// or one too close to the bar beside it.
+// ---------------------------------------------------------------------------
+
+Object.assign(WDW.HUES, {
+  // Warrior
+  Rend: '#a3201c', 'Death Wish': '#c2371b', Flurry: '#e0c36a', Recklessness: '#b23a36', Overpower: '#5b83c4', Bloodthrill: '#5b83c4', 'Shield Block': '#6d8aa1',
+  'Shield Block pressed': '#6d8aa1', 'Shield Slam': '#a97f49', Revenge: '#b99c7c', 'Last Stand': '#b9762f',
+  // Rogue
+  Venom: '#6fae3c',
+  // Hunter
+  'Serpent Sting': '#6d9b35', 'Quick Shots': '#69b0c4', 'Bestial Wrath': '#a84049', 'Rapid Fire': '#c41c1c', Intimidation: '#857a74',
+  // Mage
+  'Presence of Mind': '#4a78b8', Pyroblast: '#d95a1a', 'Heating Up': '#f0a03a', 'Fire Blast': '#dd7f2e', Combustion: '#e8512a', 'Frigid Power': '#7cc4e8',
+  'Fingers of Frost': '#a5d4ee',
+  // Warlock
+  Bane: '#b8562c', 'Shadow Trance': '#8f6bd0', 'Amplify Curse': '#4f8488', 'Demonic Brand': '#b04a30', 'Shadow and Flame': '#c06ab0',
+  // Priest
+  'Shadow Word: Death': '#c02a18', Penance: '#d8d264', 'Prayer of Mending': '#b8a34a', 'Prayer of Healing': '#ecd977', 'Pain Suppression': '#c9cfe0',
+  // Druid
+  Eclipse: '#d9b34a', 'Primal Bite': '#c73a26', 'Frenzied Regeneration': '#8e4030', "Nature's Swiftness": '#3f7ba6',
+  // Paladin
+  'Echo of Command': '#dba04a', Vengeance: '#e6c84e', Consecration: '#d08024', 'Holy Strike': '#c8c0a0', 'Holy Shock': '#eaa67a', 'Infusion of Light': '#e8c0a0',
+  'Divine Favor': '#c08238', Shieldsworn: '#d9bc58', 'Holy Shield': '#dc8c34', 'Flash of Light': '#e6b070', 'Holy Light': '#ebca68',
+  // Shaman
+  'Earth Shock': '#b8982a', 'Maelstrom Weapon': '#6f8fe0', 'Windfury Totem': '#5a68c8', 'Fire Nova': '#d9a01c', 'Chain Lightning': '#3f7cc8',
+  // What anybody can have
+  'Analyzing Weaknesses': '#e2a070', Serenity: '#48acc0',
+});
+
 })(globalThis.WDW = globalThis.WDW || {});
