@@ -9,3 +9,4 @@
 .key i.focus { background: #ffd100; }
 .timed .part { margin: 14px 0 2px; }
 .timed .key { margin-top: 2px; }
+.track .off { background: repeating-linear-gradient(135deg, #a678f56b 0 5px, #8a63d81f 5px 10px); box-shadow: inset 1px 0 #a678f5a0, inset -1px 0 #a678f5a0; }

@@ -60,7 +60,11 @@ function piece(className, from, to, seconds, name, line) {
 // (`reach`): elsewhere they say nothing about the bars.
 function track(look, className = '', reach = false) {
   const { seconds } = look.detail, box = el('div', 'track ' + className);
-  for (const [a, b] of WDW.spans.without([[0, seconds]], look.open)) if (reach && b - a > 1.5) box.append(piece('away', a, b, seconds, 'Boss out of reach', `Nobody in melee could hit it ${clock(a)} to ${clock(b)}, so this isn't counted`));
+  if (reach) {
+    const phases = WDW.phasesOf(look.detail), away = WDW.spans.without([[0, seconds]], look.open);
+    for (const [a, b] of WDW.spans.without(away, phases.map((p) => [p.from, p.to]))) if (b - a > 1.5) box.append(piece('away', a, b, seconds, 'Boss out of reach', `Nobody in melee could hit it ${clock(a)} to ${clock(b)}, so this isn't counted`));
+    for (const p of phases) for (const [a, b] of WDW.spans.cross(away, [[p.from, p.to]])) box.append(piece('off', a, b, seconds, p.name, `${p.says}, ${clock(p.from)} to ${clock(p.to)}, so this isn't counted`));
+  }
   if (reach) for (const [a, b] of look.adds) box.append(piece('away adds', a, b, seconds, 'On something else', `Hitting adds ${clock(a)} to ${clock(b)}, so not graded`));
   for (const [a, b] of look.dead) box.append(piece('dead', a, b, seconds, 'Dead', `${clock(a)} to ${clock(b)}`));
   // Another main target, from its spawn to its death.
