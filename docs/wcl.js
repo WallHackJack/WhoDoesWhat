@@ -104,7 +104,7 @@ async function ask(report, query, variables) {
 const REPORT = `query($code: String!) { reportData { report(code: $code) {
   title startTime endTime zone { name }
   fights { id encounterID originalEncounterID name kill startTime endTime gameZone { id name } }
-  masterData { gameVersion actors { id name server type subType icon petOwner } abilities { gameID name }
+  masterData { gameVersion actors { id name server type subType icon petOwner } abilities { gameID name } }
 } } }`;
 const EVENTS = `query($code: String!, $type: EventDataType!, $from: Float!, $to: Float!, $filter: String, $fights: [Int], $resources: Boolean) {
   reportData { report(code: $code) {
