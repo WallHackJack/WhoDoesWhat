@@ -170,11 +170,11 @@ const byKind = (list) => KINDS.map(([kind, name]) => ({ name, list: list.filter(
 const kindRows = (list, big) => byKind(list).map((group) =>
   row(big ? 'kind tall' : 'kind', group.name, cost(group.list), icons(group.list, big)));
 
-// Scrolls just enough to show all of `box`, or its top if it's taller than the window.
+// Scrolls just enough to show all of `box` under the bar, or its top if it's taller than that.
 let gliding = 0;
 function glide(box) {
-  const at = box.getBoundingClientRect(), room = innerHeight, from = scrollY;
-  const by = at.top < 8 || at.height > room - 16 ? at.top - 8 : Math.max(0, at.bottom + 8 - room);
+  const at = box.getBoundingClientRect(), room = innerHeight, top = $('bar').getBoundingClientRect().bottom + 8, from = scrollY;
+  const by = at.top < top || at.height > room - top - 8 ? at.top - top : Math.max(0, at.bottom + 8 - room);
   if (Math.abs(by) < 1) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return scrollBy(0, by);
   const start = performance.now();
@@ -347,7 +347,8 @@ WDW.showReport = function (result) {
   const lost = merge(result.trashLost || {}, ...result.pulls.map((p) => p.lost || {}));
   const unknown = list.filter((item) => item.price === undefined).map((item) => item.name);
   $('zone').textContent = result.zone;
-  $('day').textContent = new Date(result.at * 1000).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
+  $('day').textContent = new Date(result.at * 1000).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  $('day').title = new Date(result.at * 1000).toLocaleDateString([], { dateStyle: 'full' });
   $('total').replaceChildren(el('span', 'name', 'Total:'), ' ', money(cost(list)));
   $('lost').replaceChildren('Lost to deaths: ', money(costOf(lost)));
   $('lost').hidden = !costOf(lost);
