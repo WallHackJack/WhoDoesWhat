@@ -94,7 +94,7 @@ const lane = (label, value, box, says, spells = []) => {
 // A press shown as its picture, which stays inside the track at the very end.
 function iconed(press) {
   press.classList.add('iconed');
-  press.style.left = `min(${press.style.left}, 100% - 20px)`;
+  press.style.left = `min(${press.style.left}, 100% - 25px)`;
 }
 
 // What spends combo points, for any spec.
@@ -150,7 +150,7 @@ function pressedLane(look, bar, label = bar.name) {
     if (full) { if (spends(bar)) full.append(sent(c)); box.append(full); }
     const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}`);
     const item = WDW.SPELLS[c.spell];
-    const face = item ? WDW.picture(item[2], item[1], 20) : bar.cooldown >= 20 && WDW.spellPicture(name);
+    const face = item ? WDW.picture(item[2], item[1], 26) : bar.cooldown >= 20 && WDW.spellPicture(name);
     if (face) { iconed(press); press.append(face); }
     box.append(press);
   });

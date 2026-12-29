@@ -1,6 +1,6 @@
 /* Boss mechanics on the Tempo tab: what hurts, what helps, what the boss is up to, and adds. */
 .foe { --hue: #c2477f; } .help { --hue: #2fa866; } .phase { --hue: #8a63d8; } .spawned { --hue: #b8892f; }
-.lane .foe, .lane .help, .lane .phase, .lane .spawned { height: 18px; }
+.lane .foe, .lane .help, .lane .phase, .lane .spawned { height: 22px; }
 .track .up.step { border-radius: 0; animation: none; }
 .track .turned { background: #ffd1000f; border: dashed #ffd100a0; border-width: 0 1px; pointer-events: none; }
 .track .spawn { width: 3px; margin-left: -1px; background: #ffd100; border-radius: 1px; z-index: 2; }

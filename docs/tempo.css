@@ -73,23 +73,23 @@
 
 /* Bars against the clock. */
 .timed { position: relative; margin-top: 12px; }
-.lane { min-height: 30px; padding: 3px 0; font-size: 15px; align-items: center !important; }
+.lane { min-height: 34px; padding: 3px 0; font-size: 16px; align-items: center !important; }
 .lane > .label, .lane > .cost { min-height: 0 !important; }
 .lane > .cost { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.track { position: relative; height: 20px; background: var(--rail); border-radius: 4px; }
+.track { position: relative; height: 25px; background: var(--rail); border-radius: 4px; }
 .track > i { position: absolute; bottom: 0; height: 100%; font-style: normal; }
 .track .up { background: linear-gradient(color-mix(in srgb, var(--hue) 100%, #fff 14%), var(--hue)); border-radius: 4px; transform-origin: left; animation: grow .45s ease-out; }
 .track > i.up:hover, .track > i.press:hover { filter: brightness(1.25); }
 .kept { --hue: var(--up); } .pressed { --hue: var(--press); } .potion { --hue: var(--potion); } .proc { --hue: #8b91a0; }
-.proc { height: 12px; }
+.proc { height: 15px; }
 .track .away { background: repeating-linear-gradient(135deg, #ffffff0f 0 3px, transparent 3px 7px); }
 .track .adds { background: repeating-linear-gradient(135deg, #ffb74d38 0 3px, transparent 3px 7px); z-index: 1; }
 .track .dead { z-index: 2; background: #000a; border-left: 2px solid var(--wipe); }
 .track .cooling { height: 3px; background: #4b505b; border-radius: 2px; }
 .track .ready { height: 3px; background: #d2a23a; border-radius: 2px; }
 .track .press { width: 4px; margin-left: -1px; background: color-mix(in srgb, var(--hue) 70%, #fff); border-radius: 2px; box-shadow: 0 0 0 1px var(--rail); }
-.track .press.iconed { width: 22px; height: 22px; bottom: -1px; margin-left: -2px; background: none; }
-.track .press img { display: block; width: 22px; height: 22px; border: 1px solid #d5d5d5; border-radius: 3px; }
+.track .press.iconed { width: 27px; height: 27px; bottom: -1px; margin-left: -2px; background: none; }
+.track .press img { display: block; width: 27px; height: 27px; border: 1px solid #d5d5d5; border-radius: 3px; }
 @keyframes grow { from { transform: scaleX(0); } }
 .track.axis { height: 18px; background: none; }
 .axis span { position: absolute; font-size: 12px; color: var(--soft); transform: translateX(-50%); font-variant-numeric: tabular-nums; }
@@ -97,17 +97,17 @@
 .cross { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff8; pointer-events: none; z-index: 3; }
 .cross .now { position: absolute; top: 2px; left: 6px; padding: 0 5px; font-size: 12px; background: #000c; border-radius: 3px; font-variant-numeric: tabular-nums; }
 
-.track.plot { height: 52px; overflow: visible; }
+.track.plot { height: 76px; overflow: visible; }
 .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .plot .line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .plot .fill { stroke: none; }
 .pace .mine .line { stroke: var(--gold); } .pace .mine .fill { fill: #ffd10022; }
 .pace .ghost .line { stroke: #ffffff70; stroke-width: 1.5; } .pace .ghost .fill { fill: none; }
-.track.health { height: 40px; }
+.track.health { height: 52px; }
 .health .line { stroke: #dc3c3d; } .health .fill { fill: #dc3c3d3d; }
 .track .skull { bottom: 1px; height: 16px; width: 16px; margin-left: -8px; z-index: 2; }
 .skull img { display: block; width: 14px; height: 14px; border-radius: 50%; }
-.track.hits { height: 56px; }
+.track.hits { height: 76px; }
 .track .hit { width: 9px; margin-left: -1px; background: var(--q); border-radius: 4px 4px 0 0; box-shadow: 0 0 0 1px var(--rail); animation: rise .45s ease-out; transform-origin: bottom; }
 .hit.crit { box-shadow: 0 0 0 1px var(--rail), 0 0 10px var(--q); }
 @keyframes rise { from { transform: scaleY(0); } }
@@ -117,7 +117,7 @@
 /* A pip a fight. */
 .pips { display: flex; gap: 3px; height: 26px; }
 .pips.tall { height: 58px; }
-.pip { flex: 1 1 0; max-width: 54px; min-width: 6px; position: relative; padding: 0; overflow: hidden; border: 0; border-radius: 4px; background: var(--rail); box-shadow: none; }
+.pip { flex: 1 1 0; max-width: 100px; min-width: 6px; position: relative; padding: 0; overflow: hidden; border: 0; border-radius: 4px; background: var(--rail); box-shadow: none; }
 .pip:hover:enabled { background: #262a33; box-shadow: 0 0 0 1px var(--soft); }
 .pip i { position: absolute; inset: auto 0 0; border-radius: 4px; background: var(--q, var(--up)); transition: height .3s; }
 .pips.potion .pip i { background: var(--potion); }
@@ -151,12 +151,16 @@
 
 #tempo > .note, #stats > .note { margin-top: 14px; }
 
-@media (max-width: 860px) {
-  .strip { flex-wrap: nowrap; overflow-x: auto; }
-  .lane { grid-template-columns: 1fr auto; }
+/* Narrower than this the names go above, so that the bars always get a good length. */
+@media (max-width: 960px) {
+  .lane { grid-template-columns: 1fr auto; row-gap: 5px; padding: 5px 0; }
   .lane > .track, .lane > .pips { grid-column: 1 / -1; }
   .graded .lane .label { justify-content: flex-start; }
+  .lane > .label:has(.who) { flex-direction: row-reverse; justify-content: flex-end; }
   .key { margin-left: 0; }
+}
+@media (max-width: 860px) {
+  .strip { flex-wrap: nowrap; overflow-x: auto; }
   .graded-head { grid-template-columns: 84px minmax(0, 1fr); }
   .graded-head > :nth-child(3) { grid-column: 1 / -1; }
   .graded-name .label { flex-direction: row; }
@@ -200,7 +204,9 @@ img.spell { border-radius: 3px; flex: none; }
 .ability .spell { width: 22px; height: 22px; border-radius: 3px; }
 .track .mark-at { width: 3px; margin-left: -1px; background: #ffc9c2; border-radius: 1px; box-shadow: 0 0 0 1px #0008; }
 /* Combo points: on the corner of a picture, in the bar, or beside a line. */
-.sent { position: absolute; font: 700 11px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff; pointer-events: none; }
+.sent { position: absolute; font: 700 13px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff; pointer-events: none; }
 .press.iconed .sent { right: -3px; bottom: -2px; padding: 1px 2px; background: #000; border-radius: 3px; }
 .up .sent { left: 50%; top: 50%; transform: translate(-50%, -50%); margin-left: 1px; text-shadow: 0 0 3px #000, 0 0 2px #000; }
 .press:not(.iconed) .sent { left: 6px; bottom: 1px; text-shadow: 0 0 3px #000; }
+/* On a wide page the columns stay near their names. */
+@media (min-width: 1100px) { .compare table { width: auto; } .compare tbody th { min-width: 260px; } .compare td { min-width: 215px; } }
