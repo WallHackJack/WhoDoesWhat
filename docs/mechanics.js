@@ -19,7 +19,15 @@ const on = row('on'), boss = row('boss'), cast = row('cast'), add = row('add');
 const key = { key: true }, self = { self: true };
 
 // Adds that are the main target while they live, by encounter. Grades and uptimes follow.
-const FOCUS = { 3490: ['Avatar of Vengeance'] };
+const FOCUS = { 3486: ['Fire Totem', 'Water Totem', 'Wind Totem', 'Earth Totem'], 3490: ['Avatar of Vengeance'] };
+// Those that live too short for bleeds and curses to be worth keeping on them: while one is up
+// nothing is asked of anybody, on it or on the boss.
+const BRIEF = { 3486: 'Totems' };
+
+// Adds with a picture of their own (art/adds, by creature id), taken with the game's screenshots.
+const FACES = {
+  "Ala'ro": 250073, 'Archer': 264137, 'Avatar of Vengeance': 261108, 'Blackthorne Sentinel': 256481, 'Corrupted Tear': 264891, 'Druid of the Claw': 256478, 'Dryad': 263298, 'Earth Totem': 267484, 'Fire Totem': 267487, 'Fragmented Soul': 256819, 'Guardian Effigy': 272552, 'Huntress': 264133, 'Huntress Aelandra': 254160, 'Huntress Sylandris': 254161, 'Mist-Forgotten Horror': 257495, 'Onyxian Lair Guard': 267197, 'Onyxian Warder': 12129, 'Onyxian Whelp': 11262, 'Silken Tomb': 256746, 'Spirit of Vengeance': 264530, 'Treant': 249823, 'Treant Sapling': 264138, 'Water Totem': 267488, 'Wind Totem': 267489,
+};
 
 // The stretches of a fight when the boss itself is out of reach for everybody, by encounter.
 // `during` names debuffs that are up for as long, or `casts` what the boss casts only then,
@@ -65,7 +73,7 @@ const MECHANICS = {
   ],
   // Elder Tangleclaw
   3486: [
-    add('Fire Totem', 'Pulses fire, harder every time: kill it first', key), add('Wind Totem', 'He swings faster and faster while it stands', key), add('Water Totem', 'Locks raiders in bubbles', key), add('Earth Totem', 'Calls Raging Rumblers', key),
+    add('Fire Totem', 'Pulses fire, harder every time: kill it first', { ...key, hue: '#d9512c' }), add('Wind Totem', 'He swings faster and faster while it stands', { ...key, hue: '#a678e0' }), add('Water Totem', 'Locks raiders in bubbles', { ...key, hue: '#3f93d4' }), add('Earth Totem', 'Calls Raging Rumblers', { ...key, hue: '#5f9e3d' }),
     cast('Totemic Resurgence', 'All four totems at once, at 30%', key), boss('Furious Assault', "His attack speed from the Wind Totem", { on: 'Elder Tangleclaw', stacks: 21 }), on('Crushing Waters', 'In a bubble: break it'), add('Raging Rumbler', 'From the Earth Totem'), cast('Chain Lightning', 'Jumps to anyone within 5 yards'),
   ],
   // Del'lynar Songwood
@@ -80,7 +88,7 @@ const MECHANICS = {
   ],
   // Sonya Darkhallow
   3490: [
-    add('Avatar of Vengeance', 'The main target while it lives: Sonya takes 99% less damage', key), boss('Assimilate', 'Sonya is stunned and takes more damage: burn her', { helps: true, key: true }),
+    add('Avatar of Vengeance', 'The main target while it lives: Sonya takes 99% less damage', { ...key, hue: '#a33fd0' }), boss('Assimilate', 'Sonya is stunned and takes more damage: burn her', { helps: true, key: true }),
     on('Deepening Shadows', 'The lights are out: damage every second', { ...key, hue: '#6f4fb8' }), on('Mark of the Raven', "An owl's beam: put a pillar between you", key), on('Trap of Night', 'Stepped on a rune and rooted', self),
     on('Fan of Knives', 'Bleeding for 15 seconds'), on('Shadow Strike', 'The tank loses nearly all armor'), cast('Shadow Barrage', 'Three in every darkness: run 15 yards out'), on('Shadow Pool', 'Standing in a pool'),
     add('Spirit of Vengeance', "Can't be killed, and leaves with the Avatar", { lasts: true }),
@@ -160,7 +168,7 @@ const FOE = /^(?:Creature|Vehicle|GameObject)-|^0*$/;
 
 // The adds to kill first in this fight, each { guid, name, unit, from, to, died }.
 WDW.focusOf = (detail) => [...detail.foes].filter(([, foe]) => (FOCUS[detail.enc] || []).includes(foe.name))
-  .map(([guid, foe]) => ({ guid, ...foe, to: foe.died ?? detail.seconds, unit: detail.units.get(guid) }));
+  .map(([guid, foe]) => ({ guid, ...foe, brief: detail.enc in BRIEF, to: foe.died ?? detail.seconds, unit: detail.units.get(guid) }));
 
 // When the boss was off somewhere, each { name, says, from, to }.
 const phases = new WeakMap();
@@ -239,6 +247,12 @@ function ownLane(look, r, who, label) {
   return lane(label || r.name, most ? plural(top, 'stack') : plural(mine.length, 'time'), box, r.says, r.spells);
 }
 
+function faced(name) {
+  const img = WDW.picture('../adds/' + FACES[name], '', 20);
+  img.classList.add('spell');
+  return img;
+}
+
 const DRAW = {
   phase(look, r) {
     const { piece, track, lane } = WDW.pieces, all = WDW.phasesOf(look.detail).filter((p) => p.name === r.name), box = track(look, 'phase');
@@ -279,10 +293,10 @@ const DRAW = {
     return [lane(r.name, r.stop ? `${ticks.filter((c) => !done(c)).length} of ${ticks.length} stopped` : plural(ticks.length, 'time'), box, r.says, r.spells)];
   },
   add(look, r) {
-    const { piece, track, lane } = WDW.pieces, { detail } = look, all = [...detail.foes.values()].filter((f) => f.name === r.name).sort((a, b) => a.from - b.from);
+    const { piece, track, lane, colored } = WDW.pieces, { detail } = look, all = [...detail.foes.values()].filter((f) => f.name === r.name).sort((a, b) => a.from - b.from);
     if (!all.length) return [];
     // One that nobody was seen to kill lasted at least until it was last seen.
-    const spans = all.map((f) => [f.from, Math.max(f.died ?? f.to, f.from + 0.5), f]), box = track(look, 'spawned');
+    const spans = all.map((f) => [f.from, Math.max(f.died ?? f.to, f.from + 0.5), f]), box = colored(track(look, 'spawned'), r);
     piled(box, look, spans, 'up', 0, (a, b, now) => [r.name, (now.length > 1 ? `${now.length} up, ${clock(a)} to ${clock(b)}` : `Up ${clock(now[0][0])} to ${clock(now[0][1])}`)
       + (now.length === 1 ? (now[0][2].died === undefined ? r.lasts ? '' : ', not killed' : `, killed in ${long(now[0][0], now[0][1])}`) : '')]);
     let last = -9;
@@ -293,7 +307,7 @@ const DRAW = {
       skull.append(WDW.picture('inv_misc_bone_humanskull_01', '', 14));
       box.append(skull);
     }
-    return [lane(r.name, r.lasts ? plural(all.length, 'spawn') : `${dead.length} of ${all.length} killed`, box, r.says)];
+    return [lane(FACES[r.name] ? el('div', 'label ability', faced(r.name), r.name) : r.name, r.lasts ? plural(all.length, 'spawn') : `${dead.length} of ${all.length} killed`, box, r.says, r.spells)];
   },
 };
 
@@ -323,8 +337,9 @@ WDW.focusOverlay = function (look, box, svg) {
       skull.append(WDW.picture('inv_misc_bone_humanskull_01', '', 14));
       box.append(skull);
     }
-    out.push(el('p', 'note key', el('span', '', el('i', 'focus'), `${f.name}: the main target from ${clock(f.from)}, ${end}`)));
+    if (!f.brief) out.push(el('p', 'note key', el('span', '', el('i', 'focus'), `${f.name}: the main target from ${clock(f.from)}, ${end}`)));
   }
+  if (look.brief.length) out.push(el('p', 'note key', el('span', '', el('i', 'focus'), `${BRIEF[look.detail.enc]}: the main target ${look.brief.map(([a, b]) => `${clock(a)} to ${clock(b)}`).join(', ')}`)));
   return out;
 };
 })(globalThis.WDW = globalThis.WDW || {});

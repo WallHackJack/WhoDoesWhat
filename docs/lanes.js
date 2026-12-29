@@ -56,18 +56,20 @@ class Look {
     this.who = who;
     // An add everybody has to turn to is the boss for as long as it lives (mechanics.js).
     this.focus = WDW.focusOf(detail);
-    this.bosses = [...new Set([...WDW.bossesOf(detail), ...this.focus.map((f) => f.unit).filter(Boolean)])];
+    this.bosses = [...new Set([...WDW.bossesOf(detail), ...this.focus.filter((f) => !f.brief).map((f) => f.unit).filter(Boolean)])];
+    // Short-lived ones: nobody is asked to keep anything up on them, nor on the boss meanwhile.
+    this.brief = union(this.focus.filter((f) => f.brief).map((f) => [f.from, f.to]));
     this.name = (id) => detail.spells[id];
     this.mine = detail.casts.filter((c) => c.who === who);
     this.dead = this.deadSpans();
     // When a boss was in reach of a weapon, and when this raider was alive to hit it.
     this.open = without(union(this.bosses.flatMap((b) => cross(b.melee, this.main(b)))),
-      this.focus.flatMap((f) => [[f.from, f.from + SWITCH], ...(f.died === undefined ? [] : [[f.died, f.died + SWITCH]])]));
+      [...this.brief.map(([, to]) => [to, to + SWITCH]), ...this.focus.filter((f) => !f.brief).flatMap((f) => [[f.from, f.from + SWITCH], ...(f.died === undefined ? [] : [[f.died, f.died + SWITCH]])])]);
     // Busy with something else's weapon range, by their own melee: no time to answer for
     // what is on the boss.
     const boss = new Set(this.bosses), mine = this.bosses.flatMap((b) => cross(b.from[who] || [], this.main(b)));
-    const other = [...detail.units.values()].flatMap((u) => (boss.has(u) ? without(u.from[who] || [], this.main(u)) : u.from[who] || []));
-    this.adds = without(union(other), union(mine)).filter(([a, b]) => b - a > 3);
+    const other = [...detail.units.values()].flatMap((u) => (boss.has(u) || this.focus.some((f) => f.unit === u) ? without(u.from[who] || [], this.main(u)) : u.from[who] || []));
+    this.adds = without(without(union(other), union(mine)), this.brief).filter(([a, b]) => b - a > 3);
     this.spans = without(without(this.open, this.dead), this.adds);
   }
   // When this boss is the one to be on.
@@ -76,6 +78,15 @@ class Look {
     return own.length ? own : without([[0, this.detail.seconds]], this.focus.map((f) => [f.from, f.to]));
   }
   get seconds() { return length(this.spans); }
+  // `within`, and the time a raider stayed on the boss with a short-lived main target up:
+  // presses are counted there, uptimes aren't, and time on the target itself is neither.
+  paced(within) {
+    if (!this.brief.length) return within;
+    const own = [], other = [];
+    for (const u of this.detail.units.values()) (this.bosses.includes(u) ? own : other).push(...(u.from[this.who] || []));
+    const off = without(union(other), union(own)).filter(([a, b]) => b - a > 3);
+    return union([...within, ...without(without(cross(this.brief, union(this.bosses.flatMap((b) => b.melee))), this.dead), off)]);
+  }
   get alive() { return without([[0, this.detail.seconds]], this.dead); }
   // Casting, channeling or waiting out the global cooldown, a second for those who live on energy.
   get active() {
@@ -105,7 +116,7 @@ class Look {
   auras(names, on, by) {
     const targets = on === 'self' ? [this.who] : on === 'boss' ? this.bosses.map((b) => b.guid) : [on];
     const found = this.detail.auras.filter((a) => targets.includes(a.on) && names.includes(this.name(a.spell)) && (by !== 'me' || a.by === this.who));
-    if (on !== 'boss' || !this.focus.length) return found;
+    if (on !== 'boss' || this.focus.every((f) => f.brief)) return found;
     return found.flatMap((a) => cross([[a.from, a.to]], this.main(this.bosses.find((b) => b.guid === a.on))).map(([from, to]) => {
       const before = a.steps.filter(([t]) => t <= from).at(-1);
       return { ...a, from, to, steps: [...(before ? [[from, before[1]]] : []), ...a.steps.filter(([t]) => t > from && t < to)] };
@@ -194,7 +205,8 @@ const SHORTEST = 45;
 WDW.grade = function (sheet, detail, who, kit) {
   const look = WDW.look(detail, who), within = sheet.within ? sheet.within(look) : look.spans;
   // Not there, or only for the first moments of it.
-  if (length(within) < SHORTEST || look.mine.filter((c) => c.t >= 0).length < 3) return null;
+  const seconds = length(look.paced(within));
+  if (!length(within) || seconds < SHORTEST || look.mine.filter((c) => c.t >= 0).length < 3) return null;
   const marks = sheet.marks.map((mark) => {
     const got = mark.get(look, within, kit);
     if (got === null || got === undefined) return null;
@@ -206,7 +218,7 @@ WDW.grade = function (sheet, detail, who, kit) {
   const weight = marks.reduce((sum, m) => sum + m.weight, 0);
   for (const m of marks) { m.of = m.weight / weight * 100; m.lost = m.of * (1 - m.points); }
   const score = 100 - marks.reduce((sum, m) => sum + m.lost, 0);
-  return { score, letter: WDW.letter(score), marks, seconds: length(within) };
+  return { score, letter: WDW.letter(score), marks, seconds };
 };
 
 // What each raider pressed at any time that night, by name: a racial or trinket nobody
