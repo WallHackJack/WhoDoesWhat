@@ -222,7 +222,7 @@ const CAT_OPENER = [
 const cat = {
   key: 'cat', className: 'Druid', specs: ['Feral', 'Guardian'], title: 'Feral Cat', role: 'damage', melee: true,
   short: 'Too little time as a cat to grade.',
-  strikes: { spell: 'Ferocious Bite', name: 'Bites', all: (look) => WDW.bites(look).map((b) => ({ ...b, rank: b.good ? 3 : b.safe ? 1 : 0,
+  strikes: { spell: 'Ferocious Bite', name: 'Bites', low: true, all: (look) => WDW.bites(look).map((b) => ({ ...b, rank: b.good ? 3 : b.safe ? 1 : 0,
     has: [`${b.points} points`, b.energy === null ? 'free' : `${b.energy} energy${b.clear ? ' on Clearcasting' : ''}`, b.rip ? `${b.rip.toFixed(1)} seconds of Rip left` : 'no Rip up', ...(b.last ? ['the boss about to die'] : [])] })) },
   opener: CAT_OPENER,
   // Only the time in cat form is a cat's to answer for.
@@ -233,12 +233,13 @@ const cat = {
   },
   bars: [
     { name: 'Rip', on: 'boss', spells: ['Rip'] },
-    { name: 'Rake', on: 'boss', spells: ['Rake'] },
-    { name: 'Shred', spells: ['Shred', 'Claw'], ticks: true, says: 'Claw too' },
-    { ...WDW.LESS_ARMOR, on: 'boss', by: 'anyone' },
-    { name: 'Shifting Power', spells: ['Shifting Power'], cooldown: 8 },
     { name: 'Ferocious Bite', spells: ['Ferocious Bite'], ticks: true },
+    { name: 'Rake', on: 'boss', spells: ['Rake'] },
+    { name: 'Shifting Power', spells: ['Shifting Power'], cooldown: 8, says: 'A red border where it gave more energy than there was room for' },
+    // In our logs a Shred hits for 17% more with any bleed on the target, whoever's it is.
+    { name: 'Shred', spells: ['Shred', 'Claw'], ticks: true, wants: { spell: 'Shred', on: WDW.BLEEDS }, says: 'Claw too. Red where nothing was bleeding on the target: with a bleed on it, anyone\'s, Shred hits about 17% harder' },
     { name: 'Clearcasting', on: 'self', spells: ['Clearcasting'], proc: true, says: 'Your next ability is free' },
+    { ...WDW.LESS_ARMOR, on: 'boss', by: 'anyone' },
     { name: 'Dire Bear Form', on: 'self', spells: ['Dire Bear Form', 'Bear Form'], proc: true, says: "Time as a bear isn't graded" },
     ELUNE, BREADTH, FRENZY, TEA,
     { name: 'Barkskin', spells: ['Barkskin'], cooldown: 60, lasts: ['Barkskin'], ifSeen: true, saved: true },
@@ -344,7 +345,8 @@ WDW.RAID_BUFFS = [
   { name: 'Windfury Totem', on: 'raid', spells: ['Windfury Totem'], says: 'While the totem stands' },
   { name: 'Leader of the Pack', spells: ['Leader of the Pack'] },
   { name: 'Battle Shout', spells: ['Battle Shout'] },
-  { name: 'Trueshot Aura', spells: ['Trueshot Aura'] },
+  // Ranged attack power only: nobody else's hits get anything from it.
+  { name: 'Trueshot Aura', spells: ['Trueshot Aura'], only: 'Hunter', says: 'On hunters: it only adds ranged attack power' },
   { name: 'Moonkin Aura', spells: ['Moonkin Aura'] },
   { name: 'Power Infusion', spells: ['Power Infusion'], single: true },
   { name: 'Innervate', spells: ['Innervate'], single: true },

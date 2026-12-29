@@ -95,13 +95,22 @@ const colored = (box, bar) => {
   if (hue && !bar.potion) box.style.setProperty('--hue', hue);
   return box;
 };
-const lane = (label, value, box, says, spells = []) => {
+// `key`, what its colors mean, goes under the name.
+const withKey = (row, key) => {
+  const label = row.firstChild, text = [...label.childNodes].filter((n) => n.nodeType === 3), named = el('div', 'named');
+  label.append(named);
+  named.append(...text, key);
+  label.classList.add('keyed');
+  return row;
+};
+const lane = (label, value, box, says, spells = [], key) => {
   const name = typeof label === 'string' ? el('div', label ? 'label ability' : 'label', label && front([label, ...spells]), label) : label;
   if (typeof label === 'string' && label) {
     const more = described([label, ...spells.filter((s) => spells.length === 1 || String(s).startsWith(label))]);
     if (says || more.item || more.about) WDW.tip(name, { name: label, line: says, ...more });
   } else if (says) name.title = says;
-  return el('div', 'row lane', name, el('div', 'cost', value), box);
+  const row = el('div', 'row lane', name, el('div', 'cost', value), box);
+  return key ? withKey(row, key) : row;
 };
 
 // A press shown as its picture, which stays inside the track at the very end.
@@ -257,6 +266,11 @@ function idleLines(look, bar, u) {
 
 // Pressed: the press, a full bar only for as long as it left a buff or a debuff, and the time
 // it was ready again.
+// What a shift gave past full energy.
+function over(look, c) {
+  const gain = spellName(look.detail, c.spell) === 'Shifting Power' && look.detail.gains.find((g) => g.who === c.who && g.spell === c.spell && Math.abs(g.t - c.t) < 0.3);
+  return gain ? gain.over : 0;
+}
 function pressedLane(look, bar, label = bar.name) {
   const { seconds } = look.detail, box = colored(track(look, bar.potion ? 'pressed potion' : 'pressed'), bar);
   const u = look.uses(bar.spells, bar.cooldown, bar.resets, bar.shared);
@@ -279,8 +293,9 @@ function pressedLane(look, bar, label = bar.name) {
     const brew = full && bar.potion && WDW.potionHue(name);
     if (brew) full.style.setProperty('--hue', brew);
     if (full) box.append(full);
-    const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${onWhom(look, c)}${withPoints(c)}${how(c)}`);
+    const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${onWhom(look, c)}${withPoints(c)}${how(c)}${over(look, c) ? `. ${over(look, c)} of its energy went over the top` : ''}`);
     asMissed(press, c);
+    if (over(look, c)) press.classList.add('over');
     const item = WDW.SPELLS[c.spell];
     const face = item ? WDW.picture(item[2], item[1], 26) : (bar.cooldown >= 20 || spends(bar) || bar.cooldown / seconds * railWidth() >= 25) && WDW.spellPicture(name);
     if (face) { iconed(press); press.append(face, spends(bar) ? sent(c) : ''); }
@@ -305,7 +320,12 @@ WDW.pieces = { piece, track, lane, timed, colored, iconed, railWidth };
 
 function ticksLane(look, bar) {
   const box = colored(track(look, 'pressed'), bar), casts = look.casts(bar.spells).filter((c) => c.t >= 0);
-  for (const c of casts) box.append(asMissed(piece('press', c.t, undefined, look.detail.seconds, bar.name, `At ${clock(c.t)}` + withPoints(c) + (c.energy === null ? '' : `${spends(bar) && c.points > 0 ? ' and' : ' with'} ${c.energy} energy`) + how(c)), c));
+  const bare = (c) => bar.wants && c.on && !c.failed && spellName(look.detail, c.spell) === bar.wants.spell && !look.detail.auras.some((a) => a.on === c.on && a.from <= c.t + 0.05 && a.to >= c.t - 0.05 && bar.wants.on.includes(look.name(a.spell)));
+  for (const c of casts) {
+    const press = asMissed(piece('press', c.t, undefined, look.detail.seconds, bar.name, `At ${clock(c.t)}` + withPoints(c) + (c.energy === null ? '' : `${spends(bar) && c.points > 0 ? ' and' : ' with'} ${c.energy} energy`) + how(c) + (bare(c) ? '. No bleed on the target' : '')), c);
+    if (bare(c)) press.classList.add('bare');
+    box.append(press);
+  }
   if (spends(bar)) [...box.querySelectorAll('.press')].forEach((press, i) => { const face = WDW.spellPicture([bar.name, ...bar.spells]); if (face) { iconed(press); press.append(face); } press.append(sent(casts[i])); });
   return lane(bar.name, String(casts.length), box, bar.says, bar.spells);
 }
@@ -385,13 +405,14 @@ const RANKS = [['Poor', 'F'], ['Fine', 'C'], ['Good', 'A'], ['Perfect', 'S']];
 // Ground that burns: a block for each, as wide as it burned and as tall as it hit often.
 const BURNS = 8;
 function groundLane(look, bar) {
-  const { seconds } = look.detail, all = ((look.detail.ground || {})[look.who] || []).filter((g) => g.t >= 0 || g.hits), u = look.uses(bar.spells, bar.cooldown);
+  const { seconds } = look.detail, all = ((look.detail.ground || {})[look.who] || []).filter((g) => g.t >= 0 || g.hits), u = bar.cooldown ? look.uses(bar.spells, bar.cooldown) : null;
+  const held = u ? [] : look.auras(bar.spells, 'self', 'me'), ends = (g) => { const a = held.find((x) => Math.abs(x.from - g.t) < 0.5); return u ? g.t + BURNS : a ? a.to : g.t + 10; };
   const box = colored(track(look, 'blocks ground'), bar), most = Math.max(...all.map((g) => g.hits), 1), scale = railWidth() / seconds;
-  box.append(...idleLines(look, bar, u));
+  if (u) box.append(...idleLines(look, bar, u));
   all.forEach((g, i) => {
-    const from = Math.max(0, g.t), to = Math.min(seconds, g.t + BURNS, all[i + 1] ? all[i + 1].t : Infinity), px = (to - from) * scale, foes = g.foes.size;
+    const from = Math.max(0, g.t), to = Math.min(seconds, ends(g), all[i + 1] ? all[i + 1].t : Infinity), px = (to - from) * scale, foes = g.foes.size;
     const block = piece('block', from, to, seconds, g.hits ? `${g.hits} hit${g.hits === 1 ? '' : 's'}, ${whole(g.amount)} damage` : 'It hit nothing',
-      `${g.t < 0 ? 'Put down before the pull' : `Pressed at ${clock(g.t)}`}${g.hits ? `, hit ${foes === 1 ? 'one enemy' : foes + ' enemies'}${g.crits ? `, ${g.crits} critical` : ''}` : ''}`);
+      `${g.t < 0 ? 'Put down before the pull' : `Pressed at ${clock(g.t)}`}${u ? '' : `, channeled for ${(to - from).toFixed(1)} seconds`}${g.hits ? `, hit ${foes === 1 ? 'one enemy' : foes + ' enemies'}${g.crits ? `, ${g.crits} critical` : ''}` : ''}`);
     block.style.height = `calc(18px + (100% - 18px) * ${(g.hits / most).toFixed(3)})`;
     if (!g.hits) block.classList.add('unhit');
     const face = px >= FACE + 4 && WDW.spellPicture(bar.name, FACE);
@@ -400,6 +421,7 @@ function groundLane(look, bar) {
     box.append(block);
   });
   const hits = all.reduce((n, g) => n + g.hits, 0);
+  if (!u) return lane(bar.name, `${all.length}x, ${whole(hits)} hits`, box, 'Each block is one Hurricane, as wide as it was channeled and as tall as the hits it landed. The number is its hits. Shown only where it was cast, never graded', [bar.name]);
   return lane(bar.name, `${u.used} of ${u.possible}, ${whole(hits)} hits`, box, 'Each block is one Consecration, as wide as it burned and as tall as the hits it landed. The number is its hits', [bar.name]);
 }
 
@@ -425,7 +447,8 @@ function hitsLane(look, sheet, under) {
     }
     box.append(bar);
   }
-  return [under || lane(sheet.strikes.name, ranked ? `${all.filter((m) => m.rank === 3).length} of ${all.length} perfect` : String(all.length), box, '', [name]), hitsKey(all, !!under)];
+  const key = hitsKey(all, !!under);
+  return [under ? withKey(under, key) : lane(sheet.strikes.name, ranked ? `${all.filter((m) => m.rank === 3).length} of ${all.length} perfect` : String(all.length), box, '', [name], key)];
 }
 function hitsKey(all, counted) {
   const best = all.reduce((a, b) => (b.burst > a.burst ? b : a)), count = (rank) => all.filter((m) => m.rank === rank).length;
@@ -437,6 +460,16 @@ function hitsKey(all, counted) {
 // A finisher's own row: a block for each, as wide as it lasted, colored by how good it was,
 // and as far over its picture as it hit hard. Only the picture tells what the ability does.
 const FACE = 24;
+// Or just its presses, at the height of any other row, with how good each was in the words.
+function lowLane(look, sheet, bar) {
+  const all = sheet.strikes.all(look), row = ticksLane(look, bar), pressed = [...row.querySelectorAll('.press')];
+  for (const m of all) {
+    const press = pressed.find((p) => Math.abs(parseFloat(p.dataset.at) - m.t) < 0.001);
+    if (press) WDW.tip(press, { name: `${m.rank === null ? '' : RANKS[m.rank][0]} ${sheet.strikes.spell}`.trim(), line: `Pressed at ${clock(m.t)}: ${m.has.join(', ')}. ${m.burst ? `${m.crit ? 'Critical' : 'Hit'} for ${whole(m.burst)}` : 'No hit was logged'}` });
+  }
+  if (all.length) row.querySelector('.cost').textContent = `${all.filter((m) => m.rank !== 0).length} of ${all.length} good`;
+  return row;
+}
 function blocksLane(look, sheet, bar) {
   const all = sheet.strikes.all(look), { seconds } = look.detail, name = sheet.strikes.spell, caps = sheet.strikes.caps ? sheet.strikes.caps(look) : [], most = Math.max(...all.map((m) => m.burst), ...caps.map(([, , cap]) => cap), 1);
   const box = track(look, 'blocks'), scale = railWidth() / seconds, u = bar && bar.cooldown ? look.uses(bar.spells, bar.cooldown, bar.resets, bar.shared) : null;
@@ -481,7 +514,7 @@ function blocksLane(look, sheet, bar) {
     box.append(press);
   }
   const value = u ? `${u.used} of ${u.possible}` : String(all.length);
-  return [lane(name, value, box, `Each block is as wide as it lasted and as tall as it hit hard${caps.length ? '. The dotted line is the cap, which moves with attack power and crit' : ''}`, [name]), hitsKey(all, true)];
+  return [lane(name, value, box, `Each block is as wide as it lasted and as tall as it hit hard${caps.length ? '. The dotted line is the cap, which moves with attack power and crit' : ''}`, [name], hitsKey(all, true))];
 }
 
 // Energy as a line and combo points as steps under it. The log has both at every press, and
@@ -514,9 +547,9 @@ function energyLane(look) {
     box.append(mark);
   }
   const full = length(look.spans) ? length(WDW.spans.cross(look.capped, look.spans)) / length(look.spans) : 0;
-  return [lane('Energy, combo points', `full ${percent(full)}`, box, 'The log has both at every press. Between presses the line shows energy coming back at its usual pace, dashed over a long wait. The number is how long energy sat full, which wastes it'),
+  return [lane('Energy, combo points', `full ${percent(full)}`, box, 'The log has both at every press. Between presses the line shows energy coming back at its usual pace, dashed over a long wait. The number is how long energy sat full, which wastes it', [],
     el('p', 'note key', el('span', '', el('i', 'is-energy'), 'Energy'), el('span', '', el('i', 'is-points'), 'Combo points, up to five'),
-      ...(lost.length ? [el('span', '', el('b', 'is-lost', '\u2715'), `Points lost to a change of target: ${lost.reduce((sum, d) => sum + d.points, 0)}`)] : []))];
+      ...(lost.length ? [el('span', '', el('b', 'is-lost', '\u2715'), `Points lost switching target: ${lost.reduce((sum, d) => sum + d.points, 0)}`)] : [])))];
 }
 
 // Rage as steps: it only comes with blows and goes with presses, so it stays level in between.
@@ -653,7 +686,7 @@ function healing(look) {
 }
 
 // What others gave this raider: Windfury for those who swing, and what else helps them.
-const FOR = { 'Leader of the Pack': 'physical', 'Battle Shout': 'melee', 'Trueshot Aura': 'physical', 'Moonkin Aura': 'caster' };
+const FOR = { 'Leader of the Pack': 'physical', 'Battle Shout': 'melee', 'Trueshot Aura': 'ranged', 'Moonkin Aura': 'caster' };
 // Crusader on their weapons: half as tall with one up, taller with both, a line at every proc.
 function crusaderLane(look, sheet) {
   const { detail } = look, { seconds } = detail, mine = detail.holy && detail.holy[look.who], has = (detail.gear[look.who] || []).filter((g) => g[2] === 1900).length;
@@ -673,7 +706,7 @@ function crusaderLane(look, sheet) {
 }
 
 function nearLanes(look, sheet) {
-  const { detail } = look, hunter = sheet.className === 'Hunter', healer = sheet.role === 'healer', kind = sheet.melee ? ['melee', 'physical'] : hunter ? ['physical'] : ['caster'];
+  const { detail } = look, hunter = sheet.className === 'Hunter', healer = sheet.role === 'healer', kind = sheet.melee ? ['melee', 'physical'] : hunter ? ['physical', 'ranged'] : ['caster'];
   const own = new Set(sheet.bars.map((bar) => bar.name)), out = [];
   const totem = look.up(['Windfury Totem'], 'raid', 'anyone');
   if (sheet.melee && totem.length) {
@@ -733,11 +766,12 @@ function raiderFight(raider, index) {
   // Everybody's Windfury has its own place on a fighter's page.
   const helps = helpsOf(sheet, look), help = helpLanes(look, helps);
   const drawn = sheet.bars.filter((bar) => has(bar) && !(bar.by === 'anyone' && helps.includes(bar.name)) && !(sheet.melee && bar.on === 'raid') && ((bar.on !== 'self' && !bar.maybe) || look.up(bar.spells, bar.on, 'anyone').length));
+  const low = sheet.strikes && sheet.strikes.low;
   const draws = (bar) =>
-    (bar.ground ? groundLane(look, bar) : bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
+    (low && struck(bar) ? lowLane(look, sheet, bar) : bar.ground ? groundLane(look, bar) : bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
   // The finisher's presses share a row with its hits.
-  const finisher = WDW.FINISHER.test(strike) && sheet.strikes.all(look).length > 0, [below, ...more] = (finisher ? [undefined] : drawn.filter(struck).map(draws));
-  const strikes = finisher ? blocksLane(look, sheet, drawn.find(struck)) : hitsLane(look, sheet, below), bars = [...(strikes.length ? strikes : below ? [below] : []), ...more, ...drawn.filter((bar) => !struck(bar) && !isBig(bar)).map(draws)];
+  const finisher = !low && WDW.FINISHER.test(strike) && sheet.strikes.all(look).length > 0, [below, ...more] = (finisher || low ? [undefined] : drawn.filter(struck).map(draws));
+  const strikes = finisher ? blocksLane(look, sheet, drawn.find(struck)) : low ? [] : hitsLane(look, sheet, below), bars = [...(strikes.length ? strikes : below ? [below] : []), ...more, ...drawn.filter((bar) => (low || !struck(bar)) && !isBig(bar)).map(draws)];
   const near = nearLanes(look, sheet), energy = sheet.className === 'Rogue' || sheet.key === 'cat' ? energyLane(look) : sheet.className === 'Warrior' || sheet.key === 'bear' ? rageLane(look) : manaLane(look);
   const big = [...drawn.filter((bar) => isBig(bar) && !struck(bar) && !isItem(bar)), ...rest].map(draws);
   // What they drank, ate and threw: the sheet's rows, then whatever those leave out.
@@ -788,11 +822,12 @@ function raiderFight(raider, index) {
 const nobody = (detail) => WDW.look(detail, '');
 
 // How much of the raid had it, as a rolling height.
+const gets = (buff, who) => (buff.only ? shown.classes[who] === buff.only : !!shown.classes[who]);
 function sharedLane(look, buff) {
   const { detail } = look, { seconds } = detail;
   if (buff.on === 'raid') return keptLane(look, { ...buff, by: 'anyone' }, 'raid');
   // Power Infusion on somebody else gives its caster one too.
-  const all = detail.auras.filter((a) => buff.spells.includes(detail.spells[a.spell]) && shown.classes[a.on]), auras = buff.single ? all.filter((a) => a.on !== a.by || !all.some((o) => o.on !== a.on && o.by === a.by && Math.abs(o.from - a.from) < 1)) : all;
+  const all = detail.auras.filter((a) => buff.spells.includes(detail.spells[a.spell]) && gets(buff, a.on)), auras = buff.single ? all.filter((a) => a.on !== a.by || !all.some((o) => o.on !== a.on && o.by === a.by && Math.abs(o.from - a.from) < 1)) : all;
   if (!auras.length) return null;
   const box = colored(track(look, buff.single ? 'proc' : 'kept'), buff);
   if (buff.single) {
@@ -809,7 +844,7 @@ function sharedLane(look, buff) {
     node.style.height = n / wearers * 100 + '%';
     box.append(node);
   }
-  return lane(buff.name, percent(covered / seconds), box, 'Across everyone who had it at some point in the fight', buff.spells);
+  return lane(buff.name, percent(covered / seconds), box, buff.says || 'Across everyone who had it at some point in the fight', buff.spells);
 }
 
 // One report at a time, by the raider picked here, who stays picked from fight to fight and
@@ -1075,7 +1110,7 @@ function nightView() {
   if (debuffs.length) out.push(WDW.section('Debuffs on the boss', "Share of the time it was in reach. Where there are two, it's the one the raid hit most.", ...debuffs));
   const windfury = nightRow('Windfury Totem', (detail) => { const look = nobody(detail); return { share: look.share(['Windfury Totem'], 'raid', 'anyone', look.open) || 0, of: length(look.open) }; }, up);
   const shared = WDW.RAID_BUFFS.filter((b) => b.on !== 'raid' && !b.single).map((b) => nightRow(b.name, (detail) => {
-    const auras = detail.auras.filter((a) => b.spells.includes(detail.spells[a.spell]) && shown.classes[a.on]), wearers = [...new Set(auras.map((a) => a.on))];
+    const auras = detail.auras.filter((a) => b.spells.includes(detail.spells[a.spell]) && gets(b, a.on)), wearers = [...new Set(auras.map((a) => a.on))];
     const covered = wearers.reduce((sum, who) => sum + length(WDW.spans.union(auras.filter((a) => a.on === who).map((a) => [a.from, a.to]))), 0);
     return wearers.length ? { share: covered / wearers.length / detail.seconds, of: detail.seconds } : null;
   }, up));

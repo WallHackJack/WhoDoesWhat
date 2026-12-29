@@ -10,7 +10,7 @@
 //     hits:   [{ t, who, spell, amount, crit }],   the few spells in KEEP_HITS
 //     gains:  [{ t, who, amount }],   energy given by anything but time
 //     mana:   { [who] = { cap, at: [[t, mana, cost]], got: [[t, spell, amount]] } },   `got` is what came all at once
-//     ground: { [who] = [{ t, hits, crits, amount, foes }] },   each Consecration with all it did
+//     ground: { [who] = [{ t, hits, crits, amount, foes }] },   each Consecration or Hurricane with all it did
 //     rage:   { [who] = [[t, rage, cost]] },   out of 100 on every line that has it; null when they lived on something else
 //     dropped: [{ t, who, points }],   combo points left on a living target by building on another
 //     dps:    { [who] = [damage in each second] },
@@ -37,6 +37,8 @@ const PREPULL = 20;
 const REMEMBER = 1800;
 // Only one of a shaman's air totems stands at a time, for five minutes at most.
 const AIR = /^(?:Windfury|Grace of Air|Grounding|Windwall|Nature Resistance|Tranquil Air|Sentry) Totem$|^Totemic Recall$/;
+// No class has both.
+const GROUND = ['Consecration', 'Hurricane'];
 const TOTEM_SECONDS = 300, CRUSADER = 15;
 // A judgement hits by its seal's name.
 const FLIES = 4, comesOf = (hit, cast) => hit === cast || (cast === 'Judgement' && /^Judgement of/.test(hit));
@@ -48,6 +50,7 @@ const WINDFURY_PROC = 10610, DRY = 55;
 
 // Bleeds whose critical ticks are marked, and the seconds between ticks. Every tick rolls its
 // own; no bleed is critical for good.
+WDW.BLEEDS = ['Rip', 'Rake', 'Pounce Bleed', 'Lacerate', 'Rend', 'Deep Wounds', 'Deep Wound', 'Garrote', 'Rupture'];
 WDW.BLEED_TICKS = { Garrote: 3, Rupture: 2, Rip: 2, Rake: 3, Lacerate: 3, Rend: 3 };
 
 // Power Overwhelming, on the Well of Sorrow.
@@ -193,7 +196,7 @@ WDW.fightReader = function (gaps = false) {
     const tick = f[0] === 'SPELL_PERIODIC_DAMAGE';
     if (mine && crit && tick && WDW.BLEED_TICKS[name]) detail.crits.push({ t, who, spell: name, on: f[5], amount });
     if (mine && !swing && !tick) landed(who, name, f[5], t, amount, crit);
-    if (mine && name === 'Consecration') burned(who, f[5], t, amount, crit);
+    if (mine && GROUND.includes(name)) burned(who, f[5], t, amount, crit);
     if (mine && marking[who]) stored(marking[who], f[5], t, name, amount, crit);
     count(tallyOf(who).damage, mine ? name : `${name} (${f[2]})`, amount, crit);
   }
@@ -284,12 +287,12 @@ WDW.fightReader = function (gaps = false) {
     }
   }
 
-  // It burns once a second for eight, the first time a second after the press, so what comes
+  // Consecration burns once a second for eight, Hurricane once a second while channeled, the first time a second after the press, so what comes
   // sooner is still the one before.
   const laid = (t) => ({ t, hits: 0, crits: 0, amount: 0, foes: new Set() });
   function burned(who, on, t, amount, crit) {
     const all = detail.ground[who] = detail.ground[who] || [];
-    let one = all.findLast((g) => g.t <= t - 0.6 && t - g.t < 9.5);
+    let one = all.findLast((g) => g.t <= t - 0.6 && t - g.t < 10.7);
     // Put down just before the pull.
     if (!one) { one = laid(t - 1); all.push(one); all.sort((a, b) => a.t - b.t); }
     one.hits++;
@@ -350,7 +353,7 @@ WDW.fightReader = function (gaps = false) {
     }
     if (BUILDER.test(f[10]) && mine.on && (!held[who] || held[who].on !== mine.on)) held[who] = { on: mine.on, at, was: held[who] && held[who].on };
     recent.push(mine);
-    if (detail && f[10] === 'Consecration') (detail.ground[who] = detail.ground[who] || []).push(laid(at - started));
+    if (detail && GROUND.includes(f[10])) (detail.ground[who] = detail.ground[who] || []).push(laid(at - started));
     if (detail && f[10] === 'Death Mark') detail.marks.push(marking[who] = { t: at - started, who, on: mine.on, power: +f[16] || 0, hits: [] });
     if (detail) detail.casts.push({ ...mine, t: at - started, begun: since - started });
   }
@@ -431,7 +434,7 @@ WDW.fightReader = function (gaps = false) {
       if (kind === 'SPELL_ENERGIZE') {
         if (f[33] === '0' && MANA.test(f[10]) && detail.mana[f[6]]) detail.mana[f[6]].got.push([at - started, +f[9], +f[31]]);
         if (isPlayer(f[5]) && f[33] === '3') tallyOf(f[6]).spilled.energy += +f[32] || 0;
-        if (isPlayer(f[5]) && f[33] === '3') detail.gains.push({ t: at - started, who: f[6], amount: +f[31] });
+        if (isPlayer(f[5]) && f[33] === '3') detail.gains.push({ t: at - started, who: f[6], amount: +f[31], over: +f[32] || 0, spell: +f[9] });
       } else if (kind === 'SPELL_INTERRUPT' || kind === 'SPELL_DISPEL') {
         const who = isPlayer(f[1]) ? f[2] : ownerOf(f[1]);
         if (who) count(tallyOf(who)[kind === 'SPELL_DISPEL' ? 'cleansed' : 'stopped'], f[13], 0, false);

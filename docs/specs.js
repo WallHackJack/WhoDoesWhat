@@ -573,6 +573,8 @@ sheet('restoshaman', 'Shaman', 'Restoration', 'Restoration Shaman', 'healer', {
 });
 
 WDW.SHEETS.push(...sheets);
+// Any druid may stop for one. Only shown where they did, and never graded.
+for (const s of WDW.SHEETS) if (s.className === 'Druid') s.bars.push({ name: 'Hurricane', spells: ['Hurricane'], ground: true, optional: true });
 
 // ---------------------------------------------------------------------------
 // Big damage cooldowns pressed together, for everyone who does damage
@@ -667,7 +669,7 @@ Object.assign(WDW.HUES, {
   // Priest
   'Shadow Word: Death': '#c02a18', Penance: '#d8d264', 'Prayer of Mending': '#b8a34a', 'Prayer of Healing': '#ecd977', 'Pain Suppression': '#c9cfe0',
   // Druid
-  Eclipse: '#d9b34a', 'Primal Bite': '#c73a26', 'Frenzied Regeneration': '#8e4030', "Nature's Swiftness": '#3f7ba6',
+  Hurricane: '#6fa3d8', Eclipse: '#d9b34a', 'Primal Bite': '#c73a26', 'Frenzied Regeneration': '#8e4030', "Nature's Swiftness": '#3f7ba6',
   // Paladin
   'Echo of Command': '#dba04a', Vengeance: '#e6c84e', Consecration: '#d08024', 'Holy Strike': '#c8c0a0', 'Holy Shock': '#eaa67a', 'Infusion of Light': '#e8c0a0',
   'Divine Favor': '#c08238', Shieldsworn: '#d9bc58', 'Holy Shield': '#dc8c34', 'Flash of Light': '#e6b070', 'Holy Light': '#ebca68',
