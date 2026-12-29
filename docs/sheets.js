@@ -32,12 +32,14 @@ const kept = (key, name, spell, weight, zero, full, grace = 4, by = 'me', on = '
   fix: (m) => `${name} was missing ${percent(1 - m.value)} of the time.` + (m.hole ? ` Longest gap: ${clock(m.hole[0])} to ${clock(m.hole[1])}.` : ''),
 });
 // `unless` names a buff that makes pressing it pointless, `only(look, kit)` says who it is for.
+// A finisher that was dodged: its points are still there, so it wasn't one.
+WDW.wasted = (look, c) => !!c.failed && WDW.FINISHER.test(look.name(c.spell));
 const rate = (key, name, spell, weight, zero, full, fix, { grace = 2, unless, only } = {}) => ({
   key, name, weight, zero, full, show: minute, fix: (m) => `${fix} You got ${m.value.toFixed(1)} a minute, and ${full} is full marks.`,
   get(look, all, kit) {
     if (only && !only(look, kit)) return null;
     const time = look.paced(all), within = unless ? WDW.spans.without(time, look.up([unless], 'self', 'anyone')) : time;
-    return length(within) < 20 ? null : look.casts([].concat(spell)).filter((c) => inside(within, c.t)).length / length(settled(within, grace)) * 60;
+    return length(within) < 20 ? null : look.casts([].concat(spell)).filter((c) => inside(within, c.t) && !WDW.wasted(look, c)).length / length(settled(within, grace)) * 60;
   },
 });
 const capped = (weight) => ({
@@ -129,7 +131,7 @@ WDW.tooLate = function (look) {
   const health = (b, t) => (b.hp.filter(([at]) => at <= t).at(-1) || [0, 1])[1];
   for (const c of look.casts(Object.keys(SLOW))) {
     const name = look.name(c.spell), left = WDW.left(look, c), target = look.bosses.find((b) => b.guid === c.on);
-    if (c.t < 0 || !c.points || left > 8 || left >= SLOW[name][Math.min(5, c.points) - 1] * (name === 'Death Mark' ? 1 : 0.5)) continue;
+    if (c.t < 0 || c.failed || !c.points || left > 8 || left >= SLOW[name][Math.min(5, c.points) - 1] * (name === 'Death Mark' ? 1 : 0.5)) continue;
     const alive = target ? [target] : look.bosses.filter((b) => b.hp.length && !(b.died < c.t));
     if (!alive.length || Math.min(...alive.map((b) => health(b, c.t))) > 0.08) continue;
     // Its burst made it, or it had run out and there was still a little time to use it.
@@ -142,7 +144,7 @@ WDW.tooLate = function (look) {
 const lastPoints = (weight, spell) => ({
   key: 'last', name: 'Points spent as the boss dies', weight, zero: 0, full: 1, show: percent,
   get(look) {
-    const late = WDW.tooLate(look), good = look.casts([spell]).filter((c) => c.t >= 0 && WDW.isLast(look, c)).length;
+    const late = WDW.tooLate(look), good = look.casts([spell]).filter((c) => c.t >= 0 && !c.failed && WDW.isLast(look, c)).length;
     return late.length + good ? { value: good / (late.length + good), late } : null;
   },
   fix: (m) => `With the boss nearly dead, ${spell} at any combo points. ${m.late.slice(0, 2).map((l) => `${l.name} at ${clock(l.t)} had only ${Math.max(1, Math.round(l.left))} second${Math.round(l.left) > 1 ? 's' : ''} left to pay off`).join(', and ')}.`,
@@ -152,18 +154,6 @@ const lastPoints = (weight, spell) => ({
 // Subtlety rogue
 // ---------------------------------------------------------------------------
 
-// Every Death Mark, and what it had going for it: [{ t, points, garrote, rupture, hemo,
-// burst, crit, rank }], rank 3 being five points with everything up.
-WDW.deathMarks = function (look) {
-  const bursts = look.detail.hits.filter((h) => h.who === look.who && h.spell === 'Death Mark');
-  return look.casts(['Death Mark']).filter((c) => c.t >= 0).map(({ t, points, energy, on: target }) => {
-    const on = (spell) => look.isUp([spell], target || 'boss', 'me', t), hit = bursts.find((h) => h.t > t + 1 && h.t < t + 8);
-    const mark = { t, points, energy, garrote: on('Garrote'), rupture: on('Rupture'), hemo: on('Hemorrhage'), burst: hit ? hit.amount : 0, crit: !!hit && hit.crit, landed: hit ? hit.t : null };
-    const bleeds = mark.garrote + mark.rupture;
-    mark.rank = points >= 5 && bleeds === 2 && mark.hemo ? 3 : points >= 4 && bleeds === 2 ? 2 : points >= 4 && bleeds ? 1 : 0;
-    return mark;
-  });
-};
 const SUB_OPENER = [
   { name: 'Major Frenzy Potion', any: true, spells: ['Major Frenzy Potion', 'Superior Frenzy Potion', 'Mighty Rage'] },
   { name: 'Ghostly Strike', spells: ['Ghostly Strike'] }, { name: 'Garrote', spells: ['Garrote'] },
@@ -172,8 +162,7 @@ const SUB_OPENER = [
   { name: 'Death Mark', spells: ['Death Mark'] }];
 const subtlety = {
   key: 'subtlety', className: 'Rogue', specs: ['Subtlety'], title: 'Subtlety Rogue', role: 'damage', melee: true,
-  strikes: { spell: 'Death Mark', name: 'Death Mark hits', all: (look) => WDW.deathMarks(look).map((m) => ({ ...m,
-    has: [`${m.points} points`, ...[['garrote', 'Garrote'], ['rupture', 'Rupture'], ['hemo', 'Hemorrhage']].map(([key, spell]) => (m[key] ? spell + ' up' : `no ${spell}`))] })) },
+  strikes: { spell: 'Death Mark', name: 'Death Mark hits', all: (look) => WDW.deathMarks(look), tip: (look, m) => ({ name: WDW.markName(m), line: WDW.markLine(m), draw: () => WDW.markTip(look, m) }) },
   opener: SUB_OPENER,
   // From the first press of it to the first Death Mark going off: { from, to, amount }.
   opened(look) {
@@ -195,9 +184,7 @@ const subtlety = {
   ],
   marks: [
     rate('marks', 'Death Marks', 'Death Mark', 20, 2.5, 5.4, 'Press Death Mark more often.', { grace: 8 }),
-    { key: 'ripe', name: 'Death Marks with both bleeds up', weight: 12, zero: 0.4, full: 0.95, show: percent,
-      get: (look) => { const all = WDW.deathMarks(look); return all.length ? { value: all.filter((m) => m.rank >= 2).length / all.length, bad: all.filter((m) => m.rank < 2).map((m) => m.t) } : null; },
-      fix: (m) => `Get Garrote and Rupture rolling at 4 or 5 points before you mark. Weak ones at ${m.bad.slice(0, 4).map(clock).join(', ')}${m.bad.length > 4 ? ` and ${m.bad.length - 4} more` : ''}.` },
+    WDW.markDamage(24, 0.65, 0.95),
     kept('garrote', 'Garrote', 'Garrote', 13, 0.6, 0.97),
     upToTheEnd(kept('rupture', 'Rupture', 'Rupture', 12, 0.55, 0.9, 8), 'Rupture', 'boss'),
     kept('hemorrhage', 'Hemorrhage', 'Hemorrhage', 10, 0.6, 0.95),
@@ -218,7 +205,7 @@ const subtlety = {
 // Clearcasting), which hardly anybody waits for and so is only shown. As the boss dies any is good.
 WDW.bites = function (look) {
   const bursts = look.detail.hits.filter((h) => h.who === look.who && h.spell === 'Ferocious Bite');
-  return look.casts(['Ferocious Bite']).filter((c) => c.t >= 0).map((c) => {
+  return look.casts(['Ferocious Bite']).filter((c) => c.t >= 0 && !c.failed).map((c) => {
     const { t, points, energy, cost, on } = c, last = WDW.isLast(look, c);
     const rip = Math.max(0, ...look.auras(['Rip'], on || 'boss', 'me').filter((a) => a.from <= t && a.to >= t).map((a) => a.to - t));
     const clear = look.isUp(['Clearcasting'], 'self', 'anyone', t - 0.1), hit = bursts.find((h) => Math.abs(h.t - t) < 0.6);
@@ -284,7 +271,7 @@ WDW.medals = function (sheet, look, grade, best) {
     const all = WDW.deathMarks(look), top = Math.max(0, ...all.map((m) => m.burst));
     let run = 0, longest = 0;
     for (const m of all) longest = Math.max(longest, run = m.rank === 3 ? run + 1 : 0);
-    if (longest >= 5) give('Executioner', `${longest} perfect Death Marks in a row`);
+    if (longest >= 4) give('Executioner', `${longest} perfect Death Marks in a row`);
     if (top && top > best.burst && best.pulls) give('Big one', `The hardest Death Mark of the night for this raider: ${top.toLocaleString()}`);
     if (mark('garrote').value >= 0.95 && mark('rupture').value >= 0.9) give('Bled dry', 'Garrote and Rupture hardly ever fell off');
   } else if (sheet.key === 'cat') {

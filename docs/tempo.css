@@ -278,3 +278,34 @@ img.spell { border-radius: 3px; flex: none; }
 .block:not(:has(.tile)) .sent { left: 0; right: 0; bottom: 3px; padding: 0; background: none; text-align: center; font-size: 11px; text-shadow: 0 0 2px #000, 0 0 2px #000; }
 .block.unhit { background: #ffffff1a; }
 @media (prefers-reduced-motion: reduce) { .track .block { animation: none; } }
+/* What pointing at a Death Mark shows (marks.js). */
+.tip:has(.mark-tip) { max-width: min(372px, calc(100vw - 8px)); }
+.tip:has(.mark-tip) .ours, .tip .ours > section:has(.mark-tip) { display: block; }
+.tip .mark-tip { display: block; width: min(348px, calc(100vw - 32px)); font-size: 13px; line-height: 1.45; }
+.tip .mark-sum { justify-content: flex-start; align-items: baseline; gap: 7px; }
+.mark-sum strong { font-size: 22px; line-height: 1.1; color: var(--q); }
+.tip .mark-bar { justify-content: flex-start; gap: 0; height: 12px; margin: 6px 0 5px; overflow: hidden; background: #ffffff1c; border-radius: 3px; }
+.mark-bar i { flex: none; height: 100%; border-right: 1px solid #0a1030; }
+.tip .mark-parts { flex-wrap: wrap; justify-content: flex-start; gap: 0 10px; margin-bottom: 7px; font-size: 12px; color: #c4c8d4; }
+.mark-parts i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; }
+.tip .mark-rows { display: grid; grid-template-columns: 9px auto 1fr auto; gap: 1px 8px; align-items: baseline; }
+.mark-rows > i::before { content: ''; font-style: normal; font-size: 12px; }
+.mark-rows > i.good::before { content: '\2713'; color: #4fd16a; }
+.mark-rows > i.bad::before { content: '\2715'; color: #ff6b5e; }
+.mark-rows > span:nth-child(4n + 3) { text-align: right; }
+.mark-rows .low { color: #ff9a8f; }
+.mark-rows em { min-width: 38px; font-style: normal; text-align: right; color: #ff9a8f; font-variant-numeric: tabular-nums; }
+.tip .mark-boosts { flex-wrap: wrap; justify-content: flex-start; gap: 2px 10px; margin-top: 7px; padding-top: 6px; border-top: 1px solid #ffffff1f; }
+.mark-boosts > :first-child { flex-basis: 100%; color: #c4c8d4; font-size: 12px; }
+.mark-boosts img { width: 18px; height: 18px; margin-right: 5px; vertical-align: -4px; border-radius: 3px; }
+.mark-boosts .none { color: #9298a8; }
+.tip .mark-say { margin-top: 7px; color: var(--gold); }
+.mark-tip .note { margin-top: 3px; font-size: 12px; }
+/* A press that missed or was dodged. */
+.track .press.failed, .track .mark-at.failed { z-index: 2; opacity: .8; filter: grayscale(1) brightness(.75); }
+.track .press.iconed.failed { width: 21px; height: 21px; bottom: 1px; }
+.track .press.failed img { width: 21px; height: 21px; }
+.track .press.failed:hover { filter: grayscale(1); opacity: 1; }
+.mark-rows.whole em { display: none; }
+.mark-rows.whole > span:nth-child(4n + 3) { grid-column: 3 / 5; }
+.mark-rows > span:nth-child(4n + 3) { white-space: nowrap; }

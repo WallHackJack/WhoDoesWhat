@@ -278,7 +278,7 @@ async function readFights(report, info, everyone, who, pullOf, between, onProgre
     if (e.type === 'cast') {
       if (spell === MELEE) return null;
       const own = e.resourceActor === 1 ? e.classResources || [] : [], all = (what) => own.map((r) => r[what] || 0).join('|');
-      return line('SPELL_CAST_SUCCESS', e, { ...(own.length && { 12: unit(e.sourceID, e.sourceInstance)[0] }), 22: own.map((r) => r.type).join('|'), 23: all('amount'), 24: all('max'), 25: all('cost') });
+      return line('SPELL_CAST_SUCCESS', e, { ...(own.length && { 12: unit(e.sourceID, e.sourceInstance)[0] }), 16: e.resourceActor === 1 ? e.attackPower || 0 : 0, 22: own.map((r) => r.type).join('|'), 23: all('amount'), 24: all('max'), 25: all('cost') });
     }
     if (e.type === 'damage') {
       const swing = spell === MELEE, base = swing ? 28 : 31, absorbed = e.absorbed || 0, amount = e.amount + (e.overkill || 0);

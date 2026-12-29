@@ -125,7 +125,7 @@ function rowsFor(people, kits) {
       return { value: all.filter(Boolean).length / all.length, text: `${all.filter(Boolean).length} of ${all.length}`, full: 1 };
     }]),
     ['Average points spent', (m) => {
-      const all = m.looks.flatMap((look) => look.casts(['Death Mark', 'Rupture', 'Eviscerate', 'Slice and Dice', 'Rip', 'Ferocious Bite', 'Kidney Shot', 'Expose Armor'])).map((c) => c.points).filter((n) => n > 0);
+      const all = m.looks.flatMap((look) => look.casts(['Death Mark', 'Rupture', 'Eviscerate', 'Slice and Dice', 'Rip', 'Ferocious Bite', 'Kidney Shot', 'Expose Armor'])).filter((c) => !c.failed).map((c) => c.points).filter((n) => n > 0);
       return all.length ? { value: all.reduce((a, b) => a + b, 0) / all.length, text: (all.reduce((a, b) => a + b, 0) / all.length).toFixed(1), full: 5 } : null;
     }],
     ['Energy wasted', (m) => {

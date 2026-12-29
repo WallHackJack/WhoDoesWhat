@@ -42,6 +42,11 @@ WDW.WINDFURY = 10614;
 // Its hits, and how many swings in a row without one mean it was gone: about one in twelve sets it off.
 const WINDFURY_PROC = 10610, DRY = 55;
 
+// Power Overwhelming, on the Well of Sorrow.
+const ALL_FREE = 1293537;
+// Ways for a press to come to nothing.
+const MISSES = ['MISS', 'DODGE', 'PARRY', 'IMMUNE', 'EVADE', 'RESIST', 'DEFLECT', 'REFLECT'];
+
 // A line's fields; a quoted name may hold a comma.
 function split(line, start) {
   const parts = line.slice(start).trim().split('"');
@@ -95,7 +100,7 @@ WDW.fightReader = function (gaps = false) {
   const ownerOf = (guid) => names[owners[guid]];
   // Everyone's buffs and debuffs right now, fights or not: on -> "by spell" -> aura.
   const open = new Map(), totems = new Map();
-  let first = null, recent = [], begun = {}, hurt = {}, procs = [], swings = [], pull = null, started = 0, detail = null, orb = null;
+  let first = null, recent = [], begun = {}, hurt = {}, procs = [], swings = [], pull = null, started = 0, detail = null, orb = null, marking = {};
 
   const idOf = (guid, name) => (isPlayer(guid) ? name : guid);
   const tallyOf = (who) => detail.tally[who] = detail.tally[who] || blank();
@@ -172,7 +177,15 @@ WDW.fightReader = function (gaps = false) {
     const to = tallyOf(who).to;
     to[f[5]] = (to[f[5]] || 0) + amount;
     if (mine && KEEP_HITS.test(name) && !(name === 'Lacerate' && f[0] === 'SPELL_PERIODIC_DAMAGE')) detail.hits.push({ t, who, spell: name, amount, crit });
+    if (mine && marking[who]) stored(marking[who], f[5], t, name, amount, crit);
     count(tallyOf(who).damage, mine ? name : `${name} (${f[2]})`, amount, crit);
+  }
+
+  // What a rogue does to a target with their Death Mark on it, until it goes off (marks.js).
+  function stored(mark, on, t, name, amount, crit) {
+    if (on !== mark.on || t - mark.t > 8 || mark.landed !== undefined) return;
+    if (name === 'Death Mark') { mark.landed = t; mark.amount = amount; }
+    else mark.hits.push([t, name, amount, crit ? 1 : 0]);
   }
 
   // A shaman's Windfury is gone, by now at the latest.
@@ -238,9 +251,16 @@ WDW.fightReader = function (gaps = false) {
     const since = begun[who] && begun[who].spell === spell && at - begun[who].at < 12 ? begun[who].at : at;
     const mine = { at, who, spell, begun: since, on: isCreature(f[5]) ? f[5] : '', energy: part(23), cap: part(24), cost: part(25), points: combo === undefined ? points[who] || 0 : +combo };
     if (combo !== undefined) points[who] = +combo;
-    if (FINISHER.test(f[10])) points[who] = 0;
+    if (FINISHER.test(f[10])) {
+      // While everything is free the log leaves the points out, and one stays behind: with five
+      // on the target Rupture lasts and Death Mark stores as with four, every time in our logs.
+      const free = combo === undefined && mine.points > 0 && [...(open.get(who) || new Map()).values()].some((a) => a.spell === ALL_FREE);
+      if (free) { mine.worth = Math.max(1, mine.points - 1); mine.kept = 1; }
+      points[who] = free ? 1 : 0;
+    }
     if (BUILDER.test(f[10]) && mine.on && (!held[who] || held[who].on !== mine.on)) held[who] = { on: mine.on, at, was: held[who] && held[who].on };
     recent.push(mine);
+    if (detail && f[10] === 'Death Mark') detail.marks.push(marking[who] = { t: at - started, who, on: mine.on, power: +f[16] || 0, hits: [] });
     if (detail) detail.casts.push({ ...mine, t: at - started, begun: since - started });
   }
 
@@ -319,6 +339,12 @@ WDW.fightReader = function (gaps = false) {
         if (!isPlayer(f[1]) || !isCreature(f[5])) return;
         const missed = tallyOf(f[2]).missed, how = f[kind === 'SWING_MISSED' ? 9 : 12];
         missed[how] = (missed[how] || 0) + 1;
+        if (kind !== 'SPELL_MISSED' || !MISSES.includes(how)) return;
+        // The press it belongs to, a few seconds back for what flies. A finisher keeps its points.
+        const press = detail.casts.findLast((c) => c.who === f[2] && c.spell === +f[9] && at - started - c.t < 3), latest = press && !press.failed && press.on === f[5];
+        if (!latest) return;
+        press.failed = how;
+        if (FINISHER.test(f[10])) points[f[2]] = press.points;
       } else if (kind.endsWith('HEAL')) {
         if (isPlayer(f[1])) { count(tallyOf(f[2]).healing, f[10], Math.max(0, +f[31] - +f[33]), f[35] === '1'); tallyOf(f[2]).spilled.healing += +f[33] || 0; }
       } else damage(f, at);
@@ -330,11 +356,12 @@ WDW.fightReader = function (gaps = false) {
       procs = [];
       swings = [];
       orb = null;
+      marking = {};
       if (gaps) { open.clear(); totems.clear(); }
       // One that ran out where the log couldn't see.
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], rage: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
+      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], rage: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
       for (const c of recent) {
         if (at - c.at <= PREPULL) detail.casts.push({ ...c, t: c.at - at, begun: c.begun - at });
         (detail.last[c.who] = detail.last[c.who] || {})[c.spell] = at - c.at;

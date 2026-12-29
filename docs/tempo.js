@@ -113,7 +113,11 @@ function iconed(press) {
 const SPENDERS = ['Rupture', 'Slice and Dice', 'Death Mark', 'Eviscerate', 'Expose Armor', 'Kidney Shot', 'Rip', 'Ferocious Bite'], spends = (bar) => SPENDERS.includes(bar.name);
 // A finisher's combo points, where the log could tell.
 const sent = (c) => (c.points > 0 ? el('b', 'sent', String(c.points)) : '');
-const withPoints = (c) => (c.points > 0 ? ` with ${c.points} combo point${c.points === 1 ? '' : 's'}` : '');
+const withPoints = (c) => (c.points > 0 ? ` with ${c.points} combo point${c.points === 1 ? '' : 's'}${c.worth ? `, counted as ${c.worth} while everything is free` : ''}` : '');
+// A press that came to nothing: gray, smaller and in front of the ones beside it.
+const FAILED = { MISS: 'Missed', DODGE: 'Dodged', PARRY: 'Parried', IMMUNE: 'Immune', EVADE: 'Evaded', RESIST: 'Resisted', DEFLECT: 'Deflected', REFLECT: 'Reflected' };
+const how = (c) => (c.failed ? `. ${FAILED[c.failed]}` : '');
+const asMissed = (node, c) => { if (c.failed) node.classList.add('failed'); return node; };
 
 // About how many pixels long the bars are.
 const railWidth = () => (innerWidth > 960 ? Math.max(Math.min(1500, innerWidth - 160), Math.min(1000, innerWidth - 40)) - 380 : innerWidth - 66);
@@ -162,14 +166,15 @@ function keptLane(look, bar, on, within = look.spans, known) {
   const share = look.share(bar.spells, on, bar.by || 'me', within) || 0;
   // Pressed for its own sake too: a mark for every time.
   const presses = bar.presses ? look.casts(bar.spells).filter((c) => c.t >= 0) : [];
-  if (often) for (const c of mine) box.append(piece('mark-at', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}`));
+  if (often) for (const c of mine) box.append(asMissed(piece('mark-at', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}${how(c)}`), c));
   else for (const c of spends(bar) ? look.casts(bar.spells).filter((x) => x.t >= 0) : mine) {
-    const press = piece('press', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}${spends(bar) ? withPoints(c) : ''}`);
+    const press = piece('press', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}${spends(bar) ? withPoints(c) : ''}${how(c)}`);
+    asMissed(press, c);
     iconed(press);
     press.append(WDW.spellPicture([bar.name, ...bar.spells]), spends(bar) ? sent(c) : '');
     box.append(press);
   }
-  for (const c of presses) box.append(piece('mark-at', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}`));
+  for (const c of presses) box.append(asMissed(piece('mark-at', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}${how(c)}`), c));
   // Where its stacks ran out on them.
   const drops = bar.drops ? bar.drops(look) : [];
   for (const d of drops) {
@@ -211,7 +216,8 @@ function pressedLane(look, bar, label = bar.name) {
     const brew = full && bar.potion && WDW.potionHue(name);
     if (brew) full.style.setProperty('--hue', brew);
     if (full) box.append(full);
-    const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${withPoints(c)}`);
+    const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${withPoints(c)}${how(c)}`);
+    asMissed(press, c);
     const item = WDW.SPELLS[c.spell];
     const face = item ? WDW.picture(item[2], item[1], 26) : (bar.cooldown >= 20 || spends(bar)) && WDW.spellPicture(name);
     if (face) { iconed(press); press.append(face, spends(bar) ? sent(c) : ''); }
@@ -224,7 +230,7 @@ WDW.pieces = { piece, track, lane, timed, colored, iconed, railWidth };
 
 function ticksLane(look, bar) {
   const box = colored(track(look, 'pressed'), bar), casts = look.casts(bar.spells).filter((c) => c.t >= 0);
-  for (const c of casts) box.append(piece('press', c.t, undefined, look.detail.seconds, bar.name, `At ${clock(c.t)}` + withPoints(c) + (c.energy === null ? '' : `${spends(bar) && c.points > 0 ? ' and' : ' with'} ${c.energy} energy`)));
+  for (const c of casts) box.append(asMissed(piece('press', c.t, undefined, look.detail.seconds, bar.name, `At ${clock(c.t)}` + withPoints(c) + (c.energy === null ? '' : `${spends(bar) && c.points > 0 ? ' and' : ' with'} ${c.energy} energy`) + how(c)), c));
   if (spends(bar)) [...box.querySelectorAll('.press')].forEach((press, i) => { const face = WDW.spellPicture([bar.name, ...bar.spells]); if (face) { iconed(press); press.append(face); } press.append(sent(casts[i])); });
   return lane(bar.name, String(casts.length), box, bar.says, bar.spells);
 }
@@ -327,6 +333,7 @@ function hitsLane(look, sheet, under) {
 function hitsKey(all, counted) {
   const best = all.reduce((a, b) => (b.burst > a.burst ? b : a)), count = (rank) => all.filter((m) => m.rank === rank).length;
   return el('p', 'note key', ...RANKS.map(([word, letter], i) => [word, letter, count(i)]).filter(([, , n]) => n).reverse().map(([word, letter, n]) => el('span', '', el('i', 'q-' + letter), counted ? `${n} ${word.toLowerCase()}` : word)),
+    ...(counted && count(null) ? [el('span', '', el('i', 'q-B'), `${count(null)} not judged`)] : []),
     best.burst ? ` Biggest: ${whole(best.burst)} at ${clock(best.t)}.` : '');
 }
 
@@ -345,8 +352,9 @@ function blocksLane(look, sheet, bar) {
   }
   all.forEach((m, i) => {
     const [word, letter] = m.rank === null ? ['', 'B'] : RANKS[m.rank], gap = all[i + 1] ? (all[i + 1].t - m.t) * scale : Infinity, lasted = m.landed ? m.landed - m.t : 0, wide = Math.max(FACE + 4, lasted * scale);
-    const block = piece('block q-' + letter, m.t, undefined, seconds, m.burst ? `${word ? word + ': ' : ''}${whole(m.burst)} damage${m.crit ? ', a critical' : ''}` : 'No hit was logged',
+    const block = sheet.strikes.tip ? piece('block q-' + letter, m.t, undefined, seconds) : piece('block q-' + letter, m.t, undefined, seconds, m.burst ? `${word ? word + ': ' : ''}${whole(m.burst)} damage${m.crit ? ', a critical' : ''}` : 'No hit was logged',
       `${m.has.length ? m.has.join(', ') + '. ' : ''}Pressed at ${clock(m.t)}${m.landed ? `, hit at ${clock(m.landed)}` : ''}`);
+    if (sheet.strikes.tip) WDW.tip(block, sheet.strikes.tip(look, m));
     const px = Math.max(5, Math.min(wide, gap - 1));
     block.style.width = lasted && px === lasted * scale ? `${lasted / seconds * 100}%` : px + 'px';
     block.style.left = `min(${m.t / seconds * 100}%, 100% - ${Math.ceil(px)}px)`;
@@ -363,6 +371,11 @@ function blocksLane(look, sheet, bar) {
     if (m.points > 0 && px >= 9) block.append(el('b', 'sent', String(m.points)));
     box.append(block);
   });
+  for (const c of look.casts([name])) if (c.t >= 0 && WDW.wasted(look, c)) {
+    const press = asMissed(piece('press', c.t, undefined, seconds, name, `At ${clock(c.t)}${withPoints(c)}${how(c)}`), c), face = WDW.spellPicture(name);
+    if (face) { iconed(press); press.append(face, sent(c)); }
+    box.append(press);
+  }
   const value = u ? `${u.used} of ${u.possible}` : String(all.length);
   return [lane(name, value, box, 'Each block is as wide as it lasted and as tall as it hit hard', [name]), hitsKey(all, true)];
 }
@@ -378,7 +391,7 @@ function energyLane(look) {
   const died = (a, b) => look.dead.some(([from]) => from > a && from <= b), phases = WDW.phasesOf(look.detail);
   for (const p of phases) box.append(piece('phase-tint', p.from, p.to, seconds, p.name, `${clock(p.from)} to ${clock(p.to)}`));
   casts.forEach((c, i) => {
-    const next = casts[i + 1], after = Math.max(0, c.energy - c.cost), left = WDW.FINISHER.test(spellName(look.detail, c.spell)) ? 0 : c.points;
+    const next = casts[i + 1], after = Math.max(0, c.energy - c.cost), left = !c.failed && WDW.FINISHER.test(spellName(look.detail, c.spell)) ? c.kept || 0 : c.points;
     const on = next ? !died(c.t, next.t) : false, until = on ? next.t : Math.min(seconds, c.t + 1, ...look.dead.map(([from]) => from).filter((t) => t > c.t)), waited = on && next.t - c.t > LONG;
     line += `${line ? 'L' : 'M'}${x(c.t)},${y(c.energy)} L${x(c.t)},${y(after)} `;
     if (on) {

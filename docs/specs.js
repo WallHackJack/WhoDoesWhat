@@ -89,7 +89,7 @@ const strikes = (spell, name, judge, hit = spell) => ({
   spell, name,
   all(look) {
     const hits = look.detail.hits.filter((h) => h.who === look.who && [].concat(hit).includes(h.spell)), used = new Set();
-    return look.casts([spell]).filter((c) => c.t >= 0).map((c) => {
+    return look.casts([spell]).filter((c) => c.t >= 0 && !WDW.wasted(look, c)).map((c) => {
       const mine = hits.find((h) => !used.has(h) && h.t >= c.t - 0.2 && h.t < c.t + 4);
       if (mine) used.add(mine);
       return { t: c.t, points: c.points, burst: mine ? mine.amount : 0, crit: !!mine && mine.crit, rank: null, has: [], ...(judge ? judge(look, c, c.begun - 0.05) : {}) };
