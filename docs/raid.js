@@ -411,21 +411,25 @@ WDW.tally = function (piled) {
 //   N name name ...           everyone, by number from here on
 //   R zone source             a raid, and what follows belongs to it. The source is
 //                             source=log, or source=wcl:CODE,CODE for Warcraft Logs reports
-//   P encounter time boss uses   a pull
-//   T / W / E / X uses        trash, worn, early, enchants
+//   P encounter time boss uses kill lost   a pull, kill being 1 or 0
+//   T / W / E / X / L uses    trash, worn, early, enchants, lost to deaths outside pulls
+//   C 1:Druid:Guardian;2:...  classes and specs, either empty if unknown
 //   END
 // where uses is "1:17531=3,2367=1;2:..." for raider 1, then 2.
 WDW.importLines = function (piles) {
   const numbers = new Map();
-  const write = (uses) => Object.keys(uses).map((who) => {
+  const number = (who) => {
     if (!numbers.has(who)) numbers.set(who, numbers.size + 1);
-    return numbers.get(who) + ':' + Object.entries(uses[who]).map(([id, n]) => id + '=' + n).join(',');
-  }).join(';');
+    return numbers.get(who);
+  };
+  const write = (uses) => Object.keys(uses).map((who) =>
+    number(who) + ':' + Object.entries(uses[who]).map(([id, n]) => id + '=' + n).join(',')).join(';');
   const lines = [];
   for (const p of piles) {
     lines.push(`R\t${p.zone}\tsource=${p.codes ? 'wcl:' + p.codes.join(',') : 'log'}`);
-    for (const pull of p.pulls) lines.push(`P\t${pull.enc}\t${pull.at}\t${pull.boss}\t${write(pull.uses)}`);
-    lines.push('T\t' + write(p.trash), 'W\t' + write(p.worn), 'E\t' + write(p.early), 'X\t' + write(p.enchants));
+    for (const pull of p.pulls) lines.push(`P\t${pull.enc}\t${pull.at}\t${pull.boss}\t${write(pull.uses)}\t${pull.kill ? 1 : 0}\t${write(pull.lost)}`);
+    lines.push('T\t' + write(p.trash), 'W\t' + write(p.worn), 'E\t' + write(p.early), 'X\t' + write(p.enchants), 'L\t' + write(p.lost),
+      'C\t' + Object.keys(p.classes).map((who) => `${number(who)}:${p.classes[who]}:${p.specs[who] || ''}`).join(';'));
   }
   return ['WDW\t1', ['N', ...numbers.keys()].join('\t'), ...lines, 'END'].join('\n');
 };
