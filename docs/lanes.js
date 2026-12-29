@@ -225,8 +225,10 @@ WDW.grade = function (sheet, detail, who, kit) {
   }).filter(Boolean);
   const weight = marks.reduce((sum, m) => sum + m.weight, 0);
   for (const m of marks) { m.of = m.weight / weight * 100; m.lost = m.of * (1 - m.points); }
-  const score = 100 - marks.reduce((sum, m) => sum + m.lost, 0);
-  return { score, letter: WDW.letter(score), marks, seconds };
+  // How it was played, then a little up or down for what they came with (ready.js).
+  const played = 100 - marks.reduce((sum, m) => sum + m.lost, 0), ready = WDW.readyAt(sheet, detail, who);
+  const score = Math.max(0, Math.min(100, played + (ready ? ready.points : 0)));
+  return { score, letter: WDW.letter(score), marks, seconds, played, ready: ready ? score - played : 0 };
 };
 
 // What each raider pressed at any time that night, by name: a racial or trinket nobody

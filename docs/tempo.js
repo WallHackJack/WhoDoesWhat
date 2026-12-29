@@ -398,6 +398,7 @@ function raiderFight(raider, index) {
       : el('p', 'note', sheet.short || 'Too short to grade.')),
   ...(medals.length ? [el('ul', 'medals', ...medals.map((m) => el('li', '', el('b', '', m.name), el('span', '', m.line))))] : []),
   ...(grade ? [marksList(grade)] : []),
+  ...WDW.readyPanel(sheet, detail, who),
   ...(sheet.opener ? [openerStrip(look, sheet)] : []),
   ...(sheet.role === 'healer' ? [] : burstCards(look, sheet)),
   ...(healed ? [healed] : [])),
@@ -593,6 +594,8 @@ function raidFight(detail, roles = new Map()) {
   }
   const buffs = WDW.RAID_BUFFS.map((b) => (b.on !== 'raid' || look.up(b.spells, 'raid', 'anyone').length ? sharedLane(look, b) : null)).filter(Boolean);
   if (buffs.length) out.push(WDW.section('Buffs on the raid', '', timed(look, ...buffs)));
+  const prepared = WDW.readySection(graded, detail);
+  if (prepared) out.push(prepared);
   const raiders = raidersOf(detail);
   out.push(...cooldownSection(look, raiders, roles));
   const runes = raiders.filter((who) => WDW.look(detail, who).casts([...WDW.runeSpells, ...WDW.stoneSpells]).length);
@@ -648,6 +651,8 @@ function nightView() {
       el('div', 'graded-name', WDW.raiderLabel(r.who), el('p', 'note', r.sheet.title), ...(worst ? [el('p', 'note', `Costs the most: ${worst.name}, ${Math.round(worst.points / seconds)} points a fight`)] : [])),
       pips(r.pulls.map((g) => g && { share: g.score / 100, letter: g.letter, score: g.score }), (v) => `${v.letter}, ${Math.round(v.score)} out of 100`, 'tall', () => choose(r))));
   })));
+  const prepared = graded.filter((r) => !role || r.sheet.role === role).map((r) => nightRow(WDW.raiderLabel(r.who), (detail) => WDW.readyShare(r.sheet, detail, r.who), (v) => `${percent(v.share)} ready`)).filter(Boolean);
+  if (prepared.length) out.push(WDW.section('Ready at the pull', 'What each had on themselves as the fight began, against the best for their spec. Open a fight to see what was missing.', ...prepared));
   const debuffs = WDW.RAID_DEBUFFS.map((d) => nightRow(d.name, (detail) => {
     const look = nobody(detail), boss = look.bosses[0], within = boss && WDW.spans.cross(look.open, look.main(boss)), share = boss && look.share(d.spells, boss.guid, 'anyone', within);
     return boss && share !== null ? { share, of: length(within) } : null;

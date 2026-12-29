@@ -270,6 +270,10 @@ WDW.FOOD_STAT = { 1248406: 'Stamina', 1248420: 'Agility', 1248421: 'Intellect', 
 WDW.NEVER_LOST = [9224, 250955, 250954];
 // "special", "use" or "buff" (flasks, stones and oils too).
 WDW.kindOf = (spell) => (WDW.SPECIAL.includes(WDW.SPELLS[spell][0]) ? 'special' : WDW.SPELLS[spell][3] ? 'buff' : 'use');
+// On Forever the list of buffs worn at a pull never holds these, however plainly they are on:
+// only the log's lines for gaining and losing them tell (checked against six logs).
+WDW.UNLISTED = [11349, 11364, 11390, 17548, 24363, 25722, 1250924, 1250925, 1250926, 1250932, 1250941, 1250948, 1250971, 1250981, 1250984, 1250985,
+  1251932, 1251938, 1251940, 1252558, 1252559, 1293742, 1310077];
 // Would a death take it? Flasks, stones and oils all survive one.
 WDW.losable = (spell) => !!WDW.SPELLS[spell] && WDW.SPELLS[spell][3] === 'b' && !WDW.NEVER_LOST.includes(WDW.SPELLS[spell][0]);
 // Temporary weapon enchant -> the use-spell of the stone or oil that puts it on.

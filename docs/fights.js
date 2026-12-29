@@ -75,6 +75,11 @@ function count(into, name, amount, crit) {
 // A raider's gear out of a COMBATANT_INFO line: [[item, level, enchant, oil or stone]] by slot.
 WDW.gearIn = (line) => [...line.matchAll(/\((\d+),(\d+),\((?:(\d+),(\d+),\d+)?\),\([^)]*\),\([^)]*\)\)/g)].map((m) => m.slice(1, 5).map((n) => +n || 0));
 
+const FLASK = 7200, ELIXIR = 3600, isFlask = (spell) => (WDW.SPELLS[spell] || [])[3] === 'f';
+// Could someone have had this on at a pull without the log saying so? Only one of those the
+// list leaves out, put on before the log began. Warcraft Logs has nothing before a fight.
+WDW.mayHide = (detail, spell) => WDW.UNLISTED.includes(spell) && detail.since < (isFlask(spell) ? FLASK : ELIXIR);
+
 // `gaps` is for Warcraft Logs, which keeps nothing from between fights: whatever ends or is
 // renewed in a fight without having started in it was there from the pull.
 WDW.fightReader = function (gaps = false) {
@@ -83,7 +88,7 @@ WDW.fightReader = function (gaps = false) {
   const ownerOf = (guid) => names[owners[guid]];
   // Everyone's buffs and debuffs right now, fights or not: on -> "by spell" -> aura.
   const open = new Map(), totems = new Map();
-  let recent = [], begun = {}, hurt = {}, procs = [], swings = [], pull = null, started = 0, detail = null;
+  let first = null, recent = [], begun = {}, hurt = {}, procs = [], swings = [], pull = null, started = 0, detail = null;
 
   const idOf = (guid, name) => (isPlayer(guid) ? name : guid);
   const tallyOf = (who) => detail.tally[who] = detail.tally[who] || blank();
@@ -211,13 +216,15 @@ WDW.fightReader = function (gaps = false) {
     // The same from a line's fields, which wcl.js makes up from its events.
     fields(f, at) {
       const kind = f[0];
+      first = first ?? at;
       if (isPlayer(f[1])) names[f[1]] = f[2];
       if (detail) witness(f, at - started);
       if (kind === 'UNIT_DIED') {
         // The last field marks one only playing dead.
         if (f[9] === '1') return;
         const on = idOf(f[5], f[6]);
-        for (const key of [...(open.get(on) || new Map()).keys()]) close(on, key, at);
+        // Flasks survive it.
+        for (const [key, aura] of [...(open.get(on) || new Map())]) if (!isFlask(aura.spell)) close(on, key, at);
         if (isPlayer(f[5])) { fell(on, at); points[on] = 0; }
         if (detail && isPlayer(f[5])) {
           const t = at - started, before = detail.deaths.find((d) => d.who === on && Math.abs(t - d.t - SPIRIT) < 0.5);
@@ -275,8 +282,10 @@ WDW.fightReader = function (gaps = false) {
       procs = [];
       swings = [];
       if (gaps) { open.clear(); totems.clear(); }
+      // One that ran out where the log couldn't see.
+      for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), doings: [] };
+      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), doings: [] };
       for (const c of recent) {
         if (at - c.at <= PREPULL) detail.casts.push({ ...c, t: c.at - at, begun: c.begun - at });
         (detail.last[c.who] = detail.last[c.who] || {})[c.spell] = at - c.at;
@@ -331,6 +340,8 @@ WDW.fightReader = function (gaps = false) {
       }
       // A creature left behind is done with: the next pull has its own.
       for (const on of [...open.keys()]) if (isCreature(on)) open.delete(on);
+      // The few that list leaves out, where the log saw them.
+      for (const a of detail.auras) if (a.from <= 0 && detail.wore[a.on] && WDW.UNLISTED.includes(a.spell) && !detail.wore[a.on].includes(a.spell)) detail.wore[a.on].push(a.spell);
       pull.detail = detail;
       pull = detail = null;
     },

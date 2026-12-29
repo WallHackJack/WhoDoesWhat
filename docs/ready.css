@@ -1,0 +1,24 @@
+/* What each raider had on as a fight began (ready.js). */
+.ready { margin: 18px 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.ready h5 { margin: 0 0 10px; font-size: 15px; color: var(--gold); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.ready h5 b { color: var(--text); font-size: 17px; }
+.ready .worth { font-weight: 400; font-size: 14px; }
+.ready .up, .ready-row .up { color: var(--kill); }
+.ready .down, .ready-row .down { color: var(--wipe); }
+.ready ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 16px; }
+.ready li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ready li > span:last-child { min-width: 0; line-height: 1.3; }
+.ready li b { display: block; font-size: 14px; font-weight: 600; }
+.ready li .note { display: block; font-size: 13px; }
+.ready li.none b { color: var(--wipe); }
+.ready > p { margin-top: 10px; }
+.ready-icon { flex: none; display: inline-flex; border-radius: 4px; outline: 2px solid var(--herb); }
+.ready-icon img { display: block; }
+.ready-icon.some { outline-color: #e08a2e; }
+.ready-icon.none { outline: 1px dashed var(--wipe); }
+.ready-icon.none > *, .ready-icon.unseen > * { opacity: .3; filter: grayscale(1); }
+.ready-icon.unseen { outline: 1px dashed var(--soft); }
+.ready-row { display: grid; grid-template-columns: 170px 52px 40px minmax(0, 1fr); align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid #ffffff12; }
+.ready-row > .share, .ready-row > .worth { text-align: right; font-variant-numeric: tabular-nums; }
+.ready-icons { display: flex; flex-wrap: wrap; gap: 7px; }
+@media (max-width: 600px) { .ready-row { grid-template-columns: minmax(0, 1fr) 48px 32px; } .ready-icons { grid-column: 1 / -1; } .ready ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
