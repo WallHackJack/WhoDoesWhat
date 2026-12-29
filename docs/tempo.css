@@ -86,8 +86,8 @@
 /* Bars against the clock. */
 .timed { position: relative; margin-top: 12px; }
 /* Bars over time go past the rest of the page on both sides, as far as the screen lets them. */
-.wide, #tempo > :has(> .timed) { margin-inline: min(0px, (100% - min(1800px, 100vw - 48px)) / 2); }
-.wide { margin-top: 8px; padding-block: 12px; }
+.wide { margin-inline: min(0px, (100% - min(1800px, 100vw - 48px)) / 2); }
+.wide { margin-top: 8px; padding-block: 8px; }
 .wide > .timed { margin-top: 0; }
 .lane { min-height: 34px; padding: 3px 0; font-size: 16px; align-items: center !important; }
 .lane > .label, .lane > .cost { min-height: 0 !important; }
@@ -232,3 +232,10 @@ img.spell { border-radius: 3px; flex: none; }
 .energy .line { stroke: #ffe14d; stroke-width: 1.75; } .energy .points { fill: #c8343a99; }
 .track .read:hover { background: #ffffff1f; }
 .key .is-energy { background: #ffe14d; height: 3px; vertical-align: middle; } .key .is-points { background: #c8343a; }
+.lane.times { min-height: 0; padding: 0 0 2px; }
+.times > :first-child { grid-column: 1 / 3; margin: 0; }
+.timed > h5.team { color: var(--text); margin-top: 6px; }
+.timed > .picks { margin: 6px 0; }
+.wide > .note { margin: 4px 0 0; }
+@media (max-width: 960px) { .times > :first-child { grid-column: 1 / -1; } }
+.times .axis span { bottom: 0; }

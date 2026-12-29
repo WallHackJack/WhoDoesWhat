@@ -230,12 +230,14 @@ function bossLane(look) {
 }
 
 // The clock over some lanes, a line under the pointer through all of them, and the time it is at.
+// The first heading shares its row with the times.
 function timed(look, ...lanes) {
   const { seconds } = look.detail, axis = el('div', 'track axis');
   const step = [15, 30, 60, 120].find((s) => seconds / s <= 9) || 180;
   for (let t = 0; t < seconds - step / 3; t += step) axis.append(at(el('span', '', clock(t)), t, undefined, seconds));
   const now = el('span', 'now'), line = el('div', 'cross', now);
-  const box = el('div', 'timed', lane('', '', axis), ...lanes, line);
+  const title = lanes[0] && lanes[0].matches('h5') ? lanes.shift() : el('span');
+  const box = el('div', 'timed', el('div', 'row lane times', title, axis), ...lanes, line);
   line.hidden = true;
   box.addEventListener('pointermove', (e) => {
     const frame = box.getBoundingClientRect(), rail = axis.getBoundingClientRect(), x = e.clientX - rail.left;
@@ -592,8 +594,8 @@ function cooldownSection(look, raiders, roles) {
     return out;
   };
   const teams = TEAMS.map(([role, title]) => [title, raiders.filter((who) => (roles.get(who) || 'damage') === role)]).filter(([, list]) => list.length);
-  return [WDW.section('Big cooldowns', 'Everyone, with the potions that raise damage or healing. The count is how many cooldowns were used out of how many there was time for, potions aside. Hover a name for each one.',
-    timed(look, ...teams.flatMap(([title, list]) => [el('h5', 'part', title), ...list.map(row)])))];
+  return [raidBox(look, 'Big cooldowns', teams.flatMap(([title, list]) => [el('h5', 'part team', title), ...list.map(row)]),
+    'Everyone, with the potions that raise damage or healing. The count is how many cooldowns were used out of how many there was time for, potions aside. Hover a name for each one.')];
 }
 
 // Who died when, and to what.
@@ -613,11 +615,14 @@ function fightView(index) {
   return (reports(index) || raidFight(detail)).filter(Boolean);
 }
 
+// A box of bars for the whole raid, with what there is to say about it underneath.
+const raidBox = (look, title, lanes, note) => el('section', 'graded wide', timed(look, el('h5', 'part', title), ...lanes), ...(note ? [el('p', 'note', note)] : []));
+
 // Everything that is about the raid and not one raider.
 function raidFight(detail, roles = new Map()) {
   const look = nobody(detail), out = [];
   const mechanics = WDW.mechanicLanes(look);
-  if (mechanics.length) out.push(WDW.section('Boss mechanics', 'Bars are as tall as how many raiders or adds at once. Hover one for who and when.', timed(look, ...bossLane(look), ...mechanics)));
+  if (mechanics.length) out.push(raidBox(look, 'Boss mechanics', [...bossLane(look), ...mechanics], 'Bars are as tall as how many raiders or adds at once. Hover one for who and when.'));
   const boss = look.bosses[target] || look.bosses[0];
   if (boss) {
     const reach = look.bosses.length > 1 ? WDW.spans.cross(WDW.spans.cross(boss.melee.length ? boss.melee : look.open, [[0, boss.died ?? detail.seconds]]), look.main(boss)) : look.open;
@@ -630,18 +635,17 @@ function raidFight(detail, roles = new Map()) {
       button.addEventListener('click', () => { target = look.bosses.indexOf(b); WDW.redraw($('tempo'), draw); });
       return button;
     }))] : [];
-    out.push(WDW.section(`Debuffs on ${boss.name}`, '', ...pick, timed(look, ...bossLane(look), ...lanes),
-      ...(missing.length ? [el('p', 'note', `Never on it: ${missing.join(', ')}.`)] : [])));
+    out.push(raidBox(look, `Debuffs on ${boss.name}`, [...pick, ...bossLane(look), ...lanes], missing.length ? `Never on it: ${missing.join(', ')}.` : ''));
   }
   const buffs = WDW.RAID_BUFFS.map((b) => (b.on !== 'raid' || look.up(b.spells, 'raid', 'anyone').length ? sharedLane(look, b) : null)).filter(Boolean);
-  if (buffs.length) out.push(WDW.section('Buffs on the raid', '', timed(look, ...buffs)));
+  if (buffs.length) out.push(raidBox(look, 'Buffs on the raid', buffs));
   const prepared = WDW.readySection(graded, detail);
   if (prepared) out.push(prepared);
   const raiders = raidersOf(detail);
   out.push(...cooldownSection(look, raiders, roles));
   const runes = raiders.filter((who) => WDW.look(detail, who).casts([...WDW.runeSpells, ...WDW.stoneSpells]).length);
-  out.push(WDW.section('Potions', 'Out of how many there was time for. All potions share a two-minute cooldown.', timed(look, ...raiders.map((who) => pressedLane(WDW.look(detail, who), POTION, WDW.raiderLabel(who))))));
-  if (runes.length) out.push(WDW.section('Runes and healthstones', '', timed(look, ...runes.map((who) => iconsLane(WDW.look(detail, who), [...WDW.runeSpells, ...WDW.stoneSpells])))));
+  out.push(raidBox(look, 'Potions', raiders.map((who) => pressedLane(WDW.look(detail, who), POTION, WDW.raiderLabel(who))), 'Out of how many there was time for. All potions share a two-minute cooldown.'));
+  if (runes.length) out.push(raidBox(look, 'Runes and healthstones', runes.map((who) => iconsLane(WDW.look(detail, who), [...WDW.runeSpells, ...WDW.stoneSpells]))));
   out.push(...deathSection(detail));
   return out;
 }
