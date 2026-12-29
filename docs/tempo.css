@@ -203,6 +203,8 @@ img.spell { border-radius: 3px; flex: none; }
 .sent { position: absolute; font: 700 13px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff; pointer-events: none; }
 .press.iconed .sent { right: -3px; bottom: -2px; padding: 1px 2px; background: #000; border-radius: 3px; }
 .up .sent { left: 50%; top: 50%; transform: translate(-50%, -50%); margin-left: 1px; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+.mark-at.other { width: 4px; z-index: 1; } .mark-at.other .sent { left: 6px; bottom: 2px; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+.press.iconed { z-index: 1; }
 .press:not(.iconed) .sent { left: 6px; bottom: 1px; text-shadow: 0 0 3px #000; }
 .stack { display: grid; gap: 3px; }
 .timed > h5.part { margin: 10px 0 2px; font-size: 15px; color: var(--gold); }

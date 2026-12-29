@@ -217,16 +217,27 @@ function keptLane(look, bar, on, within = bar.afar && on !== 'self' ? look.afarS
   if (every) for (const c of crits) for (const [a, b] of WDW.spans.cross([[Math.max(0, c.t - every), c.t]], WDW.spans.union(auras.map((x) => [x.from, x.to])))) box.append(piece('up crit', a, b, seconds, bar.name, `Critical tick at ${clock(c.t)}: ${whole(c.amount)} damage`));
   // Their icons where there is room for them: the first of a quick few, or the last where stacks
   // count up, whose steps show anyway. Then the ones that missed.
-  const wide = 28 / railWidth() * seconds, placed = [], missed = (s) => !!(s.c && s.c.failed), landed = strokes.filter((s) => !missed(s)).sort((a, b) => a.t - b.t);
-  for (const s of [...(bar.stacks ? landed.reverse() : landed), ...strokes.filter(missed)]) {
+  // On a raider's own page only theirs are icons, and everybody else's are pips.
+  const px = seconds / railWidth(), wide = 28 * px, placed = [], pips = [], ours = (s) => !look.who || s.by === look.who, missed = (s) => !!(s.c && s.c.failed), landed = strokes.filter((s) => !missed(s)).sort((a, b) => a.t - b.t);
+  const tells = (s) => `${WDW.displayName(s.by)} at ${clock(s.t)}${s.n && !missed(s) ? `, ${s.n} of ${bar.stacks} on it` : ''}${s.c ? how(s.c) : ''}`;
+  for (const s of [...(bar.stacks ? landed.reverse() : landed), ...strokes.filter(missed)].filter(ours)) {
     const face = WDW.spellPicture([s.name, bar.name]);
     if (!face || placed.some((t) => Math.abs(t - s.t) < wide)) continue;
     placed.push(s.t);
-    const press = piece('press', s.t, undefined, seconds, s.name, `${WDW.displayName(s.by)} at ${clock(s.t)}${s.n && !missed(s) ? `, ${s.n} of ${bar.stacks} on it` : ''}${s.c ? how(s.c) : ''}`);
+    const press = piece('press', s.t, undefined, seconds, s.name, tells(s));
     if (s.c) asMissed(press, s.c);
     iconed(press);
     press.append(face, s.n && !missed(s) ? el('b', 'sent', String(s.n)) : '');
     box.append(press);
+  }
+  // Each pip where it can be told from the next, its stacks where there is room to read them.
+  for (const s of landed.concat(strokes.filter(missed)).filter((s) => !ours(s)).sort((a, b) => b.t - a.t)) {
+    if (placed.some((t) => s.t > t - 5 * px && s.t < t + wide) || pips.some((t) => Math.abs(t - s.t) < 6 * px)) continue;
+    const pip = piece('mark-at other', s.t, undefined, seconds, s.name, tells(s)), next = Math.min(...[...placed, ...pips].filter((t) => t > s.t), seconds);
+    if (s.c) asMissed(pip, s.c);
+    if (s.n && !missed(s) && next - s.t > 15 * px) pip.append(el('b', 'sent', String(s.n)));
+    pips.push(s.t);
+    box.prepend(pip);
   }
   const share = look.share(bar.spells, on, bar.by || 'me', within) || 0;
   if (bar.named) {
@@ -803,7 +814,7 @@ function helpLanes(look, names) {
     let bar = WDW.RAID_DEBUFFS.find((d) => d.name === name) || { name, spells: [name] };
     // A rogue's Expose Armor does the same job.
     if (name === 'Sunder Armor' && used('Expose Armor')) bar = used(name) ? { name: 'Sunder, Expose Armor', spells: [name, 'Expose Armor'] } : { name: 'Expose Armor', spells: ['Expose Armor'] };
-    return keptLane(look, { ...bar, by: 'anyone', says: `${bar.each ? bar.says : "Anyone's counts"}, on whoever is the main target. ${WDW.JUDGED.includes(name) ? 'The grade asks for any one judgement' : 'Shown, not graded'}` }, 'boss');
+    return keptLane(look, { ...bar, by: 'anyone', says: `${bar.each ? bar.says : "Anyone's counts"}, on whoever is the main target. An icon is this raider's own cast, a plain mark somebody else's. ${WDW.JUDGED.includes(name) ? 'The grade asks for any one judgement' : 'Shown, not graded'}` }, 'boss');
   });
 }
 
