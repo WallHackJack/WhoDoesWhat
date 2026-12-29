@@ -37,15 +37,17 @@ const REMEMBER = 1800;
 // Only one of a shaman's air totems stands at a time, for five minutes at most.
 const AIR = /^(?:Windfury|Grace of Air|Grounding|Windwall|Nature Resistance|Tranquil Air|Sentry) Totem$|^Totemic Recall$/;
 const TOTEM_SECONDS = 300, CRUSADER = 15;
+// A judgement hits by its seal's name.
+const FLIES = 4, comesOf = (hit, cast) => hit === cast || (cast === 'Judgement' && /^Judgement of/.test(hit));
 // A boss no weapon has reached for this long was out of reach.
 const AWAY = 4;
 WDW.WINDFURY = 10614;
 // Its hits, and how many swings in a row without one mean it was gone: about one in twelve sets it off.
 const WINDFURY_PROC = 10610, DRY = 55;
 
-// A rogue's bleeds and what makes them stronger, whose criticals are marked: seconds between
-// ticks, or none for a strike. Every tick rolls its own; no bleed is critical for good.
-WDW.BLEED_TICKS = { Garrote: 3, Rupture: 2, Hemorrhage: 0 };
+// Bleeds whose critical ticks are marked, and the seconds between ticks. Every tick rolls its
+// own; no bleed is critical for good.
+WDW.BLEED_TICKS = { Garrote: 3, Rupture: 2, Rip: 2, Rake: 3, Lacerate: 3, Rend: 3 };
 
 // Power Overwhelming, on the Well of Sorrow.
 const ALL_FREE = 1293537;
@@ -106,7 +108,7 @@ WDW.fightReader = function (gaps = false) {
   // Everyone's buffs and debuffs right now, fights or not: on -> "by spell" -> aura.
   const open = new Map(), totems = new Map();
   // Attack power as each raider's own lines last gave it, and Crusader: how many are up, since when.
-  const might = {}, holy = {};
+  const might = {}, holy = {}, hitAt = new WeakMap();
   let first = null, recent = [], begun = {}, hurt = {}, procs = [], swings = [], pull = null, started = 0, detail = null, orb = null, marking = {};
 
   const idOf = (guid, name) => (isPlayer(guid) ? name : guid);
@@ -184,10 +186,33 @@ WDW.fightReader = function (gaps = false) {
     const to = tallyOf(who).to;
     to[f[5]] = (to[f[5]] || 0) + amount;
     if (mine && KEEP_HITS.test(name) && !(name === 'Lacerate' && f[0] === 'SPELL_PERIODIC_DAMAGE')) detail.hits.push({ t, who, spell: name, amount, crit });
-    if (mine && crit && WDW.BLEED_TICKS[name] !== undefined) detail.crits.push({ t, who, spell: name, on: f[5], amount });
+    const tick = f[0] === 'SPELL_PERIODIC_DAMAGE';
+    if (mine && crit && tick && WDW.BLEED_TICKS[name]) detail.crits.push({ t, who, spell: name, on: f[5], amount });
+    if (mine && !swing && !tick) landed(who, name, f[5], t, amount, crit);
     if (mine && name === 'Consecration') burned(who, f[5], t, amount, crit);
     if (mine && marking[who]) stored(marking[who], f[5], t, name, amount, crit);
     count(tallyOf(who).damage, mine ? name : `${name} (${f[2]})`, amount, crit);
+  }
+
+  // The press a hit came from, to mark it if critical: the first still on its way, or for what
+  // hits many or hits on and on, the one that hit just now. Those keep their biggest and how many.
+  function landed(who, name, on, t, amount, crit) {
+    let waiting = null, latest = null, same = null;
+    for (let i = detail.casts.length - 1; i >= 0; i--) {
+      const c = detail.casts[i];
+      if (c.t < t - FLIES) break;
+      if (c.who !== who || c.failed || !comesOf(name, spells[c.spell])) continue;
+      latest = latest || c;
+      const hit = hitAt.get(c);
+      if (!hit) waiting = c; else if (!same && t - hit.t < 0.4 && !hit.on.has(on)) same = c;
+    }
+    const c = same || waiting || latest;
+    if (!c) return;
+    if (!hitAt.has(c)) hitAt.set(c, { t, on: new Set() });
+    hitAt.get(c).on.add(on);
+    if (!crit) return;
+    c.crit = Math.max(c.crit || 0, amount);
+    c.crits = (c.crits || 0) + 1;
   }
 
   // What a rogue does to a target with their Death Mark on it, until it goes off (marks.js).
@@ -399,7 +424,7 @@ WDW.fightReader = function (gaps = false) {
         press.failed = how;
         if (FINISHER.test(f[10])) points[f[2]] = press.points;
       } else if (kind.endsWith('HEAL')) {
-        if (isPlayer(f[1])) { count(tallyOf(f[2]).healing, f[10], Math.max(0, +f[31] - +f[33]), f[35] === '1'); tallyOf(f[2]).spilled.healing += +f[33] || 0; }
+        if (isPlayer(f[1])) { count(tallyOf(f[2]).healing, f[10], Math.max(0, +f[31] - +f[33]), f[35] === '1'); tallyOf(f[2]).spilled.healing += +f[33] || 0; if (kind === 'SPELL_HEAL') landed(f[2], f[10], f[5], at - started, +f[31] || 0, f[35] === '1' || f[35] === 1); }
       } else damage(f, at);
     },
     begin(into, at) {

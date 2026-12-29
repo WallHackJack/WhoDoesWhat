@@ -115,10 +115,11 @@ const SPENDERS = ['Rupture', 'Slice and Dice', 'Death Mark', 'Eviscerate', 'Expo
 // A finisher's combo points, where the log could tell.
 const sent = (c) => (c.points > 0 ? el('b', 'sent', String(c.points)) : '');
 const withPoints = (c) => (c.points > 0 ? ` with ${c.points} combo point${c.points === 1 ? '' : 's'}${c.worth ? `, counted as ${c.worth} while everything is free` : ''}` : '');
-// A press that came to nothing: gray, smaller and in front of the ones beside it.
+// A press that came to nothing: gray, smaller and in front of the ones beside it. One that hit
+// critically has a yellow border.
 const FAILED = { MISS: 'Missed', DODGE: 'Dodged', PARRY: 'Parried', IMMUNE: 'Immune', EVADE: 'Evaded', RESIST: 'Resisted', DEFLECT: 'Deflected', REFLECT: 'Reflected' };
-const how = (c) => (c.failed ? `. ${FAILED[c.failed]}` : '');
-const asMissed = (node, c) => { if (c.failed) node.classList.add('failed'); return node; };
+const how = (c) => (c.failed ? `. ${FAILED[c.failed]}` : c.crit ? (c.crits > 1 ? `. ${c.crits} critical hits, the biggest for ${whole(c.crit)}` : `. Critical for ${whole(c.crit)}`) : '');
+const asMissed = (node, c) => { if (c.failed) node.classList.add('failed'); else if (c.crit) node.classList.add('crit'); return node; };
 
 // About how many pixels long the bars are.
 const railWidth = () => (innerWidth > 960 ? Math.max(Math.min(1500, innerWidth - 160), Math.min(1000, innerWidth - 40)) - 380 : innerWidth - 66);
@@ -192,8 +193,8 @@ function keptLane(look, bar, on, within = look.spans, known) {
     const face = WDW.spellPicture([s.name, bar.name]);
     if (!face || placed.some((t) => Math.abs(t - s.t) < wide)) continue;
     placed.push(s.t);
-    const press = piece('press', s.t, undefined, seconds, s.name, `${WDW.displayName(s.by)} at ${clock(s.t)}${missed(s) ? how(s.c) : s.n ? `, ${s.n} of ${bar.stacks} on it` : ''}`);
-    if (missed(s)) asMissed(press, s.c);
+    const press = piece('press', s.t, undefined, seconds, s.name, `${WDW.displayName(s.by)} at ${clock(s.t)}${s.n && !missed(s) ? `, ${s.n} of ${bar.stacks} on it` : ''}${s.c ? how(s.c) : ''}`);
+    if (s.c) asMissed(press, s.c);
     iconed(press);
     press.append(face, s.n && !missed(s) ? el('b', 'sent', String(s.n)) : '');
     box.append(press);
@@ -215,9 +216,7 @@ function keptLane(look, bar, on, within = look.spans, known) {
     box.append(press);
   }
   for (const c of presses) {
-    const crit = crits.find((x) => Math.abs(x.t - c.t) < 0.3), mark = asMissed(piece('mark-at', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}${how(c)}` + (crit ? `, a critical for ${whole(crit.amount)}` : '')), c);
-    if (crit) mark.classList.add('crit');
-    box.append(mark);
+    box.append(asMissed(piece('mark-at', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}${how(c)}`), c));
   }
   // Where its stacks ran out on them.
   const drops = bar.drops ? bar.drops(look) : [];
@@ -408,6 +407,7 @@ function hitsLane(look, sheet, under) {
       if (m.rank === null) bar.classList.add('plain');
       const press = pressed.find((p) => Math.abs(parseFloat(p.dataset.at) - m.t) < 0.001);
       if (press) press.remove();
+      if (m.crit) bar.classList.add('crit');
     } else {
       bar.style.height = Math.max(12, m.burst / most * 100) + '%';
       if (m.crit) bar.classList.add('crit');
@@ -452,6 +452,7 @@ function blocksLane(look, sheet, bar) {
     block.style.left = `min(${m.t / seconds * 100}%, 100% - ${Math.ceil(px)}px)`;
     block.style.height = `calc(${FACE + 5}px + (100% - ${FACE + 5}px) * ${(m.burst / most).toFixed(3)})`;
     if (!m.burst) block.classList.add('unhit');
+    if (m.crit) block.classList.add('crit');
     const face = px >= FACE - 2 && WDW.spellPicture(name, FACE);
     if (face) {
       const holder = el('b', 'tile', face);
@@ -858,7 +859,8 @@ function cooldownSection(look, raiders, roles) {
         if (hue) up.style.setProperty('--hue', hue);
         line.box.append(up);
       }
-      const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}`), face = item ? WDW.picture(item[2], item[1], 26) : WDW.spellPicture(name);
+      const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${how(c)}`), face = item ? WDW.picture(item[2], item[1], 26) : WDW.spellPicture(name);
+      asMissed(press, c);
       if (face) { iconed(press); press.append(face); }
       line.box.append(press);
     }

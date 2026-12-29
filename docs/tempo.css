@@ -314,7 +314,9 @@ img.spell { border-radius: 3px; flex: none; }
 .lane.problem .label, .lane.problem .cost { color: #ff7a6e; }
 .lane.problem .unpressed { padding: 2px 6px; margin-left: -2px; color: #ff9d94; font-weight: 600; background: #2a0c0ddd; border-radius: 3px; }
 .track:has(> .press.iconed) > .sent.count { margin-left: 15px; padding: 1px 2px; background: #000; border-radius: 3px; }
-/* A critical tick of a bleed, and a critical Hemorrhage. */
+/* A critical tick of a bleed, and presses that hit critically. */
+.track .press.iconed.crit > img, .block.crit .tile img { border: 2px solid #ffd100; box-shadow: 0 0 3px #ffd100a0; }
+.track .press.crit:not(.iconed) { background: #ffd100; }
 .track > .up.crit { background: color-mix(in srgb, var(--hue) 35%, #ffb340); border-radius: 0; }
 .track > .mark-at.crit { background: #ffc24a; }
 /* The most a Death Mark could deal, as it moved (marks.js). */
