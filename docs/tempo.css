@@ -198,3 +198,9 @@ img.spell { border-radius: 3px; flex: none; }
 .lane > .label.ability { justify-content: flex-start; text-align: left; }
 .graded .lane .label.ability { justify-content: flex-start; }
 .ability .spell { width: 22px; height: 22px; border-radius: 3px; }
+.track .mark-at { width: 3px; margin-left: -1px; background: #ffc9c2; border-radius: 1px; box-shadow: 0 0 0 1px #0008; }
+/* Combo points: on the corner of a picture, in the bar, or beside a line. */
+.sent { position: absolute; font: 700 11px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff; pointer-events: none; }
+.press.iconed .sent { right: -3px; bottom: -2px; padding: 1px 2px; background: #000; border-radius: 3px; }
+.up .sent { left: 50%; top: 50%; transform: translate(-50%, -50%); margin-left: 1px; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+.press:not(.iconed) .sent { left: 6px; bottom: 1px; text-shadow: 0 0 3px #000; }
