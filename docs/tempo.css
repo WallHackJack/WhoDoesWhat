@@ -364,3 +364,22 @@ img.spell { border-radius: 3px; flex: none; }
 @media (max-width: 960px) { .choose { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 480px) { .fight-cards { grid-template-columns: minmax(0, 1fr); } }
 .tip .blast-line { margin: 0; }
+
+/* What a healer healed with. */
+.heals > h5 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0 0 6px; }
+.heals > h5 .note { margin: 0; font-weight: 400; }
+.heal { display: grid; grid-template-columns: 200px 1fr 70px 56px 72px; align-items: center; gap: 0 12px; min-height: 28px; font-size: 14px; }
+.heal > b, .heal > span:not(.heal-name) { text-align: right; font-variant-numeric: tabular-nums; }
+.heal > b { font-weight: 600; }
+.heal > .heal-over, .heal-head { color: var(--soft); }
+.heal-head { min-height: 20px; font-size: 12px; }
+.heal-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.heal-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heal-bar { display: flex; height: 16px; background: var(--rail); border-radius: 3px; overflow: hidden; }
+.heal-bar i { background: var(--hue, #7d8590); }
+.heal-bar i.over { opacity: .3; }
+@media (max-width: 700px) {
+  .heal { grid-template-columns: 1fr 52px 44px 66px; gap: 2px 8px; padding: 3px 0; }
+  .heal-bar { grid-column: 1 / -1; grid-row: 2; height: 10px; }
+  .heal-head > span:nth-child(2) { display: none; }
+}

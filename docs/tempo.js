@@ -832,16 +832,35 @@ function marksList(grade) {
 }
 const fixes = (grade, count) => [...grade.marks].sort((a, b) => b.lost - a.lost).filter((m) => m.lost >= 1.5).slice(0, count);
 
-// What a healer healed and shielded with, the most first, and how much healing was not needed.
-// A shield that ran out unused leaves nothing in the log.
-function healing(look) {
-  const t = look.detail.tally[look.who];
-  if (!t) return null;
-  const all = [...Object.entries(t.healing), ...Object.entries(t.shields)].sort((a, b) => b[1][1] - a[1][1]), sum = (of) => Object.values(of).reduce((n, d) => n + d[1], 0);
-  const healed = sum(t.healing), held = sum(t.shields), total = healed + held, over = t.spilled.healing, each = (n) => whole(n / look.detail.seconds);
-  if (!total) return null;
-  return el('p', 'note', `${held >= total * 0.01 ? `Healed ${each(healed)} a second and absorbed ${each(held)} more with shields.` : `Healed ${each(healed)} a second.`}${healed + over ? ` Of the healing cast, ${percent(over / (healed + over))} was more than anyone needed.` : ''} Most of it all: `
-    + all.slice(0, 4).map(([name, d]) => `${name} ${percent(d[1] / total)}`).join(', ') + '.');
+// What a healer healed and shielded with, the most first: what was needed, and paler what went on
+// somebody already full. Never graded, since two healers often land on the same raider. A shield
+// that ran out unused leaves nothing in the log.
+function healingBox(look) {
+  const t = look.detail.tally[look.who], { seconds } = look.detail;
+  if (!t) return [];
+  const spells = new Set([...Object.keys(t.healing), ...Object.keys(t.over || {})]), row = (name, did, over, shield) => ({ name, did, over, shield });
+  const all = [...[...spells].map((name) => row(name, (t.healing[name] || [0, 0])[1], (t.over || {})[name] || 0, false)), ...Object.entries(t.shields || {}).map(([name, d]) => row(name, d[1], 0, true))]
+    .filter((r) => r.did + r.over > 0).sort((a, b) => b.did - a.did || b.over - a.over);
+  const sum = (list, of) => list.reduce((n, r) => n + of(r), 0), total = sum(all, (r) => r.did);
+  if (!total) return [];
+  // The crumbs share a row.
+  const small = all.filter((r, i) => i >= 4 && r.did + r.over < total * 0.015), shown = small.length > 1 ? all.filter((r) => !small.includes(r)) : all;
+  const rows = small.length > 1 ? [...shown, { name: `${small.length} smaller ones`, did: sum(small, (r) => r.did), over: sum(small, (r) => r.over), rest: small }] : shown;
+  const most = Math.max(...rows.map((r) => r.did + r.over)), healed = sum(all, (r) => (r.shield ? 0 : r.did)), held = total - healed, over = sum(all, (r) => r.over);
+  const each = (n) => whole(Math.round(n / seconds)), wide = (n) => n / most * 100 + '%';
+  const line = (r) => {
+    const face = r.rest ? '' : WDW.spellPicture(r.name, 22), bar = el('div', 'heal-bar', el('i'), el('i', 'over'));
+    bar.firstChild.style.width = wide(r.did);
+    bar.lastChild.style.width = wide(r.over);
+    if (!r.rest) bar.style.setProperty('--hue', WDW.spellHue([r.name]) || 'var(--up)');
+    const made = el('div', 'heal', el('span', 'heal-name', face, el('span', '', r.name)), bar, el('b', '', each(r.did)), el('span', '', percent(r.did / total)), el('span', 'heal-over', r.shield ? 'absorbed' : r.did + r.over ? percent(r.over / (r.did + r.over)) : ''));
+    WDW.tip(made, { name: r.name, line: r.rest ? r.rest.map((x) => `${x.name} ${whole(Math.round(x.did))}`).join(', ') : `${whole(Math.round(r.did))} ${r.shield ? 'damage absorbed' : 'healed'}${r.over ? `, and ${whole(Math.round(r.over))} more on raiders already full` : ''}`, ...(r.rest ? {} : described([r.name])) });
+    return made;
+  };
+  const says = [`${each(healed)} healed`, ...(held ? [`${each(held)} absorbed`] : [])].join(' and ') + ' a second';
+  return [el('div', 'graded wide heals', el('h5', 'part', 'Healing', el('span', 'note', `${says}. ${percent(over / (healed + over || 1))} of the healing cast was overhealing`)),
+    el('div', 'heal heal-head', el('span', '', ''), el('span', '', ''), el('span', '', 'A second'), el('span', '', 'Share'), el('span', '', 'Overheal')), ...rows.map(line),
+    el('p', 'note', 'The pale end of a bar is overhealing. It is shown, never graded: two healers often land on the same raider.'))];
 }
 
 // Every totem a shaman put down, an element to a row since only one of each can stand.
@@ -1001,7 +1020,7 @@ function raiderFight(raider, index) {
 
   const mine = pace(detail, who), most = Math.max(...mine, 1);
   const line = (rates) => rates.slice(0, Math.ceil(detail.seconds)).map((d, t) => [Math.min(t + 0.5, detail.seconds), d / most]);
-  const healer = sheet.role === 'healer', healed = healer ? healing(look) : null;
+  const healer = sheet.role === 'healer';
   const damage = lane('Damage', isShort(look.damage / detail.seconds) + ' a sec', plot(look, 'pace', curve(line(mine), detail.seconds, 'mine')), 'Over the whole fight, pets included, as damage meters count it. The line is evened out over five seconds');
 
   // What the boss did to them, and what everybody plays around.
@@ -1024,8 +1043,8 @@ function raiderFight(raider, index) {
   ...(medals.length ? [el('ul', 'medals', ...medals.map((m) => el('li', '', el('b', '', m.name), el('span', '', m.line))))] : []),
   ...(grade ? [marksList(grade)] : []),
   ...WDW.readyPanel(sheet, detail, who),
-  ...(sheet.opener ? [openerStrip(look, sheet, others.map((o) => o.look))] : []),
-  ...(healed ? [healed] : [])),
+  ...(sheet.opener ? [openerStrip(look, sheet, others.map((o) => o.look))] : [])),
+  ...(healer ? healingBox(look) : []),
   ...box(...part('Big cooldowns', [...big, ...used]), ...part('Raid buffs', near), ...part('Boss debuffs', help)),
   el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...energy, ...bars]), ...(sheet.className === 'Shaman' ? part('Totems', totemLanes(look)) : [])),),
   ...box(...mechanics)];
@@ -1339,7 +1358,7 @@ function chooser() {
   const ask = el('p', 'choose-ask', wanted ? `Now pick a fight for ${raider ? WDW.displayName(raider.who) : 'the whole raid'}` : pull ? `Now pick a raider for ${pull.boss}` : 'Pick a raider and a fight');
   ask.setAttribute('role', 'status');
   return [ask, el('div', 'choose', raiders, fights),
-    el('p', 'note', 'Grades are a first try at how each spec was played, not how much it did. Healers are graded on habits alone, since how much there was to heal is not theirs to choose.'), ...leftOut()];
+    el('p', 'note', 'Grades are a first try at how each spec was played, not how much it did. Healers are graded on time casting, cooldowns and potions alone, since how much there was to heal is not theirs to choose.'), ...leftOut()];
 }
 
 // ---------------------------------------------------------------------------

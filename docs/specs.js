@@ -401,31 +401,45 @@ sheet('shadow', 'Priest', 'Shadow', 'Shadow Priest', 'damage', {
   medals: [['Word of pain', 'pain', 0.97, 'Shadow Word: Pain hardly ever fell off']],
 });
 
-// How many raiders had one of these from this healer at once, on average.
-const rolling = (key, name, spells, weight, zero, full, fix) => ({
-  key, name, weight, zero, full, show: (n) => n.toFixed(1) + ' at a time', fix: (m) => `${fix} You had ${m.value.toFixed(1)} going at a time, and ${m.full} is full marks.`,
-  get: (look, within) => (length(within) ? look.detail.auras.filter((a) => a.by === look.who && spells.includes(look.name(a.spell))).reduce((sum, a) => sum + length(cross([[a.from, a.to]], within)), 0) / length(within) : null),
+// A healer is graded on what is always theirs to choose (Jack): time casting, what they keep on
+// themselves, and cooldowns and potions. Never on how much of a spell they cast, since how much
+// there was to heal differs from fight to fight. What gives mana back is only asked for where
+// mana ran under half, and from when there was room for it. A buff is only asked of those the
+// log has ever shown with it or pressing it.
+const GIVES_MANA = ['Potion', 'Innervate', 'Mana Tide Totem'];
+const reserves = (weight, list) => ({
+  ...big(weight, list),
+  get(look, within, kit) {
+    const mana = (look.detail.mana || {})[look.who], left = mana && mana.at.length > 4 ? mana.at.map(([t, now, cost]) => [t, (now - (cost || 0)) / mana.cap]) : null;
+    const from = !left ? 0 : left.some(([, n]) => n < 0.5) ? left.find(([, n]) => n < 0.7)[0] : Infinity, end = within.length ? within.at(-1)[1] : 0, missed = [];
+    let used = 0, possible = 0;
+    for (const { name, spells, cooldown, resets, shared, ifSeen } of list) {
+      if (ifSeen && !(kit && spells.some((s) => kit.has(s)))) continue;
+      const u = look.uses(spells, cooldown, resets, shared), room = GIVES_MANA.includes(name) ? Math.max(0, Math.ceil((end - 20 - from) / cooldown)) : Infinity, could = Math.max(u.used, Math.min(u.possible, room));
+      used += u.used;
+      possible += could;
+      if (could > u.used) missed.push(`${name} (${u.used} of ${could})`);
+    }
+    return possible ? { value: used / possible, missed } : null;
+  },
 });
-// Penance logs a cast for each of its bolts.
-const PENANCE = { key: 'penance', name: 'Penances', weight: 22, zero: 1, full: 3.6, show: (n) => n.toFixed(1) + ' a minute', fix: (m) => `Penance is your best heal: use it whenever it is ready. You got ${m.value.toFixed(1)} a minute, and 3.6 is full marks.`,
-  get(look, within) { const all = look.casts(['Penance']).filter((c) => inside(within, c.t)); return all.length ? all.filter((c, i) => !i || c.t - all[i - 1].t > 3).length / length(within) * 60 : null; } };
+const ownBuff = (key, name, weight, zero, full) => {
+  const mark = worn(key, name, name, weight, zero, full);
+  return { ...mark, get: (look, within, kit) => (look.up([name], 'self', 'anyone').length || knows(name)(look, kit) ? mark.get(look, within, kit) : null) };
+};
 sheet('discipline', 'Priest', 'Discipline', 'Discipline Priest', 'healer', {
   within: alive,
-  bars: [FIRE, { name: 'Penance', spells: ['Penance'], ticks: true }, { name: 'Power Word: Shield', spells: ['Power Word: Shield'], ticks: true }, every('Renew'), HEALS, own('Prayer of Mending', 10), INFUSION, FOCUS, SERENITY, KNOWLEDGE, POTION, RUNE, saved('Pain Suppression', 180)],
+  bars: [FIRE, { name: 'Penance', spells: ['Penance'], ticks: true }, { name: 'Power Word: Shield', spells: ['Power Word: Shield'], ticks: true }, every('Renew'), HEALS, { name: 'Prayer of Healing', spells: ['Prayer of Healing'], ticks: true, optional: true }, own('Prayer of Mending', 10), INFUSION, FOCUS, SERENITY, KNOWLEDGE, POTION, RUNE, saved('Pain Suppression', 180)],
   marks: [
-    PENANCE, rate('shields', 'Shields', 'Power Word: Shield', 20, 3, 15, 'Shield more people before the hits land.'), rolling('renew', 'Renews', ['Renew'], 14, 0.4, 2.5, 'Keep more Renews rolling.'),
-    busy(20, 0.4, 0.88), worn('fire', 'Inner Fire', 'Inner Fire', 6, 0.5, 0.98), big(12, [INFUSION, FOCUS, POTION]),
+    busy(60, 0.4, 0.85), ownBuff('fire', 'Inner Fire', 15, 0.5, 0.98), reserves(25, [INFUSION, FOCUS, POTION]),
   ],
-  medals: [['Bubble wrap', 'shields', 15, 'Fifteen shields a minute or more']],
 });
 sheet('holypriest', 'Priest', 'Holy', 'Holy Priest', 'healer', {
   within: alive,
   bars: [FIRE, press('Prayer of Mending', 10, { lasts: [] }), { name: 'Renew', spells: ['Renew'], ticks: true }, HEALS, every('Power Word: Shield', ['Power Word: Shield'], { optional: true }), { name: 'Prayer of Healing', spells: ['Prayer of Healing'], ticks: true, optional: true }, INFUSION, FOCUS, SERENITY, KNOWLEDGE, POTION, RUNE],
   marks: [
-    rate('mending', 'Prayers of Mending', 'Prayer of Mending', 26, 1.8, 4.8, 'Prayer of Mending jumps by itself: send it out whenever it is ready.'), rolling('renew', 'Renews', ['Renew'], 20, 0.4, 3, 'Keep more Renews rolling.'),
-    busy(24, 0.35, 0.78), worn('fire', 'Inner Fire', 'Inner Fire', 6, 0.5, 0.98), big(12, [INFUSION, FOCUS, POTION]),
+    busy(60, 0.3, 0.68), ownBuff('fire', 'Inner Fire', 15, 0.5, 0.98), reserves(25, [INFUSION, FOCUS, POTION]),
   ],
-  medals: [['Pass it on', 'mending', 4.8, 'Prayer of Mending nearly every time it was ready']],
 });
 
 // ---------------------------------------------------------------------------
@@ -482,10 +496,8 @@ sheet('restodruid', 'Druid', 'Restoration', 'Restoration Druid', 'healer', {
   bars: [press('Swiftmend', 13), own('Wild Growth', 8), { name: 'Rejuvenation', spells: ['Rejuvenation'], ticks: true }, { name: 'Regrowth', spells: ['Regrowth'], ticks: true }, FAERIE, onBoss('Insect Swarm', { optional: true }), proc('Clearcasting', 'Your next spell is free: Wild Growth is the dearest'),
     own('Innervate', 360), NATURE, SERENITY, KNOWLEDGE, saved('Barkskin', 60), POTION, RUNE],
   marks: [
-    rolling('hots', 'Heals over time', ['Rejuvenation', 'Regrowth', 'Wild Growth'], 28, 1.5, 6, 'Keep more Rejuvenations and Regrowths rolling.'), rate('swiftmend', 'Swiftmends', 'Swiftmend', 18, 0.4, 2.4, 'Swiftmend is quick and cheap: use it more.'),
-    rate('growth', 'Wild Growths', 'Wild Growth', 12, 0.2, 3, 'Wild Growth when a group is hurt.', { only: knows('Wild Growth') }), busy(22, 0.35, 0.82), big(12, [own('Innervate', 360), POTION]),
+    busy(60, 0.35, 0.8), reserves(25, [own('Innervate', 360), POTION]),
   ],
-  medals: [['Overgrown', 'hots', 6, 'Six heals over time going at once, all fight long']],
 });
 
 // ---------------------------------------------------------------------------
@@ -522,8 +534,7 @@ sheet('holypaladin', 'Paladin', 'Holy', 'Holy Paladin', 'healer', {
   within: alive,
   bars: [own('Holy Shock', 10), proc('Infusion of Light', 'A quicker Holy Light'), { name: 'Flash of Light', spells: ['Flash of Light'], ticks: true }, { name: 'Holy Light', spells: ['Holy Light'], ticks: true }, SEAL, own("Light's Vigil", 10), FAVOR, SERENITY, KNOWLEDGE, POTION, RUNE],
   marks: [
-    rate('shock', 'Holy Shocks', 'Holy Shock', 28, 1, 4, 'Holy Shock is instant and makes the next Holy Light quicker: use it more.', { only: knows('Holy Shock') }), busy(34, 0.25, 0.7),
-    kept('judged', 'Judgement debuff', JUDGED, 12, 0.1, 0.8, 10), big(12, [FAVOR, POTION]),
+    busy(60, 0.2, 0.5), kept('judged', 'Judgement debuff', JUDGED, 12, 0.1, 0.8, 10), reserves(25, [FAVOR, POTION]),
   ],
 });
 
@@ -575,9 +586,8 @@ sheet('restoshaman', 'Shaman', 'Restoration', 'Restoration Shaman', 'healer', {
   bars: [press('Riptide', 8, { lasts: [] }), { name: 'Chain Heal', spells: ['Chain Heal'], ticks: true }, { name: 'Healing Wave', spells: ['Healing Wave', 'Lesser Healing Wave'], ticks: true, says: 'Lesser ones too' }, onSelf('Water Shield'), { name: 'Windfury Totem', on: 'raid', spells: ['Windfury Totem'], by: 'anyone', says: "Anyone's" },
     own('Mana Tide Totem', 300, { window: 12 }), NATURE, SERENITY, KNOWLEDGE, POTION, RUNE],
   marks: [
-    rate('riptide', 'Riptides', 'Riptide', 30, 2, 6, 'Riptide on whoever is hurt most, whenever it is ready.'), busy(32, 0.3, 0.78), worn('water', 'Water Shield', 'Water Shield', 14, 0.3, 0.92), big(12, [own('Mana Tide Totem', 300), POTION]),
+    busy(60, 0.3, 0.68), ownBuff('water', 'Water Shield', 15, 0.3, 0.92), reserves(25, [own('Mana Tide Totem', 300), POTION]),
   ],
-  medals: [['High tide', 'riptide', 6, 'Six Riptides a minute or more']],
 });
 
 WDW.SHEETS.push(...sheets);
