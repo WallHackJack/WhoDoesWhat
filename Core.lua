@@ -477,6 +477,9 @@ local defaults = {
         extrasAsked = {},
         -- A hunter's pet section folded down to its divider.
         buffChecklistPetCollapsed = false,
+        -- The Blasted Lands tab: `auto` follows your role, and `prepop` and
+        -- `carry` ({ [buff key] = true }) hold your own picks once it is off.
+        blastedLands = { auto = true, prepop = "none", carry = {} },
         -- The Raid Prep section (Forever only) open under its bar.
         buffChecklistPrepOpen = false,
         -- Whether this character has been shown the Forever welcome

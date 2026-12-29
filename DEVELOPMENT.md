@@ -49,6 +49,7 @@ Large WoW addon (TBC 2.5.5 Anniversary) for managing raid assignments, roles, an
   * `AddonSettingsView.lua` — the Settings tab: its page tabs, the shared header with Reset Defaults, and the per-page wells
   * `Settings/SettingsKit.lua` — shared column layout, option widgets and the page registry (`RegisterPage`); every other file in `Settings/` is one page (General, Roles, Status Bars, Buffs, Paladin Bar, Warrior Bar, Checklist, Test + Dev)
   * `CurseCalculatorView.lua` — Details!-backed curse value calculator, the **Calculator** tab page
+  * `BlastedLandsView.lua` — the **Blasted Lands** tab page (Classic Era and Forever): prepop and carried buffs, their turn-in reagents and cost, and the total to bring. Buffs, reagents and the per-role Auto picks are in `Data.lua`; prices are the ledger's, through `GetItemPrice`
 
 ## Features
 * **Role & buff data (Data.lua):** all TBC classes/specs (icons, colors), collapsed categories, per-role default paladin buff priorities and default bans (backfilled to a full 6-buff order plus an `allowedCount` divider), custom roles. DB stores only deviations; `GetEffectiveBuffSetup` feeds the editor and `GetEffectiveBuffOrder` returns only the allowed prefix for assignment math. `PaladinBuffs`/`CCSpells`/`WarlockCurses` use TBC max-rank spellIds with Classic Era overrides in `ClientFeatures.lua`; Classic also adds Curse of Shadow. Wrong ids surface as "?" (CC icons via `GetSpellIcon`). `RaidTargetMarkers` skull-first; chat tokens = lowercased marker names.

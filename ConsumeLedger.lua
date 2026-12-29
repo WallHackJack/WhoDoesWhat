@@ -112,9 +112,9 @@ local function Changed()
     if WhoDoesWhat.RefreshConsumesView then WhoDoesWhat:RefreshConsumesView() end
 end
 
--- TSM's market value, else Auctionator's price, else nothing (a conjured
+-- TSM's market value, else Auctionator's price, else nil (a conjured
 -- healthstone). ConsumePriceAs prices one item as another.
-local function PriceOf(itemId)
+local function MarketPrice(itemId)
     local id = WhoDoesWhat.ConsumePriceAs[itemId] or itemId
     if TSM_API and TSM_API.GetCustomPriceValue then
         local ok, value = pcall(TSM_API.GetCustomPriceValue, "dbmarket", "i:" .. id)
@@ -125,7 +125,17 @@ local function PriceOf(itemId)
         local ok, value = pcall(api.GetAuctionPriceByItemID, "WhoDoesWhat", id)
         if ok and type(value) == "number" then return value end
     end
-    return 0
+end
+
+-- The ledger's own price: an item without one counts as nothing.
+local function PriceOf(itemId)
+    return MarketPrice(itemId) or 0
+end
+
+-- The same price for a view that has to tell an unknown one (nil) from free.
+function WhoDoesWhat:GetItemPrice(itemId)
+    local price = MarketPrice(itemId)
+    return price and price > 0 and price or nil
 end
 
 local function Ledger()

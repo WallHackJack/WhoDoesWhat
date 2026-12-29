@@ -5,7 +5,7 @@ local Fill = select(2, ...).Fill
 
 -- Main /wdw window: one fixed-size window, one tab per page.
 --
---   Members  Blessings  Assignments  Buff Grid  Calculator  Settings   Logs  About
+--   Members  Blessings  Assignments  Buff Grid  Calculator  Blasted Lands  Settings   Logs  About
 --
 -- This file owns the window, its tab row and the two board pages, Blessings and
 -- Assignments. Every other page is built by its own view file (BuildMembersPage
@@ -66,7 +66,7 @@ local PAGE_DARK = THEME.pageDark
 local PAGE_COLORS = {
     members = PAGE_DARK, blessings = PAGE_DARK, assignments = PAGE_DARK,
     grid = PAGE_DARK, calculator = PAGE_DARK, logs = PAGE_DARK, settings = PAGE_DARK,
-    consumes = PAGE_DARK,
+    consumes = PAGE_DARK, blasted = PAGE_DARK,
 }
 
 -- The two board pages, by page key. `title` heads the page in gold; `palette`
@@ -245,6 +245,13 @@ local function UpdateTabs(f)
         or WhoDoesWhat.db.profile.settings.showLogsButton)
     -- Hidden while the ledger is tested (Settings > Test + Dev).
     f:SetTabShown("consumes", WhoDoesWhat.db.profile.settings.consumesTab)
+    -- The row doesn't wrap: with every optional tab up, this one goes short.
+    if WhoDoesWhat.BlastedLandsBuffs then
+        f:SetTabLabel("blasted", L.TAB_BLASTED_LANDS)
+        if f:GetTabRowWidth() > WINDOW_W then
+            f:SetTabLabel("blasted", L.TAB_BLASTED_LANDS_SHORT)
+        end
+    end
     UpdateVersionWarning(f)
 end
 
@@ -478,6 +485,9 @@ local function EnsureMainFrame()
         { label = L.TAB_CONSUMES, page = "consumes", tooltip = L.TAB_CONSUMES_TIP,
             hidden = true,
             build = ViewPage("BuildConsumesPage") },
+        { label = L.TAB_BLASTED_LANDS, page = "blasted", tooltip = L.TAB_BLASTED_LANDS_TIP,
+            hidden = not WhoDoesWhat.BlastedLandsBuffs,
+            build = ViewPage("BuildBlastedLandsPage") },
         { label = SETTINGS_ICON .. L.TAB_SETTINGS, page = "settings",
             build = ViewPage("BuildAddonSettingsPage") },
         { label = L.TAB_ABOUT, page = "about", right = true, tooltip = L.TAB_ABOUT_TIP,
@@ -513,6 +523,7 @@ function WhoDoesWhat:RefreshMainAssignmentsView()
     if not (mainFrame and mainFrame:IsShown()) then return end
     UpdateTabs(mainFrame)
     if BoardVisible(mainFrame) then RefreshBoard(mainFrame) end
+    self:RefreshBlastedLandsView() -- its Auto follows your role
 end
 
 -- A page asks for the height its content needs (nil: the default). The window

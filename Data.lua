@@ -1097,6 +1097,73 @@ if features.isClassicEra then
         WhoDoesWhat.StatElixirItems.naturePower = { 250343 }
     end
 end
+-- The Blasted Lands buffs and what each is handed in for (the Blasted Lands
+-- tab), in the game's stat order. Bloodmage Drazial takes the first three,
+-- Bloodmage Lynnore the last two. Reagents are { item, count }, read off each
+-- repeatable quest on Wowhead 2026-12-28, the same on Forever and Classic Era.
+-- Every one gives 25 of its stat for an hour. All five share a one hour
+-- cooldown (SpellCategory 103) and only one buff can be up; each item is
+-- unique, so you carry at most one of each. Nil where the tab isn't offered:
+-- on TBC these are battle and guardian elixirs.
+WhoDoesWhat.BlastedLandsBuffs = features.isClassicEra and {
+    { key = "strength", item = 8410, statKey = "CHECKLIST_STAT_STRENGTH", -- R.O.I.D.S.
+      reagents = { { 8391, 3 }, { 8392, 2 }, { 8393, 1 } } },
+    { key = "agility", item = 8412, statKey = "CHECKLIST_STAT_AGILITY", -- Ground Scorpok Assay
+      reagents = { { 8393, 3 }, { 8396, 2 }, { 8392, 1 } } },
+    { key = "stamina", item = 8411, statKey = "CHECKLIST_STAT_STAMINA", -- Lung Juice Cocktail
+      reagents = { { 8392, 3 }, { 8393, 2 }, { 8394, 1 } } },
+    { key = "intellect", item = 8423, statKey = "CHECKLIST_STAT_INTELLECT", -- Cerebral Cortex Compound
+      reagents = { { 8394, 10 }, { 8396, 2 } } },
+    { key = "spirit", item = 8424, statKey = "CHECKLIST_STAT_SPIRIT", -- Gizzard Gum
+      reagents = { { 8396, 10 }, { 8391, 2 } } },
+} or nil
+-- Their reagents, in the order the tab's total lists them: Snickerfang Jowl,
+-- Blasted Boar Lung, Scorpok Pincer, Basilisk Brain, Vulture Gizzard.
+WhoDoesWhat.BlastedLandsReagents = { 8391, 8392, 8393, 8394, 8396 }
+
+-- What the tab's Auto picks for each role, best first: the first is the prepop
+-- and is carried too, the second is carried for the hour after. This is the
+-- table to edit.
+do
+    local agility, strength = { "agility", "strength" }, { "strength", "agility" }
+    local caster = { "intellect", "spirit" }
+    local plateTank, agilityTank = { "stamina", "strength" }, { "stamina", "agility" }
+    local casterTank = { "stamina", "intellect" }
+    -- Strength gives a bow nothing.
+    local ranged = { "agility", "intellect" }
+    WhoDoesWhat.BlastedLandsByRole = {
+        warrior_fury = strength, warrior_arms = strength, warrior_prot = plateTank,
+        paladin_ret = strength, paladin_holy = caster, paladin_shockadin = caster,
+        paladin_prot = plateTank, paladin_prot_trash = plateTank,
+        hunter_bm = ranged, hunter_mm = ranged,
+        hunter_surv = features.isForever and agility or ranged, -- Forever's melee spec
+        hunter_melee = agility, hunter_tank = agilityTank,
+        rogue_combat = agility, rogue_assassin = agility, rogue_sub = agility,
+        priest_disc = caster, priest_holy = caster, priest_shadow = caster,
+        priest_smite = caster,
+        shaman_ele = caster, shaman_resto = caster, shaman_enh = strength,
+        mage_arcane = caster, mage_fire = caster, mage_frost = caster, mage_tank = casterTank,
+        warlock_affl = { "intellect", "stamina" }, warlock_demo = { "intellect", "stamina" },
+        warlock_destro = { "intellect", "stamina" }, warlock_firetank = casterTank,
+        druid_feral_dps = agility, druid_feral_tank = agilityTank,
+        druid_balance = caster, druid_balance_tank = casterTank,
+        druid_resto = caster, druid_dreamstate = caster,
+    }
+    -- For a custom role or none marked: the class's role to read instead, by
+    -- group role where the custom role has one, else `dps`.
+    WhoDoesWhat.BlastedLandsFallback = {
+        Warrior = { dps = "warrior_fury", tank = "warrior_prot" },
+        Paladin = { dps = "paladin_ret", tank = "paladin_prot", healer = "paladin_holy" },
+        Hunter = { dps = "hunter_mm", tank = "hunter_tank" },
+        Rogue = { dps = "rogue_combat" },
+        Priest = { dps = "priest_shadow", healer = "priest_holy" },
+        Shaman = { dps = "shaman_ele", healer = "shaman_resto" },
+        Mage = { dps = "mage_frost", tank = "mage_tank" },
+        Warlock = { dps = "warlock_affl", tank = "warlock_firetank" },
+        Druid = { dps = "druid_feral_dps", tank = "druid_feral_tank", healer = "druid_resto" },
+    }
+end
+
 -- Attack power elixirs that give melee attack power only, nothing to a bow. Juju
 -- Might, the other one, raises both (Mod Ranged Attack Power on its spell).
 WhoDoesWhat.MeleeOnlyElixirs = {
