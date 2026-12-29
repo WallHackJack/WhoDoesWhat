@@ -588,5 +588,7 @@ WDW.ABILITIES = {
   "Writhing Agony": "<1271867>",
   "Zarla's Snack Pouch": "Calls forth a Black Dragon Whelp to protect you in battle for a short period of time.",
 };
-WDW.about = (name) => WDW.ABILITIES[name] || '';
+// Where the text's own numbers would seem to argue with the fight's.
+const NOTES = { 'Death Mark': '\n\nThese caps are for one rogue as they stood when this text was copied from the game. In a raid, attack power and critical strikes raise them, so hits can go higher.' };
+WDW.about = (name) => (WDW.ABILITIES[name] || '') + (NOTES[name] || '');
 })(globalThis.WDW = globalThis.WDW || {});

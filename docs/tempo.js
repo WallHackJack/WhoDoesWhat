@@ -127,10 +127,17 @@ const railWidth = () => (innerWidth > 960 ? Math.max(Math.min(1500, innerWidth -
 function keptLane(look, bar, on, within = look.spans, known) {
   const { seconds } = look.detail, bosses = look.bosses.map((b) => b.guid);
   // Their own presses that put it there: as pictures, or as lines where they come too fast for those.
-  const mine = look.who && !bar.each && !bar.presses && !bar.proc && !spends(bar) && on !== 'raid' && WDW.spellPicture([bar.name, ...bar.spells]) ? look.casts(bar.spells).filter((c) => c.t >= 0 && (on === 'self' || bosses.includes(c.on))) : [];
+  const mine = look.who && !bar.each && !((bar.stacks || bar.by === 'anyone') && on !== 'self') && !bar.presses && !bar.proc && !spends(bar) && on !== 'raid' && WDW.spellPicture([bar.name, ...bar.spells]) ? look.casts(bar.spells).filter((c) => c.t >= 0 && (on === 'self' || bosses.includes(c.on))) : [];
   const pressed = mine, often = mine.length > seconds / 8;
   const box = colored(track(look, (bar.proc ? 'proc' : 'kept') + (bar.presses || spends(bar) ? ' marked' : pressed.length ? ' marked' : ''), !['self', 'raid'].includes(on), WDW.lasts(bar.spells, on)), bar);
   const auras = look.auras(bar.spells, on, bar.by || 'me');
+  // Every press by anybody that put it up again, and where it came from no press the log has.
+  const strokes = bar.presses || bar.proc || spends(bar) || mine.length || ['self', 'raid'].includes(on) ? [] : look.detail.casts.filter((c) => c.t >= 0 && c.t <= seconds && (bar.by === 'anyone' || !look.who || c.who === look.who) && bar.spells.includes(look.name(c.spell))).flatMap((c) => {
+    // One that hits all around has no target of its own.
+    const a = auras.find((x) => (c.on ? x.on === c.on : x.by === c.who) && look.name(x.spell) === look.name(c.spell) && x.from <= c.t + 0.3 && x.to > c.t + 0.1);
+    return a ? [{ t: c.t, name: look.name(c.spell), by: c.who, c, n: bar.stacks ? (a.steps.filter(([t]) => t <= c.t + 0.3).at(-1) || a.steps[0])[1] : 0 }] : [];
+  });
+  if (strokes.length) box.classList.add('marked');
   if (bar.each) {
     // Several that do one job: a stretch for whichever was there first, in its own color.
     const turns = [];
@@ -144,11 +151,7 @@ function keptLane(look, bar, on, within = look.spans, known) {
       const line = `${clock(from)} to ${clock(to)}, from ${[...by].map(WDW.displayName).join(' and ')}`, up = piece('up', from, to, seconds, name, line);
       up.style.setProperty('--hue', WDW.spellHue([name]) || 'var(--up)');
       box.append(up);
-      if ((to - from) / seconds * railWidth() < 14) continue;
-      const press = piece('press', from, undefined, seconds, name, line);
-      iconed(press);
-      press.append(WDW.spellPicture(name));
-      box.append(press);
+      if ((to - from) / seconds * railWidth() >= 14 && !strokes.some((s) => Math.abs(s.t - from) < 1)) strokes.push({ t: from, name, by: [...by][0], n: 0 });
     }
   } else if (bar.stacks) {
     const counts = [], changes = [];
@@ -165,17 +168,36 @@ function keptLane(look, bar, on, within = look.spans, known) {
       return a && !a.steps.some(([t]) => Math.abs(t - c.t) < 0.5) ? [[c.t, a.steps.filter(([t]) => t <= c.t).at(-1)[1]]] : [];
     });
     const ends = [...changes.map(([t]) => t), ...auras.map((a) => a.to)], room = 12 / railWidth() * seconds;
+    if (!strokes.length) {
     for (const [t, n] of changes) if (ends.every((e) => e <= t || e - t > room)) counts.push([t, n]);
     for (const [t, n] of kept) if (counts.every(([o]) => Math.abs(o - t) > room) && ends.every((e) => e <= t || e - t > room)) counts.push([t, n]);
     for (const [t, n] of counts) { const count = el('b', 'sent count', String(n)); count.style.left = `min(${t / seconds * 100}%, 100% - 27px)`; box.append(count); }
+    }
   } else for (const [a, b] of WDW.spans.union(auras.map((x) => [x.from, x.to]))) {
     // Whose it was, where it could be anybody's.
     const by = bar.by === 'anyone' ? [...new Set(auras.filter((x) => x.from < b && x.to > a && shown.classes[x.by]).map((x) => WDW.displayName(x.by)))] : [];
+    if (bar.by === 'anyone' && !mine.length && !bar.proc && !bar.presses && !['self', 'raid'].includes(on) && (b - a) / seconds * railWidth() >= 28 && !strokes.some((s) => Math.abs(s.t - a) < 1)) {
+      const first = auras.filter((x) => x.from <= a + 0.1 && x.to > a)[0];
+      if (first) strokes.push({ t: a, name: look.name(first.spell), by: first.by, n: 0 });
+    }
     box.append(piece('up', a, b, seconds, bar.name, `${clock(a)} to ${clock(b)}, ${Math.round(b - a)} seconds` + (by.length ? `, from ${by.join(' and ')}` : '')));
   }
   // Every tick that was critical, over the seconds it stands for.
   const crits = look.who && on !== 'self' ? look.detail.crits.filter((c) => c.who === look.who && c.spell === bar.name && bosses.includes(c.on)) : [], every = WDW.BLEED_TICKS[bar.name];
   if (every) for (const c of crits) for (const [a, b] of WDW.spans.cross([[Math.max(0, c.t - every), c.t]], WDW.spans.union(auras.map((x) => [x.from, x.to])))) box.append(piece('up crit', a, b, seconds, bar.name, `Critical tick at ${clock(c.t)}: ${whole(c.amount)} damage`));
+  // Their icons where there is room for them: the first of a quick few, or the last where stacks
+  // count up, whose steps show anyway. Then the ones that missed.
+  const wide = 28 / railWidth() * seconds, placed = [], missed = (s) => !!(s.c && s.c.failed), landed = strokes.filter((s) => !missed(s)).sort((a, b) => a.t - b.t);
+  for (const s of [...(bar.stacks ? landed.reverse() : landed), ...strokes.filter(missed)]) {
+    const face = WDW.spellPicture([s.name, bar.name]);
+    if (!face || placed.some((t) => Math.abs(t - s.t) < wide)) continue;
+    placed.push(s.t);
+    const press = piece('press', s.t, undefined, seconds, s.name, `${WDW.displayName(s.by)} at ${clock(s.t)}${missed(s) ? how(s.c) : s.n ? `, ${s.n} of ${bar.stacks} on it` : ''}`);
+    if (missed(s)) asMissed(press, s.c);
+    iconed(press);
+    press.append(face, s.n && !missed(s) ? el('b', 'sent', String(s.n)) : '');
+    box.append(press);
+  }
   const share = look.share(bar.spells, on, bar.by || 'me', within) || 0;
   // Pressed for its own sake too: a mark for every time.
   const presses = bar.presses ? look.casts(bar.spells).filter((c) => c.t >= 0) : [];
@@ -252,7 +274,7 @@ function pressedLane(look, bar, label = bar.name) {
     const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${withPoints(c)}${how(c)}`);
     asMissed(press, c);
     const item = WDW.SPELLS[c.spell];
-    const face = item ? WDW.picture(item[2], item[1], 26) : (bar.cooldown >= 20 || spends(bar)) && WDW.spellPicture(name);
+    const face = item ? WDW.picture(item[2], item[1], 26) : (bar.cooldown >= 20 || spends(bar) || bar.cooldown / seconds * railWidth() >= 25) && WDW.spellPicture(name);
     if (face) { iconed(press); press.append(face, spends(bar) ? sent(c) : ''); }
     box.append(press);
   });
