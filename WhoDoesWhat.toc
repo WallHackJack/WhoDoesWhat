@@ -123,4 +123,5 @@ Views\Settings\TestDevSettings.lua
 Views\AddonSettingsView.lua
 Views\CurseCalculatorView.lua
 Views\ConsumesView.lua
+Views\ConsumesImportView.lua
 Views\BlastedLandsView.lua

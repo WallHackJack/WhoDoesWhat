@@ -6,8 +6,8 @@ local Fill = select(2, ...).Fill
 -- Consumes page (the main window's Consumes tab): the consume ledger
 -- (ConsumeLedger.lua) for one saved raid.
 --
--- Along the top, the ledger's on/off switch, the raid picker and the two
--- announce buttons. Under them, one card per fight: its name, kill or wipe and
+-- Along the top, the ledger's on/off switch, Import (ConsumesImportView.lua),
+-- the raid picker and the two announce buttons. Under them, one card per fight: its name, kill or wipe and
 -- cost on the left, and on the right what the raid used in it as rows of
 -- item icons, dearest first, each with its count beneath ("x100"). Clicking a
 -- card opens it to show each raider's share the same way, and what deaths
@@ -362,6 +362,7 @@ local function Refresh()
     local enabled = WhoDoesWhat:ConsumeLedgerEnabled()
     page.toggle:SetChecked(enabled)
     page.offNote:SetShown(not enabled)
+    page.import:SetShown(enabled)
     page.raidDD:Sync()
 
     ReleaseAll(page.cards)
@@ -452,6 +453,16 @@ function WhoDoesWhat:RefreshConsumesView()
     end)
 end
 
+-- Put `raid` (one of GetConsumeRaids') on show.
+function WhoDoesWhat:SelectConsumeRaid(raid)
+    if not page then return end
+    local raids = Raids()
+    for i, r in ipairs(raids) do
+        if r == raid then page.raidIndex = i ~= #raids and i or nil end
+    end
+    Refresh()
+end
+
 -- ---------------------------------------------------------------------------
 -- Build
 -- ---------------------------------------------------------------------------
@@ -477,6 +488,12 @@ function WhoDoesWhat:BuildConsumesPage(parent)
     offNote:SetText(L.LEDGER_OFF_NOTE)
     offNote:SetTextColor(unpack(RED))
     f.offNote = offNote
+
+    -- In the off note's place, since there is nothing to import into while off.
+    local import = UI.CreateTextButton(f, L.LEDGER_IMPORT_BUTTON, L.LEDGER_IMPORT_TITLE,
+        L.LEDGER_IMPORT_TIP, function() WhoDoesWhat:ShowConsumesImport() end)
+    import:SetPoint("LEFT", toggle.label, "RIGHT", 14, 0)
+    f.import = import
 
     local announceSpenders = UI.CreateTextButton(f, L.LEDGER_ANNOUNCE_SPENDERS_BUTTON,
         L.LEDGER_ANNOUNCE_SPENDERS_BUTTON, L.LEDGER_ANNOUNCE_SPENDERS_TIP, function()

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data: https://wow.zamimg.com; connect-src https://*.warcraftlogs.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>WhoDoesWhat: consumes from a log</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Who used what</h1>
+    <p>See every consumable your raid used, and fill in the ones the WhoDoesWhat addon couldn't see.</p>
+  </header>
+
+  <section class="sources" aria-label="Where to read from">
+    <div class="source" id="drop">
+      <h2>Combat log file</h2>
+      <p>Drop it here, or <label class="pick">choose a file<input type="file" id="file" accept=".txt"></label></p>
+      <p class="note">It's in your WoW folder under <code>_forever_\Logs</code>, named <code>WoWCombatLog-…txt</code>. It's read on your computer and never uploaded.</p>
+    </div>
+    <form class="source" id="report">
+      <h2>Warcraft Logs report</h2>
+      <label for="link">Report link</label>
+      <input id="link" type="text" autocomplete="off" spellcheck="false" placeholder="https://forever.warcraftlogs.com/reports/…">
+      <label for="client">Your client ID</label>
+      <input id="client" type="text" autocomplete="off" spellcheck="false">
+      <button type="submit">Read report</button>
+      <details id="setup">
+        <summary>How to get a client ID</summary>
+        <ol>
+          <li>Open <a href="https://www.warcraftlogs.com/api/clients/" target="_blank" rel="noopener noreferrer">your clients on Warcraft Logs</a> and press Create Client.</li>
+          <li>Any name will do. As the redirect URL, enter <code id="redirect"></code></li>
+          <li>Tick Public Client, then create it and copy its client ID here.</li>
+        </ol>
+        <p class="note">The ID is remembered in this browser and sent only to Warcraft Logs. A public client has no secret, so never paste one here.</p>
+      </details>
+    </form>
+  </section>
+
+  <p id="status" role="status" hidden></p>
+  <progress id="progress" max="1" value="0" hidden></progress>
+
+  <section id="results" hidden>
+    <div class="import">
+      <div>
+        <h2>Put it in WhoDoesWhat</h2>
+        <p>In game, open the Consumes tab, press Import and paste. It fills in raids WhoDoesWhat already recorded.</p>
+      </div>
+      <button id="copy" type="button">Copy import text</button>
+    </div>
+    <div class="raid-head">
+      <div>
+        <h2 id="zone"></h2>
+        <p id="day" class="note"></p>
+      </div>
+      <select id="raids" aria-label="Raid" hidden></select>
+    </div>
+    <div id="fights"></div>
+    <p class="note" id="gaps"></p>
+  </section>
+
+  <footer>
+    <p>Part of <a href="https://github.com/WallHackJack/WhoDoesWhat">WhoDoesWhat</a>. Not affiliated with Warcraft Logs or Blizzard Entertainment.</p>
+  </footer>
+</main>
+<script src="items.js"></script>
+<script src="raid.js"></script>
+<script src="wcl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

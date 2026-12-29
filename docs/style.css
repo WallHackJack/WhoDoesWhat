@@ -1,0 +1,82 @@
+/* The addon's own look: near-black panels, gold headings, green and red results. */
+:root {
+  color-scheme: dark;
+  --bg: #0d0e11; --panel: #17191e; --raised: #1f2229; --line: #30343d;
+  --text: #e8e8ea; --soft: #a2a6b0; --gold: #ffd100;
+  --kill: #4dd959; --wipe: #ff5c50; --trash: #80848e;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 32px 16px 48px; }
+h1, h2, p, ol { margin: 0; }
+h1 { font-size: 30px; line-height: 1.2; color: var(--gold); }
+h2 { font-size: 18px; line-height: 1.3; }
+header p { margin-top: 6px; color: var(--soft); max-width: 62ch; }
+a { color: var(--gold); }
+code { font-size: .9em; background: var(--raised); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+.note { color: var(--soft); font-size: 14px; }
+
+.sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; margin-top: 24px; }
+.source { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 20px; min-width: 0; }
+.source h2 { margin-bottom: 12px; }
+#drop { display: flex; flex-direction: column; border-style: dashed; }
+#drop .note { margin-top: auto; padding-top: 24px; }
+#drop.over { border-color: var(--gold); background: var(--raised); }
+.pick { color: var(--gold); text-decoration: underline; cursor: pointer; }
+.pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pick:focus-within { outline: 2px solid var(--gold); outline-offset: 3px; }
+form label { display: block; font-size: 14px; color: var(--soft); margin-bottom: 4px; }
+input[type=text], select { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; }
+form input[type=text] { margin-bottom: 12px; }
+select { width: auto; max-width: 100%; }
+button { font: inherit; font-weight: 600; color: #1b1600; background: var(--gold); border: 0; border-radius: 4px; padding: 9px 16px; cursor: pointer; }
+button:hover { background: #ffdf4d; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#setup { margin-top: 14px; font-size: 14px; }
+#setup summary { cursor: pointer; color: var(--soft); }
+#setup ol { padding-left: 20px; margin: 8px 0; }
+
+#status { margin-top: 20px; }
+#status.bad { color: var(--wipe); }
+progress { width: 100%; height: 6px; margin-top: 8px; accent-color: var(--gold); }
+
+.import { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-top: 24px; padding: 16px 20px; background: var(--raised); border-radius: 6px; }
+.import > div { flex: 1 1 360px; }
+.import p { color: var(--soft); }
+.raid-head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: end; margin: 32px 0 12px; }
+.raid-head h2 { font-size: 24px; }
+
+.fight { background: var(--panel); border-left: 3px solid var(--edge); margin-bottom: 6px; }
+.fight summary { display: grid; grid-template-columns: 16px 210px 1fr; gap: 4px 10px; padding: 10px 12px; cursor: pointer; list-style: none; }
+.fight summary::-webkit-details-marker { display: none; }
+.fight summary:hover { background: var(--raised); }
+.fight summary::before { content: "+"; color: var(--soft); font-weight: 700; }
+.fight[open] summary::before { content: "\2212"; }
+.fight h3 { margin: 0; font-size: 16px; line-height: 1.35; }
+.result { font-size: 14px; color: var(--edge); }
+.result span { color: var(--soft); }
+.icons { display: flex; flex-wrap: wrap; gap: 6px 8px; align-content: start; }
+.item { width: 36px; text-align: center; font-size: 13px; line-height: 1.4; color: var(--text); }
+.item img, .item b { display: block; width: 36px; height: 36px; border: 1px solid #000; outline: 1px solid var(--line); background: var(--raised); }
+.item b { font-size: 12px; line-height: 34px; color: var(--soft); }
+.raiders { margin: 0 12px; padding: 6px 0 10px; border-top: 1px solid var(--line); }
+.raider { display: grid; grid-template-columns: 172px 40px 1fr; gap: 10px; padding: 5px 0 5px 14px; align-items: start; }
+.raider .name { overflow-wrap: anywhere; line-height: 26px; }
+.raider .count { color: var(--soft); text-align: right; line-height: 26px; font-variant-numeric: tabular-nums; }
+.raider .icons { gap: 5px; }
+.raider .item { position: relative; width: 26px; }
+.raider .item img, .raider .item b { width: 26px; height: 26px; }
+.raider .item b { line-height: 24px; font-size: 10px; }
+.raider .item span { position: absolute; right: 0; bottom: -2px; font-size: 12px; font-weight: 700; line-height: 1.2; text-shadow: 0 0 2px #000, 0 0 2px #000, 1px 1px 1px #000; }
+.none { color: var(--soft); font-size: 14px; }
+#gaps { margin-top: 16px; max-width: 75ch; }
+footer { margin-top: 48px; color: var(--soft); font-size: 14px; }
+
+@media (max-width: 640px) {
+  .fight summary { grid-template-columns: 16px 1fr; }
+  .fight summary .icons { grid-column: 2; }
+  .raider { grid-template-columns: 1fr auto; padding-left: 0; }
+  .raider .icons { grid-column: 1 / -1; }
+}

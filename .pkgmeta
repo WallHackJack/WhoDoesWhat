@@ -20,5 +20,7 @@ ignore:
     - .pkgmeta
     # Run from a checkout, not by the game.
     - Tools
+    # The consume import web page (GitHub Pages).
+    - docs
     # The bracketed test language, for developer copies only.
     - Locales/Pseudo.lua

@@ -30,8 +30,9 @@ local Fill = select(2, ...).Fill
 -- What none of those can see on Forever is a mana potion, or a buff shorter
 -- than the fight it was drunk in (a Frenzy Potion's 30 seconds). Details reads
 -- the same meter, and the combat log is closed to addons there. The log file
--- does have it all, so Tools/ReadCombatLog hands that over between sessions
--- ("The combat log" below).
+-- does have it all, so Tools/ReadCombatLog hands that over between sessions,
+-- and the web page in docs/ as text to paste into the tab's Import window
+-- (Views/ConsumesImportView.lua). See "The combat log" below.
 -- And each pull notes the elixirs and scrolls that a death took off a raider
 -- (flasks and weapon stones and oils survive death), priced as the wipe's
 -- lost buffs; they all still count toward what each raider spent. The Consumes tab
@@ -700,7 +701,10 @@ end
 -- a juju, which the game leaves out of the log. `enchants` is
 -- { [name] = { [temporary weapon enchant] = weapons } } at their first pull, and
 -- `early` what they cast before it: a stone or oil that isn't in `early` was put on
--- before the log started.
+-- before the log started. A pull may also name its `boss`.
+--
+-- The web page (docs/raid.js) makes the same table from a log file or a Warcraft
+-- Logs report, as text; ReadImport below takes that apart.
 local LOG_VERSION = 1
 -- How far the log's clock and ours may differ on when a pull began.
 local LOG_MATCH_SECONDS = 60
@@ -750,7 +754,8 @@ local function MatchLogRaid(logRaid)
         local found = {}
         for _, pull in ipairs(logRaid.pulls or {}) do
             for _, a in ipairs(raids[i].attempts) do
-                if a.encounter == pull.enc and math.abs((a.at or 0) - pull.at) <= LOG_MATCH_SECONDS then
+                if (a.encounter == pull.enc or a.boss == pull.boss)
+                    and math.abs((a.at or 0) - pull.at) <= LOG_MATCH_SECONDS then
                     found[pull] = a
                     break
                 end
@@ -762,11 +767,11 @@ end
 
 -- Correct a saved raid from the log. For each raider and item, whichever knows of
 -- more uses wins whole, so doing it again changes nothing. Returns how many uses
--- that added. Items with the same use-spell are one item here, under whichever of
--- them the raider's own numbers name.
+-- that added, and the raid; nil if no saved raid is the log's. Items with the same
+-- use-spell are one item here, under whichever of them the raider's own numbers name.
 local function ApplyLogRaid(logRaid)
     local raid, found = MatchLogRaid(logRaid)
-    if not raid then return 0 end
+    if not raid then return nil end
     -- Each pile of the saved raid, with what the log has for it.
     local logTrash = {}
     local piles = { { uses = raid.trash, log = logTrash } }
@@ -828,7 +833,7 @@ local function ApplyLogRaid(logRaid)
         end
     end
     raid.fromLog = true
-    return added
+    return added, raid
 end
 
 local function ApplyCombatLog()
@@ -837,11 +842,78 @@ local function ApplyCombatLog()
         or not WhoDoesWhat:ConsumeLedgerEnabled() then return end
     for _, logRaid in ipairs(log.raids or {}) do
         local added = ApplyLogRaid(logRaid)
-        if added > 0 then
+        if added and added > 0 then
             WhoDoesWhat:Print(Fill(L.LEDGER_FROM_LOG, { zone = logRaid.zone, count = added }))
         end
     end
     Changed()
+end
+
+local IMPORT_PREFIX = "!WDW1!"
+
+-- "1:17531=3,2367=1;2:..." as { [name] = { [id] = count } }.
+local function ReadUses(text, names)
+    local uses = {}
+    for number, list in text:gmatch("(%d+):([%d=,]+)") do
+        local who = names[tonumber(number)]
+        if who then
+            uses[who] = uses[who] or {}
+            for id, count in list:gmatch("(%d+)=(%d+)") do
+                uses[who][tonumber(id)] = tonumber(count)
+            end
+        end
+    end
+    return uses
+end
+
+-- The web page's text (docs/raid.js, importLines) as the raids of a log table, or
+-- nil if it isn't that, or not all of it. It is only ever read, never run.
+local function ReadImport(text)
+    text = text:gsub("%s+", "")
+    if text:sub(1, #IMPORT_PREFIX) ~= IMPORT_PREFIX then return nil end
+    local LibDeflate = LibStub("LibDeflate")
+    local packed = LibDeflate:DecodeForPrint(text:sub(#IMPORT_PREFIX + 1))
+    local plain = packed and LibDeflate:DecompressDeflate(packed)
+    if not plain or not plain:find("\nEND$") then return nil end
+    local raids, names, raid = {}, {}, nil
+    for line in plain:gmatch("[^\n]+") do
+        local f = { strsplit("\t", line) }
+        local kind = f[1]
+        if kind == "WDW" then
+            if tonumber(f[2]) ~= LOG_VERSION then return nil end
+        elseif kind == "N" then
+            for i = 2, #f do names[i - 1] = f[i] end
+        elseif kind == "R" then
+            raid = { zone = f[2], pulls = {} }
+            raids[#raids + 1] = raid
+        elseif raid and kind == "P" then
+            raid.pulls[#raid.pulls + 1] = { enc = tonumber(f[2]), at = tonumber(f[3]) or 0,
+                boss = f[4], uses = ReadUses(f[5] or "", names) }
+        elseif raid and kind == "T" then raid.trash = ReadUses(f[2] or "", names)
+        elseif raid and kind == "W" then raid.worn = ReadUses(f[2] or "", names)
+        elseif raid and kind == "E" then raid.early = ReadUses(f[2] or "", names)
+        elseif raid and kind == "X" then raid.enchants = ReadUses(f[2] or "", names)
+        end
+    end
+    return raids
+end
+
+-- Correct the saved raids from the web page's text (the Import window). Returns
+-- whether any of it could be used, what to tell the player, and the raid to show.
+function WhoDoesWhat:ImportConsumes(text)
+    if not self:ConsumeLedgerEnabled() then return false, L.LEDGER_OFF_NOTE end
+    local raids = ReadImport(text)
+    if not raids then return false, L.LEDGER_IMPORT_BAD end
+    local lines, shown = {}, nil
+    for _, logRaid in ipairs(raids) do
+        local added, raid = ApplyLogRaid(logRaid)
+        shown = raid or shown
+        local line = not added and L.LEDGER_IMPORT_NO_RAID
+            or added == 0 and L.LEDGER_IMPORT_NOTHING_NEW or L.LEDGER_IMPORT_ADDED
+        lines[#lines + 1] = Fill(line, { raid = raid and raid.key or logRaid.zone, count = added })
+    end
+    Changed()
+    return shown ~= nil, table.concat(lines, "\n"), shown
 end
 
 -- ---------------------------------------------------------------------------

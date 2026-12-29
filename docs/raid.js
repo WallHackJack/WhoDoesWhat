@@ -1,0 +1,263 @@
+// From a combat log file or a Warcraft Logs report to who used what.
+//
+// Both readers fill the same raid:
+//   { map, zone, last, names: { [guid] = name }, classes: { [guid] = class },
+//     pulls: [{ enc, boss, at, end, kill, worn: Map(guid -> [[caster guid, spell]]),
+//               enchants: Map(guid -> [enchant id]) }],
+//     casts: [{ at, guid, spell }], deaths: [{ at, name }] }
+// with times in seconds since 1970. pile() sorts that into fights the way
+// Tools/ReadCombatLog.ps1 does (keep the two in step), tally() turns spells into
+// consumables for this page, and encode() makes the text WhoDoesWhat imports
+// (ConsumeLedger.lua, "The combat log").
+(function (WDW) {
+'use strict';
+
+// A use this soon before a pull was for that pull, as in ConsumeLedger.lua.
+const PREPULL_SECONDS = 20;
+// Back in the same instance within this long is the same raid.
+const SAME_RAID_SECONDS = 6 * 3600;
+
+WDW.newRaid = (map, zone) => ({ map, zone, last: 0, names: {}, classes: {},
+  pulls: [], casts: [], deaths: [] });
+
+// ---------------------------------------------------------------------------
+// The combat log file
+// ---------------------------------------------------------------------------
+
+// "12/28/2026 20:06:31.111-5", the last part being hours from UTC.
+function logTime(s) {
+  const m = /^(\d+)\/(\d+)\/(\d{4}) (\d+):(\d+):(\d+\.\d+)([+-][\d.]+)$/.exec(s);
+  if (!m) return null;
+  return Date.UTC(+m[3], m[1] - 1, +m[2], +m[4], +m[5]) / 1000 + +m[6] - m[7] * 3600;
+}
+
+// The first `count` fields; a quoted name may hold a comma.
+function fields(line, start, count) {
+  const out = [];
+  let from = start, quoted = false;
+  for (let i = start; i < line.length && out.length < count; i++) {
+    const c = line[i];
+    if (c === '"') quoted = !quoted;
+    else if (c === ',' && !quoted) { out.push(line.slice(from, i)); from = i + 1; }
+  }
+  if (out.length < count) out.push(line.slice(from));
+  return out.map((f) => f.replace(/"/g, '').trim());
+}
+
+function readCombatant(line, guid, pull) {
+  // The auras are the last [...]: caster guid, spell, stacks, over and over.
+  const worn = new Map();
+  const auras = line.slice(line.lastIndexOf('[') + 1, line.lastIndexOf(']')).split(',');
+  for (let i = 0; i + 1 < auras.length; i += 3) {
+    if (/^\d+$/.test(auras[i + 1])) {
+      worn.set(auras[i] + ' ' + auras[i + 1], [auras[i], +auras[i + 1]]);
+    }
+  }
+  pull.worn.set(guid, [...worn.values()]);
+  // Gear reads (item,level,(permanent,temporary,on use),(),()).
+  const enchants = [];
+  for (const m of line.matchAll(/\(\d+,\d+,\(\d+,(\d+),\d+\)/g)) if (+m[1]) enchants.push(+m[1]);
+  pull.enchants.set(guid, enchants);
+}
+
+const WANTED = ['SPELL_CAST_SUCCESS,Player-', 'ZONE_CHANGE,', 'ENCOUNTER_START,',
+  'ENCOUNTER_END,', 'COMBATANT_INFO,', 'UNIT_DIED,'];
+
+// Feed it lines; `raids` fills up. `readable` says whether it was a combat log.
+WDW.logReader = function () {
+  const reader = { raids: [], readable: false };
+  let raid = null;
+  reader.line = function (line) {
+    const gap = line.indexOf('  ');
+    if (gap < 0) return;
+    const start = gap + 2;
+    const kind = WANTED.findIndex((w) => line.startsWith(w, start));
+    if (kind < 0) return;
+    const t = logTime(line.slice(0, gap));
+    if (t === null) return;
+    reader.readable = true;
+    const f = fields(line, start, 10);
+    if (kind === 1) {
+      // A zone's last field is its difficulty: 0 is the open world.
+      raid = null;
+      if (f.length < 4 || f[3] === '0') return;
+      raid = reader.raids.find((r) => r.map === f[1] && t - r.last < SAME_RAID_SECONDS);
+      if (!raid) reader.raids.push(raid = WDW.newRaid(f[1], f[2]));
+      // The name you zoned in under; later ones are parts of the instance.
+      if (raid.zone === 'UNKNOWN AREA') raid.zone = f[2];
+      raid.last = t;
+      return;
+    }
+    if (!raid) return;
+    raid.last = t;
+    const pull = raid.pulls[raid.pulls.length - 1];
+    if (kind === 0) {
+      raid.names[f[1]] = f[2];
+      raid.casts.push({ at: t, guid: f[1], spell: +f[9] });
+    } else if (kind === 2) {
+      raid.pulls.push({ enc: +f[1], boss: f[2], at: t, end: null, kill: false,
+        worn: new Map(), enchants: new Map() });
+    } else if (kind === 3) {
+      if (pull) { pull.end = t; pull.kill = f[5] === '1'; }
+    } else if (kind === 4) {
+      if (pull) readCombatant(line, f[1], pull);
+    } else {
+      raid.deaths.push({ at: t, guid: f[5] });
+    }
+  };
+  return reader;
+};
+
+// Read a File a piece at a time, so a big log neither fills memory nor freezes
+// the page. `onProgress` gets 0 to 1.
+WDW.readLogFile = async function (file, reader, onProgress) {
+  const stream = file.stream().getReader();
+  const decoder = new TextDecoder();
+  let rest = '', done = 0;
+  for (;;) {
+    const piece = await stream.read();
+    if (piece.done) break;
+    done += piece.value.length;
+    const lines = (rest + decoder.decode(piece.value, { stream: true })).split('\n');
+    rest = lines.pop();
+    for (const line of lines) reader.line(line);
+    onProgress(done / file.size);
+  }
+  reader.line(rest);
+};
+
+// ---------------------------------------------------------------------------
+// Sorting uses into fights
+// ---------------------------------------------------------------------------
+
+const add = (uses, who, id, count) => {
+  const mine = uses[who] = uses[who] || {};
+  mine[id] = (mine[id] || 0) + count;
+};
+
+// `uses` is { [name] = { [spell] = count } }. `worn` is the buffs people had on at a
+// pull that were never seen cast, `enchants` their weapons' temporary enchants at
+// their first pull, and `early` what they cast before it.
+WDW.pile = function (raid) {
+  const { names, pulls } = raid;
+  const group = new Set(pulls.flatMap((p) => [...p.worn.keys()]));
+  const out = { zone: raid.zone, trash: {}, worn: {}, early: {}, enchants: {}, classes: {},
+    pulls: pulls.map((p) => ({ enc: p.enc, boss: p.boss, at: Math.floor(p.at), kill: p.kill, uses: {} })) };
+  for (const guid of group) {
+    if (names[guid] && raid.classes[guid]) out.classes[names[guid]] = raid.classes[guid];
+  }
+  const firstCast = new Map();
+  for (const c of raid.casts) {
+    if (!group.has(c.guid)) continue;
+    const key = c.guid + ' ' + c.spell;
+    if (!firstCast.has(key)) firstCast.set(key, c.at);
+    const i = pulls.findIndex((p) => p.at - PREPULL_SECONDS <= c.at && c.at <= (p.end ?? p.at));
+    add(i < 0 ? out.trash : out.pulls[i].uses, names[c.guid], c.spell, 1);
+  }
+  // Buffs worn at a pull and not seen cast before it. One never seen cast counts
+  // again whenever it is back after a gap or a death.
+  const lastWorn = new Map();
+  pulls.forEach((pull, i) => {
+    for (const [wearer, auras] of pull.worn) for (const [caster, spell] of auras) {
+      const name = names[caster];
+      if (!group.has(caster) || !name) continue;
+      const key = wearer + ' ' + caster + ' ' + spell;
+      const cast = firstCast.get(caster + ' ' + spell), last = lastWorn.get(key);
+      if (cast !== undefined) {
+        if (cast <= pull.at || caster !== wearer || last !== undefined) continue;
+        add(out.worn, name, spell, 1);
+      } else if (last === undefined || last !== i - 1 || raid.deaths.some((d) =>
+        d.guid === wearer && d.at > pulls[last].at && d.at < pull.at)) {
+        add(out.worn, name, spell, 1);
+      }
+      lastWorn.set(key, i);
+    }
+  });
+  // Weapon enchants at each raider's first pull, and what they cast before it.
+  const firstPull = new Map();
+  for (const pull of pulls) for (const [guid, ids] of pull.enchants) {
+    if (firstPull.has(guid) || !names[guid]) continue;
+    firstPull.set(guid, pull.at);
+    for (const id of ids) add(out.enchants, names[guid], id, 1);
+  }
+  for (const c of raid.casts) {
+    if (firstPull.has(c.guid) && c.at < firstPull.get(c.guid)) add(out.early, names[c.guid], c.spell, 1);
+  }
+  return out;
+};
+
+// ---------------------------------------------------------------------------
+// Consumables only, for this page
+// ---------------------------------------------------------------------------
+
+// { pulls: [{ boss, kill, uses }], trash, all }, `uses` now { [name] = { [spell] = count } }
+// holding nothing but consumables.
+WDW.tally = function (piled) {
+  const all = {};
+  const take = (into, uses, isWorn) => {
+    for (const who in uses) for (const spell in uses[who]) {
+      const item = WDW.SPELLS[spell];
+      if (!item) continue;
+      // A flask outlives a death, so one worn all night is one flask.
+      const count = isWorn && item[3] === 'f' ? 1 : uses[who][spell];
+      add(into, who, spell, count);
+      add(all, who, spell, count);
+    }
+    return into;
+  };
+  const trash = take({}, piled.trash);
+  take(trash, piled.worn, true);
+  // Stones and oils put on before the log started.
+  for (const who in piled.enchants) for (const enchant in piled.enchants[who]) {
+    const spell = WDW.ENCHANTS[enchant];
+    const more = spell && piled.enchants[who][enchant] - ((piled.early[who] || {})[spell] || 0);
+    if (more > 0) take(trash, { [who]: { [spell]: more } });
+  }
+  return { trash, all, pulls: piled.pulls.map((p) => ({ boss: p.boss, kill: p.kill, uses: take({}, p.uses) })) };
+};
+
+// ---------------------------------------------------------------------------
+// The text to paste into WhoDoesWhat
+// ---------------------------------------------------------------------------
+
+// One line each, tab between fields; ConsumeLedger.lua's ReadImport takes it apart.
+//   WDW 1
+//   N name name ...           everyone, by number from here on
+//   R zone                    a raid, and what follows belongs to it
+//   P encounter time boss uses   a pull
+//   T / W / E / X uses        trash, worn, early, enchants
+//   END
+// where uses is "1:17531=3,2367=1;2:..." for raider 1, then 2.
+WDW.importLines = function (piles) {
+  const numbers = new Map();
+  const write = (uses) => Object.keys(uses).map((who) => {
+    if (!numbers.has(who)) numbers.set(who, numbers.size + 1);
+    return numbers.get(who) + ':' + Object.entries(uses[who]).map(([id, n]) => id + '=' + n).join(',');
+  }).join(';');
+  const lines = [];
+  for (const p of piles) {
+    lines.push('R\t' + p.zone);
+    for (const pull of p.pulls) lines.push(`P\t${pull.enc}\t${pull.at}\t${pull.boss}\t${write(pull.uses)}`);
+    lines.push('T\t' + write(p.trash), 'W\t' + write(p.worn), 'E\t' + write(p.early), 'X\t' + write(p.enchants));
+  }
+  return ['WDW\t1', ['N', ...numbers.keys()].join('\t'), ...lines, 'END'].join('\n');
+};
+
+// LibDeflate's EncodeForPrint: six bits a character, lowest first.
+const PRINT = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789()';
+function encodeForPrint(bytes) {
+  const out = [];
+  for (let i = 0; i < bytes.length; i += 3) {
+    const left = Math.min(3, bytes.length - i);
+    let n = bytes[i] | (bytes[i + 1] || 0) << 8 | (bytes[i + 2] || 0) << 16;
+    for (let c = 0; c <= left; c++) { out.push(PRINT[n & 63]); n >>= 6; }
+  }
+  return out.join('');
+}
+
+WDW.encode = async function (piles) {
+  const packed = new Blob([WDW.importLines(piles)]).stream()
+    .pipeThrough(new CompressionStream('deflate-raw'));
+  return '!WDW1!' + encodeForPrint(new Uint8Array(await new Response(packed).arrayBuffer()));
+};
+})(globalThis.WDW = globalThis.WDW || {});
