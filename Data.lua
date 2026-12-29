@@ -1338,6 +1338,18 @@ if features.isForever then
     end
 end
 
+-- The bosses' faces, for the Consumes tab: encounter id -> creature display id,
+-- which SetPortraitTextureFromCreatureDisplayID draws. Encounter ids are the ones
+-- ENCOUNTER_START gives.
+WhoDoesWhat.BossDisplays = {
+    -- The Barrow Deeps
+    [3483] = 144287, [3484] = 144670, [3485] = 105317, [3486] = 145087, [3487] = 142070,
+    [3488] = 144614, [3489] = 144154, [3490] = 142071, [3491] = 141938,
+    -- Hyjal Summit (not known: 3341, 3342 and 3347)
+    [3337] = 136071, [3338] = 140148, [3339] = 136165, [3340] = 140306, [3343] = 136167,
+    [3344] = 137771, [3345] = 138177, [3346] = 136184, [3348] = 137726, [3349] = 139553,
+}
+
 -- The Buff Checklist's Raid Prep section: the on-use consumables to have in
 -- your bags. Forever only so far; Classic Era and TBC need their own lists.
 --

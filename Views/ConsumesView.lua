@@ -31,6 +31,8 @@ local ICONS_RIGHT = 36     -- room kept clear to the right of the icons
 local SUB_NAME_W = 150
 local SUB_COST_W = 90
 
+local NO_FACE = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"
+
 local GOLD = { 1, 0.82, 0 }
 local GREY = { 0.62, 0.62, 0.62 }
 local WHITE = { 1, 1, 1 }
@@ -306,7 +308,9 @@ local function MakeCard()
     card.hover:SetColorTexture(1, 1, 1, 0.04)
     card.arrow = card:CreateTexture(nil, "OVERLAY")
     card.arrow:SetSize(12, 12)
-    card.arrow:SetPoint("TOPLEFT", 10, -12)
+    card.face = card:CreateTexture(nil, "ARTWORK")
+    card.face:SetSize(CARD_H, CARD_H)
+    card.face:SetPoint("TOPLEFT", 3, 0)
     return card
 end
 
@@ -315,7 +319,8 @@ end
 -- ---------------------------------------------------------------------------
 
 -- `fight`: { key, title, result, resultColor, accent, copper, lost, lostBy, uses,
--- maxRows (of icons, nil for no limit) }
+-- maxRows (of icons, nil for no limit), face (a creature display id to show, or
+-- false for a boss without one; nil for no picture at all) }
 local function DrawFight(fight, y, width)
     local raid = page.raid
     local card = Take(page.cards)
@@ -326,14 +331,23 @@ local function DrawFight(fight, y, width)
     card.accent:SetColorTexture(unpack(fight.accent))
     card.arrow:SetTexture(open and "Interface\\Buttons\\UI-MinusButton-Up"
         or "Interface\\Buttons\\UI-PlusButton-Up")
+    local left = fight.face ~= nil and CARD_H or 0
+    card.arrow:SetPoint("TOPLEFT", 10 + left, -12)
+    card.face:SetShown(fight.face ~= nil)
+    if fight.face then
+        SetPortraitTextureFromCreatureDisplayID(card.face, fight.face)
+    elseif fight.face == false then
+        card.face:SetTexture(NO_FACE)
+    end
     card:SetScript("OnClick", function()
         page.expanded[fight.key] = not page.expanded[fight.key]
         Refresh_()
     end)
 
-    local title = Text(card, "GameFontNormalLarge", WHITE, 28, 9, fight.title)
+    local title = Text(card, "GameFontNormalLarge", WHITE, 28 + left, 9, fight.title)
     title:SetWidth(INFO_W - 36)
-    local result = Text(card, "GameFontNormalSmall", fight.resultColor, 28, 34, fight.result)
+    local result = Text(card, "GameFontNormalSmall", fight.resultColor, 28 + left, 34,
+        fight.result)
     local cost = Text(card, "GameFontHighlight", GOLD, 0, 0, Money(fight.copper))
     cost:ClearAllPoints()
     cost:SetPoint("LEFT", result, "RIGHT", 10, 0)
@@ -341,9 +355,10 @@ local function DrawFight(fight, y, width)
     local h = CARD_H
     local list = ItemTotals(raid, fight.uses)
     if #list == 0 then
-        Text(card, "GameFontHighlightSmall", GREY, INFO_W, 22, L.LEDGER_NOTHING_USED)
+        Text(card, "GameFontHighlightSmall", GREY, INFO_W + left, 22, L.LEDGER_NOTHING_USED)
     else
-        h = h + IconRows(card, list, INFO_W, 6, width - ICONS_RIGHT, true, fight.maxRows)
+        h = h + IconRows(card, list, INFO_W + left, 6, width - ICONS_RIGHT, true,
+            fight.maxRows)
     end
 
     if open then
@@ -456,7 +471,8 @@ local function Refresh()
     sub:SetPoint("TOPRIGHT", page.content, "TOPRIGHT", -6, -(y + 30))
     y = y + 56
 
-    -- The whole raid: every fight and the trash between them, merged.
+    -- The whole raid: every fight and the trash between them, merged. What was used
+    -- between pulls shows only here.
     y = SectionTitle(y, L.LEDGER_SPENDERS)
     local all = {}
     local function Merge(uses)
@@ -470,7 +486,8 @@ local function Refresh()
     Merge(raid.trash)
     y = DrawFight({ key = "raid", title = L.LEDGER_WHOLE_RAID,
         result = Fill(L.LEDGER_RAIDERS_COUNT, { count = #sum.spenders }), resultColor = GREY,
-        accent = GOLD, copper = sum.copper, uses = all, maxRows = 2 }, y, width)
+        accent = GOLD, copper = sum.copper, uses = all,
+        maxRows = page.expanded.raid and 2 or 1 }, y, width)
 
     y = y + 8
     y = SectionTitle(y, L.LEDGER_FIGHTS)
@@ -478,8 +495,18 @@ local function Refresh()
         Text(page.content, "GameFontHighlightSmall", GREY, 4, y + 2, L.LEDGER_NO_PULLS)
         y = y + 22
     end
+    -- Faces only where we know some of this raid's; its others get a skull.
+    local faces = {}
+    if SetPortraitTextureFromCreatureDisplayID then
+        for _, a in ipairs(raid.attempts) do
+            faces[a] = WhoDoesWhat.BossDisplays[a.encounter]
+        end
+    end
+    local anyFace = next(faces) ~= nil
     for i, a in ipairs(raid.attempts) do
         local p = sum.pulls[i]
+        local face
+        if anyFace then face = faces[a] or false end
         local resultText, color
         if p.ongoing then
             resultText, color = L.LEDGER_IN_PROGRESS, BLUE
@@ -490,11 +517,9 @@ local function Refresh()
         end
         y = DrawFight({ key = "pull" .. i, title = i .. ". " .. p.boss,
             result = resultText, resultColor = color, accent = color,
-            copper = p.copper, lost = p.lost, lostBy = a.lost, uses = a.uses }, y, width)
+            copper = p.copper, lost = p.lost, lostBy = a.lost, uses = a.uses,
+            face = face }, y, width)
     end
-    y = DrawFight({ key = "trash", title = L.LEDGER_BETWEEN_PULLS,
-        result = L.LEDGER_TRASH_RESULT, resultColor = GREY, accent = { 0.5, 0.5, 0.5 },
-        copper = sum.trash, uses = raid.trash, maxRows = 1 }, y, width)
 
     UI.SetScrollHeight(page.scroll, y + 12)
 end

@@ -9,6 +9,6 @@
 - Consumes: raiders without WhoDoesWhat get a warning icon, and more of what they used is picked up after each fight, Dark Runes included.
 - Drag the bottom edge of the main window to make it taller.
 - Consumes: icons are bigger, and long lists wrap onto more rows.
-- Consumes: Everything used now comes first, above the pulls.
+- Consumes: Everything used now comes first, above the pulls, and WoW Forever raid bosses have their faces beside them.
 - Consumes: a new Import button fills in what raiders without WhoDoesWhat used, from your combat log or a Warcraft Logs report.
 - Consumes: the Import window also has your auction prices to copy, so the web page can show your own gold.

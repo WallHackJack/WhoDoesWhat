@@ -222,7 +222,8 @@ local function CurrentRaid()
 end
 
 -- The consumable buffs already counted on each raider: { [spell] = the time()
--- it ends, or 0 if it has no end }. Saved, and shared by every raid, so neither
+-- it ends, or minus the time() we saw it while its end isn't known (0 in older
+-- versions) }. Saved, and shared by every raid, so neither
 -- a /reload nor walking into the next raid counts the same flask again.
 local function Seen(who)
     local ledger = Ledger()
@@ -498,8 +499,18 @@ local function ScanUnit(raid, unit)
         expiration, duration = Known(expiration), Known(duration)
         local ends = expiration and time() + (expiration - GetTime()) or 0
         local last = seen[spellId]
-        if last and ends - last < RENEW_SECONDS then return end
-        seen[spellId] = ends
+        if last then
+            -- One of the two sightings had no end time to compare: the same buff,
+            -- unless this one began after we first saw the other.
+            if ends == 0 then return end
+            if last <= 0 and (last == 0 or not duration
+                    or ends - duration <= -last + RENEW_SECONDS) then
+                seen[spellId] = ends
+                return
+            end
+            if last > 0 and ends - last < RENEW_SECONDS then return end
+        end
+        seen[spellId] = ends > 0 and ends or -time()
         local caster = CasterKey(source)
         -- Our own buff from someone out of sight isn't ours to pay for.
         if who == me and not caster then return end
