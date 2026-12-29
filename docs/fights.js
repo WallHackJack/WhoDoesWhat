@@ -312,11 +312,6 @@ WDW.fightReader = function (gaps = false) {
       if (!detail) return;
       detail.seconds = at - started;
       for (const [who, since] of totems) if (at - since > TOTEM_SECONDS) fell(who, at);
-      // When someone swung on and on without one of its hits, it wasn't reaching them.
-      for (const who of new Set(swings.map(([, who]) => who))) {
-        const mine = swings.filter((s) => s[1] === who).map(([t]) => t), edges = [0, ...detail.gusts.filter((g) => g[1] === who).map(([t]) => t), detail.seconds];
-        for (let i = 1; i < edges.length; i++) if (mine.filter((t) => t > edges[i - 1] && t < edges[i]).length >= DRY) detail.still.push([edges[i - 1], edges[i], who]);
-      }
       // A totem put down before the pull shows only by what it does: its hits, joined up
       // unless those who had it swung on and on for nothing in between.
       const lucky = new Set(procs.map(([, who]) => who)), swung = swings.filter(([, who]) => lucky.has(who)).map(([t]) => t);
@@ -342,6 +337,12 @@ WDW.fightReader = function (gaps = false) {
       for (const on of [...open.keys()]) if (isCreature(on)) open.delete(on);
       // The few that list leaves out, where the log saw them.
       for (const a of detail.auras) if (a.from <= 0 && detail.wore[a.on] && WDW.UNLISTED.includes(a.spell) && !detail.wore[a.on].includes(a.spell)) detail.wore[a.on].push(a.spell);
+      // When someone swung on and on under a totem without one of its hits, it wasn't reaching them.
+      const stood = detail.auras.filter((a) => a.spell === WDW.WINDFURY);
+      for (const who of new Set(swings.map(([, who]) => who))) {
+        const mine = swings.filter(([t, by]) => by === who && stood.some((a) => t >= a.from && t <= a.to)).map(([t]) => t), edges = [0, ...detail.gusts.filter((g) => g[1] === who).map(([t]) => t), detail.seconds];
+        for (let i = 1; i < edges.length; i++) if (mine.filter((t) => t > edges[i - 1] && t < edges[i]).length >= DRY) detail.still.push([edges[i - 1], edges[i], who]);
+      }
       pull.detail = detail;
       pull = detail = null;
     },
