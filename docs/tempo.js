@@ -333,7 +333,7 @@ WDW.pieces = { piece, track, lane, timed, colored, iconed, railWidth };
 
 function ticksLane(look, bar) {
   const box = colored(track(look, 'pressed'), bar), casts = look.casts(bar.spells).filter((c) => c.t >= 0);
-  const bare = (c) => bar.wants && c.on && !c.failed && bar.wants.spells.includes(spellName(look.detail, c.spell)) && !look.detail.auras.some((a) => a.on === c.on && a.from <= c.t + 0.05 && a.to >= c.t - 0.05 && bar.wants.on.includes(look.name(a.spell)));
+  const bare = (c) => bar.wants && !c.failed && bar.wants.spells.includes(spellName(look.detail, c.spell)) && WDW.unbled(look.detail, c) && !(bar.wants.last && WDW.isLast(look, c));
   for (const c of casts) {
     const press = asMissed(piece('press', c.t, undefined, look.detail.seconds, bar.name, `At ${clock(c.t)}` + withPoints(c) + (c.energy === null ? '' : `${spends(bar) && c.points > 0 ? ' and' : ' with'} ${c.energy} energy`) + how(c) + (bare(c) ? '. No bleed on the target' : '')), c);
     if (bare(c)) press.classList.add('bare');

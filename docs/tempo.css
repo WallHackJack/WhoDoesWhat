@@ -312,7 +312,7 @@ img.spell { border-radius: 3px; flex: none; }
 .lifted img { display: block; width: 18px; height: 18px; box-sizing: border-box; border: 1px solid #0b0c10; border-radius: 3px; }
 .track .given { position: absolute; z-index: 5; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap; font-size: 13px; color: var(--text); text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none; }
 /* A shift past full energy, a buff or bleed cut off by its next, and a Shred with nothing bleeding. */
-.track .press.iconed.over > img, .track .press.iconed.cut > img { border: 2px solid #ff3b30; box-shadow: 0 0 3px #ff3b30a0; }
+.track .press.iconed.over > img, .track .press.iconed.cut > img, .track .press.iconed.bare > img { border: 2px solid #ff3b30; box-shadow: 0 0 3px #ff3b30a0; }
 .track .press.bare:not(.iconed), .track .press.bare.crit:not(.iconed) { background: #ff3b30; }
 .keyed > :first-child { flex: none; }
 .keyed .key > span { white-space: nowrap; }

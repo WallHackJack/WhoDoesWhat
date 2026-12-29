@@ -209,6 +209,9 @@ const subtlety = {
 // Feral cat
 // ---------------------------------------------------------------------------
 
+// Whether nothing was bleeding on what a press hit, whoever's bleed it might have been.
+WDW.unbled = (detail, c) => !!c.on && !detail.auras.some((a) => a.on === c.on && a.from <= c.t + 0.05 && a.to >= c.t - 0.05 && WDW.BLEEDS.includes(detail.spells[a.spell]));
+
 // Every Ferocious Bite: [{ t, points, energy, rip, burst, crit, safe, good }]. The
 // rule is five points and three seconds of Rip left, which is graded, and 70 energy (40 on
 // Clearcasting), which hardly anybody waits for and so is only shown. As the boss dies any is good.
@@ -218,7 +221,7 @@ WDW.bites = function (look) {
     const { t, points, energy, cost, on } = c, last = WDW.isLast(look, c);
     const rip = Math.max(0, ...look.auras(['Rip'], on || 'boss', 'me').filter((a) => a.from <= t && a.to >= t).map((a) => a.to - t));
     const clear = look.isUp(['Clearcasting'], 'self', 'anyone', t - 0.1), hit = bursts.find((h) => Math.abs(h.t - t) < 0.6);
-    return { t, points, energy, rip, clear, burst: hit ? hit.amount : 0, crit: !!hit && hit.crit, last, safe: last || (points >= 5 && rip >= 3), good: last || (points >= 5 && rip >= 3 && (energy === null || energy >= (clear ? 40 : cost ? 70 : 0))) };
+    return { t, points, energy, rip, clear, dry: !last && WDW.unbled(look.detail, c), burst: hit ? hit.amount : 0, crit: !!hit && hit.crit, last, safe: last || (points >= 5 && rip >= 3), good: last || (points >= 5 && rip >= 3 && (energy === null || energy >= (clear ? 40 : cost ? 70 : 0))) };
   });
 };
 // Both take 505 armor, and only one of them counts: in our logs swings on Sonya hit exactly
@@ -232,7 +235,7 @@ const cat = {
   key: 'cat', className: 'Druid', specs: ['Feral', 'Guardian'], title: 'Feral Cat', role: 'damage', melee: true,
   short: 'Too little time as a cat to grade.',
   strikes: { spell: 'Ferocious Bite', name: 'Bites', low: true, all: (look) => WDW.bites(look).map((b) => ({ ...b, rank: b.good ? 3 : b.safe ? 1 : 0,
-    has: [`${b.points} points`, b.energy === null ? 'free' : `${b.energy} energy${b.clear ? ' on Clearcasting' : ''}`, b.rip ? `${b.rip.toFixed(1)} seconds of Rip left` : 'no Rip up', ...(b.last ? ['the boss about to die'] : [])] })) },
+    has: [`${b.points} points`, b.energy === null ? 'free' : `${b.energy} energy${b.clear ? ' on Clearcasting' : ''}`, b.rip ? `${b.rip.toFixed(1)} seconds of Rip left` : b.dry ? 'nothing bleeding on the target, where any bleed would add 10 to 16%' : 'no Rip up', ...(b.last ? ['the boss about to die'] : [])] })) },
   opener: CAT_OPENER,
   // Only the time in cat form is a cat's to answer for.
   within: (look) => {
@@ -242,12 +245,14 @@ const cat = {
   },
   bars: [
     { name: 'Rip', on: 'boss', spells: ['Rip'] },
-    { name: 'Ferocious Bite', spells: ['Ferocious Bite'], ticks: true },
+    // 10 to 16% by druid in our logs, told from 39 Bites with no bleed on the target, with points,
+    // attack power and energy evened out. No sign of more critical hits.
+    { name: 'Ferocious Bite', spells: ['Ferocious Bite'], ticks: true, wants: { spells: ['Ferocious Bite'], last: true }, says: 'Red where nothing was bleeding on the target: with a bleed on it, anyone\'s, a Bite hits 10 to 16% harder. As the boss dies any Bite is fine' },
     { name: 'Rake', on: 'boss', spells: ['Rake'] },
     { name: 'Shifting Power', spells: ['Shifting Power'], cooldown: 8, says: 'A red border where it gave more energy than there was room for' },
     // In our logs Shred and Claw hit for 12 to 16% more with any bleed on the target, whoever's it
     // is, with attack power and slaying potions evened out. Probably 3% a point of a talent.
-    { name: 'Shred', spells: ['Shred', 'Claw'], ticks: true, wants: { spells: ['Shred', 'Claw'], on: WDW.BLEEDS }, says: 'Claw too. Red where nothing was bleeding on the target: with a bleed on it, anyone\'s, both hit up to about 15% harder' },
+    { name: 'Shred', spells: ['Shred', 'Claw'], ticks: true, wants: { spells: ['Shred', 'Claw'] }, says: 'Claw too. Red where nothing was bleeding on the target: with a bleed on it, anyone\'s, both hit up to about 15% harder' },
     { name: 'Clearcasting', on: 'self', spells: ['Clearcasting'], proc: true, says: 'Your next ability is free' },
     { ...WDW.LESS_ARMOR, on: 'boss', by: 'anyone' },
     { name: 'Dire Bear Form', on: 'self', spells: ['Dire Bear Form', 'Bear Form'], proc: true, says: "Time as a bear isn't graded" },
@@ -261,7 +266,8 @@ const cat = {
     rate('shred', 'Shreds', 'Shred', 14, 6, 15, 'Shred more.'),
     { key: 'bites', name: 'Bites at the right time', weight: 4, zero: 0.2, full: 0.85, show: percent,
       get: (look, within) => { const all = WDW.bites(look).filter((b) => inside(within, b.t)); return all.length ? { value: all.filter((b) => b.safe).length / all.length, bad: all.filter((b) => !b.safe) } : null; },
-      fix: (m) => `Bite at 5 points, and only with 3 seconds of Rip left. Off at ${m.bad.slice(0, 4).map((b) => clock(b.t)).join(', ')}.` },
+      // One with nothing bleeding has no Rip up either, so it is counted here already.
+      fix: (m) => { const dry = m.bad.filter((b) => b.dry).length; return `Bite at 5 points, and only with 3 seconds of Rip left. Off at ${m.bad.slice(0, 4).map((b) => clock(b.t)).join(', ')}.${dry ? ` ${dry === 1 ? 'One' : dry} had nothing bleeding on the target.` : ''}`; } },
     capped(8),
     big(10, [ELUNE, FRENZY, TEA]),
     { ...kept('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 4, 0.6, 0.97, 8, 'anyone') },
