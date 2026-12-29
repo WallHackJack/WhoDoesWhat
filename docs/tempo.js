@@ -96,6 +96,8 @@ function iconed(press) {
   press.style.left = `min(${press.style.left}, 100% - 20px)`;
 }
 
+// What spends combo points, for any spec.
+const SPENDERS = ['Rupture', 'Slice and Dice', 'Death Mark', 'Eviscerate', 'Expose Armor', 'Kidney Shot', 'Rip', 'Ferocious Bite'], spends = (bar) => SPENDERS.includes(bar.name);
 // A finisher's combo points, where the log could tell.
 const sent = (c) => (c.points > 0 ? el('b', 'sent', String(c.points)) : '');
 const withPoints = (c) => (c.points > 0 ? ` with ${c.points} combo point${c.points === 1 ? '' : 's'}` : '');
@@ -118,7 +120,7 @@ function keptLane(look, bar, on, within = look.spans, known) {
   const share = length(within) ? length(WDW.spans.cross(WDW.spans.union(auras.map((a) => [a.from, a.to])), within)) / length(within) : 0;
   // Pressed for its own sake too: a mark for every time.
   const presses = bar.presses ? look.casts(bar.spells).filter((c) => c.t >= 0) : [];
-  if (bar.finisher) for (const c of look.casts(bar.spells).filter((x) => x.t >= 0)) {
+  if (spends(bar)) for (const c of look.casts(bar.spells).filter((x) => x.t >= 0)) {
     const press = piece('press', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}${withPoints(c)}`);
     iconed(press);
     press.append(WDW.spellPicture([bar.name, ...bar.spells]), sent(c));
@@ -144,7 +146,7 @@ function pressedLane(look, bar, label = bar.name) {
     const cooled = Math.min(seconds, c.t + bar.cooldown, next ? next.t : Infinity, back);
     box.append(piece('cooling', from, cooled, seconds, name, `On cooldown ${clock(from)} to ${clock(cooled)}`));
     const full = until > from && piece('up', from, until, seconds, name, `${clock(from)} to ${clock(until)}${withPoints(c)}`);
-    if (full) { if (bar.finisher) full.append(sent(c)); box.append(full); }
+    if (full) { if (spends(bar)) full.append(sent(c)); box.append(full); }
     const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}`);
     const item = WDW.SPELLS[c.spell];
     const face = item ? WDW.picture(item[2], item[1], 20) : bar.cooldown >= 20 && WDW.spellPicture(name);
@@ -158,8 +160,8 @@ WDW.pieces = { piece, track, lane, timed, colored };
 
 function ticksLane(look, bar) {
   const box = colored(track(look, 'pressed'), bar), casts = look.casts(bar.spells).filter((c) => c.t >= 0);
-  for (const c of casts) box.append(piece('press', c.t, undefined, look.detail.seconds, bar.name, `At ${clock(c.t)}` + withPoints(c) + (c.energy === null ? '' : `${bar.finisher && c.points > 0 ? ' and' : ' with'} ${c.energy} energy`)));
-  if (bar.finisher) [...box.querySelectorAll('.press')].forEach((press, i) => press.append(sent(casts[i])));
+  for (const c of casts) box.append(piece('press', c.t, undefined, look.detail.seconds, bar.name, `At ${clock(c.t)}` + withPoints(c) + (c.energy === null ? '' : `${spends(bar) && c.points > 0 ? ' and' : ' with'} ${c.energy} energy`)));
+  if (spends(bar)) [...box.querySelectorAll('.press')].forEach((press, i) => press.append(sent(casts[i])));
   return lane(bar.name, String(casts.length), box, bar.says, bar.spells);
 }
 
@@ -228,6 +230,8 @@ function timed(look, ...lanes) {
 // One raider with a sheet, in one fight
 // ---------------------------------------------------------------------------
 
+// Seconds a cooldown lasts to count as a big one.
+const BIG = 60;
 const RANKS = [['Poor', 'F'], ['Fine', 'C'], ['Good', 'A'], ['Perfect', 'S']];
 // Every one of the sheet's strikes as a bar where it hit, as tall as it hit hard.
 function hitsLane(look, sheet) {
@@ -311,12 +315,16 @@ function raiderFight(raider, index) {
   if (!look.mine.some((c) => c.t >= 0)) return null;
   const kit = kits[who] || new Set(), has = (bar) => !bar.ifSeen || bar.spells.some((s) => kit.has(s));
   const within = sheet.within ? sheet.within(look) : look.spans;
+  // What comes back rarely enough to plan around: the sheet's own, then the rest they have.
+  const known = new Set(sheet.bars.flatMap((bar) => [bar.name, ...bar.spells])), isBig = (bar) => bar.cooldown >= BIG;
+  const rest = WDW.cooldownsOf(kit).filter((c) => !known.has(c.name) && !c.spells.some((s) => known.has(s)) && (!c.saved || look.casts(c.spells).some((c) => c.t >= 0)));
   const strike = sheet.strikes && sheet.strikes.spell, struck = (bar) => !bar.on && bar.spells.includes(strike);
   const drawn = sheet.bars.filter((bar) => has(bar) && ((bar.on !== 'self' && !bar.maybe) || look.up(bar.spells, bar.on, 'anyone').length));
   const draws = (bar) =>
     (bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
   // The finisher's presses go right under its hits.
-  const [hits, ...key] = hitsLane(look, sheet), bars = [...(hits ? [hits] : []), ...drawn.filter(struck).map(draws), ...key, ...drawn.filter((bar) => !struck(bar)).map(draws)];
+  const [hits, ...key] = hitsLane(look, sheet), bars = [...(hits ? [hits] : []), ...drawn.filter(struck).map(draws), ...key, ...drawn.filter((bar) => !struck(bar) && !isBig(bar)).map(draws)];
+  const big = [...drawn.filter((bar) => isBig(bar) && !struck(bar)), ...rest].map(draws);
 
   // The same boss, on this raider's best other try.
   const rivals = shown.pulls.map((p, i) => ({ p, i, g: pulls[i] })).filter(({ p, i, g }) => i !== index && g && p.boss === shown.pulls[index].boss);
@@ -346,7 +354,7 @@ function raiderFight(raider, index) {
   ...(sheet.opener ? [openerStrip(look, sheet)] : []),
   ...(sheet.role === 'healer' ? [] : burstCards(look, sheet)),
   ...(healed ? [healed] : []),
-  timed(look, ...(healer ? [] : [damage]), ...bars, ...mechanics),
+  timed(look, ...(big.length ? [el('h5', 'part', 'Big cooldowns'), ...big, el('h5', 'part', healer ? 'Casts' : 'Rotation')] : []), ...(healer ? [] : [damage]), ...bars, ...mechanics),
   ...(ghost && !healer ? [el('p', 'note', `The pale line is this raider's best other pull here: number ${ghost.i + 1}, graded ${ghost.g.letter}. ${race}`)] : []));
 }
 
@@ -425,7 +433,7 @@ const POTION = { name: 'Potions', get spells() { return WDW.potionSpells; }, coo
 const raidersOf = (detail) => Object.keys(shown.classes).filter((who) => detail.casts.some((c) => c.who === who && c.t >= 0))
   .sort((a, b) => shown.classes[a].localeCompare(shown.classes[b]) || a.localeCompare(b));
 
-let target = 0, cooldownClass = '';
+let target = 0;
 
 // Whatever of these a raider used, as its picture where it was used.
 function iconsLane(look, spells) {
@@ -437,26 +445,6 @@ function iconsLane(look, spells) {
     box.append(press);
   }
   return lane(WDW.raiderLabel(look.who), String(casts.length), box);
-}
-
-// Every raider's big buttons, a class at a time.
-function cooldownSection(look, raiders) {
-  const has = raiders.filter((who) => WDW.cooldownsOf(kits[who]).length), classes = [...new Set(has.map((who) => shown.classes[who]))];
-  if (!has.length) return [];
-  const picked = classes.includes(cooldownClass) ? cooldownClass : classes.includes((graded[0] || {}).sheet?.className) ? graded[0].sheet.className : classes[0];
-  const picks = classes.map((c) => {
-    const b = el('button', 'quiet', c);
-    b.type = 'button';
-    b.setAttribute('aria-pressed', c === picked);
-    b.style.setProperty('--class', WDW.CLASSES[c].color);
-    b.addEventListener('click', () => { cooldownClass = c; WDW.redraw($('tempo'), draw); });
-    return b;
-  });
-  const lanes = has.filter((who) => shown.classes[who] === picked).flatMap((who) => {
-    const mine = WDW.look(look.detail, who);
-    return [el('div', 'row lane whose', WDW.raiderLabel(who)), ...WDW.cooldownsOf(kits[who]).map((c) => pressedLane(mine, c))];
-  });
-  return [WDW.section('Big cooldowns', 'Racials, trinkets and class buttons each raider was seen to use at some point in the raid.', el('div', 'picks', ...picks), timed(look, ...lanes))];
 }
 
 // Who died when, and to what.
@@ -497,7 +485,7 @@ function fightView(index) {
   const runes = raiders.filter((who) => WDW.look(detail, who).casts([...WDW.runeSpells, ...WDW.stoneSpells]).length);
   out.push(WDW.section('Potions', 'Out of how many there was time for. All potions share a two-minute cooldown.', timed(look, ...raiders.map((who) => pressedLane(WDW.look(detail, who), POTION, WDW.raiderLabel(who))))));
   if (runes.length) out.push(WDW.section('Runes and healthstones', '', timed(look, ...runes.map((who) => iconsLane(WDW.look(detail, who), [...WDW.runeSpells, ...WDW.stoneSpells])))));
-  out.push(...cooldownSection(look, raiders), ...deathSection(detail));
+  out.push(...deathSection(detail));
   return out;
 }
 
