@@ -73,6 +73,10 @@
 
 /* Bars against the clock. */
 .timed { position: relative; margin-top: 12px; }
+/* Bars over time go past the rest of the page on both sides, as far as the screen lets them. */
+.wide, #tempo > :has(> .timed) { margin-inline: min(0px, (100% - min(1800px, 100vw - 48px)) / 2); }
+.wide { margin-top: 10px; }
+.wide > .timed { margin-top: 0; }
 .lane { min-height: 34px; padding: 3px 0; font-size: 16px; align-items: center !important; }
 .lane > .label, .lane > .cost { min-height: 0 !important; }
 .lane > .cost { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -208,5 +212,3 @@ img.spell { border-radius: 3px; flex: none; }
 .press.iconed .sent { right: -3px; bottom: -2px; padding: 1px 2px; background: #000; border-radius: 3px; }
 .up .sent { left: 50%; top: 50%; transform: translate(-50%, -50%); margin-left: 1px; text-shadow: 0 0 3px #000, 0 0 2px #000; }
 .press:not(.iconed) .sent { left: 6px; bottom: 1px; text-shadow: 0 0 3px #000; }
-/* On a wide page the columns stay near their names. */
-@media (min-width: 1100px) { .compare table { width: auto; } .compare tbody th { min-width: 260px; } .compare td { min-width: 215px; } }

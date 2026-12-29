@@ -347,7 +347,7 @@ function nearLanes(look, sheet) {
 
 function raiderFight(raider, index) {
   const { who, sheet, pulls } = raider, { detail } = shown.pulls[index], look = WDW.look(detail, who), grade = pulls[index];
-  if (!look.mine.some((c) => c.t >= 0)) return null;
+  if (!look.mine.some((c) => c.t >= 0)) return [];
   const kit = kits[who] || new Set(), has = (bar) => !bar.ifSeen || bar.spells.some((s) => kit.has(s));
   const within = sheet.within ? sheet.within(look) : look.spans;
   // What comes back rarely enough to plan around: the sheet's own, then the rest they have.
@@ -390,7 +390,7 @@ function raiderFight(raider, index) {
   const others = pulls.map((g, i) => (g && i !== index ? { g, look: WDW.look(shown.pulls[i].detail, who) } : null)).filter(Boolean);
   const medals = WDW.medals(sheet, look, grade, { pulls: others.length, score: Math.max(0, ...others.map((o) => o.g.score)),
     burst: Math.max(0, ...(sheet.strikes ? others.flatMap((o) => sheet.strikes.all(o.look).map((m) => m.burst)) : [])) });
-  return el('article', 'graded', el('div', 'graded-head',
+  return [el('article', 'graded', el('div', 'graded-head',
     grade ? WDW.badge(grade.letter, grade.score, true) : el('div', 'badge big none', el('b', '', '?')),
     el('div', 'graded-name', WDW.raiderLabel(who), el('p', 'note', sheet.title + (look.deaths.length ? `, died at ${look.deaths.map((d) => clock(d.t)).join(' and ')}` : ''))),
     grade ? el('div', 'fixes', el('h5', '', first.length ? 'Fix this first' : 'Nothing to fix'), first.length ? el('ol', '', ...first.map((m) => el('li', '', m.fix(m), el('span', 'worth', `${Math.round(m.lost)} points`))))
@@ -400,9 +400,9 @@ function raiderFight(raider, index) {
   ...(grade ? [marksList(grade)] : []),
   ...(sheet.opener ? [openerStrip(look, sheet)] : []),
   ...(sheet.role === 'healer' ? [] : burstCards(look, sheet)),
-  ...(healed ? [healed] : []),
-  timed(look, ...part('Big cooldowns', big), ...part('Raid buffs', near), ...part('Potions and consumables', used), ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...bars]), ...mechanics),
-  ...(ghost && !healer ? [el('p', 'note', `The pale line is this raider's best other pull here: number ${ghost.i + 1}, graded ${ghost.g.letter}. ${race}`)] : []));
+  ...(healed ? [healed] : [])),
+  el('div', 'graded wide', timed(look, ...part('Big cooldowns', big), ...part('Raid buffs', near), ...part('Potions and consumables', used), ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...bars]), ...mechanics),
+  ...(ghost && !healer ? [el('p', 'note', `The pale line is this raider's best other pull here: number ${ghost.i + 1}, graded ${ghost.g.letter}. ${race}`)] : []))];
 }
 
 // ---------------------------------------------------------------------------
@@ -479,7 +479,7 @@ function reports(index) {
     return b;
   });
   return [WDW.section('Reports', 'The whole raid, then everyone in this fight by grade. Pick one to see how it went.', ...picks, el('div', 'raider-picks', all, ...tiles)),
-    ...(raid ? raidFight(detail) : open ? [raiderFight(open, index), ...deathSection(detail, open.who)] : [el('p', 'note', 'Nobody of that kind was in this fight.')])];
+    ...(raid ? raidFight(detail) : open ? [...raiderFight(open, index), ...deathSection(detail, open.who)] : [el('p', 'note', 'Nobody of that kind was in this fight.')])];
 }
 
 const POTION = { name: 'Potions', get spells() { return WDW.potionSpells; }, cooldown: WDW.POTION_SECONDS, potion: true };
