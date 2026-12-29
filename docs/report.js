@@ -233,7 +233,7 @@ function everything(list) {
     if (!list.length) return [el('p', 'note', 'Nothing used.')];
     if (open) return kindRows(list, true);
     return [el('div', 'closed', el('div', 'kinds', ...byKind(list).map((group) =>
-      row('', group.name, cost(group.list)))), icons(list, true, true))];
+      row('kind', group.name, cost(group.list)))), icons(list, true, true))];
   });
 }
 
@@ -257,7 +257,7 @@ function fight(pull, n, faces) {
     const lost = pull.lost || {}, losers = raidersIn(lost).filter((r) => r.copper);
     return [head, el('div', 'inside',
       el('p', 'stats', ...[['Total', cost(list)], ...byKind(list).map((g) => [g.name, cost(g.list)])].filter(([, copper]) => copper)
-        .map(([name, copper]) => el('span', '', name + ': ', money(copper)))),
+        .map(([name, copper]) => el('span', '', el('span', 'name', name + ':'), ' ', money(copper)))),
       ...raidersIn(used).map(({ who, copper }) => row('', raiderLabel(who), copper, icons(itemTotals(only(used, who)), false))),
       ...(losers.length ? [el('p', 'losses', 'Of that, buffs lost to deaths: ', money(costOf(lost)), ' (',
         ...losers.flatMap((r, i) => [i ? ', ' : '', raiderName(r.who)]), ')')] : []))];
