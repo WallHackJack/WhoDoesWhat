@@ -168,9 +168,9 @@ async function readOne(report, raids, onProgress) {
     // A pull of a few seconds is filed as trash, with its number kept aside.
     const enc = f.encounterID || f.originalEncounterID;
     if (!enc) continue;
-    // Past the zones' own numbers, some games' encounters carry a prefix (301084 is
-    // the game's 1084).
-    const pull = { enc: enc > 100000 ? enc % 100000 : enc, boss: f.name, at: from, end: to,
+    // Past the zones' own numbers, some games' encounters carry a prefix (251084 and
+    // 301084 are both the game's 1084).
+    const pull = { enc: enc % 50000, boss: f.name, at: from, end: to,
       kill: !!f.kill, worn: new Map(), enchants: new Map() };
     pullOf.set(f.id, pull);
     raid.pulls.push(pull);

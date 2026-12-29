@@ -25,7 +25,7 @@ function progress(done) {
 
 // What the page can't be sure of, said under the results.
 const WCL_NOTE = 'Warcraft Logs only keeps what happens during fights. What was used between them is worked out '
-  + 'from the buffs, stones and oils people had on later, so it is the fewest that explain those. The combat log file has a little more.';
+  + 'from the buffs, stones and oils people had on later, so it is the fewest that explain those. A Flask of Natural Precision drunk between fights leaves no trace there at all. The combat log file has a little more.';
 const CHILI_NOTE = ' Dragonbreath Chilies are an estimate: logs show only their fire, so this is the fewest that explain it.';
 
 function show(index) {
