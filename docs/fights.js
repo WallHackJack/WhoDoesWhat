@@ -42,6 +42,10 @@ WDW.WINDFURY = 10614;
 // Its hits, and how many swings in a row without one mean it was gone: about one in twelve sets it off.
 const WINDFURY_PROC = 10610, DRY = 55;
 
+// A rogue's bleeds and what makes them stronger, whose criticals are marked: seconds between
+// ticks, or none for a strike. Every tick rolls its own; no bleed is critical for good.
+WDW.BLEED_TICKS = { Garrote: 3, Rupture: 2, Hemorrhage: 0 };
+
 // Power Overwhelming, on the Well of Sorrow.
 const ALL_FREE = 1293537;
 // Ways for a press to come to nothing.
@@ -177,6 +181,7 @@ WDW.fightReader = function (gaps = false) {
     const to = tallyOf(who).to;
     to[f[5]] = (to[f[5]] || 0) + amount;
     if (mine && KEEP_HITS.test(name) && !(name === 'Lacerate' && f[0] === 'SPELL_PERIODIC_DAMAGE')) detail.hits.push({ t, who, spell: name, amount, crit });
+    if (mine && crit && WDW.BLEED_TICKS[name] !== undefined) detail.crits.push({ t, who, spell: name, on: f[5], amount });
     if (mine && marking[who]) stored(marking[who], f[5], t, name, amount, crit);
     count(tallyOf(who).damage, mine ? name : `${name} (${f[2]})`, amount, crit);
   }
@@ -361,7 +366,7 @@ WDW.fightReader = function (gaps = false) {
       // One that ran out where the log couldn't see.
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], rage: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
+      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], crits: [], rage: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
       for (const c of recent) {
         if (at - c.at <= PREPULL) detail.casts.push({ ...c, t: c.at - at, begun: c.begun - at });
         (detail.last[c.who] = detail.last[c.who] || {})[c.spell] = at - c.at;

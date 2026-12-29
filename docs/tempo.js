@@ -173,6 +173,9 @@ function keptLane(look, bar, on, within = look.spans, known) {
     const by = bar.by === 'anyone' ? [...new Set(auras.filter((x) => x.from < b && x.to > a && shown.classes[x.by]).map((x) => WDW.displayName(x.by)))] : [];
     box.append(piece('up', a, b, seconds, bar.name, `${clock(a)} to ${clock(b)}, ${Math.round(b - a)} seconds` + (by.length ? `, from ${by.join(' and ')}` : '')));
   }
+  // Every tick that was critical, over the seconds it stands for.
+  const crits = look.who && on !== 'self' ? look.detail.crits.filter((c) => c.who === look.who && c.spell === bar.name && bosses.includes(c.on)) : [], every = WDW.BLEED_TICKS[bar.name];
+  if (every) for (const c of crits) for (const [a, b] of WDW.spans.cross([[Math.max(0, c.t - every), c.t]], WDW.spans.union(auras.map((x) => [x.from, x.to])))) box.append(piece('up crit', a, b, seconds, bar.name, `Critical tick at ${clock(c.t)}: ${whole(c.amount)} damage`));
   const share = look.share(bar.spells, on, bar.by || 'me', within) || 0;
   // Pressed for its own sake too: a mark for every time.
   const presses = bar.presses ? look.casts(bar.spells).filter((c) => c.t >= 0) : [];
@@ -184,7 +187,11 @@ function keptLane(look, bar, on, within = look.spans, known) {
     press.append(WDW.spellPicture([bar.name, ...bar.spells]), spends(bar) ? sent(c) : '');
     box.append(press);
   }
-  for (const c of presses) box.append(asMissed(piece('mark-at', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}${how(c)}`), c));
+  for (const c of presses) {
+    const crit = crits.find((x) => Math.abs(x.t - c.t) < 0.3), mark = asMissed(piece('mark-at', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}${how(c)}` + (crit ? `, a critical for ${whole(crit.amount)}` : '')), c);
+    if (crit) mark.classList.add('crit');
+    box.append(mark);
+  }
   // Where its stacks ran out on them.
   const drops = bar.drops ? bar.drops(look) : [];
   for (const d of drops) {

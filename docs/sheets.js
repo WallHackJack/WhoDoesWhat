@@ -170,9 +170,9 @@ const subtlety = {
     return first && mark && mark.landed - first.t < 40 ? { from: first.t, to: mark.landed, amount: mark.burst, spell: 'Death Mark', until: "the first Death Mark's damage" } : null;
   },
   bars: [
-    { name: 'Garrote', on: 'boss', spells: ['Garrote'] },
-    { name: 'Rupture', on: 'boss', spells: ['Rupture'] },
-    { name: 'Hemorrhage', on: 'boss', spells: ['Hemorrhage'], presses: true, says: 'Your bleeds do 40% more while it is up. Every line is one Hemorrhage' },
+    { name: 'Garrote', on: 'boss', spells: ['Garrote'], says: 'Orange is a critical tick' },
+    { name: 'Rupture', on: 'boss', spells: ['Rupture'], says: 'Orange is a critical tick' },
+    { name: 'Hemorrhage', on: 'boss', spells: ['Hemorrhage'], presses: true, says: 'Your bleeds do 40% more while it is up. Every line is one Hemorrhage, orange if it was critical' },
     { name: 'Slice and Dice', on: 'self', spells: ['Slice and Dice'], says: 'Not graded: guides disagree on it for Death Mark builds' },
     { name: 'Death Mark', spells: ['Death Mark'], cooldown: 10, window: 6 },
     { name: 'Shank', spells: ['Shank'], cooldown: 10 },

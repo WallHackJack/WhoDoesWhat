@@ -10,7 +10,7 @@ const { length, cross } = WDW.spans;
 const el = (...all) => WDW.el(...all);
 const percent = (n) => Math.round(n * 100) + '%', clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 const whole = (n) => Math.round(n).toLocaleString();
-const WINDOW = 6, TICK = 2, BLEEDS = ['Garrote', 'Rupture'];
+const WINDOW = 6, BLEEDS = ['Garrote', 'Rupture'];
 const DIRECT = /^(?:Melee|Hemorrhage|Ghostly Strike|Shank|Eviscerate|Backstab|Ambush|Sinister Strike|Kick)$/;
 // The share of a hit stored for each combo point: the 12% the game gives, and a fifth more
 // that every Subtlety rogue in the logs had.
@@ -43,7 +43,7 @@ function all(look) {
     for (const [, name, amount, crit] of kept.hits) { const s = sums[name] = sums[name] || { times: 0, amount: 0, crits: 0 }; s.times++; s.amount += amount; if (crit) s.crits++; }
     const stored = Object.entries(sums).reduce((sum, [name, s]) => sum + storedOf(c.worth || c.points, name, s.amount), 0);
     // The same hits, each for what that ability did on average over the fight.
-    const usual = Object.entries(sums).reduce((sum, [name, s]) => sum + storedOf(c.worth || c.points, name, BLEEDS.includes(name) ? s.amount : s.times * mean(name)), 0);
+    const usual = Object.entries(sums).reduce((sum, [name, s]) => sum + storedOf(c.worth || c.points, name, s.times * mean(name)), 0);
     const target = detail.units.get(c.on), reach = target ? cross(target.melee, look.alive) : look.alive;
     return { t: c.t, points: c.points, worth: c.worth || c.points, lent: !!c.worth, energy: c.energy, on: c.on, landed: kept.landed ?? null, burst, stored, usual, sums, within, away: length(within) - length(cross(within, reach)),
       cap: capOf(kept.power, look.isUp(["Elune's Light"], 'self', 'anyone', c.t)) };
@@ -58,8 +58,8 @@ function all(look) {
     const capped = m.landed !== null && m.stored > m.burst * 1.02 + 30 && m.burst > limit * 0.93, got = m.burst / most;
     const hemo = share(['Hemorrhage'], m.on || 'boss', 'me', m.within), span = length(m.within) || 1;
     const bleeds = BLEEDS.map((name) => {
-      const up = share([name], m.on || 'boss', 'me', m.within), s = m.sums[name] || { times: 0, amount: 0 }, missed = (1 - up) * span / TICK;
-      return { name, up, ticks: s.times, amount: s.amount, lost: missed > 0.15 ? storedOf(m.worth, name, missed * (mean(name) || (s.times ? s.amount / s.times : 0))) : 0 };
+      const up = share([name], m.on || 'boss', 'me', m.within), s = m.sums[name] || { times: 0, amount: 0, crits: 0 }, missed = (1 - up) * span / WDW.BLEED_TICKS[name];
+      return { name, up, ticks: s.times, crits: s.crits, amount: s.amount, lost: missed > 0.15 ? storedOf(m.worth, name, missed * (mean(name) || (s.times ? s.amount / s.times : 0))) : 0 };
     });
     const hemos = look.casts(['Hemorrhage']).filter((c) => c.t > m.t && c.t <= m.within[0][1]).length, landedHemos = (m.sums.Hemorrhage || { times: 0 }).times;
     const at5 = m.worth ? m.stored / m.worth * top : 0, room = Math.max(0, most - m.burst);
@@ -145,7 +145,7 @@ WDW.markTip = function (look, m) {
     out.append(el('div', `mark-sum q-${letter}`, el('strong', '', percent(m.share)), el('span', '', `of ${m.exact ? '' : 'about '}${whole(m.most)}, the most it could do`)), bar, names);
   }
   row(good(m.full), 'Combo points', `${m.points} of 5` + (m.lent ? `, counted as ${m.worth}` : ''), m.full ? 0 : m.burstLost.points);
-  for (const b of m.bleeds) row(good(b.up >= 0.97), b.name, b.up ? `up ${percent(b.up)}, ${times(b.ticks, 'tick')}` : 'not up', b.lost);
+  for (const b of m.bleeds) row(good(b.up >= 0.97), b.name, b.up ? `up ${percent(b.up)}, ${times(b.ticks, 'tick')}` + (b.crits ? `, ${b.crits} crit` : '') : 'not up', b.lost);
   row(good(m.hemo >= 0.97), 'Hemorrhage debuff', m.hemo ? `up ${percent(m.hemo)}` : 'not up', m.burstLost.hemo);
   row(good(m.landedHemos >= ENOUGH || m.capped), 'Hemorrhages inside', `${m.hemos} cast` + (m.landedHemos < m.hemos ? `, ${m.landedHemos} hit` : ''), m.capped ? 0 : m.burstLost.hemos);
   row('', 'Slice and Dice', m.slice ? `up ${percent(m.slice)}` : 'not up');
