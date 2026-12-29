@@ -77,6 +77,7 @@ function track(look, className = '', reach = false, lasting = false) {
   for (const [a, b] of look.dead) box.append(piece('dead', a, b, seconds, 'Dead', `${clock(a)} to ${clock(b)}`));
   // Another main target, from its spawn to its death.
   for (const f of look.focus) if (!f.brief) box.append(piece('turned', f.from, f.to, seconds));
+  for (const h of look.held) box.append(piece('held', h.from, h.to, seconds, h.says, `${h.spell}, ${clock(h.from)} to ${clock(h.to)}, so this time isn't graded`));
   for (const [a, b] of look.brief) box.append(piece('turned brief', a, b, seconds, 'Totems are the main target', `${clock(a)} to ${clock(b)}, so what is kept on the boss isn't counted`));
   return box;
 }
@@ -452,7 +453,7 @@ function nearLanes(look, sheet) {
   const own = new Set(sheet.bars.map((bar) => bar.name)), out = [];
   const totem = look.up(['Windfury Totem'], 'raid', 'anyone');
   if (sheet.melee && totem.length) {
-    const hits = detail.gusts.filter(([, who]) => who === look.who), box = colored(track(look, 'kept marked'), { name: 'Windfury Totem', spells: [] }), stood = WDW.spans.without(WDW.spans.cross(totem, look.alive), detail.still.filter(([, , who]) => who === look.who));
+    const hits = detail.gusts.filter(([, who]) => who === look.who), box = colored(track(look, 'kept marked'), { name: 'Windfury Totem', spells: [] }), stood = WDW.spans.without(WDW.spans.without(totem, look.dead), detail.still.filter(([, , who]) => who === look.who));
     for (const [a, b] of stood) box.append(piece('up', a, b, detail.seconds, 'Windfury Totem', `The totem stood ${clock(a)} to ${clock(b)}`));
     for (const [t] of hits) box.append(piece('press', t, undefined, detail.seconds, 'Windfury hit', `At ${clock(t)}`));
     const share = length(look.spans) ? length(WDW.spans.cross(stood, look.spans)) / length(look.spans) : 0;

@@ -22,7 +22,7 @@ function sums(who, pulls) {
     mine.looks.push(look);
     mine.pulls++;
     mine.seconds += detail.seconds;
-    mine.alive += detail.seconds - length(look.dead);
+    mine.alive += length(look.alive);
     mine.deaths += look.deaths.length;
     mine.dead += length(look.dead);
     const t = detail.tally[who];
