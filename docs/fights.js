@@ -17,12 +17,15 @@
 //     enc:    the encounter's number,
 //     foes:   Map(guid -> { name, from, to, died, called }),   every creature not a raider's own, first and
 //             last seen; `called` when another of them summoned it
+//     soaks: [{ t, who, spell, into }],   big hits taken for others, `into` a totem or themselves
 //     doings: [{ t, guid, spell, begun }] }   what those cast, `begun` for the start of a cast
 // Times are seconds from the pull. A player goes by the name the log uses, which is what
 // raid.js piles by, and a creature by its guid. Pets and totems count for their owner.
 (function (WDW) {
 'use strict';
 
+// Del'lynar's Arcane Orb: thrown, and landing on whoever steps into it.
+const ORB = 1295752, ORB_HIT = 1295764;
 const EVENTS = /^(?:SPELL_(?:CAST_(?:SUCCESS|START)|ENERGIZE|MISSED|AURA_(?:APPLIED|REMOVED|REFRESH)|SUMMON|DAMAGE|PERIODIC_DAMAGE|HEAL|PERIODIC_HEAL|INTERRUPT|DISPEL)|SWING_(?:DAMAGE|MISSED)|RANGE_(?:DAMAGE|MISSED)|DAMAGE_SHIELD|UNIT_DIED)(?:_DOSE)?,/;
 // Casts this long before a pull were for it, as in raid.js.
 const PREPULL = 20;
@@ -88,7 +91,7 @@ WDW.fightReader = function (gaps = false) {
   const ownerOf = (guid) => names[owners[guid]];
   // Everyone's buffs and debuffs right now, fights or not: on -> "by spell" -> aura.
   const open = new Map(), totems = new Map();
-  let first = null, recent = [], begun = {}, hurt = {}, procs = [], swings = [], pull = null, started = 0, detail = null;
+  let first = null, recent = [], begun = {}, hurt = {}, procs = [], swings = [], pull = null, started = 0, detail = null, orb = null;
 
   const idOf = (guid, name) => (isPlayer(guid) ? name : guid);
   const tallyOf = (who) => detail.tally[who] = detail.tally[who] || blank();
@@ -185,10 +188,23 @@ WDW.fightReader = function (gaps = false) {
       if (foe) foe.to = t; else detail.foes.set(guid, { name, from: t, to: t, died: undefined, called: false });
     }
     if (!detail.foes.has(f[1])) return;
+    soaked(f, t);
     if (kind === 'SPELL_SUMMON' && detail.foes.has(f[5])) detail.foes.get(f[5]).called = true;
     if (kind === 'SPELL_CAST_SUCCESS' || kind === 'SPELL_CAST_START') {
       spells[f[9]] = f[10];
       detail.doings.push({ t, guid: f[1], spell: +f[9], begun: kind === 'SPELL_CAST_START' });
+    }
+  }
+
+  // A hit meant for somebody else that went into a raider's Grounding Totem, or that a raider
+  // stepped into: only what the log shows landing there.
+  function soaked(f, t) {
+    if (f[0] === 'SPELL_CAST_SUCCESS' && f[6] === 'Grounding Totem' && ownerOf(f[5])) detail.soaks.push({ t, who: ownerOf(f[5]), spell: f[10], into: f[6] });
+    else if (f[0] === 'SPELL_CAST_SUCCESS' && +f[9] === ORB) orb = { t, at: f[5], took: [] };
+    // Whoever the orb was thrown at is hit last. More than three on its way spare nobody more.
+    else if (+f[9] === ORB_HIT && (f[0] === 'SPELL_DAMAGE' || f[0] === 'SPELL_MISSED') && orb && t - orb.t < 6 && isPlayer(f[5]) && f[5] !== orb.at && !orb.took.includes(f[5]) && orb.took.length < 3) {
+      orb.took.push(f[5]);
+      detail.soaks.push({ t, who: f[6], spell: f[10] });
     }
   }
 
@@ -281,11 +297,12 @@ WDW.fightReader = function (gaps = false) {
       hurt = {};
       procs = [];
       swings = [];
+      orb = null;
       if (gaps) { open.clear(); totems.clear(); }
       // One that ran out where the log couldn't see.
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), doings: [] };
+      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
       for (const c of recent) {
         if (at - c.at <= PREPULL) detail.casts.push({ ...c, t: c.at - at, begun: c.begun - at });
         (detail.last[c.who] = detail.last[c.who] || {})[c.spell] = at - c.at;
