@@ -120,7 +120,7 @@ WDW.readyAt = function (sheet, detail, who) {
   const bonus = BONUS.filter((s) => on.has(s) && !used.has(s));
   bonus.forEach((s) => used.add(s));
   const share = base + bonus.length * BONUS_SHARE;
-  const made = { share, bonus, points: Math.min(TOP, share >= USUAL ? (share - USUAL) / (1 - USUAL) * MOST_UP : (share - USUAL) / USUAL * MOST_DOWN), places,
+  const made = { share, bonus, on: [...on].filter((s) => WDW.SPELLS[s]), stones: [stone(MAIN), stone(OFF)].filter(Boolean), points: Math.min(TOP, share >= USUAL ? (share - USUAL) / (1 - USUAL) * MOST_UP : (share - USUAL) / USUAL * MOST_DOWN), places,
     also: [...on].filter((s) => WDW.SPELLS[s] && !used.has(s)) };
   known.set(key, made);
   return made;
@@ -149,10 +149,24 @@ const spare = (sheet, ready) => suits(sheet).filter((s) => !ready.bonus.some((ha
   .map((s) => ({ bonus: true, name: nameOf(s), had: [], best: [s], weight: 0 }));
 // The best they had on, then bonuses, then what has a better choice, then what is missing.
 const ORDER = ['full', 'bonus', 'some', 'none', 'spare', 'unseen', 'extra'];
-const inOrder = (ready, more = []) => [...ready.places, ...more, ...ready.bonus.map((s) => ({ bonus: true, name: nameOf(s), had: [s], best: [], weight: 0 }))]
+// One drink that fills two places is one icon, as weak as the weaker of the two.
+function joined(places) {
+  const by = new Map(), out = [];
+  for (const p of places) {
+    const key = p.had.length && p.place !== 'weapon' ? p.had[0] : p.place, first = by.get(key);
+    if (!first) { by.set(key, { ...p, parts: [p] }); out.push(key); continue; }
+    first.parts.push(p);
+    first.name = `${first.name} and ${p.name.toLowerCase()}`;
+    first.weight += p.weight;
+    first.worth = Math.min(first.worth, p.worth);
+  }
+  return out.map((key) => by.get(key));
+}
+const inOrder = (ready, more = []) => [...joined(ready.places), ...more, ...ready.bonus.map((s) => ({ bonus: true, name: nameOf(s), had: [s], best: [], weight: 0 }))]
   .sort((a, b) => ORDER.indexOf(stateOf(a)) - ORDER.indexOf(stateOf(b)) || b.weight - a.weight);
 function says(p) {
   const had = [...new Set(p.had.map(nameOf))].join(' and ');
+  if (p.parts && p.parts.length > 1) { const lacking = p.parts.filter((o) => o.worth < 0.95); return `${nameOf(p.had[0])}, counted for both. ` + (lacking.length ? lacking.map((o) => `Better for ${o.name.toLowerCase()}: ${bestOf(o)}`).join('. ') : 'As good as it gets'); }
   if (p.extra) return 'Also on. It changes neither the share nor the grade';
   if (p.bonus && !p.had.length) return p.best[0] === CHILI ? 'A bonus worth 5% more. None of its fire is in the log for this fight' : 'A bonus worth 5% more. Going without costs nothing';
   if (p.bonus) return p.had[0] === CHILI ? 'A bonus, worth 5% more. Known by its fire during the fight, since no log shows it being eaten' : 'A bonus, worth 5% more, and never held against anyone without it';
@@ -187,6 +201,15 @@ WDW.readyPanel = function (sheet, detail, who) {
     })))];
 };
 
+// What it all cost: each thing they had on, and a stone or oil for each weapon.
+function worthOf(ready) {
+  const list = [...ready.on, ...ready.stones].map((s) => ({ name: nameOf(s), cost: WDW.useCost(WDW.SPELLS[s][0]) })).sort((a, b) => (b.cost || 0) - (a.cost || 0));
+  const total = list.reduce((sum, i) => sum + (i.cost || 0), 0), box = el('div', 'gold', WDW.money(total));
+  WDW.tip(box, { name: 'On at the pull', about: 'What it costs to have all this on, not what the fight used up',
+    draw: () => [el('div', 'list', ...list.flatMap((i) => [el('span', '', i.name), i.cost ? WDW.money(i.cost) : el('span', '', i.cost === 0 ? 'free' : 'no price')]))] });
+  return box;
+}
+
 // Everybody at one pull, the readiest first.
 WDW.readySection = function (graded, detail) {
   const all = graded.map((r) => ({ ...r, ready: WDW.readyAt(r.sheet, detail, r.who) })).filter((r) => r.ready && WDW.look(detail, r.who).mine.length)
@@ -194,7 +217,7 @@ WDW.readySection = function (graded, detail) {
     .sort((a, b) => b.ready.share - a.ready.share).filter((r, i, list) => list.findIndex((o) => o.who === r.who) === i);
   if (!all.length) return null;
   return el('section', 'graded wide', el('h5', '', 'Ready at the pull'), el('div', 'ready-rows',
-    ...all.map((r) => el('div', 'ready-row', WDW.raiderLabel(r.who), el('div', 'share ' + over(r.ready.share), percent(r.ready.share)), el('div', 'worth ' + (Math.round(r.ready.points) < 0 ? 'down' : 'up'), signed(r.ready.points)), el('div', 'ready-icons', ...inOrder(r.ready).filter((p) => !p.unseen).map((p) => face(p, 26)))))),
-    el('p', 'note', 'What everyone had on themselves as the fight began: flask, food, elixirs and weapon, against the best for their spec. Green is the best there is, pink a bonus that can take it past 100%, yellow has a better choice and dim is missing; hover for which. The points go on their grade.'));
+    ...all.map((r) => el('div', 'ready-row', WDW.raiderLabel(r.who), el('div', 'share ' + over(r.ready.share), percent(r.ready.share)), worthOf(r.ready), el('div', 'ready-icons', ...inOrder(r.ready).filter((p) => !p.unseen).map((p) => face(p, 26)))))),
+    el('p', 'note', 'What everyone had on themselves as the fight began: flask, food, elixirs and weapon, against the best for their spec. Green is the best there is, pink a bonus that can take it past 100%, yellow has a better choice and dim is missing; hover for which. It moves their grade a little.'));
 };
 })(globalThis.WDW = globalThis.WDW || {});
