@@ -34,7 +34,9 @@ const PLACES = {
   frost: ['Frost damage', { 21920: 1 }],
   nature: ['Nature damage', { 1250972: 1 }],
   healing: ['Healing elixir', { 1250926: 1, 1250925: 0.8, 1250924: 0.5, 1250922: 0.3 }],
-  mana: ['Mana regeneration', { 1250948: 1, 24363: 0.8, 1250932: 0.8, 1250944: 0.5, 1250942: 0.2 }],
+  mana: ['Mana regeneration', { 1250948: 1, 24363: 0.8, 1250944: 0.5, 1250942: 0.2 }],
+  // Health and mana both, a little of each. It goes with Mageblood, not instead of it.
+  regen: ['Regeneration', { 1250932: 1 }],
   holy: ['Holy damage', { 1310077: 1 }],
   health: ['Health elixir', { 1250931: 1, 1250920: 1, 1250928: 0.5, 3593: 0.3, 2378: 0.2 }],
   armor: ['Armor', { 1250920: 1, 11348: 0.9, 11349: 0.5, 12175: 0.5, 8095: 0.4, 8094: 0.3, 673: 0.2, 8091: 0.1 }],
@@ -72,6 +74,11 @@ const WANTS = {
   discipline: healer, holypriest: healer, restodruid: healer, holypaladin: healer, restoshaman: healer,
   paladintank: [flask(18, { 17628: 1, 17626: 1, ...Object.fromEntries(Object.keys(NATURAL).map((s) => [s, 0.8])) }), food(14, { ...STURDY, 1249520: 1, 1225780: 1 }), ['health', 14], ['armor', 14], ['spell', 12], ['holy', 8], ['crit', 8], weapon(10, { ...OILS, 22756: 0.8, 16138: 0.6, 16622: 0.6 }), ['strength', 4], ['rum', 5]],
 };
+// Mana back is worth having for everyone who runs on it; healers have it above.
+const MANA = { beastmastery: 8, marksmanship: 8, survival: 5, arcane: 8, fire: 8, frost: 8, affliction: 6, demonology: 6, destruction: 6, shadow: 8, balance: 8, elemental: 8, enhancement: 6, retribution: 5, paladintank: 5 };
+for (const key in MANA) WANTS[key] = [...WANTS[key], ['mana', MANA[key]]];
+// Counts like the rest for whoever has it on, and nobody is told they lack it.
+const EXTRA = [['mana', 4], ['regen', 4]];
 // Both hands want a stone.
 const TWO_HANDED_OUT = ['subtlety', 'combat', 'assassination', 'fury'];
 const MAIN = 15, OFF = 16;
@@ -91,7 +98,7 @@ WDW.readyAt = function (sheet, detail, who) {
   if (known.has(key)) return known.get(key);
   const on = new Set(wore);
   const gear = (detail.gear && detail.gear[who]) || [], stone = (slot) => WDW.ENCHANTS[(gear[slot] || [])[3]];
-  const used = new Set(), places = wants.map(([place, weight, name, fills]) => {
+  const used = new Set(), places = [...wants, ...EXTRA.filter(([place]) => !wants.some((w) => w[0] === place) && Object.keys(PLACES[place][1]).some((s) => on.has(+s)))].map(([place, weight, name, fills]) => {
     if (!fills) [name, fills] = PLACES[place];
     const order = Object.keys(fills).map(Number).sort((a, b) => fills[b] - fills[a]), best = order.filter((s) => fills[s] === 1 && WDW.SPELLS[s] && (place === 'food' || priced(s)));
     let had, worth;
@@ -108,7 +115,6 @@ WDW.readyAt = function (sheet, detail, who) {
   });
   const told = places.filter((p) => !p.unseen), all = told.reduce((sum, p) => sum + p.weight, 0);
   const base = told.reduce((sum, p) => sum + p.weight * p.worth, 0) / all;
-  for (const p of places) p.short = p.unseen ? 0 : p.weight * (1 - p.worth) / all;
   // No log shows a chili being eaten or worn, only its fire on whoever they hit.
   if (((detail.tally[who] || {}).damage || {})['Dragonbreath Chili']) on.add(CHILI);
   const bonus = BONUS.filter((s) => on.has(s) && !used.has(s));
@@ -133,19 +139,22 @@ WDW.signed = signed;
 // Bonuses took it past everything there is to have on.
 const over = WDW.overFull = (share) => (Math.round(share * 100) > 100 ? 'over' : '');
 
-const stateOf = (p) => (p.bonus ? 'bonus' : p.unseen ? 'unseen' : p.worth >= 0.95 ? 'full' : p.worth ? 'some' : 'none');
+const stateOf = (p) => (p.extra ? 'extra' : p.bonus ? (p.had.length ? 'bonus' : 'spare') : p.unseen ? 'unseen' : p.worth >= 0.95 ? 'full' : p.worth ? 'some' : 'none');
 const bestOf = (p) => either([...new Set(p.best.map(nameOf))].slice(0, 3));
-// The bonuses that would suit a spec (not chili, which the log can miss), any one of the Blasted Lands ones being enough.
-const suits = (sheet) => (sheet.role === 'healer' ? [[10692, 10693]] : sheet.role === 'tank' ? [[5665], [11371], [10668, 10667, 10669]]
-  : sheet.melee ? [[5665], agile === WANTS[sheet.key] ? [10669, 10667] : [10667, 10669]] : hunter === WANTS[sheet.key] ? [[5665], [10669]] : [[10692]]);
+// The bonuses that would suit a spec, first choice of each kind first: any Blasted Lands one will do.
 const BLASTED = [10667, 10668, 10669, 10692, 10693];
-const spare = (sheet, ready) => suits(sheet).filter((list) => !ready.bonus.some((s) => list.includes(s) || (BLASTED.includes(s) && BLASTED.includes(list[0]))));
+const suits = (sheet) => { const wants = WANTS[sheet.key]; return sheet.role === 'healer' || (sheet.role !== 'tank' && !sheet.melee && wants !== hunter) ? [10692]
+  : wants === hunter ? [5665, 10669] : [5665, CHILI, sheet.role === 'tank' ? 10668 : wants === agile ? 10669 : 10667]; };
+const spare = (sheet, ready) => suits(sheet).filter((s) => !ready.bonus.some((had) => had === s || (BLASTED.includes(s) && BLASTED.includes(had))))
+  .map((s) => ({ bonus: true, name: nameOf(s), had: [], best: [s], weight: 0 }));
 // The best they had on, then bonuses, then what has a better choice, then what is missing.
-const ORDER = ['full', 'bonus', 'some', 'none', 'unseen'];
-const inOrder = (ready) => [...ready.places, ...ready.bonus.map((s) => ({ bonus: true, name: nameOf(s), had: [s], best: [], weight: 0 }))]
+const ORDER = ['full', 'bonus', 'some', 'none', 'spare', 'unseen', 'extra'];
+const inOrder = (ready, more = []) => [...ready.places, ...more, ...ready.bonus.map((s) => ({ bonus: true, name: nameOf(s), had: [s], best: [], weight: 0 }))]
   .sort((a, b) => ORDER.indexOf(stateOf(a)) - ORDER.indexOf(stateOf(b)) || b.weight - a.weight);
 function says(p) {
   const had = [...new Set(p.had.map(nameOf))].join(' and ');
+  if (p.extra) return 'Also on. It changes neither the share nor the grade';
+  if (p.bonus && !p.had.length) return p.best[0] === CHILI ? 'A bonus worth 5% more. None of its fire is in the log for this fight' : 'A bonus worth 5% more. Going without costs nothing';
   if (p.bonus) return p.had[0] === CHILI ? 'A bonus, worth 5% more. Known by its fire during the fight, since no log shows it being eaten' : 'A bonus, worth 5% more, and never held against anyone without it';
   if (p.unseen) return "The log can't show whether one was on, so this isn't counted";
   if (!p.had.length) return `Nothing. Best: ${bestOf(p)}`;
@@ -162,13 +171,20 @@ function face(p, size) {
 WDW.readyPanel = function (sheet, detail, who) {
   const ready = WDW.readyAt(sheet, detail, who);
   if (!ready) return [];
-  const order = inOrder(ready);
-  const short = [...ready.places].filter((p) => p.short * MOST_DOWN >= 0.3).sort((a, b) => b.short - a.short).slice(0, 3);
+  const missed = spare(sheet, ready), also = [...new Map(ready.also.map((s) => [nameOf(s), s])).values()].map((s) => ({ extra: true, name: nameOf(s), had: [s], best: [], weight: 0 }));
+  const note = (p) => (p.extra ? 'Also on' : p.bonus ? (p.had.length ? 'Bonus' : 'Bonus, not on') : p.unseen ? "Can't tell" : p.had.length ? [...new Set(p.had.map(nameOf))].join(' and ') : 'Missing');
+  const item = (p) => el('li', stateOf(p), face(p, 30), el('span', '', el('b', '', p.name), el('span', 'note', note(p))));
+  // With none of several on, one stands for them all until it is pressed.
+  const folded = missed.length > 1 && missed.length === suits(sheet).length, rows = inOrder(ready, [...(folded ? [{ ...missed[0], fold: true }] : missed), ...also]);
   return [el('div', 'ready', el('h5', '', 'Ready at the pull ', el('b', over(ready.share), percent(ready.share)), el('span', 'worth ' + (Math.round(ready.points) < 0 ? 'down' : 'up'), `${signed(ready.points)} on the grade`)),
-    el('ul', '', ...order.map((p) => el('li', stateOf(p), face(p, 30), el('span', '', el('b', '', p.name), el('span', 'note', p.bonus ? 'Bonus' : p.unseen ? "Can't tell" : p.had.length ? [...new Set(p.had.map(nameOf))].join(' and ') : 'Nothing'))))),
-    short.length ? el('p', 'note', 'Would add the most: ', short.map((p) => `${bestOf(p)}`).join('; ') + '.') : el('p', 'note', 'Nothing left to add.'),
-    ...(spare(sheet, ready).length ? [el('p', 'note', `Not on, but a nice bonus: ${spare(sheet, ready).map((list) => nameOf(list[0])).join(', ')}.`)] : []),
-    ...(ready.also.length ? [el('p', 'note', `Also on: ${[...new Set(ready.also.map(nameOf))].join(', ')}.`)] : []))];
+    el('ul', '', ...rows.map((p) => {
+      if (!p.fold) return item(p);
+      const icon = WDW.SPELLS[p.best[0]], button = el('button', 'fold', el('span', 'ready-icon spare', WDW.picture(icon[2], icon[1], 30)), el('span', '', el('b', '', `${missed.length} bonus items`), el('span', 'note', 'None on. Show them')));
+      button.type = 'button';
+      const row = el('li', 'spare', button);
+      button.addEventListener('click', () => row.replaceWith(...missed.map(item)));
+      return row;
+    })))];
 };
 
 // Everybody at one pull, the readiest first.
