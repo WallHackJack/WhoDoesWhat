@@ -14,7 +14,8 @@ div.ready li.none b { color: var(--wipe); }
 div.ready > p { margin-top: 10px; }
 .ready-icon { flex: none; display: inline-flex; border-radius: 4px; outline: 2px solid var(--herb); }
 .ready-icon img { display: block; }
-.ready-icon.some { outline-color: #e08a2e; }
+.ready-icon.some { outline-color: var(--gold); }
+.ready-icon.bonus { outline-color: #ff7ac8; }
 .ready-icon.none { outline: 1px dashed var(--wipe); }
 .ready-icon.none > *, .ready-icon.unseen > * { opacity: .3; filter: grayscale(1); }
 .ready-icon.unseen { outline: 1px dashed var(--soft); }
