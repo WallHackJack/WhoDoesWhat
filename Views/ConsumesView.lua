@@ -308,10 +308,30 @@ local function MakeCard()
     card.hover:SetColorTexture(1, 1, 1, 0.04)
     card.arrow = card:CreateTexture(nil, "OVERLAY")
     card.arrow:SetSize(12, 12)
-    card.face = card:CreateTexture(nil, "ARTWORK")
-    card.face:SetSize(CARD_H, CARD_H)
-    card.face:SetPoint("TOPLEFT", 3, 0)
     return card
+end
+
+-- The face beside pull `key`: a creature display id, or false for the skull. Each
+-- pull keeps its own texture and is drawn once, since the client takes a moment
+-- to draw one and a refresh would blank it again.
+local function PlaceFace(card, key, display)
+    local face = page.faces[key]
+    if not face then
+        face = page.content:CreateTexture(nil, "ARTWORK")
+        face:SetSize(CARD_H, CARD_H)
+        page.faces[key] = face
+    end
+    face:SetParent(card)
+    face:ClearAllPoints()
+    face:SetPoint("TOPLEFT", card, "TOPLEFT", 3, 0)
+    face:Show()
+    if face.display == display then return end
+    face.display = display
+    if display then
+        SetPortraitTextureFromCreatureDisplayID(face, display)
+    else
+        face:SetTexture(NO_FACE)
+    end
 end
 
 -- ---------------------------------------------------------------------------
@@ -333,12 +353,7 @@ local function DrawFight(fight, y, width)
         or "Interface\\Buttons\\UI-PlusButton-Up")
     local left = fight.face ~= nil and CARD_H or 0
     card.arrow:SetPoint("TOPLEFT", 10 + left, -12)
-    card.face:SetShown(fight.face ~= nil)
-    if fight.face then
-        SetPortraitTextureFromCreatureDisplayID(card.face, fight.face)
-    elseif fight.face == false then
-        card.face:SetTexture(NO_FACE)
-    end
+    if fight.face ~= nil then PlaceFace(card, fight.key, fight.face) end
     card:SetScript("OnClick", function()
         page.expanded[fight.key] = not page.expanded[fight.key]
         Refresh_()
@@ -437,6 +452,7 @@ local function Refresh()
     page.raidDD:Sync()
 
     ReleaseAll(page.cards)
+    for _, face in pairs(page.faces) do face:Hide() end
     ReleaseAll(page.icons)
     ReleaseAll(page.mores)
     ReleaseAll(page.warnings)
@@ -630,6 +646,7 @@ function WhoDoesWhat:BuildConsumesPage(parent)
     f.scroll, f.content = scroll, content
 
     f.cards = NewPool(MakeCard)
+    f.faces = {}
     f.icons = NewPool(MakeIcon)
     f.mores = NewPool(MakeMore)
     f.warnings = NewPool(MakeWarning)
