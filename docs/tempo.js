@@ -70,8 +70,8 @@ function track(look, className = '', reach = false, lasting = false) {
   const uncounted = lasting ? 'so a gap here is not held against anyone. While it was up it still did damage, and that counts' : "so this isn't counted";
   // A raider's own rows have only the phases with a name; the gray stripes are for the whole raid's.
   if (reach) {
-    const phases = WDW.phasesOf(look.detail), away = WDW.spans.without(WDW.spans.without([[0, seconds]], look.open), look.brief);
-    if (!look.who) for (const [a, b] of WDW.spans.without(away, phases.map((p) => [p.from, p.to]))) if (b - a > 1.5) box.append(piece('away', a, b, seconds, 'Boss out of reach', `Nobody in melee could hit it ${clock(a)} to ${clock(b)}, ${uncounted}`));
+    const phases = WDW.phasesOf(look.detail), away = WDW.spans.without(WDW.spans.without([[0, seconds]], reach === 'afar' ? look.afar : look.open), look.brief);
+    if (!look.who) for (const [a, b] of WDW.spans.without(away, phases.map((p) => [p.from, p.to]))) if (b - a > 1.5) box.append(piece('away', a, b, seconds, 'Boss out of reach', `${reach === 'afar' ? 'Nobody' : 'Nobody in melee'} could hit it ${clock(a)} to ${clock(b)}, ${uncounted}`));
     for (const p of phases) for (const [a, b] of WDW.spans.cross(away, [[p.from, p.to]])) box.append(piece('off', a, b, seconds, p.name, `${p.says}, ${clock(p.from)} to ${clock(p.to)}, ${uncounted}`));
   }
   if (reach && !look.who) for (const [a, b] of look.adds) box.append(piece('away adds', a, b, seconds, 'On something else', `Hitting adds ${clock(a)} to ${clock(b)}, so not graded`));
@@ -151,12 +151,12 @@ const asMissed = (node, c) => { if (c.failed) node.classList.add('failed'); else
 const railWidth = () => (innerWidth > 960 ? Math.max(Math.min(1500, innerWidth - 160), Math.min(1000, innerWidth - 40)) - 380 : innerWidth - 66);
 
 // Kept up: solid while it was, as tall as its stacks.
-function keptLane(look, bar, on, within = look.spans, known) {
+function keptLane(look, bar, on, within = bar.afar && on !== 'self' ? look.afarSpans : look.spans, known) {
   const { seconds } = look.detail, bosses = look.bosses.map((b) => b.guid);
   // Their own presses that put it there: as pictures, or as lines where they come too fast for those.
   const mine = look.who && !bar.each && !((bar.stacks || bar.by === 'anyone') && on !== 'self') && !bar.presses && !bar.proc && !spends(bar) && on !== 'raid' && WDW.spellPicture([bar.name, ...bar.spells]) ? look.casts(bar.spells).filter((c) => c.t >= 0 && (on === 'self' || bosses.includes(c.on))) : [];
   const pressed = mine, often = mine.length > seconds / 8;
-  const box = colored(track(look, (bar.proc ? 'proc' : 'kept') + (bar.presses || spends(bar) ? ' marked' : pressed.length ? ' marked' : ''), !['self', 'raid'].includes(on), WDW.lasts(bar.spells, on)), bar);
+  const box = colored(track(look, (bar.proc ? 'proc' : 'kept') + (bar.presses || spends(bar) ? ' marked' : pressed.length ? ' marked' : ''), !['self', 'raid'].includes(on) && (bar.afar || (look.far && WDW.farOff(bar.spells, 'boss')) ? 'afar' : true), WDW.lasts(bar.spells, on)), bar);
   const auras = look.auras(bar.spells, on, bar.by || 'me');
   // Every press by anybody that put it up again, and where it came from no press the log has.
   const strokes = bar.presses || bar.proc || spends(bar) || mine.length || ['self', 'raid'].includes(on) ? [] : look.detail.casts.filter((c) => c.t >= 0 && c.t <= seconds && (bar.by === 'anyone' || !look.who || c.who === look.who) && bar.spells.includes(look.name(c.spell))).flatMap((c) => {
@@ -164,6 +164,9 @@ function keptLane(look, bar, on, within = look.spans, known) {
     const a = auras.find((x) => (c.on ? x.on === c.on : x.by === c.who) && look.name(x.spell) === look.name(c.spell) && x.from <= c.t + 0.3 && x.to > c.t + 0.1);
     return a ? [{ t: c.t, name: look.name(c.spell), by: c.who, c, n: bar.stacks ? (a.steps.filter(([t]) => t <= c.t + 0.3).at(-1) || a.steps[0])[1] : 0 }] : [];
   });
+  // What goes up without a press shows each time it was renewed, unless that goes on all the time.
+  const pressless = !['self', 'raid'].includes(on) && !look.detail.casts.some((c) => c.on && bar.spells.includes(look.name(c.spell))), renewed = pressless ? auras.flatMap((a) => (a.again || []).filter((t) => t >= a.from && t <= a.to).map((t) => ({ t, name: look.name(a.spell), by: a.by, n: 0 }))) : [];
+  if (renewed.length && renewed.length <= seconds / 10) strokes.push(...renewed, ...auras.filter((a) => a.from > 0.1).map((a) => ({ t: a.from, name: look.name(a.spell), by: a.by, n: 0 })));
   if (strokes.length) box.classList.add('marked');
   if (bar.each) {
     // Several that do one job: a stretch for whichever was there first, in its own color.
@@ -1052,9 +1055,9 @@ const raidBox = (look, title, lanes, note) => el('section', 'graded wide', timed
 function debuffBox(look) {
   const { seconds } = look.detail, turns = look.focus.filter((f) => !f.brief && f.unit), follow = turns.length > 0;
   const boss = look.bosses[target] || (follow ? null : look.bosses[0]), on = boss ? boss.guid : 'boss';
-  const reach = boss && look.bosses.length > 1 ? WDW.spans.cross(WDW.spans.cross(boss.melee.length ? boss.melee : look.open, [[0, boss.died ?? seconds]]), look.main(boss)) : look.open;
+  const reach = (afar) => (boss && look.bosses.length > 1 ? WDW.spans.cross(WDW.spans.cross(afar ? WDW.spans.union([...boss.melee, ...(boss.shot || [])]) : boss.melee.length ? boss.melee : look.open, [[0, boss.died ?? seconds]]), look.main(boss)) : afar ? look.afar : look.open);
   const seen = (d) => look.up(d.spells, on, 'anyone').length > 0;
-  const lanes = WDW.RAID_DEBUFFS.filter(seen).map((d) => keptLane(look, { ...d, by: 'anyone' }, on, reach));
+  const lanes = WDW.RAID_DEBUFFS.filter(seen).map((d) => keptLane(look, { ...d, by: 'anyone' }, on, reach(d.afar)));
   const missing = WDW.RAID_DEBUFFS.filter((d) => ['Sunder Armor', WDW.LESS_ARMOR.name, 'Curse of the Elements', 'Judgement of Wisdom'].includes(d.name) && !seen(d)).map((d) => d.name);
   const button = (index, text) => {
     const pick = el('button', 'quiet', text);

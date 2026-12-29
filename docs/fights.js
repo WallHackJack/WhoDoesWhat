@@ -4,6 +4,7 @@
 //   { seconds, spells: { [id] = name },
 //     units:  Map(guid -> { guid, name, max, damage, died, hp: [[t, share]],
 //           melee: [[from, to]],   when raiders' weapons reached it
+//           shot: [[from, to]],    when raiders were casting at it
 //           from: { [who] = [[from, to]] } }),   and each raider's own
 //     auras:  [{ on, by, spell, from, to, steps: [[t, stacks]] }],
 //     casts:  [{ t, who, spell, on, begun, energy, cap, cost, points }],   t under 0 for just before the pull
@@ -154,7 +155,7 @@ WDW.fightReader = function (gaps = false) {
   // A creature being fought, from the health its line carries.
   function unit(guid, name, t, hp, max) {
     let u = detail.units.get(guid);
-    if (!u) detail.units.set(guid, u = { guid, name, max: 0, damage: 0, hp: [], melee: [], from: {} });
+    if (!u) detail.units.set(guid, u = { guid, name, max: 0, damage: 0, hp: [], melee: [], shot: [], from: {} });
     if (max > 0) {
       u.max = Math.max(u.max, max);
       if (!u.hp.length || t - u.hp.at(-1)[0] >= 1) u.hp.push([t, hp / max]);
@@ -311,6 +312,11 @@ WDW.fightReader = function (gaps = false) {
     }
     if (!detail.foes.has(f[1])) return;
     soaked(f, t);
+    // Whom a cast hit, on the cast; `missed` are those it didn't get.
+    if ((kind === 'SPELL_DAMAGE' || kind === 'SPELL_MISSED') && isPlayer(f[5])) {
+      const cast = detail.doings.findLast((d) => !d.begun && d.guid === f[1] && t - d.t < 2.5 && spells[d.spell] === f[10]), into = kind === 'SPELL_DAMAGE' || f[12] === 'ABSORB' ? 'hit' : 'missed';
+      if (cast && !(cast[into] = cast[into] || []).includes(f[6])) cast[into].push(f[6]);
+    }
     if (kind === 'SPELL_SUMMON' && detail.foes.has(f[5])) detail.foes.get(f[5]).called = true;
     if (kind === 'SPELL_CAST_SUCCESS' || kind === 'SPELL_CAST_START') {
       spells[f[9]] = f[10];
@@ -399,6 +405,7 @@ WDW.fightReader = function (gaps = false) {
     recent.push(mine);
     if (detail && GROUND.includes(f[10])) (detail.ground[who] = detail.ground[who] || []).push(laid(at - started));
     if (detail && f[10] === 'Death Mark') detail.marks.push(marking[who] = { t: at - started, who, on: mine.on, power: +f[16] || 0, hits: [] });
+    if (detail && mine.on && detail.units.has(mine.on)) stretch(detail.units.get(mine.on).shot, at - started);
     if (detail) detail.casts.push({ ...mine, t: at - started, begun: since - started });
   }
 
@@ -444,7 +451,8 @@ WDW.fightReader = function (gaps = false) {
           if (gaps && detail && !kind.startsWith('SPELL_AURA_APPLIED') && !(open.has(on) && open.get(on).has(by + ' ' + f[9]))) had(on, by + ' ' + f[9]);
           put(on, by, +f[9], at, kind.endsWith('_DOSE') ? +f[13] : 0);
           // What a boss puts on again, unless it does so all the time (mechanics.js).
-          if (kind === 'SPELL_AURA_REFRESH' && !isPlayer(f[1])) {
+          // The same for what a raider leaves on a creature without a press, like Gift of Arthas.
+          if (kind === 'SPELL_AURA_REFRESH' && (!isPlayer(f[1]) || isCreature(f[5]))) {
             const aura = open.get(on).get(by + ' ' + f[9]), all = aura.again = aura.again || [];
             if (at - (aura.latest || aura.from) > 3) all.push(at);
             aura.latest = at;

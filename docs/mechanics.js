@@ -8,6 +8,7 @@
 //         put on themselves; `each` gives every raider a row, as tall as its stacks out of `each`.
 //   boss  something on the boss or an add of its own.
 //   cast  a tick for every time one went off, and with `stop` for every time one was begun.
+//         `theirs` ones show in a raider's own chart where they hit that raider.
 //   phase the boss is out of reach (from PHASES, added by itself).
 //   add   something that spawns: up from its spawn to its death. `lasts` for one that never dies.
 // `key` rows show in every raider's own chart too, not only in the raid's.
@@ -16,7 +17,7 @@
 
 const row = (kind) => (name, says = '', more = {}) => ({ kind, name, spells: [name], says, ...more });
 const on = row('on'), boss = row('boss'), cast = row('cast'), add = row('add');
-const key = { key: true }, self = { self: true };
+const key = { key: true }, self = { self: true }, theirs = { theirs: true };
 
 // Adds that are the main target while they live, by encounter. Grades and uptimes follow.
 const FOCUS = { 3486: ['Fire Totem', 'Water Totem', 'Wind Totem', 'Earth Totem'], 3490: ['Avatar of Vengeance'] };
@@ -49,7 +50,7 @@ const MECHANICS = {
   1084: [
     add('Onyxian Whelp', 'They come in waves in the air phase'), add('Onyxian Lair Guard', 'Tank and kill', key), add('Onyxian Warder'),
     boss('Breath', 'The deep breath across the room', key), cast('Flame Breath', 'Fire in front of her'), on('Engulfing Flames', 'Burning from the deep breath'),
-    on('Bellowing Roar', 'Fear on the whole raid'), cast('Blast Nova', "The Lair Guards' explosion"), cast('Knock Away', 'On the tank'), cast('Wing Buffet', 'Knocks back whoever is in front'),
+    on('Bellowing Roar', 'Fear on the whole raid'), cast('Blast Nova', "The Lair Guards' explosion"), cast('Tail Sweep', 'Knocks back whoever stands behind her', theirs), cast('Knock Away', 'On the tank', theirs), cast('Wing Buffet', 'Knocks back whoever is in front', theirs),
   ],
   // Chillhowl
   3491: [
@@ -355,14 +356,16 @@ const DRAW = {
     stamped(box, look, r, auras.flatMap((a) => (r.stacks && r.stacks <= FEW ? a.steps.map(([t, n]) => [t, `${plural(n, 'stack')} on ${name(a)} at ${clock(t)}`, n]) : comes(a).map((t) => [t, `${name(a)} ${ran(a, t)}`, a.on]))));
     return [lane(r.name, plural(spans.length, 'time'), box, r.says, r.spells)];
   },
-  cast(look, r) {
-    const { piece, track, lane, colored, iconed, railWidth } = WDW.pieces, { detail } = look, all = detail.doings.filter((c) => r.spells.includes(detail.spells[c.spell]));
+  // With `who`, only the casts that hit that raider.
+  cast(look, r, who) {
+    const { piece, track, lane, colored, iconed, railWidth } = WDW.pieces, { detail } = look, all = detail.doings.filter((c) => r.spells.includes(detail.spells[c.spell]) && (!who || (c.hit || []).includes(who)));
     // Begun casts matter where stopping them is the point; it is known by nothing coming of them.
     const ticks = [];
     for (const c of all.filter((c) => c.begun === !!r.stop)) if (!ticks.length || c.t - ticks.at(-1).t > 0.4) ticks.push(c);
     if (!ticks.length) return [];
     const done = (c) => all.some((x) => !x.begun && x.guid === c.guid && x.t >= c.t && x.t < c.t + 6), box = colored(track(look, 'phase'), r);
-    const tells = (c) => `${clock(c.t)}` + (detail.foes.has(c.guid) ? ` from ${detail.foes.get(c.guid).name}` : '') + (r.stop ? (done(c) ? ', and it went off' : ', and it never went off') : '');
+    const tells = (c) => `${clock(c.t)}` + (detail.foes.has(c.guid) ? ` from ${detail.foes.get(c.guid).name}` : '') + (r.stop ? (done(c) ? ', and it went off' : ', and it never went off') : '')
+      + (who ? '' : (c.hit ? `, hit ${people(c.hit)}` : '') + (c.missed ? `${c.hit ? ' but' : ','} missed ${people(c.missed)}` : ''));
     const pictured = !!WDW.spellPicture([r.name, ...r.spells]), groups = [];
     // Casts too close together for a picture each share one, with their number on it.
     for (const c of ticks) {
@@ -371,14 +374,18 @@ const DRAW = {
       else groups.push([c]);
     }
     for (const g of groups) {
-      const press = piece('press' + (r.stop && !g.some(done) ? ' stopped' : ''), g[0].t, undefined, detail.seconds, r.name, g.length > 1 ? `${g.length} casts, at ${some(g.map(tells))}` : `At ${tells(g[0])}`);
+      const press = piece('press' + (r.stop && !g.some(done) ? ' stopped' : ''), g[0].t, undefined, detail.seconds, r.name, g.length > 1 ? `${g.length} casts, at ${g.map(tells).join(g.some((c) => c.hit) ? '; ' : ', ')}` : `At ${tells(g[0])}`);
       if (pictured) {
         iconed(press);
         press.append(WDW.spellPicture([r.name, ...r.spells]), g.length > 1 ? el('b', 'sent', String(g.length)) : '');
       }
       box.append(press);
     }
-    return [lane(r.name, r.stop ? `${ticks.filter((c) => !done(c)).length} of ${ticks.length} stopped` : plural(ticks.length, 'time'), box, r.says, r.spells)];
+    // Whom it hit most often, the raid over.
+    const struck = {};
+    if (r.theirs && !who) for (const c of ticks) for (const name of c.hit || []) struck[name] = (struck[name] || 0) + 1;
+    const most = Object.entries(struck).sort((x, y) => y[1] - x[1]).map(([name, n]) => `${WDW.displayName(name)} ${n}`);
+    return [lane(r.name, r.stop ? `${ticks.filter((c) => !done(c)).length} of ${ticks.length} stopped` : plural(ticks.length, 'time'), box, r.says + (most.length ? `. Hit: ${some(most, 20)}` : ''), r.spells)];
   },
   add(look, r) {
     const { piece, track, lane, colored } = WDW.pieces, { detail } = look, all = [...detail.foes.values()].filter((f) => f.name === r.name).sort((a, b) => a.from - b.from);
@@ -407,6 +414,7 @@ WDW.mechanicLanes = function (look, who) {
     if (!who) out.push(...DRAW[r.kind](look, r));
     else if (r.kind === 'soak') out.push(...DRAW.soak(look, r, who));
     else if (r.kind === 'on') out.push(ownLane(look, r, who));
+    else if (r.theirs) out.push(...DRAW.cast(look, r, who));
     else if (r.key) out.push(...DRAW[r.kind](look, r));
   }
   return out.filter(Boolean);

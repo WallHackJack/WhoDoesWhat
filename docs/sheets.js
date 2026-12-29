@@ -226,7 +226,7 @@ WDW.bites = function (look) {
 };
 // Both take 505 armor, and only one of them counts: in our logs swings on Sonya hit exactly
 // as hard with both on as with either, five Sunders under them each time.
-WDW.LESS_ARMOR = { name: 'Faerie Fire / CoR', spells: ['Faerie Fire', 'Curse of Recklessness'], each: true, says: 'Faerie Fire or Curse of Recklessness. They take the same armor and do not add up, so either one counts' };
+WDW.LESS_ARMOR = { name: 'Faerie Fire / CoR', spells: ['Faerie Fire', 'Curse of Recklessness'], each: true, afar: true, says: 'Faerie Fire or Curse of Recklessness. They take the same armor and do not add up, so either one counts' };
 const CAT_OPENER = [
   { name: 'Ravage', spells: ['Ravage', 'Shred', 'Pounce'] }, { name: 'Rake', spells: ['Rake'] },
   { name: 'Combat potion', any: true, spells: FRENZY.spells }, { name: 'Shred', spells: ['Shred'] },
@@ -338,21 +338,22 @@ WDW.combatPotions = WDW.potionSpells.filter((id) => /Frenzy|Spellblasting|Mender
 WDW.cooldownsOf = (kit) => WDW.COOLDOWNS.filter((c) => kit && kit.has(c.name));
 
 // Debuffs a raid wants on its boss. `any` are ones that do the same job.
+// `afar`: put up from range, so it can be kept on a boss no weapon reaches.
 WDW.RAID_DEBUFFS = [
   { name: 'Sunder Armor', spells: ['Sunder Armor'], stacks: 5 },
   { name: 'Expose Armor', spells: ['Expose Armor'] },
   WDW.LESS_ARMOR,
-  { name: 'Curse of the Elements', spells: ['Curse of the Elements'] },
+  { name: 'Curse of the Elements', spells: ['Curse of the Elements'], afar: true },
   { name: 'Judgement of Wisdom', spells: ['Judgement of Wisdom'] },
   { name: 'Judgement of Light', spells: ['Judgement of Light'] },
-  { name: 'Shadow Weaving', spells: ['Shadow Weaving'], stacks: 5 },
-  { name: 'Shadow Vulnerability', spells: ['Shadow Vulnerability'] },
-  { name: 'Fire Vulnerability', spells: ['Fire Vulnerability'], stacks: 5 },
-  { name: "Winter's Chill", spells: ["Winter's Chill"], stacks: 5 },
+  { name: 'Shadow Weaving', spells: ['Shadow Weaving'], stacks: 5, afar: true },
+  { name: 'Shadow Vulnerability', spells: ['Shadow Vulnerability'], afar: true },
+  { name: 'Fire Vulnerability', spells: ['Fire Vulnerability'], stacks: 5, afar: true },
+  { name: "Winter's Chill", spells: ["Winter's Chill"], stacks: 5, afar: true },
   { name: 'Demoralized', spells: ['Demoralizing Roar', 'Demoralizing Shout'], says: 'Roar or Shout' },
   { name: 'Thunder Clap', spells: ['Thunder Clap'] },
   { name: 'Gift of Arthas', spells: ['Gift of Arthas'] },
-  { name: "Hunter's Mark", spells: ["Hunter's Mark"] },
+  { name: "Hunter's Mark", spells: ["Hunter's Mark"], afar: true },
 ];
 // Buffs that come and go in a fight, by how many raiders have them.
 WDW.RAID_BUFFS = [
