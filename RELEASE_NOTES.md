@@ -7,5 +7,5 @@
 - Consumes: buffs you drank before entering the raid now count, including Blasted Lands buffs.
 - Consumes: now tracks frenzy, spellblasting, mender's, stoneshield and slaying potions, Juju Flurry, Ember and Chill, dynamite, Crystal Charges, thistle tea, rum and more.
 - Consumes: raiders without WhoDoesWhat get a warning icon, and more of what they used is picked up after each fight, Dark Runes included.
-- Consumes: long lists of icons now wrap onto more rows instead of ending in "+2 more".
+- Consumes: icons are bigger, and long lists wrap onto more rows.
 - Consumes: a new Import button fills in what raiders without WhoDoesWhat used, from your combat log or a Warcraft Logs report.

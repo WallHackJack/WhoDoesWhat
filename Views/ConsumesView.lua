@@ -18,15 +18,16 @@ local MARGIN = 12
 local TOP_H = 40
 local SCROLLBAR_W = UI.SCROLLBAR_W
 
-local CARD_H = 58          -- a closed fight card
+local CARD_H = 64          -- a closed fight card
 local CARD_GAP = 6
 local INFO_W = 230         -- the card's left column: name, result, cost
-local ICON = 34            -- a fight's item icons
+local ICON = 40            -- a fight's item icons
 local ICON_GAP = 8
-local ICON_ROW_H = 52      -- from one row of them to the next, counts included
-local SUB_H = 28           -- a raider's row inside an open card
-local SUB_ICON = 22
-local SUB_GAP = 4
+local ICON_ROW_H = 58      -- from one row of them to the next, counts included
+local SUB_H = 34           -- a raider's row inside an open card
+local SUB_ICON = 28
+local SUB_GAP = 6
+local ICONS_RIGHT = 36     -- room kept clear to the right of the icons
 local SUB_NAME_W = 150
 local SUB_COST_W = 90
 
@@ -212,7 +213,7 @@ local function PlaceIcon(card, entry, x, y, big)
         b.count:SetPoint("TOP", b, "BOTTOM", 0, -2)
         b.count:SetText("x" .. entry.count)
     else
-        b.count:SetFontObject("NumberFontNormalSmall")
+        b.count:SetFontObject("NumberFontNormal")
         b.count:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -1)
         b.count:SetText(entry.count > 1 and entry.count or "")
     end
@@ -231,18 +232,61 @@ local function Text(parent, font, color, x, y, text)
     return fs
 end
 
--- Icons from `x` to `right`, wrapping onto as many rows as they need. Returns
--- the height the rows after the first add.
-local function IconRows(card, list, x, y, right, big)
+-- "+N more", standing in for the icons a capped list leaves out; hovering
+-- names them, a click goes through to the card under it.
+local function MakeMore()
+    local b = CreateFrame("Button", nil, page.content)
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    b.text:SetPoint("LEFT", 2, 0)
+    b.text:SetTextColor(unpack(GREY))
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(self.text:GetText())
+        for i = self.from, #self.list do
+            local entry = self.list[i]
+            GameTooltip:AddDoubleLine(("|T%s:14|t %s x%d"):format(ItemIcon(entry.id),
+                GetItemInfo(entry.id) or "?", entry.count), Money(entry.copper), 1, 1, 1, 1, 1, 1)
+        end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function(self)
+        local click = self.card:GetScript("OnClick")
+        if click then click(self.card) end
+    end)
+    return b
+end
+
+-- Icons from `x` to `right`, wrapping onto as many rows as they need, or onto
+-- `maxRows` with the last two places given to "+N more". Returns the height the
+-- rows after the first add.
+local function IconRows(card, list, x, y, right, big, maxRows)
     local size, gap = big and ICON or SUB_ICON, big and ICON_GAP or SUB_GAP
     local step = size + gap
     local rowStep = big and ICON_ROW_H or step
     local perRow = math.max(1, math.floor((right - x + gap) / step))
-    for i, entry in ipairs(list) do
-        local col, row = (i - 1) % perRow, math.floor((i - 1) / perRow)
-        PlaceIcon(card, entry, x + col * step, y + row * rowStep, big)
+    local rows, shown = math.max(1, math.ceil(#list / perRow)), #list
+    if maxRows and rows > maxRows then
+        rows, shown = maxRows, math.max(0, perRow * maxRows - 2)
     end
-    return math.max(0, math.ceil(#list / perRow) - 1) * rowStep
+    local function Spot(i)
+        return x + (i - 1) % perRow * step, y + math.floor((i - 1) / perRow) * rowStep
+    end
+    for i = 1, shown do
+        local ix, iy = Spot(i)
+        PlaceIcon(card, list[i], ix, iy, big)
+    end
+    if shown < #list then
+        local more = Take(page.mores)
+        more:SetParent(card)
+        more:SetFrameLevel(card:GetFrameLevel() + 2)
+        more.card, more.list, more.from = card, list, shown + 1
+        more:SetSize(size * 2 + gap, size)
+        local mx, my = Spot(shown + 1)
+        more:SetPoint("TOPLEFT", card, "TOPLEFT", mx, -my)
+        more.text:SetText(Fill(L.LEDGER_MORE_ITEMS, { count = #list - shown }))
+    end
+    return (rows - 1) * rowStep
 end
 
 local function MakeCard()
@@ -266,7 +310,8 @@ end
 -- One fight
 -- ---------------------------------------------------------------------------
 
--- `fight`: { key, title, result, resultColor, accent, copper, lost, lostBy, uses }
+-- `fight`: { key, title, result, resultColor, accent, copper, lost, lostBy, uses,
+-- maxRows (of icons, nil for no limit) }
 local function DrawFight(fight, y, width)
     local raid = page.raid
     local card = Take(page.cards)
@@ -294,7 +339,7 @@ local function DrawFight(fight, y, width)
     if #list == 0 then
         Text(card, "GameFontHighlightSmall", GREY, INFO_W, 22, L.LEDGER_NOTHING_USED)
     else
-        h = h + IconRows(card, list, INFO_W, 6, width - 12, true)
+        h = h + IconRows(card, list, INFO_W, 6, width - ICONS_RIGHT, true, fight.maxRows)
     end
 
     if open then
@@ -310,7 +355,7 @@ local function DrawFight(fight, y, width)
             h = h + SUB_H
         end
         for _, r in ipairs(raiders) do
-            local name = Text(card, "GameFontHighlight", WHITE, 28, h + 6,
+            local name = Text(card, "GameFontHighlight", WHITE, 28, h + 11,
                 WhoDoesWhat:DisplayName(r.who))
             name:SetTextColor(ClassColor(r.who))
             name:SetWidth(SUB_NAME_W - 8)
@@ -318,12 +363,12 @@ local function DrawFight(fight, y, width)
                 local warn = Take(page.warnings)
                 warn:SetParent(card)
                 warn:SetFrameLevel(card:GetFrameLevel() + 2)
-                warn:SetPoint("TOPLEFT", card, "TOPLEFT", 9, -(h + 5))
+                warn:SetPoint("TOPLEFT", card, "TOPLEFT", 9, -(h + 9))
                 warn.who = r.who
             end
-            Text(card, "GameFontHighlightSmall", GOLD, 28 + SUB_NAME_W, h + 8, Money(r.copper))
+            Text(card, "GameFontHighlightSmall", GOLD, 28 + SUB_NAME_W, h + 12, Money(r.copper))
             h = h + SUB_H + IconRows(card, ItemTotals(raid, fight.uses, r.who),
-                28 + SUB_NAME_W + SUB_COST_W, h + 3, width - 12, false)
+                28 + SUB_NAME_W + SUB_COST_W, h + 3, width - ICONS_RIGHT, false)
         end
         if fight.lost and fight.lost > 0 then
             local names = {}
@@ -367,6 +412,7 @@ local function Refresh()
 
     ReleaseAll(page.cards)
     ReleaseAll(page.icons)
+    ReleaseAll(page.mores)
     ReleaseAll(page.warnings)
     ReleaseAll(page.texts)
     ReleaseAll(page.rules)
@@ -419,7 +465,7 @@ local function Refresh()
     end
     y = DrawFight({ key = "trash", title = L.LEDGER_BETWEEN_PULLS,
         result = L.LEDGER_TRASH_RESULT, resultColor = GREY, accent = { 0.5, 0.5, 0.5 },
-        copper = sum.trash, uses = raid.trash }, y, width)
+        copper = sum.trash, uses = raid.trash, maxRows = 1 }, y, width)
 
     -- The whole raid: every fight and the trash between them, merged.
     y = y + 8
@@ -436,7 +482,7 @@ local function Refresh()
     Merge(raid.trash)
     y = DrawFight({ key = "raid", title = L.LEDGER_WHOLE_RAID,
         result = Fill(L.LEDGER_RAIDERS_COUNT, { count = #sum.spenders }), resultColor = GREY,
-        accent = GOLD, copper = sum.copper, uses = all }, y, width)
+        accent = GOLD, copper = sum.copper, uses = all, maxRows = 2 }, y, width)
 
     UI.SetScrollHeight(page.scroll, y + 12)
 end
@@ -548,6 +594,7 @@ function WhoDoesWhat:BuildConsumesPage(parent)
 
     f.cards = NewPool(MakeCard)
     f.icons = NewPool(MakeIcon)
+    f.mores = NewPool(MakeMore)
     f.warnings = NewPool(MakeWarning)
     f.texts = NewPool(function() return content:CreateFontString(nil, "OVERLAY") end)
     f.rules = NewPool(function()
