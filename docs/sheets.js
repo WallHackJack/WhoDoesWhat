@@ -188,6 +188,7 @@ const cat = {
   bars: [
     { name: 'Rip', on: 'boss', spells: ['Rip'] },
     { name: 'Rake', on: 'boss', spells: ['Rake'] },
+    { name: 'Shred', spells: ['Shred', 'Claw'], ticks: true, says: 'Claw too' },
     { name: 'Faerie Fire', on: 'boss', by: 'anyone', spells: ['Faerie Fire'], says: "Anyone's counts" },
     { name: 'Shifting Power', spells: ['Shifting Power'], cooldown: 8 },
     { name: 'Ferocious Bite', spells: ['Ferocious Bite'], ticks: true },

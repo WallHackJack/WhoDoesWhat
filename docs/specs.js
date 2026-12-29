@@ -112,6 +112,8 @@ const eviscerates = (need) => strikes('Eviscerate', 'Eviscerates', (look, c) => 
 const BLASTING = ['Minor', 'Lesser', '', 'Greater', 'Superior', 'Major'].flatMap((size) => ['Spellblasting', "Mender's"].map((kind) => `${size} ${kind} Potion`.trim()));
 const POTION = { name: 'Potion', spells: WDW.potionSpells, cooldown: WDW.POTION_SECONDS, lasts: BLASTING, potion: true, icons: true };
 const RUNE = { name: 'Rune', spells: WDW.runeSpells, shared: WDW.stoneSpells, cooldown: WDW.LOCKOUT, icons: true, ifSeen: true };
+// Every press of a main button without a cooldown, for those seen using it.
+const every = (name, spells = [name], more) => ({ name, spells, ticks: true, ifSeen: true, ...more });
 const press = (name, cooldown, more) => ({ name, spells: [name], cooldown, lasts: [name], ...more });
 const own = (name, cooldown, more) => press(name, cooldown, { ifSeen: true, ...more });
 const saved = (name, cooldown) => own(name, cooldown, { saved: true });
@@ -145,7 +147,7 @@ sheet('fury', 'Warrior', 'Fury', 'Fury Warrior', 'damage', {
   bursts: ['Death Wish', 'Recklessness'],
   bars: [
     onSelf('Battle Shout'), onSelf('Flurry', { says: 'Three faster swings after a critical hit' }), SUNDER,
-    press('Bloodthirst', 6, { lasts: [] }), press('Whirlwind', 8), press('Reckless Swings', 15),
+    press('Bloodthirst', 6, { lasts: [] }), press('Whirlwind', 8), press('Reckless Swings', 15), every('Heroic Strike', ['Heroic Strike', 'Cleave'], { says: 'Cleave too' }),
     own('Death Wish', 180), saved('Recklessness', 1800), RAGE, ELUNE, BREADTH, FRENZY,
   ],
   marks: [
@@ -167,7 +169,7 @@ sheet('arms', 'Warrior', 'Arms', 'Arms Warrior', 'damage', {
     onBoss('Rend', { says: 'Swings at a rended target set off Bloodthrill, a free Overpower' }), onBoss('Deep Wound'), onSelf('Battle Shout'),
     press('Mortal Strike', 6, { lasts: [] }), proc('Bloodthrill', 'Overpower is ready'), press('Overpower', 5), press('Spearing Strike', 15), press('Slam', 10), press('Whirlwind', 10),
     { name: 'Execute', spells: ['Execute'], ticks: true, says: 'Under 20% health' },
-    own('Sweeping Strikes', 30, { saved: true }), saved('Recklessness', 1800), RAGE, ELUNE, BREADTH, FRENZY,
+    every('Heroic Strike', ['Heroic Strike', 'Cleave'], { says: 'Cleave too' }), own('Sweeping Strikes', 30, { saved: true }), saved('Recklessness', 1800), RAGE, ELUNE, BREADTH, FRENZY,
   ],
   marks: [
     rate('mortal', 'Mortal Strikes', 'Mortal Strike', 20, 3, 7.2, 'Save 30 rage for Mortal Strike as it comes back.'),
@@ -184,8 +186,8 @@ sheet('arms', 'Warrior', 'Arms', 'Arms Warrior', 'damage', {
 sheet('warriortank', 'Warrior', 'Protection', 'Protection Warrior', 'tank', {
   melee: true, strikes: strikes('Shield Slam', 'Shield Slams'),
   bars: [
-    SUNDER, anyones('Thunder Clap'), DEMO, onBoss('Rend'), onSelf('Battle Shout'), onSelf('Shield Block', { proc: true, says: 'Two blocks, or seven seconds' }),
-    press('Shield Block', 5, { name: 'Shield Block pressed', lasts: [] }), press('Shield Slam', 6), press('Revenge', 5),
+    { ...SUNDER, presses: true }, anyones('Thunder Clap'), DEMO, onBoss('Rend'), onSelf('Battle Shout'), onSelf('Shield Block', { proc: true, says: 'Two blocks, or seven seconds' }),
+    press('Shield Block', 5, { name: 'Shield Block pressed', lasts: [] }), press('Shield Slam', 6), press('Revenge', 5), every('Heroic Strike', ['Heroic Strike', 'Cleave'], { says: 'Cleave too' }),
     saved('Last Stand', 180), saved('Shield Wall', 900), RAGE, ELUNE, POTION,
   ],
   marks: [
@@ -209,7 +211,7 @@ const SLICE = onSelf('Slice and Dice'), POISON = onBoss('Deadly Poison', { spell
 const COLD = own('Cold Blood', 180);
 sheet('combat', 'Rogue', 'Combat', 'Combat Rogue', 'damage', {
   melee: true, strikes: eviscerates(5), bursts: ['Adrenaline Rush', 'Blade Flurry'],
-  bars: [SLICE, POISON, onBoss('Garrote', { ifSeen: true }), press('Shank', 8), own('Adrenaline Rush', 300), own('Blade Flurry', 120), COLD, ELUNE, EUREKA, BREADTH, FRENZY, TEA],
+  bars: [every('Sinister Strike', ['Sinister Strike', 'Backstab']), SLICE, POISON, onBoss('Garrote', { ifSeen: true }), press('Shank', 8), own('Adrenaline Rush', 300), own('Blade Flurry', 120), COLD, ELUNE, EUREKA, BREADTH, FRENZY, TEA],
   marks: [
     worn('slice', 'Slice and Dice', 'Slice and Dice', 22, 0.55, 0.93, { grace: 8 }),
     rate('sinister', 'Combo builders', ['Sinister Strike', 'Backstab'], 18, 11, 22, 'Press Sinister Strike more.'),
@@ -222,7 +224,7 @@ sheet('combat', 'Rogue', 'Combat', 'Combat Rogue', 'damage', {
 });
 sheet('assassination', 'Rogue', 'Assassination', 'Assassination Rogue', 'damage', {
   melee: true, strikes: eviscerates(3),
-  bars: [SLICE, POISON, onBoss('Garrote', { ifSeen: true }), onSelf('Venom', { says: 'From Shank' }), press('Shank', 10), COLD, ELUNE, EUREKA, BREADTH, FRENZY, TEA, saved('Vanish', 210)],
+  bars: [every('Mutilate'), SLICE, POISON, onBoss('Garrote', { ifSeen: true }), onSelf('Venom', { says: 'From Shank' }), press('Shank', 10), COLD, ELUNE, EUREKA, BREADTH, FRENZY, TEA, saved('Vanish', 210)],
   marks: [
     worn('slice', 'Slice and Dice', 'Slice and Dice', 20, 0.5, 0.93, { grace: 8 }),
     rate('mutilate', 'Mutilates', 'Mutilate', 20, 6, 12.5, 'Press Mutilate more.'),
@@ -242,7 +244,7 @@ sheet('assassination', 'Rogue', 'Assassination', 'Assassination Rogue', 'damage'
 // Some of them fight hand to hand, and are asked for that instead.
 const upClose = (look) => look.casts(['Raptor Strike', 'Strider Kick']).length / (length(look.alive) || 1) * 60 >= 3, afar = (look) => !upClose(look);
 const ASPECTS = ['Aspect of the Hawk', 'Aspect of the Beast'];
-const HUNTING = [onBoss('Serpent Sting'), anyones("Hunter's Mark"), { name: 'Aspect', on: 'self', spells: ASPECTS, says: 'Hawk, or Beast hand to hand' }, proc('Quick Shots', 'Faster shots, from the Hawk')];
+const HUNTING = [onBoss('Serpent Sting'), anyones("Hunter's Mark"), { name: 'Aspect', on: 'self', spells: ASPECTS, says: 'Hawk, or Beast hand to hand' }, proc('Quick Shots', 'Faster shots, from the Hawk'), every('Auto Shot')];
 const PACE = own('Rapid Fire', 180), MARKED = shared('mark', "Hunter's Mark", "Hunter's Mark", 6, 0.4, 0.97), STING = (weight) => kept('sting', 'Serpent Sting', 'Serpent Sting', weight, 0.45, 0.93);
 const ASPECT = worn('aspect', 'Aspect of the Hawk or Beast', ASPECTS, 6, 0.6, 0.98), AUTO = rate('auto', 'Auto Shots', 'Auto Shot', 8, 10, 23, 'Leave room for Auto Shot between the others, and stand still for it.', { only: afar });
 const HAND = [rate('raptor', 'Raptor Strikes', 'Raptor Strike', 14, 3, 7, ready('Raptor Strike'), { only: upClose }), rate('kick', 'Strider Kicks', 'Strider Kick', 10, 2.5, 6, ready('Strider Kick'), { only: upClose }),
@@ -302,7 +304,7 @@ const BLASTED = {
 const MAGE_BARS = [press('Fire Blast', 6), proc('Heating Up', 'Three stacks make Pyroblast instant'), onBoss('Pyroblast'), proc('Clearcasting', 'Your next spell is free')];
 sheet('arcane', 'Mage', 'Arcane', 'Arcane Mage', 'damage', {
   within: casting, strikes: PYRO, bursts: ['Arcane Power'],
-  bars: [onSelf('Arcane Blast', { stacks: 4 }), ...MAGE_BARS, onBoss('Ignite'), { ...SCORCHED, maybe: true }, proc('Missile Barrage', 'Arcane Missiles are quick and cheap'), own('Arcane Wrath', 10), ARCANE, PRESENCE, EUREKA, BEAST, WEAKNESSES, POTION, GEM, EVOCATION],
+  bars: [onSelf('Arcane Blast', { stacks: 4, presses: true }), ...MAGE_BARS, onBoss('Ignite'), { ...SCORCHED, maybe: true }, every('Scorch'), proc('Missile Barrage', 'Arcane Missiles are quick and cheap'), every('Arcane Missiles'), own('Arcane Wrath', 10), ARCANE, PRESENCE, EUREKA, BEAST, WEAKNESSES, POTION, GEM, EVOCATION],
   marks: [
     busy(20), rate('fireblast', 'Fire Blasts', 'Fire Blast', 16, 4, 8.3, 'Fire Blast heats up Pyroblast: press it whenever it is ready.'),
     rate('pyroblast', 'Pyroblasts', 'Pyroblast', 14, 1.4, 4, 'More Heating Up means more Pyroblasts.'),
@@ -314,7 +316,7 @@ sheet('arcane', 'Mage', 'Arcane', 'Arcane Mage', 'damage', {
 });
 sheet('fire', 'Mage', 'Fire', 'Fire Mage', 'damage', {
   within: casting, strikes: PYRO, bursts: ['Combustion', 'Arcane Power'],
-  bars: [SCORCHED, ...MAGE_BARS, onBoss('Ignite'), onSelf('Arcane Blast', { stacks: 4 }), own('Combustion', 180), ARCANE, PRESENCE, EUREKA, BEAST, WEAKNESSES, POTION, GEM, EVOCATION],
+  bars: [SCORCHED, every('Scorch'), every('Fireball'), ...MAGE_BARS, onBoss('Ignite'), onSelf('Arcane Blast', { stacks: 4, presses: true }), own('Combustion', 180), ARCANE, PRESENCE, EUREKA, BEAST, WEAKNESSES, POTION, GEM, EVOCATION],
   marks: [
     busy(22), rate('fireblast', 'Fire Blasts', 'Fire Blast', 16, 4, 8.3, 'Fire Blast heats up Pyroblast: press it whenever it is ready.'),
     rate('pyroblast', 'Pyroblasts', 'Pyroblast', 18, 1.4, 4, 'More Heating Up means more Pyroblasts.'),
@@ -326,7 +328,7 @@ sheet('fire', 'Mage', 'Fire', 'Fire Mage', 'damage', {
 });
 sheet('frost', 'Mage', 'Frost', 'Frost Mage', 'damage', {
   within: casting, strikes: strikes('Ice Lance', 'Ice Lances', withBuff('Fingers of Frost')),
-  bars: [anyones("Winter's Chill", ["Winter's Chill"], { stacks: 5 }), onSelf('Ice Barrier'), onSelf('Frigid Power', { says: 'From Ice Barrier' }), proc('Fingers of Frost', 'Ice Lance hits as if they were frozen'), proc('Missile Barrage', 'Arcane Missiles are quick and cheap'),
+  bars: [every('Frostbolt'), anyones("Winter's Chill", ["Winter's Chill"], { stacks: 5 }), onSelf('Ice Barrier'), onSelf('Frigid Power', { says: 'From Ice Barrier' }), proc('Fingers of Frost', 'Ice Lance hits as if they were frozen'), proc('Missile Barrage', 'Arcane Missiles are quick and cheap'), every('Arcane Missiles'),
     own('Cone of Cold', 10), EUREKA, BEAST, POTION, GEM, EVOCATION],
   marks: [
     busy(24), rate('frostbolt', 'Frostbolts', 'Frostbolt', 24, 7, 13.6, 'Frostbolt is the filler for everything: cast it more.'),
@@ -348,7 +350,7 @@ const CURSED = { ...kept('curse', 'Your curse', CURSES, 8, 0.5, 0.98, 10), get(l
 sheet('affliction', 'Warlock', 'Affliction', 'Affliction Warlock', 'damage', {
   within: casting,
   strikes: strikes('Shadow Bolt', 'Shadow Bolts', withBuff('Shadow Trance', 1, 'Nightfall')),
-  bars: [onBoss('Corruption'), { name: 'Bane of Agony', on: 'boss', spells: BANES }, onBoss('Siphon Life', { ifSeen: true }), onBoss('Wrack', { proc: true, says: 'The filler: stop it for anything above' }), CURSE, proc('Shadow Trance', 'Nightfall: an instant Shadow Bolt'), TAP, AMPLIFY, ...WARLOCK, saved('Death Coil', 120)],
+  bars: [onBoss('Corruption'), { name: 'Bane of Agony', on: 'boss', spells: BANES }, onBoss('Siphon Life', { ifSeen: true }), onBoss('Wrack', { proc: true, presses: true, says: 'The filler: stop it for anything above' }), CURSE, proc('Shadow Trance', 'Nightfall: an instant Shadow Bolt'), TAP, AMPLIFY, ...WARLOCK, saved('Death Coil', 120)],
   marks: [
     kept('corruption', 'Corruption', 'Corruption', 18, 0.55, 0.96, 6), kept('bane', 'Bane of Agony', BANES, 20, 0.55, 0.96, 6),
     ifKnown(kept('siphon', 'Siphon Life', 'Siphon Life', 14, 0.55, 0.95, 8), 'Siphon Life'), busy(20, 0.6, 0.96), CURSED,
@@ -364,7 +366,7 @@ sheet('affliction', 'Warlock', 'Affliction', 'Affliction Warlock', 'damage', {
 });
 sheet('demonology', 'Warlock', 'Demonology', 'Demonology Warlock', 'damage', {
   within: casting, strikes: strikes('Shadow Bolt', 'Shadow Bolts'),
-  bars: [{ name: 'Bane', on: 'boss', spells: BANES, says: 'Doom, or Agony when it dies too soon' }, onBoss('Corruption'), onBoss('Immolate', { ifSeen: true }), anyones('Demonic Brand', ['Demonic Brand'], { says: 'From Searing Pain, on what your demon attacks' }), CURSE, TAP, AMPLIFY, ...WARLOCK],
+  bars: [{ name: 'Bane', on: 'boss', spells: BANES, says: 'Doom, or Agony when it dies too soon' }, onBoss('Corruption'), onBoss('Immolate', { ifSeen: true }), anyones('Demonic Brand', ['Demonic Brand'], { says: 'From Searing Pain, on what your demon attacks' }), every('Searing Pain'), CURSE, TAP, AMPLIFY, ...WARLOCK],
   marks: [
     kept('bane', 'Bane', BANES, 20, 0.5, 0.95, 6), kept('corruption', 'Corruption', 'Corruption', 16, 0.5, 0.95, 6), ifKnown(kept('immolate', 'Immolate', 'Immolate', 10, 0.5, 0.92, 6), 'Immolate'),
     shared('brand', 'Demonic Brand', 'Demonic Brand', 10, 0.15, 0.85, 8), busy(26, 0.6, 0.96), CURSED, big(12, [AMPLIFY, EUREKA, POTION]),
@@ -373,7 +375,7 @@ sheet('demonology', 'Warlock', 'Demonology', 'Demonology Warlock', 'damage', {
 sheet('destruction', 'Warlock', 'Destruction', 'Destruction Warlock', 'damage', {
   within: casting, strikes: strikes('Conflagrate', 'Conflagrates'),
   bars: [onBoss('Immolate'), { name: 'Bane', on: 'boss', spells: BANES, says: 'Doom, or Agony when it dies too soon' }, onBoss('Corruption'), CURSE, onSelf('Shadow and Flame', { spells: ['Shadow', 'Flame'], says: 'From Conflagrate and Shadowburn' }),
-    press('Conflagrate', 10), press('Shadowburn', 15, { lasts: [] }), TAP, AMPLIFY, ...WARLOCK],
+    every('Incinerate'), press('Conflagrate', 10), press('Shadowburn', 15, { lasts: [] }), TAP, AMPLIFY, ...WARLOCK],
   marks: [
     kept('immolate', 'Immolate', 'Immolate', 18, 0.45, 0.93, 6), rate('conflagrate', 'Conflagrates', 'Conflagrate', 16, 2, 5.4, 'Conflagrate whenever it is ready and Immolate is up.'),
     kept('bane', 'Bane', BANES, 12, 0.45, 0.95, 6), kept('corruption', 'Corruption', 'Corruption', 10, 0.45, 0.95, 6),
@@ -385,6 +387,7 @@ sheet('destruction', 'Warlock', 'Destruction', 'Destruction Warlock', 'damage', 
 // Priests
 // ---------------------------------------------------------------------------
 
+const HEALS = every('Heal', ['Greater Heal', 'Heal', 'Lesser Heal', 'Flash Heal'], { says: 'Greater, Lesser and Flash Heals too' });
 const FOCUS = own('Inner Focus', 180), INFUSION = own('Power Infusion', 180), FIRE = onSelf('Inner Fire'), SERENITY = own('Serenity', 360), KNOWLEDGE = own('Burst of Knowledge', 360);
 sheet('shadow', 'Priest', 'Shadow', 'Shadow Priest', 'damage', {
   within: casting,
@@ -393,7 +396,7 @@ sheet('shadow', 'Priest', 'Shadow', 'Shadow Priest', 'damage', {
     return { rank: c.t < 6 ? 3 : pain && plague ? 3 : pain ? 2 : plague ? 1 : 0, has: [pain ? 'Shadow Word: Pain up' : 'no Shadow Word: Pain', plague ? 'Devouring Plague up' : 'no Devouring Plague'] };
   }),
   opener: [step('Mind Blast'), step('Shadow Word: Pain'), step('Devouring Plague'), step('Shadow Word: Death'), step('Vampiric Embrace'), step('Mind Blast'), step('Mind Flay')],
-  bars: [onBoss('Shadow Word: Pain'), onBoss('Devouring Plague'), onBoss('Vampiric Embrace'), anyones('Shadow Weaving', ['Shadow Weaving'], { stacks: 5 }), onBoss('Mind Flay', { proc: true, says: 'The filler' }),
+  bars: [onBoss('Shadow Word: Pain'), onBoss('Devouring Plague'), onBoss('Vampiric Embrace'), anyones('Shadow Weaving', ['Shadow Weaving'], { stacks: 5 }), onBoss('Mind Flay', { proc: true, presses: true, says: 'The filler' }),
     press('Mind Blast', 7.5), press('Shadow Word: Death', 18), FOCUS, EUREKA, BEAST, WEAKNESSES, POTION, RUNE],
   marks: [
     kept('pain', 'Shadow Word: Pain', 'Shadow Word: Pain', 20, 0.6, 0.97, 6), kept('plague', 'Devouring Plague', 'Devouring Plague', 16, 0.5, 0.95, 8),
@@ -413,7 +416,7 @@ const PENANCE = { key: 'penance', name: 'Penances', weight: 22, zero: 1, full: 3
   get(look, within) { const all = look.casts(['Penance']).filter((c) => inside(within, c.t)); return all.length ? all.filter((c, i) => !i || c.t - all[i - 1].t > 3).length / length(within) * 60 : null; } };
 sheet('discipline', 'Priest', 'Discipline', 'Discipline Priest', 'healer', {
   within: alive,
-  bars: [FIRE, { name: 'Penance', spells: ['Penance'], ticks: true }, { name: 'Power Word: Shield', spells: ['Power Word: Shield'], ticks: true }, own('Prayer of Mending', 10), INFUSION, FOCUS, SERENITY, KNOWLEDGE, POTION, RUNE, saved('Pain Suppression', 180)],
+  bars: [FIRE, { name: 'Penance', spells: ['Penance'], ticks: true }, { name: 'Power Word: Shield', spells: ['Power Word: Shield'], ticks: true }, every('Renew'), HEALS, own('Prayer of Mending', 10), INFUSION, FOCUS, SERENITY, KNOWLEDGE, POTION, RUNE, saved('Pain Suppression', 180)],
   marks: [
     PENANCE, rate('shields', 'Shields', 'Power Word: Shield', 20, 3, 15, 'Shield more people before the hits land.'), rolling('renew', 'Renews', ['Renew'], 14, 0.4, 2.5, 'Keep more Renews rolling.'),
     busy(20, 0.4, 0.88), worn('fire', 'Inner Fire', 'Inner Fire', 6, 0.5, 0.98), big(12, [INFUSION, FOCUS, POTION]),
@@ -422,7 +425,7 @@ sheet('discipline', 'Priest', 'Discipline', 'Discipline Priest', 'healer', {
 });
 sheet('holypriest', 'Priest', 'Holy', 'Holy Priest', 'healer', {
   within: alive,
-  bars: [FIRE, press('Prayer of Mending', 10, { lasts: [] }), { name: 'Renew', spells: ['Renew'], ticks: true }, { name: 'Flash Heal', spells: ['Flash Heal'], ticks: true }, { name: 'Prayer of Healing', spells: ['Prayer of Healing'], ticks: true }, INFUSION, FOCUS, SERENITY, KNOWLEDGE, POTION, RUNE],
+  bars: [FIRE, press('Prayer of Mending', 10, { lasts: [] }), { name: 'Renew', spells: ['Renew'], ticks: true }, HEALS, every('Power Word: Shield'), { name: 'Prayer of Healing', spells: ['Prayer of Healing'], ticks: true }, INFUSION, FOCUS, SERENITY, KNOWLEDGE, POTION, RUNE],
   marks: [
     rate('mending', 'Prayers of Mending', 'Prayer of Mending', 26, 1.8, 4.8, 'Prayer of Mending jumps by itself: send it out whenever it is ready.'), rolling('renew', 'Renews', ['Renew'], 20, 0.4, 3, 'Keep more Renews rolling.'),
     busy(24, 0.35, 0.78), worn('fire', 'Inner Fire', 'Inner Fire', 6, 0.5, 0.98), big(12, [INFUSION, FOCUS, POTION]),
@@ -437,7 +440,7 @@ sheet('holypriest', 'Priest', 'Holy', 'Holy Priest', 'healer', {
 sheet('balance', 'Druid', 'Balance', 'Balance Druid', 'damage', {
   within: casting, strikes: strikes('Starfire', 'Starfires', withBuff('Eclipse')),
   opener: [step('Wrath'), step('Insect Swarm'), step('Moonfire'), step('Starfire')],
-  bars: [onBoss('Moonfire'), onBoss('Insect Swarm'), FAERIE, onSelf('Eclipse', { proc: true, stacks: 4, says: 'From Wrath: quicker Starfires' }), proc('Clearcasting', 'Your next spell is free'), ELUNE, BEAST, POTION, RUNE, saved('Innervate', 360)],
+  bars: [every('Wrath'), onBoss('Moonfire'), onBoss('Insect Swarm'), FAERIE, onSelf('Eclipse', { proc: true, stacks: 4, says: 'From Wrath: quicker Starfires' }), proc('Clearcasting', 'Your next spell is free'), ELUNE, BEAST, POTION, RUNE, saved('Innervate', 360)],
   marks: [
     kept('moonfire', 'Moonfire', 'Moonfire', 18, 0.4, 0.85, 6), kept('swarm', 'Insect Swarm', 'Insect Swarm', 18, 0.45, 0.88, 6),
     timely(12, 'Starfires on Eclipse', 0.5, 1, 'Cast Wrath first: Starfire needs a charge of Eclipse.'), busy(28, 0.55, 0.94), shared('faerie', 'Faerie Fire', 'Faerie Fire', 4, 0.5, 0.97),
@@ -450,7 +453,7 @@ sheet('bear', 'Druid', ['Guardian', 'Feral'], 'Feral Bear', 'tank', {
   melee: true, short: 'Too little time as a bear to grade.',
   within: (look) => (look.casts(['Maul', 'Lacerate', 'Swipe', 'Primal Bite']).length < 8 ? [] : cross(look.spans, look.up(BEAR, 'self', 'anyone'))),
   strikes: strikes('Primal Bite', 'Primal Bites', (look, c) => { const n = Math.max(0, ...look.auras(['Lacerate'], 'boss', 'me').filter((a) => a.from <= c.t && a.to >= c.t).map((a) => a.steps.filter(([t]) => t <= c.t).at(-1)[1])); return { rank: n >= 5 ? 3 : n >= 3 ? 2 : n ? 1 : 0, has: [`${n} of 5 Lacerates`] }; }),
-  bars: [onBoss('Lacerate', { stacks: 5 }), FAERIE, DEMO, own('Primal Bite', 6), { name: 'Maul', spells: ['Maul'], ticks: true }, ELUNE, own('Damage Sigmoid', 300), saved('Barkskin', 60), saved('Frenzied Regeneration', 180), POTION],
+  bars: [onBoss('Lacerate', { stacks: 5, presses: true }), FAERIE, DEMO, own('Primal Bite', 6), { name: 'Maul', spells: ['Maul'], ticks: true }, every('Swipe'), ELUNE, own('Damage Sigmoid', 300), saved('Barkskin', 60), saved('Frenzied Regeneration', 180), POTION],
   marks: [
     kept('lacerate', 'Lacerate', 'Lacerate', 20, 0.6, 0.97, 8), rate('bite', 'Primal Bites', 'Primal Bite', 20, 2.5, 7.3, ready('Primal Bite'), { only: knows('Primal Bite') }),
     rate('fill', 'Lacerates and Swipes', ['Lacerate', 'Swipe'], 18, 12, 27, 'Lacerate, or Swipe at several, whenever nothing else is ready.'), rate('maul', 'Mauls', 'Maul', 14, 7, 20, 'Maul whenever you have 35 rage or more.', { only: tanked }),
@@ -529,7 +532,7 @@ sheet('enhancement', 'Shaman', 'Enhancement', 'Enhancement Shaman', 'damage', {
 sheet('elemental', 'Shaman', 'Elemental', 'Elemental Shaman', 'damage', {
   within: casting, bursts: ['Lightning Mastery'],
   strikes: strikes('Chain Lightning', 'Chain Lightnings'),
-  bars: [onBoss('Flame Shock'), proc('Clearcasting', 'A free spell: Chain Lightning in a long fight'), { name: 'Chain Lightning', spells: ['Chain Lightning'], ticks: true, says: 'Shown for its own sake: in a long fight it costs a lot of mana' }, { name: 'Fire totem', spells: ['Searing Totem', 'Magma Totem'], ticks: true, says: 'Searing or Magma Totem' }, own('Fire Nova', 6),
+  bars: [every('Lightning Bolt'), onBoss('Flame Shock'), proc('Clearcasting', 'A free spell: Chain Lightning in a long fight'), { name: 'Chain Lightning', spells: ['Chain Lightning'], ticks: true, says: 'Shown for its own sake: in a long fight it costs a lot of mana' }, { name: 'Fire totem', spells: ['Searing Totem', 'Magma Totem'], ticks: true, says: 'Searing or Magma Totem' }, own('Fire Nova', 6),
     MASTERY, saved('Mana Tide Totem', 300), ELUNE, BEAST, WEAKNESSES, POTION, RUNE],
   marks: [
     SHOCKED(22), busy(32, 0.5, 0.92), rate('bolts', 'Lightning Bolts and Chains', ['Lightning Bolt', 'Chain Lightning'], 26, 10, 24.5, 'Lightning Bolt is the filler for everything: cast it more.'), big(20, [MASTERY, ELUNE, POTION]),
@@ -549,6 +552,76 @@ sheet('restoshaman', 'Shaman', 'Restoration', 'Restoration Shaman', 'healer', {
 WDW.SHEETS.push(...sheets);
 
 // ---------------------------------------------------------------------------
+// Big damage cooldowns pressed together, for everyone who does damage
+// ---------------------------------------------------------------------------
+
+// Each with how long it lasts. Trinkets that lock each other out can't go together.
+const STACK = [['Death Wish', 30], ['Recklessness', 15], ["Elune's Light", 15], ['Eureka!', 8], ['Rapid Fire', 15], ['Bestial Wrath', 18], ['Rage of the Farseer', 25],
+  ['Lightning Mastery', 15], ['Blade Flurry', 15], ['Adrenaline Rush', 15], ['Arcane Power', 15], ['Combustion', 12], ['Eye of the Beast', 20], ['Analyzing Weaknesses', 20], ["Blackhand's Breadth", 20]]
+  .map(([name, lasts]) => ({ name, lasts, spells: [name], cooldown: (WDW.COOLDOWNS.find((c) => c.name === name) || { cooldown: 180 }).cooldown }));
+const DRUNK = { name: 'Combat potion', lasts: 30, spells: WDW.combatPotions, cooldown: WDW.POTION_SECONDS, shared: WDW.potionSpells };
+const LOCKED = ['Eye of the Beast', 'Analyzing Weaknesses'];
+// Waiting longer than this for the other one isn't asked of anybody.
+const PATIENCE = 30;
+
+// Every two they pressed in the fight, a press of the one used less against the nearest of the
+// other: how much of the shorter one the two shared. Apart only counts where they could have
+// gone together: the later one was ready when the earlier was pressed, or the earlier could
+// have waited a little without costing a use. The longer a cooldown is, the more it matters what it was pressed with.
+WDW.stacking = function (look) {
+  const all = [...STACK, DRUNK].map((c) => {
+    const u = look.uses(c.spells, c.cooldown, [], c.shared);
+    const presses = u.casts.map((p) => {
+      const name = look.name(p.spell), aura = [...look.auras([name], 'self', 'anyone'), ...look.auras([name], 'boss', 'me')].find((a) => Math.abs(a.from - p.t) < 1.5);
+      return { t: p.t, to: Math.min(look.detail.seconds, aura ? Math.max(aura.to, p.t + 1) : p.t + c.lasts) };
+    }).filter((p) => p.to > 3);
+    return { ...c, presses, ready: u.ready };
+  }).filter((c) => c.presses.length);
+  // With the other trinket of a locked pair already there, this one couldn't be.
+  const instead = (name, t) => LOCKED.includes(name) && all.some((c) => c.name !== name && LOCKED.includes(c.name) && c.presses.some((p) => Math.abs(p.t - t) < 30));
+  const pairs = [];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+    const [few, more] = [all[i], all[j]].sort((a, b) => a.presses.length - b.presses.length || b.cooldown - a.cooldown);
+    if (LOCKED.includes(few.name) && LOCKED.includes(more.name)) continue;
+    const taken = new Set();
+    for (const a of few.presses) {
+      const shared = (b) => Math.min(a.to, b.to) - Math.max(a.t, b.t);
+      const b = more.presses.filter((p) => !taken.has(p)).sort((x, y) => Math.max(0, shared(y)) - Math.max(0, shared(x)) || Math.abs(x.t - a.t) - Math.abs(y.t - a.t))[0];
+      const share = Math.max(0, Math.min(1, shared(b) / Math.min(a.to - a.t, b.to - b.t, few.lasts, more.lasts) / 0.85));
+      if (share > 0) taken.add(b);
+      const [early, late, first, second] = a.t <= b.t ? [a, b, few, more] : [b, a, more, few];
+      const next = first.presses.find((p) => p.t > early.t);
+      const sooner = second.ready.some(([from, to]) => from <= early.t + 3 && to >= late.t - 1);
+      const later = late.t - early.t <= PATIENCE && (!next || next.t >= late.t + first.cooldown);
+      if (share < 1 && ((!sooner && !later) || instead(few.name, b.t) || instead(more.name, a.t))) continue;
+      pairs.push({ weight: Math.max(few.cooldown, more.cooldown), share, presses: [[first.name, early.t], [second.name, late.t]] });
+    }
+  }
+  return pairs;
+};
+const stacked = (weight) => ({
+  key: 'stacked', name: 'Big cooldowns together', weight, zero: 0.3, full: 0.95, show: percent,
+  get(look) {
+    const pairs = WDW.stacking(look), sum = (of) => pairs.reduce((n, p) => n + of(p), 0);
+    return pairs.length ? { value: sum((p) => p.weight * p.share) / sum((p) => p.weight), pairs } : null;
+  },
+  // The press that went most against the rest, with what it should have gone with.
+  fix(m) {
+    const apart = m.pairs.filter((p) => p.share < 0.7), by = new Map();
+    for (const p of apart) p.presses.forEach(([name, t], i) => {
+      const key = name + t, one = by.get(key) || by.set(key, { name, t, cost: 0, others: [] }).get(key);
+      one.cost += p.weight * (1 - p.share);
+      one.others.push(p.presses[1 - i]);
+    });
+    const worst = [...by.values()].sort((a, b) => b.cost - a.cost)[0];
+    if (!worst) return 'Press your big cooldowns closer together, all within a few seconds.';
+    const others = worst.others.sort((a, b) => a[1] - b[1]).slice(0, 3).map(([name, t]) => `${name} (${clock(t)})`);
+    return `Press your big cooldowns together. ${worst.name} at ${clock(worst.t)} was apart from ${others.length > 1 ? others.slice(0, -1).join(', ') + ' and ' + others.at(-1) : others[0]}.`;
+  },
+});
+for (const s of WDW.SHEETS) if (s.role === 'damage') s.marks.push(stacked(18));
+
+// ---------------------------------------------------------------------------
 // A bar is the color of its ability's picture (spells.js). These have no picture, a gray one,
 // or one too close to the bar beside it.
 // ---------------------------------------------------------------------------
@@ -559,6 +632,8 @@ Object.assign(WDW.HUES, {
   'Shield Block pressed': '#6d8aa1', 'Shield Slam': '#a97f49', Revenge: '#b99c7c', 'Last Stand': '#b9762f',
   // Rogue
   Venom: '#6fae3c',
+  // Druid, as a cat
+  Shred: '#e8a552',
   // Hunter
   'Serpent Sting': '#6d9b35', 'Quick Shots': '#69b0c4', 'Bestial Wrath': '#a84049', 'Rapid Fire': '#c41c1c', Intimidation: '#857a74',
   // Mage
