@@ -199,6 +199,11 @@ function keptLane(look, bar, on, within = look.spans, known) {
     box.append(press);
   }
   const share = look.share(bar.spells, on, bar.by || 'me', within) || 0;
+  if (bar.named) {
+    // Which of them it was, the longest first: mostly one by its name, several as what they are.
+    const which = bar.spells.map((s) => [s, look.share([s], on, bar.by || 'me', within) || 0]).filter(([, n]) => n >= 0.01).sort((a, b) => b[1] - a[1]);
+    if (which.length) return lane(which.filter(([, n]) => n >= 0.05).length < 2 ? which[0][0] : 'Seals', percent(known ? known.value : share), box, 'Time with any seal up: ' + which.map(([s, n]) => `${s} ${percent(n)}`).join(', '), which.map(([s]) => s));
+  }
   // Pressed for its own sake too: a mark for every time.
   const presses = bar.presses ? look.casts(bar.spells).filter((c) => c.t >= 0) : [];
   if (often) for (const c of mine) box.append(asMissed(piece('mark-at', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}${how(c)}`), c));

@@ -502,9 +502,9 @@ sheet('restodruid', 'Druid', 'Restoration', 'Restoration Druid', 'healer', {
 
 const SEALS = ['Command', 'Righteousness', 'Fury', 'Wisdom', 'Light', 'the Crusader', 'Justice'].map((s) => 'Seal of ' + s);
 const JUDGED = ['Judgement of Wisdom', 'Judgement of the Crusader', 'Judgement of Light'];
-const SEAL = { name: 'A seal', on: 'self', spells: SEALS }, JUDGEMENT = { name: 'Judgement on it', on: 'boss', by: 'anyone', spells: JUDGED, says: "Wisdom, Light or the Crusader, anyone's" };
+const SEAL = { name: 'Seal up', on: 'self', spells: SEALS, each: true, named: true }, JUDGEMENT = { name: 'Judgement on the boss', on: 'boss', by: 'anyone', spells: JUDGED, says: "Wisdom, Light or the Crusader, anyone's" };
 const GROUND = onBoss('Consecration'), WRATH = { name: 'Hammer of Wrath', spells: ['Hammer of Wrath'], ticks: true, says: 'Under 20% health' };
-const SEALED = (weight) => worn('seal', 'A seal', SEALS, weight, 0.6, 0.98), JUDGES = rate('judgement', 'Judgements', 'Judgement', 18, 3.5, 7.4, ready('Judgement'));
+const SEALED = (weight) => worn('seal', 'Seal up', SEALS, weight, 0.6, 0.98), JUDGES = rate('judgement', 'Judgements', 'Judgement', 18, 3.5, 7.4, ready('Judgement'));
 const FAVOR = own('Divine Favor', 120);
 sheet('retribution', 'Paladin', 'Retribution', 'Retribution Paladin', 'damage', {
   melee: true, strikes: strikes('Hammer of Wrath', 'Hammers of Wrath'),

@@ -122,7 +122,7 @@ WDW.fightReader = function (gaps = false) {
     const from = Math.max(0, aura.from - started), to = at - started;
     if (to <= from) return;
     detail.auras.push({ on, by: aura.by, spell: aura.spell, from, to,
-      steps: aura.steps.map(([t, n]) => [Math.max(0, t - started), n]) });
+      steps: aura.steps.map(([t, n]) => [Math.max(0, t - started), n]), ...(aura.again && aura.again.length && { again: aura.again.filter((t) => t > started).map((t) => t - started) }) });
   }
   // It was already there at the pull. `key` is "by spell", and a name may have spaces.
   function had(on, key) {
@@ -333,6 +333,12 @@ WDW.fightReader = function (gaps = false) {
         else {
           if (gaps && detail && !kind.startsWith('SPELL_AURA_APPLIED') && !(open.has(on) && open.get(on).has(by + ' ' + f[9]))) had(on, by + ' ' + f[9]);
           put(on, by, +f[9], at, kind.endsWith('_DOSE') ? +f[13] : 0);
+          // What a boss puts on again, unless it does so all the time (mechanics.js).
+          if (kind === 'SPELL_AURA_REFRESH' && !isPlayer(f[1])) {
+            const aura = open.get(on).get(by + ' ' + f[9]), all = aura.again = aura.again || [];
+            if (at - (aura.latest || aura.from) > 3) all.push(at);
+            aura.latest = at;
+          }
         }
         return;
       }
