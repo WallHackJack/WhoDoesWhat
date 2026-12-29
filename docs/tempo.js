@@ -114,6 +114,9 @@ const SPENDERS = ['Rupture', 'Slice and Dice', 'Death Mark', 'Eviscerate', 'Expo
 const sent = (c) => (c.points > 0 ? el('b', 'sent', String(c.points)) : '');
 const withPoints = (c) => (c.points > 0 ? ` with ${c.points} combo point${c.points === 1 ? '' : 's'}` : '');
 
+// About how many pixels long the bars are.
+const railWidth = () => (innerWidth > 960 ? Math.max(Math.min(1500, innerWidth - 160), Math.min(1000, innerWidth - 40)) - 380 : innerWidth - 66);
+
 // Kept up: solid while it was, as tall as its stacks.
 function keptLane(look, bar, on, within = look.spans, known) {
   const { seconds } = look.detail, bosses = look.bosses.map((b) => b.guid);
@@ -126,6 +129,9 @@ function keptLane(look, bar, on, within = look.spans, known) {
     for (const a of auras) a.steps.forEach(([from, n], i) => {
       const to = Math.min(a.to, (a.steps[i + 1] || [a.to])[0]), node = piece('up', from, to, seconds, bar.name, `${n} of ${bar.stacks}, ${clock(from)} to ${clock(to)}`);
       node.style.height = Math.max(20, n / bar.stacks * (box.classList.contains('marked') ? 80 : 100)) + '%';
+      // The new count wherever it changes, if there is room before the next change.
+      const change = a.steps.slice(i + 1).find(([, m]) => m !== n), until = change ? change[0] : a.to;
+      if ((!i || a.steps[i - 1][1] !== n) && (until - from) / seconds * railWidth() > 12) node.append(el('b', 'sent count', String(n)));
       box.append(node);
     });
   } else for (const [a, b] of WDW.spans.union(auras.map((x) => [x.from, x.to]))) {

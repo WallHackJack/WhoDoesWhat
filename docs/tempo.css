@@ -266,3 +266,5 @@ img.spell { border-radius: 3px; flex: none; }
 .marked > .hit.plain { width: 4px; background: #fff; }
 .rage .line { stroke: #ff5a4a; stroke-width: 1.5; } .rage .fill { fill: #c8343a55; }
 .track .brim { background: #ffd10066; border-top: 2px solid #ffd100; z-index: 1; }
+/* A new count of stacks, where it starts. */
+.up .sent.count { left: 2px; top: auto; bottom: 2px; transform: none; margin: 0; z-index: 1; }
