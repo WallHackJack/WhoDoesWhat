@@ -149,8 +149,11 @@ WDW.fightReader = function (gaps = false) {
       stretch(u.melee, t);
       stretch(u.from[who] = u.from[who] || [], t);
     }
-    if (gaps && +f[9] === WINDFURY_PROC) procs.push([t, who]);
-    if (gaps && swing) swings.push([t, who]);
+    if (+f[9] === WINDFURY_PROC) {
+      detail.gusts.push([t, who]);
+      if (gaps) procs.push([t, who]);
+    }
+    if (swing) swings.push([t, who]);
     u.damage += amount;
     const second = Math.max(0, Math.floor(t)), rate = detail.dps[who] = detail.dps[who] || [];
     rate[second] = (rate[second] || 0) + amount;
@@ -273,7 +276,7 @@ WDW.fightReader = function (gaps = false) {
       swings = [];
       if (gaps) { open.clear(); totems.clear(); }
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, spells, units: new Map(), auras: [], casts: [], hits: [], gains: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), doings: [] };
+      detail = { seconds: 0, spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), doings: [] };
       for (const c of recent) {
         if (at - c.at <= PREPULL) detail.casts.push({ ...c, t: c.at - at, begun: c.begun - at });
         (detail.last[c.who] = detail.last[c.who] || {})[c.spell] = at - c.at;
@@ -300,6 +303,11 @@ WDW.fightReader = function (gaps = false) {
       if (!detail) return;
       detail.seconds = at - started;
       for (const [who, since] of totems) if (at - since > TOTEM_SECONDS) fell(who, at);
+      // When someone swung on and on without one of its hits, it wasn't reaching them.
+      for (const who of new Set(swings.map(([, who]) => who))) {
+        const mine = swings.filter((s) => s[1] === who).map(([t]) => t), edges = [0, ...detail.gusts.filter((g) => g[1] === who).map(([t]) => t), detail.seconds];
+        for (let i = 1; i < edges.length; i++) if (mine.filter((t) => t > edges[i - 1] && t < edges[i]).length >= DRY) detail.still.push([edges[i - 1], edges[i], who]);
+      }
       // A totem put down before the pull shows only by what it does: its hits, joined up
       // unless those who had it swung on and on for nothing in between.
       const lucky = new Set(procs.map(([, who]) => who)), swung = swings.filter(([, who]) => lucky.has(who)).map(([t]) => t);

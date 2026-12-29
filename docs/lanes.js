@@ -36,6 +36,12 @@ WDW.CHANNELS = ['Mind Flay', 'Wrack', 'Hurricane', 'Blizzard', 'Rain of Fire', '
 // Potions of every kind share this.
 WDW.POTION_SECONDS = 120;
 
+// Your own that hurt by themselves. They go on while nobody can reach the boss, so there
+// they count for a raider, and their absence doesn't count against one.
+WDW.LASTING = ['Garrote', 'Rupture', 'Rip', 'Rake', 'Rend', 'Deep Wound', 'Lacerate', 'Deadly Poison III', 'Deadly Poison IV', 'Deadly Poison V', 'Serpent Sting', 'Immolation Trap', 'Moonfire', 'Insect Swarm', 'Flame Shock',
+  'Corruption', 'Immolate', 'Bane of Agony', 'Bane of Doom', 'Curse of Agony', 'Curse of Doom', 'Siphon Life', 'Shadow Word: Pain', 'Devouring Plague', 'Pyroblast', 'Ignite'];
+WDW.lasts = (names, on) => on === 'boss' && names.every((n) => WDW.LASTING.includes(n));
+
 // Seconds to get to a new main target.
 const SWITCH = 5;
 // While a raider has one of these everything is free, so sitting on full energy wastes none.
@@ -128,8 +134,10 @@ class Look {
   isUp(names, on, by, t) { return this.auras(names, on, by).some((a) => a.from <= t + 0.05 && a.to >= t); }
   // Share of `within` that these were up, or null when there was no such time.
   share(names, on, by, within = this.spans) {
+    const up = this.up(names, on, by);
+    if (length(within) && WDW.lasts(names, on)) within = union([...within, ...without(cross(up, this.alive), this.open)]);
     const all = length(within);
-    return all ? length(cross(this.up(names, on, by), within)) / all : null;
+    return all ? length(cross(up, within)) / all : null;
   }
   // When any of these was last pressed before the pull, in seconds before it.
   before(names) {
@@ -137,7 +145,7 @@ class Look {
     return Math.min(Infinity, ...Object.keys(last).filter((id) => names.includes(this.name(id)) || names.includes(+id)).map((id) => last[id]));
   }
   // How often something with a cooldown was used and could have been: { used, possible,
-  // ready: spans it sat ready }. Using it sooner than its cooldown (Preparation) is fine.
+  // ready: spans it sat ready }. A long one is ready with the boss away too; an attack isn't. Using it sooner than its cooldown (Preparation) is fine.
   // `shared` are others on the same cooldown, whose uses leave less room for these.
   uses(names, cooldown, resets = [], shared = null) {
     const { spans: within } = this, casts = this.casts(names), all = shared ? this.casts([...names, ...shared]) : casts;
@@ -146,8 +154,8 @@ class Look {
     // In time order: when it became ready again.
     const free = resets.length ? this.casts(resets).map((c) => c.t) : [];
     const ready = [];
-    let at = Math.max(within.length ? within[0][0] : 0, cooldown - before), possible = 0;
-    for (const t of [...all.map((c) => c.t).filter((t) => t >= 0), end]) {
+    let at = Math.max(0, cooldown - before), possible = 0;
+    for (const t of [...all.map((c) => c.t).filter((t) => t >= 0), this.detail.seconds]) {
       const reset = free.find((f) => f < at && f < t);
       if (reset !== undefined) at = reset;
       if (t > at) ready.push([at, t]);
@@ -164,7 +172,7 @@ class Look {
       possible++;
     }
     const used = casts.length;
-    return { used, possible: Math.max(used, possible + pre - (all.length - used)), ready: cross(union(ready), within), casts };
+    return { used, possible: Math.max(used, possible + pre - (all.length - used)), ready: cross(union(ready), cooldown < 60 ? within : this.alive), casts, all };
   }
   // Seconds spent at full energy, which is energy wasted. It isn't logged, so it is worked
   // out from what each press left behind, ten a second and what else gave energy.

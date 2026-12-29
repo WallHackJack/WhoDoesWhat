@@ -58,12 +58,13 @@ function piece(className, from, to, seconds, name, line) {
 
 // An empty track. Only what is kept on the boss has the times it couldn't be hit marked
 // (`reach`): elsewhere they say nothing about the bars.
-function track(look, className = '', reach = false) {
+function track(look, className = '', reach = false, lasting = false) {
   const { seconds } = look.detail, box = el('div', 'track ' + className);
+  const uncounted = lasting ? 'so a gap here is not held against anyone. While it was up it still did damage, and that counts' : "so this isn't counted";
   if (reach) {
     const phases = WDW.phasesOf(look.detail), away = WDW.spans.without(WDW.spans.without([[0, seconds]], look.open), look.brief);
-    for (const [a, b] of WDW.spans.without(away, phases.map((p) => [p.from, p.to]))) if (b - a > 1.5) box.append(piece('away', a, b, seconds, 'Boss out of reach', `Nobody in melee could hit it ${clock(a)} to ${clock(b)}, so this isn't counted`));
-    for (const p of phases) for (const [a, b] of WDW.spans.cross(away, [[p.from, p.to]])) box.append(piece('off', a, b, seconds, p.name, `${p.says}, ${clock(p.from)} to ${clock(p.to)}, so this isn't counted`));
+    for (const [a, b] of WDW.spans.without(away, phases.map((p) => [p.from, p.to]))) if (b - a > 1.5) box.append(piece('away', a, b, seconds, 'Boss out of reach', `Nobody in melee could hit it ${clock(a)} to ${clock(b)}, ${uncounted}`));
+    for (const p of phases) for (const [a, b] of WDW.spans.cross(away, [[p.from, p.to]])) box.append(piece('off', a, b, seconds, p.name, `${p.says}, ${clock(p.from)} to ${clock(p.to)}, ${uncounted}`));
   }
   if (reach) for (const [a, b] of look.adds) box.append(piece('away adds', a, b, seconds, 'On something else', `Hitting adds ${clock(a)} to ${clock(b)}, so not graded`));
   for (const [a, b] of look.dead) box.append(piece('dead', a, b, seconds, 'Dead', `${clock(a)} to ${clock(b)}`));
@@ -105,7 +106,7 @@ const withPoints = (c) => (c.points > 0 ? ` with ${c.points} combo point${c.poin
 
 // Kept up: solid while it was, as tall as its stacks.
 function keptLane(look, bar, on, within = look.spans, known) {
-  const { seconds } = look.detail, box = colored(track(look, bar.proc ? 'proc' : 'kept', !['self', 'raid'].includes(on)), bar);
+  const { seconds } = look.detail, box = colored(track(look, bar.proc ? 'proc' : 'kept', !['self', 'raid'].includes(on), WDW.lasts(bar.spells, on)), bar);
   const auras = look.auras(bar.spells, on, bar.by || 'me');
   if (bar.stacks) {
     for (const a of auras) a.steps.forEach(([from, n], i) => {
@@ -118,7 +119,7 @@ function keptLane(look, bar, on, within = look.spans, known) {
     const by = bar.by === 'anyone' ? [...new Set(auras.filter((x) => x.from < b && x.to > a && shown.classes[x.by]).map((x) => WDW.displayName(x.by)))] : [];
     box.append(piece('up', a, b, seconds, bar.name, `${clock(a)} to ${clock(b)}, ${Math.round(b - a)} seconds` + (by.length ? `, from ${by.join(' and ')}` : '')));
   }
-  const share = length(within) ? length(WDW.spans.cross(WDW.spans.union(auras.map((a) => [a.from, a.to])), within)) / length(within) : 0;
+  const share = look.share(bar.spells, on, bar.by || 'me', within) || 0;
   // Pressed for its own sake too: a mark for every time.
   const presses = bar.presses ? look.casts(bar.spells).filter((c) => c.t >= 0) : [];
   if (spends(bar)) for (const c of look.casts(bar.spells).filter((x) => x.t >= 0)) {
@@ -144,6 +145,8 @@ function pressedLane(look, bar, label = bar.name) {
   const { seconds } = look.detail, box = colored(track(look, bar.potion ? 'pressed potion' : 'pressed'), bar);
   const u = look.uses(bar.spells, bar.cooldown, bar.resets, bar.shared);
   if (!bar.saved) for (const [a, b] of u.ready) if (b - a > 1) box.append(piece('ready', a, b, seconds, bar.name, `Ready and waiting ${clock(a)} to ${clock(b)}`));
+  // Something else on the same cooldown was used instead.
+  for (const c of u.all) if (!u.casts.includes(c)) box.append(piece('cooling', Math.max(0, c.t), Math.min(seconds, c.t + bar.cooldown), seconds, spellName(look.detail, c.spell), 'Used instead, on the same cooldown'));
   u.casts.forEach((c, i) => {
     const from = Math.max(0, c.t), next = u.casts[i + 1], name = spellName(look.detail, c.spell);
     const begun = beganAt(from), left = (a) => begun(a) && a.to - a.from > 3;
@@ -320,6 +323,28 @@ function healing(look) {
     + all.slice(0, 4).map(([name, d]) => `${name} ${percent(d[1] / total)}`).join(', ') + '.');
 }
 
+// What others gave this raider: Windfury for those who swing, and what else helps them.
+const FOR = { 'Leader of the Pack': 'physical', 'Battle Shout': 'melee', 'Trueshot Aura': 'physical', 'Moonkin Aura': 'caster' };
+function nearLanes(look, sheet) {
+  const { detail } = look, hunter = sheet.className === 'Hunter', healer = sheet.role === 'healer', kind = sheet.melee ? ['melee', 'physical'] : hunter ? ['physical'] : ['caster'];
+  const own = new Set(sheet.bars.map((bar) => bar.name)), out = [];
+  const totem = look.up(['Windfury Totem'], 'raid', 'anyone');
+  if (sheet.melee && totem.length) {
+    const hits = detail.gusts.filter(([, who]) => who === look.who), box = colored(track(look, 'kept'), { name: 'Windfury Totem', spells: [] }), stood = WDW.spans.without(WDW.spans.cross(totem, look.alive), detail.still.filter(([, , who]) => who === look.who));
+    for (const [a, b] of stood) box.append(piece('up', a, b, detail.seconds, 'Windfury Totem', `The totem stood ${clock(a)} to ${clock(b)}`));
+    for (const [t] of hits) box.append(piece('press', t, undefined, detail.seconds, 'Windfury hit', `At ${clock(t)}`));
+    const share = length(look.spans) ? length(WDW.spans.cross(stood, look.spans)) / length(look.spans) : 0;
+    out.push(lane('Windfury Totem', `${percent(share)}, ${hits.length}x`, box, 'The totem standing while this raider was alive, less any long stretch in which none of their swings set it off. Every line is one of their own Windfury hits', []));
+  }
+  for (const buff of WDW.RAID_BUFFS) {
+    if (buff.on === 'raid' || own.has(buff.name)) continue;
+    const got = look.auras(buff.spells, 'self', 'anyone').length;
+    if (buff.single ? !got : !kind.includes(FOR[buff.name]) || healer || !detail.auras.some((a) => buff.spells.includes(detail.spells[a.spell]) && shown.classes[a.on])) continue;
+    out.push(keptLane(look, { ...buff, by: 'anyone', proc: buff.single }, 'self', look.spans));
+  }
+  return out;
+}
+
 function raiderFight(raider, index) {
   const { who, sheet, pulls } = raider, { detail } = shown.pulls[index], look = WDW.look(detail, who), grade = pulls[index];
   if (!look.mine.some((c) => c.t >= 0)) return null;
@@ -330,11 +355,13 @@ function raiderFight(raider, index) {
   const isItem = (bar) => bar.potion || look.casts(bar.spells).some((c) => WDW.SPELLS[c.spell]) || bar.name === 'Rune' || bar.name === 'Thistle Tea';
   const rest = WDW.cooldownsOf(kit).filter((c) => !known.has(c.name) && !c.spells.some((s) => known.has(s)) && (!c.saved || look.casts(c.spells).some((c) => c.t >= 0)));
   const strike = sheet.strikes && sheet.strikes.spell, struck = (bar) => !bar.on && bar.spells.includes(strike);
-  const drawn = sheet.bars.filter((bar) => has(bar) && ((bar.on !== 'self' && !bar.maybe) || look.up(bar.spells, bar.on, 'anyone').length));
+  // Everybody's Windfury has its own place on a fighter's page.
+  const drawn = sheet.bars.filter((bar) => has(bar) && !(sheet.melee && bar.on === 'raid') && ((bar.on !== 'self' && !bar.maybe) || look.up(bar.spells, bar.on, 'anyone').length));
   const draws = (bar) =>
     (bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
   // The finisher's presses go right under its hits.
   const [hits, ...key] = hitsLane(look, sheet), bars = [...(hits ? [hits] : []), ...drawn.filter(struck).map(draws), ...key, ...drawn.filter((bar) => !struck(bar) && !isBig(bar)).map(draws)];
+  const near = nearLanes(look, sheet);
   const big = [...drawn.filter((bar) => isBig(bar) && !struck(bar) && !isItem(bar)), ...rest].map(draws);
   // What they drank, ate and threw: the sheet's rows, then whatever those leave out.
   const drinks = drawn.filter((bar) => isBig(bar) && isItem(bar)), listed = new Set(drinks.flatMap((bar) => look.casts(bar.spells)));
@@ -374,7 +401,7 @@ function raiderFight(raider, index) {
   ...(sheet.opener ? [openerStrip(look, sheet)] : []),
   ...(sheet.role === 'healer' ? [] : burstCards(look, sheet)),
   ...(healed ? [healed] : []),
-  timed(look, ...part('Big cooldowns', big), ...part('Potions and consumables', used), ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...bars]), ...mechanics),
+  timed(look, ...part('Big cooldowns', big), ...part('Raid buffs', near), ...part('Potions and consumables', used), ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...bars]), ...mechanics),
   ...(ghost && !healer ? [el('p', 'note', `The pale line is this raider's best other pull here: number ${ghost.i + 1}, graded ${ghost.g.letter}. ${race}`)] : []));
 }
 
