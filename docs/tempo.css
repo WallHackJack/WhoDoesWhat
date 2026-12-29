@@ -102,7 +102,7 @@
 .proc { height: 15px; }
 .track .away { background: repeating-linear-gradient(135deg, #ffffff0f 0 3px, transparent 3px 7px); }
 .track .adds { background: repeating-linear-gradient(135deg, #ffb74d38 0 3px, transparent 3px 7px); z-index: 1; }
-.track .dead { z-index: 2; background: #000a; border-left: 2px solid var(--wipe); }
+.track .dead { z-index: 2; background: repeating-linear-gradient(135deg, #ffffff24 0 3px, transparent 3px 8px), #0b0c10b0; border-left: 2px solid var(--wipe); }
 .track .cooling { height: 3px; background: #4b505b; border-radius: 2px; }
 .track .waiting { height: 3px; background: #d2a23a; border-radius: 2px; }
 .track .press { width: 4px; margin-left: -1px; background: color-mix(in srgb, var(--hue) 70%, #fff); border-radius: 2px; box-shadow: 0 0 0 1px var(--rail); }
