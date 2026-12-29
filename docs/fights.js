@@ -406,4 +406,18 @@ WDW.bossesOf = function (detail) {
   const max = Math.max(...units.filter((u) => u.damage > units[0].damage / 10).map((u) => u.max));
   return units.filter((u) => u.max >= max * 0.4 && u.damage > units[0].damage / 10);
 };
+// A boss pulled and reset is no fight: a wipe within ten seconds, or within twenty with
+// hardly anything pressed. Tempo, Stats and the kept grades leave these out; what was
+// used up in one is still gone, so Consumes counts it.
+const AT_ONCE = 10, SOON = 20, FEW = 4;
+WDW.wasReset = function (pull) {
+  const { detail } = pull;
+  if (pull.kill) return false;
+  // The shortest ones aren't even asked for on Warcraft Logs (wcl.js).
+  if (!detail) return Number.isFinite(pull.seconds) && pull.seconds < AT_ONCE;
+  if (detail.seconds >= SOON) return false;
+  const casts = detail.casts.filter((c) => c.t >= 0), raiders = Math.max(Object.keys(detail.gear).length, new Set(casts.map((c) => c.who)).size, 1);
+  return detail.seconds < AT_ONCE || casts.length / raiders < FEW;
+};
+WDW.fightsOnly = (result) => ({ ...result, pulls: result.pulls.filter((p) => !WDW.wasReset(p)), resets: result.pulls.filter(WDW.wasReset) });
 })(globalThis.WDW = globalThis.WDW || {});

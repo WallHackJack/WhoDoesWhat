@@ -79,14 +79,14 @@ function rowsFor(people, kits) {
   const oiled = (gear) => gear && gear.some((g) => WDW.ENCHANTS[g[3]]);
   // Pulls where the log can't tell whether one was on aren't held against anyone.
   const mean = (list) => list.reduce((sum, n) => sum + n, 0) / list.length;
-  const prepared = (m) => { const g = graded.get(m.who); return g ? shown.pulls.filter((p) => p.detail && p.detail.units.size && (!killsOnly || p.kill)).map((p) => WDW.readyAt(g.sheet, p.detail, m.who)).filter(Boolean) : []; };
+  const prepared = (m) => { const g = graded.get(m.who); return g ? shown.pulls.filter((p) => p.detail && (!killsOnly || p.kill)).map((p) => WDW.readyAt(g.sheet, p.detail, m.who)).filter(Boolean) : []; };
   const having = (m, place) => { const all = prepared(m).map((r) => r.places.find((p) => p.place === place)).filter((p) => p && !p.unseen); return all.length ? outOf({ used: all.filter((p) => p.had.length).length, possible: all.length }) : null; };
   groups.push(['Ready at the pull', [
     ['Ready', (m) => { const all = prepared(m); return all.length ? { value: mean(all.map((r) => r.share)), text: percent(mean(all.map((r) => r.share))), full: 1, over: WDW.overFull(mean(all.map((r) => r.share))), more: `Flask, food, elixirs and weapon against the best for the spec. ${WDW.signed(mean(all.map((r) => r.points)))} on the grade on average` } : null; }],
     ['Flask', (m) => having(m, 'flask')],
     ['Food buff', (m) => having(m, 'food')],
     ['Elixirs and other buffs', (m) => { const n = m.wore.reduce((sum, w) => sum + new Set(w.filter((id) => kind(id) === 'buff')).size, 0) / (m.wore.length || 1); return n ? { value: n, text: n.toFixed(1) + ' on average', more: list(m.wore.flat().filter((id) => kind(id) === 'buff').reduce((all, id) => { const name = WDW.SPELLS[id][1]; all[name] = (all[name] || 0) + 1; return all; }, {})) } : null; }],
-    ['Stone or oil on a weapon', (m) => { const geared = shown.pulls.filter((p) => p.detail && p.detail.seconds > 20 && p.detail.gear[m.who] && (!killsOnly || p.kill)); return geared.length ? outOf({ used: geared.filter((p) => oiled(p.detail.gear[m.who])).length, possible: geared.length }) : null; }],
+    ['Stone or oil on a weapon', (m) => { const geared = shown.pulls.filter((p) => p.detail && p.detail.gear[m.who] && (!killsOnly || p.kill)); return geared.length ? outOf({ used: geared.filter((p) => oiled(p.detail.gear[m.who])).length, possible: geared.length }) : null; }],
     ['Average item level', (m) => { const worn = m.gear && m.gear.filter((g, i) => g[0] && i !== 3 && i !== 18); return worn && worn.length ? plain(worn.reduce((sum, g) => sum + g[1], 0) / worn.length, (worn.reduce((sum, g) => sum + g[1], 0) / worn.length).toFixed(1)) : null; }],
     ['No enchant on', (m) => { const bare = m.gear && ENCHANTED.filter(([slot]) => m.gear[slot] && m.gear[slot][0] && !m.gear[slot][2]).map(([, name]) => name); return bare ? { value: bare.length, text: bare.length ? bare.join(', ') : 'Nothing missing', low: true, full: ENCHANTED.length } : null; }],
   ]]);
@@ -213,8 +213,9 @@ function gradesOf(result) {
   return WDW.gradedRaiders(result).flatMap((r) => r.pulls.map((g, i) => g && { who: WDW.displayName(r.who), sheet: r.sheet.key, title: r.sheet.title, className: r.sheet.className, boss: result.pulls[i].boss,
     at: result.pulls[i].at, kill: result.pulls[i].kill, score: Math.round(g.score * 10) / 10, dps: Math.round(WDW.look(result.pulls[i].detail, r.who).damage / result.pulls[i].detail.seconds), pull: i })).filter(Boolean);
 }
-function keep(list) {
-  const all = new Map(readKept().map((p) => [p.who + p.at + p.sheet, p]));
+// `resets` are when pulls that no longer count began: grades kept from before go.
+function keep(list, resets) {
+  const all = new Map(readKept().filter((p) => !resets.includes(p.at)).map((p) => [p.who + p.at + p.sheet, p]));
   for (const { pull, ...p } of list) all.set(p.who + p.at + p.sheet, p);
   try { localStorage.setItem(KEPT, JSON.stringify([...all.values()].sort((a, b) => b.score - a.score).slice(0, MOST))); } catch { /* full or off: tonight's still show */ }
 }
@@ -265,7 +266,7 @@ function adder(byClass, classes) {
 }
 
 function draw() {
-  const pulls = shown.pulls.filter((p) => p.detail && p.detail.seconds > 20 && (!killsOnly || p.kill)), kits = WDW.kits(shown.pulls);
+  const pulls = shown.pulls.filter((p) => p.detail && (!killsOnly || p.kill)), kits = WDW.kits(shown.pulls);
   const byClass = {};
   for (const who in shown.classes) (byClass[shown.classes[who]] = byClass[shown.classes[who]] || []).push(who);
   const classes = Object.keys(byClass).sort();
@@ -294,9 +295,10 @@ function draw() {
 }
 
 // Every raid in a log goes in the book, shown or not.
-WDW.keepGrades = function (results) { for (const r of results) if (r.pulls.some((p) => p.detail)) keep(gradesOf(r)); };
+WDW.keepGrades = function (results) { for (const r of results.map(WDW.fightsOnly)) if (r.pulls.some((p) => p.detail)) keep(gradesOf(r), r.resets.map((p) => p.at)); };
 
-WDW.showStats = function (result) {
+WDW.showStats = function (all) {
+  const result = WDW.fightsOnly(all);
   shown = result;
   chosen = '';
   picked = [];

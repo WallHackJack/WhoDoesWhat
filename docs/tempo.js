@@ -873,6 +873,14 @@ const usesOf = (detail, who, bar) => {
   return u.possible ? { share: u.used / u.possible, used: u.used, of: u.possible } : null;
 };
 
+// Says so when pulls were left out, so the count of fights here explains itself.
+function leftOut() {
+  const { resets } = shown;
+  if (!resets.length) return [];
+  const each = resets.map((p) => `${p.boss} after ${Math.max(1, Math.round(p.detail ? p.detail.seconds : p.seconds))} s`).join(', ');
+  return [el('p', 'note', `Not counted here or in Stats, because the boss was pulled and reset: ${each}.`)];
+}
+
 function nightView() {
   const out = [], up = (v) => `Up ${percent(v.share)} of the time`, drunk = (v) => `${v.used} of ${v.of}`;
   if (graded.length) out.push(WDW.section('Grades', "A first try at grading how each spec was played, not how much it did. Healers are graded on habits alone, since how much there was to heal isn't theirs to choose. Every fight is a pip: pick one to open it.", ...rolePicks(), ...graded.filter((r) => !role || r.sheet.role === role).map((r) => {
@@ -909,7 +917,7 @@ function nightView() {
   if (potions.length) out.push(WDW.section('Potions', 'Drunk in fights or just before, out of how many there was time for.', ...potions,
     ...(dry.length ? [el('p', 'note', 'None at all: ', ...dry.flatMap((who, i) => [i ? ', ' : '', WDW.raiderName(who)]), '.')] : [])));
   if (pressed.length) out.push(WDW.section('Big cooldowns', 'Racials, trinkets and class buttons, out of how many there was time for. Open a fight to see which.', ...pressed));
-  return out;
+  return [...out, ...leftOut()];
 }
 
 // ---------------------------------------------------------------------------
@@ -961,7 +969,8 @@ function open(i) {
 }
 WDW.openFight = (i) => { WDW.openTab('tempo'); open(i); };
 
-WDW.showTempo = function (result) {
+WDW.showTempo = function (all) {
+  const result = WDW.fightsOnly(all);
   shown = result;
   fight = -1;
   const nothing = WDW.nothingIn(result);

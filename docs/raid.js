@@ -329,7 +329,7 @@ WDW.pile = function (raid, from = -Infinity, to = Infinity) {
     pulls: [] };
   // How it ended counts in the grades (sheets.js).
   for (const p of pulls) if (p.detail) p.detail.kill = p.kill;
-  const kept = pulls.map((p) => within(p.at) && { enc: p.enc, boss: p.boss, at: Math.floor(p.at), kill: p.kill, uses: {}, lost: {}, detail: p.detail });
+  const kept = pulls.map((p) => within(p.at) && { enc: p.enc, boss: p.boss, at: Math.floor(p.at), kill: p.kill, seconds: p.end === undefined ? null : p.end - p.at, uses: {}, lost: {}, detail: p.detail });
   out.pulls = kept.filter(Boolean);
   const specs = specsOf(raid);
   for (const guid of group) {
@@ -417,7 +417,7 @@ WDW.tally = function (piled) {
     if (more > 0) take(trash, { [who]: { [spell]: more } });
   }
   return { trash, trashLost: piled.lost, all, pulls: piled.pulls.map((p) =>
-    ({ enc: p.enc, boss: p.boss, at: p.at, kill: p.kill, uses: take({}, p.uses), lost: p.lost, detail: p.detail })) };
+    ({ enc: p.enc, boss: p.boss, at: p.at, kill: p.kill, seconds: p.seconds, uses: take({}, p.uses), lost: p.lost, detail: p.detail })) };
 };
 
 // ---------------------------------------------------------------------------
