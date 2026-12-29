@@ -88,7 +88,7 @@ function rowsFor(people, kits) {
     ['Elixirs and other buffs', (m) => { const n = m.wore.reduce((sum, w) => sum + new Set(w.filter((id) => kind(id) === 'buff')).size, 0) / (m.wore.length || 1); return n ? { value: n, text: n.toFixed(1) + ' on average', more: list(m.wore.flat().filter((id) => kind(id) === 'buff').reduce((all, id) => { const name = WDW.SPELLS[id][1]; all[name] = (all[name] || 0) + 1; return all; }, {})) } : null; }],
     ['Stone or oil on a weapon', (m) => { const geared = shown.pulls.filter((p) => p.detail && p.detail.gear[m.who] && (!killsOnly || p.kill)); return geared.length ? outOf({ used: geared.filter((p) => oiled(p.detail.gear[m.who])).length, possible: geared.length }) : null; }],
     ['Average item level', (m) => { const worn = m.gear && m.gear.filter((g, i) => g[0] && i !== 3 && i !== 18); return worn && worn.length ? plain(worn.reduce((sum, g) => sum + g[1], 0) / worn.length, (worn.reduce((sum, g) => sum + g[1], 0) / worn.length).toFixed(1)) : null; }],
-    ['No enchant on', (m) => { const bare = m.gear && ENCHANTED.filter(([slot]) => m.gear[slot] && m.gear[slot][0] && !m.gear[slot][2]).map(([, name]) => name); return bare ? { value: bare.length, text: bare.length ? bare.join(', ') : 'Nothing missing', low: true, full: ENCHANTED.length } : null; }],
+    ['No enchant on', (m) => { const [r] = WDW.enchantsOf(shown, shown.pulls.filter((p) => !killsOnly || p.kill), m.who), bare = r && WDW.bareSlots(r); return bare ? { value: bare.length, text: bare.length ? bare.join(', ') : 'Nothing missing', low: true, full: r.able } : null; }],
   ]]);
   // Each spec's own bars, for whoever plays it.
   const sheets = new Map(people.map((m) => [m.who, (graded.get(m.who) || {}).sheet]));
@@ -168,9 +168,6 @@ function rowsFor(people, kits) {
   return groups;
 }
 
-// Slots that take an enchant, by their place in the log's list. Shoulders, rings, off hands
-// and ranged weapons are left out: hardly anyone in our logs has one there.
-const ENCHANTED = [[0, 'Head'], [1, 'Neck'], [4, 'Chest'], [6, 'Legs'], [7, 'Feet'], [8, 'Wrists'], [9, 'Hands'], [14, 'Back'], [15, 'Main hand']];
 const counts = (from) => Object.fromEntries(Object.entries(from).map(([name, d]) => [name, d[0]]));
 const list = (from) => Object.entries(from).sort((a, b) => b[1] - a[1]).map(([name, n]) => `${name} ${n}`).join(', ');
 

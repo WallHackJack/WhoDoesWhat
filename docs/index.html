@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="tempo.css?v=95">
 <link rel="stylesheet" href="mechanics.css?v=95">
 <link rel="stylesheet" href="ready.css?v=95">
+<link rel="stylesheet" href="enchants.css?v=95">
 </head>
 <body>
 <!-- Stays at the top once there is a raid. -->
@@ -26,6 +27,7 @@
       <button id="tab-tempo" role="tab" type="button" aria-controls="tempo" aria-selected="false" tabindex="-1">Tempo</button>
       <button id="tab-consumes" role="tab" type="button" aria-controls="consumes" aria-selected="true">Consumes</button>
       <button id="tab-stats" role="tab" type="button" aria-controls="stats" aria-selected="false" tabindex="-1">Stats</button>
+      <button id="tab-enchants" role="tab" type="button" aria-controls="enchants" aria-selected="false" tabindex="-1">Enchants</button>
     </div>
     <div class="bar-buttons own">
       <button id="new" class="quiet" type="button" aria-expanded="false" aria-controls="sources">New import</button>
@@ -99,6 +101,7 @@
   <section id="results" hidden>
     <div id="tempo" role="tabpanel" aria-labelledby="tab-tempo" hidden></div>
     <div id="stats" role="tabpanel" aria-labelledby="tab-stats" hidden></div>
+    <div id="enchants" role="tabpanel" aria-labelledby="tab-enchants" hidden></div>
     <div id="consumes" role="tabpanel" aria-labelledby="tab-consumes">
     <div class="totals">
       <div id="total"></div>
@@ -144,6 +147,8 @@
 <script src="mechanics.js?v=95"></script>
 <script src="ready.js?v=95"></script>
 <script src="tempo.js?v=95"></script>
+<script src="gear.js?v=95"></script>
+<script src="enchants.js?v=95"></script>
 <script src="stats.js?v=95"></script>
 <script src="app.js?v=95"></script>
 </body>

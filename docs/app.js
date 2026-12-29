@@ -34,14 +34,14 @@ const safely = (work) => { try { work(); } catch (e) { console.error(e); } };
 function show(index) {
   shown = results[index];
   WDW.showReport(shown);
-  // Whatever a log throws at the other two, the consumes still show.
-  for (const tab of [WDW.showTempo, WDW.showStats]) try { tab(shown); } catch (e) { console.error(e); }
+  // Whatever a log throws at the others, the consumes still show.
+  for (const tab of [WDW.showTempo, WDW.showStats, WDW.showEnchants]) try { tab(shown); } catch (e) { console.error(e); }
   label('share', 'Copy link');
   label('save', 'Save as a file');
 }
 
 // The tabs over a raid. A raid shared by link has only its consumes.
-const TABS = ['tempo', 'consumes', 'stats'];
+const TABS = ['tempo', 'consumes', 'stats', 'enchants'];
 WDW.openTab = function (name) {
   for (const tab of TABS) {
     const on = tab === name, button = $('tab-' + tab);
