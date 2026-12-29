@@ -89,9 +89,10 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .bar-row > img { flex: none; border-radius: 5px; }
 .bar-raid { min-width: 0; line-height: 1.25; }
 .bar-raid h2 { font-size: 20px; font-weight: 400; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bar-raid .note { font-size: 13px; white-space: nowrap; }
+.bar-raid .note { display: flex; gap: 10px; font-size: 13px; white-space: nowrap; }
+#day { flex: none; font-size: 14px; }
 .bar-raid select { padding: 1px 4px; font-size: 15px; }
-#counts { padding: 0; margin-left: 10px; font: inherit; color: var(--soft); text-shadow: none; background: none; border: 0; box-shadow: none; text-decoration: underline dotted; text-underline-offset: 3px; }
+#counts { min-width: 0; max-width: 230px; overflow: hidden; text-overflow: ellipsis; padding: 0; font: inherit; color: var(--soft); text-shadow: none; background: none; border: 0; box-shadow: none; text-decoration: underline dotted; text-underline-offset: 3px; }
 #counts:hover { color: var(--text); }
 .bar-buttons { display: flex; gap: 8px; margin-left: auto; }
 .bar-row > .guest { margin-left: auto; font-size: 14px; }
@@ -104,6 +105,8 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 #exports b { display: block; font-weight: 400; }
 #exports small { display: block; font: 13px/1.35 system-ui, sans-serif; color: var(--soft); text-shadow: none; }
 .loaded main { padding-top: 0; }
+#results { display: flow-root; }
+.importing .sources { padding-bottom: 20px; border-bottom: 1px solid var(--line); }
 .loaded header, .loaded:not(.importing) .sources { display: none; }
 .totals { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: baseline; margin-top: 18px; line-height: 1.25; }
 #total { font-size: 28px; font-weight: 600; }
@@ -180,7 +183,6 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .faced .head { grid-template-columns: 76px 238px minmax(0, 1fr); padding-left: 0; }
 .face { position: relative; overflow: hidden; width: 76px; height: 76px; margin: -8px 0; background: #0006; }
 .face img { position: absolute; left: 50%; top: 50%; width: 100%; transform: translate(-50%, -50%); }
-#day { font-size: 16px; }
 .kind > .label, .stats .name { font-size: 19px; }
 .title h4 { margin: 0; font-size: 21px; font-weight: 400; line-height: 1.25; }
 .result { display: flex; gap: 12px; font-size: 17px; color: var(--gold); }
@@ -226,6 +228,7 @@ footer { margin-top: 48px; color: var(--soft); font-size: 14px; }
 @media (max-height: 460px) { #bar { position: static; } }
 @media (max-width: 640px) {
   .bar-buttons button { font-size: 15px; padding: 3px 9px; }
+  #day:has(+ #counts:not([hidden]):not(:empty)) { display: none; }
   .stretch, .stretch-head { grid-template-columns: 44px 40px 40px minmax(0, 1fr); }
   .stretch time { grid-column: 4; padding: 0 8px 4px 0; }
   .stretch label, .stretch > :first-child { grid-row: 1 / 3; }
