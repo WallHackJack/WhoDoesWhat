@@ -5,7 +5,9 @@
 //     pulls: [{ enc, boss, at, end, kill, worn: Map(guid -> [[caster guid, spell]]),
 //               enchants: Map(guid -> [enchant id]) }],
 //     casts: [{ at, guid, spell }], deaths: [{ at, guid }],
-//     chiliProcs: [{ at, guid }] }
+//     chiliProcs: [{ at, guid }], ended: [{ at, guid, spell }], gaps }
+// where `gaps` says the source leaves out what happens between fights and `ended` is
+// then the consumable buffs seen to end,
 // with times in seconds since 1970. pile() sorts that into fights the way
 // Tools/ReadCombatLog.ps1 does (keep the two in step), tally() turns spells into
 // consumables for this page, and encode() makes the text WhoDoesWhat imports
@@ -22,7 +24,7 @@ const CHILI_EAT = 15852, CHILI_SECONDS = 600;
 WDW.CHILI_PROC = 15851;
 
 WDW.newRaid = (map, zone) => ({ map, zone, last: 0, names: {}, classes: {},
-  pulls: [], casts: [], deaths: [], chiliProcs: [] });
+  pulls: [], casts: [], deaths: [], chiliProcs: [], ended: [], gaps: false });
 
 // ---------------------------------------------------------------------------
 // The combat log file
@@ -160,6 +162,61 @@ function chilies(raid) {
   return casts;
 }
 
+// How long a buff lasts at most, for the ones under an hour.
+const BUFF_SECONDS = { 17038: 1800, 25804: 900, 25722: 900, 5665: 600, 16323: 1800, 16329: 1800,
+  11364: 180, 1252558: 300, 1252559: 300 };
+const FLASK_SECONDS = 7200, WEAPON_SECONDS = 1800;
+
+// What must have been used between fights, where the source leaves that out: a buff
+// or weapon stone on at a pull, or ending in a fight, was put on again if the last one
+// known had run out, died with its wearer or was missing at a pull since. Each counts
+// from when it turned up, so this is the fewest that explain what was worn.
+function betweenFights(raid) {
+  const found = [];
+  const casts = new Map();
+  for (const c of raid.casts) {
+    const key = c.guid + ' ' + c.spell;
+    if (!casts.has(key)) casts.set(key, []);
+    casts.get(key).push(c.at);
+  }
+  // Some buffs never make it into the lists taken at a pull, so not being on one
+  // says something only about those that do.
+  const listed = new Set(raid.pulls.flatMap((p) => [...p.worn].flatMap(([guid, auras]) =>
+    auras.map((a) => guid + ' ' + a[1]))));
+  // `spell` was on `guid` at `at`; `gone` says it ended right then.
+  const known = new Map();
+  const wasOn = (at, guid, spell, seconds, survives, count, gone) => {
+    const key = guid + ' ' + spell, last = known.get(key) || { at: -Infinity, seen: -Infinity, gone: -Infinity };
+    let since = Math.max(last.at, ...(casts.get(key) || []).filter((t) => t <= at && t > last.gone));
+    const missing = listed.has(key) && raid.pulls.some((p) =>
+      p.at > Math.max(since, last.seen) && p.at < at && p.worn.has(guid));
+    const died = !survives && raid.deaths.some((d) => d.guid === guid && d.at > since && d.at < at - 1);
+    if (since === -Infinity || at - since > seconds + 5 || missing || died) {
+      since = at;
+      found.push({ at, guid, spell, count });
+    }
+    known.set(key, gone ? { at: -Infinity, seen: at, gone: at } : { ...last, at: since, seen: at });
+  };
+  const buff = (at, guid, spell, gone) => {
+    const kind = (WDW.SPELLS[spell] || [])[3];
+    if (kind === 'f') wasOn(at, guid, spell, FLASK_SECONDS, true, 1, gone);
+    else if (kind === 'b') wasOn(at, guid, spell, BUFF_SECONDS[spell] || 3600, false, 1, gone);
+  };
+  const steps = [...raid.ended.filter((e) => !(casts.get(e.guid + ' ' + e.spell) || []).some((t) => Math.abs(t - e.at) < 0.5))
+    .map((e) => [e.at, () => buff(e.at, e.guid, e.spell, true)]),
+  ...raid.pulls.map((pull) => [pull.at, () => {
+    for (const [wearer, auras] of pull.worn) {
+      for (const spell of new Set(auras.filter(([by]) => by === wearer).map((a) => a[1]))) buff(pull.at, wearer, spell, false);
+    }
+    for (const [guid, ids] of pull.enchants) for (const id of new Set(ids)) {
+      const spell = WDW.ENCHANTS[id];
+      if (spell) wasOn(pull.at, guid, spell, WEAPON_SECONDS, true, ids.filter((x) => x === id).length, false);
+    }
+  }])].sort((a, b) => a[0] - b[0]);
+  for (const [, look] of steps) look();
+  return found;
+}
+
 // `uses` is { [name] = { [spell] = count } }. `worn` is the buffs people had on at a
 // pull that were never seen cast, `enchants` their weapons' temporary enchants at
 // their first pull, and `early` what they cast before it.
@@ -179,13 +236,18 @@ WDW.pile = function (raid) {
     const i = pulls.findIndex((p) => p.at - PREPULL_SECONDS <= c.at && c.at <= (p.end ?? p.at));
     add(i < 0 ? out.trash : out.pulls[i].uses, names[c.guid], c.spell, 1);
   }
+  // Known consumables are settled here when there are gaps; the rest is below.
+  const settled = (spell) => raid.gaps && WDW.SPELLS[spell];
+  if (raid.gaps) {
+    for (const f of betweenFights(raid)) if (names[f.guid]) add(out.trash, names[f.guid], f.spell, f.count);
+  }
   // Buffs worn at a pull and not seen cast before it. One never seen cast counts
   // again whenever it is back after a gap or a death.
   const lastWorn = new Map();
   pulls.forEach((pull, i) => {
     for (const [wearer, auras] of pull.worn) for (const [caster, spell] of auras) {
       const name = names[caster];
-      if (!group.has(caster) || !name) continue;
+      if (!group.has(caster) || !name || (settled(spell) && caster === wearer)) continue;
       const key = wearer + ' ' + caster + ' ' + spell;
       const cast = firstCast.get(caster + ' ' + spell), last = lastWorn.get(key);
       if (cast !== undefined) {
@@ -203,7 +265,7 @@ WDW.pile = function (raid) {
   for (const pull of pulls) for (const [guid, ids] of pull.enchants) {
     if (firstPull.has(guid) || !names[guid]) continue;
     firstPull.set(guid, pull.at);
-    for (const id of ids) add(out.enchants, names[guid], id, 1);
+    for (const id of ids) if (!settled(WDW.ENCHANTS[id])) add(out.enchants, names[guid], id, 1);
   }
   for (const c of raid.casts) {
     if (firstPull.has(c.guid) && c.at < firstPull.get(c.guid)) add(out.early, names[c.guid], c.spell, 1);

@@ -8,7 +8,7 @@ const ICONS = 'https://wow.zamimg.com/images/wow/icons/medium/';
 const CLASS_COLORS = { Warrior: '#C69B6D', Paladin: '#F48CBA', Hunter: '#AAD372', Rogue: '#FFF468',
   Priest: '#FFFFFF', Shaman: '#0070DD', Mage: '#3FC7EB', Warlock: '#8788EE', Druid: '#FF7C0A' };
 
-let piles = [], importText = '', busy = false;
+let piles = [], results = [], shown = null, importText = '', busy = false;
 
 // Text from a log or a report only ever goes in as text, never as HTML.
 function el(tag, className, ...children) {
@@ -34,27 +34,43 @@ function progress(done) {
 // ---------------------------------------------------------------------------
 
 // "First-Last-Normal-US" or "Name-Realm-US" as people know it.
-function displayName(name) {
+WDW.displayName = function (name) {
   const parts = name.split('-');
   return /^(Normal|PvP|Roleplay|RoleplayPvP|RP|RPPvP)$/i.test(parts[2] || '')
     ? parts[0] + ' ' + parts[1] : parts[0];
+};
+
+// Copper for one of `item`, 0 for a conjured one, undefined if nobody knows. A shared
+// raid brings its own `prices`.
+WDW.priceOf = (item, prices) => (WDW.FREE.includes(item) ? 0 : (prices || WDW.PRICES)[item]);
+
+// "1,234g", "12g 30s" or "45s"; short is "12g" or "3.4g", to go under an icon.
+function gold(copper, short) {
+  const g = copper / 10000;
+  if (g >= 100 || (short && g >= 10)) return Math.round(g).toLocaleString() + 'g';
+  if (short && g >= 1) return g.toFixed(1) + 'g';
+  const silver = Math.round(copper / 100);
+  if (silver < 1) return copper > 0 ? Math.round(copper) + 'c' : '0g';
+  return [Math.floor(silver / 100) && Math.floor(silver / 100) + 'g', silver % 100 && silver % 100 + 's'].filter(Boolean).join(' ');
 }
 
-// `uses` added up by item, most used first: [{ id, name, icon, count }].
+// `uses` added up by item, most used first: [{ id, name, icon, count, price, cost }].
 function itemTotals(uses) {
   const byItem = new Map();
   for (const spells of Object.values(uses)) for (const [spell, count] of Object.entries(spells)) {
     const [id, name, icon] = WDW.SPELLS[spell];
-    const entry = byItem.get(id) || { id, name, icon, count: 0 };
+    const entry = byItem.get(id) || { id, name, icon, count: 0, price: WDW.priceOf(id, shown.prices) };
     entry.count += count;
+    entry.cost = entry.count * (entry.price || 0);
     byItem.set(id, entry);
   }
   return [...byItem.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
 const total = (list) => list.reduce((sum, item) => sum + item.count, 0);
+const cost = (list) => list.reduce((sum, item) => sum + item.cost, 0);
 
-function icons(list, big) {
+function icons(list, big, priced) {
   return el('div', 'icons', ...list.map((item) => {
     const img = el('img');
     img.alt = item.name;
@@ -64,49 +80,61 @@ function icons(list, big) {
       el('b', '', item.name.split(/[\s-]+/).map((w) => w[0]).join('').slice(0, 3))));
     img.src = ICONS + item.icon + '.jpg';
     const box = el('div', 'item', img, el('span', '', big ? 'x' + item.count : item.count > 1 ? String(item.count) : ''));
-    box.title = `${item.name}, used ${item.count}`;
+    if (priced) box.append(el('span', 'gold', item.price === undefined ? '?' : item.cost ? gold(item.cost, true) : 'free'));
+    box.title = `${item.name}, used ${item.count}` + (item.price === undefined ? ', price unknown'
+      : item.price ? `: ${gold(item.cost)} at ${gold(item.price)} each` : ', free');
     return box;
   }));
 }
 
-function fight(title, result, edge, uses, classes, open) {
+function fight(title, result, edge, uses, classes, open, priced) {
   const list = itemTotals(uses);
-  const resultLine = el('div', 'result', result + ' ', el('span', '', total(list) + ' used'));
+  const resultLine = el('div', 'result', result + ' ', el('span', '', total(list) + ' used'), el('b', 'gold', gold(cost(list))));
   const card = el('details', 'fight', el('summary', '',
     el('div', '', el('h3', '', title), resultLine),
-    list.length ? icons(list, true) : el('div', 'none', 'Nothing used.')));
+    list.length ? icons(list, true, priced) : el('div', 'none', 'Nothing used.')));
   card.style.setProperty('--edge', edge);
   card.open = open;
   const raiders = Object.keys(uses).map((who) => ({ who, list: itemTotals({ [who]: uses[who] }) }))
-    .sort((a, b) => total(b.list) - total(a.list) || a.who.localeCompare(b.who));
+    .sort((a, b) => cost(b.list) - cost(a.list) || total(b.list) - total(a.list) || a.who.localeCompare(b.who));
   if (raiders.length) {
     card.append(el('div', 'raiders', ...raiders.map(({ who, list }) => {
-      const name = el('div', 'name', displayName(who));
+      const name = el('div', 'name', WDW.displayName(who));
       if (CLASS_COLORS[classes[who]]) name.style.color = CLASS_COLORS[classes[who]];
-      return el('div', 'raider', name, el('div', 'count', String(total(list))), icons(list, false));
+      return el('div', 'raider', name, el('div', 'gold', gold(cost(list))),
+        el('div', 'count', String(total(list))), icons(list, false));
     })));
   }
   return card;
 }
 
 // What the page can't be sure of, said under the results.
+const WCL_NOTE = 'Warcraft Logs only keeps what happens during fights. What was used between them is worked out '
+  + 'from the buffs, stones and oils people had on later, so it is the fewest that explain those. The combat log file has a little more.';
 const CHILI_NOTE = ' Dragonbreath Chilies are an estimate: logs show only their fire, so this is the fewest that explain it.';
 
 function show(index) {
-  const piled = piles[index], sum = WDW.tally(piled);
-  $('zone').textContent = piled.zone;
-  $('day').textContent = new Date(piled.pulls[0].at * 1000).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
+  const sum = shown = results[index];
+  const everything = itemTotals(sum.all), raiders = Object.keys(sum.all).length;
+  const unknown = everything.filter((item) => item.price === undefined).map((item) => item.name);
+  $('zone').textContent = sum.zone;
+  $('total').textContent = gold(cost(everything));
+  $('each').textContent = `${total(everything)} used, about ${gold(cost(everything) / (raiders || 1))} a raider`;
+  $('unpriced').textContent = unknown.length ? ` No price is known for ${unknown.join(', ')}, so the gold leaves them out.` : '';
+  $('share').textContent = 'Copy link';
+  $('day').textContent = new Date(sum.at * 1000).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
   $('fights').replaceChildren(
     ...sum.pulls.map((p, i) => fight(`${i + 1}. ${p.boss}`, p.kill ? 'Kill' : 'Wipe',
-      p.kill ? 'var(--kill)' : 'var(--wipe)', p.uses, piled.classes, false)),
-    fight('Between pulls', 'Trash', 'var(--trash)', sum.trash, piled.classes, false),
-    fight('Everything used', Object.keys(sum.all).length + ' raiders', 'var(--gold)', sum.all, piled.classes, true));
+      p.kill ? 'var(--kill)' : 'var(--wipe)', p.uses, sum.classes, false)),
+    fight('Between pulls', 'Trash', 'var(--trash)', sum.trash, sum.classes, false),
+    fight('Everything used', raiders + ' raiders', 'var(--gold)', sum.all, sum.classes, true, true));
 }
 
-async function finish(raids, gaps) {
+async function finish(raids, gaps, wcl) {
   const withPulls = raids.filter((r) => r.pulls.length);
   if (!withPulls.length) throw new Error('There are no boss pulls in there, so there is nothing to show.');
   piles = withPulls.map(WDW.pile);
+  results = piles.map((p) => ({ ...WDW.tally(p), zone: p.zone, classes: p.classes, at: p.pulls[0].at, wcl }));
   importText = await WDW.encode(piles);
   $('raids').replaceChildren(...piles.map((p, i) => new Option(
     `${p.zone}, ${new Date(p.pulls[0].at * 1000).toLocaleDateString()}`, i)));
@@ -151,8 +179,7 @@ const readFile = (file) => run(`Reading ${file.name}…`, async () => {
 
 const readReport = (report) => run('Reading the report from Warcraft Logs…', async () => {
   await finish(await WDW.readReport(report, progress),
-    'Read from Warcraft Logs, which only keeps what happens during fights, so something drunk between them '
-    + 'counts only if it was still on at a pull. The combat log file has more.');
+    WCL_NOTE, true);
 });
 
 $('file').addEventListener('change', (e) => {
@@ -172,7 +199,7 @@ $('report').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (busy) return;
   const report = WDW.parseReport($('link').value), client = $('client').value.trim();
-  if (!report) return say('Paste a link to a report, like https://forever.warcraftlogs.com/reports/ and its code.', true);
+  if (!report) return say('Paste a link to a report, like https://forever.warcraftlogs.com/reports/ and its code. For a night in two reports, paste both.', true);
   if (!client) {
     $('setup').open = true;
     return say('Reading a report needs your own Warcraft Logs client ID. The steps are under the button.', true);
@@ -184,9 +211,9 @@ $('report').addEventListener('submit', async (e) => {
 });
 
 // For browsers that keep the clipboard from a page opened as a file.
-function copyOldWay() {
+function copyOldWay(text) {
   const box = el('textarea');
-  box.value = importText;
+  box.value = text;
   document.body.append(box);
   box.select();
   const copied = document.execCommand('copy');
@@ -195,20 +222,39 @@ function copyOldWay() {
 }
 
 $('raids').addEventListener('change', (e) => show(+e.target.value));
-$('copy').addEventListener('click', async () => {
+async function copy(button, text) {
   try {
-    await navigator.clipboard.writeText(importText).catch(copyOldWay);
-    $('copy').textContent = 'Copied';
+    await navigator.clipboard.writeText(text).catch(() => copyOldWay(text));
+    button.textContent = 'Copied';
   } catch {
     say('Your browser blocked the copy. Allow clipboard access for this page and try again.', true);
   }
-});
+}
+$('copy').addEventListener('click', () => copy($('copy'), importText));
+$('share').addEventListener('click', async () =>
+  copy($('share'), location.href.split('#')[0] + '#r=' + await WDW.packResult(shown)));
 
+// Somebody's shared raid: only the results, with nothing to read or import.
+async function openShared(packed) {
+  document.body.classList.add('shared');
+  try {
+    results = [await WDW.unpackResult(packed)];
+    $('gaps').textContent = results[0].wcl ? WCL_NOTE : '';
+    show(0);
+    $('results').hidden = false;
+  } catch {
+    say('That link is damaged or was cut short. Ask for it again.', true);
+  }
+}
+window.addEventListener('hashchange', () => location.reload());
+
+$('priced').textContent = new Date(WDW.PRICES_DATE + 'T12:00').toLocaleDateString([], { dateStyle: 'long' });
+if (location.hash.startsWith('#r=')) return openShared(location.hash.slice(3));
 $('client').value = WDW.clientId();
 $('redirect').textContent = WDW.redirectUrl();
 WDW.finishSignIn().then((report) => {
   if (!report) return;
-  $('link').value = `https://${report.host}.warcraftlogs.com/reports/${report.code}`;
+  $('link').value = report.codes.map((code) => `https://${report.host}.warcraftlogs.com/reports/${code}`).join(' ');
   readReport(report);
 }).catch((error) => say(error.message, true));
 })(globalThis.WDW = globalThis.WDW || {});

@@ -3,17 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data: https://wow.zamimg.com; connect-src https://*.warcraftlogs.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://wow.zamimg.com; connect-src https://*.warcraftlogs.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>WhoDoesWhat: consumes from a log</title>
-<link rel="icon" href="data:,">
+<title>WhoDoesWhat</title>
+<link rel="icon" href="logo.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
   <header>
-    <h1>Who used what</h1>
-    <p>See every consumable your raid used, and fill in the ones the WhoDoesWhat addon couldn't see.</p>
+    <img src="logo.png" alt="" width="88" height="88">
+    <div>
+      <h1>WhoDoesWhat</h1>
+      <p class="own">See every consumable your raid used and what it cost, and fill in the ones the addon couldn't see.</p>
+      <p class="guest">Somebody shared this raid with you. <a href="./">Read your own log</a></p>
+    </div>
   </header>
 
   <section class="sources" aria-label="Where to read from">
@@ -57,9 +61,15 @@
         <h2 id="zone"></h2>
         <p id="day" class="note"></p>
       </div>
+      <div class="total">
+        <b id="total"></b>
+        <span id="each" class="note"></span>
+      </div>
+      <button id="share" type="button">Copy link</button>
       <select id="raids" aria-label="Raid" hidden></select>
     </div>
     <div id="fights"></div>
+    <p class="note">Gold uses auction prices from <span id="priced"></span>.<span id="unpriced"></span></p>
     <p class="note" id="gaps"></p>
   </section>
 
@@ -68,8 +78,10 @@
   </footer>
 </main>
 <script src="items.js"></script>
+<script src="prices.js"></script>
 <script src="raid.js"></script>
 <script src="wcl.js"></script>
+<script src="share.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

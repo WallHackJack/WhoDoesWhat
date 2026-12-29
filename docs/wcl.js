@@ -16,11 +16,12 @@ WDW.redirectUrl = () => location.origin + location.pathname.replace(/index\.html
 WDW.clientId = () => localStorage.getItem(CLIENT) || '';
 WDW.setClientId = (id) => (id ? localStorage.setItem(CLIENT, id) : localStorage.removeItem(CLIENT));
 
-// { host, code } out of a report link, or null. Each game version is its own host
-// (forever, fresh, www) with its own sign-in.
+// { host, codes } out of one or more report links, or null. Each game version is its
+// own host (forever, fresh, www) with its own sign-in, so the first link picks it.
 WDW.parseReport = function (text) {
-  const m = /^(?:https?:\/\/)?([a-z]+)\.warcraftlogs\.com\/reports\/((?:a:)?[A-Za-z0-9]{16})(?![A-Za-z0-9])/.exec(text.trim());
-  return m && { host: m[1], code: m[2] };
+  const found = [...text.matchAll(/(?<![\w.-])([a-z]+)\.warcraftlogs\.com\/reports\/((?:a:)?[A-Za-z0-9]{16})(?![A-Za-z0-9])/g)];
+  const mine = found.filter((m) => m[1] === found[0][1]);
+  return found.length ? { host: found[0][1], codes: [...new Set(mine.map((m) => m[2]))] } : null;
 };
 
 const base = (host) => `https://${host}.warcraftlogs.com`;
@@ -68,7 +69,7 @@ WDW.finishSignIn = async function () {
   }
   sessionStorage.setItem(TOKEN + pending.host, JSON.stringify({
     token: got.access_token, until: Date.now() + (got.expires_in || 3600) * 1000 }));
-  return { host: pending.host, code: pending.code };
+  return { host: pending.host, codes: pending.codes };
 };
 
 // Forever signs in on its own host, but its API has been seen both there and on www,
@@ -79,7 +80,7 @@ async function ask(report, query, variables) {
     const answer = await fetch(base(host) + '/api/v2/user', { method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json',
         Authorization: 'Bearer ' + token(report.host) },
-      body: JSON.stringify({ query, variables }) });
+      body: JSON.stringify({ query, variables: { code: report.code, ...variables } }) });
     if (answer.status === 429) {
       throw new Error('Your Warcraft Logs client has used up its requests for this hour. Try again later.');
     }
@@ -102,7 +103,7 @@ async function ask(report, query, variables) {
 
 const REPORT = `query($code: String!) { reportData { report(code: $code) {
   title startTime endTime zone { name }
-  fights { id encounterID name kill startTime endTime gameZone { id name } }
+  fights { id encounterID originalEncounterID name kill startTime endTime gameZone { id name } }
   masterData { gameVersion actors(type: "Player") { id name server subType } }
 } } }`;
 const EVENTS = `query($code: String!, $type: EventDataType!, $from: Float!, $to: Float!, $filter: String) {
@@ -113,7 +114,7 @@ const EVENTS = `query($code: String!, $type: EventDataType!, $from: Float!, $to:
 
 async function events(report, type, to, onEvent, onProgress, filter) {
   for (let from = 0; from !== null && from !== undefined;) {
-    const page = (await ask(report, EVENTS, { code: report.code, type, from, to, filter })).events;
+    const page = (await ask(report, EVENTS, { type, from, to, filter })).events;
     page.data.forEach(onEvent);
     from = page.nextPageTimestamp;
     onProgress(from ? from / to : 1);
@@ -126,55 +127,78 @@ async function events(report, type, to, onEvent, onProgress, filter) {
 WDW.actorName = (actor, forever) =>
   (forever ? actor.name.replace(' ', '-') : actor.name) + '-' + (actor.server || '').replace(/[\s-]/g, '');
 
-// Everything above as raids, in the shape raid.js describes; players are actor numbers.
-WDW.readReport = async function (report, onProgress) {
+// The buffs whose ending is worth asking for.
+const buffSpells = () => Object.keys(WDW.SPELLS).filter((id) => /[bf]/.test(WDW.SPELLS[id][3])).join(',');
+
+// The reports as raids, in the shape raid.js describes; players go by name, so two
+// reports of one night make one raid. A fight two reports both have counts once.
+WDW.readReport = async function (reports, onProgress) {
+  const raids = new Map();
+  for (const [i, code] of reports.codes.entries()) {
+    await readOne({ ...reports, code }, raids, (done) => onProgress((i + done) / reports.codes.length));
+  }
+  for (const raid of raids.values()) {
+    raid.pulls.sort((a, b) => a.at - b.at);
+    raid.casts.sort((a, b) => a.at - b.at);
+  }
+  return [...raids.values()];
+};
+
+async function readOne(report, raids, onProgress) {
   onProgress(0);
-  const info = await ask(report, REPORT, { code: report.code });
+  const info = await ask(report, REPORT);
   const seconds = (ms) => (info.startTime + ms) / 1000;
   const forever = report.host === 'forever' || info.masterData.gameVersion === 7;
-  const raids = new Map(), raidOf = new Map(), pullOf = new Map();
+  const who = new Map(info.masterData.actors.map((a) => [a.id, WDW.actorName(a, forever)]));
+  const raidOf = new Map(), pullOf = new Map(), fights = [];
   for (const f of info.fights) {
-    const map = f.gameZone ? f.gameZone.id : 0;
-    if (!raids.has(map)) {
-      const raid = WDW.newRaid(map, f.gameZone ? f.gameZone.name : (info.zone || {}).name || info.title);
-      for (const a of info.masterData.actors) {
-        raid.names[a.id] = WDW.actorName(a, forever);
-        raid.classes[a.id] = a.subType;
-      }
+    const map = f.gameZone ? f.gameZone.id : 0, from = seconds(f.startTime), to = seconds(f.endTime);
+    let raid = raids.get(map);
+    if (!raid) {
+      raid = WDW.newRaid(map, f.gameZone ? f.gameZone.name : (info.zone || {}).name || info.title);
+      raid.gaps = true;
+      raid.fights = [];
       raids.set(map, raid);
     }
-    const raid = raids.get(map);
+    if (raid.fights.some(([a, b]) => from < b && a < to)) continue;
+    fights.push([raid, [from, to]]);
     raidOf.set(f.id, raid);
-    if (!f.encounterID) continue;
+    // A pull of a few seconds is filed as trash, with its number kept aside.
+    const enc = f.encounterID || f.originalEncounterID;
+    if (!enc) continue;
     // Past the zones' own numbers, some games' encounters carry a prefix (301084 is
     // the game's 1084).
-    const pull = { enc: f.encounterID > 100000 ? f.encounterID % 100000 : f.encounterID,
-      boss: f.name, at: seconds(f.startTime), end: seconds(f.endTime),
+    const pull = { enc: enc > 100000 ? enc % 100000 : enc, boss: f.name, at: from, end: to,
       kill: !!f.kill, worn: new Map(), enchants: new Map() };
     pullOf.set(f.id, pull);
     raid.pulls.push(pull);
   }
+  for (const [raid, fight] of fights) raid.fights.push(fight);
+  for (const a of info.masterData.actors) for (const raid of new Set(raidOf.values())) {
+    raid.names[who.get(a.id)] = who.get(a.id);
+    if (a.subType !== 'Unknown') raid.classes[who.get(a.id)] = a.subType;
+  }
   const to = info.endTime - info.startTime;
-  await events(report, 'CombatantInfo', to, (e) => {
+  const take = (type, filter, done, put) => events(report, type, to, (e) => {
+    const raid = raidOf.get(e.fight);
+    if (raid) put(e, raid, seconds(e.timestamp), who.get(e.sourceID));
+  }, (d) => onProgress(done[0] + (done[1] - done[0]) * d), filter);
+  await take('CombatantInfo', undefined, [0, 0.1], (e, raid, at, guid) => {
     const pull = pullOf.get(e.fight);
     if (!pull) return;
-    pull.worn.set(e.sourceID, (e.auras || []).map((a) => [a.source, a.ability]));
-    pull.enchants.set(e.sourceID, (e.gear || []).map((g) => +g.temporaryEnchant).filter(Boolean));
-  }, () => onProgress(0.1));
-  await events(report, 'Deaths', to, (e) => {
-    const raid = raidOf.get(e.fight);
-    if (raid) raid.deaths.push({ at: seconds(e.timestamp), guid: e.targetID });
-  }, () => onProgress(0.2));
-  await events(report, 'DamageDone', to, (e) => {
-    const raid = raidOf.get(e.fight);
-    if (raid && raid.names[e.sourceID]) raid.chiliProcs.push({ at: seconds(e.timestamp), guid: e.sourceID });
-  }, () => onProgress(0.25), `ability.id = ${WDW.CHILI_PROC}`);
-  await events(report, 'Casts', to, (e) => {
-    const raid = raidOf.get(e.fight);
-    if (e.type === 'cast' && raid && raid.names[e.sourceID]) {
-      raid.casts.push({ at: seconds(e.timestamp), guid: e.sourceID, spell: e.abilityGameID });
-    }
-  }, (done) => onProgress(0.25 + 0.75 * done));
-  return [...raids.values()];
-};
+    pull.worn.set(guid, (e.auras || []).map((a) => [who.get(a.source), a.ability]));
+    pull.enchants.set(guid, (e.gear || []).map((g) => +g.temporaryEnchant).filter(Boolean));
+  });
+  await take('Deaths', undefined, [0.1, 0.15], (e, raid, at) =>
+    raid.deaths.push({ at, guid: who.get(e.targetID) }));
+  await take('DamageDone', `ability.id = ${WDW.CHILI_PROC}`, [0.15, 0.2], (e, raid, at, guid) => {
+    if (guid) raid.chiliProcs.push({ at, guid });
+  });
+  await take('Buffs', `ability.id in (${buffSpells()})`, [0.2, 0.25], (e, raid, at, guid) => {
+    if (e.type === 'removebuff' && guid && e.sourceID === e.targetID) raid.ended.push({ at, guid, spell: e.abilityGameID });
+  });
+  await take('Casts', undefined, [0.25, 1], (e, raid, at, guid) => {
+    if (e.type === 'cast' && guid) raid.casts.push({ at, guid, spell: e.abilityGameID });
+  });
+}
 })(globalThis.WDW = globalThis.WDW || {});
