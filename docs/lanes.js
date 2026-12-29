@@ -40,6 +40,46 @@ WDW.POTION_SECONDS = 120;
 // sooner than that, and Amplify Curse came to the tenth of a second. Combustion is by Classic's rule.
 WDW.HELD = ['Presence of Mind', "Nature's Swiftness", 'Inner Focus', 'Cold Blood', 'Divine Favor', 'Amplify Curse', 'Combustion'];
 
+// What a shift or a Thistle Tea gave: { given, over }, or null. `over` is what there was no
+// room for. A tea always fills it, so what went over is what the raider still had.
+const FILLS = { 'Shifting Power': 0, 'Restore Energy': 20 };
+WDW.overfilled = function (look, c) {
+  const name = look.name(c.spell), gain = FILLS[name] !== undefined && look.detail.gains.find((g) => g.who === c.who && g.spell === c.spell && Math.abs(g.t - c.t) < 0.3);
+  return gain ? { given: Math.round(gain.amount + gain.over), over: Math.round(gain.over), bad: gain.over > FILLS[name] } : null;
+};
+
+// What a new press replaces outright: in six logs the new one always lasted its own full time
+// from the press, and what was left of the old one was lost. Seconds each lasts at the least,
+// by points for what spends them; what a raider's own last where they run out counts first.
+const REPLACED = { 'Slice and Dice': [13, 17, 22, 26, 30], Rupture: [14, 16, 18, 20, 22], Rip: [12, 12, 12, 12, 12], Garrote: 18, Rake: 9, Rend: 21,
+  Corruption: 18, 'Siphon Life': 30, 'Bane of Agony': 24, 'Shadow Word: Pain': 18, 'Devouring Plague': 24, 'Serpent Sting': 15, 'Insect Swarm': 14 };
+WDW.CUT = 3;
+// Tells every press of those what it cut off: `cut` is { left, was }, seconds and points.
+WDW.markCuts = function (pulls) {
+  const seen = {}, runs = [], worthOf = (c) => c.worth || c.points || 0;
+  const keyOf = (name, c) => `${c.who} ${name} ${Array.isArray(REPLACED[name]) ? worthOf(c) : ''}`, leastOf = (name, c) => (Array.isArray(REPLACED[name]) ? REPLACED[name][worthOf(c) - 1] : REPLACED[name]);
+  for (const { detail } of pulls) if (detail) {
+    const pressed = {};
+    for (const c of detail.casts) {
+      const name = detail.spells[c.spell];
+      if (!c.failed && REPLACED[name]) (pressed[c.who + name] = pressed[c.who + name] || []).push(c);
+    }
+    for (const a of detail.auras) {
+      const name = detail.spells[a.spell], self = name === 'Slice and Dice';
+      if (!REPLACED[name] || !pressed[a.by + name] || (self && a.on !== a.by)) continue;
+      const mine = pressed[a.by + name].filter((c) => (self || c.on === a.on) && c.t >= a.from - 0.4 && c.t < a.to + 0.2).sort((x, y) => x.t - y.t), last = mine.filter((c) => c.t < a.to - 1).at(-1);
+      if (!last) continue;
+      const lasted = a.to - last.t, least = leastOf(name, last), key = keyOf(name, last);
+      if (a.to < detail.seconds - 0.3 && lasted > least * 0.9 && lasted < least * 1.6) { const all = seen[key] = seen[key] || {}, n = Math.round(lasted); all[n] = (all[n] || 0) + 1; }
+      for (let i = 1; i < mine.length; i++) runs.push([name, mine[i - 1], mine[i]]);
+    }
+  }
+  for (const [name, old, c] of runs) {
+    const usual = Object.entries(seen[keyOf(name, old)] || {}).sort((a, b) => b[1] - a[1])[0], left = old.t + (usual ? +usual[0] : leastOf(name, old)) - c.t;
+    if (left > 0.5) c.cut = { left, was: Array.isArray(REPLACED[name]) ? old.points : 0 };
+  }
+};
+
 // Your own that hurt by themselves. They go on while nobody can reach the boss, so there
 // they count for a raider, and their absence doesn't count against one.
 WDW.LASTING = ['Garrote', 'Rupture', 'Rip', 'Rake', 'Rend', 'Deep Wound', 'Lacerate', 'Deadly Poison III', 'Deadly Poison IV', 'Deadly Poison V', 'Serpent Sting', 'Immolation Trap', 'Moonfire', 'Insect Swarm', 'Flame Shock',

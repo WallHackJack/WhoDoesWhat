@@ -138,8 +138,14 @@ const withPoints = (c) => (c.points > 0 ? ` with ${c.points} combo point${c.poin
 // A press that came to nothing: gray, smaller and in front of the ones beside it. One that hit
 // critically has a yellow border.
 const FAILED = { MISS: 'Missed', DODGE: 'Dodged', PARRY: 'Parried', IMMUNE: 'Immune', EVADE: 'Evaded', RESIST: 'Resisted', DEFLECT: 'Deflected', REFLECT: 'Reflected' };
-const how = (c) => (c.failed ? `. ${FAILED[c.failed]}` : c.crit ? (c.crits > 1 ? `. ${c.crits} critical hits, the biggest for ${whole(c.crit)}` : `. Critical for ${whole(c.crit)}`) : '');
-const asMissed = (node, c) => { if (c.failed) node.classList.add('failed'); else if (c.crit) node.classList.add('crit'); return node; };
+const how = (c) => cutting(c) + (c.failed ? `. ${FAILED[c.failed]}` : c.crit ? (c.crits > 1 ? `. ${c.crits} critical hits, the biggest for ${whole(c.crit)}` : `. Critical for ${whole(c.crit)}`) : '');
+// What it cut off of the one before.
+function cutting(c) {
+  if (!c.cut) return '';
+  const n = c.cut.left < 10 ? c.cut.left.toFixed(1) : Math.round(c.cut.left);
+  return `. Replaced the last one with ${n} seconds left${c.cut.was ? `, ${c.cut.was} point${c.cut.was === 1 ? '' : 's'} replaced by ${c.points}` : ''}`;
+}
+const asMissed = (node, c) => { if (c.failed) node.classList.add('failed'); else if (c.crit) node.classList.add('crit'); if (c.cut && c.cut.left > WDW.CUT) node.classList.add('cut'); return node; };
 
 // About how many pixels long the bars are.
 const railWidth = () => (innerWidth > 960 ? Math.max(Math.min(1500, innerWidth - 160), Math.min(1000, innerWidth - 40)) - 380 : innerWidth - 66);
@@ -277,11 +283,6 @@ function idleLines(look, bar, u) {
 
 // Pressed: the press, a full bar only for as long as it left a buff or a debuff, and the time
 // it was ready again.
-// What a shift gave past full energy.
-function over(look, c) {
-  const gain = spellName(look.detail, c.spell) === 'Shifting Power' && look.detail.gains.find((g) => g.who === c.who && g.spell === c.spell && Math.abs(g.t - c.t) < 0.3);
-  return gain ? gain.over : 0;
-}
 function pressedLane(look, bar, label = bar.name) {
   const { seconds } = look.detail, box = colored(track(look, bar.potion ? 'pressed potion' : 'pressed'), bar);
   const u = look.uses(bar.spells, bar.cooldown, bar.resets, bar.shared);
@@ -304,9 +305,10 @@ function pressedLane(look, bar, label = bar.name) {
     const brew = full && bar.potion && WDW.potionHue(name);
     if (brew) full.style.setProperty('--hue', brew);
     if (full) box.append(full);
-    const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${onWhom(look, c)}${withPoints(c)}${how(c)}${over(look, c) ? `. ${over(look, c)} of its energy went over the top` : ''}`);
+    const filled = WDW.overfilled(look, c);
+    const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${onWhom(look, c)}${withPoints(c)}${how(c)}${filled && filled.over ? `. ${filled.over} of its ${filled.given} energy went over the cap` : ''}`);
     asMissed(press, c);
-    if (over(look, c)) press.classList.add('over');
+    if (filled && filled.bad) press.classList.add('over');
     const item = WDW.SPELLS[c.spell];
     const face = item ? WDW.picture(item[2], item[1], 26) : (bar.cooldown >= 20 || spends(bar) || bar.cooldown / seconds * railWidth() >= 25) && WDW.spellPicture(name);
     if (face) { iconed(press); press.append(face, spends(bar) ? sent(c) : ''); }
@@ -1205,6 +1207,7 @@ WDW.showTempo = function (all) {
   const nothing = WDW.nothingIn(result);
   if (nothing) { graded = []; $('fight-picks').replaceChildren(); $('tempo').replaceChildren(el('p', 'note', nothing)); return; }
   kits = WDW.kits(result.pulls);
+  WDW.markCuts(result.pulls);
   graded = WDW.gradedRaiders(result);
   draw();
 };

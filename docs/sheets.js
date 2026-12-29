@@ -141,6 +141,15 @@ WDW.tooLate = function (look) {
   }
   return out;
 };
+// Energy a tea had no room for. Only for those who drank one.
+const tea = (weight) => ({
+  key: 'tea', name: 'Thistle Tea wasted', weight, zero: 60, full: 20, show: (v) => `${Math.round(v)} energy`,
+  get(look) {
+    const all = look.casts(TEA.spells).filter((c) => c.t >= 0).map((c) => ({ t: c.t, ...WDW.overfilled(look, c) })).filter((d) => d.given);
+    return all.length ? { value: all.reduce((sum, d) => sum + d.over, 0) / all.length, drunk: all } : null;
+  },
+  fix: (m) => { const worst = [...m.drunk].sort((a, b) => b.over - a.over)[0]; return `Drink Thistle Tea with 20 energy or less. At ${clock(worst.t)}, ${worst.over} of its ${worst.given} went over the cap.`; },
+});
 const lastPoints = (weight, spell) => ({
   key: 'last', name: 'Points spent as the boss dies', weight, zero: 0, full: 1, show: percent,
   get(look) {
@@ -191,7 +200,7 @@ const subtlety = {
     rate('shank', 'Shanks', 'Shank', 10, 3, 5.3, 'Press Shank as soon as it is ready.'),
     capped(8),
     big(10, [ELUNE, FRENZY, TEA, { name: 'Premeditation', spells: ['Premeditation'], cooldown: 120, resets: ['Preparation'] }]),
-    lastPoints(5, 'Eviscerate'),
+    lastPoints(5, 'Eviscerate'), tea(3),
     opener(5, SUB_OPENER),
   ],
 };
@@ -256,7 +265,7 @@ const cat = {
     capped(8),
     big(10, [ELUNE, FRENZY, TEA]),
     { ...kept('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 4, 0.6, 0.97, 8, 'anyone') },
-    lastPoints(5, 'Ferocious Bite'),
+    lastPoints(5, 'Ferocious Bite'), tea(3),
     opener(5, CAT_OPENER),
   ],
 };
@@ -299,7 +308,7 @@ WDW.medals = function (sheet, look, grade, best) {
 
 WDW.SHEETS = [subtlety, cat];
 // What specs.js builds its sheets from.
-WDW.marks = { kept, rate, capped, big, opener, upToTheEnd, lastPoints, ELUNE, TEA, FRENZY, BREADTH };
+WDW.marks = { kept, rate, capped, big, opener, upToTheEnd, lastPoints, tea, ELUNE, TEA, FRENZY, BREADTH };
 
 // ---------------------------------------------------------------------------
 // The whole raid's bars
