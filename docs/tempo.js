@@ -58,6 +58,7 @@ const described = (names) => {
 };
 function piece(className, from, to, seconds, name, line) {
   const node = at(el('i', className), from, to, seconds);
+  if (className === 'press') node.dataset.at = from;
   if (name) WDW.tip(node, { name, line, ...described([name]) });
   return node;
 }
@@ -264,26 +265,33 @@ function timed(look, ...lanes) {
 // Seconds a cooldown lasts to count as a big one.
 const BIG = 60;
 const RANKS = [['Poor', 'F'], ['Fine', 'C'], ['Good', 'A'], ['Perfect', 'S']];
-// Every one of the sheet's strikes as a bar where it hit, as tall as it hit hard, with the
-// presses under it where the sheet has a row for those.
+// Every one of the sheet's strikes where it hit. Where the sheet has a row for the presses it
+// is a mark on that row, colored by how good it was; else a bar as tall as it hit hard.
 function hitsLane(look, sheet, under) {
-  const all = sheet.strikes ? sheet.strikes.all(look) : [];
+  const all = sheet.strikes ? sheet.strikes.all(look) : [], { seconds } = look.detail;
   if (!all.length) return [];
-  const box = track(look, 'hits'), most = Math.max(...all.map((m) => m.burst), 1), name = sheet.strikes.spell, ranked = all.some((m) => m.rank !== null);
+  const box = under ? under.querySelector('.track') : track(look, 'hits'), most = Math.max(...all.map((m) => m.burst), 1), name = sheet.strikes.spell, ranked = all.some((m) => m.rank !== null);
+  const pressed = [...box.querySelectorAll('.press')], left = (t) => t / seconds * 100;
+  if (under) box.classList.add('marked');
   for (const m of all) {
-    const [word, letter] = m.rank === null ? ['', 'B'] : RANKS[m.rank];
-    const bar = piece('hit q-' + letter, m.landed ?? m.t, undefined, look.detail.seconds, `${word} ${name}`.trim(), `Pressed at ${clock(m.t)}${m.has.length ? `: ${m.has.join(', ')}` : ''}. ` + (m.burst ? `Hit for ${whole(m.burst)}${m.crit ? ', a critical' : ''}.` : 'No hit was logged.'));
-    bar.style.height = Math.max(12, m.burst / most * 100) + '%';
-    if (m.crit) bar.classList.add('crit');
+    const [word, letter] = m.rank === null ? ['', 'B'] : RANKS[m.rank], late = m.landed && m.landed - m.t > 1;
+    const bar = piece('hit q-' + letter, m.landed ?? m.t, undefined, seconds, `${word} ${name}`.trim(), `Pressed at ${clock(m.t)}${m.has.length ? `: ${m.has.join(', ')}` : ''}. ` + (m.burst ? `Hit for ${whole(m.burst)}${late ? ` at ${clock(m.landed)}` : ''}${m.crit ? ', a critical' : ''}.` : 'No hit was logged.'));
+    if (under) {
+      if (m.rank === null) bar.classList.add('plain');
+      const press = pressed.find((p) => Math.abs(parseFloat(p.dataset.at) - m.t) < 0.001);
+      if (press && !press.classList.contains('iconed')) press.remove();
+      // Beside the picture, never under it: after it for what hits later, before it for the rest.
+      else if (press && late) bar.style.left = `min(max(${left(m.landed)}%, ${left(m.t)}% + 26px), 100% - 6px)`;
+      else if (press) press.style.left = `min(${left(m.t)}% + 6px, 100% - 25px)`;
+    } else {
+      bar.style.height = Math.max(12, m.burst / most * 100) + '%';
+      if (m.crit) bar.classList.add('crit');
+    }
     box.append(bar);
   }
-  const best = all.reduce((a, b) => (b.burst > a.burst ? b : a));
-  let row;
-  if (under) {
-    const value = under.querySelector('.cost').textContent, presses = under.querySelector('.track');
-    row = lane(name, value + (ranked ? `\n${all.filter((m) => m.rank === 3).length} perfect` : ''), el('div', 'stack joined', box, presses), 'What each one hit for, over when it was pressed', [name]);
-  } else row = lane(sheet.strikes.name, ranked ? `${all.filter((m) => m.rank === 3).length} of ${all.length} perfect` : String(all.length), box, '', [name]);
-  const key = el('p', 'note key', ...RANKS.filter((_, i) => all.some((m) => m.rank === i)).reverse().map(([word, letter]) => el('span', '', el('i', 'q-' + letter), word)),
+  const best = all.reduce((a, b) => (b.burst > a.burst ? b : a)), count = (rank) => all.filter((m) => m.rank === rank).length;
+  const row = under || lane(sheet.strikes.name, ranked ? `${count(3)} of ${all.length} perfect` : String(all.length), box, '', [name]);
+  const key = el('p', 'note key', ...RANKS.map(([word, letter], i) => [word, letter, count(i)]).filter(([, , n]) => n).reverse().map(([word, letter, n]) => el('span', '', el('i', 'q-' + letter), under ? `${n} ${word.toLowerCase()}` : word)),
     best.burst ? ` Biggest: ${whole(best.burst)} at ${clock(best.t)}.` : '');
   return [row, key];
 }

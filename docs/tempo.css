@@ -256,15 +256,11 @@ img.spell { border-radius: 3px; flex: none; }
 .guide { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .guide li { min-width: 0; } .opener .guide li .spell { border-width: 1px; }
 .opener .guide li.missed .spell { border: 1px dashed #ffb74d; opacity: .55; }
-/* A finisher's hits over its presses, as one row. */
-.stack.joined { gap: 0; }
-.joined > .track.hits { height: 52px; border-radius: 4px 4px 0 0; }
-.joined > .track:last-child { border-radius: 0 0 4px 4px; height: 28px; }
-.joined > .track:last-child > .iconed { bottom: 0; }
-.lane:has(> .joined) { border-top: 0; }
-.lane:has(> .joined) > .cost { white-space: pre-line; line-height: 1.35; }
 .track .phase-tint { background: #ff8ad02b; }
 .energy .guess { stroke-dasharray: 4 4; opacity: .7; } .energy .points.idle { fill: #c8343a55; }
 .track .lost-points { top: 1px; bottom: auto; height: auto; margin-left: -6px; display: flex; align-items: center; gap: 1px; padding: 1px 3px; font-size: 13px; line-height: 1; color: #fff; background: #0b0c10d9; border-radius: 3px; z-index: 1; }
 .lost-points b, .key .is-lost { color: #ff4b4b; font-weight: 800; } .key .is-lost { margin-right: 6px; }
-.joined .iconed .sent { right: auto; left: -2px; }
+
+/* How good a finisher was, as a mark on its row where it hit. */
+.marked > .hit { width: 6px; margin-left: 0; border-radius: 2px; z-index: 1; }
+.marked > .hit.plain { width: 4px; background: #fff; }
