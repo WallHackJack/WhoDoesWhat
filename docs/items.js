@@ -241,6 +241,9 @@ WDW.SPECIAL = [18641, 260814, 18588, 10507, 260798, 4378, 260792, 6714, 4365, 43
 // Uncommon items, which get a green ring.
 WDW.UNCOMMON = [18262, 20520, 12662, 274273, 274274, 274275, 274276];
 
+// Food's buffs. Forever has one for each food: some named in Data.lua's food check, the rest
+// (1248421, 1248422, 1249519 to 1249926) found in our logs only ever in place of those.
+WDW.FOOD = [19705, 1248406, 1248420, 1248421, 1248422, 1249519, 1249520, 1249523, 1249926, 1249927, 1294007, 18125, 18141, 25661];
 // The slaying potions, which run out too soon to count as lost to a death.
 WDW.NEVER_LOST = [9224, 250955, 250954];
 // "special", "use" or "buff" (flasks, stones and oils too).

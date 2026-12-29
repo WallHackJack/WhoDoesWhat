@@ -72,11 +72,12 @@ function rowsFor(people, kits) {
     ['Interrupts', (m) => (m.times('stopped') ? { ...plain(m.times('stopped')), more: list(counts(m.stopped)) } : null)],
     ['Dispels', (m) => (m.times('cleansed') ? { ...plain(m.times('cleansed')), more: list(counts(m.cleansed)) } : null)],
   ]]);
-  // Flasks, elixirs and stones as each fight began.
+  // Flasks, food, elixirs and stones as each fight began.
   const kind = (id) => { const s = WDW.SPELLS[id]; return !s ? '' : s[3] === 'f' ? 'flask' : s[3] === 'b' && !WDW.NEVER_LOST.includes(s[0]) ? 'buff' : ''; };
   const oiled = (gear) => gear && gear.some((g) => WDW.ENCHANTS[g[3]]);
   groups.push(['Ready at the pull', [
     ['Flask', (m) => (m.wore.length ? outOf({ used: m.wore.filter((w) => w.some((id) => kind(id) === 'flask')).length, possible: m.wore.length }) : null)],
+    ['Food buff', (m) => (m.wore.length ? outOf({ used: m.wore.filter((w) => w.some((id) => WDW.FOOD.includes(id))).length, possible: m.wore.length }) : null)],
     ['Elixirs and other buffs', (m) => { const n = m.wore.reduce((sum, w) => sum + new Set(w.filter((id) => kind(id) === 'buff')).size, 0) / (m.wore.length || 1); return n ? { value: n, text: n.toFixed(1) + ' on average', more: list(m.wore.flat().filter((id) => kind(id) === 'buff').reduce((all, id) => { const name = WDW.SPELLS[id][1]; all[name] = (all[name] || 0) + 1; return all; }, {})) } : null; }],
     ['Stone or oil on a weapon', (m) => { const geared = shown.pulls.filter((p) => p.detail && p.detail.seconds > 20 && p.detail.gear[m.who] && (!killsOnly || p.kill)); return geared.length ? outOf({ used: geared.filter((p) => oiled(p.detail.gear[m.who])).length, possible: geared.length }) : null; }],
     ['Average item level', (m) => { const worn = m.gear && m.gear.filter((g, i) => g[0] && i !== 3 && i !== 18); return worn && worn.length ? plain(worn.reduce((sum, g) => sum + g[1], 0) / worn.length, (worn.reduce((sum, g) => sum + g[1], 0) / worn.length).toFixed(1)) : null; }],
