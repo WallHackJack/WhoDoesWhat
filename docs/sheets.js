@@ -4,6 +4,7 @@
 //
 // Bars: { name, on: 'boss' | 'self', spells }           something kept up
 //             `maybe` hides it in a fight where nobody had it
+//             `behind` draws a proc behind the strikes it is for, if there are any
 //             `optional` hides it in a fight where this raider never pressed it
 //       { name, spells, cooldown, resets, lasts }       something pressed; `lasts` names its buff
 // Marks: { key, name, weight, zero, full, show, get(look, within, kit), fix(mark) }
