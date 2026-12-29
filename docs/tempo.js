@@ -854,7 +854,7 @@ function raiderFight(raider, index) {
     burst: Math.max(0, ...(sheet.strikes ? others.flatMap((o) => sheet.strikes.all(o.look).map((m) => m.burst)) : [])) });
   return [el('article', 'graded', el('div', 'graded-head',
     grade ? WDW.badge(grade.letter, grade.score, true) : el('div', 'badge big none', el('b', '', '?')),
-    el('div', 'graded-name', WDW.raiderLabel(who), el('p', 'note', sheet.title + (look.deaths.length ? `, died at ${look.deaths.map((d) => clock(d.t)).join(' and ')}` : '')), ...WDW.parseChip(WDW.parseOf(shown.pulls[index], who, sheet), true)),
+    el('div', 'graded-name', WDW.raiderLabel(who), el('p', 'note', sheet.title + (look.deaths.length ? `, died at ${look.deaths.map((d) => clock(d.t)).join(' and ')}` : ''))),
     grade ? el('div', 'fixes', el('h5', '', first.length ? 'Fix this first' : 'Nothing to fix'), first.length ? el('ol', '', ...first.map((m) => el('li', '', m.fix(m), el('span', 'worth', `${Math.round(m.lost)} points`))))
       : el('p', 'note', 'Full marks nearly everywhere. Go again!'))
       : el('p', 'note', sheet.short || 'Too short to grade.')),
@@ -912,14 +912,13 @@ function choose(raider) {
   chosen = idOf(raider);
   if (!WDW.saved) try { localStorage.setItem(CHOSEN, chosen); } catch { /* off: until the page closes */ }
 }
-// A raider to pick: spec icon, name in the class's color, the spec, `note` or their parse, and
-// the grade. The parse takes the spec's place, which the icon says too, so names stay whole.
+// A raider to pick: spec icon, name in the class's color, the spec or `note`, and the grade.
 const TEAM_ORDER = ['tank', 'damage', 'healer'];
-function raiderFace(r, grade, note = r.sheet.title, parse = null) {
+function raiderFace(r, grade, note = r.sheet.title) {
   const { className, specs } = r.sheet, name = el('b', '', WDW.displayName(r.who)), icon = WDW.picture(WDW.specIcon(className, specs[0]), '', 34);
   icon.className = 'spec';
   name.style.color = WDW.CLASSES[className].color;
-  return [icon, el('span', '', name, el('small', '', ...(parse ? WDW.parseChip(parse) : [note]))), ...(grade ? [WDW.badge(grade.letter, grade.score)] : [])];
+  return [icon, el('span', '', name, el('small', '', note)), ...(grade ? [WDW.badge(grade.letter, grade.score)] : [])];
 }
 const raidFace = (n) => [el('div', 'badge none', el('b', '', String(n))), el('span', '', el('b', '', 'Whole raid'), el('small', '', 'Buffs, debuffs, deaths'))];
 // The arrows go through a list of buttons as Tab does.
@@ -946,7 +945,7 @@ function reports(index) {
   const pick = (choosing) => () => { choosing(); $('raider-list').hidePopover(); draw(); $('raider-now').focus({ preventScroll: true }); };
   all.addEventListener('click', pick(() => { chosen = RAID; }));
   const tile = (r) => {
-    const b = el('button', 'raider-pick', ...raiderFace(r, r.pulls[index], undefined, WDW.parseOf(shown.pulls[index], r.who, r.sheet)));
+    const b = el('button', 'raider-pick', ...raiderFace(r, r.pulls[index]));
     b.type = 'button';
     b.setAttribute('aria-pressed', r === open);
     b.addEventListener('click', pick(() => choose(r)));
@@ -1151,7 +1150,7 @@ function chooser() {
   }, ...inside);
   const tile = (r) => {
     const there = !pull || wasIn(r, first), g = pull ? r.pulls[first] : r;
-    const b = someone(idOf(r), ...raiderFace(r, g, there ? undefined : 'Not in this fight', pull ? WDW.parseOf(pull, r.who, r.sheet) : WDW.usualParse(shown.pulls, r.who, r.sheet)));
+    const b = someone(idOf(r), ...raiderFace(r, g, there ? undefined : 'Not in this fight'));
     b.disabled = !there;
     return b;
   };
@@ -1161,17 +1160,17 @@ function chooser() {
     el('div', 'raider-picks', someone(RAID, ...raidFace(pull && pull.detail ? raidersOf(pull.detail).length : Object.keys(shown.classes).length))),
     ...groups.flatMap(([title, list]) => [el('h4', '', title), el('div', 'raider-picks', ...list.map(tile))]));
   const fights = el('section', 'choose-fights' + (wanted ? ' next' : ''), el('h3', '', 'Fights'), el('div', 'fight-cards', ...shown.pulls.map((p, i) => {
-    const boss = p.detail && WDW.bossesOf(p.detail)[0], g = raider && raider.pulls[i], parse = raider && WDW.parseOf(p, raider.who, raider.sheet), deaths = p.detail ? p.detail.deaths.length : 0;
+    const boss = p.detail && WDW.bossesOf(p.detail)[0], g = raider && raider.pulls[i], deaths = p.detail ? p.detail.deaths.length : 0;
     const left = !p.kill && boss && boss.hp.length ? ` at ${percent(boss.hp.at(-1)[1])}` : '', there = !raider || wasIn(raider, i);
     const b = pickButton(`fight-card ${p.kill ? 'kill' : 'wipe'}`, i === first, () => { first = first === i ? -1 : i; settle(); }, WDW.faceOf(p.enc),
-      el('span', '', el('b', '', p.boss), el('small', '', el('i', '', (p.kill ? 'Kill' : 'Wipe') + left), there ? `${p.detail ? ` in ${clock(p.detail.seconds)}` : ''}${deaths && !parse ? `, ${deaths} death${deaths === 1 ? '' : 's'}` : ''}` : ', not there', ...WDW.parseChip(parse))),
+      el('span', '', el('b', '', p.boss), el('small', '', el('i', '', (p.kill ? 'Kill' : 'Wipe') + left), there ? `${p.detail ? ` in ${clock(p.detail.seconds)}` : ''}${deaths ? `, ${deaths} death${deaths === 1 ? '' : 's'}` : ''}` : ', not there')),
       ...(g ? [WDW.badge(g.letter, g.score)] : []));
     b.disabled = !there;
     return b;
   })));
   const ask = el('p', 'choose-ask', wanted ? `Now pick a fight for ${raider ? WDW.displayName(raider.who) : 'the whole raid'}` : pull ? `Now pick a raider for ${pull.boss}` : 'Pick a raider and a fight');
   ask.setAttribute('role', 'status');
-  return [ask, ...WDW.parsesLine(shown), el('div', 'choose', raiders, fights),
+  return [ask, el('div', 'choose', raiders, fights),
     el('p', 'note', 'Grades are a first try at how each spec was played, not how much it did. Healers are graded on habits alone, since how much there was to heal is not theirs to choose.'), ...leftOut()];
 }
 
@@ -1204,7 +1203,7 @@ function draw() {
   const pull = shown.pulls[fight];
   $('fight-picks').replaceChildren(...(pull ? strip() : []));
   $('raider-now').hidden = true;
-  $('tempo').replaceChildren(...(pull ? [el('div', 'fight-title', el('h3', '', `${fight + 1}. ${pull.boss}`), el('p', '', el('span', pull.kill ? 'kill' : 'wipe', pull.kill ? 'Kill' : 'Wipe'), pull.detail ? ` in ${clock(pull.detail.seconds)}` : '', ...WDW.fightLink(pull)))] : []),
+  $('tempo').replaceChildren(...(pull ? [el('div', 'fight-title', el('h3', '', `${fight + 1}. ${pull.boss}`), el('p', '', el('span', pull.kill ? 'kill' : 'wipe', pull.kill ? 'Kill' : 'Wipe'), pull.detail ? ` in ${clock(pull.detail.seconds)}` : ''))] : []),
     ...(pull ? fightView(fight) : chooser()));
   $('switch').hidden = !pull || $('tempo').hidden;
 }

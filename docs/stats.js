@@ -62,7 +62,6 @@ function rowsFor(people, kits) {
   const graded = new Map(WDW.gradedRaiders(killsOnly ? { ...shown, pulls: shown.pulls.filter((p) => p.kill) } : shown).sort((a, b) => a.seconds - b.seconds).map((r) => [r.who, r]));
   groups.push(['Overview', [
     ['Grade', (m) => { const g = graded.get(m.who); return g ? { value: g.score, text: `${g.letter} ${Math.round(g.score)}`, letter: g.letter, full: 100 } : null; }],
-    ['Parse', (m) => { const g = graded.get(m.who), p = WDW.usualParse(shown.pulls, m.who, g && g.sheet); return p ? { value: p.percent, text: String(Math.floor(p.percent)), over: WDW.parseTier(p.percent), full: 100, more: p.line } : null; }],
     ['Fights', (m) => plain(m.pulls)],
     ['Damage a second', (m) => plain(m.total('damage') / (m.seconds || 1))],
     ['Healing a second', (m) => (m.total('healing') / (m.seconds || 1) >= 20 ? plain(m.total('healing') / m.seconds) : null)],
@@ -282,7 +281,6 @@ function draw() {
   const people = picked.map((who) => sums(who, pulls)).filter((m) => m.pulls);
   people.sort((a, b) => b.total('damage') / (b.seconds || 1) - a.total('damage') / (a.seconds || 1));
   $('stats').replaceChildren(
-    ...WDW.parsesLine(shown),
     el('div', 'picks classes', ...classes.map((c) => pick(`${c} (${byClass[c].length})`, c === chosen, WDW.CLASSES[c].color, () => { chosen = c; picked = [...byClass[c]]; WDW.redraw($('stats'), draw); }))),
     el('div', 'picks', ...[...byClass[chosen], ...picked.filter((who) => !byClass[chosen].includes(who))].map((who) => pick(WDW.displayName(who), picked.includes(who), WDW.CLASSES[shown.classes[who]].color, () => { picked = picked.includes(who) ? picked.filter((w) => w !== who) : [...picked, who]; WDW.redraw($('stats'), draw); })),
       adder(byClass, classes),

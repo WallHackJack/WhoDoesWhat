@@ -9,9 +9,6 @@
 'use strict';
 
 const CLIENT = 'wdw.wcl.client', TOKEN = 'wdw.wcl.token.', PENDING = 'wdw.wcl.pending';
-// A sign-in in a window of its own is told apart by how its state begins, and hands back what
-// it got over this channel.
-const WINDOW = 'window.', CHANNEL = 'wdw.wcl.signin';
 const PAGE_LIMIT = 10000;
 
 // The address Warcraft Logs sends you back to, which the client has to name exactly.
@@ -39,93 +36,60 @@ const base64Url = (bytes) => btoa(String.fromCharCode(...bytes))
   .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const random = () => base64Url(crypto.getRandomValues(new Uint8Array(48)));
 
-async function signInUrl(host, verifier, state, more) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
-  return base(host) + '/oauth/authorize?' + new URLSearchParams({
-    client_id: WDW.clientId(), response_type: 'code', redirect_uri: WDW.redirectUrl(),
-    code_challenge: base64Url(new Uint8Array(digest)), code_challenge_method: 'S256', state, ...more,
-  });
-}
-
 // Leaves for Warcraft Logs' sign-in; finishSignIn picks up when it comes back.
 WDW.signIn = async function (report) {
   const verifier = random(), state = random();
   sessionStorage.setItem(PENDING, JSON.stringify({ ...report, verifier, state }));
-  location.assign(await signInUrl(report.host, verifier, state));
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.assign(base(report.host) + '/oauth/authorize?' + new URLSearchParams({
+    client_id: WDW.clientId(), response_type: 'code', redirect_uri: WDW.redirectUrl(),
+    code_challenge: base64Url(new Uint8Array(digest)), code_challenge_method: 'S256', state,
+  }));
 };
-
-// The same in a window of its own, for when there is a raid on the page that leaving would
-// lose. Call it straight from a click, or the browser blocks the window. Never settles if the
-// window is just closed (Warcraft Logs may cut the tie to it, so nobody can tell); calling it
-// again starts over.
-let waiting = null;
-WDW.signInWindow = async function (host) {
-  const verifier = random(), state = WINDOW + random();
-  const page = window.open('', 'wdw-sign-in', 'popup,width=560,height=760');
-  if (!page) throw new Error('Your browser blocked the sign-in window. Allow pop-ups for this page and try again.');
-  if (waiting) waiting.close();
-  const channel = waiting = new BroadcastChannel(CHANNEL);
-  const answer = new Promise((done) => { channel.onmessage = (e) => { if (e.data.state === state) done(e.data); }; });
-  // Seeing which guilds they are in is what lets the page look for the report itself.
-  page.location = await signInUrl(host, verifier, state, { scope: 'view-user-profile' });
-  const got = await answer;
-  channel.close();
-  if (!got.code) throw new Error('Warcraft Logs did not sign you in: ' + got.error);
-  await exchange(host, got.code, verifier);
-};
-
-// The code a sign-in came back with, for a token.
-async function exchange(host, code, verifier) {
-  const answer = await fetch(base(host) + '/oauth/token', { method: 'POST',
-    body: new URLSearchParams({ grant_type: 'authorization_code', client_id: WDW.clientId(),
-      code, redirect_uri: WDW.redirectUrl(), code_verifier: verifier }) });
-  const got = await answer.json().catch(() => ({}));
-  if (!got.access_token) {
-    throw new Error('Warcraft Logs refused the sign-in. Check that the client ID is right and that '
-      + 'the client was made with "Public Client" ticked.');
-  }
-  sessionStorage.setItem(TOKEN + host, JSON.stringify({
-    token: got.access_token, until: Date.now() + (got.expires_in || 3600) * 1000 }));
-}
 
 // Back from the sign-in: the report that was being opened, or null if this is an
-// ordinary visit. In a sign-in window it only hands on what came back: { window: true }.
+// ordinary visit.
 WDW.finishSignIn = async function () {
   const query = new URLSearchParams(location.search);
   if (!query.has('code') && !query.has('error')) return null;
   history.replaceState(null, '', WDW.redirectUrl());
-  if ((query.get('state') || '').startsWith(WINDOW)) {
-    new BroadcastChannel(CHANNEL).postMessage({ state: query.get('state'), code: query.get('code'), error: query.get('error') });
-    setTimeout(() => window.close(), 300);
-    return { window: true };
-  }
   const pending = JSON.parse(sessionStorage.getItem(PENDING) || 'null');
   sessionStorage.removeItem(PENDING);
   if (query.has('error')) throw new Error('Warcraft Logs did not sign you in: ' + query.get('error'));
   if (!pending || query.get('state') !== pending.state) {
     throw new Error('That sign-in did not start in this tab. Please try again.');
   }
-  await exchange(pending.host, query.get('code'), pending.verifier);
+  const answer = await fetch(base(pending.host) + '/oauth/token', { method: 'POST',
+    body: new URLSearchParams({ grant_type: 'authorization_code', client_id: WDW.clientId(),
+      code: query.get('code'), redirect_uri: WDW.redirectUrl(), code_verifier: pending.verifier }) });
+  const got = await answer.json().catch(() => ({}));
+  if (!got.access_token) {
+    throw new Error('Warcraft Logs refused the sign-in. Check that the client ID is right and that '
+      + 'the client was made with "Public Client" ticked.');
+  }
+  sessionStorage.setItem(TOKEN + pending.host, JSON.stringify({
+    token: got.access_token, until: Date.now() + (got.expires_in || 3600) * 1000 }));
   return { host: pending.host, codes: pending.codes };
 };
 
 // Forever signs in on its own host, but its API has been seen both there and on www,
 // so whichever answers is used.
-async function call(report, query, variables, partly) {
+async function ask(report, query, variables) {
   let refused = '';
   for (const host of report.api ? [report.api] : [...new Set([report.host, 'www'])]) {
     const answer = await fetch(base(host) + '/api/v2/user', { method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json',
         Authorization: 'Bearer ' + token(report.host) },
-      body: JSON.stringify({ query, variables }) });
+      body: JSON.stringify({ query, variables: { code: report.code, ...variables } }) });
     if (answer.status === 429) {
       throw new Error('Your Warcraft Logs client has used up its requests for this hour. Try again later.');
     }
     const got = await answer.json().catch(() => ({}));
     if (answer.ok && (got.data || got.errors)) {
-      if (got.errors && !(partly && got.data)) throw new Error('Warcraft Logs said: ' + got.errors[0].message);
+      if (got.errors) throw new Error('Warcraft Logs said: ' + got.errors[0].message);
       report.api = host;
-      return got.data;
+      if (!got.data.reportData.report) throw new Error('Warcraft Logs has no such report, or it is private.');
+      return got.data.reportData.report;
     }
     refused = got.error || got.message || refused || 'error ' + answer.status;
   }
@@ -136,97 +100,6 @@ async function call(report, query, variables, partly) {
   sessionStorage.removeItem(TOKEN + report.host);
   throw new Error(`Warcraft Logs would not answer (${refused}). Press the button to sign in again.`);
 }
-
-async function ask(report, query, variables) {
-  const { reportData } = await call(report, query, { code: report.code, ...variables });
-  if (!reportData.report) throw new Error('Warcraft Logs has no such report, or it is private.');
-  return reportData.report;
-}
-
-// ---------------------------------------------------------------------------
-// Parses for a raid that came from anywhere (parses.js shows them)
-// ---------------------------------------------------------------------------
-
-const FIGHTS = 'code title startTime fights { id encounterID originalEncounterID kill startTime endTime }';
-const ONE = `query($code: String!) { reportData { report(code: $code) { ${FIGHTS} } } }`;
-const LISTED = (whose) => `query($id: Int!, $from: Float!, $to: Float!) { reportData {
-  reports(${whose}: $id, startTime: $from, endTime: $to, limit: 25) { data { ${FIGHTS} } } } }`;
-const RANKS = `query($code: String!, $fights: [Int]) { reportData { report(code: $code) {
-  dps: rankings(fightIDs: $fights, playerMetric: dps) hps: rankings(fightIDs: $fights, playerMetric: hps) } } }`;
-
-// The signed-in visitor's own reports and their guilds' from around those pulls.
-async function reportsAround(at, pulls) {
-  const user = ((await call(at, '{ userData { currentUser { id guilds { id } } } }', {}, true)).userData || {}).currentUser;
-  if (!user) throw new Error("Warcraft Logs didn't say who you are, so paste the report's link instead.");
-  const times = pulls.map((p) => p.at * 1000), found = new Map();
-  // A report starts when its log does, which can be long before the first boss.
-  const range = { from: Math.min(...times) - 12 * 3600e3, to: Math.max(...times) + 3600e3 };
-  for (const [whose, id] of [['userID', user.id], ...(user.guilds || []).filter(Boolean).map((g) => ['guildID', g.id])]) {
-    const got = await call(at, LISTED(whose), { id, ...range }, true);
-    for (const r of (got.reportData && got.reportData.reports && got.reportData.reports.data) || []) if (r) found.set(r.code, r);
-  }
-  return [...found.values()];
-}
-
-// The report's fight that is this pull, if one is. Whoever uploaded it may have had a clock
-// some seconds off, so the nearest of the same boss, end and length.
-function sameFight(report, pull) {
-  const off = (f) => Math.abs((report.startTime + f.startTime) / 1000 - pull.at);
-  return (report.fights || []).filter((f) => (f.encounterID || f.originalEncounterID || 0) % 50000 === pull.enc % 50000 && pull.enc && !!f.kill === !!pull.kill && off(f) < 120
-    && (!pull.seconds || Math.abs((f.endTime - f.startTime) / 1000 - pull.seconds) < 8)).sort((a, b) => off(a) - off(b))[0];
-}
-
-// One spelling for a name in a log ("First-Last-Normal") and on Warcraft Logs ("First Last").
-const plainName = (name) => name.toLowerCase().replace(/[\s-]/g, '');
-
-// { [fight id] = { [plain name] = { percent, bracket, rank, of } } } out of a rankings answer,
-// whose fields the API leaves undescribed: whatever isn't there is left out.
-function ranksIn(answer) {
-  const got = typeof answer === 'string' ? JSON.parse(answer) : answer || {}, out = {};
-  if (got.error) throw new Error('Warcraft Logs said: ' + got.error);
-  for (const fight of got.data || []) for (const role of Object.values(fight.roles || {})) for (const c of (role && role.characters) || []) {
-    if (!c || !c.name || typeof c.rankPercent !== 'number') continue;
-    (out[fight.fightID] = out[fight.fightID] || {})[plainName(c.name)] = { percent: c.rankPercent,
-      bracket: typeof c.bracketPercent === 'number' ? c.bracketPercent : null, rank: c.rank ? String(c.rank) : '', of: +c.totalParses || 0 };
-  }
-  return out;
-}
-
-// Gives each pull its `logs`: { link, title, ranks: { [raider] = { dps, hps } } }. `codes` are
-// the reports to look in; without any they are looked for. Says how many kills got parses.
-WDW.readParses = async function (host, codes, pulls, raiders) {
-  const at = { host };
-  let reports = [];
-  if (codes) for (const code of codes) reports.push(await ask(Object.assign(at, { code }), ONE));
-  else reports = await reportsAround(at, pulls);
-  // Two people may have logged the same night: the report with the most of it, then others
-  // for what that one lacks.
-  let left = [...pulls];
-  const picked = [];
-  while (left.length && reports.length) {
-    const [best] = reports.map((r) => ({ r, fights: left.map((p) => [p, sameFight(r, p)]).filter(([, f]) => f) })).sort((a, b) => b.fights.length - a.fights.length);
-    if (!best.fights.length) break;
-    picked.push(best);
-    reports = reports.filter((r) => r !== best.r);
-    left = left.filter((p) => !best.fights.some(([o]) => o === p));
-  }
-  let ranked = 0;
-  for (const { r, fights } of picked) {
-    const kills = fights.filter(([p]) => p.kill).map(([, f]) => f.id);
-    const got = kills.length ? await ask(Object.assign(at, { code: r.code }), RANKS, { fights: kills }) : {};
-    const dps = ranksIn(got.dps), hps = ranksIn(got.hps);
-    for (const [pull, f] of fights) {
-      const ranks = {};
-      for (const who of raiders) {
-        const name = plainName(WDW.displayName(who)), mine = { dps: (dps[f.id] || {})[name], hps: (hps[f.id] || {})[name] };
-        if (mine.dps || mine.hps) ranks[who] = mine;
-      }
-      if (Object.keys(ranks).length) ranked++;
-      pull.logs = { link: `${base(host)}/reports/${r.code}?fight=${f.id}`, report: `${base(host)}/reports/${r.code}`, title: r.title || 'Report', ranks };
-    }
-  }
-  return { found: picked.length, ranked };
-};
 
 const REPORT = `query($code: String!) { reportData { report(code: $code) {
   title startTime endTime zone { name }
