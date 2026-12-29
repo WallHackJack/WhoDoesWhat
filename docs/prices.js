@@ -31,6 +31,9 @@ WDW.PRICES = {
   250949: 8901, 250954: 5892, 250955: 1293, 260798: 5034, 260814: 17998, 260816: 37500, 274273: 266969, 274274: 369990,
   274275: 280000, 274276: 309475,
 };
+// One enchanting oil does five weapons, so a use costs a fifth of one. Prices, here, pasted
+// or in a shared link, are always for the whole oil; only what a use costs is split.
+WDW.CHARGES = { 20744: 5, 20745: 5, 20746: 5, 20747: 5, 20748: 5, 20749: 5, 20750: 5 };
 // Conjured, so free rather than unpriced.
 WDW.FREE = [5509, 5510, 5511, 5512, 9421];
 

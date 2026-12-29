@@ -14,7 +14,7 @@ WDW.loadTips = function () {
   frame.setAttribute('sandbox', 'allow-scripts');
   frame.setAttribute('aria-hidden', 'true');
   frame.tabIndex = -1;
-  frame.src = 'tips.html?v=13';
+  frame.src = 'tips.html?v=14';
   document.body.append(frame);
 };
 

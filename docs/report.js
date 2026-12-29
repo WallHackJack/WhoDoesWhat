@@ -32,6 +32,11 @@ WDW.displayName = function (name) {
 // Copper for one of `item`, 0 for a conjured one, undefined if nobody knows. A shared
 // raid brings its own `prices`.
 WDW.priceOf = (item, prices) => (WDW.FREE.includes(item) ? 0 : prices ? prices[item] : WDW.listPrice(item));
+// And for one use of it.
+const useCost = (item, prices) => {
+  const price = WDW.priceOf(item, prices);
+  return price && price / (WDW.CHARGES[item] || 1);
+};
 
 // Gold and silver to the nearest silver; copper only for what costs less than one.
 function coins(copper) {
@@ -50,7 +55,7 @@ function itemTotals(uses) {
   for (const spells of Object.values(uses)) for (const [spell, count] of Object.entries(spells)) {
     if (!WDW.SPELLS[spell]) continue;
     const [id, name, icon] = WDW.SPELLS[spell];
-    const entry = byItem.get(id) || { id, name, icon, kind: WDW.kindOf(spell), count: 0, price: WDW.priceOf(id, shown.prices) };
+    const entry = byItem.get(id) || { id, name, icon, kind: WDW.kindOf(spell), count: 0, price: useCost(id, shown.prices) };
     entry.count += count;
     entry.cost = entry.count * (entry.price || 0);
     byItem.set(id, entry);
