@@ -27,7 +27,7 @@ const kept = (key, name, spell, weight, zero, full, grace = 4, by = 'me', on = '
   get(look, all) {
     const within = settled(all, grace);
     const spells = [].concat(spell);
-    return { value: look.share(spells, on, by, within), hole: look.hole(look.up(spells, on, by), within) };
+    return { value: look.share(spells, on, by, within), counted: look.counted(spells, on, by, within), hole: look.hole(look.up(spells, on, by), within) };
   },
   fix: (m) => `${name} was missing ${percent(1 - m.value)} of the time.` + (m.hole ? ` Longest gap: ${clock(m.hole[0])} to ${clock(m.hole[1])}.` : ''),
 });
@@ -290,7 +290,7 @@ const cat = {
 
 
 // What a pull was good for besides its grade: [{ name, line }]. `best` is the raider's night so
-// far as tempo.js sums it up: { burst, score } over the other pulls.
+// far as tempo.js sums it up: { burst, score } over the other pulls, and `spent`: every row here used up.
 WDW.medals = function (sheet, look, grade, best) {
   const out = [], give = (name, line) => out.push({ name, line }), mark = (key) => (grade ? grade.marks.find((m) => m.key === key) : null) || { value: -1 };
   const missed = (look.detail.tally[look.who] || { missed: {} }).missed, { seconds } = look.detail;
@@ -315,7 +315,7 @@ WDW.medals = function (sheet, look, grade, best) {
   if (mark('busy').value >= 0.95) give('Never idle', `Casting ${percent(mark('busy').value)} of the time`);
   if (mark('opener').value === 1) give('By the book', "Every step of the guide's opener");
   if (mark('capped').value >= 0 && mark('capped').value < 0.01) give('Not a drop', 'Hardly any energy wasted');
-  if (mark('big').value === 1) give('Empty pockets', 'Every potion and big cooldown used as often as there was time for');
+  if (mark('big').value === 1 && best.spent) give('Empty pockets', 'Every potion and big cooldown used as often as there was time for');
   if (sheet.melee && !missed.PARRY && look.mine.length > 25) give('Always behind it', 'Nothing was parried');
   const [light, potion] = [look.up(["Elune's Light"], 'self', 'anyone'), look.up(FRENZY.lasts, 'self', 'anyone')];
   if (length(cross(light, potion)) >= 10) give('All at once', "Elune's Light and a potion together");

@@ -133,7 +133,7 @@ WDW.farOff = (names, on) => on === 'boss' && names.every((n) => WDW.FAR_OFF.incl
 WDW.lasts = (names, on) => on === 'boss' && names.every((n) => WDW.LASTING.includes(n));
 
 // Seconds to get to a new main target.
-const SWITCH = 5;
+const SWITCH = WDW.SWITCH = 5;
 // While a raider has one of these everything is free, so sitting on full energy wastes none.
 const FREE = ['Power Overwhelming'];
 
@@ -233,13 +233,17 @@ class Look {
   get onBosses() { return this.detail.auras.filter((a) => a.by === this.who && this.bosses.some((b) => b.guid === a.on)); }
   up(names, on, by) { return union(this.auras(names, on, by).map((a) => [a.from, a.to])); }
   isUp(names, on, by, t) { return this.auras(names, on, by).some((a) => a.from <= t + 0.05 && a.to >= t); }
-  // Share of `within` that these were up, or null when there was no such time.
-  share(names, on, by, within = this.spans) {
+  // The part of the fight that what these are up for is a share of.
+  counted(names, on, by, within = this.spans) {
     const up = this.up(names, on, by);
     if (length(within) && WDW.lasts(names, on)) within = union([...within, ...without(cross(up, this.alive), this.open)]);
     if (length(within) && this.far && WDW.farOff(names, on)) within = union([...within, ...without(without(this.afarSpans, this.open), this.elsewhere)]);
-    const all = length(within);
-    return all ? length(cross(up, within)) / all : null;
+    return within;
+  }
+  // Share of `within` that these were up, or null when there was no such time.
+  share(names, on, by, within = this.spans) {
+    const time = this.counted(names, on, by, within), all = length(time);
+    return all ? length(cross(this.up(names, on, by), time)) / all : null;
   }
   // When any of these was last pressed before the pull, in seconds before it.
   before(names) {

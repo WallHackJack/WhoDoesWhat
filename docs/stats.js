@@ -183,7 +183,8 @@ function table(people, kits) {
     for (const [name, cells] of lines) {
       const real = cells.filter(Boolean), most = Math.max(...real.map((c) => c.value), 0);
       const best = real.length > 1 && (real[0].low ? Math.min : Math.max)(...real.map((c) => c.value));
-      const first = el('th', '', WDW.spellPicture(name), name);
+      const item = Object.values(WDW.SPELLS).find((s) => s[1] === name), face = WDW.spellPicture([name, ...name.split(' / ')]) || (item ? WDW.picture(item[2], '', 20) : ''), first = el('th', '', face, name);
+      if (face) face.classList.add('spell');
       first.scope = 'row';
       body.push(el('tr', '', first, ...cells.map((c) => {
         if (!c) return el('td', 'none', '–');

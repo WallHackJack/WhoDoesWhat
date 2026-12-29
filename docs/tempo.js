@@ -124,6 +124,32 @@ const lane = (label, value, box, says, spells = [], key) => {
   return key ? withKey(row, key) : row;
 };
 
+// What a row's number leaves out of the fight and why, told by pointing at the number: a bar with
+// gaps in it can still say 90%. `counted` is the time it covers, `within` what the spec answers for.
+function leavingOut(row, look, name, counted, within = look.spans) {
+  const { seconds } = look.detail, { cross, without } = WDW.spans, whole = [[0, seconds]], all = length(counted), why = [];
+  let out = without(whole, counted);
+  if (!all || length(out) < 2) return row;
+  const take = (says, spans) => { const n = length(cross(out, spans)); out = without(out, spans); if (n >= 1) why.push(`${Math.round(n)} second${Math.round(n) === 1 ? '' : 's'} ${says}`); };
+  const brief = look.focus.filter((f) => f.brief), names = [...new Set(brief.map((f) => f.name))], kind = names[0] && names[0].split(' ').at(-1);
+  if (look.who) {
+    take('dead', look.dead);
+    take([...new Set(look.held.map((h) => h.says.toLowerCase()))].join(' or '), look.held.map((h) => [h.from, h.to]));
+  }
+  // Getting back from a target, or to the next, takes a moment too.
+  take(names.length > 1 && names.every((n) => n.endsWith(kind)) ? `with a ${kind} up` : `for ${names.join(' and ')}`, WDW.spans.union(brief.map((f) => [f.from, f.to + WDW.SWITCH])));
+  take('to get to a new main target', WDW.spans.union(look.focus.filter((f) => !f.brief).flatMap((f) => [[f.from, f.from + WDW.SWITCH], ...(f.died === undefined ? [] : [[f.died, f.died + WDW.SWITCH]])])));
+  take('with the boss out of reach', without(whole, look.open));
+  if (look.who) {
+    take('on other targets', WDW.spans.union([...look.adds, ...without(look.elsewhere, within)]));
+    take('in another form or stance', without(whole, within));
+    take('to get it up again', whole);
+  }
+  const cost = row.querySelector('.cost');
+  if (why.length) WDW.tip(cost, { name: `${name}: ${cost.textContent}`, line: `Counted over ${clock(all)} of the ${clock(seconds)} fight. Left out: ${why.join(', ')}.` });
+  return row;
+}
+
 // A press shown as its picture, which stays inside the track at the very end.
 function iconed(press) {
   press.classList.add('iconed');
@@ -244,10 +270,11 @@ function keptLane(look, bar, on, within = bar.afar && on !== 'self' ? look.afarS
     box.prepend(pip);
   }
   const share = look.share(bar.spells, on, bar.by || 'me', within) || 0;
+  const telling = (row) => leavingOut(row, look, bar.name, (known && known.counted) || look.counted(bar.spells, on, bar.by || 'me', within), within);
   if (bar.named) {
     // Which of them it was, the longest first: mostly one by its name, several as what they are.
     const which = bar.spells.map((s) => [s, look.share([s], on, bar.by || 'me', within) || 0]).filter(([, n]) => n >= 0.01).sort((a, b) => b[1] - a[1]);
-    if (which.length) return lane(which.filter(([, n]) => n >= 0.05).length < 2 ? which[0][0] : bar.named[0], percent(known ? known.value : share), box, `Time with any ${bar.named[1]} up: ${which.map(([s, n]) => `${s} ${percent(n)}`).join(', ')}` + (bar.says ? `. ${bar.says}` : ''), which.map(([s]) => s));
+    if (which.length) return telling(lane(which.filter(([, n]) => n >= 0.05).length < 2 ? which[0][0] : bar.named[0], percent(known ? known.value : share), box, `Time with any ${bar.named[1]} up: ${which.map(([s, n]) => `${s} ${percent(n)}`).join(', ')}` + (bar.says ? `. ${bar.says}` : ''), which.map(([s]) => s)));
   }
   // Pressed for its own sake too: a mark for every time.
   const presses = bar.presses ? look.casts(bar.spells).filter((c) => c.t >= 0) : [];
@@ -269,7 +296,8 @@ function keptLane(look, bar, on, within = bar.afar && on !== 'self' ? look.afarS
     mark.append(el('b', '', '\u2715'), el('span', '', String(d.stacks)));
     box.append(mark);
   }
-  return lane(bar.name, bar.counted ? `${auras.length} time${auras.length === 1 ? '' : 's'}` : percent(known ? known.value : share) + (bar.presses ? `, ${presses.length}x` : ''), box, bar.says, bar.spells);
+  if (bar.counted) return lane(bar.name, `${auras.length} time${auras.length === 1 ? '' : 's'}`, box, bar.says, bar.spells);
+  return telling(lane(bar.name, percent(known ? known.value : share) + (bar.presses ? `, ${presses.length}x` : ''), box, bar.says, bar.spells));
 }
 
 // The buff a press left on them, if it left one that lasted.
@@ -778,8 +806,8 @@ function totemLanes(look) {
       box.append(press);
     }
     const count = all.filter((x) => x.t >= 0).length;
-    return lane(names.length === 1 ? names[0] : `${slot} totems`, `${percent(length(alive) ? length(WDW.spans.cross(stood, alive)) / length(alive) : 0)}, ${count}x`, box,
-      `${names.length === 1 ? '' : names.map((n) => `${n} ${all.filter((x) => x.name === n).length}x`).join(', ') + '. '}How much of the fight one stood, and how many were put down in it`, names);
+    return leavingOut(lane(names.length === 1 ? names[0] : `${slot} totems`, `${percent(length(alive) ? length(WDW.spans.cross(stood, alive)) / length(alive) : 0)}, ${count}x`, box,
+      `${names.length === 1 ? '' : names.map((n) => `${n} ${all.filter((x) => x.name === n).length}x`).join(', ') + '. '}How much of the fight one stood, and how many were put down in it`, names), look, `${slot} totems`, alive);
   }).filter(Boolean);
 }
 
@@ -800,7 +828,7 @@ function crusaderLane(look, sheet) {
   });
   for (const t of procs) box.append(piece('press', t, undefined, seconds, 'Crusader proc', `At ${clock(t)}`));
   const alive = WDW.spans.without([[0, seconds]], look.dead), share = length(alive) ? length(WDW.spans.cross(WDW.spans.union(stood), alive)) / length(alive) : 0;
-  return [lane('Crusader', `${percent(share)}, ${procs.length}x`, box, 'Every line is a proc: 100 Strength for 15 seconds. The bar is taller while both weapons have one up', ['Holy Strength'])];
+  return [leavingOut(lane('Crusader', `${percent(share)}, ${procs.length}x`, box, 'Every line is a proc: 100 Strength for 15 seconds. The bar is taller while both weapons have one up', ['Holy Strength']), look, 'Crusader', alive)];
 }
 
 // Strength of Earth and Grace of Air while they stood, for a raider while alive or for the raid.
@@ -823,7 +851,7 @@ function statTotem(look, name) {
     box.append(mark);
   }
   const share = length(look.spans) ? length(WDW.spans.cross(stood, look.spans)) / length(look.spans) : 0;
-  return [lane(name.replace(' Totem', ''), percent(share), box, `The totem standing${look.who ? ' while this raider was alive' : ''}. It reaches anyone in the raid within 30 yards, which the log can't show, so this takes everyone as near enough. ${name === STATS_TOTEMS[1] ? 'A shaman has either this or Windfury up, never both. ' : ''}Shown, never graded`, [name])];
+  return [leavingOut(lane(name.replace(' Totem', ''), percent(share), box, `The totem standing${look.who ? ' while this raider was alive' : ''}. It reaches anyone in the raid within 30 yards, which the log can't show, so this takes everyone as near enough. ${name === STATS_TOTEMS[1] ? 'A shaman has either this or Windfury up, never both. ' : ''}Shown, never graded`, [name]), look, name, look.spans)];
 }
 
 function nearLanes(look, sheet) {
@@ -835,7 +863,7 @@ function nearLanes(look, sheet) {
     for (const [a, b] of stood) box.append(piece('up', a, b, detail.seconds, 'Windfury Totem', `The totem stood ${clock(a)} to ${clock(b)}`));
     for (const [t] of hits) box.append(piece('press', t, undefined, detail.seconds, 'Windfury hit', `At ${clock(t)}`));
     const share = length(look.spans) ? length(WDW.spans.cross(stood, look.spans)) / length(look.spans) : 0;
-    out.push(lane('Windfury Totem', `${percent(share)}, ${hits.length}x`, box, 'The totem standing while this raider was alive, less any long stretch in which none of their swings set it off. Every line is one of their own Windfury hits', []));
+    out.push(leavingOut(lane('Windfury Totem', `${percent(share)}, ${hits.length}x`, box, 'The totem standing while this raider was alive, less any long stretch in which none of their swings set it off. Every line is one of their own Windfury hits', []), look, 'Windfury Totem', look.spans));
   }
   // Strength does nothing for a bow.
   if (sheet.role !== 'healer' && (sheet.melee || hunter)) for (const name of STATS_TOTEMS) if (!hunter || name !== STATS_TOTEMS[0]) out.push(...statTotem(look, name));
@@ -920,7 +948,9 @@ function raiderFight(raider, index) {
 
   const first = grade && fixes(grade, 3);
   const others = pulls.map((g, i) => (g && i !== index ? { g, look: WDW.look(shown.pulls[i].detail, who) } : null)).filter(Boolean);
-  const medals = WDW.medals(sheet, look, grade, { pulls: others.length, score: Math.max(0, ...others.map((o) => o.g.score)),
+  // Nothing they plan around went without a press it had time for, whether the grade asks for it or not.
+  const spent = [...drawn.filter((bar) => isBig(bar) && !struck(bar)), ...rest].every((bar) => { if (bar.saved && !bar.burst) return true; const u = look.uses(bar.spells, bar.cooldown, bar.resets, bar.shared); return bar.saved ? u.used || !u.possible : u.used >= u.possible; });
+  const medals = WDW.medals(sheet, look, grade, { pulls: others.length, score: Math.max(0, ...others.map((o) => o.g.score)), spent,
     burst: Math.max(0, ...(sheet.strikes ? others.flatMap((o) => sheet.strikes.all(o.look).map((m) => m.burst)) : [])) });
   return [el('article', 'graded', el('div', 'graded-head',
     grade ? WDW.badge(grade.letter, grade.score, true) : el('div', 'badge big none', el('b', '', '?')),
@@ -1012,7 +1042,12 @@ function reports(index) {
   const all = el('button', 'raider-pick', ...raidFace(raidersOf(detail).length));
   all.type = 'button';
   all.setAttribute('aria-pressed', raid);
-  const pick = (choosing) => () => { choosing(); $('raider-list').hidePopover(); draw(); $('raider-now').focus({ preventScroll: true }); };
+  const pick = (choosing) => () => {
+    const was = chosen === RAID;
+    choosing(); $('raider-list').hidePopover(); draw(); $('raider-now').focus({ preventScroll: true });
+    // One raider after another stays at the same rows; the whole raid's page has others.
+    if (was !== (chosen === RAID)) WDW.toTop();
+  };
   all.addEventListener('click', pick(() => { chosen = RAID; }));
   const tile = (r) => {
     const b = el('button', 'raider-pick', ...raiderFace(r, r.pulls[index]));
