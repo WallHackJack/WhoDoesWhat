@@ -89,6 +89,9 @@ function fight(title, result, edge, uses, classes, open) {
   return card;
 }
 
+// What the page can't be sure of, said under the results.
+const CHILI_NOTE = ' Dragonbreath Chilies are an estimate: logs show only their fire, so this is the fewest that explain it.';
+
 function show(index) {
   const piled = piles[index], sum = WDW.tally(piled);
   $('zone').textContent = piled.zone;
@@ -108,7 +111,7 @@ async function finish(raids, gaps) {
   $('raids').replaceChildren(...piles.map((p, i) => new Option(
     `${p.zone}, ${new Date(p.pulls[0].at * 1000).toLocaleDateString()}`, i)));
   $('raids').hidden = piles.length < 2;
-  $('gaps').textContent = gaps;
+  $('gaps').textContent = gaps + (raids.some((r) => r.chiliProcs.length) ? CHILI_NOTE : '');
   $('copy').textContent = 'Copy import text';
   show(0);
   $('results').hidden = false;

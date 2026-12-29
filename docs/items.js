@@ -101,6 +101,7 @@ WDW.SPELLS = {
   15239: [11566, "Crystal Charge", "inv_misc_gem_opal_01", ""],
   15700: [11951, "Whipper Root Tuber", "inv_misc_food_55", ""],
   15822: [12190, "Dreamless Sleep Potion", "inv_potion_83", ""],
+  15852: [12217, "Dragonbreath Chili", "inv_drink_17", "b"],
   16138: [12404, "Dense Sharpening Stone", "inv_stone_sharpeningstone_05", "w"],
   16321: [12459, "Juju Escape", "inv_misc_monsterscales_17", ""],
   16322: [12450, "Juju Flurry", "inv_misc_monsterscales_17", ""],

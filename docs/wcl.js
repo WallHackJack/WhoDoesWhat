@@ -105,14 +105,15 @@ const REPORT = `query($code: String!) { reportData { report(code: $code) {
   fights { id encounterID name kill startTime endTime gameZone { id name } }
   masterData { gameVersion actors(type: "Player") { id name server subType } }
 } } }`;
-const EVENTS = `query($code: String!, $type: EventDataType!, $from: Float!, $to: Float!) {
+const EVENTS = `query($code: String!, $type: EventDataType!, $from: Float!, $to: Float!, $filter: String) {
   reportData { report(code: $code) {
-    events(dataType: $type, startTime: $from, endTime: $to, limit: ${PAGE_LIMIT}) { data nextPageTimestamp }
+    events(dataType: $type, startTime: $from, endTime: $to, filterExpression: $filter,
+      limit: ${PAGE_LIMIT}) { data nextPageTimestamp }
 } } }`;
 
-async function events(report, type, to, onEvent, onProgress) {
+async function events(report, type, to, onEvent, onProgress, filter) {
   for (let from = 0; from !== null && from !== undefined;) {
-    const page = (await ask(report, EVENTS, { code: report.code, type, from, to })).events;
+    const page = (await ask(report, EVENTS, { code: report.code, type, from, to, filter })).events;
     page.data.forEach(onEvent);
     from = page.nextPageTimestamp;
     onProgress(from ? from / to : 1);
@@ -164,12 +165,16 @@ WDW.readReport = async function (report, onProgress) {
     const raid = raidOf.get(e.fight);
     if (raid) raid.deaths.push({ at: seconds(e.timestamp), guid: e.targetID });
   }, () => onProgress(0.2));
+  await events(report, 'DamageDone', to, (e) => {
+    const raid = raidOf.get(e.fight);
+    if (raid && raid.names[e.sourceID]) raid.chiliProcs.push({ at: seconds(e.timestamp), guid: e.sourceID });
+  }, () => onProgress(0.25), `ability.id = ${WDW.CHILI_PROC}`);
   await events(report, 'Casts', to, (e) => {
     const raid = raidOf.get(e.fight);
     if (e.type === 'cast' && raid && raid.names[e.sourceID]) {
       raid.casts.push({ at: seconds(e.timestamp), guid: e.sourceID, spell: e.abilityGameID });
     }
-  }, (done) => onProgress(0.2 + 0.8 * done));
+  }, (done) => onProgress(0.25 + 0.75 * done));
   return [...raids.values()];
 };
 })(globalThis.WDW = globalThis.WDW || {});

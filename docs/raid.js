@@ -4,7 +4,8 @@
 //   { map, zone, last, names: { [guid] = name }, classes: { [guid] = class },
 //     pulls: [{ enc, boss, at, end, kill, worn: Map(guid -> [[caster guid, spell]]),
 //               enchants: Map(guid -> [enchant id]) }],
-//     casts: [{ at, guid, spell }], deaths: [{ at, name }] }
+//     casts: [{ at, guid, spell }], deaths: [{ at, guid }],
+//     chiliProcs: [{ at, guid }] }
 // with times in seconds since 1970. pile() sorts that into fights the way
 // Tools/ReadCombatLog.ps1 does (keep the two in step), tally() turns spells into
 // consumables for this page, and encode() makes the text WhoDoesWhat imports
@@ -16,9 +17,12 @@
 const PREPULL_SECONDS = 20;
 // Back in the same instance within this long is the same raid.
 const SAME_RAID_SECONDS = 6 * 3600;
+// Dragonbreath Chili: no log records eating it or its buff, only the fire it breathes.
+const CHILI_EAT = 15852, CHILI_SECONDS = 600;
+WDW.CHILI_PROC = 15851;
 
 WDW.newRaid = (map, zone) => ({ map, zone, last: 0, names: {}, classes: {},
-  pulls: [], casts: [], deaths: [] });
+  pulls: [], casts: [], deaths: [], chiliProcs: [] });
 
 // ---------------------------------------------------------------------------
 // The combat log file
@@ -62,6 +66,8 @@ function readCombatant(line, guid, pull) {
 
 const WANTED = ['SPELL_CAST_SUCCESS,Player-', 'ZONE_CHANGE,', 'ENCOUNTER_START,',
   'ENCOUNTER_END,', 'COMBATANT_INFO,', 'UNIT_DIED,'];
+const PROC = ',' + WDW.CHILI_PROC + ',"';
+const PROC_LINE = /^SPELL_(?:DAMAGE|MISSED),(Player-[^,]+),/;
 
 // Feed it lines; `raids` fills up. `readable` says whether it was a combat log.
 WDW.logReader = function () {
@@ -72,10 +78,15 @@ WDW.logReader = function () {
     if (gap < 0) return;
     const start = gap + 2;
     const kind = WANTED.findIndex((w) => line.startsWith(w, start));
-    if (kind < 0) return;
+    const proc = kind < 0 && line.includes(PROC) && PROC_LINE.exec(line.slice(start));
+    if (kind < 0 && !proc) return;
     const t = logTime(line.slice(0, gap));
     if (t === null) return;
     reader.readable = true;
+    if (proc) {
+      if (raid) { raid.last = t; raid.chiliProcs.push({ at: t, guid: proc[1] }); }
+      return;
+    }
     const f = fields(line, start, 10);
     if (kind === 1) {
       // A zone's last field is its difficulty: 0 is the open world.
@@ -135,6 +146,20 @@ const add = (uses, who, id, count) => {
   mine[id] = (mine[id] || 0) + count;
 };
 
+// The fewest chilies that explain the procs, as casts at the first proc of each: a
+// new one once the last has run out, or its eater has died since.
+function chilies(raid) {
+  const last = new Map(), casts = [];
+  for (const { at, guid } of [...raid.chiliProcs].sort((a, b) => a.at - b.at)) {
+    const ate = last.get(guid);
+    if (ate !== undefined && at - ate <= CHILI_SECONDS
+      && !raid.deaths.some((d) => d.guid === guid && d.at > ate && d.at < at)) continue;
+    last.set(guid, at);
+    casts.push({ at, guid, spell: CHILI_EAT });
+  }
+  return casts;
+}
+
 // `uses` is { [name] = { [spell] = count } }. `worn` is the buffs people had on at a
 // pull that were never seen cast, `enchants` their weapons' temporary enchants at
 // their first pull, and `early` what they cast before it.
@@ -147,8 +172,8 @@ WDW.pile = function (raid) {
     if (names[guid] && raid.classes[guid]) out.classes[names[guid]] = raid.classes[guid];
   }
   const firstCast = new Map();
-  for (const c of raid.casts) {
-    if (!group.has(c.guid)) continue;
+  for (const c of [...raid.casts, ...chilies(raid)]) {
+    if (!group.has(c.guid) || !names[c.guid]) continue;
     const key = c.guid + ' ' + c.spell;
     if (!firstCast.has(key)) firstCast.set(key, c.at);
     const i = pulls.findIndex((p) => p.at - PREPULL_SECONDS <= c.at && c.at <= (p.end ?? p.at));
