@@ -131,11 +131,9 @@ const DEMO = anyones('Demoralized', ['Demoralizing Shout', 'Demoralizing Roar'],
 const EUREKA = own('Eureka!', 120), BEAST = own('Eye of the Beast', 330), WEAKNESSES = own('Analyzing Weaknesses', 360);
 
 const sheets = [];
-// `bursts` are the big buffs the burst windows are cut by.
 const sheet = (key, className, specs, title, role, parts) => {
-  const made = { key, className, specs: [].concat(specs), title, role, bursts: [], ...parts };
+  const made = { key, className, specs: [].concat(specs), title, role, ...parts };
   for (const m of made.marks) m.strikes = made.strikes;
-  made.bursts = [...new Set([...made.bursts, "Elune's Light", 'Eureka!', 'Eye of the Beast', "Blackhand's Breadth", 'Power Infusion', 'Mighty Rage', 'Major Frenzy Potion', 'Superior Frenzy Potion', 'Superior Spellblasting Potion', 'Major Spellblasting Potion'])];
   sheets.push(made);
 };
 
@@ -147,7 +145,6 @@ const RAGE = own('Bloodrage', 60);
 sheet('fury', 'Warrior', 'Fury', 'Fury Warrior', 'damage', {
   melee: true, within: outOf(['Defensive Stance']), short: 'Too short to grade, or spent in Defensive Stance.',
   strikes: strikes('Execute', 'Executes'),
-  bursts: ['Death Wish', 'Recklessness'],
   bars: [
     onSelf('Battle Shout'), onSelf('Flurry', { says: 'Three faster swings after a critical hit' }), SUNDER,
     press('Bloodthirst', 6, { lasts: [] }), press('Whirlwind', 8), press('Reckless Swings', 15), every('Heroic Strike', ['Heroic Strike', 'Cleave'], { says: 'Cleave too', optional: true }),
@@ -167,7 +164,6 @@ sheet('fury', 'Warrior', 'Fury', 'Fury Warrior', 'damage', {
 sheet('arms', 'Warrior', 'Arms', 'Arms Warrior', 'damage', {
   melee: true, within: outOf(['Defensive Stance']), short: 'Too short to grade, or spent in Defensive Stance.',
   strikes: strikes('Mortal Strike', 'Mortal Strikes'),
-  bursts: ['Recklessness', 'Sweeping Strikes'],
   bars: [
     onBoss('Rend', { says: 'Swings at a rended target set off Bloodthrill, a free Overpower' }), onBoss('Deep Wound'), onSelf('Battle Shout'),
     press('Mortal Strike', 6, { lasts: [] }), proc('Bloodthrill', 'Overpower is ready'), press('Overpower', 5), press('Spearing Strike', 15), press('Slam', 10), press('Whirlwind', 10),
@@ -213,7 +209,7 @@ sheet('warriortank', 'Warrior', 'Protection', 'Protection Warrior', 'tank', {
 const SLICE = onSelf('Slice and Dice'), POISON = onBoss('Deadly Poison', { spells: ['Deadly Poison IV', 'Deadly Poison V', 'Deadly Poison III'], stacks: 5 });
 const COLD = own('Cold Blood', 180);
 sheet('combat', 'Rogue', 'Combat', 'Combat Rogue', 'damage', {
-  melee: true, strikes: eviscerates(5), bursts: ['Adrenaline Rush', 'Blade Flurry'],
+  melee: true, strikes: eviscerates(5),
   bars: [every('Sinister Strike', ['Sinister Strike', 'Backstab']), SLICE, POISON, onBoss('Garrote', { optional: true }), press('Shank', 8), own('Adrenaline Rush', 300), own('Blade Flurry', 120), COLD, ELUNE, EUREKA, BREADTH, FRENZY, TEA],
   marks: [
     upToTheEnd(worn('slice', 'Slice and Dice', 'Slice and Dice', 22, 0.55, 0.93, { grace: 8 }), 'Slice and Dice', 'self'), lastPoints(5, 'Eviscerate'),
@@ -255,7 +251,7 @@ const HAND = [rate('raptor', 'Raptor Strikes', 'Raptor Strike', 14, 3, 7, ready(
 const HAND_BARS = [['Raptor Strike', 6], ['Strider Kick', 8], ['Mongoose Bite', 6]].map(([name, cooldown]) => own(name, cooldown, { optional: true }));
 const AIMED = strikes('Aimed Shot', 'Aimed Shots');
 sheet('beastmastery', 'Hunter', 'BeastMastery', 'Beast Mastery Hunter', 'damage', {
-  strikes: AIMED, bursts: ['Bestial Wrath', 'Rapid Fire'],
+  strikes: AIMED,
   bars: [...HUNTING, press('Summon Hawk', 6), press('Aimed Shot', 7), own('Multi-Shot', 6.5), ...HAND_BARS, own('Bestial Wrath', 120, { window: 18 }), PACE, own('Intimidation', 60), ELUNE, BREADTH, FRENZY],
   marks: [
     rate('hawk', 'Summon Hawks', 'Summon Hawk', 20, 2.5, 7.4, 'Keep two hawks out: call one whenever it is ready.', { only: knows('Summon Hawk') }), STING(16),
@@ -265,7 +261,7 @@ sheet('beastmastery', 'Hunter', 'BeastMastery', 'Beast Mastery Hunter', 'damage'
   medals: [['Falconer', 'hawk', 7.4, 'A hawk nearly every time one was ready']],
 });
 sheet('marksmanship', 'Hunter', 'Marksmanship', 'Marksmanship Hunter', 'damage', {
-  strikes: AIMED, bursts: ['Rapid Fire'],
+  strikes: AIMED,
   bars: [...HUNTING, own('Sniper Shot', 18), press('Aimed Shot', 7), press('Arcane Shot', 4.5), own('Multi-Shot', 6.5), ...HAND_BARS, PACE, ELUNE, BREADTH, FRENZY],
   marks: [
     rate('sniper', 'Sniper Shots', 'Sniper Shot', 16, 1, 2.9, ready('Sniper Shot'), { only: knows('Sniper Shot') }),
@@ -276,7 +272,7 @@ sheet('marksmanship', 'Hunter', 'Marksmanship', 'Marksmanship Hunter', 'damage',
   medals: [['One shot', 'sniper', 2.9, 'Sniper Shot nearly every time it was ready']],
 });
 sheet('survival', 'Hunter', 'Survival', 'Survival Hunter', 'damage', {
-  strikes: strikes('Raptor Strike', 'Raptor Strikes'), bursts: ['Rapid Fire'],
+  strikes: strikes('Raptor Strike', 'Raptor Strikes'),
   bars: [...HUNTING, onBoss('Immolation Trap'), ...HAND_BARS, own('Summon Hawk', 6), own('Aimed Shot', 7), own('Multi-Shot', 6.5), PACE, ELUNE, BREADTH, FRENZY],
   marks: [
     ...HAND, STING(16), ifKnown(kept('trap', 'Immolation Trap', 'Immolation Trap', 8, 0.05, 0.6), 'Immolation Trap'),
@@ -306,7 +302,7 @@ const BLASTED = {
 };
 const MAGE_BARS = [press('Fire Blast', 6), proc('Heating Up', 'Three stacks make Pyroblast instant'), onBoss('Pyroblast'), proc('Clearcasting', 'Your next spell is free')];
 sheet('arcane', 'Mage', 'Arcane', 'Arcane Mage', 'damage', {
-  within: casting, strikes: PYRO, bursts: ['Arcane Power'],
+  within: casting, strikes: PYRO,
   bars: [onSelf('Arcane Blast', { stacks: 4, presses: true }), ...MAGE_BARS, onBoss('Ignite'), { ...SCORCHED, maybe: true }, every('Scorch', ['Scorch'], { optional: true }), proc('Missile Barrage', 'Arcane Missiles are quick and cheap'), every('Arcane Missiles'), own('Arcane Wrath', 10), ARCANE, PRESENCE, EUREKA, BEAST, WEAKNESSES, POTION, GEM, EVOCATION],
   marks: [
     busy(20), rate('fireblast', 'Fire Blasts', 'Fire Blast', 16, 4, 8.3, 'Fire Blast heats up Pyroblast: press it whenever it is ready.'),
@@ -318,7 +314,7 @@ sheet('arcane', 'Mage', 'Arcane', 'Arcane Mage', 'damage', {
   medals: [['Overheated', 'pyroblast', 4, 'Four Pyroblasts a minute or more']],
 });
 sheet('fire', 'Mage', 'Fire', 'Fire Mage', 'damage', {
-  within: casting, strikes: PYRO, bursts: ['Combustion', 'Arcane Power'],
+  within: casting, strikes: PYRO,
   bars: [SCORCHED, every('Scorch'), every('Fireball'), ...MAGE_BARS, onBoss('Ignite'), onSelf('Arcane Blast', { stacks: 4, presses: true }), own('Combustion', 180), ARCANE, PRESENCE, EUREKA, BEAST, WEAKNESSES, POTION, GEM, EVOCATION],
   marks: [
     busy(22), rate('fireblast', 'Fire Blasts', 'Fire Blast', 16, 4, 8.3, 'Fire Blast heats up Pyroblast: press it whenever it is ready.'),
@@ -541,7 +537,7 @@ sheet('holypaladin', 'Paladin', 'Holy', 'Holy Paladin', 'healer', {
 
 const FARSEER = own('Rage of the Farseer', 180), MASTERY = own('Lightning Mastery', 120), SHOCKED = (weight) => kept('flame', 'Flame Shock', 'Flame Shock', weight, 0.45, 0.93, 6);
 sheet('enhancement', 'Shaman', 'Enhancement', 'Enhancement Shaman', 'damage', {
-  melee: true, bursts: ['Rage of the Farseer'],
+  melee: true,
   strikes: strikes('Lightning Bolt', 'Lightning Bolts', (look, c, t) => (c.t < 3 ? { rank: 3, has: ['the opener'] } : withBuff('Maelstrom Weapon', 5)(look, c, t))),
   bars: [onBoss('Flame Shock'), press('Earth Shock', 5.5), onSelf('Maelstrom Weapon', { proc: true, stacks: 5, says: 'Five make Lightning Bolt instant' }), onSelf('Flurry'), onSelf('Lightning Shield'), { name: 'Windfury Totem', on: 'raid', spells: ['Windfury Totem'], by: 'anyone', says: "Anyone's" },
     press('Stormstrike', 8), { name: 'Fire totem casts', spells: ['Searing Totem', 'Magma Totem'], ticks: true, says: 'Every Searing or Magma Totem put down' }, press('Fire Nova', 6), FARSEER, ELUNE, BREADTH, POTION, RUNE],
@@ -553,7 +549,7 @@ sheet('enhancement', 'Shaman', 'Enhancement', 'Enhancement Shaman', 'damage', {
   medals: [['Thunderstruck', 'stormstrike', 7.2, 'Stormstrike nearly every time it was ready']],
 });
 sheet('elemental', 'Shaman', 'Elemental', 'Elemental Shaman', 'damage', {
-  within: casting, bursts: ['Lightning Mastery'],
+  within: casting,
   strikes: strikes('Chain Lightning', 'Chain Lightnings'),
   bars: [every('Lightning Bolt'), onBoss('Flame Shock'), proc('Clearcasting', 'A free spell: Chain Lightning in a long fight'), { name: 'Chain Lightning', spells: ['Chain Lightning'], ticks: true, says: 'Shown for its own sake: in a long fight it costs a lot of mana' }, { name: 'Fire totem casts', spells: ['Searing Totem', 'Magma Totem'], ticks: true, says: 'Every Searing or Magma Totem put down' }, own('Fire Nova', 6),
     MASTERY, saved('Mana Tide Totem', 300), ELUNE, BEAST, WEAKNESSES, POTION, RUNE],

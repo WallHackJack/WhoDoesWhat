@@ -320,7 +320,7 @@ WDW.pieces = { piece, track, lane, timed, colored, iconed, railWidth };
 
 function ticksLane(look, bar) {
   const box = colored(track(look, 'pressed'), bar), casts = look.casts(bar.spells).filter((c) => c.t >= 0);
-  const bare = (c) => bar.wants && c.on && !c.failed && spellName(look.detail, c.spell) === bar.wants.spell && !look.detail.auras.some((a) => a.on === c.on && a.from <= c.t + 0.05 && a.to >= c.t - 0.05 && bar.wants.on.includes(look.name(a.spell)));
+  const bare = (c) => bar.wants && c.on && !c.failed && bar.wants.spells.includes(spellName(look.detail, c.spell)) && !look.detail.auras.some((a) => a.on === c.on && a.from <= c.t + 0.05 && a.to >= c.t - 0.05 && bar.wants.on.includes(look.name(a.spell)));
   for (const c of casts) {
     const press = asMissed(piece('press', c.t, undefined, look.detail.seconds, bar.name, `At ${clock(c.t)}` + withPoints(c) + (c.energy === null ? '' : `${spends(bar) && c.points > 0 ? ' and' : ' with'} ${c.energy} energy`) + how(c) + (bare(c) ? '. No bleed on the target' : '')), c);
     if (bare(c)) press.classList.add('bare');
@@ -645,25 +645,6 @@ function openerStrip(look, sheet, others) {
     el('div', 'guide', el('span', 'note', 'Guide'), el('ol', '', ...sheet.opener.map((s, i) => step(s.name, seen.has(i) ? '' : 'missed', '', seen.has(i) ? 'Done in order' : 'Late, missing or out of order', 22)))));
 }
 
-// What was made of each big buff: the damage in it beside the usual, and what else ran.
-function burstCards(look, sheet) {
-  const { detail, who } = look, alive = length(look.alive), usual = look.damage / (alive || 1);
-  const windows = look.detail.auras.filter((a) => a.on === who && a.to - a.from > 3 && sheet.bursts.includes(look.name(a.spell))).sort((a, b) => a.from - b.from)
-    // Some buffs are two spells of one name, put on together.
-    .filter((a, i, all) => !all.slice(0, i).some((b) => look.name(b.spell) === look.name(a.spell) && Math.abs(a.from - b.from) < 1));
-  if (!windows.length || !usual) return [];
-  const finisher = sheet.strikes && sheet.strikes.spell;
-  return [el('div', 'bursts', el('h5', '', 'Burst windows'), el('div', 'cards', ...windows.map((w) => {
-    const rate = look.pace(w.from, w.to), times = rate / usual, name = look.name(w.spell);
-    const landed = detail.hits.filter((h) => h.who === who && h.spell === finisher && h.t >= w.from && h.t <= w.to);
-    const withIt = [...new Set([...windows.filter((o) => o !== w && Math.min(o.to, w.to) - Math.max(o.from, w.from) > 3).map((o) => look.name(o.spell)),
-      ...(sheet.melee && length(WDW.spans.cross(look.up(['Windfury Totem'], 'raid', 'anyone'), [[w.from, w.to]])) > (w.to - w.from) / 2 ? ['Windfury'] : [])])];
-    return el('div', 'card', el('b', '', WDW.spellPicture(name, 22), name), el('span', 'note', `${clock(w.from)} to ${clock(w.to)}`),
-      el('strong', times >= 1.25 ? 'good' : times < 0.9 ? 'bad' : '', `${times.toFixed(1)}x`), el('span', '', `${whole(rate)} a sec`),
-      el('span', 'note', (finisher ? `${landed.length} ${finisher} hit${landed.length === 1 ? '' : 's'}, ` : '') + (withIt.length ? `with ${withIt.join(' and ')}` : 'on its own')));
-  })), el('p', 'note', `Against ${whole(usual)} a second over the time alive.`))];
-}
-
 function marksList(grade) {
   return el('div', 'marks', ...grade.marks.map((m) => {
     const bar = el('div', 'meter', el('i'));
@@ -808,7 +789,6 @@ function raiderFight(raider, index) {
   ...(grade ? [marksList(grade)] : []),
   ...WDW.readyPanel(sheet, detail, who),
   ...(sheet.opener ? [openerStrip(look, sheet, others.map((o) => o.look))] : []),
-  ...(sheet.role === 'healer' ? [] : burstCards(look, sheet)),
   ...(healed ? [healed] : [])),
   ...box(...part('Big cooldowns', [...big, ...used]), ...part('Raid buffs', near), ...part('Boss debuffs', help)),
   el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...energy, ...bars])),),
