@@ -210,7 +210,9 @@ const subtlety = {
     kept('garrote', 'Garrote', 'Garrote', 13, 0.6, 0.97),
     upToTheEnd(kept('rupture', 'Rupture', 'Rupture', 12, 0.55, 0.9, 8), 'Rupture', 'boss'),
     kept('hemorrhage', 'Hemorrhage', 'Hemorrhage', 10, 0.6, 0.95),
-    rate('shank', 'Shanks', 'Shank', 10, 3, 5.3, 'Press Shank as soon as it is ready.'),
+    // With energy free it isn't asked for (Jack): a Hemorrhage hits for about 470 more there, and Death
+    // Mark's ten seconds leave time enough to build its points without the extra one.
+    rate('shank', 'Shanks', 'Shank', 10, 3, 5.3, 'Press Shank as soon as it is ready.', { unless: 'Power Overwhelming' }),
     capped(8),
     big(10, [ELUNE, FRENZY, TEA, { name: 'Premeditation', spells: ['Premeditation'], cooldown: 120, resets: ['Preparation'] }]),
     lastPoints(5, 'Eviscerate'), tea(3), weaker(25, ['Rupture', 'Slice and Dice']),

@@ -207,7 +207,7 @@ sheet('combat', 'Rogue', 'Combat', 'Combat Rogue', 'damage', {
   marks: [
     upToTheEnd(worn('slice', 'Slice and Dice', 'Slice and Dice', 22, 0.55, 0.93, { grace: 8 }), 'Slice and Dice', 'self'), lastPoints(5, 'Eviscerate'), tea(3), weaker(25, ['Rupture', 'Slice and Dice']),
     rate('sinister', 'Combo builders', ['Sinister Strike', 'Backstab'], 18, 11, 22, 'Press Sinister Strike more.'),
-    rate('shank', 'Shanks', 'Shank', 13, 2.5, 6.5, ready('Shank')),
+    rate('shank', 'Shanks', 'Shank', 13, 2.5, 6.5, ready('Shank'), { unless: 'Power Overwhelming' }),
     timely(12, 'Eviscerates at 5 points', 0.2, 0.85, 'Eviscerate at 5 points, with Slice and Dice up.'),
     capped(12),
     big(18, [own('Adrenaline Rush', 300), own('Blade Flurry', 120), COLD, ELUNE, EUREKA, FRENZY, TEA]),
@@ -222,7 +222,7 @@ sheet('assassination', 'Rogue', 'Assassination', 'Assassination Rogue', 'damage'
     rate('mutilate', 'Mutilates', 'Mutilate', 20, 6, 12.5, 'Press Mutilate more.'),
     rate('eviscerate', 'Eviscerates', 'Eviscerate', 12, 3, 8, 'Spend your points: Eviscerate more.'),
     timely(10, 'Eviscerates with Slice and Dice', 0.2, 0.85, 'Eviscerate at 3 points or more, with Slice and Dice up.'),
-    rate('shank', 'Shanks', 'Shank', 12, 2.2, 5.2, ready('Shank')),
+    rate('shank', 'Shanks', 'Shank', 12, 2.2, 5.2, ready('Shank'), { unless: 'Power Overwhelming' }),
     capped(12),
     big(14, [COLD, ELUNE, EUREKA, FRENZY, TEA]),
   ],
