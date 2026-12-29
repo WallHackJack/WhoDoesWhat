@@ -67,14 +67,7 @@ const often = (name) => `Press ${name} more often.`, ready = (name) => `Press ${
 // The time a sheet answers for
 // ---------------------------------------------------------------------------
 
-// Casters show what they are on by what they cast at: three seconds or more of nothing but
-// something else is time on adds, as melee swings are for the rest.
-const casting = (look) => {
-  const on = [], off = [], bosses = new Set(look.bosses.map((b) => b.guid));
-  for (const c of look.mine) if (c.t >= 0 && c.on) (bosses.has(c.on) ? on : off).push([Math.max(0, c.begun - 1), c.t + 1.5]);
-  const join = (spans) => union(spans.map(([a, b]) => [a, b + 1.5]));
-  return without(look.spans, without(join(off), join(on)).filter(([a, b]) => b - a > 3));
-};
+const casting = (look) => without(look.spans, look.elsewhere);
 const alive = (look) => look.alive;
 const outOf = (spells) => (look) => without(look.spans, look.up(spells, 'self', 'anyone'));
 
