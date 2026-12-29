@@ -233,6 +233,9 @@ function bossFace(enc) {
 }
 WDW.faceOf = bossFace;
 
+// The other tabs' share of all this.
+Object.assign(WDW, { picture, raiderName, raiderLabel, section });
+
 // ---------------------------------------------------------------------------
 // The report
 // ---------------------------------------------------------------------------

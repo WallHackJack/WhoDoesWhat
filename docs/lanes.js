@@ -1,0 +1,159 @@
+// The sums behind the Tempo and Stats tabs, on a fight's `detail` (fights.js): when
+// something was up, when it was pressed and could have been, and what a pull was worth.
+// Spans are [[from, to], ...] in seconds from the pull, sorted and apart from each other.
+(function (WDW) {
+'use strict';
+
+const union = (spans) => {
+  const out = [];
+  for (const [a, b] of [...spans].sort((x, y) => x[0] - y[0])) {
+    if (b <= a) continue;
+    const last = out.at(-1);
+    if (last && a <= last[1] + 0.05) last[1] = Math.max(last[1], b); else out.push([a, b]);
+  }
+  return out;
+};
+const cross = (one, two) => {
+  const out = [];
+  for (const [a, b] of one) for (const [c, d] of two) if (Math.min(b, d) > Math.max(a, c)) out.push([Math.max(a, c), Math.min(b, d)]);
+  return union(out);
+};
+const without = (spans, holes) => {
+  let left = spans;
+  for (const [c, d] of holes) left = left.flatMap(([a, b]) => [[a, Math.min(b, c)], [Math.max(a, d), b]].filter(([x, y]) => y > x));
+  return left;
+};
+const length = (spans) => spans.reduce((sum, [a, b]) => sum + b - a, 0);
+const inside = (spans, t) => spans.some(([a, b]) => t >= a && t <= b);
+Object.assign(WDW, { spans: { union, cross, without, length, inside } });
+
+// Potions of every kind share this.
+WDW.POTION_SECONDS = 120;
+
+const looks = new WeakMap();
+// One raider's view of one fight. Everything is worked out when first asked for.
+WDW.look = function (detail, who) {
+  if (!looks.has(detail)) looks.set(detail, new Map());
+  const known = looks.get(detail);
+  if (!known.has(who)) known.set(who, new Look(detail, who));
+  return known.get(who);
+};
+
+class Look {
+  constructor(detail, who) {
+    this.detail = detail;
+    this.who = who;
+    this.bosses = WDW.bossesOf(detail);
+    this.name = (id) => detail.spells[id];
+    this.mine = detail.casts.filter((c) => c.who === who);
+    this.dead = this.deadSpans();
+    // When a boss was in reach of a weapon, and when this raider was alive to hit it.
+    this.open = union(this.bosses.flatMap((b) => b.melee));
+    this.spans = without(this.open, this.dead);
+  }
+  get seconds() { return length(this.spans); }
+  deadSpans() {
+    const { detail, who } = this;
+    return detail.deaths.filter((d) => d.who === who).map(({ t }) => {
+      const back = this.mine.find((c) => c.t > t + 1);
+      return [t, back ? back.t : detail.seconds];
+    });
+  }
+  // Presses of any of `names` (or spell ids), the ones just before the pull included.
+  casts(names) { return this.mine.filter((c) => names.includes(this.name(c.spell)) || names.includes(c.spell)); }
+  // When a buff or debuff of these names was on: `on` is 'self', 'boss', or a guid; `by`
+  // is 'me' or 'anyone'.
+  auras(names, on, by) {
+    const targets = on === 'self' ? [this.who] : on === 'boss' ? this.bosses.map((b) => b.guid) : [on];
+    return this.detail.auras.filter((a) => targets.includes(a.on) && names.includes(this.name(a.spell)) && (by !== 'me' || a.by === this.who));
+  }
+  up(names, on, by) { return union(this.auras(names, on, by).map((a) => [a.from, a.to])); }
+  isUp(names, on, by, t) { return this.auras(names, on, by).some((a) => a.from <= t + 0.05 && a.to >= t); }
+  // Share of `within` that these were up, or null when there was no such time.
+  share(names, on, by, within = this.spans) {
+    const all = length(within);
+    return all ? length(cross(this.up(names, on, by), within)) / all : null;
+  }
+  // How often something with a cooldown was used and could have been: { used, possible,
+  // ready: spans it sat ready }. Using it sooner than its cooldown (Preparation) is fine.
+  uses(names, cooldown, resets = [], within = this.spans) {
+    const casts = this.casts(names), last = this.detail.last[this.who] || {};
+    const before = Math.min(Infinity, ...Object.keys(last).filter((id) => names.includes(this.name(id)) || names.includes(+id)).map((id) => last[id]));
+    const end = within.length ? within.at(-1)[1] : 0;
+    // In time order: when it became ready again.
+    const free = resets.length ? this.casts(resets).map((c) => c.t) : [];
+    const ready = [];
+    let at = Math.max(within.length ? within[0][0] : 0, cooldown - before), possible = 0;
+    for (const t of [...casts.map((c) => c.t).filter((t) => t >= 0), end]) {
+      const reset = free.find((f) => f < at && f < t);
+      if (reset !== undefined) at = reset;
+      if (t > at) ready.push([at, t]);
+      at = Math.max(t, 0) + cooldown;
+    }
+    // Pressing it the moment it's ready, with enough of the fight left to matter.
+    const pre = casts.some((c) => c.t < 0) ? 1 : 0;
+    for (let t = Math.max(0, pre ? cooldown + Math.max(...casts.filter((c) => c.t < 0).map((c) => c.t)) : cooldown - before); t < end - 10; t += cooldown) possible++;
+    const used = casts.length;
+    return { used, possible: Math.max(used, possible + pre), ready: cross(union(ready), within), casts };
+  }
+  // Seconds spent at full energy, which is energy wasted. It isn't logged, so it is worked
+  // out from what each press left behind, ten a second and what else gave energy.
+  get capped() {
+    if (this.cappedSpans) return this.cappedSpans;
+    const casts = this.mine.filter((c) => c.energy !== null && c.cap >= 100 && c.t >= 0), out = [];
+    for (let i = 1; i < casts.length; i++) {
+      const a = casts[i - 1], b = casts[i];
+      if (b.energy < b.cap || b.t - a.t > 30) continue;
+      const got = this.detail.gains.filter((g) => g.who === this.who && g.t >= a.t - 0.05 && g.t < b.t - 0.05).reduce((sum, g) => sum + g.amount, 0);
+      // Pressing again a global cooldown later wastes nothing that could be helped.
+      const full = a.t + Math.max(1.1, (b.cap - (a.energy - a.cost + got)) / 10);
+      if (b.t > full) out.push([full, b.t]);
+    }
+    return this.cappedSpans = cross(union(out), this.spans);
+  }
+  get damage() { return Object.values((this.detail.tally[this.who] || { damage: {} }).damage).reduce((sum, d) => sum + d[1], 0); }
+  // The biggest hole in `spans` during the fight: [from, to].
+  hole(spans, within = this.spans) {
+    return without(within, spans).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0] || null;
+  }
+}
+WDW.Look = Look;
+
+// ---------------------------------------------------------------------------
+// Grades
+// ---------------------------------------------------------------------------
+
+WDW.LETTERS = [[95, 'S'], [85, 'A'], [70, 'B'], [55, 'C'], [40, 'D'], [0, 'F']];
+WDW.letter = (score) => WDW.LETTERS.find(([from]) => Math.round(score) >= from)[1];
+
+// The spec's sheet for a raider, or null while there is none.
+WDW.sheetFor = (className, spec) => WDW.SHEETS.find((s) => s.className === className && s.specs.includes(spec)) || null;
+
+// One pull graded: { score, letter, marks: [{ ...metric, value, points, lost }] }, or null
+// for one too short to say anything about.
+const SHORTEST = 45;
+WDW.grade = function (sheet, detail, who, kit) {
+  const look = WDW.look(detail, who), within = sheet.within ? sheet.within(look) : look.spans;
+  if (length(within) < SHORTEST) return null;
+  const marks = sheet.marks.map((mark) => {
+    const got = mark.get(look, within, kit);
+    if (got === null || got === undefined) return null;
+    const { value, ...more } = typeof got === 'object' ? got : { value: got };
+    if (value === null || Number.isNaN(value)) return null;
+    const points = Math.max(0, Math.min(1, (value - mark.zero) / (mark.full - mark.zero)));
+    return { ...mark, ...more, value, points };
+  }).filter(Boolean);
+  const weight = marks.reduce((sum, m) => sum + m.weight, 0);
+  for (const m of marks) { m.of = m.weight / weight * 100; m.lost = m.of * (1 - m.points); }
+  const score = 100 - marks.reduce((sum, m) => sum + m.lost, 0);
+  return { score, letter: WDW.letter(score), marks, seconds: length(within) };
+};
+
+// What each raider pressed at any time that night, by name: a racial or trinket nobody
+// saw them use is one they may not have.
+WDW.kits = function (pulls) {
+  const kits = {};
+  for (const { detail } of pulls) if (detail) for (const c of detail.casts) (kits[c.who] = kits[c.who] || new Set()).add(detail.spells[c.spell]);
+  return kits;
+};
+})(globalThis.WDW = globalThis.WDW || {});

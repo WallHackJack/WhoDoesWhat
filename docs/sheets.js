@@ -1,0 +1,226 @@
+// What matters for each spec: the bars the Tempo tab draws and the marks a pull is graded
+// on. Another spec is another entry in SHEETS; the page needs nothing else.
+//
+// Bars: { name, on: 'boss' | 'self', spells }           something kept up
+//       { name, spells, cooldown, resets, lasts }       something pressed; `lasts` names its buff
+// Marks: { key, name, weight, zero, full, show, get(look, within, kit), fix(mark) }
+//       `zero` earns nothing and `full` everything. The numbers start from SixtySim's
+//       (sixtysim.com) three-minute fights and what its top players press a minute, then
+//       leave room for bosses that move. They are a first try, not a verdict.
+(function (WDW) {
+'use strict';
+
+const { spans: { cross, length, inside } } = WDW;
+const percent = (n) => Math.round(n * 100) + '%';
+const minute = (n) => n.toFixed(1) + ' a minute';
+const clock = (t) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`;
+Object.assign(WDW, { percent, clock });
+
+const kept = (key, name, spell, weight, zero, full, by = 'me') => ({
+  key, name, weight, zero, full, show: percent,
+  get: (look, within) => ({ value: look.share([spell], 'boss', by, within), hole: look.hole(look.up([spell], 'boss', by), within) }),
+  fix: (m) => `${spell} was missing ${percent(1 - m.value)} of the time.` + (m.hole ? ` Longest gap: ${clock(m.hole[0])} to ${clock(m.hole[1])}.` : ''),
+});
+const rate = (key, name, spell, weight, zero, full, fix) => ({
+  key, name, weight, zero, full, show: minute, fix: (m) => `${fix} You got ${m.value.toFixed(1)} a minute, and ${full} is full marks.`,
+  get: (look, within) => look.casts([spell]).filter((c) => inside(within, c.t)).length / length(within) * 60,
+});
+const capped = (weight) => ({
+  key: 'capped', name: 'Energy wasted', weight, zero: 0.15, full: 0.02, show: percent,
+  get: (look, within) => ({ value: length(cross(look.capped, within)) / length(within), hole: cross(look.capped, within).sort((a, b) => b[1] - b[0] - a[1] + a[0])[0] }),
+  fix: (m) => `You sat on full energy about ${percent(m.value)} of the time.` + (m.hole ? ` The longest was ${Math.round(m.hole[1] - m.hole[0])} seconds, at ${clock(m.hole[0])}.` : ''),
+});
+// Big buttons and potions, used out of how often they were ready.
+const big = (weight, list) => ({
+  key: 'big', name: 'Potions and big cooldowns', weight, zero: 0.25, full: 1, show: percent,
+  get(look, within, kit) {
+    let used = 0, possible = 0;
+    const missed = [];
+    for (const { name, spells, cooldown, resets, ifSeen } of list) {
+      if (ifSeen && !(kit && spells.some((s) => kit.has(s)))) continue;
+      const u = look.uses(spells, cooldown, resets);
+      used += u.used;
+      possible += u.possible;
+      if (u.possible > u.used) missed.push(`${name} (${u.used} of ${u.possible})`);
+    }
+    return possible ? { value: used / possible, missed } : null;
+  },
+  fix: (m) => `There was room for more: ${m.missed.join(', ')}.`,
+});
+
+// Potions share one cooldown, whichever is drunk.
+const POTIONS = [...new Set(Object.values(WDW.SPELLS).filter(([, name, , kind]) => !kind && /Potion/.test(name)).map(([, name]) => name))];
+// The log's own names for them, by spell: "Restore Mana" is a Major Mana Potion.
+WDW.potionSpells = Object.keys(WDW.SPELLS).filter((id) => POTIONS.includes(WDW.SPELLS[id][1])).map(Number);
+WDW.runeSpells = Object.keys(WDW.SPELLS).filter((id) => /Rune$/.test(WDW.SPELLS[id][1]) && !WDW.SPELLS[id][3]).map(Number);
+WDW.stoneSpells = Object.keys(WDW.SPELLS).filter((id) => /Healthstone$/.test(WDW.SPELLS[id][1])).map(Number);
+
+const ELUNE = { name: "Elune's Light", spells: ["Elune's Light"], cooldown: 180, lasts: ["Elune's Light"], ifSeen: true };
+const TEA = { name: 'Thistle Tea', spells: ['Restore Energy'], cooldown: 300 };
+const FRENZY = { name: 'Combat potion', spells: ['Major Frenzy Potion', 'Superior Frenzy Potion', 'Mighty Rage', 'Great Rage', 'Restore Mana'], cooldown: 120, lasts: ['Major Frenzy Potion', 'Superior Frenzy Potion', 'Mighty Rage', 'Great Rage'], potion: true };
+const BREADTH = { name: "Blackhand's Breadth", spells: ["Blackhand's Breadth"], cooldown: 300, ifSeen: true, marksBoss: true };
+
+// How far the first presses follow the guide's opener: the longest run of its steps in
+// order, taking the earliest presses that make it. A potion counts wherever it falls.
+function followed(look, steps) {
+  const pressed = look.mine.filter((c) => c.t > -25 && c.t < 25).map((c) => look.name(c.spell));
+  const fits = (i, j) => !steps[i].any && steps[i].spells.includes(pressed[j]);
+  const table = Array.from({ length: steps.length + 1 }, () => new Array(pressed.length + 1).fill(0));
+  for (let i = steps.length - 1; i >= 0; i--) for (let j = pressed.length - 1; j >= 0; j--) table[i][j] = fits(i, j) ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
+  // Which presses those were: [step, press].
+  const hit = [];
+  steps.forEach((step, i) => { const j = step.any ? pressed.findIndex((spell) => step.spells.includes(spell)) : -1; if (j >= 0) hit.push([i, j]); });
+  for (let i = 0, j = 0; i < steps.length && j < pressed.length;) {
+    if (fits(i, j)) { hit.push([i, j]); i++; j++; }
+    else if (table[i][j + 1] >= table[i + 1][j]) j++; else i++;
+  }
+  return { share: hit.length / steps.length, hit };
+}
+WDW.followed = followed;
+const opener = (weight, steps) => ({
+  key: 'opener', name: 'Opener', weight, zero: 0.3, full: 1, show: percent,
+  get: (look) => { const f = followed(look, steps); return { value: f.share, skipped: steps.filter((s, i) => !f.hit.some(([a]) => a === i)).map((s) => s.name) }; },
+  fix: (m) => `Late, missing or out of order in the first 25 seconds: ${m.skipped.join(', ')}.`,
+});
+
+// ---------------------------------------------------------------------------
+// Subtlety rogue
+// ---------------------------------------------------------------------------
+
+// Every Death Mark, and what it had going for it: [{ t, points, garrote, rupture, hemo,
+// burst, crit, rank }], rank 3 being five points with everything up.
+WDW.deathMarks = function (look) {
+  const bursts = look.detail.hits.filter((h) => h.who === look.who && h.spell === 'Death Mark');
+  return look.casts(['Death Mark']).filter((c) => c.t >= 0).map(({ t, points, energy }) => {
+    const on = (spell) => look.isUp([spell], 'boss', 'me', t), hit = bursts.find((h) => h.t > t + 1 && h.t < t + 8);
+    const mark = { t, points, energy, garrote: on('Garrote'), rupture: on('Rupture'), hemo: on('Hemorrhage'), burst: hit ? hit.amount : 0, crit: !!hit && hit.crit };
+    const bleeds = mark.garrote + mark.rupture;
+    mark.rank = points >= 5 && bleeds === 2 && mark.hemo ? 3 : points >= 4 && bleeds === 2 ? 2 : points >= 4 && bleeds ? 1 : 0;
+    return mark;
+  });
+};
+const SUB_OPENER = [
+  { name: 'Major Frenzy Potion', any: true, spells: ['Major Frenzy Potion', 'Superior Frenzy Potion', 'Mighty Rage'] },
+  { name: 'Ghostly Strike', spells: ['Ghostly Strike'] }, { name: 'Garrote', spells: ['Garrote'] },
+  { name: 'Shank', spells: ['Shank'] }, { name: 'Rupture', spells: ['Rupture'] },
+  { name: 'Hemorrhage', spells: ['Hemorrhage'] }, { name: 'Premeditation', spells: ['Premeditation'] },
+  { name: 'Death Mark', spells: ['Death Mark'] }];
+const subtlety = {
+  key: 'subtlety', className: 'Rogue', specs: ['Subtlety'], title: 'Subtlety Rogue',
+  opener: SUB_OPENER,
+  bars: [
+    { name: 'Garrote', on: 'boss', spells: ['Garrote'] },
+    { name: 'Rupture', on: 'boss', spells: ['Rupture'] },
+    { name: 'Hemorrhage', on: 'boss', spells: ['Hemorrhage'], says: 'Your bleeds do 40% more while it is up' },
+    { name: 'Slice and Dice', on: 'self', spells: ['Slice and Dice'], says: 'Not graded: guides disagree on it for Death Mark builds' },
+    { name: 'Death Mark', spells: ['Death Mark'], cooldown: 10, window: 6 },
+    { name: 'Shank', spells: ['Shank'], cooldown: 10 },
+    { name: 'Ghostly Strike', spells: ['Ghostly Strike'], cooldown: 20, resets: ['Preparation'] },
+    { name: 'Premeditation', spells: ['Premeditation'], cooldown: 120, resets: ['Preparation'] },
+    { name: 'Vanish', spells: ['Vanish'], cooldown: 210, resets: ['Preparation'] },
+    { name: 'Preparation', spells: ['Preparation'], cooldown: 600 },
+    ELUNE, BREADTH, FRENZY, TEA,
+  ],
+  marks: [
+    rate('marks', 'Death Marks', 'Death Mark', 20, 2.5, 5, 'Press Death Mark more often.'),
+    { key: 'ripe', name: 'Death Marks with both bleeds up', weight: 12, zero: 0.4, full: 0.95, show: percent,
+      get: (look) => { const all = WDW.deathMarks(look); return all.length ? { value: all.filter((m) => m.rank >= 2).length / all.length, bad: all.filter((m) => m.rank < 2).map((m) => m.t) } : null; },
+      fix: (m) => `Get Garrote and Rupture rolling at 4 or 5 points before you mark. Weak ones at ${m.bad.slice(0, 4).map(clock).join(', ')}${m.bad.length > 4 ? ` and ${m.bad.length - 4} more` : ''}.` },
+    kept('garrote', 'Garrote', 'Garrote', 13, 0.6, 0.95),
+    kept('rupture', 'Rupture', 'Rupture', 12, 0.55, 0.9),
+    kept('hemorrhage', 'Hemorrhage', 'Hemorrhage', 10, 0.6, 0.95),
+    rate('shank', 'Shanks', 'Shank', 10, 3, 5.3, 'Press Shank as soon as it is ready.'),
+    capped(8),
+    big(10, [ELUNE, FRENZY, TEA, { name: 'Premeditation', spells: ['Premeditation'], cooldown: 120, resets: ['Preparation'] }]),
+    opener(5, SUB_OPENER),
+  ],
+};
+
+// ---------------------------------------------------------------------------
+// Feral cat
+// ---------------------------------------------------------------------------
+
+// Every Ferocious Bite: [{ t, points, energy, rip, burst, crit, good }]. The rule is five points,
+// 70 energy (40 on Clearcasting) and three seconds of Rip left.
+WDW.bites = function (look) {
+  const bursts = look.detail.hits.filter((h) => h.who === look.who && h.spell === 'Ferocious Bite');
+  return look.casts(['Ferocious Bite']).filter((c) => c.t >= 0).map(({ t, points, energy }) => {
+    const rip = Math.max(0, ...look.auras(['Rip'], 'boss', 'me').filter((a) => a.from <= t && a.to >= t).map((a) => a.to - t));
+    const clear = look.isUp(['Clearcasting'], 'self', 'anyone', t - 0.1), hit = bursts.find((h) => Math.abs(h.t - t) < 0.6);
+    return { t, points, energy, rip, clear, burst: hit ? hit.amount : 0, crit: !!hit && hit.crit, good: points >= 5 && rip >= 3 && energy >= (clear ? 40 : 70) };
+  });
+};
+const CAT_OPENER = [
+  { name: 'Ravage', spells: ['Ravage', 'Shred', 'Pounce'] }, { name: 'Rake', spells: ['Rake'] },
+  { name: 'Combat potion', any: true, spells: FRENZY.spells }, { name: 'Shred', spells: ['Shred'] },
+  { name: 'Rip', spells: ['Rip'] }, { name: 'Shifting Power', spells: ['Shifting Power'] }];
+const cat = {
+  key: 'cat', className: 'Druid', specs: ['Feral', 'Guardian'], title: 'Feral Cat',
+  opener: CAT_OPENER,
+  // Only the time in cat form is a cat's to answer for.
+  within: (look) => {
+    const cats = look.casts(['Shred', 'Rake', 'Rip', 'Shifting Power', 'Ferocious Bite', 'Claw', 'Ravage']);
+    if (cats.length < 8) return [];
+    return WDW.spans.without(look.spans, look.up(['Dire Bear Form', 'Bear Form'], 'self', 'anyone'));
+  },
+  bars: [
+    { name: 'Rip', on: 'boss', spells: ['Rip'] },
+    { name: 'Rake', on: 'boss', spells: ['Rake'] },
+    { name: 'Faerie Fire', on: 'boss', by: 'anyone', spells: ['Faerie Fire'], says: "Anyone's counts" },
+    { name: 'Shifting Power', spells: ['Shifting Power'], cooldown: 8 },
+    { name: 'Ferocious Bite', spells: ['Ferocious Bite'], ticks: true },
+    { name: 'Clearcasting', on: 'self', spells: ['Clearcasting'], proc: true, says: 'Your next ability is free' },
+    { name: 'Dire Bear Form', on: 'self', spells: ['Dire Bear Form', 'Bear Form'], proc: true, says: "Time as a bear isn't graded" },
+    ELUNE, BREADTH, FRENZY, TEA,
+    { name: 'Barkskin', spells: ['Barkskin'], cooldown: 60, lasts: ['Barkskin'], ifSeen: true },
+  ],
+  marks: [
+    kept('rip', 'Rip', 'Rip', 22, 0.45, 0.9),
+    kept('rake', 'Rake', 'Rake', 15, 0.5, 0.93),
+    rate('shift', 'Shifting Powers', 'Shifting Power', 18, 2.5, 6.5, 'Shift for energy more often.'),
+    rate('shred', 'Shreds', 'Shred', 14, 6, 15, 'Shred more.'),
+    { key: 'bites', name: 'Bites at the right time', weight: 4, zero: 0.2, full: 0.9, show: percent,
+      get: (look, within) => { const all = WDW.bites(look).filter((b) => inside(within, b.t)); return all.length ? { value: all.filter((b) => b.good).length / all.length, bad: all.filter((b) => !b.good) } : null; },
+      fix: (m) => `Bite at 5 points with 70 energy, or 40 on Clearcasting, and 3 seconds of Rip left. Off at ${m.bad.slice(0, 4).map((b) => clock(b.t)).join(', ')}.` },
+    capped(8),
+    big(10, [ELUNE, FRENZY, TEA]),
+    { ...kept('faerie', 'Faerie Fire', 'Faerie Fire', 4, 0.6, 0.97, 'anyone') },
+    opener(5, CAT_OPENER),
+  ],
+};
+
+WDW.SHEETS = [subtlety, cat];
+
+// ---------------------------------------------------------------------------
+// The whole raid's bars
+// ---------------------------------------------------------------------------
+
+// Debuffs a raid wants on its boss. `any` are ones that do the same job.
+WDW.RAID_DEBUFFS = [
+  { name: 'Sunder Armor', spells: ['Sunder Armor'], stacks: 5 },
+  { name: 'Expose Armor', spells: ['Expose Armor'] },
+  { name: 'Faerie Fire', spells: ['Faerie Fire'] },
+  { name: 'Curse of Recklessness', spells: ['Curse of Recklessness'] },
+  { name: 'Curse of the Elements', spells: ['Curse of the Elements'] },
+  { name: 'Judgement of Wisdom', spells: ['Judgement of Wisdom'] },
+  { name: 'Judgement of Light', spells: ['Judgement of Light'] },
+  { name: 'Shadow Weaving', spells: ['Shadow Weaving'], stacks: 5 },
+  { name: 'Shadow Vulnerability', spells: ['Shadow Vulnerability'] },
+  { name: 'Fire Vulnerability', spells: ['Fire Vulnerability'], stacks: 5 },
+  { name: "Winter's Chill", spells: ["Winter's Chill"], stacks: 5 },
+  { name: 'Demoralized', spells: ['Demoralizing Roar', 'Demoralizing Shout'], says: 'Roar or Shout' },
+  { name: 'Thunder Clap', spells: ['Thunder Clap'] },
+  { name: 'Gift of Arthas', spells: ['Gift of Arthas'] },
+  { name: "Hunter's Mark", spells: ["Hunter's Mark"] },
+];
+// Buffs that come and go in a fight, by how many raiders have them.
+WDW.RAID_BUFFS = [
+  { name: 'Windfury Totem', on: 'raid', spells: ['Windfury Totem'], says: 'While the totem stands' },
+  { name: 'Leader of the Pack', spells: ['Leader of the Pack'] },
+  { name: 'Battle Shout', spells: ['Battle Shout'] },
+  { name: 'Trueshot Aura', spells: ['Trueshot Aura'] },
+  { name: 'Moonkin Aura', spells: ['Moonkin Aura'] },
+  { name: 'Power Infusion', spells: ['Power Infusion'], single: true },
+  { name: 'Innervate', spells: ['Innervate'], single: true },
+];
+})(globalThis.WDW = globalThis.WDW || {});

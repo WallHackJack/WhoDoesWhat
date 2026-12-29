@@ -81,11 +81,17 @@ const PROC_LINE = /^SPELL_(?:DAMAGE|MISSED),(Player-[^,]+),/;
 // Feed it lines; `raids` fills up. `readable` says whether it was a combat log.
 WDW.logReader = function () {
   const reader = { raids: [], readable: false };
+  // What happened inside the fights, for the Tempo and Stats tabs (fights.js).
+  const fights = WDW.fightReader && WDW.fightReader();
   let raid = null;
   reader.line = function (line) {
     const gap = line.indexOf('  ');
     if (gap < 0) return;
     const start = gap + 2;
+    if (raid && fights && fights.wants(line, start)) {
+      const at = logTime(line.slice(0, gap));
+      if (at !== null) fights.line(line, start, at);
+    }
     const kind = WANTED.findIndex((w) => line.startsWith(w, start));
     const proc = kind < 0 && line.includes(PROC) && PROC_LINE.exec(line.slice(start));
     if (kind < 0 && !proc) return;
@@ -120,10 +126,15 @@ WDW.logReader = function () {
     } else if (kind === 2) {
       raid.pulls.push({ enc: +f[1], boss: f[2], at: t, end: null, kill: false,
         worn: new Map(), enchants: new Map() });
+      if (fights) fights.begin(raid.pulls.at(-1), t);
     } else if (kind === 3) {
       if (pull) { pull.end = t; pull.kill = f[5] === '1'; }
+      if (fights) fights.end(t);
     } else if (kind === 4) {
       if (pull) readCombatant(line, f[1], pull, raid);
+      if (pull && fights && raid.names[f[1]]) {
+        fights.worn(raid.names[f[1]], pull.worn.get(f[1]), (guid) => raid.names[guid] || guid, t);
+      }
     } else if (f[9] !== '1') {
       // The last field marks one only playing dead.
       raid.deaths.push({ at: t, guid: f[5] });
@@ -311,7 +322,7 @@ WDW.pile = function (raid, from = -Infinity, to = Infinity) {
   const group = new Set(pulls.flatMap((p) => [...p.worn.keys()]));
   const out = { zone: raid.zone, codes: raid.codes, trash: {}, worn: {}, early: {}, enchants: {}, lost: {}, classes: {}, specs: {},
     pulls: [] };
-  const kept = pulls.map((p) => within(p.at) && { enc: p.enc, boss: p.boss, at: Math.floor(p.at), kill: p.kill, uses: {}, lost: {} });
+  const kept = pulls.map((p) => within(p.at) && { enc: p.enc, boss: p.boss, at: Math.floor(p.at), kill: p.kill, uses: {}, lost: {}, detail: p.detail });
   out.pulls = kept.filter(Boolean);
   const specs = specsOf(raid);
   for (const guid of group) {
@@ -399,7 +410,7 @@ WDW.tally = function (piled) {
     if (more > 0) take(trash, { [who]: { [spell]: more } });
   }
   return { trash, trashLost: piled.lost, all, pulls: piled.pulls.map((p) =>
-    ({ enc: p.enc, boss: p.boss, kill: p.kill, uses: take({}, p.uses), lost: p.lost })) };
+    ({ enc: p.enc, boss: p.boss, kill: p.kill, uses: take({}, p.uses), lost: p.lost, detail: p.detail })) };
 };
 
 // ---------------------------------------------------------------------------

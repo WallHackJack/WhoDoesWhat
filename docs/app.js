@@ -31,8 +31,29 @@ const CHILI_NOTE = ' Dragonbreath Chilies are an estimate: logs show only their 
 function show(index) {
   shown = results[index];
   WDW.showReport(shown);
+  WDW.showTempo(shown);
+  WDW.showStats(shown);
   $('share').textContent = 'Copy link';
 }
+
+// The tabs over a raid. A shared raid has only its consumes.
+const TABS = ['consumes', 'tempo', 'stats'];
+WDW.openTab = function (name) {
+  for (const tab of TABS) {
+    const on = tab === name, button = $('tab-' + tab);
+    $(tab).hidden = !on;
+    button.setAttribute('aria-selected', on);
+    button.tabIndex = on ? 0 : -1;
+  }
+};
+$('tabs').addEventListener('click', (e) => { if (e.target.id.startsWith('tab-')) WDW.openTab(e.target.id.slice(4)); });
+$('tabs').addEventListener('keydown', (e) => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key], at = TABS.indexOf(document.activeElement.id.slice(4));
+  if (!step || at < 0) return;
+  const next = TABS[(at + step + TABS.length) % TABS.length];
+  WDW.openTab(next);
+  $('tab-' + next).focus();
+});
 
 // Brings the report up once there is one.
 function reveal() {
