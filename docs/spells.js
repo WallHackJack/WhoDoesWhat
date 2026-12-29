@@ -4,6 +4,8 @@
 (function (WDW) {
 'use strict';
 const WEARERS = {
+  19883: ['#2897c2', "Track Humanoids"],
+  11704: ['#4696b5', "Drain Mana"],
   71: ['#4f90de', "Defensive Stance"],
   75: ['#9c8d52', "Auto Shot", "Shoot"],
   130: ['#ba8160', "Slow Fall"],
@@ -80,7 +82,7 @@ const WEARERS = {
   5116: ['#4996ad', "Concussive Shot", "Intercept Stun", "Savage Slam", "Charge Stun", "Dazed", "Assimilate", "Crushing Embrace"],
   5118: ['#a3894d', "Aspect of the Cheetah"],
   5209: ['#d4753a', "Challenging Roar"],
-  5225: ['#de6c31', "Track Humanoids", "Track Beasts"],
+  5225: ['#de6c31', "Track Beasts"],
   5246: ['#aa59f2', "Intimidating Shout"],
   5277: ['#c27882', "Evasion"],
   5502: ['#5293c4', "Sense Undead"],
@@ -93,7 +95,7 @@ const WEARERS = {
   6346: ['#b08638', "Fear Ward", "Holy Wrath", "Stun"],
   6495: ['#b95ff2', "Sentry Totem"],
   6554: ['#a88663', "Pummel"],
-  6774: ['#b58324', "Slice and Dice", "Sweeping Strikes", "Blade Flurry"],
+  6774: ['#b58324', "Slice and Dice", "Sweeping Strikes"],
   6788: ['#b58246', "Weakened Soul"],
   6795: ['#d17545', "Growl"],
   6991: ['#a88667', "Feed Pet", "Feed Pet Effect"],
@@ -769,7 +771,7 @@ const WEARERS = {
   1322304: ['#7770f2', "Crystal Breaker", "Jagged Wounds"],
   1322605: ['#3f93d4', "Shifting Power"],
   1323968: ['#eb6158', "Gore Drinker"],
-  1324200: ['#903cf2', "Drain Mana", "Piercing Shadow", "Seal Fate"],
+  1324200: ['#903cf2', "Piercing Shadow", "Seal Fate"],
   1325257: ['#4697b0', "Mana Tide"],
   1325508: ['#b0854c', "Perfected Form", "Improving Form"],
   1325758: ['#e86061', "Death Mark"],

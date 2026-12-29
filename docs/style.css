@@ -201,6 +201,7 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .tip p { margin: 0; }
 .tip .list { display: grid; grid-template-columns: auto auto; gap: 1px 18px; }
 .tip .list > :nth-child(even) { text-align: right; }
+.tip .about { color: var(--gold); white-space: pre-line; }
 .tip .ours { margin-top: 6px; padding-top: 6px; border-top: 1px solid #ffffff2e; }
 
 #consumes > .note { margin-top: 12px; max-width: 75ch; }

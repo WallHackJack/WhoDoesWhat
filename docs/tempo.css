@@ -87,7 +87,7 @@
 .timed { position: relative; margin-top: 12px; }
 /* Bars over time go past the rest of the page on both sides, as far as the screen lets them. */
 .wide, #tempo > :has(> .timed) { margin-inline: min(0px, (100% - min(1800px, 100vw - 48px)) / 2); }
-.wide { margin-top: 10px; }
+.wide { margin-top: 8px; padding-block: 12px; }
 .wide > .timed { margin-top: 0; }
 .lane { min-height: 34px; padding: 3px 0; font-size: 16px; align-items: center !important; }
 .lane > .label, .lane > .cost { min-height: 0 !important; }
@@ -95,6 +95,8 @@
 .track { position: relative; height: 25px; background: var(--rail); border-radius: 4px; }
 .track > i { position: absolute; bottom: 0; height: 100%; font-style: normal; }
 .track .up { background: linear-gradient(color-mix(in srgb, var(--hue) 100%, #fff 14%), var(--hue)); border-radius: 4px; transform-origin: left; animation: grow .45s ease-out; }
+/* Lower where presses or hits are marked on it, so that those stand out. */
+.marked > .up { height: 80%; bottom: 10%; }
 .track > i.up:hover, .track > i.press:hover { filter: brightness(1.25); }
 .kept { --hue: var(--up); } .pressed { --hue: var(--press); } .potion { --hue: var(--potion); } .proc { --hue: #8b91a0; }
 .proc { height: 15px; }
@@ -102,7 +104,7 @@
 .track .adds { background: repeating-linear-gradient(135deg, #ffb74d38 0 3px, transparent 3px 7px); z-index: 1; }
 .track .dead { z-index: 2; background: #000a; border-left: 2px solid var(--wipe); }
 .track .cooling { height: 3px; background: #4b505b; border-radius: 2px; }
-.track .ready { height: 3px; background: #d2a23a; border-radius: 2px; }
+.track .waiting { height: 3px; background: #d2a23a; border-radius: 2px; }
 .track .press { width: 4px; margin-left: -1px; background: color-mix(in srgb, var(--hue) 70%, #fff); border-radius: 2px; box-shadow: 0 0 0 1px var(--rail); }
 .track .press.iconed { width: 27px; height: 27px; bottom: -1px; margin-left: -2px; background: none; }
 .track .press img { display: block; width: 27px; height: 27px; border: 1px solid #d5d5d5; border-radius: 3px; }
@@ -227,3 +229,6 @@ img.spell { border-radius: 3px; flex: none; }
 .lane:has(> .stack) { padding: 5px 0; border-top: 1px solid #ffffff12; }
 .timed > h5.part + .lane { border-top: 0; }
 @media (max-width: 960px) { .lane > .stack { grid-column: 1 / -1; } }
+.energy .line { stroke: #ffe14d; stroke-width: 1.75; } .energy .points { fill: #c8343a99; }
+.track .read:hover { background: #ffffff1f; }
+.key .is-energy { background: #ffe14d; height: 3px; vertical-align: middle; } .key .is-points { background: #c8343a; }

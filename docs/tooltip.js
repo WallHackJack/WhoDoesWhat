@@ -6,7 +6,7 @@
 const QUALITY = ['#9d9d9d', '#ffffff', '#1eff00', '#0070dd', '#a335ee'];
 let tip = null, current = null;
 
-function show(box, { item, name, line, draw }) {
+function show(box, { item, name, line, draw, about }) {
   current = box;
   const { el } = WDW, [quality, ...lines] = WDW.TIPS[item] || [WDW.UNCOMMON.includes(item) ? 2 : 1];
   const title = el('b', '', name);
@@ -16,7 +16,7 @@ function show(box, { item, name, line, draw }) {
     const row = el('div', left ? '' : 'gap', el('span', '', left), ...(right ? [el('span', '', right)] : []));
     if (color) row.style.color = '#' + color;
     return row;
-  }), el('div', 'ours', el('section', '', ...(draw ? draw() : [line]))));
+  }), ...(about ? [el('p', 'about', about)] : []), ...(draw || line ? [el('div', 'ours', el('section', '', ...(draw ? draw() : [line])))] : []));
   tip.hidden = false;
   // Right over the item, or under it at the top of the window.
   const at = box.getBoundingClientRect(), size = tip.getBoundingClientRect();
@@ -32,7 +32,7 @@ function hide() {
 
 WDW.tip = function (box, what) {
   box.setAttribute('role', 'img');
-  box.setAttribute('aria-label', `${what.name}. ${what.line}`);
+  box.setAttribute('aria-label', [what.name, what.about, what.line].filter(Boolean).join('. '));
   box.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') show(box, what); });
   box.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') hide(); });
   // A tap on a touch screen shows it, and another anywhere puts it away.
