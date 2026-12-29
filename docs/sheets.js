@@ -225,6 +225,9 @@ WDW.bites = function (look) {
     return { t, points, energy, rip, clear, burst: hit ? hit.amount : 0, crit: !!hit && hit.crit, last, safe: last || (points >= 5 && rip >= 3), good: last || (points >= 5 && rip >= 3 && (energy === null || energy >= (clear ? 40 : cost ? 70 : 0))) };
   });
 };
+// Both take 505 armor, and only one of them counts: in our logs swings on Sonya hit exactly
+// as hard with both on as with either, five Sunders under them each time.
+WDW.LESS_ARMOR = { name: 'Faerie Fire / CoR', spells: ['Faerie Fire', 'Curse of Recklessness'], each: true, says: 'Faerie Fire or Curse of Recklessness. They take the same armor and do not add up, so either one counts' };
 const CAT_OPENER = [
   { name: 'Ravage', spells: ['Ravage', 'Shred', 'Pounce'] }, { name: 'Rake', spells: ['Rake'] },
   { name: 'Combat potion', any: true, spells: FRENZY.spells }, { name: 'Shred', spells: ['Shred'] },
@@ -245,7 +248,7 @@ const cat = {
     { name: 'Rip', on: 'boss', spells: ['Rip'] },
     { name: 'Rake', on: 'boss', spells: ['Rake'] },
     { name: 'Shred', spells: ['Shred', 'Claw'], ticks: true, says: 'Claw too' },
-    { name: 'Faerie Fire', on: 'boss', by: 'anyone', spells: ['Faerie Fire'], says: "Anyone's counts" },
+    { ...WDW.LESS_ARMOR, on: 'boss', by: 'anyone' },
     { name: 'Shifting Power', spells: ['Shifting Power'], cooldown: 8 },
     { name: 'Ferocious Bite', spells: ['Ferocious Bite'], ticks: true },
     { name: 'Clearcasting', on: 'self', spells: ['Clearcasting'], proc: true, says: 'Your next ability is free' },
@@ -263,7 +266,7 @@ const cat = {
       fix: (m) => `Bite at 5 points, and only with 3 seconds of Rip left. Off at ${m.bad.slice(0, 4).map((b) => clock(b.t)).join(', ')}.` },
     capped(8),
     big(10, [ELUNE, FRENZY, TEA]),
-    { ...kept('faerie', 'Faerie Fire', 'Faerie Fire', 4, 0.6, 0.97, 8, 'anyone') },
+    { ...kept('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 4, 0.6, 0.97, 8, 'anyone') },
     lastPoints(5, 'Ferocious Bite'),
     opener(5, CAT_OPENER),
   ],
@@ -336,8 +339,7 @@ WDW.cooldownsOf = (kit) => WDW.COOLDOWNS.filter((c) => kit && kit.has(c.name));
 WDW.RAID_DEBUFFS = [
   { name: 'Sunder Armor', spells: ['Sunder Armor'], stacks: 5 },
   { name: 'Expose Armor', spells: ['Expose Armor'] },
-  { name: 'Faerie Fire', spells: ['Faerie Fire'] },
-  { name: 'Curse of Recklessness', spells: ['Curse of Recklessness'] },
+  WDW.LESS_ARMOR,
   { name: 'Curse of the Elements', spells: ['Curse of the Elements'] },
   { name: 'Judgement of Wisdom', spells: ['Judgement of Wisdom'] },
   { name: 'Judgement of Light', spells: ['Judgement of Light'] },

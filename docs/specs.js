@@ -124,7 +124,7 @@ const onSelf = (name, more) => ({ name, on: 'self', spells: [name], ...more });
 const proc = (name, says) => onSelf(name, { proc: true, says });
 const step = (name, ...spells) => ({ name, spells: spells.length ? spells : [name] });
 const potionStep = { name: 'Potion', any: true, spells: [...FRENZY.spells, ...BLASTING] };
-const FAERIE = anyones('Faerie Fire'), SUNDER = anyones('Sunder Armor', ['Sunder Armor', 'Expose Armor'], { says: "Anyone's, or Expose Armor" });
+const FAERIE = { ...WDW.LESS_ARMOR, on: 'boss', by: 'anyone' }, SUNDER = anyones('Sunder Armor', ['Sunder Armor', 'Expose Armor'], { says: "Anyone's, or Expose Armor" });
 const DEMO = anyones('Demoralized', ['Demoralizing Shout', 'Demoralizing Roar'], { says: "Anyone's Roar or Shout" });
 const EUREKA = own('Eureka!', 120), BEAST = own('Eye of the Beast', 330), WEAKNESSES = own('Analyzing Weaknesses', 360);
 
@@ -444,7 +444,7 @@ sheet('balance', 'Druid', 'Balance', 'Balance Druid', 'damage', {
   bars: [every('Wrath'), onBoss('Moonfire'), onBoss('Insect Swarm'), FAERIE, onSelf('Eclipse', { proc: true, stacks: 4, says: 'From Wrath: quicker Starfires' }), proc('Clearcasting', 'Your next spell is free'), ELUNE, BEAST, POTION, RUNE, saved('Innervate', 360)],
   marks: [
     kept('moonfire', 'Moonfire', 'Moonfire', 18, 0.4, 0.85, 6), kept('swarm', 'Insect Swarm', 'Insect Swarm', 18, 0.45, 0.88, 6),
-    timely(12, 'Starfires on Eclipse', 0.5, 1, 'Cast Wrath first: Starfire needs a charge of Eclipse.'), busy(28, 0.55, 0.94), shared('faerie', 'Faerie Fire', 'Faerie Fire', 4, 0.5, 0.97),
+    timely(12, 'Starfires on Eclipse', 0.5, 1, 'Cast Wrath first: Starfire needs a charge of Eclipse.'), busy(28, 0.55, 0.94), shared('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 4, 0.5, 0.97),
     big(16, [ELUNE, POTION]), opener(4, [step('Wrath'), step('Insect Swarm'), step('Moonfire'), step('Starfire')]),
   ],
   medals: [['Stargazer', 'timely', 1, 'Every Starfire on Eclipse']],
@@ -478,7 +478,7 @@ sheet('bear', 'Druid', ['Guardian', 'Feral'], 'Feral Bear', 'tank', {
     rate('fill', 'Lacerates, Bites and Swipes', ['Lacerate', 'Swipe', 'Primal Bite'], 28, 14, 31, 'Never let a press go by: Lacerate, or Swipe at several.'),
     rate('bite', 'Primal Bites', 'Primal Bite', 5, 1.5, 6, 'A Primal Bite now and then is a little better than another Lacerate.', { only: knows('Primal Bite') }),
     rate('maul', 'Mauls', 'Maul', 18, 7, 20, 'Maul whenever you have 35 rage or more.', { only: tanked }),
-    shared('demo', 'Demoralized', ['Demoralizing Shout', 'Demoralizing Roar'], 8, 0.2, 0.88), shared('faerie', 'Faerie Fire', 'Faerie Fire', 8, 0.4, 0.97), big(8, [ELUNE, POTION]),
+    shared('demo', 'Demoralized', ['Demoralizing Shout', 'Demoralizing Roar'], 8, 0.2, 0.88), shared('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 8, 0.4, 0.97), big(8, [ELUNE, POTION]),
   ],
   medals: [['Mauled', 'maul', 20, 'Twenty Mauls a minute or more']],
 });

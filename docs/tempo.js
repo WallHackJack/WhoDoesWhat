@@ -121,11 +121,30 @@ const railWidth = () => (innerWidth > 960 ? Math.max(Math.min(1500, innerWidth -
 function keptLane(look, bar, on, within = look.spans, known) {
   const { seconds } = look.detail, bosses = look.bosses.map((b) => b.guid);
   // Their own presses that put it there: as pictures, or as lines where they come too fast for those.
-  const mine = look.who && !bar.presses && !bar.proc && !spends(bar) && on !== 'raid' && WDW.spellPicture([bar.name, ...bar.spells]) ? look.casts(bar.spells).filter((c) => c.t >= 0 && (on === 'self' || bosses.includes(c.on))) : [];
+  const mine = look.who && !bar.each && !bar.presses && !bar.proc && !spends(bar) && on !== 'raid' && WDW.spellPicture([bar.name, ...bar.spells]) ? look.casts(bar.spells).filter((c) => c.t >= 0 && (on === 'self' || bosses.includes(c.on))) : [];
   const pressed = mine, often = mine.length > seconds / 8;
   const box = colored(track(look, (bar.proc ? 'proc' : 'kept') + (bar.presses || spends(bar) ? ' marked' : pressed.length ? ' marked' : ''), !['self', 'raid'].includes(on), WDW.lasts(bar.spells, on)), bar);
   const auras = look.auras(bar.spells, on, bar.by || 'me');
-  if (bar.stacks) {
+  if (bar.each) {
+    // Several that do one job: a stretch for whichever was there first, in its own color.
+    const turns = [];
+    for (const a of [...auras].sort((x, y) => x.from - y.from || y.to - x.to)) {
+      const last = turns.at(-1), name = look.name(a.spell);
+      if (last && a.to <= last.to) continue;
+      if (last && last.name === name && a.from <= last.to + 0.5) { last.to = a.to; last.by.add(a.by); }
+      else turns.push({ name, from: last ? Math.max(a.from, last.to) : a.from, to: a.to, by: new Set([a.by]) });
+    }
+    for (const { name, from, to, by } of turns) {
+      const line = `${clock(from)} to ${clock(to)}, from ${[...by].map(WDW.displayName).join(' and ')}`, up = piece('up', from, to, seconds, name, line);
+      up.style.setProperty('--hue', WDW.spellHue([name]) || 'var(--up)');
+      box.append(up);
+      if ((to - from) / seconds * railWidth() < 14) continue;
+      const press = piece('press', from, undefined, seconds, name, line);
+      iconed(press);
+      press.append(WDW.spellPicture(name));
+      box.append(press);
+    }
+  } else if (bar.stacks) {
     for (const a of auras) a.steps.forEach(([from, n], i) => {
       const to = Math.min(a.to, (a.steps[i + 1] || [a.to])[0]), node = piece('up', from, to, seconds, bar.name, `${n} of ${bar.stacks}, ${clock(from)} to ${clock(to)}`);
       node.style.height = Math.max(20, n / bar.stacks * (box.classList.contains('marked') ? 80 : 100)) + '%';
@@ -472,7 +491,7 @@ function nearLanes(look, sheet) {
 // only help the one who cast them on Forever, so those stay with their own.
 function helpsOf(sheet) {
   if (sheet.role === 'healer') return [];
-  const physical = sheet.melee || sheet.className === 'Hunter', names = physical ? ['Sunder Armor', 'Faerie Fire'] : ['Curse of the Elements'];
+  const physical = sheet.melee || sheet.className === 'Hunter', names = physical ? ['Sunder Armor', WDW.LESS_ARMOR.name] : ['Curse of the Elements'];
   if (sheet.className === 'Hunter') names.push("Hunter's Mark");
   if (sheet.className === 'Paladin') names.push('Judgement of the Crusader');
   if (sheet.className === 'Shaman' && physical) names.push('Curse of the Elements');
@@ -485,7 +504,7 @@ function helpLanes(look, names) {
     let bar = WDW.RAID_DEBUFFS.find((d) => d.name === name) || { name, spells: [name] };
     // A rogue's Expose Armor does the same job.
     if (name === 'Sunder Armor' && used('Expose Armor')) bar = used(name) ? { name: 'Sunder, Expose Armor', spells: [name, 'Expose Armor'] } : { name: 'Expose Armor', spells: ['Expose Armor'] };
-    return keptLane(look, { ...bar, by: 'anyone', says: "Anyone's counts, on whoever is the main target. Shown, not graded" }, 'boss');
+    return keptLane(look, { ...bar, by: 'anyone', says: `${bar.each ? bar.says : "Anyone's counts"}, on whoever is the main target. Shown, not graded` }, 'boss');
   });
 }
 
@@ -730,7 +749,7 @@ function debuffBox(look) {
   const reach = boss && look.bosses.length > 1 ? WDW.spans.cross(WDW.spans.cross(boss.melee.length ? boss.melee : look.open, [[0, boss.died ?? seconds]]), look.main(boss)) : look.open;
   const seen = (d) => look.up(d.spells, on, 'anyone').length > 0;
   const lanes = WDW.RAID_DEBUFFS.filter(seen).map((d) => keptLane(look, { ...d, by: 'anyone' }, on, reach));
-  const missing = WDW.RAID_DEBUFFS.filter((d) => ['Sunder Armor', 'Faerie Fire', 'Curse of Recklessness', 'Curse of the Elements', 'Judgement of Wisdom'].includes(d.name) && !seen(d)).map((d) => d.name);
+  const missing = WDW.RAID_DEBUFFS.filter((d) => ['Sunder Armor', WDW.LESS_ARMOR.name, 'Curse of the Elements', 'Judgement of Wisdom'].includes(d.name) && !seen(d)).map((d) => d.name);
   const button = (index, text) => {
     const pick = el('button', 'quiet', text);
     pick.type = 'button';
@@ -756,7 +775,7 @@ function debuffBox(look) {
     }
     whose.push(lane('Main target', '', rail, 'The bars below are what was on it at the time, and the shares are out of the time it was in reach.'));
   }
-  const box = raidBox(look, boss ? `Debuffs on ${boss.name}` : 'Debuffs on the main target', [...picks, ...whose, ...lanes], missing.length ? `Never on it: ${missing.join(', ')}.` : '');
+  const box = raidBox(look, boss ? `Debuffs on ${boss.name}` : 'Debuffs on the main target', [...picks, ...whose, ...lanes], missing.length ? `Never on it: ${missing.map((n) => (n === WDW.LESS_ARMOR.name ? 'Faerie Fire or Curse of Recklessness' : n)).join(', ')}.` : '');
   return box;
 }
 
