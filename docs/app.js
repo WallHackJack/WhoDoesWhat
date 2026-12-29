@@ -342,9 +342,14 @@ $('save').addEventListener('click', async () => {
 // Somebody's shared raid: only the results, with nothing to read or import.
 async function openShared(unpacking, damaged) {
   document.body.classList.add('shared');
+  $('home').href = './';
   $('priced').textContent = 'Gold uses the prices of whoever shared this.';
   try {
-    const { result, note } = await unpacking;
+    const { result, note, made } = await unpacking;
+    if (WDW.saved) {
+      if (made) $('made').textContent = `Generated on ${new Date(made).toLocaleDateString([], { dateStyle: 'medium' })}`;
+      $('back').textContent = 'Return to live WhoDoesWhat Site';
+    }
     results = [result];
     $('gaps').textContent = note;
     show(0);

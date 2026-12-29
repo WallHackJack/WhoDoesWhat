@@ -44,17 +44,17 @@ async function packed(result, note) {
   // The fights of a log share one list of ability names.
   const spells = Object.assign({}, ...result.pulls.map((p) => p.detail && p.detail.spells));
   const pulls = result.pulls.map((p) => (p.detail ? { ...p, detail: { ...p.detail, spells: undefined } } : p));
-  const text = JSON.stringify({ note, spells, result: { ...result, prices, pulls } }, plain);
+  const text = JSON.stringify({ note, made: Date.now(), spells, result: { ...result, prices, pulls } }, plain);
   return base64(await WDW.through(new TextEncoder().encode(text), new CompressionStream('deflate-raw')));
 }
 
-// What a saved file holds: { note, result }, or null on the site.
+// What a saved file holds: { note, result, made: when it was saved }.
 WDW.saved = !!box;
 WDW.openSaved = async function () {
   const bytes = Uint8Array.from(atob(box.textContent.trim()), (c) => c.charCodeAt(0));
-  const { note, spells, result } = JSON.parse(new TextDecoder().decode(await WDW.through(bytes, new DecompressionStream('deflate-raw'))), lively);
+  const { note, made, spells, result } = JSON.parse(new TextDecoder().decode(await WDW.through(bytes, new DecompressionStream('deflate-raw'))), lively);
   for (const p of result.pulls) if (p.detail) p.detail.spells = spells;
-  return { note, result };
+  return { note, result, made };
 };
 
 WDW.saveFile = async function (result, note) {
@@ -103,7 +103,8 @@ ${scripts}</body>
 
   const link = document.createElement('a'), day = new Date(result.at * 1000).toLocaleDateString('en-CA');
   link.href = URL.createObjectURL(new Blob([file], { type: 'text/html' }));
-  link.download = `${result.zone.replace(/[^\p{L}\p{N}' -]+/gu, '')} ${day}.html`;
+  // Discord shows .html as text, and .htm as a file to download.
+  link.download = `${result.zone.replace(/[^\p{L}\p{N}' -]+/gu, '')} ${day}.htm`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 };
