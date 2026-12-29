@@ -271,6 +271,7 @@ function duration(seconds) {
   return [[Math.floor(minutes / 60), 'h'], [minutes % 60, 'min']].filter(([n]) => n).map(([n, unit]) => `${n} ${unit}`).join(' ');
 }
 
+// Its own card, under what was used; none if nothing used is made from anything.
 const GROUPS = ['Herbs', 'Vials', 'Ore & Stone', 'Odds & Ends', 'Turn-Ins'];
 function making(list) {
   const { materials, unmade, crafts, seconds } = takenApart(list);
@@ -283,20 +284,24 @@ function making(list) {
   }));
   const total = seconds.reduce((sum, [, n]) => sum + n, 0);
   const part = (name, ...rest) => el('div', 'row kind tall pile', el('div', 'label', name), ...rest);
-  return [el('div', 'making',
-    el('h4', '', 'What it took to make all that'),
-    el('p', '', ...(total ? [el('b', '', duration(total)), ` of watching a cast bar, over ${Math.ceil(crafts - 1e-6).toLocaleString()} crafts`] : ['No crafting']),
-      herbs ? `, and ${Math.ceil(herbs - 1e-6).toLocaleString()} herbs that somebody had to go and pick.` : '.'),
-    ...(total ? [el('p', 'stats', ...seconds.map(([trade, n]) => el('span', '', el('span', 'name', trade + ':'), ' ' + duration(n))))] : []),
-    ...GROUPS.map((group) => [group, materials.filter((m) => m.group === group)]).filter(([, items]) => items.length)
-      .map(([group, items]) => part(group, pile(items, 'It took'))),
-    ...(unmade.length ? [part('Not Crafted', pile(unmade, 'Used'))] : []))];
+  const sums = [total && duration(total) + ' of crafting', crafts && `${Math.ceil(crafts - 1e-6).toLocaleString()} crafts`,
+    herbs && `${Math.ceil(herbs - 1e-6).toLocaleString()} herbs`].filter(Boolean);
+  // Closed, it's a single line.
+  return [card('making', 'var(--herb)', 'What it took to make all that', (open) => {
+    const line = el('div', 'line', el('h4', '', 'What it took to make all that'), ...sums.map((sum) => el('span', '', sum)));
+    if (!open) return [line];
+    return [line,
+      ...(total ? [el('p', 'stats', ...seconds.map(([trade, n]) => el('span', '', el('span', 'name', trade + ':'), ' ' + duration(n))))] : []),
+      ...GROUPS.map((group) => [group, materials.filter((m) => m.group === group)]).filter(([, items]) => items.length)
+        .map(([group, items]) => part(group, pile(items, 'It took'))),
+      ...(unmade.length ? [part('Not Crafted', pile(unmade, 'Used'))] : [])];
+  })];
 }
 
 function everything(list) {
   return card('everything', 'var(--gold)', 'Everything Used', (open) => {
     if (!list.length) return [el('p', 'note', 'Nothing used.')];
-    if (open) return [...kindRows(list, true), ...making(list)];
+    if (open) return kindRows(list, true);
     return [el('div', 'closed', el('div', 'kinds', ...byKind(list).map((group) =>
       row('kind', group.name, cost(group.list)))), icons(list, true, true))];
   });
@@ -344,7 +349,7 @@ WDW.showReport = function (result) {
   fitting.disconnect();
   opened = null;
   $('fights').replaceChildren(
-    section('Everything Used', '', everything(list)),
+    section('Everything Used', '', everything(list), ...making(list)),
     section(`Raiders (${raiders.length})`, '', ...raiders.map((r) => raider(r.who, r.copper, costOf(only(lost, r.who))))),
     ...(result.pulls.length ? [section('Fights', 'What each fight used up for good: combat consumables, and the buffs deaths took.',
       ...result.pulls.map((p, i) => fight(p, i + 1, faces)))] : []));
