@@ -194,6 +194,16 @@ WDW.RECIPES = {
   274274: [1, 3, 'Alchemy', [248822, 1], [248821, 18], [13465, 6], [18256, 1]], // Flask of Natural Aggression
   274275: [1, 3, 'Alchemy', [248822, 1], [248823, 12], [13463, 9], [18256, 1]], // Flask of Natural Precision
   274276: [1, 3, 'Alchemy', [248822, 1], [248823, 18], [13467, 6], [18256, 1]], // Flask of Natural Swiftness
+  // Food. One a craft and three seconds each, as Classic's cooking has it.
+  13928: [1, 3, 'Cooking', [13755, 1], [3713, 1]], // Grilled Squid
+  13932: [1, 3, 'Cooking', [13760, 1]], // Poached Sunscale Salmon
+  13935: [1, 3, 'Cooking', [13889, 1], [3713, 1]], // Baked Salmon
+  249870: [1, 3, 'Cooking', [8766, 1], [13465, 2]], // Sage's Tea
+  249876: [1, 3, 'Cooking', [8766, 1], [3713, 4], [8146, 1]], // Wicked Smoothie
+  250069: [1, 3, 'Cooking', [12203, 3], [3713, 3]], // Flank au Poivre
+  250070: [1, 3, 'Cooking', [3730, 3], [3713, 3]], // Bear Bruscitti
+  250075: [1, 3, 'Cooking', [12184, 3], [3713, 4]], // Prehistoric Pulled Raptor
+  250081: [1, 3, 'Cooking', [7974, 3], [3713, 4]], // Clam Linguine
 };
 // Everything that gets gathered, bought or looted: item id -> [name, icon, group].
 WDW.MATERIALS = {
@@ -292,5 +302,14 @@ WDW.MATERIALS = {
   249426: ["Pitchblende", 'inv_ore_elethium_nugget', 'Ore & Stone'],
   249428: ["Pristine Hide", 'inv_leatherworking_90_leatherhide', 'Odds & Ends'],
   249429: ["Pristine Scale", 'inv_misc_monsterscales_09', 'Odds & Ends'],
+  3730: ["Big Bear Meat", 'item_3730', 'Odds & Ends'],
+  7974: ["Zesty Clam Meat", 'item_7974', 'Odds & Ends'],
+  8146: ["Wicked Claw", 'item_8146', 'Odds & Ends'],
+  8766: ["Morning Glory Dew", 'item_8766', 'Odds & Ends'],
+  12184: ["Raptor Flesh", 'item_12184', 'Odds & Ends'],
+  12203: ["Red Wolf Meat", 'item_12203', 'Odds & Ends'],
+  13755: ["Winter Squid", 'item_13755', 'Odds & Ends'],
+  13760: ["Raw Sunscale Salmon", 'item_13760', 'Odds & Ends'],
+  13889: ["Raw Whitescale Salmon", 'item_13889', 'Odds & Ends'],
 };
 })(globalThis.WDW = globalThis.WDW || {});

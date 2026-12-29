@@ -233,6 +233,23 @@ WDW.SPELLS = {
   1293742: [274275, "Flask of Natural Precision", "inv_potionc_3", "f"],
   1293743: [274276, "Flask of Natural Swiftness", "inv_potionc_4", "f"],
   1310077: [21546, "Elixir of Holy Power", "inv_potion_62", "b"],
+  // Food, by the buff it leaves: no log has the eating, only the buff, at a pull (see FOOD below).
+  1225778: [238637, "Prowler Steak", "inv_misc_food_84_roastclefthoof", "b"],
+  1225779: [238638, "Filet o' Flank", "inv_misc_food_88_ravagernuggets", "b"],
+  1225780: [238639, "Sunrise Omelette", "inv_misc_food_35", "b"],
+  1248406: [250081, "Clam Linguine", "inv_misc_bowl_01", "b"], // or Savory Turtle Stew: Stamina
+  1248420: [250069, "Flank au Poivre", "inv_misc_food_meat_cooked_06", "b"], // or Swiftstrike Steak: Agility
+  1248421: [250075, "Prehistoric Pulled Raptor", "inv_misc_food_124_skewer", "b"], // or Bat Hachee, Soaring Pamplona: Intellect
+  1248422: [250070, "Bear Bruscitti", "inv_misc_food_legion_fighterchow", "b"], // or Steaming Stag Steak, Smoked Desert Dumplings: Strength
+  1249519: [13932, "Poached Sunscale Salmon", "inv_misc_fish_19", "b"], // or Mightfish Steak: Attack Power
+  1249520: [13935, "Baked Salmon", "inv_misc_fish_20", "b"], // or Lobster Stew: Spell Damage
+  1249523: [13928, "Grilled Squid", "inv_misc_fish_13", "b"], // or Hot Smoked Bass: Critical Strike
+  1249926: [249876, "Wicked Smoothie", "inv_drink_15_color04", "b"], // Spirit
+  1249927: [249870, "Sage's Tea", "inv_drink_15", "b"], // Healing
+  1294007: [267341, "Sweetpaw Jam", "inv_misc_bowl_01", "b"], // Movement speed
+  18125: [13810, "Blessed Sunfruit", "inv_misc_food_41", "b"],
+  18141: [13813, "Blessed Sunfruit Juice", "inv_drink_16", "b"],
+  25661: [21023, "Dirge's Kickin' Chimaerok Chops", "inv_misc_food_65", "b"],
 };
 // What the addon files under Special (Data.lua's ConsumeSpecial): explosives, crystals,
 // holy water, Oil of Immolation, Dragonbreath Chili and Juju Flurry.
@@ -241,9 +258,14 @@ WDW.SPECIAL = [18641, 260814, 18588, 10507, 260798, 4378, 260792, 6714, 4365, 43
 // Uncommon items, which get a green ring.
 WDW.UNCOMMON = [18262, 20520, 12662, 274273, 274274, 274275, 274276];
 
-// Food's buffs. Forever has one for each food: some named in Data.lua's food check, the rest
-// (1248421, 1248422, 1249519 to 1249926) found in our logs only ever in place of those.
-WDW.FOOD = [19705, 1248406, 1248420, 1248421, 1248422, 1249519, 1249520, 1249523, 1249926, 1249927, 1294007, 18125, 18141, 25661];
+// Food's buffs. On Forever a buff is one stat, shared by every food that raises it, so a log
+// tells neither which food it was nor how strong. The ones in SPELLS stand for the cheapest
+// of the best cooked food for that stat; the feast's (1225782), armor's (1319311) and two old
+// ones that raise several stats at once have no food to go by, so those aren't counted as used.
+WDW.FOOD = [1248406, 1248420, 1248421, 1248422, 1249519, 1249520, 1249523, 1249926, 1249927, 1294007, 1225778, 1225779, 1225780, 18125, 18141, 25661,
+  1225782, 1319311, 19705, 24870];
+// The stat, for the ones many foods share.
+WDW.FOOD_STAT = { 1248406: 'Stamina', 1248420: 'Agility', 1248421: 'Intellect', 1248422: 'Strength', 1249519: 'Attack Power', 1249520: 'Spell Damage', 1249523: 'Critical Strike', 1249926: 'Spirit', 1249927: 'Healing' };
 // The slaying potions, which run out too soon to count as lost to a death.
 WDW.NEVER_LOST = [9224, 250955, 250954];
 // "special", "use" or "buff" (flasks, stones and oils too).

@@ -75,7 +75,7 @@ function rowsFor(people, kits) {
     ['Dispels', (m) => (m.times('cleansed') ? { ...plain(m.times('cleansed')), more: list(counts(m.cleansed)) } : null)],
   ]]);
   // Flasks, food, elixirs and stones as each fight began.
-  const kind = (id) => { const s = WDW.SPELLS[id]; return !s ? '' : s[3] === 'f' ? 'flask' : s[3] === 'b' && !WDW.NEVER_LOST.includes(s[0]) ? 'buff' : ''; };
+  const kind = (id) => { const s = WDW.SPELLS[id]; return !s || WDW.FOOD.includes(id) ? '' : s[3] === 'f' ? 'flask' : s[3] === 'b' && !WDW.NEVER_LOST.includes(s[0]) ? 'buff' : ''; };
   const oiled = (gear) => gear && gear.some((g) => WDW.ENCHANTS[g[3]]);
   groups.push(['Ready at the pull', [
     ['Flask', (m) => (m.wore.length ? outOf({ used: m.wore.filter((w) => w.some((id) => kind(id) === 'flask')).length, possible: m.wore.length }) : null)],

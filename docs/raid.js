@@ -186,7 +186,10 @@ function chilies(raid) {
 
 // How long a buff lasts at most, for the ones under an hour.
 const BUFF_SECONDS = { 17038: 1800, 25804: 900, 25722: 900, 5665: 600, 16323: 1800, 16329: 1800,
-  11364: 180, 1252558: 300, 1252559: 300 };
+  11364: 180, 1252558: 300, 1252559: 300,
+  // Food: what WhoDoesWhat has seen in game, the longer where it saw both.
+  1248406: 1800, 1248420: 1800, 1248422: 1800, 1248421: 900, 1249519: 900, 1249520: 900, 1249523: 900, 1249926: 900, 1249927: 900,
+  1294007: 900, 1225778: 900, 1225779: 900, 1225780: 900, 18125: 600, 18141: 600, 25661: 900 };
 const FLASK_SECONDS = 7200, WEAPON_SECONDS = 1800;
 
 // What must have been used unseen, mostly between fights in a report: a buff
@@ -288,6 +291,8 @@ function deathLosses(raid) {
         const was = buffs(guid), now = new Map();
         // One put on out of sight, or by someone else, has no end to be read.
         for (const [, spell] of auras) if (WDW.losable(spell)) {
+          // Food never is, so it can have been eaten just now at the latest.
+          if (WDW.FOOD.includes(spell)) { const ends = p.at + BUFF_SECONDS[spell]; now.set(spell, { ends, counts: ends }); continue; }
           now.set(spell, was.has(spell) && was.get(spell).ends > p.at ? was.get(spell) : { ends: Infinity, counts: Infinity });
         }
         for (const [spell, buff] of was) if (!listed.has(guid + ' ' + spell) && buff.ends > p.at) now.set(spell, buff);

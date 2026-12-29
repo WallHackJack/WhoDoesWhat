@@ -56,7 +56,7 @@ function itemTotals(uses) {
   for (const spells of Object.values(uses)) for (const [spell, count] of Object.entries(spells)) {
     if (!WDW.SPELLS[spell]) continue;
     const [id, name, icon] = WDW.SPELLS[spell];
-    const entry = byItem.get(id) || { id, name, icon, kind: WDW.kindOf(spell), count: 0, price: useCost(id, shown.prices) };
+    const entry = byItem.get(id) || { id, name, icon, stat: WDW.FOOD_STAT[spell], kind: WDW.kindOf(spell), count: 0, price: useCost(id, shown.prices) };
     entry.count += count;
     entry.cost = entry.count * (entry.price || 0);
     byItem.set(id, entry);
@@ -109,10 +109,12 @@ function picture(icon, name, size) {
 function itemIcon(item, big) {
   const box = el('span', WDW.UNCOMMON.includes(item.id) ? 'item uncommon' : 'item', picture(item.icon, item.name, big ? 40 : 28),
     el('span', 'n', big ? 'x' + item.count : item.count > 1 ? String(item.count) : ''));
+  // A log tells only the stat somebody ate for.
+  const food = item.stat ? `. Any ${item.stat} food: the log doesn't say which, so all count as this one, and at least this many` : '';
   WDW.tip(box, { item: item.id, name: item.name, line: `Used ${item.count}` + (item.price === undefined ? ', price unknown'
-    : item.price ? `, for ${plain(item.cost)}` + (item.count > 1 ? ` (${plain(item.price)} each)` : '') : ', free'),
+    : item.price ? `, for ${plain(item.cost)}` + (item.count > 1 ? ` (${plain(item.price)} each)` : '') : ', free') + food,
   // The same with coins.
-  draw: item.price && (() => [`Used ${item.count}, for `, money(item.cost), ...(item.count > 1 ? [' (', money(item.price), ' each)'] : [])]) });
+  draw: item.price && (() => [`Used ${item.count}, for `, money(item.cost), ...(item.count > 1 ? [' (', money(item.price), ' each)'] : []), food]) });
   return box;
 }
 
