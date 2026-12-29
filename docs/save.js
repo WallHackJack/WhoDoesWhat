@@ -10,6 +10,9 @@
 'use strict';
 
 const LEFT_OUT = /\/wcl\.js$/;
+// Whether parses go in the file too. Warcraft Logs' API terms (5d) forbid permanent copies of
+// what it returns and handing it on, so the file only links each fight to its report.
+WDW.PARSES_IN_FILES = false;
 // The page before anything was drawn on it.
 const blank = [...document.querySelectorAll('body > :not(script)')].map((part) => part.outerHTML).join('\n');
 const box = document.getElementById('saved-raid');
@@ -43,7 +46,7 @@ async function packed(result, note, place) {
   }
   // The fights of a log share one list of ability names.
   const spells = Object.assign({}, ...result.pulls.map((p) => p.detail && p.detail.spells));
-  const pulls = result.pulls.map((p) => (p.detail ? { ...p, detail: { ...p.detail, spells: undefined } } : p));
+  const pulls = result.pulls.map((p) => ({ ...p, ...(p.detail && { detail: { ...p.detail, spells: undefined } }), ...(p.logs && !WDW.PARSES_IN_FILES && { logs: { ...p.logs, ranks: {} } }) }));
   const text = JSON.stringify({ note, place, made: Date.now(), spells, result: { ...result, prices, pulls } }, plain);
   return base64(await WDW.through(new TextEncoder().encode(text), new CompressionStream('deflate-raw')));
 }

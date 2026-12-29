@@ -1,0 +1,16 @@
+/* Parses from Warcraft Logs (parses.js), in its own colors. */
+.p-gold { --p: #e5cc80; } .p-pink { --p: #e268a8; } .p-orange { --p: #ff8000; } .p-purple { --p: #c069ff; } .p-blue { --p: #4a9dff; } .p-green { --p: #1eff00; } .p-gray { --p: #9d9d9d; }
+.parse { white-space: nowrap; }
+.parse.parse b { display: inline; font: inherit; font-weight: 700; color: var(--p); font-variant-numeric: tabular-nums; }
+.fight-card .parse { margin-left: 8px; }
+.parse.big { display: inline-block; margin-top: 6px; padding: 3px 9px; font-size: 14px; color: var(--soft); border: 1px solid color-mix(in srgb, var(--p) 45%, transparent); border-radius: 4px; }
+.parse.big b { font-size: 20px; }
+.compare td b[class^=p-] { color: var(--p); }
+.parses-line { margin: 10px 0 0; }
+.parses-line button { margin-right: 8px; font-size: 15px; padding: 4px 12px; }
+.fight-title p a { margin-left: 8px; font-size: 14px; }
+#fill-form { overflow-y: auto; }
+#fill-form .note { margin: 6px 0 14px; }
+#fill-setup ol { padding-left: 20px; }
+#fill-status:empty { display: none; }
+#fill-status { margin-bottom: 12px; }

@@ -7,10 +7,11 @@
 <meta name="referrer" content="no-referrer">
 <title>WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=95">
-<link rel="stylesheet" href="tempo.css?v=95">
-<link rel="stylesheet" href="mechanics.css?v=95">
-<link rel="stylesheet" href="ready.css?v=95">
+<link rel="stylesheet" href="style.css?v=96">
+<link rel="stylesheet" href="tempo.css?v=96">
+<link rel="stylesheet" href="mechanics.css?v=96">
+<link rel="stylesheet" href="ready.css?v=96">
+<link rel="stylesheet" href="parses.css?v=96">
 </head>
 <body>
 <!-- Stays at the top once there is a raid. -->
@@ -96,6 +97,25 @@
     </div>
   </dialog>
 
+  <dialog id="fill" aria-labelledby="fill-title">
+    <form id="fill-form">
+      <h2 id="fill-title">Add parses from Warcraft Logs</h2>
+      <p class="note" id="fill-about"></p>
+      <label for="fill-link">Report link, if you'd rather not have it looked for</label>
+      <input id="fill-link" type="text" autocomplete="off" spellcheck="false" placeholder="Found by itself among your reports and your guild's">
+      <div id="fill-client-box">
+        <label for="fill-client">Your client ID</label>
+        <input id="fill-client" type="text" autocomplete="off" spellcheck="false">
+        <details class="note"><summary>How to get a client ID</summary><div id="fill-setup"></div></details>
+      </div>
+      <p id="fill-status" role="status"></p>
+      <div class="actions">
+        <button id="fill-skip" class="quiet" type="button">Cancel</button>
+        <button id="fill-go" type="submit">Find and add</button>
+      </div>
+    </form>
+  </dialog>
+
   <section id="results" hidden>
     <div id="tempo" role="tabpanel" aria-labelledby="tab-tempo" hidden></div>
     <div id="stats" role="tabpanel" aria-labelledby="tab-stats" hidden></div>
@@ -122,29 +142,30 @@
   </footer>
 </main>
 <!-- Raise every v= with each change, or browsers mix old files with new ones for ten minutes. -->
-<script src="items.js?v=95"></script>
-<script src="recipes.js?v=95"></script>
-<script src="prices.js?v=95"></script>
-<script src="bosses.js?v=95"></script>
-<script src="classes.js?v=95"></script>
-<script src="fights.js?v=95"></script>
-<script src="lanes.js?v=95"></script>
-<script src="spells.js?v=95"></script>
-<script src="abilities.js?v=95"></script>
-<script src="marks.js?v=95"></script>
-<script src="sheets.js?v=95"></script>
-<script src="specs.js?v=95"></script>
-<script src="raid.js?v=95"></script>
-<script src="wcl.js?v=95"></script>
-<script src="share.js?v=95"></script>
-<script src="save.js?v=95"></script>
-<script src="tips.js?v=95"></script>
-<script src="tooltip.js?v=95"></script>
-<script src="report.js?v=95"></script>
-<script src="mechanics.js?v=95"></script>
-<script src="ready.js?v=95"></script>
-<script src="tempo.js?v=95"></script>
-<script src="stats.js?v=95"></script>
-<script src="app.js?v=95"></script>
+<script src="items.js?v=96"></script>
+<script src="recipes.js?v=96"></script>
+<script src="prices.js?v=96"></script>
+<script src="bosses.js?v=96"></script>
+<script src="classes.js?v=96"></script>
+<script src="fights.js?v=96"></script>
+<script src="lanes.js?v=96"></script>
+<script src="spells.js?v=96"></script>
+<script src="abilities.js?v=96"></script>
+<script src="marks.js?v=96"></script>
+<script src="sheets.js?v=96"></script>
+<script src="specs.js?v=96"></script>
+<script src="raid.js?v=96"></script>
+<script src="wcl.js?v=96"></script>
+<script src="share.js?v=96"></script>
+<script src="save.js?v=96"></script>
+<script src="tips.js?v=96"></script>
+<script src="tooltip.js?v=96"></script>
+<script src="report.js?v=96"></script>
+<script src="parses.js?v=96"></script>
+<script src="mechanics.js?v=96"></script>
+<script src="ready.js?v=96"></script>
+<script src="tempo.js?v=96"></script>
+<script src="stats.js?v=96"></script>
+<script src="app.js?v=96"></script>
 </body>
 </html>

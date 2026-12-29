@@ -119,6 +119,7 @@ async function fill(parts, wcl) {
   const piles = parts.map((p) => WDW.pile(p.raid, p.from, p.to));
   results = piles.map((p, i) => ({ ...WDW.tally(p), zone: p.zone, classes: p.classes, specs: p.specs,
     at: p.pulls.length ? p.pulls[0].at : Math.floor(parts[i].start), wcl }));
+  WDW.recallParses(results);
   $('raids').replaceChildren(...results.map((r, i) => new Option(
     `${r.zone}, ${new Date(r.at * 1000).toLocaleDateString()}`, i)));
   $('zone').hidden = piles.length > 1;
@@ -281,6 +282,8 @@ const readFile = (file) => run(`Reading ${file.name}…`, async () => {
 const readReport = (report) => run('Reading the report from Warcraft Logs…', async () => {
   await finish(await WDW.readReport(report, progress),
     WCL_NOTE, true);
+  // Its parses follow by themselves: the visitor is signed in and the report is known.
+  WDW.addParses(results, report).catch((e) => console.error(e));
 });
 
 $('file').addEventListener('change', (e) => {
@@ -337,6 +340,7 @@ $('share').addEventListener('click', async () =>
 
 // The whole raid, fights and all, as a page of its own (save.js).
 $('save').addEventListener('click', async () => {
+  if (WDW.offerParses(shown) && !await WDW.askParses(results, true)) return;
   $('save').disabled = true;
   label('save', 'Saving…');
   try {
@@ -402,6 +406,7 @@ $('list').addEventListener('click', () => {
   $('pasted').textContent = '';
   showPrices();
 });
+WDW.openParses = () => WDW.askParses(results);
 if (WDW.saved) return openShared(WDW.openSaved(), 'This file is damaged or was cut short. Ask for it again.');
 if (location.hash.startsWith('#r=')) {
   return openShared(WDW.unpackResult(location.hash.slice(3)).then((result) => ({ result, note: result.wcl ? WCL_NOTE : '' })),
@@ -412,6 +417,7 @@ $('client').value = WDW.clientId();
 $('redirect').textContent = WDW.redirectUrl();
 WDW.finishSignIn().then((report) => {
   if (!report) return;
+  if (report.window) return say('You are signed in. Close this window and go back to your raid.');
   $('link').value = report.codes.map((code) => `https://${report.host}.warcraftlogs.com/reports/${code}`).join(' ');
   readReport(report);
 }).catch((error) => say(error.message, true));
