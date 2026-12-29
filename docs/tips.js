@@ -256,6 +256,7 @@
   23122: [2, ["Binds when picked up", ""], ["Use: While applied to target weapon it increases attack power against undead by 100. Lasts for 1 hour. (1 Sec Cooldown)", "00ff00"], ["Requires Level 50", ""]],
   23123: [2, ["Binds when picked up", ""], ["Use: While applied to target weapon it increases spell damage against undead by up to 60. Lasts for 1 hour. (1 Sec Cooldown)", "00ff00"], ["Requires Level 50", ""]],
   241650: [1, ["Use: Restores 3,281 to 3,719 health instantly, however you also suffer 75% of that amount over time.\n\nThe symptoms of this effect can manifest as either a 6 sec poison or a 12 sec disease.", "00ff00"], ["Requires Level 60", ""]],
+  246948: [1, ["Use: Increases your melee attack power by 35 and size for 30 min. (1 Min Cooldown)", "00ff00"], ["Requires Level 45", ""]],
   247754: [1, ["Use: Increases spell damage by up to 5 for 1 hour.", "00ff00"]],
   248821: [1, ["Crafting Reagent", "66bbff"]],
   248822: [2, ["Crafting Reagent", "66bbff"]],

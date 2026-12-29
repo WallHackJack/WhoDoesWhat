@@ -133,6 +133,7 @@ WDW.RECIPES = {
   20750: [5, 5, 'Enchanting', [16204, 3], [4625, 2], [8925, 1]], // Wizard Oil
   21546: [1, 3, 'Alchemy', [6371, 3], [4625, 3], [8925, 1]], // Elixir of Holy Power
   241650: [1, 3, 'Alchemy', [8925, 1], [13466, 1], [730, 1]], // Major Discolored Healing Potion
+  246948: [1, 3, 'Alchemy', [3819, 4], [8846, 1], [3372, 1]], // Distilled Firewater
   247754: [1, 3, 'Alchemy', [2447, 1], [3371, 1]], // Minor Arcane Elixir
   249430: [1, 5, 'Alchemy', [3372, 1], [249424, 2]], // Magenta Dye
   249726: [1, 5, 'Mining', [249426, 2], [3857, 1]], // Azerothium Bar

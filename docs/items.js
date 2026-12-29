@@ -112,7 +112,8 @@ WDW.SPELLS = {
   16329: [12460, "Juju Might", "inv_misc_monsterscales_07", "b"],
   16622: [12643, "Dense Weightstone", "inv_stone_weightstone_05", "w"],
   16666: [12662, "Demonic Rune", "inv_misc_rune_04", ""],
-  17038: [12820, "Winterfall Firewater", "inv_potion_92", "b"],
+  // Both Firewaters cast this, under the old one's name; taken for the one alchemists make.
+  17038: [246948, "Distilled Firewater", "inv_potion_92", "b"],
   17291: [13180, "Stratholme Holy Water", "inv_potion_75", ""],
   17528: [13442, "Mighty Rage Potion", "inv_potion_41", ""],
   17530: [13443, "Superior Mana Potion", "inv_potion_74", ""],
