@@ -126,10 +126,10 @@ const subtlety = {
   opener: SUB_OPENER,
   bars: [
     { name: 'Garrote', on: 'boss', spells: ['Garrote'] },
-    { name: 'Rupture', on: 'boss', spells: ['Rupture'] },
-    { name: 'Hemorrhage', on: 'boss', spells: ['Hemorrhage'], says: 'Your bleeds do 40% more while it is up' },
-    { name: 'Slice and Dice', on: 'self', spells: ['Slice and Dice'], says: 'Not graded: guides disagree on it for Death Mark builds' },
-    { name: 'Death Mark', spells: ['Death Mark'], cooldown: 10, window: 6 },
+    { name: 'Rupture', on: 'boss', spells: ['Rupture'], finisher: true },
+    { name: 'Hemorrhage', on: 'boss', spells: ['Hemorrhage'], presses: true, says: 'Your bleeds do 40% more while it is up. Every line is one Hemorrhage' },
+    { name: 'Slice and Dice', on: 'self', spells: ['Slice and Dice'], finisher: true, says: 'Not graded: guides disagree on it for Death Mark builds' },
+    { name: 'Death Mark', spells: ['Death Mark'], cooldown: 10, window: 6, finisher: true },
     { name: 'Shank', spells: ['Shank'], cooldown: 10 },
     { name: 'Ghostly Strike', spells: ['Ghostly Strike'], cooldown: 20, resets: ['Preparation'] },
     { name: 'Premeditation', spells: ['Premeditation'], cooldown: 120, resets: ['Preparation'] },
@@ -184,11 +184,11 @@ const cat = {
     return WDW.spans.without(look.spans, look.up(['Dire Bear Form', 'Bear Form'], 'self', 'anyone'));
   },
   bars: [
-    { name: 'Rip', on: 'boss', spells: ['Rip'] },
+    { name: 'Rip', on: 'boss', spells: ['Rip'], finisher: true },
     { name: 'Rake', on: 'boss', spells: ['Rake'] },
     { name: 'Faerie Fire', on: 'boss', by: 'anyone', spells: ['Faerie Fire'], says: "Anyone's counts" },
     { name: 'Shifting Power', spells: ['Shifting Power'], cooldown: 8 },
-    { name: 'Ferocious Bite', spells: ['Ferocious Bite'], ticks: true },
+    { name: 'Ferocious Bite', spells: ['Ferocious Bite'], ticks: true, finisher: true },
     { name: 'Clearcasting', on: 'self', spells: ['Clearcasting'], proc: true, says: 'Your next ability is free' },
     { name: 'Dire Bear Form', on: 'self', spells: ['Dire Bear Form', 'Bear Form'], proc: true, says: "Time as a bear isn't graded" },
     ELUNE, BREADTH, FRENZY, TEA,

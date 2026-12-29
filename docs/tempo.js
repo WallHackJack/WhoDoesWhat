@@ -97,6 +97,10 @@ function iconed(press) {
   press.style.left = `min(${press.style.left}, 100% - 20px)`;
 }
 
+// A finisher's combo points, where the log could tell.
+const sent = (c) => (c.points > 0 ? el('b', 'sent', String(c.points)) : '');
+const withPoints = (c) => (c.points > 0 ? ` with ${c.points} combo point${c.points === 1 ? '' : 's'}` : '');
+
 // Kept up: solid while it was, as tall as its stacks.
 function keptLane(look, bar, on, within = look.spans, known) {
   const { seconds } = look.detail, box = colored(track(look, bar.proc ? 'proc' : 'kept', !['self', 'raid'].includes(on)), bar);
@@ -113,7 +117,16 @@ function keptLane(look, bar, on, within = look.spans, known) {
     box.append(piece('up', a, b, seconds, bar.name, `${clock(a)} to ${clock(b)}, ${Math.round(b - a)} seconds` + (by.length ? `, from ${by.join(' and ')}` : '')));
   }
   const share = length(within) ? length(WDW.spans.cross(WDW.spans.union(auras.map((a) => [a.from, a.to])), within)) / length(within) : 0;
-  return lane(bar.name, percent(known ? known.value : share), box, bar.says, bar.spells);
+  // Pressed for its own sake too: a mark for every time.
+  const presses = bar.presses ? look.casts(bar.spells).filter((c) => c.t >= 0) : [];
+  if (bar.finisher) for (const c of look.casts(bar.spells).filter((x) => x.t >= 0)) {
+    const press = piece('press', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}${withPoints(c)}`);
+    iconed(press);
+    press.append(WDW.spellPicture([bar.name, ...bar.spells]), sent(c));
+    box.append(press);
+  }
+  for (const c of presses) box.append(piece('mark-at', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}`));
+  return lane(bar.name, percent(known ? known.value : share) + (bar.presses ? `, ${presses.length}x` : ''), box, bar.says, bar.spells);
 }
 
 // Pressed: the press, a full bar only for as long as it left a buff or a debuff, a thin
@@ -125,13 +138,14 @@ function pressedLane(look, bar, label = bar.name) {
   u.casts.forEach((c, i) => {
     const from = Math.max(0, c.t), next = u.casts[i + 1], name = spellName(look.detail, c.spell);
     const begun = (a) => Math.abs(a.from - from) < 1.5, left = (a) => begun(a) && a.to - a.from > 3;
-    const buff = (bar.lasts && look.auras(bar.lasts, 'self', 'anyone').find(begun)) || look.auras([name], 'self', 'anyone').find(left) || look.auras([name], 'boss', 'me').find(left);
+    const buff = (bar.lasts && look.auras(bar.lasts, 'self', 'anyone').find(begun)) || (!bar.window && (look.auras([name], 'self', 'anyone').find(left) || look.auras([name], 'boss', 'me').find(left)));
     const until = Math.min(seconds, buff ? buff.to : from + (bar.window || 0));
     // Something may have brought it back early.
     const back = Math.min(...u.ready.map(([a]) => a).filter((a) => a > from + 0.5), Infinity);
     const cooled = Math.min(seconds, c.t + bar.cooldown, next ? next.t : Infinity, back);
     box.append(piece('cooling', from, cooled, seconds, name, `On cooldown ${clock(from)} to ${clock(cooled)}`));
-    if (until > from) box.append(piece('up', from, until, seconds, name, `${clock(from)} to ${clock(until)}`));
+    const full = until > from && piece('up', from, until, seconds, name, `${clock(from)} to ${clock(until)}${withPoints(c)}`);
+    if (full) { if (bar.finisher) full.append(sent(c)); box.append(full); }
     const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}`);
     const item = WDW.SPELLS[c.spell];
     const face = item ? WDW.picture(item[2], item[1], 20) : bar.cooldown >= 20 && WDW.spellPicture(name);
@@ -145,7 +159,8 @@ WDW.pieces = { piece, track, lane, timed, colored };
 
 function ticksLane(look, bar) {
   const box = colored(track(look, 'pressed'), bar), casts = look.casts(bar.spells).filter((c) => c.t >= 0);
-  for (const c of casts) box.append(piece('press', c.t, undefined, look.detail.seconds, bar.name, `At ${clock(c.t)}` + (c.energy === null ? '' : ` with ${c.energy} energy`)));
+  for (const c of casts) box.append(piece('press', c.t, undefined, look.detail.seconds, bar.name, `At ${clock(c.t)}` + withPoints(c) + (c.energy === null ? '' : `${bar.finisher && c.points > 0 ? ' and' : ' with'} ${c.energy} energy`)));
+  if (bar.finisher) [...box.querySelectorAll('.press')].forEach((press, i) => press.append(sent(casts[i])));
   return lane(bar.name, String(casts.length), box, bar.says, bar.spells);
 }
 
