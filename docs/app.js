@@ -54,7 +54,7 @@ function gold(copper, short) {
   return [Math.floor(silver / 100) && Math.floor(silver / 100) + 'g', silver % 100 && silver % 100 + 's'].filter(Boolean).join(' ');
 }
 
-// `uses` added up by item, most used first: [{ id, name, icon, count, price, cost }].
+// `uses` added up by item, dearest first as in game: [{ id, name, icon, count, price, cost }].
 function itemTotals(uses) {
   const byItem = new Map();
   for (const spells of Object.values(uses)) for (const [spell, count] of Object.entries(spells)) {
@@ -64,7 +64,7 @@ function itemTotals(uses) {
     entry.cost = entry.count * (entry.price || 0);
     byItem.set(id, entry);
   }
-  return [...byItem.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return [...byItem.values()].sort((a, b) => b.cost - a.cost || b.count - a.count || a.id - b.id);
 }
 
 const total = (list) => list.reduce((sum, item) => sum + item.count, 0);
