@@ -67,6 +67,8 @@ const POTIONS = [...new Set(Object.values(WDW.SPELLS).filter(([, name, , kind]) 
 // The log's own names for them, by spell: "Restore Mana" is a Major Mana Potion.
 WDW.potionSpells = Object.keys(WDW.SPELLS).filter((id) => POTIONS.includes(WDW.SPELLS[id][1])).map(Number);
 WDW.runeSpells = Object.keys(WDW.SPELLS).filter((id) => /Rune$/.test(WDW.SPELLS[id][1]) && !WDW.SPELLS[id][3]).map(Number);
+// Healthstones and runes lock each other out for two minutes, apart from potions.
+WDW.LOCKOUT = 120;
 WDW.stoneSpells = Object.keys(WDW.SPELLS).filter((id) => /Healthstone$/.test(WDW.SPELLS[id][1])).map(Number);
 
 const ELUNE = { name: "Elune's Light", spells: ["Elune's Light"], cooldown: 180, lasts: ["Elune's Light"], ifSeen: true };
@@ -266,6 +268,10 @@ WDW.COOLDOWNS = [["Elune's Light", 180], ['Eureka!', 120], ['Power Infusion', 18
   ['Evocation', 480], ['Death Wish', 180], ['Recklessness', 900], ['Last Stand', 180, 20], ['Shield Wall', 900], ['Divine Favor', 120], ["Templar's Bulwark", 280], ['Barkskin', 60],
   ['Analyzing Weaknesses', 360], ['Eye of the Beast', 330], ['Serenity', 360], ['Damage Sigmoid', 300], ['Burst of Knowledge', 360], ["Blackhand's Breadth", 300]]
   .map(([name, cooldown, window]) => ({ name, saved: SAVED.includes(name), spells: [name], cooldown, window, lasts: [name], resets: ['Vanish', 'Premeditation', 'Evasion'].includes(name) ? ['Preparation'] : [] }));
+// The ones that are a raider's own business: not on the page for the whole raid.
+WDW.SMALL_COOLDOWNS = ['Vanish', 'Premeditation', 'Evasion', 'Amplify Curse', 'Inner Focus', 'Presence of Mind', 'Evocation', 'Barkskin'];
+// Potions drunk for damage or healing done, not to get health or mana back.
+WDW.combatPotions = WDW.potionSpells.filter((id) => /Frenzy|Spellblasting|Mender|Rage Potion/.test(WDW.SPELLS[id][1]));
 WDW.cooldownsOf = (kit) => WDW.COOLDOWNS.filter((c) => kit && kit.has(c.name));
 
 // Debuffs a raid wants on its boss. `any` are ones that do the same job.
