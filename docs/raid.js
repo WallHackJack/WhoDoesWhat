@@ -269,7 +269,9 @@ function deathLosses(raid) {
       const lasts = BUFF_SECONDS[c.spell] || (c.spell === CHILI_EAT ? CHILI_SECONDS : LONG_SECONDS);
       buffs(c.guid).set(c.spell, { ends: c.at + lasts, counts: c.at + lasts - (lasts >= LONG_SECONDS ? NEARLY_OVER_SECONDS : 0) });
     }]),
-    ...raid.ended.map((e) => [e.at, 2, () => buffs(e.guid).delete(e.spell)]),
+    // A death's buffs end a moment before it, in Warcraft Logs above all.
+    ...raid.ended.filter((e) => !raid.deaths.some((d) => d.guid === e.guid && Math.abs(d.at - e.at) < 2))
+      .map((e) => [e.at, 2, () => buffs(e.guid).delete(e.spell)]),
     ...raid.pulls.map((p) => [p.at, 1, () => {
       for (const [guid, auras] of p.worn) {
         const was = buffs(guid), now = new Map();

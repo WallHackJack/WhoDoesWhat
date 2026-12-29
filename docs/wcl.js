@@ -194,8 +194,9 @@ async function readOne(report, raids, onProgress) {
     pull.worn.set(guid, (e.auras || []).map((a) => [who.get(a.source), a.ability]));
     pull.enchants.set(guid, (e.gear || []).map((g) => +g.temporaryEnchant).filter(Boolean));
   });
-  await take('Deaths', undefined, [0.1, 0.15], (e, raid, at) =>
-    raid.deaths.push({ at, guid: who.get(e.targetID) }));
+  await take('Deaths', undefined, [0.1, 0.15], (e, raid, at) => {
+    if (!e.feign) raid.deaths.push({ at, guid: who.get(e.targetID) });
+  });
   await take('DamageDone', `ability.id = ${WDW.CHILI_PROC}`, [0.15, 0.2], (e, raid, at, guid) => {
     if (guid) raid.chiliProcs.push({ at, guid });
   });
