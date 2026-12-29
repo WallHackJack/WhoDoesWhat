@@ -28,11 +28,12 @@ const WCL_NOTE = 'Warcraft Logs only keeps what happens during fights. What was 
   + 'from the buffs, stones and oils people had on later, so it is the fewest that explain those. A Flask of Natural Precision drunk between fights leaves no trace there at all. The combat log file has a little more.';
 const CHILI_NOTE = ' Dragonbreath Chilies are an estimate: logs show only their fire, so this is the fewest that explain it.';
 
+const safely = (work) => { try { work(); } catch (e) { console.error(e); } };
 function show(index) {
   shown = results[index];
   WDW.showReport(shown);
-  WDW.showTempo(shown);
-  WDW.showStats(shown);
+  // Whatever a log throws at the other two, the consumes still show.
+  for (const tab of [WDW.showTempo, WDW.showStats]) try { tab(shown); } catch (e) { console.error(e); }
   $('share').textContent = 'Copy link';
 }
 
@@ -73,6 +74,7 @@ async function fill(parts, wcl) {
   // The addon finds its raid by the pulls.
   const known = piles.filter((p) => p.pulls.length);
   $('copy').disabled = !known.length;
+  safely(() => WDW.keepGrades(results));
   show(0);
   const mine = results, text = await WDW.encode(known);
   if (results === mine) importText = text;

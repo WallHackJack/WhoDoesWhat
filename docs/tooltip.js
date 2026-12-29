@@ -42,6 +42,7 @@ WDW.tip = function (box, what) {
     if (current === box) hide(); else show(box, what);
   });
 };
+WDW.hideTip = hide;
 document.addEventListener('click', hide);
 document.addEventListener('scroll', hide, { passive: true, capture: true });
 })(globalThis.WDW = globalThis.WDW || {});

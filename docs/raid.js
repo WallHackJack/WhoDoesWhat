@@ -410,7 +410,7 @@ WDW.tally = function (piled) {
     if (more > 0) take(trash, { [who]: { [spell]: more } });
   }
   return { trash, trashLost: piled.lost, all, pulls: piled.pulls.map((p) =>
-    ({ enc: p.enc, boss: p.boss, kill: p.kill, uses: take({}, p.uses), lost: p.lost, detail: p.detail })) };
+    ({ enc: p.enc, boss: p.boss, at: p.at, kill: p.kill, uses: take({}, p.uses), lost: p.lost, detail: p.detail })) };
 };
 
 // ---------------------------------------------------------------------------

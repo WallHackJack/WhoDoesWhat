@@ -9,7 +9,9 @@ const { el, percent, clock } = WDW, { length, inside } = WDW.spans;
 
 let shown = null, fight = -1, kits = {};
 
-const NEEDS_LOG = 'This tab needs the combat log file: read the raid from that, and every cast, buff and debuff is here.';
+// Why there is nothing to show, or nothing if there is.
+WDW.nothingIn = (result) => (!result.pulls.length ? 'There are no boss fights in the part of the log that counts.'
+  : result.pulls.some((p) => p.detail) ? '' : 'This tab needs the combat log file: read the raid from that, and every cast, buff and debuff is here.');
 const whole = (n) => Math.round(n).toLocaleString();
 const isShort = (n) => (n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(Math.round(n)));
 
@@ -89,7 +91,7 @@ function keptLane(look, bar, on, within = look.spans) {
 // as it sat ready.
 function pressedLane(look, bar, label = bar.name) {
   const { seconds } = look.detail, box = track(look, bar.potion ? 'pressed potion' : 'pressed');
-  const u = look.uses(bar.spells, bar.cooldown, bar.resets);
+  const u = look.uses(bar.spells, bar.cooldown, bar.resets, bar.shared);
   for (const [a, b] of u.ready) if (b - a > 1) box.append(piece('ready', a, b, seconds, bar.name, `Ready and waiting ${clock(a)} to ${clock(b)}`));
   u.casts.forEach((c, i) => {
     const from = Math.max(0, c.t), next = u.casts[i + 1], name = spellName(look.detail, c.spell);
@@ -151,7 +153,7 @@ function bossLane(look) {
     skull.append(WDW.picture('inv_misc_bone_humanskull_01', '', 14));
     box.append(skull);
   }
-  return [lane(boss.name, percent(boss.hp.at(-1)[1]) + ' left', box, 'Its health, and who died when')];
+  return [lane(boss.name, boss.died === undefined ? percent(boss.hp.at(-1)[1]) + ' left' : 'Killed', box, 'Its health, and who died when')];
 }
 
 // The clock over some lanes, a line under the pointer through all of them, and the time it is at.
@@ -185,7 +187,7 @@ function hitsLane(look, sheet) {
   const box = track(look, 'hits'), most = Math.max(...all.map((m) => m.burst), 1), name = cat ? 'Ferocious Bite' : 'Death Mark';
   for (const m of all) {
     const [word, letter] = RANKS[m.rank];
-    const has = cat ? [`${m.points} points`, `${m.energy} energy${m.clear ? ' on Clearcasting' : ''}`, m.rip ? `${m.rip.toFixed(1)} seconds of Rip left` : 'no Rip up']
+    const has = cat ? [`${m.points} points`, m.energy === null ? 'free' : `${m.energy} energy${m.clear ? ' on Clearcasting' : ''}`, m.rip ? `${m.rip.toFixed(1)} seconds of Rip left` : 'no Rip up']
       : [`${m.points} points`, ...[['garrote', 'Garrote'], ['rupture', 'Rupture'], ['hemo', 'Hemorrhage']].map(([key, spell]) => (m[key] ? spell + ' up' : `no ${spell}`))];
     const bar = piece('hit q-' + letter, m.t, undefined, look.detail.seconds, `${word} ${name}`, `${clock(m.t)}: ${has.join(', ')}. ` + (m.burst ? `Hit for ${whole(m.burst)}${m.crit ? ', a critical' : ''}.` : 'No hit was logged.'));
     bar.style.height = Math.max(12, m.burst / most * 100) + '%';
@@ -233,12 +235,12 @@ function raiderFight(raider, index) {
   const ghost = rivals.sort((a, b) => b.g.score - a.g.score)[0];
   const mine = pace(detail, who), theirs = ghost ? pace(ghost.p.detail, who) : [], most = Math.max(...mine, ...theirs, 1);
   const line = (rates) => rates.slice(0, Math.ceil(detail.seconds)).map((d, t) => [Math.min(t + 0.5, detail.seconds), d / most]);
-  const damage = lane('Damage', isShort(look.damage / (look.seconds || 1)) + ' a sec', plot(look, 'pace', curve(line(mine), detail.seconds, 'mine'), ...(ghost ? [curve(line(theirs), detail.seconds, 'ghost')] : [])), 'While alive with the boss in reach, evened out over five seconds');
+  const damage = lane('Damage', isShort(look.damage / detail.seconds) + ' a sec', plot(look, 'pace', curve(line(mine), detail.seconds, 'mine'), ...(ghost ? [curve(line(theirs), detail.seconds, 'ghost')] : [])), 'Over the whole fight, pets included, as damage meters count it. The line is evened out over five seconds');
 
   const first = grade && fixes(grade, 3);
   return el('article', 'graded', el('div', 'graded-head',
     grade ? WDW.badge(grade.letter, grade.score, true) : el('div', 'badge big none', el('b', '', '?')),
-    el('div', 'graded-name', WDW.raiderLabel(who), el('p', 'note', sheet.title + (look.dead.length ? `, died at ${look.dead.map(([t]) => clock(t)).join(' and ')}` : ''))),
+    el('div', 'graded-name', WDW.raiderLabel(who), el('p', 'note', sheet.title + (look.deaths.length ? `, died at ${look.deaths.map((d) => clock(d.t)).join(' and ')}` : ''))),
     grade ? el('div', 'fixes', el('h5', '', first.length ? 'Fix this first' : 'Nothing to fix'), first.length ? el('ol', '', ...first.map((m) => el('li', '', m.fix(m), el('span', 'worth', `${Math.round(m.lost)} points`))))
       : el('p', 'note', 'Full marks nearly everywhere. Go again!'))
       : el('p', 'note', sheet.key === 'cat' ? 'Too little time as a cat to grade.' : 'Too short to grade.')),
@@ -297,7 +299,7 @@ function fightView(index) {
       const button = el('button', 'quiet', b.name);
       button.type = 'button';
       button.setAttribute('aria-pressed', b === boss);
-      button.addEventListener('click', () => { target = look.bosses.indexOf(b); draw(); });
+      button.addEventListener('click', () => { target = look.bosses.indexOf(b); WDW.redraw($('tempo'), draw); });
       return button;
     }))] : [];
     out.push(WDW.section(`Debuffs on ${boss.name}`, '', ...pick, timed(look, ...bossLane(look), ...lanes),
@@ -398,8 +400,15 @@ function draw() {
   $('tempo').replaceChildren(strip(), ...(pull ? [el('div', 'fight-title', el('h3', '', `${fight + 1}. ${pull.boss}`), el('p', '', el('span', pull.kill ? 'kill' : 'wipe', pull.kill ? 'Kill' : 'Wipe'), pull.detail ? ` in ${clock(pull.detail.seconds)}` : ''))] : []),
     ...(pull ? fightView(fight) : nightView()));
 }
+// Draws a panel again with the keyboard still on the same button.
+WDW.redraw = function (panel, draw) {
+  const buttons = () => [...panel.querySelectorAll('button')], at = buttons().indexOf(document.activeElement);
+  draw();
+  if (at >= 0) buttons()[at]?.focus({ preventScroll: true });
+};
 let graded = [];
 function open(i) {
+  WDW.hideTip();
   fight = i;
   target = 0;
   draw();
@@ -412,10 +421,10 @@ WDW.openFight = (i) => { WDW.openTab('tempo'); open(i); };
 WDW.showTempo = function (result) {
   shown = result;
   fight = -1;
-  if (!result.pulls.some((p) => p.detail)) { graded = []; $('tempo').replaceChildren(el('p', 'note', NEEDS_LOG)); return; }
+  const nothing = WDW.nothingIn(result);
+  if (nothing) { graded = []; $('tempo').replaceChildren(el('p', 'note', nothing)); return; }
   kits = WDW.kits(result.pulls);
   graded = WDW.gradedRaiders(result);
   draw();
 };
-WDW.NEEDS_LOG = NEEDS_LOG;
 })(globalThis.WDW = globalThis.WDW || {});

@@ -14,15 +14,16 @@ const whole = (n) => Math.round(n).toLocaleString();
 // ---------------------------------------------------------------------------
 
 function sums(who, pulls) {
-  const mine = { who, pulls: 0, seconds: 0, damage: {}, healing: {}, taken: {}, casts: {}, interrupts: 0, dispels: 0, deaths: 0, dead: 0, looks: [] };
+  const mine = { who, pulls: 0, seconds: 0, alive: 0, damage: {}, healing: {}, taken: {}, casts: {}, interrupts: 0, dispels: 0, deaths: 0, dead: 0, looks: [] };
   const merge = (into, from) => { for (const name in from) { const to = into[name] = into[name] || [0, 0, 0]; from[name].forEach((n, i) => { to[i] += n; }); } };
   for (const { detail } of pulls) {
     const look = WDW.look(detail, who), casts = look.mine.filter((c) => c.t >= 0);
     if (!casts.length && !detail.tally[who]) continue;
     mine.looks.push(look);
     mine.pulls++;
-    mine.seconds += look.seconds;
-    mine.deaths += look.dead.length;
+    mine.seconds += detail.seconds;
+    mine.alive += detail.seconds - length(look.dead);
+    mine.deaths += look.deaths.length;
     mine.dead += length(look.dead);
     const t = detail.tally[who];
     if (t) { merge(mine.damage, t.damage); merge(mine.healing, t.healing); merge(mine.taken, t.taken); mine.interrupts += t.interrupts; mine.dispels += t.dispels; }
@@ -38,9 +39,9 @@ function average(looks, get) {
   for (const look of looks) { const share = get(look); if (share !== null) { sum += share * look.seconds; all += look.seconds; } }
   return all ? sum / all : null;
 }
-function uses(looks, spells, cooldown, resets) {
+function uses(looks, { spells, cooldown, resets, shared }) {
   const out = { used: 0, possible: 0 };
-  for (const look of looks) { const u = look.uses(spells, cooldown, resets); out.used += u.used; out.possible += u.possible; }
+  for (const look of looks) { const u = look.uses(spells, cooldown, resets, shared); out.used += u.used; out.possible += u.possible; }
   return out;
 }
 const outOf = ({ used, possible }) => (possible ? { value: used / possible, text: `${used} of ${possible}`, full: 1 } : null);
@@ -48,7 +49,7 @@ const plain = (value, text = whole(value)) => ({ value, text });
 
 // [name, cell for a raider's sums]; a row nobody has anything in is left out.
 function rowsFor(people, kits) {
-  const per = (n, m) => (m.seconds ? n / m.seconds * 60 : 0), groups = [];
+  const per = (n, m) => (m.alive ? n / m.alive * 60 : 0), groups = [];
   const graded = new Map(WDW.gradedRaiders(killsOnly ? { ...shown, pulls: shown.pulls.filter((p) => p.kill) } : shown).map((r) => [r.who, r]));
   groups.push(['Overview', [
     ['Grade', (m) => { const g = graded.get(m.who); return g ? { value: g.score, text: `${g.letter} ${Math.round(g.score)}`, letter: g.letter, full: 100 } : null; }],
@@ -73,7 +74,7 @@ function rowsFor(people, kits) {
   }])]);
   groups.push(['Cooldowns, used of possible', names(bars.filter((b) => b.cooldown && !b.potion)).map((name) => [name, (m) => {
     const bar = mineOf(m, name);
-    return bar && (!bar.ifSeen || bar.spells.some((s) => (kits[m.who] || new Set()).has(s))) ? outOf(uses(m.looks, bar.spells, bar.cooldown, bar.resets)) : null;
+    return bar && (!bar.ifSeen || bar.spells.some((s) => (kits[m.who] || new Set()).has(s))) ? outOf(uses(m.looks, bar)) : null;
   }])]);
   const finishers = [['Death Mark', 'Death Marks, perfect', (look) => WDW.deathMarks(look).map((d) => d.rank === 3)], ['Ferocious Bite', 'Bites at the right time', (look) => WDW.bites(look).map((b) => b.good)]];
   groups.push(['Finishers', [
@@ -94,7 +95,7 @@ function rowsFor(people, kits) {
     ['Biggest hit', (m) => { const hits = m.looks.flatMap((look) => look.detail.hits.filter((h) => h.who === m.who)), top = hits.sort((a, b) => b.amount - a.amount)[0]; return top ? { value: top.amount, text: `${whole(top.amount)} ${top.spell}` } : null; }],
   ]]);
   groups.push(['Potions, used of possible', [
-    ['All potions', (m) => outOf(uses(m.looks, WDW.potionSpells, WDW.POTION_SECONDS))],
+    ['All potions', (m) => outOf(uses(m.looks, { spells: WDW.potionSpells, cooldown: WDW.POTION_SECONDS }))],
     ...[...new Set(people.flatMap((m) => m.looks.flatMap((look) => look.casts([...WDW.potionSpells, ...WDW.runeSpells, ...WDW.stoneSpells]).map((c) => WDW.SPELLS[c.spell][1]))))].sort().map((name) =>
       [name, (m) => { const n = m.looks.reduce((sum, look) => sum + look.mine.filter((c) => (WDW.SPELLS[c.spell] || [])[1] === name).length, 0); return n ? plain(n) : null; }]),
   ]]);
@@ -110,7 +111,7 @@ function rowsFor(people, kits) {
     [name, (m) => (m.casts[name] ? { value: per(m.casts[name], m), text: per(m.casts[name], m).toFixed(1), more: `${m.casts[name]} in all` } : null)])]);
   const share = (what, word) => (name) => [name, (m) => {
     const d = m[what][name];
-    return d ? { value: d[1] / m.total(what), text: percent(d[1] / m.total(what)), more: `${whole(d[1])} ${word} in ${d[0].toLocaleString()} hits, ${percent(d[2] / d[0])} of them critical` } : null;
+    return d ? { value: d[1] / (m.total(what) || 1), text: percent(d[1] / (m.total(what) || 1)), more: `${whole(d[1])} ${word} in ${d[0].toLocaleString()} hits, ${percent(d[2] / d[0])} of them critical` } : null;
   }];
   groups.push(['Damage, by share', top(totals('damage'), 14).map(share('damage', 'damage'))]);
   if (people.some((m) => m.total('healing') / (m.seconds || 1) >= 20)) groups.push(['Healing, by share', top(totals('healing'), 10).map(share('healing', 'healing'))]);
@@ -155,10 +156,10 @@ function table(people, kits) {
 
 // Every graded pull this browser has seen, kept in it alone.
 const KEPT = 'wdw.grades', MOST = 600;
-const readKept = () => { try { const all = JSON.parse(localStorage.getItem(KEPT) || '[]'); return Array.isArray(all) ? all : []; } catch { return []; } };
-function tonight() {
-  return WDW.gradedRaiders(shown).flatMap((r) => r.pulls.map((g, i) => g && { who: WDW.displayName(r.who), sheet: r.sheet.key, title: r.sheet.title, className: r.sheet.className, boss: shown.pulls[i].boss,
-    at: shown.pulls[i].at || Math.floor(shown.at) + i, kill: shown.pulls[i].kill, score: Math.round(g.score * 10) / 10, dps: Math.round(WDW.look(shown.pulls[i].detail, r.who).damage / WDW.look(shown.pulls[i].detail, r.who).seconds), pull: i })).filter(Boolean);
+const readKept = () => { try { return JSON.parse(localStorage.getItem(KEPT) || '[]').filter((p) => [p.who, p.sheet, p.title, p.className, p.boss].every((s) => typeof s === 'string') && [p.at, p.score, p.dps].every(Number.isFinite)); } catch { return []; } };
+function gradesOf(result) {
+  return WDW.gradedRaiders(result).flatMap((r) => r.pulls.map((g, i) => g && { who: WDW.displayName(r.who), sheet: r.sheet.key, title: r.sheet.title, className: r.sheet.className, boss: result.pulls[i].boss,
+    at: result.pulls[i].at, kill: result.pulls[i].kill, score: Math.round(g.score * 10) / 10, dps: Math.round(WDW.look(result.pulls[i].detail, r.who).damage / result.pulls[i].detail.seconds), pull: i })).filter(Boolean);
 }
 function keep(list) {
   const all = new Map(readKept().map((p) => [p.who + p.at + p.sheet, p]));
@@ -167,14 +168,14 @@ function keep(list) {
 }
 
 function rankings() {
-  const now = tonight(), all = readKept();
+  const now = gradesOf(shown), all = readKept();
   if (!now.length && !all.length) return [];
   const list = (ladder === 'tonight' && now.length ? now : all).filter((p) => !chosen || p.className === chosen).sort((a, b) => b.score - a.score);
   const tab = (key, text) => {
     const b = el('button', 'quiet', text);
     b.type = 'button';
     b.setAttribute('aria-pressed', ladder === key);
-    b.addEventListener('click', () => { ladder = key; draw(); });
+    b.addEventListener('click', () => { ladder = key; WDW.redraw($('stats'), draw); });
     return b;
   };
   return [WDW.section('Best pulls', 'Ranked by how it was played, not by damage. Raids you read are remembered in this browser and nowhere else.',
@@ -217,20 +218,23 @@ function draw() {
   const people = byClass[chosen].filter((who) => !hidden.has(who)).map((who) => sums(who, pulls)).filter((m) => m.pulls);
   people.sort((a, b) => b.total('damage') / (b.seconds || 1) - a.total('damage') / (a.seconds || 1));
   $('stats').replaceChildren(
-    el('div', 'picks classes', ...classes.map((c) => pick(`${c} (${byClass[c].length})`, c === chosen, WDW.CLASSES[c].color, () => { chosen = c; hidden.clear(); draw(); }))),
-    el('div', 'picks', ...(byClass[chosen].length > 1 ? byClass[chosen].map((who) => pick(WDW.displayName(who), !hidden.has(who), WDW.CLASSES[chosen].color, () => { if (hidden.has(who)) hidden.delete(who); else hidden.add(who); draw(); })) : []),
-      pick('Kills only', killsOnly, '', () => { killsOnly = !killsOnly; draw(); })),
+    el('div', 'picks classes', ...classes.map((c) => pick(`${c} (${byClass[c].length})`, c === chosen, WDW.CLASSES[c].color, () => { chosen = c; hidden.clear(); WDW.redraw($('stats'), draw); }))),
+    el('div', 'picks', ...(byClass[chosen].length > 1 ? byClass[chosen].map((who) => pick(WDW.displayName(who), !hidden.has(who), WDW.CLASSES[chosen].color, () => { if (hidden.has(who)) hidden.delete(who); else hidden.add(who); WDW.redraw($('stats'), draw); })) : []),
+      pick('Kills only', killsOnly, '', () => { killsOnly = !killsOnly; WDW.redraw($('stats'), draw); })),
     ...(people.length ? [table(people, kits)] : [el('p', 'note', 'Nobody picked was in these fights.')]),
     ...(byClass[chosen].some((who) => sheeted.has(who)) ? [] : [el('p', 'note', 'Bars, cooldowns and grades are made one spec at a time. Subtlety rogue and feral cat are in so far.')]),
-    el('p', 'note', 'Rates count only the time a raider was alive with the boss in reach of weapons.'),
+    el('p', 'note', 'Damage and healing are over the whole of each fight, pets included and shields left out. Casts are over the time alive. What is kept up counts only while alive with the boss in reach of weapons.'),
     ...rankings());
 }
+
+// Every raid in a log goes in the book, shown or not.
+WDW.keepGrades = function (results) { for (const r of results) if (r.pulls.some((p) => p.detail)) keep(gradesOf(r)); };
 
 WDW.showStats = function (result) {
   shown = result;
   hidden = new Set();
-  if (!result.pulls.some((p) => p.detail)) { $('stats').replaceChildren(el('p', 'note', WDW.NEEDS_LOG)); return; }
-  keep(tonight());
+  const nothing = WDW.nothingIn(result) || (Object.keys(result.classes).length ? '' : "This log doesn't say who is what class, so there is nobody to pick.");
+  if (nothing) { $('stats').replaceChildren(el('p', 'note', nothing)); return; }
   draw();
 };
 })(globalThis.WDW = globalThis.WDW || {});

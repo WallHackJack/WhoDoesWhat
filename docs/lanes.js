@@ -54,11 +54,12 @@ class Look {
   get seconds() { return length(this.spans); }
   deadSpans() {
     const { detail, who } = this;
-    return detail.deaths.filter((d) => d.who === who).map(({ t }) => {
-      const back = this.mine.find((c) => c.t > t + 1);
+    return union(detail.deaths.filter((d) => d.who === who).map(({ t, spirit }) => {
+      const back = this.mine.find((c) => c.t > t + (spirit ? 16 : 1));
       return [t, back ? back.t : detail.seconds];
-    });
+    }));
   }
+  get deaths() { return this.detail.deaths.filter((d) => d.who === this.who); }
   // Presses of any of `names` (or spell ids), the ones just before the pull included.
   casts(names) { return this.mine.filter((c) => names.includes(this.name(c.spell)) || names.includes(c.spell)); }
   // When a buff or debuff of these names was on: `on` is 'self', 'boss', or a guid; `by`
@@ -74,27 +75,40 @@ class Look {
     const all = length(within);
     return all ? length(cross(this.up(names, on, by), within)) / all : null;
   }
+  // When any of these was last pressed before the pull, in seconds before it.
+  before(names) {
+    const last = this.detail.last[this.who] || {};
+    return Math.min(Infinity, ...Object.keys(last).filter((id) => names.includes(this.name(id)) || names.includes(+id)).map((id) => last[id]));
+  }
   // How often something with a cooldown was used and could have been: { used, possible,
   // ready: spans it sat ready }. Using it sooner than its cooldown (Preparation) is fine.
-  uses(names, cooldown, resets = [], within = this.spans) {
-    const casts = this.casts(names), last = this.detail.last[this.who] || {};
-    const before = Math.min(Infinity, ...Object.keys(last).filter((id) => names.includes(this.name(id)) || names.includes(+id)).map((id) => last[id]));
+  // `shared` are others on the same cooldown, whose uses leave less room for these.
+  uses(names, cooldown, resets = [], shared = null) {
+    const { spans: within } = this, casts = this.casts(names), all = shared ? this.casts([...names, ...shared]) : casts;
+    const before = this.before(shared ? [...names, ...shared] : names);
     const end = within.length ? within.at(-1)[1] : 0;
     // In time order: when it became ready again.
     const free = resets.length ? this.casts(resets).map((c) => c.t) : [];
     const ready = [];
     let at = Math.max(within.length ? within[0][0] : 0, cooldown - before), possible = 0;
-    for (const t of [...casts.map((c) => c.t).filter((t) => t >= 0), end]) {
+    for (const t of [...all.map((c) => c.t).filter((t) => t >= 0), end]) {
       const reset = free.find((f) => f < at && f < t);
       if (reset !== undefined) at = reset;
       if (t > at) ready.push([at, t]);
       at = Math.max(t, 0) + cooldown;
     }
-    // Pressing it the moment it's ready, with enough of the fight left to matter.
-    const pre = casts.some((c) => c.t < 0) ? 1 : 0;
-    for (let t = Math.max(0, pre ? cooldown + Math.max(...casts.filter((c) => c.t < 0).map((c) => c.t)) : cooldown - before); t < end - 10; t += cooldown) possible++;
+    // Pressing it when it's ready and the boss is there, given a few seconds to start and
+    // enough of the fight left to matter.
+    const pre = all.some((c) => c.t < 0) ? 1 : 0, left = cooldown < 60 ? 10 : 20;
+    for (let t = Math.max(within.length ? within[0][0] + 3 : 0, cooldown - before); ; t += cooldown) {
+      const span = within.find(([, b]) => b > t);
+      if (!span) break;
+      t = Math.max(t, span[0]);
+      if (t >= end - left) break;
+      possible++;
+    }
     const used = casts.length;
-    return { used, possible: Math.max(used, possible + pre), ready: cross(union(ready), within), casts };
+    return { used, possible: Math.max(used, possible + pre - (all.length - used)), ready: cross(union(ready), within), casts };
   }
   // Seconds spent at full energy, which is energy wasted. It isn't logged, so it is worked
   // out from what each press left behind, ten a second and what else gave energy.
@@ -104,7 +118,7 @@ class Look {
     for (let i = 1; i < casts.length; i++) {
       const a = casts[i - 1], b = casts[i];
       if (b.energy < b.cap || b.t - a.t > 30) continue;
-      const got = this.detail.gains.filter((g) => g.who === this.who && g.t >= a.t - 0.05 && g.t < b.t - 0.05).reduce((sum, g) => sum + g.amount, 0);
+      const got = this.detail.gains.filter((g) => g.who === this.who && g.t >= a.t + 0.05 && g.t < b.t - 0.05).reduce((sum, g) => sum + g.amount, 0);
       // Pressing again a global cooldown later wastes nothing that could be helped.
       const full = a.t + Math.max(1.1, (b.cap - (a.energy - a.cost + got)) / 10);
       if (b.t > full) out.push([full, b.t]);

@@ -5,25 +5,25 @@
 //     units:  Map(guid -> { guid, name, max, damage, died, hp: [[t, share]],
 //           melee: [[from, to]] }),   when raiders' weapons reached it
 //     auras:  [{ on, by, spell, from, to, steps: [[t, stacks]] }],
-//     casts:  [{ t, who, spell, energy, cap, cost, points }],   t under 0 for just before the pull
+//     casts:  [{ t, who, spell, on, energy, cap, cost, points }],   t under 0 for just before the pull
 //     hits:   [{ t, who, spell, amount, crit }],   the few spells in KEEP_HITS
 //     gains:  [{ t, who, amount }],   energy given by anything but time
 //     dps:    { [who] = [damage in each second] },
-//     deaths: [{ t, who }],
+//     deaths: [{ t, who, spirit }],   `spirit` for a priest who healed on a while as one
 //     last:   { [who] = { [spell] = seconds before the pull } },
 //     tally:  { [who] = { damage, healing, taken, interrupts, dispels } } }
 // Times are seconds from the pull. A player goes by the name the log uses, which is what
-// raid.js piles by, and a creature by its guid.
+// raid.js piles by, and a creature by its guid. Pets and totems count for their owner.
 (function (WDW) {
 'use strict';
 
-const EVENTS = /^(?:SPELL_(?:CAST_SUCCESS|ENERGIZE|AURA_(?:APPLIED|REMOVED|REFRESH)|DAMAGE|PERIODIC_DAMAGE|HEAL|PERIODIC_HEAL|INTERRUPT|DISPEL)|SWING_DAMAGE|RANGE_DAMAGE|DAMAGE_SHIELD|UNIT_DIED)(?:_DOSE)?,/;
+const EVENTS = /^(?:SPELL_(?:CAST_SUCCESS|ENERGIZE|AURA_(?:APPLIED|REMOVED|REFRESH)|SUMMON|DAMAGE|PERIODIC_DAMAGE|HEAL|PERIODIC_HEAL|INTERRUPT|DISPEL)|SWING_DAMAGE|RANGE_DAMAGE|DAMAGE_SHIELD|UNIT_DIED)(?:_DOSE)?,/;
 // Casts this long before a pull were for it, as in raid.js.
 const PREPULL = 20;
 // Nothing here has a longer cooldown than Rebirth's half hour.
 const REMEMBER = 1800;
 // Only one of a shaman's air totems stands at a time, for five minutes at most.
-const AIR = /^(?:Windfury|Grace of Air|Grounding|Windwall|Nature Resistance|Tranquil Air|Sentry) Totem$|^Totemic Call$/;
+const AIR = /^(?:Windfury|Grace of Air|Grounding|Windwall|Nature Resistance|Tranquil Air|Sentry) Totem$|^Totemic Recall$/;
 const TOTEM_SECONDS = 300;
 // A boss no weapon has reached for this long was out of reach.
 const AWAY = 4;
@@ -31,18 +31,19 @@ WDW.WINDFURY = 10614;
 
 // A line's fields; a quoted name may hold a comma.
 function split(line, start) {
-  if (!/"[^",]*,[^"]*"/.test(line)) return line.slice(start).replace(/"/g, '').trim().split(',');
-  const out = [];
-  let from = start, quoted = false;
-  for (let i = start; i <= line.length; i++) {
-    if (line[i] === '"') quoted = !quoted;
-    else if (i === line.length || (line[i] === ',' && !quoted)) { out.push(line.slice(from, i).replace(/"/g, '').trim()); from = i + 1; }
-  }
-  return out;
+  const parts = line.slice(start).trim().split('"');
+  for (let i = 1; i < parts.length; i += 2) if (parts[i].includes(',')) parts[i] = parts[i].replace(/,/g, '\0');
+  const out = parts.join('').split(',');
+  return line.includes('"') && out.some((f) => f.includes('\0')) ? out.map((f) => f.replace(/\0/g, ',')) : out;
 }
 
 // Spells whose every hit matters on its own.
 const KEEP_HITS = /^(?:Death Mark|Ferocious Bite|Eviscerate)$/;
+
+// What spends combo points, all of them.
+const FINISHER = /^(?:Death Mark|Rupture|Eviscerate|Slice and Dice|Kidney Shot|Expose Armor|Rip|Ferocious Bite)$/;
+// A holy priest's spirit lasts this long after they die, and then "dies" again.
+const SPIRIT = 15;
 
 const isPlayer = (guid) => guid.startsWith('Player-');
 const isCreature = (guid) => guid.startsWith('Creature-') || guid.startsWith('Vehicle-');
@@ -57,7 +58,9 @@ function count(into, name, amount, crit) {
 }
 
 WDW.fightReader = function () {
-  const spells = {}, owners = {};
+  const spells = {}, owners = {}, names = {}, points = {}, listed = new Set();
+  // The player a pet or totem belongs to, by name.
+  const ownerOf = (guid) => names[owners[guid]];
   // Everyone's buffs and debuffs right now, fights or not: on -> "by spell" -> aura.
   const open = new Map(), totems = new Map();
   let recent = [], pull = null, started = 0, detail = null;
@@ -100,37 +103,49 @@ WDW.fightReader = function () {
     const swing = f[0] === 'SWING_DAMAGE', base = swing ? 28 : 31, t = at - started;
     const amount = (+f[base] || 0) + (+f[base + 6] || 0), crit = f[base + 7] === '1';
     const name = swing ? 'Melee' : f[10];
-    if (swing && isCreature(f[1]) && f[10] && isPlayer(f[10])) owners[f[1]] = f[10];
+    const mine = isPlayer(f[1]);
+    if (!mine && swing && f[10] && isPlayer(f[10])) owners[f[1]] = f[10];
+    const who = mine ? f[2] : ownerOf(f[1]);
     if (isPlayer(f[5])) {
-      if (!isPlayer(f[1])) count(tallyOf(f[6]).taken, name, amount, crit);
+      if (!who) count(tallyOf(f[6]).taken, name, amount, crit);
       return;
     }
     if (!isCreature(f[5])) return;
     // A melee line's health is the attacker's.
     const u = unit(f[5], f[6], t, swing ? 0 : +f[14], swing ? 0 : +f[15]);
-    if (!isPlayer(f[1])) return;
-    if (swing) {
+    if (!who) return;
+    if (swing && mine) {
       const last = u.melee.at(-1);
       if (last && t - last[1] <= AWAY) last[1] = t; else u.melee.push([t, t + 0.5]);
     }
     u.damage += amount;
-    const second = Math.max(0, Math.floor(t)), rate = detail.dps[f[2]] = detail.dps[f[2]] || [];
+    const second = Math.max(0, Math.floor(t)), rate = detail.dps[who] = detail.dps[who] || [];
     rate[second] = (rate[second] || 0) + amount;
-    if (KEEP_HITS.test(name)) detail.hits.push({ t, who: f[2], spell: name, amount, crit });
-    count(tallyOf(f[2]).damage, name, amount, crit);
+    if (mine && KEEP_HITS.test(name)) detail.hits.push({ t, who, spell: name, amount, crit });
+    count(tallyOf(who).damage, mine ? name : `${name} (${f[2]})`, amount, crit);
+  }
+
+  // A shaman's Windfury is gone, by now at the latest.
+  function fell(who, at) {
+    const since = totems.get(who);
+    if (since === undefined) return;
+    close('raid', who + ' ' + WDW.WINDFURY, Math.min(at, since + TOTEM_SECONDS));
+    totems.delete(who);
   }
 
   function cast(f, at) {
     const who = f[2], spell = +f[9];
     if (AIR.test(f[10])) {
-      const old = totems.get(who);
-      if (old) { close('raid', who + ' ' + WDW.WINDFURY, Math.min(at, old + TOTEM_SECONDS)); totems.delete(who); }
+      fell(who, at);
       if (spell === WDW.WINDFURY || /^Windfury/.test(f[10])) { put('raid', who, WDW.WINDFURY, at); totems.set(who, at); }
     }
     // Energy (3) and combo points (4) as they were when it was pressed.
     const kinds = (f[22] || '').split('|'), now = (f[23] || '').split('|');
-    const energy = kinds.indexOf('3'), points = kinds.indexOf('4'), part = (field) => (energy < 0 ? null : +(f[field] || '').split('|')[energy] || 0);
-    const mine = { at, who, spell, energy: part(23), cap: part(24), cost: part(25), points: points < 0 || now[points] === undefined ? null : +now[points] };
+    // A free one logs only one of the two; its points are the ones given since.
+    const energy = kinds.indexOf('3'), combo = now[kinds.indexOf('4')], part = (field) => (energy < 0 ? null : +(f[field] || '').split('|')[energy] || 0);
+    const mine = { at, who, spell, on: isCreature(f[5]) ? f[5] : '', energy: part(23), cap: part(24), cost: part(25), points: combo === undefined ? points[who] || 0 : +combo };
+    if (combo !== undefined) points[who] = +combo;
+    if (FINISHER.test(f[10])) points[who] = 0;
     recent.push(mine);
     if (detail) detail.casts.push({ ...mine, t: at - started });
   }
@@ -139,12 +154,17 @@ WDW.fightReader = function () {
     wants: (line, start) => EVENTS.test(line.slice(start, start + 32)),
     line(line, start, at) {
       const f = split(line, start), kind = f[0];
+      if (isPlayer(f[1])) names[f[1]] = f[2];
       if (kind === 'UNIT_DIED') {
         // The last field marks one only playing dead.
         if (f[9] === '1') return;
         const on = idOf(f[5], f[6]);
         for (const key of [...(open.get(on) || new Map()).keys()]) close(on, key, at);
-        if (detail && isPlayer(f[5])) detail.deaths.push({ t: at - started, who: on });
+        if (isPlayer(f[5])) { fell(on, at); points[on] = 0; }
+        if (detail && isPlayer(f[5])) {
+          const t = at - started, before = detail.deaths.find((d) => d.who === on && Math.abs(t - d.t - SPIRIT) < 0.5);
+          if (before) before.spirit = true; else detail.deaths.push({ t, who: on });
+        }
         else if (detail && detail.units.has(on)) detail.units.get(on).died = at - started;
         return;
       }
@@ -156,14 +176,19 @@ WDW.fightReader = function () {
         else put(on, by, +f[9], at, kind.endsWith('_DOSE') ? +f[13] : 0);
         return;
       }
+      if (kind === 'SPELL_SUMMON') {
+        if (isPlayer(f[1])) owners[f[5]] = f[1];
+        return;
+      }
       if (kind === 'SPELL_CAST_SUCCESS') {
-        if (!isPlayer(f[1])) return;
+        if (!isPlayer(f[1])) { if (f[13] && isPlayer(f[13])) owners[f[1]] = f[13]; return; }
         spells[f[9]] = f[10];
         return cast(f, at);
       }
+      // amount, wasted, power type
+      if (kind === 'SPELL_ENERGIZE' && f[33] === '4') { points[f[6]] = Math.min(5, (points[f[6]] || 0) + +f[31]); return; }
       if (!detail) return;
       if (kind === 'SPELL_ENERGIZE') {
-        // amount, wasted, power type
         if (isPlayer(f[5]) && f[33] === '3') detail.gains.push({ t: at - started, who: f[6], amount: +f[31] });
       } else if (kind === 'SPELL_INTERRUPT' || kind === 'SPELL_DISPEL') {
         if (isPlayer(f[1])) tallyOf(f[2])[kind === 'SPELL_DISPEL' ? 'dispels' : 'interrupts']++;
@@ -182,20 +207,19 @@ WDW.fightReader = function () {
       }
     },
     // What a raider wore as the pull began, which the log lists then. One that ended out of
-    // sight is still open here and is dropped; one put on out of sight is added.
+    // sight is still open here and is dropped; one put on out of sight is added. Some are
+    // never listed (Battle Shout, forms, auras), so those stay.
     worn(who, auras, nameOf, at) {
       const mine = open.get(who) || new Map(), now = new Set(auras.map((a) => a[1]));
-      for (const [key, aura] of mine) if (!now.has(aura.spell) && aura.from < at - 1) mine.delete(key);
+      for (const id of now) listed.add(id);
+      for (const [key, aura] of mine) if (listed.has(aura.spell) && !now.has(aura.spell) && aura.from < at - 1) mine.delete(key);
       const known = new Set([...mine.values()].map((a) => a.spell));
       for (const [by, spell] of auras) if (!known.has(spell)) put(who, nameOf(by), spell, at);
     },
     end(at) {
       if (!detail) return;
       detail.seconds = at - started;
-      for (const [who, since] of totems) if (at - since > TOTEM_SECONDS) {
-        close('raid', who + ' ' + WDW.WINDFURY, since + TOTEM_SECONDS);
-        totems.delete(who);
-      }
+      for (const [who, since] of totems) if (at - since > TOTEM_SECONDS) fell(who, at);
       // What is still on goes on after the fight, and may do into the next.
       for (const [on, mine] of open) {
         if (isCreature(on) && !detail.units.has(on)) continue;

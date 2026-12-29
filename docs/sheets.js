@@ -21,9 +21,13 @@ const kept = (key, name, spell, weight, zero, full, by = 'me') => ({
   get: (look, within) => ({ value: look.share([spell], 'boss', by, within), hole: look.hole(look.up([spell], 'boss', by), within) }),
   fix: (m) => `${spell} was missing ${percent(1 - m.value)} of the time.` + (m.hole ? ` Longest gap: ${clock(m.hole[0])} to ${clock(m.hole[1])}.` : ''),
 });
-const rate = (key, name, spell, weight, zero, full, fix) => ({
+// `unless` names a buff that makes pressing it pointless.
+const rate = (key, name, spell, weight, zero, full, fix, unless) => ({
   key, name, weight, zero, full, show: minute, fix: (m) => `${fix} You got ${m.value.toFixed(1)} a minute, and ${full} is full marks.`,
-  get: (look, within) => look.casts([spell]).filter((c) => inside(within, c.t)).length / length(within) * 60,
+  get(look, all) {
+    const within = unless ? WDW.spans.without(all, look.up([unless], 'self', 'anyone')) : all;
+    return length(within) < 20 ? null : look.casts([spell]).filter((c) => inside(within, c.t)).length / length(within) * 60;
+  },
 });
 const capped = (weight) => ({
   key: 'capped', name: 'Energy wasted', weight, zero: 0.15, full: 0.02, show: percent,
@@ -36,9 +40,9 @@ const big = (weight, list) => ({
   get(look, within, kit) {
     let used = 0, possible = 0;
     const missed = [];
-    for (const { name, spells, cooldown, resets, ifSeen } of list) {
+    for (const { name, spells, cooldown, resets, shared, ifSeen } of list) {
       if (ifSeen && !(kit && spells.some((s) => kit.has(s)))) continue;
-      const u = look.uses(spells, cooldown, resets);
+      const u = look.uses(spells, cooldown, resets, shared);
       used += u.used;
       possible += u.possible;
       if (u.possible > u.used) missed.push(`${name} (${u.used} of ${u.possible})`);
@@ -49,7 +53,7 @@ const big = (weight, list) => ({
 });
 
 // Potions share one cooldown, whichever is drunk.
-const POTIONS = [...new Set(Object.values(WDW.SPELLS).filter(([, name, , kind]) => !kind && /Potion/.test(name)).map(([, name]) => name))];
+const POTIONS = [...new Set(Object.values(WDW.SPELLS).filter(([, name, , kind]) => (!kind || kind === 'b') && /Potion/.test(name)).map(([, name]) => name))];
 // The log's own names for them, by spell: "Restore Mana" is a Major Mana Potion.
 WDW.potionSpells = Object.keys(WDW.SPELLS).filter((id) => POTIONS.includes(WDW.SPELLS[id][1])).map(Number);
 WDW.runeSpells = Object.keys(WDW.SPELLS).filter((id) => /Rune$/.test(WDW.SPELLS[id][1]) && !WDW.SPELLS[id][3]).map(Number);
@@ -57,7 +61,7 @@ WDW.stoneSpells = Object.keys(WDW.SPELLS).filter((id) => /Healthstone$/.test(WDW
 
 const ELUNE = { name: "Elune's Light", spells: ["Elune's Light"], cooldown: 180, lasts: ["Elune's Light"], ifSeen: true };
 const TEA = { name: 'Thistle Tea', spells: ['Restore Energy'], cooldown: 300 };
-const FRENZY = { name: 'Combat potion', spells: ['Major Frenzy Potion', 'Superior Frenzy Potion', 'Mighty Rage', 'Great Rage', 'Restore Mana'], cooldown: 120, lasts: ['Major Frenzy Potion', 'Superior Frenzy Potion', 'Mighty Rage', 'Great Rage'], potion: true };
+const FRENZY = { name: 'Combat potion', spells: ['Major Frenzy Potion', 'Superior Frenzy Potion', 'Mighty Rage', 'Great Rage', 'Restore Mana'], cooldown: 120, lasts: ['Major Frenzy Potion', 'Superior Frenzy Potion', 'Mighty Rage', 'Great Rage'], potion: true, shared: WDW.potionSpells };
 const BREADTH = { name: "Blackhand's Breadth", spells: ["Blackhand's Breadth"], cooldown: 300, ifSeen: true, marksBoss: true };
 
 // How far the first presses follow the guide's opener: the longest run of its steps in
@@ -91,8 +95,8 @@ const opener = (weight, steps) => ({
 // burst, crit, rank }], rank 3 being five points with everything up.
 WDW.deathMarks = function (look) {
   const bursts = look.detail.hits.filter((h) => h.who === look.who && h.spell === 'Death Mark');
-  return look.casts(['Death Mark']).filter((c) => c.t >= 0).map(({ t, points, energy }) => {
-    const on = (spell) => look.isUp([spell], 'boss', 'me', t), hit = bursts.find((h) => h.t > t + 1 && h.t < t + 8);
+  return look.casts(['Death Mark']).filter((c) => c.t >= 0).map(({ t, points, energy, on: target }) => {
+    const on = (spell) => look.isUp([spell], target || 'boss', 'me', t), hit = bursts.find((h) => h.t > t + 1 && h.t < t + 8);
     const mark = { t, points, energy, garrote: on('Garrote'), rupture: on('Rupture'), hemo: on('Hemorrhage'), burst: hit ? hit.amount : 0, crit: !!hit && hit.crit };
     const bleeds = mark.garrote + mark.rupture;
     mark.rank = points >= 5 && bleeds === 2 && mark.hemo ? 3 : points >= 4 && bleeds === 2 ? 2 : points >= 4 && bleeds ? 1 : 0;
@@ -144,10 +148,10 @@ const subtlety = {
 // 70 energy (40 on Clearcasting) and three seconds of Rip left.
 WDW.bites = function (look) {
   const bursts = look.detail.hits.filter((h) => h.who === look.who && h.spell === 'Ferocious Bite');
-  return look.casts(['Ferocious Bite']).filter((c) => c.t >= 0).map(({ t, points, energy }) => {
-    const rip = Math.max(0, ...look.auras(['Rip'], 'boss', 'me').filter((a) => a.from <= t && a.to >= t).map((a) => a.to - t));
+  return look.casts(['Ferocious Bite']).filter((c) => c.t >= 0).map(({ t, points, energy, cost, on }) => {
+    const rip = Math.max(0, ...look.auras(['Rip'], on || 'boss', 'me').filter((a) => a.from <= t && a.to >= t).map((a) => a.to - t));
     const clear = look.isUp(['Clearcasting'], 'self', 'anyone', t - 0.1), hit = bursts.find((h) => Math.abs(h.t - t) < 0.6);
-    return { t, points, energy, rip, clear, burst: hit ? hit.amount : 0, crit: !!hit && hit.crit, good: points >= 5 && rip >= 3 && energy >= (clear ? 40 : 70) };
+    return { t, points, energy, rip, clear, burst: hit ? hit.amount : 0, crit: !!hit && hit.crit, good: points >= 5 && rip >= 3 && (energy === null || energy >= (clear ? 40 : cost ? 70 : 0)) };
   });
 };
 const CAT_OPENER = [
@@ -177,7 +181,7 @@ const cat = {
   marks: [
     kept('rip', 'Rip', 'Rip', 22, 0.45, 0.9),
     kept('rake', 'Rake', 'Rake', 15, 0.5, 0.93),
-    rate('shift', 'Shifting Powers', 'Shifting Power', 18, 2.5, 6.5, 'Shift for energy more often.'),
+    rate('shift', 'Shifting Powers', 'Shifting Power', 18, 2.5, 6.5, 'Shift for energy more often.', 'Power Overwhelming'),
     rate('shred', 'Shreds', 'Shred', 14, 6, 15, 'Shred more.'),
     { key: 'bites', name: 'Bites at the right time', weight: 4, zero: 0.2, full: 0.9, show: percent,
       get: (look, within) => { const all = WDW.bites(look).filter((b) => inside(within, b.t)); return all.length ? { value: all.filter((b) => b.good).length / all.length, bad: all.filter((b) => !b.good) } : null; },
