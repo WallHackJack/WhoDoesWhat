@@ -188,9 +188,9 @@ const subtlety = {
     { name: 'Death Mark', spells: ['Death Mark'], cooldown: 10, window: 6 },
     { name: 'Shank', spells: ['Shank'], cooldown: 10 },
     { name: 'Ghostly Strike', spells: ['Ghostly Strike'], cooldown: 20, resets: ['Preparation'] },
-    { name: 'Premeditation', spells: ['Premeditation'], cooldown: 120, resets: ['Preparation'] },
-    { name: 'Vanish', spells: ['Vanish'], cooldown: 210, resets: ['Preparation'] },
-    { name: 'Preparation', spells: ['Preparation'], cooldown: 600 },
+    { name: 'Premeditation', spells: ['Premeditation'], cooldown: 120, resets: ['Preparation'], core: true },
+    { name: 'Vanish', spells: ['Vanish'], cooldown: 210, resets: ['Preparation'], core: true },
+    { name: 'Preparation', spells: ['Preparation'], cooldown: 600, core: true },
     ELUNE, BREADTH, FRENZY, TEA,
   ],
   marks: [

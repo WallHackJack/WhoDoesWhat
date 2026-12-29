@@ -160,6 +160,9 @@ function pressedLane(look, bar, label = bar.name) {
   const { seconds } = look.detail, box = colored(track(look, bar.potion ? 'pressed potion' : 'pressed'), bar);
   const u = look.uses(bar.spells, bar.cooldown, bar.resets, bar.shared);
   if (!bar.saved) for (const [a, b] of u.ready) if (b - a > 1) box.append(piece('waiting', a, b, seconds, bar.name, `Ready and waiting ${clock(a)} to ${clock(b)}`));
+  // Still coming back from before the pull.
+  const wait = bar.cooldown - look.before(bar.spells), back = Math.min(wait, seconds, ...u.all.map((c) => c.t), ...u.ready.map(([a]) => a));
+  if (wait > 0 && back > 0) box.append(piece('cooling', 0, back, seconds, bar.name, `Pressed ${Math.round(bar.cooldown - wait)} seconds before the pull, so on cooldown until ${wait > seconds ? 'after the fight' : clock(wait)}`));
   // Something else on the same cooldown was used instead.
   for (const c of u.all) if (!u.casts.includes(c)) box.append(piece('cooling', Math.max(0, c.t), Math.min(seconds, c.t + bar.cooldown), seconds, spellName(look.detail, c.spell), 'Used instead, on the same cooldown'));
   u.casts.forEach((c, i) => {
@@ -181,7 +184,7 @@ function pressedLane(look, bar, label = bar.name) {
     if (face) { iconed(press); press.append(face, spends(bar) ? sent(c) : ''); }
     box.append(press);
   });
-  return lane(label, bar.saved ? String(u.used) : `${u.used} of ${u.possible}`, box, bar.says, bar.spells);
+  return lane(label, bar.saved ? String(u.used) : !u.possible && wait > 0 ? 'on cooldown' : `${u.used} of ${u.possible}`, box, bar.says, bar.spells);
 }
 
 WDW.pieces = { piece, track, lane, timed, colored };
@@ -262,7 +265,7 @@ function timed(look, ...lanes) {
 // One raider with a sheet, in one fight
 // ---------------------------------------------------------------------------
 
-// Seconds a cooldown lasts to count as a big one.
+// Seconds a cooldown lasts to count as a big one, unless the sheet calls it `core` to the rotation.
 const BIG = 60;
 const RANKS = [['Poor', 'F'], ['Fine', 'C'], ['Good', 'A'], ['Perfect', 'S']];
 // Every one of the sheet's strikes where it hit. Where the sheet has a row for the presses it
@@ -451,7 +454,7 @@ function raiderFight(raider, index) {
   const kit = kits[who] || new Set(), has = (bar) => (!bar.ifSeen || bar.spells.some((s) => kit.has(s))) && (!bar.optional || look.casts(bar.spells).length > 0);
   const within = sheet.within ? sheet.within(look) : look.spans;
   // What comes back rarely enough to plan around: the sheet's own, then the rest they have.
-  const known = new Set(sheet.bars.flatMap((bar) => [bar.name, ...bar.spells])), isBig = (bar) => bar.cooldown >= BIG;
+  const known = new Set(sheet.bars.flatMap((bar) => [bar.name, ...bar.spells])), isBig = (bar) => bar.cooldown >= BIG && !bar.core;
   const isItem = (bar) => bar.potion || look.casts(bar.spells).some((c) => WDW.SPELLS[c.spell]) || bar.name === 'Rune' || bar.name === 'Thistle Tea';
   const rest = WDW.cooldownsOf(kit).filter((c) => !known.has(c.name) && !c.spells.some((s) => known.has(s)) && (!c.saved || look.casts(c.spells).some((c) => c.t >= 0)));
   const strike = sheet.strikes && sheet.strikes.spell, struck = (bar) => !bar.on && bar.spells.includes(strike);
