@@ -30,6 +30,7 @@ const TOTEM_SECONDS = 300;
 // A boss no weapon has reached for this long was out of reach.
 const AWAY = 4;
 WDW.WINDFURY = 10614;
+const WINDFURY_PROC = 10610;
 
 // A line's fields; a quoted name may hold a comma.
 function split(line, start) {
@@ -66,18 +67,24 @@ function count(into, name, amount, crit) {
   if (crit) mine[2]++;
 }
 
-WDW.fightReader = function () {
+// A raider's gear out of a COMBATANT_INFO line: [[item, level, enchant, oil or stone]] by slot.
+WDW.gearIn = (line) => [...line.matchAll(/\((\d+),(\d+),\((?:(\d+),(\d+),\d+)?\),\([^)]*\),\([^)]*\)\)/g)].map((m) => m.slice(1, 5).map((n) => +n || 0));
+
+// `gaps` is for Warcraft Logs, which keeps nothing from between fights: whatever ends or is
+// renewed in a fight without having started in it was there from the pull.
+WDW.fightReader = function (gaps = false) {
   const spells = {}, owners = {}, names = {}, points = {}, listed = new Set();
   // The player a pet or totem belongs to, by name.
   const ownerOf = (guid) => names[owners[guid]];
   // Everyone's buffs and debuffs right now, fights or not: on -> "by spell" -> aura.
   const open = new Map(), totems = new Map();
-  let recent = [], begun = {}, hurt = {}, pull = null, started = 0, detail = null;
+  let recent = [], begun = {}, hurt = {}, procs = [], pull = null, started = 0, detail = null;
 
   const idOf = (guid, name) => (isPlayer(guid) ? name : guid);
   const tallyOf = (who) => detail.tally[who] = detail.tally[who] || blank();
 
   function close(on, key, at) {
+    if (gaps && detail && at > started && !(open.has(on) && open.get(on).has(key))) had(on, key);
     const mine = open.get(on), aura = mine && mine.get(key);
     if (!aura) return;
     mine.delete(key);
@@ -88,6 +95,11 @@ WDW.fightReader = function () {
     if (to <= from) return;
     detail.auras.push({ on, by: aura.by, spell: aura.spell, from, to,
       steps: aura.steps.map(([t, n]) => [Math.max(0, t - started), n]) });
+  }
+  // It was already there at the pull. `key` is "by spell", and a name may have spaces.
+  function had(on, key) {
+    const cut = key.lastIndexOf(' ');
+    if (cut > 0) put(on, key.slice(0, cut), +key.slice(cut + 1), started);
   }
   function put(on, by, spell, at, stacks) {
     if (!open.has(on)) open.set(on, new Map());
@@ -132,6 +144,7 @@ WDW.fightReader = function () {
       stretch(u.melee, t);
       stretch(u.from[who] = u.from[who] || [], t);
     }
+    if (gaps && +f[9] === WINDFURY_PROC) procs.push(t);
     u.damage += amount;
     const second = Math.max(0, Math.floor(t)), rate = detail.dps[who] = detail.dps[who] || [];
     rate[second] = (rate[second] || 0) + amount;
@@ -169,8 +182,10 @@ WDW.fightReader = function () {
 
   return {
     wants: (line, start) => EVENTS.test(line.slice(start, start + 32)),
-    line(line, start, at) {
-      const f = split(line, start), kind = f[0];
+    line(line, start, at) { this.fields(split(line, start), at); },
+    // The same from a line's fields, which wcl.js makes up from its events.
+    fields(f, at) {
+      const kind = f[0];
       if (isPlayer(f[1])) names[f[1]] = f[2];
       if (kind === 'UNIT_DIED') {
         // The last field marks one only playing dead.
@@ -191,7 +206,10 @@ WDW.fightReader = function () {
         spells[f[9]] = f[10];
         const on = idOf(f[5], f[6]), by = idOf(f[1], f[2]);
         if (kind === 'SPELL_AURA_REMOVED') close(on, by + ' ' + f[9], at);
-        else put(on, by, +f[9], at, kind.endsWith('_DOSE') ? +f[13] : 0);
+        else {
+          if (gaps && detail && !kind.startsWith('SPELL_AURA_APPLIED') && !(open.has(on) && open.get(on).has(by + ' ' + f[9]))) had(on, by + ' ' + f[9]);
+          put(on, by, +f[9], at, kind.endsWith('_DOSE') ? +f[13] : 0);
+        }
         return;
       }
       if (kind === 'SPELL_SUMMON') {
@@ -225,6 +243,8 @@ WDW.fightReader = function () {
       pull = into;
       started = at;
       hurt = {};
+      procs = [];
+      if (gaps) { open.clear(); totems.clear(); }
       recent = recent.filter((c) => at - c.at < REMEMBER);
       detail = { seconds: 0, spells, units: new Map(), auras: [], casts: [], hits: [], gains: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {} };
       for (const c of recent) {
@@ -235,19 +255,30 @@ WDW.fightReader = function () {
     // What a raider wore as the pull began, which the log lists then. One that ended out of
     // sight is still open here and is dropped; one put on out of sight is added. Some are
     // never listed (Battle Shout, forms, auras), so those stay.
-    worn(who, auras, nameOf, at, line) {
+    worn(who, auras, nameOf, at, gear) {
       detail.wore[who] = auras.map((a) => a[1]);
-      detail.gear[who] = [...line.matchAll(/\((\d+),(\d+),\((?:(\d+),(\d+),\d+)?\),\([^)]*\),\([^)]*\)\)/g)].map((m) => m.slice(1, 5).map((n) => +n || 0));
+      detail.gear[who] = gear;
       const mine = open.get(who) || new Map(), now = new Set(auras.map((a) => a[1]));
       for (const id of now) listed.add(id);
       for (const [key, aura] of mine) if (listed.has(aura.spell) && !now.has(aura.spell) && aura.from < at - 1) mine.delete(key);
       const known = new Set([...mine.values()].map((a) => a.spell));
       for (const [by, spell] of auras) if (!known.has(spell)) put(who, nameOf(by), spell, at);
     },
+    // Something pressed so many seconds before the pull, known only by what it left.
+    before(who, spell, seconds) {
+      detail.casts.push({ at: started - seconds, t: -seconds, begun: -seconds, who, spell, on: '', energy: null, cap: null, cost: null, points: 0 });
+      (detail.last[who] = detail.last[who] || {})[spell] = seconds;
+    },
     end(at) {
       if (!detail) return;
       detail.seconds = at - started;
       for (const [who, since] of totems) if (at - since > TOTEM_SECONDS) fell(who, at);
+      // A totem put down before the pull shows only by what it does: its hits, joined up.
+      const seen = detail.auras.filter((a) => a.spell === WDW.WINDFURY).map((a) => [a.from, a.to]);
+      for (const [a, b] of procs.reduce((spans, t) => { const last = spans.at(-1); if (last && t - last[1] < 15) last[1] = t; else spans.push([t < 15 ? 0 : t, t]); return spans; }, [])) {
+        const free = Math.min(b, ...seen.filter(([, to]) => to > a).map(([from]) => from), ...[...totems.values()].map((t) => t - started));
+        if (free - a > 5) detail.auras.push({ on: 'raid', by: '', spell: WDW.WINDFURY, from: a, to: free, steps: [[a, 1]] });
+      }
       // What is still on goes on after the fight, and may do into the next.
       for (const [on, mine] of open) {
         if (isCreature(on) && !detail.units.has(on)) continue;

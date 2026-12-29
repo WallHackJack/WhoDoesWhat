@@ -104,17 +104,17 @@ async function ask(report, query, variables) {
 const REPORT = `query($code: String!) { reportData { report(code: $code) {
   title startTime endTime zone { name }
   fights { id encounterID originalEncounterID name kill startTime endTime gameZone { id name } }
-  masterData { gameVersion actors(type: "Player") { id name server subType icon } }
+  masterData { gameVersion actors { id name server type subType icon petOwner } abilities { gameID name }
 } } }`;
-const EVENTS = `query($code: String!, $type: EventDataType!, $from: Float!, $to: Float!, $filter: String) {
+const EVENTS = `query($code: String!, $type: EventDataType!, $from: Float!, $to: Float!, $filter: String, $fights: [Int], $resources: Boolean) {
   reportData { report(code: $code) {
-    events(dataType: $type, startTime: $from, endTime: $to, filterExpression: $filter,
+    events(dataType: $type, startTime: $from, endTime: $to, filterExpression: $filter, fightIDs: $fights, includeResources: $resources,
       limit: ${PAGE_LIMIT}) { data nextPageTimestamp }
 } } }`;
 
-async function events(report, type, to, onEvent, onProgress, filter) {
-  for (let from = 0; from !== null && from !== undefined;) {
-    const page = (await ask(report, EVENTS, { type, from, to, filter })).events;
+async function events(report, type, to, onEvent, onProgress, filter, more = {}) {
+  for (let from = more.from || 0; from !== null && from !== undefined;) {
+    const page = (await ask(report, EVENTS, { filter, ...more, type, from, to })).events;
     page.data.forEach(onEvent);
     from = page.nextPageTimestamp;
     onProgress(from ? from / to : 1);
@@ -149,6 +149,8 @@ async function readOne(report, raids, onProgress) {
   const info = await ask(report, REPORT);
   const seconds = (ms) => (info.startTime + ms) / 1000;
   const forever = report.host === 'forever' || info.masterData.gameVersion === 7;
+  const everyone = info.masterData.actors;
+  info.masterData.actors = everyone.filter((a) => a.type === 'Player');
   const who = new Map(info.masterData.actors.map((a) => [a.id, WDW.actorName(a, forever)]));
   const raidOf = new Map(), pullOf = new Map(), fights = [];
   for (const f of info.fights) {
@@ -184,10 +186,11 @@ async function readOne(report, raids, onProgress) {
     if (spec) raid.specs[who.get(a.id)] = spec;
   }
   const to = info.endTime - info.startTime;
+  const share = sessionStorage.getItem('wdw.try') ? 0.5 : 1;
   const take = (type, filter, done, put) => events(report, type, to, (e) => {
     const raid = raidOf.get(e.fight);
     if (raid) put(e, raid, seconds(e.timestamp), who.get(e.sourceID));
-  }, (d) => onProgress(done[0] + (done[1] - done[0]) * d), filter);
+  }, (d) => onProgress((done[0] + (done[1] - done[0]) * d) * share), filter);
   await take('CombatantInfo', undefined, [0, 0.1], (e, raid, at, guid) => {
     const pull = pullOf.get(e.fight);
     if (!pull) return;
@@ -206,5 +209,85 @@ async function readOne(report, raids, onProgress) {
   await take('Casts', undefined, [0.25, 1], (e, raid, at, guid) => {
     if (e.type === 'cast' && guid) raid.casts.push({ at, guid, spell: e.abilityGameID });
   });
+  // The insides of each boss fight. Should they fail, the consumes are still good.
+  if (!sessionStorage.getItem('wdw.try')) return;
+  try {
+    await readFights(report, info, everyone, who, pullOf, (d) => onProgress(share + (1 - share) * d));
+  } catch (e) {
+    console.error(e);
+    for (const pull of pullOf.values()) delete pull.detail;
+  }
+}
+
+// How a blow that did nothing failed, by Warcraft Logs' hit types.
+const FAILED = { 0: 'MISS', 7: 'DODGE', 8: 'PARRY', 9: 'DEFLECT', 10: 'IMMUNE', 14: 'RESIST' };
+const MELEE = 1, CRITICAL = 2;
+const AURAS = { applybuff: 'APPLIED', applydebuff: 'APPLIED', refreshbuff: 'REFRESH', refreshdebuff: 'REFRESH', removebuff: 'REMOVED', removedebuff: 'REMOVED',
+  applybuffstack: 'APPLIED_DOSE', applydebuffstack: 'APPLIED_DOSE', removebuffstack: 'REMOVED_DOSE', removedebuffstack: 'REMOVED_DOSE' };
+
+// Every event of the boss fights, handed to fights.js as the combat log line it came from:
+// the same fields in the same places, only those fights.js looks at.
+async function readFights(report, info, everyone, who, pullOf, onProgress) {
+  const reader = WDW.fightReader(true), actors = new Map(everyone.map((a) => [a.id, a])), names = new Map(info.masterData.abilities.map((a) => [a.gameID, a.name]));
+  // [guid, name] of whoever an event is by or on.
+  const unit = (id, instance) => {
+    const a = actors.get(id);
+    if (!a) return ['', 'nil'];
+    if (a.type === 'Player') return ['Player-' + id, who.get(id)];
+    return [`${a.petOwner ? 'Pet' : 'Creature'}-${id}-${a.petOwner ? 0 : instance || 0}`, a.name.replace(/^zzOLD/, '')];
+  };
+  const line = (kind, e, rest) => {
+    const [from, by] = unit(e.sourceID, e.sourceInstance), [to, on] = unit(e.targetID, e.targetInstance), f = [kind, from, by, '', '', to, on, '', ''];
+    if (!kind.startsWith('SWING')) { f[9] = String(e.abilityGameID); f[10] = names.get(e.abilityGameID) || 'Spell ' + e.abilityGameID; }
+    for (const at in rest) f[at] = String(rest[at]);
+    return f;
+  };
+  const owned = everyone.filter((a) => a.petOwner && actors.has(a.petOwner));
+  const pulls = [...pullOf].filter(([, pull]) => pull.end - pull.at > 5), done = new Set();
+  for (const [id, pull] of pulls) {
+    const fight = info.fights.find((f) => f.id === id), stop = fight.endTime + 1, at = (e) => (info.startTime + e.timestamp) / 1000;
+    reader.begin(pull, pull.at);
+    for (const pet of owned) reader.fields(line('SPELL_SUMMON', { sourceID: pet.petOwner, targetID: pet.id, abilityGameID: 0 }), pull.at);
+    await events(report, 'All', stop, (e) => {
+      const out = event(e);
+      if (out) reader.fields(out, at(e));
+    }, (d) => onProgress((done.size + (d && 0.5)) / pulls.length), undefined, { fights: [id], resources: true, from: fight.startTime });
+    done.add(id);
+    onProgress(done.size / pulls.length);
+    reader.end(pull.end);
+  }
+
+  function event(e) {
+    const spell = e.abilityGameID;
+    if (e.type === 'combatantinfo') {
+      const name = who.get(e.sourceID), worn = e.auras || [];
+      for (const a of worn) if (a.name && !names.has(a.ability)) names.set(a.ability, a.name);
+      reader.worn(name, worn.map((a) => [a.source, a.ability]), (by) => unit(by)[1], (info.startTime + e.timestamp) / 1000,
+        (e.gear || []).map((g) => [g.id || 0, g.itemLevel || 0, +g.permanentEnchant || 0, +g.temporaryEnchant || 0]));
+      // A potion still working was drunk just before.
+      for (const a of worn) if (WDW.potionSpells.includes(a.ability) && !WDW.SPELLS[a.ability][3]) reader.before(name, a.ability, 5);
+      return null;
+    }
+    if (AURAS[e.type]) return line('SPELL_AURA_' + AURAS[e.type], e, { 13: e.stack || 0 });
+    if (e.type === 'begincast') return line('SPELL_CAST_START', e);
+    if (e.type === 'cast') {
+      if (spell === MELEE) return null;
+      const own = e.resourceActor === 1 ? e.classResources || [] : [], all = (what) => own.map((r) => r[what] || 0).join('|');
+      return line('SPELL_CAST_SUCCESS', e, { 22: own.map((r) => r.type).join('|'), 23: all('amount'), 24: all('max'), 25: all('cost') });
+    }
+    if (e.type === 'damage') {
+      const swing = spell === MELEE, base = swing ? 28 : 31, absorbed = e.absorbed || 0, amount = e.amount + (e.overkill || 0);
+      if (!amount && !absorbed && FAILED[e.hitType]) return line(swing ? 'SWING_MISSED' : 'SPELL_MISSED', e, { [swing ? 9 : 12]: FAILED[e.hitType] });
+      // The log calls a blow that was all absorbed a miss as well.
+      if (!amount) return null;
+      const hurt = e.resourceActor === 2 ? { 14: e.hitPoints, 15: e.maxHitPoints } : {};
+      return line(swing ? 'SWING_DAMAGE' : 'SPELL_DAMAGE', e, { ...(swing ? {} : hurt), [base]: amount, [base + 6]: absorbed, [base + 7]: e.hitType === CRITICAL ? 1 : 0 });
+    }
+    if (e.type === 'heal') return line('SPELL_HEAL', e, { 31: e.amount + (e.overheal || 0), 33: e.overheal || 0, 35: e.hitType === CRITICAL ? 1 : 0 });
+    if (e.type === 'resourcechange') return line('SPELL_ENERGIZE', e, { 31: e.resourceChange - (e.waste || 0), 32: e.waste || 0, 33: e.resourceChangeType });
+    if (e.type === 'interrupt' || e.type === 'dispel') return line('SPELL_' + e.type.toUpperCase(), e, { 13: names.get(e.extraAbilityGameID) || '' });
+    if (e.type === 'death') return line('UNIT_DIED', e, { 9: e.feign ? 1 : 0 });
+    return null;
+  }
 }
 })(globalThis.WDW = globalThis.WDW || {});
