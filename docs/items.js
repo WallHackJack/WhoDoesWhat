@@ -233,6 +233,19 @@ WDW.SPELLS = {
   1293743: [274276, "Flask of Natural Swiftness", "inv_potionc_4", "f"],
   1310077: [21546, "Elixir of Holy Power", "inv_potion_62", "b"],
 };
+// What the addon files under Special (Data.lua's ConsumeSpecial): explosives, crystals,
+// holy water, Oil of Immolation, Dragonbreath Chili and Juju Flurry.
+WDW.SPECIAL = [18641, 260814, 18588, 10507, 260798, 4378, 260792, 6714, 4365, 4358, 10646, 16005,
+  15993, 260816, 4390, 16040, 8956, 11562, 11563, 11564, 11565, 11566, 11567, 13180, 22151, 12217, 12450];
+// Uncommon items, which get a green ring.
+WDW.UNCOMMON = [18262, 20520, 12662, 274273, 274274, 274275, 274276];
+
+// The slaying potions, which run out too soon to count as lost to a death.
+WDW.NEVER_LOST = [9224, 250955, 250954];
+// "special", "use" or "buff" (flasks, stones and oils too).
+WDW.kindOf = (spell) => (WDW.SPECIAL.includes(WDW.SPELLS[spell][0]) ? 'special' : WDW.SPELLS[spell][3] ? 'buff' : 'use');
+// Would a death take it? Flasks, stones and oils all survive one.
+WDW.losable = (spell) => !!WDW.SPELLS[spell] && WDW.SPELLS[spell][3] === 'b' && !WDW.NEVER_LOST.includes(WDW.SPELLS[spell][0]);
 // Temporary weapon enchant -> the use-spell of the stone or oil that puts it on.
 WDW.ENCHANTS = {
   2623: 25117, // Minor Wizard Oil

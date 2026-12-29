@@ -1,0 +1,287 @@
+// One raid's report, laid out like the addon's Consumes tab (Views/ConsumesView.lua):
+// everything used, a card per raider and one per fight, each opening to show more.
+(function (WDW) {
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+const ICONS = 'https://wow.zamimg.com/images/wow/icons/medium/';
+const KINDS = [['buff', 'Buffs'], ['use', 'On-Use'], ['special', 'Special']];
+const CHILI = 12217;
+
+let shown = null;
+
+// Text from a log or a report only ever goes in as text, never as HTML.
+const el = WDW.el = function (tag, className, ...children) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  e.append(...children);
+  return e;
+};
+
+// ---------------------------------------------------------------------------
+// Names, money and adding up
+// ---------------------------------------------------------------------------
+
+// "First-Last-Normal-US" or "Name-Realm-US" as people know it.
+WDW.displayName = function (name) {
+  const parts = name.split('-');
+  return /^(Normal|PvP|Roleplay|RoleplayPvP|RP|RPPvP)$/i.test(parts[2] || '')
+    ? parts[0] + ' ' + parts[1] : parts[0];
+};
+
+// Copper for one of `item`, 0 for a conjured one, undefined if nobody knows. A shared
+// raid brings its own `prices`.
+WDW.priceOf = (item, prices) => (WDW.FREE.includes(item) ? 0 : prices ? prices[item] : WDW.listPrice(item));
+
+// Gold and silver to the nearest silver; copper only for what costs less than one.
+function coins(copper) {
+  const silver = Math.round(copper / 100);
+  if (silver < 1) return [[Math.round(copper), 'c']];
+  return [[Math.floor(silver / 100), 'g'], [silver % 100, 's']].filter(([n]) => n);
+}
+const plain = (copper) => coins(copper).map(([n, unit]) => n.toLocaleString() + unit).join(' ');
+function money(copper) {
+  return el('span', 'money', ...coins(copper).flatMap(([n, unit]) => [n.toLocaleString(), el('span', 'coin ' + unit, unit)]));
+}
+
+// `uses` added up by item, dearest first as in game.
+function itemTotals(uses) {
+  const byItem = new Map();
+  for (const spells of Object.values(uses)) for (const [spell, count] of Object.entries(spells)) {
+    if (!WDW.SPELLS[spell]) continue;
+    const [id, name, icon] = WDW.SPELLS[spell];
+    const entry = byItem.get(id) || { id, name, icon, kind: WDW.kindOf(spell), count: 0, price: WDW.priceOf(id, shown.prices) };
+    entry.count += count;
+    entry.cost = entry.count * (entry.price || 0);
+    byItem.set(id, entry);
+  }
+  return [...byItem.values()].sort((a, b) => b.cost - a.cost || b.count - a.count || a.id - b.id);
+}
+const cost = (list) => list.reduce((sum, item) => sum + item.cost, 0);
+const costOf = (uses) => cost(itemTotals(uses));
+const only = (uses, who) => (uses[who] ? { [who]: uses[who] } : {});
+
+function merge(...all) {
+  const out = {};
+  for (const uses of all) for (const who in uses) for (const spell in uses[who]) {
+    out[who] = out[who] || {};
+    out[who][spell] = (out[who][spell] || 0) + uses[who][spell];
+  }
+  return out;
+}
+
+// What a fight used up for good: nothing that leaves a buff outlasting it, but the
+// buffs deaths took.
+function usedUp(pull) {
+  const used = {};
+  for (const who in pull.uses) for (const spell in pull.uses[who]) {
+    if (WDW.kindOf(spell) === 'buff' || WDW.SPELLS[spell][0] === CHILI) continue;
+    (used[who] = used[who] || {})[spell] = pull.uses[who][spell];
+  }
+  return merge(used, pull.lost);
+}
+
+const raidersIn = (uses) => Object.keys(uses).map((who) => ({ who, copper: costOf(only(uses, who)) }))
+  .sort((a, b) => b.copper - a.copper || a.who.localeCompare(b.who));
+
+// ---------------------------------------------------------------------------
+// Pieces
+// ---------------------------------------------------------------------------
+
+function picture(icon, name, size) {
+  const img = el('img');
+  img.alt = name;
+  img.width = img.height = size;
+  img.loading = 'lazy';
+  // An icon that won't load leaves the name's initials.
+  img.addEventListener('error', () => img.replaceWith(
+    el('b', '', name.split(/[\s-]+/).map((w) => w[0]).join('').slice(0, 3))));
+  img.src = ICONS + icon + '.jpg';
+  return img;
+}
+
+function itemIcon(item, big) {
+  const box = el('span', WDW.UNCOMMON.includes(item.id) ? 'item uncommon' : 'item', picture(item.icon, item.name, big ? 40 : 28),
+    el('span', 'n', big ? 'x' + item.count : item.count > 1 ? String(item.count) : ''));
+  WDW.tip(box, { item: item.id, name: item.name, line: `Used ${item.count}` + (item.price === undefined ? ', price unknown'
+    : item.price ? `, for ${plain(item.cost)}` + (item.count > 1 ? ` (${plain(item.price)} each)` : '') : ', free') });
+  return box;
+}
+
+// Icons in rows, or with `one` a single row that ends in "+12 more" if there are too many.
+function icons(list, big, one) {
+  const row = el('div', `icons${big ? ' big' : ''}${one ? ' one' : ''}`, ...list.map((item) => itemIcon(item, big)));
+  if (one) { row.list = list; fitting.observe(row); }
+  return row;
+}
+
+function fit(row) {
+  const items = [...row.querySelectorAll('.item')];
+  if (!items.length || !row.clientWidth) return;
+  const gap = parseFloat(getComputedStyle(row).columnGap), step = row.classList.contains('big') ? 40 + gap : 28 + gap;
+  const room = Math.floor((row.clientWidth + gap) / step);
+  // The last two or three places go to the words.
+  const count = items.length <= room ? items.length : Math.max(1, room - Math.ceil(84 / step));
+  items.forEach((item, i) => { item.hidden = i >= count; });
+  row.querySelector('.more')?.remove();
+  if (count === items.length) return;
+  const more = el('span', 'more', `+${items.length - count} more`);
+  more.title = row.list.slice(count).map((item) => `${item.name} x${item.count}, ${plain(item.cost)}`).join('\n');
+  row.append(more);
+}
+const fitting = new ResizeObserver((rows) => rows.forEach((r) => fit(r.target)));
+
+const color = (who) => (WDW.CLASSES[shown.classes[who]] || {}).color || '#fff';
+function raiderName(who) {
+  const name = el('span', 'who', WDW.displayName(who));
+  name.style.color = color(who);
+  return name;
+}
+
+// A row's name column, with the raider's spec beside the gold.
+function raiderLabel(who) {
+  const label = el('div', 'label', raiderName(who));
+  const icon = WDW.specIcon(shown.classes[who], (shown.specs || {})[who]);
+  if (icon) {
+    const name = WDW.specName(shown.classes[who], shown.specs[who] || ''), img = picture(icon, name, 20);
+    img.className = 'spec';
+    img.title = name;
+    label.append(img);
+  }
+  return label;
+}
+
+const row = (className, label, copper, rest) => el('div', 'row ' + className,
+  typeof label === 'string' ? el('div', 'label', label) : label, el('div', 'cost', money(copper)), ...(rest ? [rest] : []));
+
+const byKind = (list) => KINDS.map(([kind, name]) => ({ name, list: list.filter((item) => item.kind === kind) }))
+  .filter((group) => group.list.length);
+const kindRows = (list, big) => byKind(list).map((group) =>
+  row(big ? 'kind tall' : 'kind', group.name, cost(group.list), icons(group.list, big)));
+
+// Scrolls just enough to show all of `box`, or its top if it's taller than the window.
+let gliding = 0;
+function glide(box) {
+  const at = box.getBoundingClientRect(), room = innerHeight, from = scrollY;
+  const by = at.top < 8 || at.height > room - 16 ? at.top - 8 : Math.max(0, at.bottom + 8 - room);
+  if (Math.abs(by) < 1) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return scrollBy(0, by);
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, Math.max(0, now - start) / 200);
+    scrollTo(0, from + by * (1 - (1 - t) ** 3));
+    if (t < 1) gliding = requestAnimationFrame(step);
+  };
+  gliding = requestAnimationFrame(step);
+}
+for (const type of ['wheel', 'touchmove']) addEventListener(type, () => cancelAnimationFrame(gliding), { passive: true });
+
+// A card that a click opens and closes, one open at a time; `draw(open)` gives what is
+// in it. The button is for keyboards and screen readers, the bar on the left shows the rest.
+let opened = null;
+function card(className, edge, name, draw) {
+  const box = el('div', 'card ' + className), button = el('button', 'toggle', name), inside = el('div', 'body');
+  box.style.setProperty('--edge', edge);
+  button.type = 'button';
+  const paint = (open) => {
+    box.classList.toggle('open', open);
+    button.setAttribute('aria-expanded', open);
+    inside.replaceChildren(...draw(open));
+  };
+  box.append(button, inside);
+  box.addEventListener('click', () => {
+    if (String(getSelection())) return;
+    cancelAnimationFrame(gliding);
+    const top = box.getBoundingClientRect().top, open = opened !== paint;
+    if (opened) opened(false);
+    opened = open ? paint : null;
+    if (open) paint(true);
+    // One closing above must not move this one from under the mouse.
+    scrollBy(0, box.getBoundingClientRect().top - top);
+    if (open) glide(box);
+  });
+  paint(false);
+  return box;
+}
+
+function section(title, note, ...children) {
+  return el('section', 'part', el('h3', '', el('span', '', title)), ...(note ? [el('p', 'note', note)] : []), ...children);
+}
+
+// A boss's face, a skull for one without a picture.
+function bossFace(enc) {
+  const face = WDW.bossFace(enc), box = el('div', 'face'), img = el('img');
+  img.alt = '';
+  const skull = () => { img.removeAttribute('style'); img.src = ICONS + 'inv_misc_bone_humanskull_01.jpg'; };
+  if (face) {
+    img.style.width = 100 / face.width + '%';
+    img.style.transform = `translate(${-100 * face.across}%, ${-100 * face.down}%)`;
+    img.addEventListener('error', skull, { once: true });
+    img.src = face.url;
+  } else skull();
+  box.append(img);
+  return box;
+}
+WDW.faceOf = bossFace;
+
+// ---------------------------------------------------------------------------
+// The report
+// ---------------------------------------------------------------------------
+
+function everything(list) {
+  return card('everything', 'var(--gold)', 'Everything Used', (open) => {
+    if (!list.length) return [el('p', 'note', 'Nothing used.')];
+    if (open) return kindRows(list, true);
+    return [el('div', 'closed', el('div', 'kinds', ...byKind(list).map((group) =>
+      row('', group.name, cost(group.list)))), icons(list, true, true))];
+  });
+}
+
+function raider(who, copper, lost) {
+  return card('raider', color(who), WDW.displayName(who), (open) => {
+    const list = itemTotals(only(shown.all, who));
+    if (!open) return [row('', raiderLabel(who), copper, icons(list, false))];
+    return [row('', raiderLabel(who), copper), ...kindRows(list, false),
+      ...(lost ? [row('lost', 'Lost to deaths', lost)] : [])];
+  });
+}
+
+function fight(pull, n, faces) {
+  const used = usedUp(pull), list = itemTotals(used);
+  return card(faces ? 'fight faced' : 'fight', pull.kill ? 'var(--kill)' : 'var(--wipe)', pull.boss, (open) => {
+    const head = el('div', 'head', ...(faces ? [bossFace(pull.enc)] : []),
+      el('div', 'title', el('h4', '', `${n}. ${pull.boss}`),
+        el('div', 'result', el('span', '', pull.kill ? 'Kill' : 'Wipe'), money(cost(list)))),
+      list.length ? icons(list, true) : el('p', 'note', 'Nothing used.'));
+    if (!open || !list.length) return [head];
+    const lost = pull.lost || {}, losers = raidersIn(lost).filter((r) => r.copper);
+    return [head, el('div', 'inside',
+      el('p', 'stats', ...[['Total', cost(list)], ...byKind(list).map((g) => [g.name, cost(g.list)])].filter(([, copper]) => copper)
+        .map(([name, copper]) => el('span', '', name + ': ', money(copper)))),
+      ...raidersIn(used).map(({ who, copper }) => row('', raiderLabel(who), copper, icons(itemTotals(only(used, who)), false))),
+      ...(losers.length ? [el('p', 'losses', 'Of that, buffs lost to deaths: ', money(costOf(lost)), ' (',
+        ...losers.flatMap((r, i) => [i ? ', ' : '', raiderName(r.who)]), ')')] : []))];
+  });
+}
+
+WDW.showReport = function (result) {
+  shown = result;
+  const list = itemTotals(result.all), raiders = raidersIn(result.all);
+  const lost = merge(result.trashLost || {}, ...result.pulls.map((p) => p.lost || {}));
+  const unknown = list.filter((item) => item.price === undefined).map((item) => item.name);
+  $('zone').textContent = result.zone;
+  $('day').textContent = new Date(result.at * 1000).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
+  $('total').replaceChildren('Total: ', money(cost(list)));
+  $('lost').replaceChildren('Lost to deaths: ', money(costOf(lost)));
+  $('lost').hidden = !costOf(lost);
+  $('unpriced').textContent = unknown.length ? ` No price is known for ${unknown.join(', ')}, so the gold leaves them out.` : '';
+  const faces = result.pulls.some((p) => WDW.bossFace(p.enc));
+  fitting.disconnect();
+  opened = null;
+  $('fights').replaceChildren(
+    section('Everything Used', '', everything(list)),
+    section(`Raiders (${raiders.length})`, '', ...raiders.map((r) => raider(r.who, r.copper, costOf(only(lost, r.who))))),
+    ...(result.pulls.length ? [section('Fights', 'What each fight used up for good: combat consumables, and the buffs deaths took.',
+      ...result.pulls.map((p, i) => fight(p, i + 1, faces)))] : []));
+};
+})(globalThis.WDW = globalThis.WDW || {});

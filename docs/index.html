@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://wow.zamimg.com; connect-src https://*.warcraftlogs.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://wow.zamimg.com; connect-src https://*.warcraftlogs.com; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <main>
@@ -49,56 +49,63 @@
   <p id="status" role="status" hidden></p>
   <progress id="progress" max="1" value="0" hidden></progress>
 
-  <details id="range" open hidden>
-    <summary><h2>What counts</h2> <span id="range-now"></span></summary>
+  <p id="unmade" hidden>The log is read. <button id="choose" type="button">Choose what counts</button></p>
+
+  <dialog id="range" aria-labelledby="range-title">
+    <h2 id="range-title">What counts?</h2>
     <p class="note">Pick where your raid starts and where it ends. Everything between counts, and each boss brings the trash on the way to it.</p>
     <div id="stretches"></div>
-    <button id="everything" type="button">Count the whole log</button>
-  </details>
+    <div class="actions">
+      <button id="everything" class="quiet" type="button">Whole log</button>
+      <button id="cancel" class="quiet" type="button">Cancel</button>
+      <button id="make" type="button" autofocus>Make the report</button>
+    </div>
+  </dialog>
 
   <section id="results" hidden>
-    <div class="import">
-      <div>
-        <h2>Put it in WhoDoesWhat</h2>
-        <p>In game, open the Consumes tab, press Import and paste. It fills in raids WhoDoesWhat already recorded.</p>
-      </div>
+    <div class="toolbar">
       <button id="copy" type="button">Copy import text</button>
+      <button id="share" type="button">Copy link</button>
+      <button id="counts" class="quiet" type="button">What counts: <span id="range-now"></span></button>
+      <select id="raids" aria-label="Raid" hidden></select>
+      <p class="note own">To fill in what WhoDoesWhat missed, copy the import text. In game, open the Consumes tab, press Import and paste it.</p>
     </div>
     <div class="raid-head">
       <div>
         <h2 id="zone"></h2>
         <p id="day" class="note"></p>
       </div>
-      <div class="total">
-        <b id="total"></b>
-        <span id="each" class="note"></span>
+      <div class="totals">
+        <div id="total"></div>
+        <div id="lost"></div>
       </div>
-      <button id="share" type="button">Copy link</button>
-      <select id="raids" aria-label="Raid" hidden></select>
     </div>
     <div id="fights"></div>
-    <p class="note">Everything used includes what was used between pulls. <span id="priced"></span><span id="unpriced"></span></p>
+    <p class="note"><span id="priced"></span><span id="unpriced"></span></p>
     <details class="note" id="own-prices">
-      <summary>Gold prices: use your own</summary>
+      <summary>Use your own gold prices</summary>
       <p>In game, open the Consumes tab and press Import. Copy the prices at the bottom of that window and paste them here.</p>
       <input id="prices" type="text" autocomplete="off" spellcheck="false" placeholder="Paste here" aria-label="Prices from WhoDoesWhat">
-      <button id="list" type="button" hidden>Go back to this page's prices</button>
+      <button id="list" class="quiet" type="button" hidden>Go back to this page's prices</button>
       <p id="pasted" role="status"></p>
     </details>
     <p class="note" id="gaps"></p>
   </section>
 
   <footer>
-    <p>Part of <a href="https://github.com/WallHackJack/WhoDoesWhat">WhoDoesWhat</a>. Not affiliated with Warcraft Logs or Blizzard Entertainment.</p>
+    <p>Part of <a href="https://github.com/WallHackJack/WhoDoesWhat">WhoDoesWhat</a>. Item tooltips by <a href="https://www.wowhead.com/forever">Wowhead</a>. Not affiliated with Warcraft Logs, Wowhead or Blizzard Entertainment.</p>
   </footer>
 </main>
 <!-- Raise every v= with each change, or browsers mix old files with new ones for ten minutes. -->
-<script src="items.js?v=4"></script>
-<script src="prices.js?v=4"></script>
-<script src="bosses.js?v=4"></script>
-<script src="raid.js?v=4"></script>
-<script src="wcl.js?v=4"></script>
-<script src="share.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="items.js?v=5"></script>
+<script src="prices.js?v=5"></script>
+<script src="bosses.js?v=5"></script>
+<script src="classes.js?v=5"></script>
+<script src="raid.js?v=5"></script>
+<script src="wcl.js?v=5"></script>
+<script src="share.js?v=5"></script>
+<script src="tooltip.js?v=5"></script>
+<script src="report.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

@@ -4,19 +4,9 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-const ICONS = 'https://wow.zamimg.com/images/wow/icons/medium/';
-const CLASS_COLORS = { Warrior: '#C69B6D', Paladin: '#F48CBA', Hunter: '#AAD372', Rogue: '#FFF468',
-  Priest: '#FFFFFF', Shaman: '#0070DD', Mage: '#3FC7EB', Warlock: '#8788EE', Druid: '#FF7C0A' };
+const { el } = WDW;
 
 let results = [], shown = null, importText = '', busy = false;
-
-// Text from a log or a report only ever goes in as text, never as HTML.
-function el(tag, className, ...children) {
-  const e = document.createElement(tag);
-  if (className) e.className = className;
-  e.append(...children);
-  return e;
-}
 
 function say(text, bad) {
   $('status').textContent = text;
@@ -33,143 +23,28 @@ function progress(done) {
 // Results
 // ---------------------------------------------------------------------------
 
-// "First-Last-Normal-US" or "Name-Realm-US" as people know it.
-WDW.displayName = function (name) {
-  const parts = name.split('-');
-  return /^(Normal|PvP|Roleplay|RoleplayPvP|RP|RPPvP)$/i.test(parts[2] || '')
-    ? parts[0] + ' ' + parts[1] : parts[0];
-};
-
-// Copper for one of `item`, 0 for a conjured one, undefined if nobody knows. A shared
-// raid brings its own `prices`.
-WDW.priceOf = (item, prices) => (WDW.FREE.includes(item) ? 0 : prices ? prices[item] : WDW.listPrice(item));
-
-// "1,234g", "12g 30s" or "45s"; short is "12g" or "3.4g", to go under an icon.
-function gold(copper, short) {
-  const g = copper / 10000;
-  if (g >= 100 || (short && g >= 10)) return Math.round(g).toLocaleString() + 'g';
-  if (short && g >= 1) return g.toFixed(1) + 'g';
-  const silver = Math.round(copper / 100);
-  if (silver < 1) return copper > 0 ? Math.round(copper) + 'c' : '0g';
-  return [Math.floor(silver / 100) && Math.floor(silver / 100) + 'g', silver % 100 && silver % 100 + 's'].filter(Boolean).join(' ');
-}
-
-// `uses` added up by item, dearest first as in game: [{ id, name, icon, count, price, cost }].
-function itemTotals(uses) {
-  const byItem = new Map();
-  for (const spells of Object.values(uses)) for (const [spell, count] of Object.entries(spells)) {
-    const [id, name, icon] = WDW.SPELLS[spell];
-    const entry = byItem.get(id) || { id, name, icon, count: 0, price: WDW.priceOf(id, shown.prices) };
-    entry.count += count;
-    entry.cost = entry.count * (entry.price || 0);
-    byItem.set(id, entry);
-  }
-  return [...byItem.values()].sort((a, b) => b.cost - a.cost || b.count - a.count || a.id - b.id);
-}
-
-const total = (list) => list.reduce((sum, item) => sum + item.count, 0);
-const cost = (list) => list.reduce((sum, item) => sum + item.cost, 0);
-
-function icons(list, big, priced) {
-  return el('div', 'icons', ...list.map((item) => {
-    const img = el('img');
-    img.alt = item.name;
-    img.loading = 'lazy';
-    // An icon that won't load leaves the item's initials.
-    img.addEventListener('error', () => img.replaceWith(
-      el('b', '', item.name.split(/[\s-]+/).map((w) => w[0]).join('').slice(0, 3))));
-    img.src = ICONS + item.icon + '.jpg';
-    const box = el('div', 'item', img, el('span', '', big ? 'x' + item.count : item.count > 1 ? String(item.count) : ''));
-    if (priced) box.append(el('span', 'gold', item.price === undefined ? '?' : item.cost ? gold(item.cost, true) : 'free'));
-    box.title = `${item.name}, used ${item.count}` + (item.price === undefined ? ', price unknown'
-      : item.price ? `: ${gold(item.cost)} at ${gold(item.price)} each` : ', free');
-    return box;
-  }));
-}
-
-// A boss's face, a skull for one without a picture.
-function bossFace(enc) {
-  const face = WDW.bossFace(enc), box = el('div', 'face'), img = el('img');
-  img.alt = '';
-  const skull = () => { img.removeAttribute('style'); img.src = ICONS + 'inv_misc_bone_humanskull_01.jpg'; };
-  if (face) {
-    img.style.width = 100 / face.width + '%';
-    img.style.transform = `translate(${-100 * face.across}%, ${-100 * face.down}%)`;
-    img.addEventListener('error', skull, { once: true });
-    img.src = face.url;
-  } else skull();
-  box.append(el('div', '', img));
-  return box;
-}
-
-function fight(title, result, edge, uses, classes, open, priced, face) {
-  const list = itemTotals(uses);
-  const resultLine = el('div', 'result', result + ' ', el('span', '', total(list) + ' used'), el('b', 'gold', gold(cost(list))));
-  const card = el('details', 'fight', el('summary', '',
-    el('div', '', el('h3', '', title), resultLine),
-    list.length ? icons(list, true, priced) : el('div', 'none', 'Nothing used.')));
-  if (face) card.querySelector('summary').prepend(face);
-  card.style.setProperty('--edge', edge);
-  card.open = open;
-  const raiders = Object.keys(uses).map((who) => ({ who, list: itemTotals({ [who]: uses[who] }) }))
-    .sort((a, b) => cost(b.list) - cost(a.list) || total(b.list) - total(a.list) || a.who.localeCompare(b.who));
-  if (raiders.length) {
-    card.append(el('div', 'raiders', ...raiders.map(({ who, list }) => {
-      const name = el('div', 'name', WDW.displayName(who));
-      if (CLASS_COLORS[classes[who]]) name.style.color = CLASS_COLORS[classes[who]];
-      return el('div', 'raider', name, el('div', 'gold', gold(cost(list))),
-        el('div', 'count', String(total(list))), icons(list, false));
-    })));
-  }
-  return card;
-}
-
-// Closed, "Everything used" keeps to one row of icons, "+12 more" taking the place of
-// the last two.
-const ITEM = 44, MORE = 2;
-function oneRow() {
-  const card = document.querySelector('.everything'), row = card && card.querySelector('summary .icons');
-  if (!row) return;
-  const items = [...row.querySelectorAll('.item')];
-  const fit = Math.floor((row.clientWidth + 8) / ITEM);
-  const shownItems = card.open || items.length <= fit ? items.length : Math.max(1, fit - MORE);
-  items.forEach((item, i) => { item.hidden = i >= shownItems; });
-  row.querySelector('.more')?.remove();
-  if (shownItems < items.length) row.append(el('div', 'more', `+${items.length - shownItems} more`));
-}
-window.addEventListener('resize', oneRow);
-
 // What the page can't be sure of, said under the results.
 const WCL_NOTE = 'Warcraft Logs only keeps what happens during fights. What was used between them is worked out '
   + 'from the buffs, stones and oils people had on later, so it is the fewest that explain those. The combat log file has a little more.';
 const CHILI_NOTE = ' Dragonbreath Chilies are an estimate: logs show only their fire, so this is the fewest that explain it.';
 
 function show(index) {
-  const sum = shown = results[index];
-  const everything = itemTotals(sum.all), raiders = Object.keys(sum.all).length;
-  const unknown = everything.filter((item) => item.price === undefined).map((item) => item.name);
-  $('zone').textContent = sum.zone;
-  $('total').textContent = gold(cost(everything));
-  $('each').textContent = `${total(everything)} used, about ${gold(cost(everything) / (raiders || 1))} a raider`;
-  $('unpriced').textContent = unknown.length ? ` No price is known for ${unknown.join(', ')}, so the gold leaves them out.` : '';
+  shown = results[index];
+  WDW.showReport(shown);
   $('share').textContent = 'Copy link';
-  $('day').textContent = new Date(sum.at * 1000).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
-  const faces = sum.pulls.some((p) => WDW.bossFace(p.enc));
-  $('fights').classList.toggle('faces', faces);
-  $('fights').replaceChildren(
-    fight('Everything used', raiders + ' raiders', 'var(--gold)', sum.all, sum.classes, true, true, faces && el('div')),
-    ...sum.pulls.map((p, i) => fight(`${i + 1}. ${p.boss}`, p.kill ? 'Kill' : 'Wipe',
-      p.kill ? 'var(--kill)' : 'var(--wipe)', p.uses, sum.classes, false, false, faces && bossFace(p.enc))));
-  const top = $('fights').firstElementChild;
-  top.classList.add('everything');
-  top.addEventListener('toggle', oneRow);
-  oneRow();
+}
+
+// Brings the report up once there is one.
+function reveal() {
+  $('results').hidden = false;
+  $('results').scrollIntoView({ block: 'start' });
+  WDW.loadTips();
 }
 
 // `parts` is what to show: [{ raid, from, to, start }], the last three only for part of one.
 async function fill(parts, wcl) {
   const piles = parts.map((p) => WDW.pile(p.raid, p.from, p.to));
-  results = piles.map((p, i) => ({ ...WDW.tally(p), zone: p.zone, classes: p.classes,
+  results = piles.map((p, i) => ({ ...WDW.tally(p), zone: p.zone, classes: p.classes, specs: p.specs,
     at: p.pulls.length ? p.pulls[0].at : Math.floor(parts[i].start), wcl }));
   $('raids').replaceChildren(...results.map((r, i) => new Option(
     `${r.zone}, ${new Date(r.at * 1000).toLocaleDateString()}`, i)));
@@ -187,18 +62,19 @@ async function finish(raids, gaps, wcl) {
   const withPulls = raids.filter((r) => r.pulls.length);
   if (!withPulls.length) throw new Error('There are no boss pulls in there, so there is nothing to show.');
   $('gaps').textContent = gaps + (raids.some((r) => r.chiliProcs.length) ? CHILI_NOTE : '');
-  if (wcl) await fill(withPulls.map((raid) => ({ raid })), wcl); else await pickFrom(withPulls);
-  $('range').hidden = !!wcl;
-  $('results').hidden = false;
-  oneRow();
+  $('counts').hidden = !!wcl;
+  if (!wcl) return pickFrom(withPulls);
+  await fill(withPulls.map((raid) => ({ raid })), wcl);
+  reveal();
 }
 
 // ---------------------------------------------------------------------------
 // Which part of a log counts
 // ---------------------------------------------------------------------------
 
-// Every stretch of every raid in the log, and the first and last that count.
-let rows = [], first = 0, last = 0;
+// Every stretch of every raid in the log, the first and last picked in the window, and
+// the ones the report was made from, if it has been.
+let rows = [], first = 0, last = 0, made = null;
 
 const clock = (at) => new Date(at * 1000).toLocaleTimeString([], { timeStyle: 'short' });
 
@@ -207,14 +83,15 @@ function describe(pulls) {
   return [wipes && (wipes > 1 ? wipes + ' wipes' : 'Wipe'), kills && (kills > 1 ? kills + ' kills' : 'Kill')].filter(Boolean).join(', ');
 }
 
-async function pickFrom(raids) {
+function pickFrom(raids) {
   rows = [];
+  made = null;
   for (const raid of raids) {
     const own = WDW.stretches(raid);
     own.forEach((s, i) => rows.push({ ...s, raid, name: s.pulls.length ? s.pulls[0].boss
       : i === 0 ? `Trash before ${own[1].pulls[0].boss}` : `Trash after ${own[i - 1].pulls[0].boss}` }));
   }
-  const list = [el('div', 'stretch-head', el('span', '', 'Start'), el('span', '', 'End'))];
+  const list = [el('div', 'stretch-head', el('span'), el('span', '', 'Start'), el('span', '', 'End'))];
   rows.forEach((row, i) => {
     if (raids.length > 1 && (!i || rows[i - 1].raid !== row.raid)) {
       const only = el('button', '', 'Only this raid');
@@ -232,6 +109,7 @@ async function pickFrom(raids) {
     };
     const boss = row.pulls.length > 0;
     row.box = el('div', boss ? 'stretch' : 'stretch trash',
+      boss ? WDW.faceOf(row.pulls[0].enc) : el('span'),
       choice('first', 'Start with', () => pick(i, Math.max(i, last))),
       choice('last', 'End with', () => pick(Math.min(i, first), i)),
       boss ? el('div', '', el('b', '', row.name), el('i', '', describe(row.pulls))) : el('div', '', row.name),
@@ -240,28 +118,52 @@ async function pickFrom(raids) {
     list.push(row.box);
   });
   $('stretches').replaceChildren(...list);
-  await pick(0, rows.length - 1);
+  pick(0, rows.length - 1);
+  choose();
 }
 
-async function pick(from, to) {
+function pick(from, to) {
   first = from;
   last = to;
-  const parts = [];
   rows.forEach((row, i) => {
-    const inside = i >= first && i <= last, part = parts[parts.length - 1];
-    row.box.classList.toggle('in', inside);
+    row.box.classList.toggle('in', i >= first && i <= last);
     row.box.querySelector('[name=first]').checked = i === first;
     row.box.querySelector('[name=last]').checked = i === last;
-    if (!inside) return;
+  });
+  $('everything').disabled = first === 0 && last === rows.length - 1;
+}
+
+function rangeName() {
+  if (first === 0 && last === rows.length - 1) return 'The whole log';
+  return first === last ? `Only ${rows[first].name}` : `${rows[first].name} to ${rows[last].name}`;
+}
+
+// The window: closed without the button, it leaves things as they were and a way back.
+function choose() {
+  $('make').textContent = made ? 'Update the report' : 'Make the report';
+  $('unmade').hidden = true;
+  $('range').showModal();
+  $('stretches').scrollTop = 0;
+}
+$('counts').addEventListener('click', choose);
+$('choose').addEventListener('click', choose);
+$('range').addEventListener('close', () => {
+  if (made) pick(...made); else $('unmade').hidden = false;
+});
+$('cancel').addEventListener('click', () => $('range').close());
+$('make').addEventListener('click', async () => {
+  made = [first, last];
+  const parts = [];
+  for (const row of rows.slice(first, last + 1)) {
+    const part = parts[parts.length - 1];
     if (part && part.raid === row.raid) part.to = row.to;
     else parts.push({ raid: row.raid, from: row.from, to: row.to, start: row.start });
-  });
-  const whole = first === 0 && last === rows.length - 1;
-  $('everything').hidden = whole;
-  $('range-now').textContent = whole ? 'The whole log'
-    : first === last ? `Only ${rows[first].name}` : `${rows[first].name} to ${rows[last].name}`;
+  }
+  $('range-now').textContent = rangeName();
+  $('range').close();
   await fill(parts);
-}
+  reveal();
+});
 $('everything').addEventListener('click', () => pick(0, rows.length - 1));
 
 // ---------------------------------------------------------------------------
@@ -272,7 +174,7 @@ $('everything').addEventListener('click', () => pick(0, rows.length - 1));
 async function run(message, work) {
   if (busy) return;
   busy = true;
-  $('results').hidden = $('range').hidden = true;
+  $('results').hidden = $('unmade').hidden = true;
   say(message);
   progress(0);
   try {
@@ -360,8 +262,7 @@ async function openShared(packed) {
     results = [await WDW.unpackResult(packed)];
     $('gaps').textContent = results[0].wcl ? WCL_NOTE : '';
     show(0);
-    $('results').hidden = false;
-    oneRow();
+    reveal();
   } catch {
     say('That link is damaged or was cut short. Ask for it again.', true);
   }
@@ -376,7 +277,7 @@ function showPrices() {
     ? `Gold uses your own prices from ${day}, and this page's list for anything they lack.`
     : `Gold uses this page's auction prices from ${day}.`;
   $('list').hidden = !own;
-  if (shown) show(results.indexOf(shown));
+  if (shown) WDW.showReport(shown);
 }
 $('prices').addEventListener('input', () => {
   const text = $('prices').value.trim();

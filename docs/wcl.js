@@ -104,7 +104,7 @@ async function ask(report, query, variables) {
 const REPORT = `query($code: String!) { reportData { report(code: $code) {
   title startTime endTime zone { name }
   fights { id encounterID originalEncounterID name kill startTime endTime gameZone { id name } }
-  masterData { gameVersion actors(type: "Player") { id name server subType } }
+  masterData { gameVersion actors(type: "Player") { id name server subType icon } }
 } } }`;
 const EVENTS = `query($code: String!, $type: EventDataType!, $from: Float!, $to: Float!, $filter: String) {
   reportData { report(code: $code) {
@@ -158,9 +158,11 @@ async function readOne(report, raids, onProgress) {
       raid = WDW.newRaid(map, f.gameZone ? f.gameZone.name : (info.zone || {}).name || info.title);
       raid.gaps = true;
       raid.fights = [];
+      raid.codes = [];
       raids.set(map, raid);
     }
     if (raid.fights.some(([a, b]) => from < b && a < to)) continue;
+    if (!raid.codes.includes(report.code)) raid.codes.push(report.code);
     fights.push([raid, [from, to]]);
     raidOf.set(f.id, raid);
     // A pull of a few seconds is filed as trash, with its number kept aside.
@@ -177,6 +179,9 @@ async function readOne(report, raids, onProgress) {
   for (const a of info.masterData.actors) for (const raid of new Set(raidOf.values())) {
     raid.names[who.get(a.id)] = who.get(a.id);
     if (a.subType !== 'Unknown') raid.classes[who.get(a.id)] = a.subType;
+    // "Rogue-Combat", or only the class where the spec isn't known.
+    const spec = (a.icon || '').split('-')[1];
+    if (spec) raid.specs[who.get(a.id)] = spec;
   }
   const to = info.endTime - info.startTime;
   const take = (type, filter, done, put) => events(report, type, to, (e) => {

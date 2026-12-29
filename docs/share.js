@@ -9,7 +9,10 @@
 //   bosses: count, then names
 //   pulls: count, then boss * 2 + kill
 //   a count for each item, raider and fight in turn, between pulls coming last
-//   an encounter id for each boss, which the first links lack
+//   an encounter id for each boss
+//   a spec for each raider, by its place in CLASSES' list, 0 for none
+//   what deaths took: how many entries, then fight (between pulls last), raider, item, count
+// The first links stop before one of those last three.
 // where numbers are 7 bits a byte, low ones first, and text is its length, then UTF-8.
 (function (WDW) {
 'use strict';
@@ -50,6 +53,15 @@ WDW.packResult = async function (result) {
     for (const uses of [...result.pulls.map((p) => p.uses), result.trash]) number((uses[who] || {})[spell] || 0);
   }
   for (const boss of bosses) number(result.pulls.find((p) => p.boss === boss).enc || 0);
+  for (const who of raiders) number(1 + Object.keys((WDW.CLASSES[result.classes[who]] || { specs: {} }).specs).indexOf(result.specs[who]));
+  const lost = [...result.pulls.map((p) => p.lost), result.trashLost].flatMap((uses, i) => Object.keys(uses || {})
+    .filter((who) => raiders.includes(who)).flatMap((who) => Object.entries(uses[who]).map(([spell, n]) => [i, raiders.indexOf(who), +spell, n])));
+  number(lost.length);
+  for (const one of lost) one.forEach(number);
+  // What deaths took and nobody was seen using needs its price too.
+  const extra = [...new Set(lost.map((l) => l[2]))].filter((spell) => !spells.includes(spell));
+  number(extra.length);
+  for (const spell of extra) { const price = WDW.priceOf(WDW.SPELLS[spell][0], result.prices); number(spell); number(price === undefined ? 0 : price + 1); }
   const packed = await through(new Uint8Array(out), new CompressionStream('deflate-raw'));
   return btoa(String.fromCharCode(...packed)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 };
@@ -64,7 +76,7 @@ WDW.unpackResult = async function (packed) {
   const text = () => { const n = count(); at += n; return new TextDecoder().decode(bytes.subarray(at - n, at)); };
   const list = (read) => Array.from({ length: count() }, read);
   if (number() !== VERSION) throw new Error('another version');
-  const result = { wcl: number() === 1, at: number(), zone: text(), classes: {}, prices: {}, all: {}, trash: {} };
+  const result = { wcl: number() === 1, at: number(), zone: text(), classes: {}, specs: {}, prices: {}, all: {}, trash: {}, trashLost: {} };
   const raiders = list(() => { const who = text(); result.classes[who] = CLASSES[number()] || ''; return who; });
   let spell = 0;
   const spells = list(() => {
@@ -74,7 +86,7 @@ WDW.unpackResult = async function (packed) {
     return spell;
   });
   const bosses = list(text);
-  result.pulls = list(() => { const n = number(); return { boss: bosses[n >> 1] || '', kill: n % 2 === 1, uses: {} }; });
+  result.pulls = list(() => { const n = number(); return { boss: bosses[n >> 1] || '', kill: n % 2 === 1, uses: {}, lost: {} }; });
   const add = (into, who, id, n) => { into[who] = into[who] || {}; into[who][id] = (into[who][id] || 0) + n; };
   for (const id of spells) for (const who of raiders) for (const uses of [...result.pulls.map((p) => p.uses), result.trash]) {
     const n = number();
@@ -85,6 +97,21 @@ WDW.unpackResult = async function (packed) {
   if (at < bytes.length) {
     const encs = new Map(bosses.map((boss) => [boss, number()]));
     for (const p of result.pulls) p.enc = encs.get(p.boss);
+  }
+  if (at < bytes.length) {
+    for (const who of raiders) {
+      const spec = Object.keys((WDW.CLASSES[result.classes[who]] || { specs: {} }).specs)[number() - 1];
+      if (spec) result.specs[who] = spec;
+    }
+    for (let n = count(); n > 0; n--) {
+      const [i, who, id, times] = [number(), raiders[number()], number(), number()];
+      const uses = i < result.pulls.length ? result.pulls[i].lost : result.trashLost;
+      if (who !== undefined && WDW.SPELLS[id]) add(uses, who, id, times);
+    }
+    for (let n = count(); n > 0; n--) {
+      const id = number(), price = number();
+      if (WDW.SPELLS[id] && price) result.prices[WDW.SPELLS[id][0]] = price - 1;
+    }
   }
   return result;
 };

@@ -1,0 +1,4 @@
+:root { color-scheme: dark; }
+html, body { margin: 0; height: 100%; background: transparent !important; overflow: hidden; }
+a { position: absolute; }
+.ours { color: #fff; padding-top: 6px; }

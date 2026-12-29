@@ -1,7 +1,7 @@
 // From a combat log file or a Warcraft Logs report to who used what.
 //
 // Both readers fill the same raid:
-//   { map, zone, last, names: { [guid] = name }, classes: { [guid] = class },
+//   { map, zone, last, names: { [guid] = name }, classes: { [guid] = class }, specs: { [guid] = spec },
 //     pulls: [{ enc, boss, at, end, kill, worn: Map(guid -> [[caster guid, spell]]),
 //               enchants: Map(guid -> [enchant id]) }],
 //     casts: [{ at, guid, spell }], deaths: [{ at, guid }],
@@ -23,7 +23,7 @@ const SAME_RAID_SECONDS = 6 * 3600;
 const CHILI_EAT = 15852, CHILI_SECONDS = 600;
 WDW.CHILI_PROC = 15851;
 
-WDW.newRaid = (map, zone) => ({ map, zone, last: 0, names: {}, classes: {},
+WDW.newRaid = (map, zone) => ({ map, zone, last: 0, names: {}, classes: {}, specs: {},
   pulls: [], casts: [], deaths: [], chiliProcs: [], ended: [], gaps: false });
 
 // ---------------------------------------------------------------------------
@@ -50,7 +50,7 @@ function fields(line, start, count) {
   return out.map((f) => f.replace(/"/g, '').trim());
 }
 
-function readCombatant(line, guid, pull) {
+function readCombatant(line, guid, pull, raid) {
   // The auras are the last [...]: caster guid, spell, stacks, over and over.
   const worn = new Map();
   const auras = line.slice(line.lastIndexOf('[') + 1, line.lastIndexOf(']')).split(',');
@@ -64,6 +64,13 @@ function readCombatant(line, guid, pull) {
   const enchants = [];
   for (const m of line.matchAll(/\(\d+,\d+,\(\d+,(\d+),\d+\)/g)) if (+m[1]) enchants.push(+m[1]);
   pull.enchants.set(guid, enchants);
+  // The first [...] holds the talents, (node, choice, points), and the number before it the class.
+  const open = line.indexOf('[');
+  const name = WDW.classOf(+line.slice(0, open).split(',').at(-2));
+  if (!name) return;
+  raid.classes[guid] = name;
+  const talents = [...line.slice(open, line.indexOf(']', open)).matchAll(/\((\d+),\d+,(\d+)\)/g)].map((m) => [+m[1], +m[2]]);
+  raid.specs[guid] = WDW.specOf(name, talents);
 }
 
 const WANTED = ['SPELL_CAST_SUCCESS,Player-', 'ZONE_CHANGE,', 'ENCOUNTER_START,',
@@ -116,8 +123,9 @@ WDW.logReader = function () {
     } else if (kind === 3) {
       if (pull) { pull.end = t; pull.kill = f[5] === '1'; }
     } else if (kind === 4) {
-      if (pull) readCombatant(line, f[1], pull);
-    } else {
+      if (pull) readCombatant(line, f[1], pull, raid);
+    } else if (f[9] !== '1') {
+      // The last field marks one only playing dead.
       raid.deaths.push({ at: t, guid: f[5] });
     }
   };
@@ -247,19 +255,66 @@ WDW.stretches = function (raid) {
 
 // `from` and `to` keep only what was used between them, if given. The whole raid is still
 // what decides how much that was: a flask from before `from` isn't counted again.
-// `uses` is { [name] = { [spell] = count } }. `worn` is the buffs people had on at a
+// The buffs deaths took: [{ at, guid, spell }]. A death takes every consumable buff but flasks
+// and the slaying potions, unless it had run out, or lasts an hour and had under five
+// minutes left. ConsumeLedger.lua's rule, bar that a log also says when each was put on.
+const LONG_SECONDS = 3600, NEARLY_OVER_SECONDS = 300;
+function deathLosses(raid) {
+  const lost = [], on = new Map();
+  const buffs = (guid) => { if (!on.has(guid)) on.set(guid, new Map()); return on.get(guid); };
+  const listed = new Set(raid.pulls.flatMap((p) => [...p.worn].flatMap(([guid, auras]) =>
+    auras.map((a) => guid + ' ' + a[1]))));
+  const steps = [
+    ...[...raid.casts, ...chilies(raid)].filter((c) => WDW.losable(c.spell)).map((c) => [c.at, 0, () => {
+      const lasts = BUFF_SECONDS[c.spell] || (c.spell === CHILI_EAT ? CHILI_SECONDS : LONG_SECONDS);
+      buffs(c.guid).set(c.spell, { ends: c.at + lasts, counts: c.at + lasts - (lasts >= LONG_SECONDS ? NEARLY_OVER_SECONDS : 0) });
+    }]),
+    ...raid.ended.map((e) => [e.at, 2, () => buffs(e.guid).delete(e.spell)]),
+    ...raid.pulls.map((p) => [p.at, 1, () => {
+      for (const [guid, auras] of p.worn) {
+        const was = buffs(guid), now = new Map();
+        // One put on out of sight, or by someone else, has no end to be read.
+        for (const [, spell] of auras) if (WDW.losable(spell)) {
+          now.set(spell, was.has(spell) && was.get(spell).ends > p.at ? was.get(spell) : { ends: Infinity, counts: Infinity });
+        }
+        for (const [spell, buff] of was) if (!listed.has(guid + ' ' + spell) && buff.ends > p.at) now.set(spell, buff);
+        on.set(guid, now);
+      }
+    }]),
+    ...raid.deaths.map((d) => [d.at, 1.5, () => {
+      for (const [spell, buff] of buffs(d.guid)) if (d.at <= buff.counts) lost.push({ at: d.at, guid: d.guid, spell });
+      on.delete(d.guid);
+    }]),
+  ].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (const [, , step] of steps) step();
+  return lost;
+}
+
+// Which spec each raider was, with bears told from cats.
+function specsOf(raid) {
+  const specs = { ...raid.specs };
+  for (const guid in specs) if (specs[guid] === 'Feral') {
+    const cast = (list) => raid.casts.filter((c) => c.guid === guid && list.includes(c.spell)).length;
+    if (cast(WDW.BEAR) > cast(WDW.CAT)) specs[guid] = 'Guardian';
+  }
+  return specs;
+}
+
+// `uses` is { [name] = { [spell] = count } }, and so is `lost`, the buffs deaths took. `worn` is the buffs people had on at a
 // pull that were never seen cast, `enchants` their weapons' temporary enchants at
 // their first pull, and `early` what they cast before it.
 WDW.pile = function (raid, from = -Infinity, to = Infinity) {
   const { names, pulls } = raid;
   const within = (at) => at >= from && at < to;
   const group = new Set(pulls.flatMap((p) => [...p.worn.keys()]));
-  const out = { zone: raid.zone, trash: {}, worn: {}, early: {}, enchants: {}, classes: {},
+  const out = { zone: raid.zone, codes: raid.codes, trash: {}, worn: {}, early: {}, enchants: {}, lost: {}, classes: {}, specs: {},
     pulls: [] };
-  const kept = pulls.map((p) => within(p.at) && { enc: p.enc, boss: p.boss, at: Math.floor(p.at), kill: p.kill, uses: {} });
+  const kept = pulls.map((p) => within(p.at) && { enc: p.enc, boss: p.boss, at: Math.floor(p.at), kill: p.kill, uses: {}, lost: {} });
   out.pulls = kept.filter(Boolean);
+  const specs = specsOf(raid);
   for (const guid of group) {
     if (names[guid] && raid.classes[guid]) out.classes[names[guid]] = raid.classes[guid];
+    if (names[guid] && specs[guid]) out.specs[names[guid]] = specs[guid];
   }
   const firstCast = new Map();
   for (const c of [...raid.casts, ...chilies(raid)]) {
@@ -268,6 +323,11 @@ WDW.pile = function (raid, from = -Infinity, to = Infinity) {
     if (!firstCast.has(key)) firstCast.set(key, c.at);
     const i = pulls.findIndex((p) => p.at - PREPULL_SECONDS <= c.at && c.at <= (p.end ?? p.at));
     if (i < 0 ? within(c.at) : kept[i]) add(i < 0 ? out.trash : kept[i].uses, names[c.guid], c.spell, 1);
+  }
+  for (const l of deathLosses(raid)) {
+    if (!group.has(l.guid) || !names[l.guid]) continue;
+    const i = pulls.findIndex((p) => p.at <= l.at && l.at <= (p.end ?? p.at) + 1);
+    if (i < 0 ? within(l.at) : kept[i]) add(i < 0 ? out.lost : kept[i].lost, names[l.guid], l.spell, 1);
   }
   // Known consumables are settled here; the rest is below. A log file misses what was
   // used out of its owner's sight, so its buffs are checked too, but every stone and
@@ -313,7 +373,7 @@ WDW.pile = function (raid, from = -Infinity, to = Infinity) {
 // Consumables only, for this page
 // ---------------------------------------------------------------------------
 
-// { pulls: [{ boss, kill, uses }], trash, all }, `uses` now { [name] = { [spell] = count } }
+// { pulls: [{ boss, kill, uses, lost }], trash, trashLost, all }, `uses` now { [name] = { [spell] = count } }
 // holding nothing but consumables.
 WDW.tally = function (piled) {
   const all = {};
@@ -336,7 +396,8 @@ WDW.tally = function (piled) {
     const more = spell && piled.enchants[who][enchant] - ((piled.early[who] || {})[spell] || 0);
     if (more > 0) take(trash, { [who]: { [spell]: more } });
   }
-  return { trash, all, pulls: piled.pulls.map((p) => ({ enc: p.enc, boss: p.boss, kill: p.kill, uses: take({}, p.uses) })) };
+  return { trash, trashLost: piled.lost, all, pulls: piled.pulls.map((p) =>
+    ({ enc: p.enc, boss: p.boss, kill: p.kill, uses: take({}, p.uses), lost: p.lost })) };
 };
 
 // ---------------------------------------------------------------------------
@@ -346,7 +407,8 @@ WDW.tally = function (piled) {
 // One line each, tab between fields; ConsumeLedger.lua's ReadImport takes it apart.
 //   WDW 1
 //   N name name ...           everyone, by number from here on
-//   R zone                    a raid, and what follows belongs to it
+//   R zone source             a raid, and what follows belongs to it. The source is
+//                             source=log, or source=wcl:CODE,CODE for Warcraft Logs reports
 //   P encounter time boss uses   a pull
 //   T / W / E / X uses        trash, worn, early, enchants
 //   END
@@ -359,7 +421,7 @@ WDW.importLines = function (piles) {
   }).join(';');
   const lines = [];
   for (const p of piles) {
-    lines.push('R\t' + p.zone);
+    lines.push(`R\t${p.zone}\tsource=${p.codes ? 'wcl:' + p.codes.join(',') : 'log'}`);
     for (const pull of p.pulls) lines.push(`P\t${pull.enc}\t${pull.at}\t${pull.boss}\t${write(pull.uses)}`);
     lines.push('T\t' + write(p.trash), 'W\t' + write(p.worn), 'E\t' + write(p.early), 'X\t' + write(p.enchants));
   }
