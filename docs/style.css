@@ -149,6 +149,16 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .closed .row { min-height: 0; padding: 1px 0; grid-template-columns: 204px 122px; }
 .tall { padding-top: 8px; padding-bottom: 6px; }
 
+/* What it took to make everything used. */
+.making { margin: 10px 10px 0 12px; padding: 12px 0 8px; border-top: 1px solid var(--line); }
+.making h4 { margin: 0 0 2px; font-size: 19px; font-weight: 400; color: var(--gold); }
+.making p b { color: var(--gold); font-weight: 600; }
+.making .stats { padding-top: 6px; }
+.making .stats .name, .making .label { font: inherit; }
+.pile { grid-template-columns: 124px minmax(0, 1fr); align-items: start; }
+.pile > .label { min-height: 42px; }
+.making > .pile:nth-child(even) { background: rgb(255 255 255 / 4%); }
+
 .head { display: grid; grid-template-columns: 314px minmax(0, 1fr); gap: 12px; align-items: center; min-height: 76px; padding: 8px 10px 8px 12px; }
 .faced .head { grid-template-columns: 76px 238px minmax(0, 1fr); padding-left: 0; }
 .face { position: relative; overflow: hidden; width: 76px; height: 76px; margin: -8px 0; background: #0006; }

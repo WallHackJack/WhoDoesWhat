@@ -228,10 +228,70 @@ WDW.faceOf = bossFace;
 // The report
 // ---------------------------------------------------------------------------
 
+// All it took to make `list`, down to what someone had to pick, mine, fish or loot. Shares
+// of a batch count as shares: 26 Crystal Charges are 26/6 turn-ins.
+function takenApart(list) {
+  const need = new Map(), seconds = new Map(), unmade = [];
+  let crafts = 0;
+  const add = (map, key, n) => map.set(key, (map.get(key) || 0) + n);
+  const make = (id, count) => {
+    const recipe = WDW.RECIPES[id];
+    if (!recipe) return add(need, id, count);
+    const [makes, time, trade, ...reagents] = recipe;
+    if (trade) { crafts += count / makes; add(seconds, trade, time * count / makes); }
+    for (const [reagent, n] of reagents) make(reagent, n * count / makes);
+  };
+  for (const item of list) if (WDW.RECIPES[item.id]) make(item.id, item.count); else unmade.push(item);
+  const materials = [...need].map(([id, count]) => {
+    const [name, icon, group] = WDW.MATERIALS[id];
+    return { id, name, icon, group, count };
+  }).sort((a, b) => b.count - a.count || a.id - b.id);
+  return { materials, unmade, crafts, seconds: [...seconds].sort((a, b) => b[1] - a[1]) };
+}
+
+// 43 1/3 as people write it, or to one decimal where there's no sign for it.
+const PARTS = { '1/2': '½', '1/3': '⅓', '2/3': '⅔', '1/4': '¼', '3/4': '¾', '1/5': '⅕', '2/5': '⅖', '3/5': '⅗', '4/5': '⅘', '1/6': '⅙', '5/6': '⅚' };
+function mixed(n) {
+  const whole = Math.floor(n + 1e-6), rest = n - whole;
+  if (rest < 1e-6) return whole.toLocaleString();
+  for (const part in PARTS) {
+    const [a, b] = part.split('/');
+    if (Math.abs(rest - a / b) < 1e-6) return (whole ? whole.toLocaleString() : '') + PARTS[part];
+  }
+  return n.toLocaleString([], { maximumFractionDigits: 1 });
+}
+function duration(seconds) {
+  if (seconds < 60) return `${Math.round(seconds)} sec`;
+  const minutes = Math.round(seconds / 60);
+  return [[Math.floor(minutes / 60), 'h'], [minutes % 60, 'min']].filter(([n]) => n).map(([n, unit]) => `${n} ${unit}`).join(' ');
+}
+
+const GROUPS = ['Herbs', 'Vials', 'Ore & Stone', 'Odds & Ends', 'Turn-Ins'];
+function making(list) {
+  const { materials, unmade, crafts, seconds } = takenApart(list);
+  if (!materials.length) return [];
+  const herbs = materials.filter((m) => m.group === 'Herbs').reduce((sum, m) => sum + m.count, 0);
+  const pile = (items, line) => el('div', 'icons big', ...items.map((m) => {
+    const count = mixed(m.count), box = el('span', 'item', picture(m.icon, m.name, 40), el('span', 'n', count));
+    WDW.tip(box, { item: m.id, name: m.name, line: `${line} ${count}` });
+    return box;
+  }));
+  const total = seconds.reduce((sum, [, n]) => sum + n, 0);
+  const part = (name, ...rest) => el('div', 'row kind tall pile', el('div', 'label', name), ...rest);
+  return [el('div', 'making',
+    el('h4', '', 'What it took to make all that'),
+    el('p', '', ...(total ? [el('b', '', duration(total)), ` of watching a cast bar, over ${Math.ceil(crafts - 1e-6).toLocaleString()} crafts`] : ['No crafting']),
+      herbs ? `, and ${Math.ceil(herbs - 1e-6).toLocaleString()} herbs that somebody had to go and pick.` : '.'),
+    ...(total ? [el('p', 'stats', ...seconds.map(([trade, n]) => el('span', '', el('span', 'name', trade + ':'), ' ' + duration(n))))] : []),
+    ...GROUPS.map((group) => [group, materials.filter((m) => m.group === group)]).filter(([, items]) => items.length)
+      .map(([group, items]) => part(group, pile(items, 'It took'))),
+    ...(unmade.length ? [part('Not Crafted', pile(unmade, 'Used'))] : []))];
+}
+
 function everything(list) {
   return card('everything', 'var(--gold)', 'Everything Used', (open) => {
     if (!list.length) return [el('p', 'note', 'Nothing used.')];
-    if (open) return kindRows(list, true);
+    if (open) return [...kindRows(list, true), ...making(list)];
     return [el('div', 'closed', el('div', 'kinds', ...byKind(list).map((group) =>
       row('kind', group.name, cost(group.list)))), icons(list, true, true))];
   });
