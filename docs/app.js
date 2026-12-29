@@ -42,7 +42,7 @@ WDW.displayName = function (name) {
 
 // Copper for one of `item`, 0 for a conjured one, undefined if nobody knows. A shared
 // raid brings its own `prices`.
-WDW.priceOf = (item, prices) => (WDW.FREE.includes(item) ? 0 : (prices || WDW.PRICES)[item]);
+WDW.priceOf = (item, prices) => (WDW.FREE.includes(item) ? 0 : prices ? prices[item] : WDW.listPrice(item));
 
 // "1,234g", "12g 30s" or "45s"; short is "12g" or "3.4g", to go under an icon.
 function gold(copper, short) {
@@ -248,8 +248,36 @@ async function openShared(packed) {
 }
 window.addEventListener('hashchange', () => location.reload());
 
-$('priced').textContent = new Date(WDW.PRICES_DATE + 'T12:00').toLocaleDateString([], { dateStyle: 'long' });
-if (location.hash.startsWith('#r=')) return openShared(location.hash.slice(3));
+// Whose prices the gold uses, and pasting your own.
+function showPrices() {
+  const own = WDW.ownPrices();
+  const day = new Date((own || WDW.PRICES_DATE) + 'T12:00').toLocaleDateString([], { dateStyle: 'long' });
+  $('priced').textContent = own
+    ? `Gold uses your own prices from ${day}, and this page's list for anything they lack.`
+    : `Gold uses this page's auction prices from ${day}.`;
+  $('list').hidden = !own;
+  if (shown) show(results.indexOf(shown));
+}
+$('prices').addEventListener('input', () => {
+  const text = $('prices').value.trim();
+  if (!text) return;
+  $('prices').value = '';
+  const ok = WDW.setOwnPrices(text);
+  $('pasted').textContent = ok ? 'Saved in this browser.'
+    : "Those aren't WhoDoesWhat's prices, or part is missing. Copy them again from the Import window.";
+  $('pasted').classList.toggle('bad', !ok);
+  if (ok) showPrices();
+});
+$('list').addEventListener('click', () => {
+  WDW.setOwnPrices('');
+  $('pasted').textContent = '';
+  showPrices();
+});
+if (location.hash.startsWith('#r=')) {
+  $('priced').textContent = 'Gold uses the prices of whoever shared this.';
+  return openShared(location.hash.slice(3));
+}
+showPrices();
 $('client').value = WDW.clientId();
 $('redirect').textContent = WDW.redirectUrl();
 WDW.finishSignIn().then((report) => {

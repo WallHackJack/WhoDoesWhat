@@ -69,7 +69,14 @@
       <select id="raids" aria-label="Raid" hidden></select>
     </div>
     <div id="fights"></div>
-    <p class="note">Gold uses auction prices from <span id="priced"></span>.<span id="unpriced"></span></p>
+    <p class="note"><span id="priced"></span><span id="unpriced"></span></p>
+    <details class="note" id="own-prices">
+      <summary>Gold prices: use your own</summary>
+      <p>In game, open the Consumes tab and press Import. Copy the prices at the bottom of that window and paste them here.</p>
+      <input id="prices" type="text" autocomplete="off" spellcheck="false" placeholder="Paste here" aria-label="Prices from WhoDoesWhat">
+      <button id="list" type="button" hidden>Go back to this page's prices</button>
+      <p id="pasted" role="status"></p>
+    </details>
     <p class="note" id="gaps"></p>
   </section>
 

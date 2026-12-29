@@ -1,7 +1,8 @@
 // What one of each consumable costs: item id -> copper. Taken from Auctionator's last
 // seen prices on Jack's realm on the date below, priced the way Data.lua does it
 // (jujus as their E'ko, Demonic Runes as Dark Runes, Blasted Lands buffs and Crystal
-// Charges as what they are made from). Nothing here updates by itself.
+// Charges as what they are made from). Nothing here updates by itself; prices
+// pasted from WhoDoesWhat's Import window go over these in that browser.
 (function (WDW) {
 WDW.PRICES_DATE = '2026-12-28';
 WDW.PRICES = {
@@ -32,4 +33,23 @@ WDW.PRICES = {
 };
 // Conjured, so free rather than unpriced.
 WDW.FREE = [5509, 5510, 5511, 5512, 9421];
+
+// WhoDoesWhat's ExportConsumePrices: "WDWPRICES1 2026-12-29 118=5 929=78".
+const OWN = 'wdw.prices';
+const read = (text) => {
+  const m = /^\s*WDWPRICES1 (\d{4}-\d\d-\d\d)((?: \d{1,7}=\d{1,10})+)\s*$/.exec(text || '');
+  return m && { date: m[1], prices: Object.fromEntries(m[2].trim().split(' ').map((p) => p.split('=').map(Number))) };
+};
+let own = read(localStorage.getItem(OWN));
+// The date of the visitor's own prices, or null.
+WDW.ownPrices = () => own && own.date;
+// Takes the pasted text, or '' to go back to the list above; false if it isn't prices.
+WDW.setOwnPrices = (text) => {
+  const got = read(text);
+  if (text && !got) return false;
+  own = got;
+  if (got) localStorage.setItem(OWN, text.trim()); else localStorage.removeItem(OWN);
+  return true;
+};
+WDW.listPrice = (item) => (own && own.prices[item]) ?? WDW.PRICES[item];
 })(globalThis.WDW = globalThis.WDW || {});

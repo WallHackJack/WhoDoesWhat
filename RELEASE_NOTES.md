@@ -11,3 +11,4 @@
 - Consumes: icons are bigger, and long lists wrap onto more rows.
 - Consumes: Everything used now comes first, above the pulls.
 - Consumes: a new Import button fills in what raiders without WhoDoesWhat used, from your combat log or a Warcraft Logs report.
+- Consumes: the Import window also has your auction prices to copy, so the web page can show your own gold.

@@ -180,6 +180,20 @@ function WhoDoesWhat:GetItemPrice(itemId)
     return price and price > 0 and price or nil
 end
 
+-- Every tracked consumable's price as text for the web page (docs/prices.js reads
+-- it): "WDWPRICES1 2026-12-29 118=5 929=78", in copper. nil with no prices at all.
+function WhoDoesWhat:ExportConsumePrices()
+    local ids = {}
+    for itemId in pairs(itemSpell) do ids[#ids + 1] = itemId end
+    table.sort(ids)
+    local out = { "WDWPRICES1", date("%Y-%m-%d") }
+    for _, itemId in ipairs(ids) do
+        local price = self:GetItemPrice(itemId)
+        if price then out[#out + 1] = ("%d=%d"):format(itemId, math.floor(price + 0.5)) end
+    end
+    return out[3] and table.concat(out, " ") or nil
+end
+
 local function Ledger()
     local global = WhoDoesWhat.db.global
     global.consumeLedger = global.consumeLedger or { raids = {}, totals = {} }
