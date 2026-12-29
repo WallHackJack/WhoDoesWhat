@@ -144,6 +144,13 @@ function keptLane(look, bar, on, within = look.spans, known) {
     box.append(press);
   }
   for (const c of presses) box.append(piece('mark-at', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}`));
+  // Where its stacks ran out on them.
+  const drops = bar.drops ? bar.drops(look) : [];
+  for (const d of drops) {
+    const mark = piece('lost-points', d.t, undefined, seconds, `${bar.name} fell off`, `At ${clock(d.t)}, with ${d.stacks} stack${d.stacks === 1 ? '' : 's'} on the boss`);
+    mark.append(el('b', '', '\u2715'), el('span', '', String(d.stacks)));
+    box.append(mark);
+  }
   return lane(bar.name, percent(known ? known.value : share) + (bar.presses ? `, ${presses.length}x` : ''), box, bar.says, bar.spells);
 }
 
@@ -334,6 +341,34 @@ function energyLane(look) {
       ...(lost.length ? [el('span', '', el('b', 'is-lost', '\u2715'), `Points lost to a change of target: ${lost.reduce((sum, d) => sum + d.points, 0)}`)] : []))];
 }
 
+// Rage as steps: it only comes with blows and goes with presses, so it stays level in between.
+function rageLane(look) {
+  const { seconds } = look.detail, all = (look.detail.rage || {})[look.who] || [];
+  if (all.filter(([, n]) => n !== null).length < 10) return [];
+  const box = track(look, 'plot rage'), x = (t) => (Math.min(t, seconds) / seconds * 1000).toFixed(1), y = (n) => ((1 - Math.min(100, n) / 100) * (PLOT - 4) + 2).toFixed(1);
+  for (const p of WDW.phasesOf(look.detail)) box.append(piece('phase-tint', p.from, p.to, seconds, p.name, `${clock(p.from)} to ${clock(p.to)}`));
+  let line = '', fill = '', open = false;
+  const full = [];
+  all.forEach(([t, n, cost], i) => {
+    const next = all[i + 1], dies = Math.min(...look.dead.map(([from]) => from).filter((from) => from > t), seconds), until = Math.min(next ? next[0] : seconds, dies);
+    if (n === null || until <= t) { open = false; return; }
+    const left = Math.max(0, n - cost);
+    line += `${open ? 'L' : 'M'}${x(t)},${y(n)} ${cost ? `L${x(t)},${y(left)} ` : ''}L${x(until)},${y(left)} `;
+    fill += `M${x(t)},${PLOT} V${y(left)} H${x(until)} V${PLOT} Z `;
+    open = !!next && until === next[0];
+    if (left >= 100) full.push([t, until]);
+  });
+  const wasted = WDW.spans.without(WDW.spans.cross(WDW.spans.union(full), look.spans), look.up(['Power Overwhelming'], 'self', 'anyone'));
+  for (const [a, b] of wasted) if (b - a > 0.5) box.append(piece('brim', a, b, seconds, 'Full rage', `${clock(a)} to ${clock(b)}: what came in was wasted`));
+  for (const c of look.mine) {
+    const at = c.t >= 0 && all.find(([t, , cost]) => cost && Math.abs(t - c.t) < 0.01);
+    if (at) box.append(piece('read', c.t, Math.min(seconds, c.t + 1), seconds, spellName(look.detail, c.spell), `${clock(c.t)}: pressed at ${at[1]} rage, cost ${at[2]}`));
+  }
+  box.prepend(svg('svg', { viewBox: `0 0 1000 ${PLOT}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { class: 'fill', d: fill }), svg('path', { class: 'line', d: line })));
+  const share = length(look.spans) ? length(wasted) / length(look.spans) : 0;
+  return [lane('Rage', `full ${percent(share)}`, box, 'As the log has it at every swing, press and blow taken. The number is how long it sat at 100, where more is wasted')];
+}
+
 // The first presses as pictures with their times, and the guide's under them. Where the
 // sheet says what ends an opener: how long it took, beside this raider's other pulls. Told, never graded.
 function openerStrip(look, sheet, others) {
@@ -465,7 +500,7 @@ function raiderFight(raider, index) {
     (bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
   // The finisher's presses share a row with its hits.
   const [below = WDW.FINISHER.test(strike) && look.casts([strike]).length ? ticksLane(look, { name: strike, spells: [strike] }) : undefined, ...more] = drawn.filter(struck).map(draws), strikes = hitsLane(look, sheet, below), bars = [...(strikes.length ? strikes : below ? [below] : []), ...more, ...drawn.filter((bar) => !struck(bar) && !isBig(bar)).map(draws)];
-  const near = nearLanes(look, sheet), energy = sheet.className === 'Rogue' || sheet.key === 'cat' ? energyLane(look) : [];
+  const near = nearLanes(look, sheet), energy = sheet.className === 'Rogue' || sheet.key === 'cat' ? energyLane(look) : sheet.className === 'Warrior' || sheet.key === 'bear' ? rageLane(look) : [];
   const big = [...drawn.filter((bar) => isBig(bar) && !struck(bar) && !isItem(bar)), ...rest].map(draws);
   // What they drank, ate and threw: the sheet's rows, then whatever those leave out.
   const drinks = drawn.filter((bar) => isBig(bar) && isItem(bar)), listed = new Set(drinks.flatMap((bar) => look.casts(bar.spells)));

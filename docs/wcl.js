@@ -278,7 +278,7 @@ async function readFights(report, info, everyone, who, pullOf, between, onProgre
     if (e.type === 'cast') {
       if (spell === MELEE) return null;
       const own = e.resourceActor === 1 ? e.classResources || [] : [], all = (what) => own.map((r) => r[what] || 0).join('|');
-      return line('SPELL_CAST_SUCCESS', e, { 22: own.map((r) => r.type).join('|'), 23: all('amount'), 24: all('max'), 25: all('cost') });
+      return line('SPELL_CAST_SUCCESS', e, { ...(own.length && { 12: unit(e.sourceID, e.sourceInstance)[0] }), 22: own.map((r) => r.type).join('|'), 23: all('amount'), 24: all('max'), 25: all('cost') });
     }
     if (e.type === 'damage') {
       const swing = spell === MELEE, base = swing ? 28 : 31, absorbed = e.absorbed || 0, amount = e.amount + (e.overkill || 0);
@@ -288,7 +288,7 @@ async function readFights(report, info, everyone, who, pullOf, between, onProgre
       // The log calls a blow that was all absorbed a miss as well.
       if (!amount) return null;
       const hurt = e.resourceActor === 2 ? { 14: e.hitPoints, 15: e.maxHitPoints } : {};
-      return line(swing ? 'SWING_DAMAGE' : 'SPELL_DAMAGE', e, { ...(swing ? {} : hurt), [base]: amount, [base + 6]: absorbed, [base + 7]: e.hitType === CRITICAL ? 1 : 0 });
+      return line(swing ? 'SWING_DAMAGE' : e.tick ? 'SPELL_PERIODIC_DAMAGE' : 'SPELL_DAMAGE', e, { ...(swing ? {} : hurt), [base]: amount, [base + 6]: absorbed, [base + 7]: e.hitType === CRITICAL ? 1 : 0 });
     }
     if (e.type === 'heal') return line('SPELL_HEAL', e, { 31: e.amount + (e.overheal || 0), 33: e.overheal || 0, 35: e.hitType === CRITICAL ? 1 : 0 });
     if (e.type === 'resourcechange') return line('SPELL_ENERGIZE', e, { 31: e.resourceChange - (e.waste || 0), 32: e.waste || 0, 33: e.resourceChangeType });

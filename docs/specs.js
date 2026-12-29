@@ -450,14 +450,34 @@ sheet('balance', 'Druid', 'Balance', 'Balance Druid', 'damage', {
   medals: [['Stargazer', 'timely', 1, 'Every Starfire on Eclipse']],
 });
 const BEAR = ['Dire Bear Form', 'Bear Form'];
+const bearing = (look) => (look.casts(['Maul', 'Lacerate', 'Swipe', 'Primal Bite']).length < 8 ? [] : cross(look.spans, look.up(BEAR, 'self', 'anyone')));
+const lacerates = (look) => look.auras(['Lacerate'], 'boss', 'me');
+const lacerated = (look, t) => Math.max(0, ...lacerates(look).filter((a) => a.from <= t && a.to >= t).map((a) => (a.steps.filter(([at]) => at <= t).at(-1) || [0, 1])[1]));
+// Where Lacerate ran out on a living boss that this bear was on for the last while, as a bear,
+// and so could have pressed it, with none of theirs on another boss: [{ t, stacks }].
+const dropped = (look) => lacerates(look).filter((a) => {
+  const boss = look.bosses.find((b) => b.guid === a.on), end = Math.min(look.detail.seconds, boss && boss.died !== undefined ? boss.died : Infinity);
+  return a.to < end - 1.5 && length(cross(bearing(look), [[a.to - 6, a.to]])) >= 5
+    && !lacerates(look).some((o) => o.on !== a.on && o.from < a.to && o.to > a.to - 6);
+}).map((a) => ({ t: a.to, stacks: a.steps.at(-1)[1] }));
 sheet('bear', 'Druid', ['Guardian', 'Feral'], 'Feral Bear', 'tank', {
   melee: true, short: 'Too little time as a bear to grade.',
-  within: (look) => (look.casts(['Maul', 'Lacerate', 'Swipe', 'Primal Bite']).length < 8 ? [] : cross(look.spans, look.up(BEAR, 'self', 'anyone'))),
-  strikes: strikes('Primal Bite', 'Primal Bites', (look, c) => { const n = Math.max(0, ...look.auras(['Lacerate'], 'boss', 'me').filter((a) => a.from <= c.t && a.to >= c.t).map((a) => a.steps.filter(([t]) => t <= c.t).at(-1)[1])); return { rank: n >= 5 ? 3 : n >= 3 ? 2 : n ? 1 : 0, has: [`${n} of 5 Lacerates`] }; }),
-  bars: [onBoss('Lacerate', { stacks: 5, presses: true }), FAERIE, DEMO, own('Primal Bite', 6), { name: 'Maul', spells: ['Maul'], ticks: true }, every('Swipe', ['Swipe'], { optional: true }), ELUNE, own('Damage Sigmoid', 300), saved('Barkskin', 60), saved('Frenzied Regeneration', 180), POTION],
+  within: bearing,
+  // A press hits for a fifth of the weapon more with every stack, so building up is only fine.
+  strikes: strikes('Lacerate', 'Lacerates', (look, c, t) => { const n = lacerated(look, t); return { rank: n >= 5 ? 3 : 1, has: [`${n} of 5 stacks before it`] }; }),
+  bars: [onBoss('Lacerate', { stacks: 5, presses: true, drops: dropped }), FAERIE, DEMO, own('Primal Bite', 6), { name: 'Maul', spells: ['Maul'], ticks: true }, every('Swipe', ['Swipe'], { optional: true }), ELUNE, own('Damage Sigmoid', 300), saved('Barkskin', 60), saved('Frenzied Regeneration', 180), POTION],
   marks: [
-    kept('lacerate', 'Lacerate', 'Lacerate', 20, 0.6, 0.97, 8), rate('bite', 'Primal Bites', 'Primal Bite', 20, 2.5, 7.3, ready('Primal Bite'), { only: knows('Primal Bite') }),
-    rate('fill', 'Lacerates and Swipes', ['Lacerate', 'Swipe'], 18, 12, 27, 'Lacerate, or Swipe at several, whenever nothing else is ready.'), rate('maul', 'Mauls', 'Maul', 14, 7, 20, 'Maul whenever you have 35 rage or more.', { only: tanked }),
+    { key: 'lacerate', name: 'Lacerate at 5 stacks', weight: 24, zero: 0.25, full: 0.92, show: percent,
+      get(look, within) {
+        const all = settled(within, 10), five = union(lacerates(look).flatMap((a) => a.steps.map(([t, n], i) => [t, (a.steps[i + 1] || [a.to])[0], n])).filter(([, , n]) => n >= 5));
+        return length(all) ? { value: length(cross(five, all)) / length(all), fell: dropped(look) } : null;
+      },
+      fix: (m) => `Get Lacerate to 5 stacks and keep it there. It was at 5 for ${percent(m.value)} of the time.` + (m.fell.length ? ` It fell off at ${m.fell.slice(0, 3).map((d) => `${clock(d.t)} (${d.stacks})`).join(', ')}${m.fell.length > 3 ? ` and ${m.fell.length - 3} more` : ''}.` : '') },
+    // In our logs a Lacerate at 5 stacks hits for 85% of a Primal Bite, at 15 rage to its 20, so
+    // what counts is that one of them is pressed.
+    rate('fill', 'Lacerates, Bites and Swipes', ['Lacerate', 'Swipe', 'Primal Bite'], 28, 14, 31, 'Never let a press go by: Lacerate, or Swipe at several.'),
+    rate('bite', 'Primal Bites', 'Primal Bite', 5, 1.5, 6, 'A Primal Bite now and then is a little better than another Lacerate.', { only: knows('Primal Bite') }),
+    rate('maul', 'Mauls', 'Maul', 18, 7, 20, 'Maul whenever you have 35 rage or more.', { only: tanked }),
     shared('demo', 'Demoralized', ['Demoralizing Shout', 'Demoralizing Roar'], 8, 0.2, 0.88), shared('faerie', 'Faerie Fire', 'Faerie Fire', 8, 0.4, 0.97), big(8, [ELUNE, POTION]),
   ],
   medals: [['Mauled', 'maul', 20, 'Twenty Mauls a minute or more']],

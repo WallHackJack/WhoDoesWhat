@@ -264,3 +264,5 @@ img.spell { border-radius: 3px; flex: none; }
 /* How good a finisher was, as a mark on its row where it hit. */
 .marked > .hit { width: 6px; margin-left: 0; border-radius: 2px; z-index: 1; }
 .marked > .hit.plain { width: 4px; background: #fff; }
+.rage .line { stroke: #ff5a4a; stroke-width: 1.5; } .rage .fill { fill: #c8343a55; }
+.track .brim { background: #ffd10066; border-top: 2px solid #ffd100; z-index: 1; }

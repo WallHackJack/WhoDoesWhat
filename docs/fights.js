@@ -9,6 +9,7 @@
 //     casts:  [{ t, who, spell, on, begun, energy, cap, cost, points }],   t under 0 for just before the pull
 //     hits:   [{ t, who, spell, amount, crit }],   the few spells in KEEP_HITS
 //     gains:  [{ t, who, amount }],   energy given by anything but time
+//     rage:   { [who] = [[t, rage, cost]] },   out of 100 on every line that has it; null when they lived on something else
 //     dropped: [{ t, who, points }],   combo points left on a living target by building on another
 //     dps:    { [who] = [damage in each second] },
 //     deaths: [{ t, who, hits, spirit }],   the last few hits, and `spirit` for a priest who healed on a while as one
@@ -27,7 +28,7 @@
 
 // Del'lynar's Arcane Orb: thrown, and landing on whoever steps into it.
 const ORB = 1295752, ORB_HIT = 1295764;
-const EVENTS = /^(?:SPELL_(?:CAST_(?:SUCCESS|START)|ENERGIZE|MISSED|AURA_(?:APPLIED|REMOVED|REFRESH)|SUMMON|DAMAGE|PERIODIC_DAMAGE|HEAL|PERIODIC_HEAL|INTERRUPT|DISPEL)|SWING_(?:DAMAGE|MISSED)|RANGE_(?:DAMAGE|MISSED)|DAMAGE_SHIELD|UNIT_DIED)(?:_DOSE)?,/;
+const EVENTS = /^(?:SPELL_(?:CAST_(?:SUCCESS|START)|ENERGIZE|MISSED|AURA_(?:APPLIED|REMOVED|REFRESH)|SUMMON|DAMAGE|PERIODIC_DAMAGE|HEAL|PERIODIC_HEAL|INTERRUPT|DISPEL)|SWING_(?:DAMAGE|MISSED)|SWING_DAMAGE_LANDED(?=,C)|RANGE_(?:DAMAGE|MISSED)|DAMAGE_SHIELD|UNIT_DIED)(?:_DOSE)?,/;
 // Casts this long before a pull were for it, as in raid.js.
 const PREPULL = 20;
 // Nothing here has a longer cooldown than Rebirth's half hour.
@@ -50,7 +51,7 @@ function split(line, start) {
 }
 
 // Spells whose every hit matters on its own.
-const KEEP_HITS = /^(?:Death Mark|Ferocious Bite|Eviscerate|Execute|Mortal Strike|Shield Slam|Pyroblast|Ice Lance|Starfire|Mind Blast|Shadow Bolt|Conflagrate|Lightning Bolt|Chain Lightning|Aimed Shot|Raptor Strike|Hammer of Wrath|Judgement of (?:Command|Righteousness|Fury)|Primal Bite)$/;
+const KEEP_HITS = /^(?:Death Mark|Ferocious Bite|Eviscerate|Execute|Mortal Strike|Shield Slam|Pyroblast|Ice Lance|Starfire|Mind Blast|Shadow Bolt|Conflagrate|Lightning Bolt|Chain Lightning|Aimed Shot|Raptor Strike|Hammer of Wrath|Judgement of (?:Command|Righteousness|Fury)|Primal Bite|Lacerate)$/;
 
 // What spends combo points, all of them.
 const FINISHER = WDW.FINISHER = /^(?:Death Mark|Rupture|Eviscerate|Slice and Dice|Kidney Shot|Expose Armor|Rip|Ferocious Bite)$/;
@@ -170,7 +171,7 @@ WDW.fightReader = function (gaps = false) {
     rate[second] = (rate[second] || 0) + amount;
     const to = tallyOf(who).to;
     to[f[5]] = (to[f[5]] || 0) + amount;
-    if (mine && KEEP_HITS.test(name)) detail.hits.push({ t, who, spell: name, amount, crit });
+    if (mine && KEEP_HITS.test(name) && !(name === 'Lacerate' && f[0] === 'SPELL_PERIODIC_DAMAGE')) detail.hits.push({ t, who, spell: name, amount, crit });
     count(tallyOf(who).damage, mine ? name : `${name} (${f[2]})`, amount, crit);
   }
 
@@ -211,6 +212,19 @@ WDW.fightReader = function (gaps = false) {
     }
   }
 
+  // Rage (1), in tenths in the log, as it stood on this line for whoever the line describes.
+  function rage(f, t) {
+    const from = f[0].startsWith('SWING') ? 9 : 12, who = f[from + 10] && isPlayer(f[from]) && names[f[from]], kinds = f[from + 10];
+    if (!who || !kinds) return;
+    const i = kinds.split('|').indexOf('1'), all = detail.rage[who];
+    if (i < 0) { if (all && all.at(-1)[1] !== null) all.push([t, null, 0]); return; }
+    const part = (field) => +(f[field] || '').split('|')[i] || 0, cap = part(from + 12);
+    if (!cap) return;
+    const now = Math.round(part(from + 11) / cap * 100), cost = f[0] === 'SPELL_CAST_SUCCESS' ? Math.round(part(from + 13) / cap * 100) : 0, last = all && all.at(-1);
+    if (last && !cost && last[1] !== null && last[1] - last[2] === now) return;
+    (detail.rage[who] = all || []).push([t, now, cost]);
+  }
+
   function cast(f, at) {
     const who = f[2], spell = +f[9];
     if (AIR.test(f[10])) {
@@ -238,6 +252,9 @@ WDW.fightReader = function (gaps = false) {
       const kind = f[0];
       first = first ?? at;
       if (isPlayer(f[1])) names[f[1]] = f[2];
+      if (detail) rage(f, at - started);
+      // Only read for what the one hit has left.
+      if (kind === 'SWING_DAMAGE_LANDED') return;
       if (detail) witness(f, at - started);
       if (kind === 'UNIT_DIED') {
         // The last field marks one only playing dead.
@@ -317,7 +334,7 @@ WDW.fightReader = function (gaps = false) {
       // One that ran out where the log couldn't see.
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
+      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], rage: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], doings: [] };
       for (const c of recent) {
         if (at - c.at <= PREPULL) detail.casts.push({ ...c, t: c.at - at, begun: c.begun - at });
         (detail.last[c.who] = detail.last[c.who] || {})[c.spell] = at - c.at;
