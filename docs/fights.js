@@ -73,7 +73,7 @@ function split(line, start) {
 }
 
 // Spells whose every hit matters on its own.
-const KEEP_HITS = /^(?:Death Mark|Ferocious Bite|Eviscerate|Execute|Mortal Strike|Shield Slam|Pyroblast|Ice Lance|Starfire|Mind Blast|Shadow Bolt|Conflagrate|Lightning Bolt|Chain Lightning|Aimed Shot|Raptor Strike|Hammer of Wrath|Judgement of (?:Command|Righteousness|Fury)|Primal Bite|Lacerate)$/;
+const KEEP_HITS = /^(?:Death Mark|Ferocious Bite|Eviscerate|Execute|Mortal Strike|Shield Slam|Pyroblast|Ice Lance|Starfire|Mind Blast|Shadow Bolt|Conflagrate|Lightning Bolt|Chain Lightning|Aimed Shot|Multi-Shot|Raptor Strike|Hammer of Wrath|Judgement of (?:Command|Righteousness|Fury)|Primal Bite|Lacerate)$/;
 
 // Big ones cast on somebody, where it matters on whom.
 const GIVEN = WDW.GIVEN = /^(?:Innervate|Power Infusion|Pain Suppression|Lay on Hands|Light's Vigil|Fear Ward|Rebirth|Divine Intervention|Contingency Plan|Blessing of (?:Protection|Freedom|Sacrifice))$/;

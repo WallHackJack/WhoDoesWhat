@@ -456,6 +456,35 @@ function groundLane(look, bar) {
   return lane(bar.name, `${u.used} of ${u.possible}, ${whole(hits)} hits`, box, 'Each block is one Consecration, as wide as it burned and as tall as the hits it landed. The number is its hits', [bar.name]);
 }
 
+// Shots on one cooldown: a block for every press in its own color, as tall as all it did, with
+// how many a Multi-Shot hit. The picture is as wide as there is room for.
+function volleyLane(look, bar) {
+  const { seconds } = look.detail, u = look.uses(bar.spells, bar.cooldown, bar.resets, bar.shared), box = track(look, 'blocks volley'), scale = railWidth() / seconds;
+  box.append(...idleLines(look, bar, u));
+  const all = u.casts.map((c) => {
+    const name = look.name(c.spell), next = u.casts.find((x) => x.t > c.t && look.name(x.spell) === name);
+    return { c, name, hits: look.detail.hits.filter((h) => h.who === look.who && h.spell === name && h.t >= c.t - 0.05 && h.t < Math.min(c.t + 3, next ? next.t : Infinity)) };
+  });
+  const did = (x) => x.hits.reduce((n, h) => n + h.amount, 0), most = Math.max(...all.map(did), 1);
+  all.forEach((x, i) => {
+    const from = Math.max(0, x.c.t), px = Math.max(5, Math.min(FACE + 4, (all[i + 1] ? all[i + 1].c.t - from : Infinity) * scale - 1)), size = Math.min(FACE, Math.floor(px)), many = x.name === 'Multi-Shot' && x.hits.length, crits = x.hits.filter((h) => h.crit).length;
+    const block = piece('block', from, undefined, seconds, x.name, `Pressed at ${clock(x.c.t)}: ` + (x.hits.length ? `${whole(did(x))} damage${many ? ` to ${many === 1 ? 'one enemy' : many + ' enemies'}` : ''}${crits ? `, ${many > 1 ? `${crits} critical` : 'a critical'}` : ''}` : `it hit nothing${how(x.c)}`));
+    block.style.setProperty('--q', WDW.spellHue([x.name]) || 'var(--up)');
+    block.style.width = px + 'px';
+    block.style.left = `min(${from / seconds * 100}%, 100% - ${Math.ceil(px)}px)`;
+    const foot = (size >= 12 ? size + 2 : 6) + (many ? 13 : 0);
+    block.style.height = `calc(${foot}px + (100% - ${foot}px) * ${(did(x) / most).toFixed(3)})`;
+    if (!x.hits.length) block.classList.add('unhit');
+    if (crits) block.classList.add('crit');
+    const face = size >= 12 && WDW.spellPicture(x.name, size);
+    if (face) block.append(el('b', 'tile', face));
+    if (many && px >= 9) { const n = el('b', 'many', String(many)); n.style.bottom = (face ? size + 2 : 1) + 'px'; block.append(n); }
+    box.append(block);
+  });
+  const each = bar.spells.map((s) => [s, all.filter((x) => x.name === s)]).filter(([, l]) => l.length);
+  return lane(bar.name, `${u.used} of ${u.possible}`, box, `${each.map(([s, l]) => `${s} ${l.length}x, ${whole(Math.round(l.reduce((n, x) => n + did(x), 0) / l.length))} damage each`).join('. ')}${each.length ? '. ' : ''}They share one cooldown, so the thin gold line means neither was pressed. Each block is as tall as the damage it did, and the number is how many a Multi-Shot hit`, bar.spells);
+}
+
 // Everything they blew up: a block for each, as tall as the enemies it hit.
 function blastLane(look) {
   const { seconds } = look.detail, all = look.mine.filter((c) => WDW.BLASTS.includes(c.spell) && (c.t >= 0 || (c.blast && c.blast.hits.length)));
@@ -860,9 +889,10 @@ function raiderFight(raider, index) {
   // Everybody's Windfury has its own place on a fighter's page.
   const helps = helpsOf(sheet, look), help = helpLanes(look, helps);
   const drawn = sheet.bars.filter((bar) => has(bar) && !(bar.by === 'anyone' && helps.includes(bar.name)) && !(sheet.melee && bar.on === 'raid') && ((bar.on !== 'self' && !bar.maybe) || look.up(bar.spells, bar.on, 'anyone').length));
-  const low = sheet.strikes && sheet.strikes.low;
+  // Rows that show their own hits need none drawn for them.
+  const low = (sheet.strikes && sheet.strikes.low) || drawn.some((bar) => bar.volley && struck(bar));
   const draws = (bar) =>
-    (low && struck(bar) ? lowLane(look, sheet, bar) : bar.ground ? groundLane(look, bar) : bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
+    (bar.volley ? volleyLane(look, bar) : low && struck(bar) ? lowLane(look, sheet, bar) : bar.ground ? groundLane(look, bar) : bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
   // The finisher's presses share a row with its hits.
   const finisher = !low && WDW.FINISHER.test(strike) && sheet.strikes.all(look).length > 0, [below, ...more] = (finisher || low ? [undefined] : drawn.filter(struck).map(draws));
   const strikes = finisher ? blocksLane(look, sheet, drawn.find(struck)) : low ? [] : hitsLane(look, sheet, below), bars = [...(strikes.length ? strikes : below ? [below] : []), ...more, ...drawn.filter((bar) => (low || !struck(bar)) && !isBig(bar)).map(draws)];

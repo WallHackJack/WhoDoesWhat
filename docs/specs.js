@@ -243,22 +243,25 @@ const HAND = [rate('raptor', 'Raptor Strikes', 'Raptor Strike', 14, 3, 7, ready(
   rate('mongoose', 'Mongoose Bites', 'Mongoose Bite', 8, 1, 4.2, ready('Mongoose Bite'), { only: upClose })];
 const HAND_BARS = [['Raptor Strike', 6], ['Strider Kick', 8], ['Mongoose Bite', 5]].map(([name, cooldown]) => own(name, cooldown, { optional: true }));
 const AIMED = strikes('Aimed Shot', 'Aimed Shots');
+// One cooldown for the two (never within six seconds of each other in our logs), and Strider Kick's too.
+const VOLLEYS = ['Aimed Shot', 'Multi-Shot'], VOLLEY = own('Aimed and Multi-Shot', 7, { spells: VOLLEYS, shared: ['Strider Kick'], volley: true });
+const VOLLEYED = (weight, full) => rate('aimed', 'Aimed and Multi-Shots', VOLLEYS, weight, 1.5, full, 'They share a cooldown: press one of the two whenever it is ready.', { only: afar });
 sheet('beastmastery', 'Hunter', 'BeastMastery', 'Beast Mastery Hunter', 'damage', {
   strikes: AIMED,
-  bars: [...HUNTING, press('Summon Hawk', 6), press('Aimed Shot', 7), own('Multi-Shot', 6.5), ...HAND_BARS, own('Bestial Wrath', 120, { window: 18 }), PACE, own('Intimidation', 60), ELUNE, BREADTH, FRENZY],
+  bars: [...HUNTING, press('Summon Hawk', 6), VOLLEY, ...HAND_BARS, own('Bestial Wrath', 120, { window: 18 }), PACE, own('Intimidation', 60), ELUNE, BREADTH, FRENZY],
   marks: [
     rate('hawk', 'Summon Hawks', 'Summon Hawk', 20, 2.5, 7.4, 'Keep two hawks out: call one whenever it is ready.', { only: knows('Summon Hawk') }), STING(16),
-    rate('aimed', 'Aimed Shots', 'Aimed Shot', 14, 1.5, 6.3, ready('Aimed Shot'), { only: afar }), AUTO, ...HAND, MARKED, ASPECT,
+    VOLLEYED(14, 6.3), AUTO, ...HAND, MARKED, ASPECT,
     big(18, [own('Bestial Wrath', 120), PACE, ELUNE, FRENZY]),
   ],
   medals: [['Falconer', 'hawk', 7.4, 'A hawk nearly every time one was ready']],
 });
 sheet('marksmanship', 'Hunter', 'Marksmanship', 'Marksmanship Hunter', 'damage', {
   strikes: AIMED,
-  bars: [...HUNTING, own('Sniper Shot', 18), press('Aimed Shot', 7), press('Arcane Shot', 4.5), own('Multi-Shot', 6.5), ...HAND_BARS, PACE, ELUNE, BREADTH, FRENZY],
+  bars: [...HUNTING, own('Sniper Shot', 18), VOLLEY, press('Arcane Shot', 4.5), ...HAND_BARS, PACE, ELUNE, BREADTH, FRENZY],
   marks: [
     rate('sniper', 'Sniper Shots', 'Sniper Shot', 16, 1, 2.9, ready('Sniper Shot'), { only: knows('Sniper Shot') }),
-    rate('aimed', 'Aimed Shots', 'Aimed Shot', 16, 1.5, 5.6, ready('Aimed Shot'), { only: afar }), STING(16),
+    VOLLEYED(16, 5.6), STING(16),
     rate('arcane', 'Arcane Shots', 'Arcane Shot', 12, 3, 8.6, ready('Arcane Shot'), { only: afar }), AUTO, ...HAND, MARKED, ASPECT,
     big(16, [PACE, ELUNE, FRENZY]),
   ],
@@ -266,11 +269,11 @@ sheet('marksmanship', 'Hunter', 'Marksmanship', 'Marksmanship Hunter', 'damage',
 });
 sheet('survival', 'Hunter', 'Survival', 'Survival Hunter', 'damage', {
   strikes: strikes('Raptor Strike', 'Raptor Strikes'),
-  bars: [...HUNTING, onBoss('Immolation Trap'), ...HAND_BARS, own('Summon Hawk', 6), own('Aimed Shot', 7), own('Multi-Shot', 6.5), PACE, ELUNE, BREADTH, FRENZY],
+  bars: [...HUNTING, onBoss('Immolation Trap'), ...HAND_BARS, own('Summon Hawk', 6), VOLLEY, PACE, ELUNE, BREADTH, FRENZY],
   marks: [
     ...HAND, STING(16), ifKnown(kept('trap', 'Immolation Trap', 'Immolation Trap', 8, 0.05, 0.6), 'Immolation Trap'),
     rate('hawk', 'Summon Hawks', 'Summon Hawk', 14, 2.5, 7.4, ready('Summon Hawk'), { only: knows('Summon Hawk') }),
-    rate('aimed', 'Aimed Shots', 'Aimed Shot', 14, 1.5, 5.6, ready('Aimed Shot'), { only: afar }), AUTO, MARKED, ASPECT,
+    VOLLEYED(14, 5.6), AUTO, MARKED, ASPECT,
     big(14, [PACE, ELUNE, FRENZY]),
   ],
 });
@@ -590,6 +593,9 @@ const STACK = [['Death Wish', 30], ['Recklessness', 15], ["Elune's Light", 15], 
   ['Lightning Mastery', 15], ['Blade Flurry', 15], ['Adrenaline Rush', 15], ['Arcane Power', 15], ['Combustion', 12], ['Eye of the Beast', 20], ['Analyzing Weaknesses', 20], ["Blackhand's Breadth", 20]]
   .map(([name, lasts]) => ({ name, lasts, spells: [name], cooldown: (WDW.COOLDOWNS.find((c) => c.name === name) || { cooldown: 180 }).cooldown }));
 const DRUNK = { name: 'Combat potion', lasts: 30, spells: WDW.combatPotions, cooldown: WDW.POTION_SECONDS, shared: WDW.potionSpells };
+// It is the pet alone that hits harder, and what gives its hunter critical strikes gives the pet
+// none (25% with Elune's Light and 26% without in our logs). Rapid Fire speeds up both.
+const PET = 'Bestial Wrath', FOR_PETS = ['Rapid Fire'];
 const LOCKED = ['Eye of the Beast', 'Analyzing Weaknesses'];
 // Waiting longer than this for the other one isn't asked of anybody.
 const PATIENCE = 30;
@@ -613,6 +619,7 @@ WDW.stacking = function (look) {
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const [few, more] = [all[i], all[j]].sort((a, b) => a.presses.length - b.presses.length || b.cooldown - a.cooldown);
     if (LOCKED.includes(few.name) && LOCKED.includes(more.name)) continue;
+    if ([few, more].some((c) => c.name === PET) && ![few, more].some((c) => FOR_PETS.includes(c.name))) continue;
     const taken = new Set();
     for (const a of few.presses) {
       const shared = (b) => Math.min(a.to, b.to) - Math.max(a.t, b.t);
