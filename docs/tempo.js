@@ -64,6 +64,8 @@ function track(look, className = '') {
   for (const [a, b] of WDW.spans.without([[0, seconds]], look.open)) if (b - a > 1.5) box.append(piece('away', a, b, seconds));
   for (const [a, b] of look.adds) box.append(piece('away adds', a, b, seconds, 'On something else', `Hitting adds ${clock(a)} to ${clock(b)}, so not graded`));
   for (const [a, b] of look.dead) box.append(piece('dead', a, b, seconds, 'Dead', `${clock(a)} to ${clock(b)}`));
+  // Another main target, from its spawn to its death.
+  for (const f of look.focus) box.append(piece('turned', f.from, f.to, seconds));
   return box;
 }
 
@@ -121,6 +123,8 @@ function pressedLane(look, bar, label = bar.name) {
   return lane(label, bar.saved ? String(u.used) : `${u.used} of ${u.possible}`, box, bar.says, bar.spells);
 }
 
+WDW.pieces = { piece, track, lane, timed };
+
 function ticksLane(look, bar) {
   const box = track(look, 'pressed'), casts = look.casts(bar.spells).filter((c) => c.t >= 0);
   for (const c of casts) box.append(piece('press', c.t, undefined, look.detail.seconds, bar.name, `At ${clock(c.t)}` + (c.energy === null ? '' : ` with ${c.energy} energy`)));
@@ -165,7 +169,8 @@ function bossLane(look) {
     skull.append(WDW.picture('inv_misc_bone_humanskull_01', '', 14));
     box.append(skull);
   }
-  return [lane(boss.name, boss.died === undefined && !shown.pulls[fight].kill ? percent(boss.hp.at(-1)[1]) + ' left' : 'Killed', box, 'Its health, and who died when')];
+  const notes = WDW.focusOverlay(look, box, svg);
+  return [lane(boss.name, boss.died === undefined && !shown.pulls[fight].kill ? percent(boss.hp.at(-1)[1]) + ' left' : 'Killed', box, 'Its health, and who died when'), ...notes];
 }
 
 // The clock over some lanes, a line under the pointer through all of them, and the time it is at.
@@ -274,6 +279,9 @@ function raiderFight(raider, index) {
   const line = (rates) => rates.slice(0, Math.ceil(detail.seconds)).map((d, t) => [Math.min(t + 0.5, detail.seconds), d / most]);
   const damage = lane('Damage', isShort(look.damage / detail.seconds) + ' a sec', plot(look, 'pace', curve(line(mine), detail.seconds, 'mine'), ...(ghost ? [curve(line(theirs), detail.seconds, 'ghost')] : [])), 'Over the whole fight, pets included, as damage meters count it. The line is evened out over five seconds');
 
+  // What the boss did to them, and what everybody plays around.
+  const did = WDW.mechanicLanes(look, who), mechanics = did.length ? [el('h5', 'part', 'Boss mechanics'), ...did] : [];
+
   const first = grade && fixes(grade, 3);
   // How the race against it went, where both were there.
   const race = ghost && raceLine(mine, theirs, detail.seconds, ghost);
@@ -290,7 +298,7 @@ function raiderFight(raider, index) {
   ...(grade ? [marksList(grade)] : []),
   openerStrip(look, sheet),
   ...burstCards(look, sheet),
-  timed(look, damage, ...hitsLane(look, sheet), ...bars),
+  timed(look, damage, ...hitsLane(look, sheet), ...bars, ...mechanics),
   ...(ghost ? [el('p', 'note', `The pale line is this raider's best other pull here: number ${ghost.i + 1}, graded ${ghost.g.letter}. ${race}`)] : []));
 }
 
@@ -377,9 +385,11 @@ function fightView(index) {
   if (!detail || !detail.units.size) return [el('p', 'note', 'Too short to show anything.')];
   const look = nobody(detail), out = [];
   for (const raider of graded) { const view = raiderFight(raider, index); if (view) out.push(view); }
+  const mechanics = WDW.mechanicLanes(look);
+  if (mechanics.length) out.push(WDW.section('Boss mechanics', 'Bars are as tall as how many raiders or adds at once. Hover one for who and when.', timed(look, ...bossLane(look), ...mechanics)));
   const boss = look.bosses[target] || look.bosses[0];
   if (boss) {
-    const reach = look.bosses.length > 1 ? WDW.spans.cross(boss.melee.length ? boss.melee : look.open, [[0, boss.died ?? detail.seconds]]) : look.open;
+    const reach = look.bosses.length > 1 ? WDW.spans.cross(WDW.spans.cross(boss.melee.length ? boss.melee : look.open, [[0, boss.died ?? detail.seconds]]), look.main(boss)) : look.open;
     const lanes = WDW.RAID_DEBUFFS.filter((d) => look.up(d.spells, boss.guid, 'anyone').length).map((d) => keptLane(look, { ...d, by: 'anyone' }, boss.guid, reach));
     const missing = WDW.RAID_DEBUFFS.filter((d) => ['Sunder Armor', 'Faerie Fire', 'Curse of Recklessness', 'Curse of the Elements', 'Judgement of Wisdom'].includes(d.name) && !look.up(d.spells, boss.guid, 'anyone').length).map((d) => d.name);
     const pick = look.bosses.length > 1 ? [el('div', 'picks', ...look.bosses.map((b) => {
@@ -447,8 +457,8 @@ function nightView() {
       pips(r.pulls.map((g) => g && { share: g.score / 100, letter: g.letter, score: g.score }), (v) => `${v.letter}, ${Math.round(v.score)} out of 100`, 'tall')));
   })));
   const debuffs = WDW.RAID_DEBUFFS.map((d) => nightRow(d.name, (detail) => {
-    const look = nobody(detail), boss = look.bosses[0], share = boss && look.share(d.spells, boss.guid, 'anyone', look.open);
-    return boss && share !== null ? { share, of: length(look.open) } : null;
+    const look = nobody(detail), boss = look.bosses[0], within = boss && WDW.spans.cross(look.open, look.main(boss)), share = boss && look.share(d.spells, boss.guid, 'anyone', within);
+    return boss && share !== null ? { share, of: length(within) } : null;
   }, up)).filter(Boolean);
   if (debuffs.length) out.push(WDW.section('Debuffs on the boss', "Share of the time it was in reach. Where there are two, it's the one the raid hit most.", ...debuffs));
   const windfury = nightRow('Windfury Totem', (detail) => { const look = nobody(detail); return { share: look.share(['Windfury Totem'], 'raid', 'anyone', look.open) || 0, of: length(look.open) }; }, up);

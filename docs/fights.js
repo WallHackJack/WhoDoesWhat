@@ -13,7 +13,11 @@
 //     deaths: [{ t, who, hits, spirit }],   the last few hits, and `spirit` for a priest who healed on a while as one
 //     last:   { [who] = { [spell] = seconds before the pull } },
 //     wore:   { [who] = [spell] },   gear: { [who] = [[item, level, enchant, oil or stone]] },   as it began
-//     tally:  { [who] = blank() below } }
+//     tally:  { [who] = blank() below },
+//     enc:    the encounter's number,
+//     foes:   Map(guid -> { name, from, to, died, called }),   every creature not a raider's own, first and
+//             last seen; `called` when another of them summoned it
+//     doings: [{ t, guid, spell, begun }] }   what those cast, `begun` for the start of a cast
 // Times are seconds from the pull. A player goes by the name the log uses, which is what
 // raid.js piles by, and a creature by its guid. Pets and totems count for their owner.
 (function (WDW) {
@@ -164,6 +168,22 @@ WDW.fightReader = function (gaps = false) {
     totems.delete(who);
   }
 
+  // The other side: who was there from when to when, and what they cast (mechanics.js).
+  function witness(f, t) {
+    const kind = f[0];
+    for (const [guid, name] of [[f[1], f[2]], [f[5], f[6]]]) {
+      if (!guid || !isCreature(guid) || isPlayer(owners[guid] || '')) continue;
+      const foe = detail.foes.get(guid);
+      if (foe) foe.to = t; else detail.foes.set(guid, { name, from: t, to: t, died: undefined, called: false });
+    }
+    if (!detail.foes.has(f[1])) return;
+    if (kind === 'SPELL_SUMMON' && detail.foes.has(f[5])) detail.foes.get(f[5]).called = true;
+    if (kind === 'SPELL_CAST_SUCCESS' || kind === 'SPELL_CAST_START') {
+      spells[f[9]] = f[10];
+      detail.doings.push({ t, guid: f[1], spell: +f[9], begun: kind === 'SPELL_CAST_START' });
+    }
+  }
+
   function cast(f, at) {
     const who = f[2], spell = +f[9];
     if (AIR.test(f[10])) {
@@ -189,6 +209,7 @@ WDW.fightReader = function (gaps = false) {
     fields(f, at) {
       const kind = f[0];
       if (isPlayer(f[1])) names[f[1]] = f[2];
+      if (detail) witness(f, at - started);
       if (kind === 'UNIT_DIED') {
         // The last field marks one only playing dead.
         if (f[9] === '1') return;
@@ -200,7 +221,10 @@ WDW.fightReader = function (gaps = false) {
           if (before) before.spirit = true; else detail.deaths.push({ t, who: on, hits: (hurt[on] || []).filter((h) => t - h.t < 12) });
           hurt[on] = [];
         }
-        else if (detail && detail.units.has(on)) detail.units.get(on).died = at - started;
+        else if (detail) {
+          if (detail.units.has(on)) detail.units.get(on).died = at - started;
+          if (detail.foes.has(on)) detail.foes.get(on).died = at - started;
+        }
         return;
       }
       if (kind.startsWith('SPELL_AURA')) {
@@ -249,7 +273,7 @@ WDW.fightReader = function (gaps = false) {
       swings = [];
       if (gaps) { open.clear(); totems.clear(); }
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, spells, units: new Map(), auras: [], casts: [], hits: [], gains: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {} };
+      detail = { seconds: 0, spells, units: new Map(), auras: [], casts: [], hits: [], gains: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), doings: [] };
       for (const c of recent) {
         if (at - c.at <= PREPULL) detail.casts.push({ ...c, t: c.at - at, begun: c.begun - at });
         (detail.last[c.who] = detail.last[c.who] || {})[c.spell] = at - c.at;

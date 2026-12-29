@@ -33,6 +33,11 @@ Object.assign(WDW, { spans: { union, cross, without, settled, length, inside } }
 // Potions of every kind share this.
 WDW.POTION_SECONDS = 120;
 
+// Seconds to get to a new main target.
+const SWITCH = 5;
+// While a raider has one of these everything is free, so sitting on full energy wastes none.
+const FREE = ['Power Overwhelming'];
+
 const looks = new WeakMap();
 // One raider's view of one fight. Everything is worked out when first asked for.
 WDW.look = function (detail, who) {
@@ -46,17 +51,26 @@ class Look {
   constructor(detail, who) {
     this.detail = detail;
     this.who = who;
-    this.bosses = WDW.bossesOf(detail);
+    // An add everybody has to turn to is the boss for as long as it lives (mechanics.js).
+    this.focus = WDW.focusOf(detail);
+    this.bosses = [...new Set([...WDW.bossesOf(detail), ...this.focus.map((f) => f.unit).filter(Boolean)])];
     this.name = (id) => detail.spells[id];
     this.mine = detail.casts.filter((c) => c.who === who);
     this.dead = this.deadSpans();
     // When a boss was in reach of a weapon, and when this raider was alive to hit it.
-    this.open = union(this.bosses.flatMap((b) => b.melee));
+    this.open = without(union(this.bosses.flatMap((b) => cross(b.melee, this.main(b)))),
+      this.focus.flatMap((f) => [[f.from, f.from + SWITCH], ...(f.died === undefined ? [] : [[f.died, f.died + SWITCH]])]));
     // Busy with something else's weapon range, by their own melee: no time to answer for
     // what is on the boss.
-    const boss = new Set(this.bosses), at = (mine) => [...detail.units.values()].filter((u) => boss.has(u) === mine).flatMap((u) => u.from[who] || []);
-    this.adds = without(union(at(false)), union(at(true))).filter(([a, b]) => b - a > 3);
+    const boss = new Set(this.bosses), mine = this.bosses.flatMap((b) => cross(b.from[who] || [], this.main(b)));
+    const other = [...detail.units.values()].flatMap((u) => (boss.has(u) ? without(u.from[who] || [], this.main(u)) : u.from[who] || []));
+    this.adds = without(union(other), union(mine)).filter(([a, b]) => b - a > 3);
     this.spans = without(without(this.open, this.dead), this.adds);
+  }
+  // When this boss is the one to be on.
+  main(boss) {
+    const own = this.focus.filter((f) => f.unit === boss).map((f) => [f.from, f.to]);
+    return own.length ? own : without([[0, this.detail.seconds]], this.focus.map((f) => [f.from, f.to]));
   }
   get seconds() { return length(this.spans); }
   get alive() { return without([[0, this.detail.seconds]], this.dead); }
@@ -82,10 +96,15 @@ class Look {
   // Presses of any of `names` (or spell ids), the ones just before the pull included.
   casts(names) { return this.mine.filter((c) => names.includes(this.name(c.spell)) || names.includes(c.spell)); }
   // When a buff or debuff of these names was on: `on` is 'self', 'boss', or a guid; `by`
-  // is 'me' or 'anyone'.
+  // is 'me' or 'anyone'. On 'boss' only counts while that boss is the one to be on.
   auras(names, on, by) {
     const targets = on === 'self' ? [this.who] : on === 'boss' ? this.bosses.map((b) => b.guid) : [on];
-    return this.detail.auras.filter((a) => targets.includes(a.on) && names.includes(this.name(a.spell)) && (by !== 'me' || a.by === this.who));
+    const found = this.detail.auras.filter((a) => targets.includes(a.on) && names.includes(this.name(a.spell)) && (by !== 'me' || a.by === this.who));
+    if (on !== 'boss' || !this.focus.length) return found;
+    return found.flatMap((a) => cross([[a.from, a.to]], this.main(this.bosses.find((b) => b.guid === a.on))).map(([from, to]) => {
+      const before = a.steps.filter(([t]) => t <= from).at(-1);
+      return { ...a, from, to, steps: [...(before ? [[from, before[1]]] : []), ...a.steps.filter(([t]) => t > from && t < to)] };
+    }));
   }
   // Everything this raider put on a boss.
   get onBosses() { return this.detail.auras.filter((a) => a.by === this.who && this.bosses.some((b) => b.guid === a.on)); }
@@ -144,7 +163,7 @@ class Look {
       const full = a.t + Math.max(1.1, (b.cap - (a.energy - a.cost + got)) / 10);
       if (b.t > full) out.push([full, b.t]);
     }
-    return this.cappedSpans = cross(union(out), this.spans);
+    return this.cappedSpans = without(cross(union(out), this.spans), this.up(FREE, 'self', 'anyone'));
   }
   get damage() { return Object.values((this.detail.tally[this.who] || { damage: {} }).damage).reduce((sum, d) => sum + d[1], 0); }
   // The biggest hole in `spans` during the fight: [from, to].

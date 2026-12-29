@@ -1,0 +1,286 @@
+// What each boss does, as bars on the Tempo tab: debuffs on the raid, the boss's own phases,
+// its casts and its adds, and which add is the one to kill while it lives. The names are the
+// combat log's. A boss that isn't in MECHANICS still gets every debuff it put on anybody and
+// everything it summoned, only without a word on what they do.
+//
+// Rows: { kind, name, spells, says, ... }
+//   on    a debuff (or, with `helps`, a gift) on raiders. `self` for one the log says raiders
+//         put on themselves; `each` gives every raider a row, as tall as its stacks out of `each`.
+//   boss  something on the boss or an add of its own.
+//   cast  a tick for every time one went off, and with `stop` for every time one was begun.
+//   add   something that spawns: up from its spawn to its death. `lasts` for one that never dies.
+// `key` rows show in every raider's own chart too, not only in the raid's.
+(function (WDW) {
+'use strict';
+
+const row = (kind) => (name, says = '', more = {}) => ({ kind, name, spells: [name], says, ...more });
+const on = row('on'), boss = row('boss'), cast = row('cast'), add = row('add');
+const key = { key: true }, self = { self: true };
+
+// Adds that are the main target while they live, by encounter. Grades and uptimes follow.
+const FOCUS = { 3490: ['Avatar of Vengeance'] };
+
+const MECHANICS = {
+  // Onyxia
+  1084: [
+    add('Onyxian Whelp', 'They come in waves in the air phase'), add('Onyxian Lair Guard', 'Tank and kill', key), add('Onyxian Warder'),
+    boss('Breath', 'The deep breath across the room', key), cast('Flame Breath', 'Fire in front of her'), on('Engulfing Flames', 'Burning from the deep breath'),
+    on('Bellowing Roar', 'Fear on the whole raid'), cast('Blast Nova', "The Lair Guards' explosion"), cast('Knock Away', 'On the tank'), cast('Wing Buffet', 'Knocks back whoever is in front'),
+  ],
+  // Chillhowl
+  3491: [
+    boss('Frigid Squall', 'Pulls everyone in for 10 seconds, then a ground smash', key), on('Blizzard', 'Damage while the Squall pulls you in'),
+    on('Bitter Cold', 'Stacks on the tank for the whole fight, and Rime Slam hits harder for each', { stacks: 17 }), cast('Rime Slam', 'Hits the tank, harder with every Bitter Cold'),
+    on('Snowdrift', 'Standing in the snow'), cast('Stalagmite Upheaval', 'Two random raiders and everyone within 5 yards'), cast('Snowlder Toss', 'A boulder to step away from'), cast('Furious Smash', 'After each Squall: be out of 20 yards'),
+  ],
+  // Well of Sorrow
+  3483: [
+    on('Power Overwhelming', 'Everything you press is free and your haste climbs, but so does the damage you take. A dead Tear’s puddle takes it off', { helps: true, each: 40, self: true, key: true }),
+    add('Corrupted Tear', 'Each leaves a puddle that takes Power Overwhelming off', key),
+    cast('Merciless Flood', 'Frost damage to the whole raid'), cast('Hydraulic Press', 'A heavy hit on the tank'),
+  ],
+  // Khalith the Dreadspinner
+  3489: [
+    on('Fixate', 'Khalith walks after this raider: keep away from him', key), add('Coiled Gallows', 'Somebody is in the cocoon: break it', key),
+    on('Ruinous Blight', 'Poison on everyone: cleanse it'), cast('Dreadful Pierce', 'A heavy hit on the tank'),
+  ],
+  // Amethrax
+  3484: [
+    on('Geode Pulse', 'Arcane damage to the whole raid'), on('Jagged Wounds', 'Crystal Breaker hits harder for each: swap tanks', { self: true, stacks: 3 }), cast('Crystal Breaker', 'Everyone in front of him'),
+    cast('Amethyst Attunement', 'The small crystals fly in and leave an Unstable Amethyst', key), cast('Amethyst Expulsion', 'Small crystals fly out and leave an Unstable Amethyst', key), on('Unstable Amethyst', 'Standing too close to the big crystal'),
+  ],
+  // Elder Tangleclaw
+  3486: [
+    add('Fire Totem', 'Pulses fire, harder every time: kill it first', key), add('Wind Totem', 'He swings faster and faster while it stands', key), add('Water Totem', 'Locks raiders in bubbles', key), add('Earth Totem', 'Calls Raging Rumblers', key),
+    cast('Totemic Resurgence', 'All four totems at once, at 30%', key), boss('Furious Assault', "His attack speed from the Wind Totem", { on: 'Elder Tangleclaw', stacks: 21 }), on('Crushing Waters', 'In a bubble: break it'), add('Raging Rumbler', 'From the Earth Totem'), cast('Chain Lightning', 'Jumps to anyone within 5 yards'),
+  ],
+  // Del'lynar Songwood
+  3487: [
+    boss('Arcane Cascade', 'The images channel: get 8 yards away', key), on('Arcane Vulnerability', 'From taking an Arcane Orb: the next one hurts far more', key), cast('Arcane Orb', 'Up to three raiders can soak it for the rest'),
+    on('Runic Tempest', 'Hurts everyone within 5 yards: move out', key), cast('Inexorable Advance', 'They cross the room: run to the other side'), on('Overflowing Mana', 'Standing in the puddles'), on('Time Stop', 'The fight is over'),
+  ],
+  // Torment of the Sayaad
+  3485: [
+    on('Primal Attraction', 'Mind controlled until hit down to half health', key), boss('Love Crazed', 'Ravus and Darlissa too close together, or somebody reached them', key), on('Out With a Bang', 'Explodes after 6 seconds: carry it out', key),
+    on('Wicked Discharge', 'Standing in the circles left behind'), cast('Passion Nova', 'Both at once, within 30 yards'), cast('Ravish', 'A heavy hit on the tanks'),
+  ],
+  // Sonya Darkhallow
+  3490: [
+    add('Avatar of Vengeance', 'The main target while it lives: Sonya takes 99% less damage', key), boss('Assimilate', 'Sonya is stunned and takes more damage: burn her', { helps: true, key: true }),
+    on('Deepening Shadows', 'The lights are out: damage every second', key), on('Mark of the Raven', "An owl's beam: put a pillar between you", key), on('Trap of Night', 'Stepped on a rune and rooted', self),
+    on('Fan of Knives', 'Bleeding for 15 seconds'), on('Shadow Strike', 'The tank loses nearly all armor'), cast('Shadow Barrage', 'Three in every darkness: run 15 yards out'), on('Shadow Pool', 'Standing in a pool'),
+    add('Spirit of Vengeance', "Can't be killed, and leaves with the Avatar", { lasts: true }),
+  ],
+  // Bandalar, Summit Guardian
+  3337: [
+    boss('Force of Nature', 'Calls seven Treants', key), add('Treant', 'Gather and cleave them', key), on("Heaven's Wrath", 'Lightning strikes 10 yards around you when it ends', key), on('Entangling Roots', 'Rooted: dispel it'), cast('Wild Slash', 'Everyone in front of him'),
+  ],
+  // Old Gloomlurker
+  3338: [
+    add('Mist-Forgotten Horror', 'Hurts the whole raid until it dies: find it', { key: true, lasts: true }), boss('Renewing Fog', '', { on: 'Mist-Forgotten Horror' }), cast('Gruesome Wail', 'Damage to the raid'), cast('Mournful Blow', 'On the tank'),
+  ],
+  // Gharalis the Abyssal
+  3345: [
+    on('Boiling Scream', 'Damage over 30 seconds on everyone'), on('Vicious Bite', 'A bleed on the tank: swap'), on('Reeking Miasma', 'Hurts those near you: jump in the water', key), on('Rotting Spit', 'Standing in the pool'),
+    boss('Unstable Possession', 'He takes 20% more damage', { helps: true, key: true }), on('Piercing Wail', 'The fight is over'),
+  ],
+  // Kathris the Haunted
+  3346: [
+    boss('Soul Tether', 'Souls walk in: kill them before they reach her', key), add('Fragmented Soul', 'Each that lives gives everyone Malady', key), on('Malady', 'For every soul that got through', { stacks: 8 }),
+    { ...on('Soul Rip', 'A soul will leave you'), key: true }, on('Fractured Soul', 'Your soul is out', self), boss('Haunt', 'Pulses damage on everyone', key), cast('Shriek', 'Silences for 6 seconds: interrupt it', { stop: true }),
+    on('Shrouding Bolt', 'The next one on this tank hurts twice as much'), on('Tortured Mind'), on('Aura of Fear', 'Running in fear'), on('Shadow Vent', 'Standing in a puddle'),
+  ],
+  // Priestess of the Eclipse
+  3341: [
+    on('Lunar Mark', 'Leaves a Collapsing Star where it is dispelled', key), on('Umbral Mark', 'Leaves an Umbral Collapse where it is dispelled', key), on('Lunar Fire', 'Hurts everyone within 20 yards when it ends'), on('Umbral Fire', 'Hurts everyone within 20 yards when it ends'),
+    on('Collapsing Star', 'Slowed beside the star'), on('Umbral Collapse', 'Being pulled in'), boss('Astral Bulwark', 'Hitting her drains your mana: stop', key), boss('Lunar Cascade', 'Damage and three knockbacks', key), cast('Starfall', 'Arcane damage around the room'),
+  ],
+  // The Restoration of Ala'ro
+  3342: [
+    add('Huntress Sylandris', 'Makes every other add hit harder: kill first', key), add('Huntress Aelandra', 'Makes every other add hit harder: kill first', key), boss('Lunar Rage', 'A huge hit beside a Huntress: run', key),
+    add('Druid of the Talon', "Debilitates Ala'ro until it dies"), add('Druid of the Claw'), add('Blackthorne Sentinel'), on('Lucent Beam', 'Standing in the beam'),
+    on('Moonfire', 'From Elder Minderel'), on('Faerie Fire', 'Less armor: swap tanks'), { ...on('Prismatic Affliction', 'Bloom, Wither or Enfeeble: dispel it'), spells: ['Bloom', 'Wither', 'Enfeeble'] }, on('Cyclonic Winds', 'Caught by the tornado'),
+  ],
+  // Tracker Stillwind
+  3343: [
+    boss('Frosted Armaments', 'His blade chills', key), boss('Fiery Armaments', 'His blade burns everyone near the tank', key), boss('Enrage', 'At 15%: finish him', key), boss('Multi-Shot', 'A cone: move out of it', key),
+    on('Serrated Barb', 'Six raiders bleed'), on('Chilling Blade', 'Stacks on the tank', { stacks: 4 }), on('Pierce Armor', 'The tank loses 75% armor: swap'), cast('Freezing Arrow', 'Traps under three raiders'), cast('Howling Wind', 'Pushes everyone to the edge', key),
+  ],
+  // Ancient of Decay
+  3344: [
+    boss('Putrefaction', 'Mushrooms come up where you stood: move', key), { ...cast('Spore Explosion', 'The mushrooms go off') }, on('Mycosis', 'A disease: cleanse it', { self: true, key: true }), on('Spore-Scarred', 'More nature damage taken for each', { self: true, stacks: 3 }),
+    on('Rotting Breath', 'Less healing on the tank: swap', { stacks: 2 }), cast('Putrid Strike', 'On the tank'),
+  ],
+  // Time-Lost Battalion
+  3339: [
+    boss('Metamorphosis', 'Vaelorian turns into a demon', key), boss('Prismatic Aegis', "Break Astraea's shield", key), on('Fel Kindling', 'Hurts those near you: dispel it', key), on('Fel Fire', 'Standing in the fire'), on('Chaos Brand', 'On the tank'),
+    cast('Boulder Toss', 'Step out of its way'), cast('Avalanche Wave', 'Throws the raid in the air'), on('Curse of the Mountain', 'Rooted: decurse'), on('Arcane Bloom', 'Dispelling it hurts those near you'), on('Phasic Rend', 'Explodes on the raid when it ends', { stacks: 2 }),
+    add('Archer'), add('Huntress'), add('Dryad'), add('Treant Sapling'), add('Breath Stalker'), add('Arcane Bloom Stalker'), on('Slow Poison', 'From the Dryads'),
+  ],
+  // Sylvestris and Stormwraith
+  3340: [
+    boss("Elune's Grace", '', key), boss('Lightning Aura', '', key), on('Ruination', 'A curse: decurse it', key), on('Storm Leap', 'Slowed'), on('Rain of Arrows', 'Standing in the arrows'), on('Rupture', 'A bleed on the tank', { stacks: 2 }), cast('Ricochet', 'Jumps to those near you'), cast('Charged Shot', 'Knocks the tank back'),
+  ],
+  // Council of Thorns
+  3347: [
+    boss('Dire Cat Form', 'Baelin tears at his tank', key), boss('Dire Bear Form', 'Baelin roars', key), boss('Stun', 'Baelin takes 25% more damage', { helps: true, key: true }), boss('Empowering Roar', 'All four hit 10% harder for each', { stacks: 2 }), cast('Tranquility', 'Interrupt it', { stop: true, key: true }),
+    on('Emerald Weakness', 'Too close to Elder Sendariel: less healing', self), on('Astral Weakness', 'Too close to Lady Starsong: more arcane and nature damage', self), on('Mass Insect Swarm', 'A poison: cleanse it', key), on('Arcane Weakness', 'Standing in a puddle'), on('Moonfire'), on('Rake', 'On the tank'), cast('Starsurge'),
+  ],
+  // Nythus the Dreambound
+  3348: [
+    boss('Dreamless Waking', 'He is stunned and takes double damage', { helps: true, key: true }), on('Unstable Dream', 'Haste and mana for everyone', { helps: true, self: true, key: true }),
+    on('Crushing Brambles', 'Rooted until the brambles die', key), on('Breath of Decay', 'More nature damage on the tank: swap', { stacks: 2 }), cast('Emerald Lightning', 'Starts at the farthest raider'),
+  ],
+  // The Wild King
+  3349: [
+    boss('Dread Raven Form', '', key), boss('Spider Form', '', key), boss('Thunder Lizard Form', '', key), boss('Wild Form', 'All at once until the end', key), boss('Dreamfall', 'Damage to the whole raid from here on', key), boss('Convoke the Spirits', 'A Wild Spirit every 8 seconds from here on', key),
+    on('Fixate', 'A Wild Spirit is after this raider: keep it 10 yards off', key), add('Silken Tomb', 'Free whoever is inside', { lasts: true }), on('Dreadful Screech', 'Running in fear'), on('Malignancy', 'A poison: cleanse it', key), on('Assimilation', 'Standing in a pool, which heals him', self),
+    on('Dire Laceration', 'Half healing on the tank', { stacks: 2 }), on('Savage Slam', 'Stunned where he landed'), cast('Chain Lightning', 'Jumps, harder each time'), cast('Cosmic Wrath'),
+  ],
+};
+
+// The log's Dazed is from being hit in the back by anything.
+const DULL = /^Dazed$/;
+// Whoever put something on a raider, when it wasn't a raider or a pet.
+const FOE = /^(?:Creature|Vehicle|GameObject)-|^0*$/;
+
+// The adds to kill first in this fight, each { guid, name, unit, from, to, died }.
+WDW.focusOf = (detail) => [...detail.foes].filter(([, foe]) => (FOCUS[detail.enc] || []).includes(foe.name))
+  .map(([guid, foe]) => ({ guid, ...foe, to: foe.died ?? detail.seconds, unit: detail.units.get(guid) }));
+
+// The rows for a fight: what the table says of it, or all there is to say of a new boss.
+function rowsOf(detail) {
+  if (MECHANICS[detail.enc]) return MECHANICS[detail.enc];
+  const debuffs = new Set(detail.auras.filter((a) => (detail.foes.has(a.by) || /^0*$/.test(a.by)) && !FOE.test(a.on) && a.on !== 'raid').map((a) => detail.spells[a.spell]));
+  const adds = new Set([...detail.foes.values()].filter((f) => f.called).map((f) => f.name));
+  return [...[...adds].map((name) => add(name)), ...[...debuffs].filter((name) => name && !DULL.test(name)).map((name) => on(name))];
+}
+
+// ---------------------------------------------------------------------------
+// Drawing, with tempo.js's own pieces
+// ---------------------------------------------------------------------------
+
+const { el, clock } = WDW, { union } = WDW.spans;
+const some = (names, most = 8) => (names.length > most ? `${names.slice(0, most).join(', ')} and ${names.length - most} more` : names.join(', '));
+const people = (list, most) => some([...new Set(list)].map((who) => WDW.displayName(who)), most);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const long = (a, b) => plural(Math.max(1, Math.round(b - a)), 'second');
+
+// Bars as tall as how many of `spans` ([from, to, what]) run at once.
+function piled(box, look, spans, className, most, tell) {
+  const { piece } = WDW.pieces, { seconds } = look.detail, edges = [...new Set(spans.flatMap(([a, b]) => [a, b]))].sort((a, b) => a - b);
+  const steps = [];
+  for (let i = 1; i < edges.length; i++) {
+    const [a, b] = [edges[i - 1], edges[i]], now = spans.filter(([c, d]) => c <= a && d >= b);
+    // A blink between two is no step of its own.
+    if (now.length && b > a) steps.push([a, b, now]);
+  }
+  const top = most || Math.max(...steps.map(([, , now]) => now.length));
+  for (const [a, b, now] of steps) {
+    const node = piece(className, a, b, seconds, ...tell(a, b, now));
+    node.style.height = Math.max(25, Math.min(1, now.length / top) * 100) + '%';
+    box.append(node);
+  }
+}
+
+const aurasOf = (detail, r) => detail.auras.filter((a) => r.spells.includes(detail.spells[a.spell]) && (r.kind === 'boss' ? detail.foes.has(a.on) && FOE.test(a.by) && (!r.on || detail.foes.get(a.on).name === r.on)
+  : !FOE.test(a.on) && a.on !== 'raid' && (FOE.test(a.by) || (r.self && a.by === a.on))));
+
+// One raider's own time under something, as tall as its stacks where they count.
+function ownLane(look, r, who, label) {
+  const { piece, track, lane } = WDW.pieces, { detail } = look, { seconds } = detail, box = track(look, r.helps ? 'help' : 'foe');
+  const mine = aurasOf(detail, r).filter((a) => a.on === who), most = r.each || r.stacks;
+  let top = 1;
+  if (!mine.length) return null;
+  for (const a of mine) for (const [i, [from, n]] of (most ? a.steps : [[a.from, 1]]).entries()) {
+    const to = most && a.steps[i + 1] ? a.steps[i + 1][0] : a.to, node = piece('up', from, to, seconds, r.name, `${clock(a.from)} to ${clock(a.to)}, ${long(a.from, a.to)}` + (most ? `, at ${plural(n, 'stack')} here` : ''));
+    top = Math.max(top, n);
+    if (most) { node.classList.add('step'); node.style.height = (most > 9 ? 45 + 55 * Math.min(1, n / most) : Math.max(20, Math.min(1, n / most) * 100)) + '%'; }
+    box.append(node);
+  }
+  return lane(label || r.name, most ? plural(top, 'stack') : plural(mine.length, 'time'), box, r.says, r.spells);
+}
+
+const DRAW = {
+  on(look, r) {
+    const { track, lane } = WDW.pieces, { detail } = look, auras = aurasOf(detail, r), box = track(look, r.helps ? 'help' : 'foe');
+    if (!auras.length) return [];
+    const wearers = [...new Set(auras.map((a) => a.on))];
+    const at = (a, t) => a.steps.filter(([s]) => s <= t + 0.01).at(-1)?.[1] || 1;
+    piled(box, look, auras.map((a) => [a.from, Math.max(a.to, a.from + 0.3), a]), 'up', 0, (a, b, now) => [r.name,
+      `${clock(a)} to ${clock(b)}, on ${r.stacks ? some(now.map(([, , x]) => `${WDW.displayName(x.on)} (${at(x, a)})`)) : people(now.map(([, , x]) => x.on))}`]);
+    const all = lane(r.name, plural(wearers.length, 'raider'), box, r.says, r.spells);
+    return r.each ? [all, ...wearers.sort().map((who) => ownLane(look, r, who, WDW.raiderLabel(who)))] : [all];
+  },
+  boss(look, r) {
+    const { piece, track, lane } = WDW.pieces, { detail } = look, auras = aurasOf(detail, r), box = track(look, r.helps ? 'help' : 'phase');
+    if (!auras.length) return [];
+    if (r.stacks) for (const a of auras) a.steps.forEach(([from, n], i) => {
+      const node = piece('up step', from, (a.steps[i + 1] || [a.to])[0], detail.seconds, r.name, `${plural(n, 'stack')} on ${detail.foes.get(a.on).name} at ${clock(from)}`);
+      node.style.height = Math.max(20, Math.min(1, n / r.stacks) * 100) + '%';
+      box.append(node);
+    });
+    const spans = union(auras.map((a) => [a.from, a.to]));
+    if (!r.stacks) for (const [a, b] of spans) box.append(piece('up', a, b, detail.seconds, r.name, `${clock(a)} to ${clock(b)}, ${long(a, b)}, on ${some([...new Set(auras.filter((x) => x.from < b && x.to > a).map((x) => detail.foes.get(x.on).name))])}`));
+    return [lane(r.name, plural(spans.length, 'time'), box, r.says, r.spells)];
+  },
+  cast(look, r) {
+    const { piece, track, lane } = WDW.pieces, { detail } = look, all = detail.doings.filter((c) => r.spells.includes(detail.spells[c.spell]));
+    // Begun casts matter where stopping them is the point; it is known by nothing coming of them.
+    const ticks = [];
+    for (const c of all.filter((c) => c.begun === !!r.stop)) if (!ticks.length || c.t - ticks.at(-1).t > 0.4) ticks.push(c);
+    if (!ticks.length) return [];
+    const done = (c) => all.some((x) => !x.begun && x.guid === c.guid && x.t >= c.t && x.t < c.t + 6), box = track(look, 'phase');
+    for (const c of ticks) box.append(piece('press' + (r.stop && !done(c) ? ' stopped' : ''), c.t, undefined, detail.seconds, r.name, `At ${clock(c.t)}` + (detail.foes.has(c.guid) ? ` from ${detail.foes.get(c.guid).name}` : '') + (r.stop ? (done(c) ? ', and it went off' : ', and it never went off') : '')));
+    return [lane(r.name, r.stop ? `${ticks.filter((c) => !done(c)).length} of ${ticks.length} stopped` : plural(ticks.length, 'time'), box, r.says, r.spells)];
+  },
+  add(look, r) {
+    const { piece, track, lane } = WDW.pieces, { detail } = look, all = [...detail.foes.values()].filter((f) => f.name === r.name).sort((a, b) => a.from - b.from);
+    if (!all.length) return [];
+    // One that nobody was seen to kill lasted at least until it was last seen.
+    const spans = all.map((f) => [f.from, Math.max(f.died ?? f.to, f.from + 0.5), f]), box = track(look, 'spawned');
+    piled(box, look, spans, 'up', 0, (a, b, now) => [r.name, (now.length > 1 ? `${now.length} up, ${clock(a)} to ${clock(b)}` : `Up ${clock(now[0][0])} to ${clock(now[0][1])}`)
+      + (now.length === 1 ? (now[0][2].died === undefined ? r.lasts ? '' : ', not killed' : `, killed in ${long(now[0][0], now[0][1])}`) : '')]);
+    let last = -9;
+    for (const [from] of spans) { if (from - last > 1) box.append(piece('spawn', from, undefined, detail.seconds, r.name, `${spans.filter(([a]) => a >= from && a <= from + 1).length > 1 ? spans.filter(([a]) => a >= from && a <= from + 1).length + ' spawn' : 'Spawns'} at ${clock(from)}`)); last = from; }
+    const dead = all.filter((f) => f.died !== undefined);
+    if (all.length <= 12) for (const f of dead) {
+      const skull = piece('skull', f.died, undefined, detail.seconds, r.name, `Died at ${clock(f.died)}, after ${long(f.from, f.died)}`);
+      skull.append(WDW.picture('inv_misc_bone_humanskull_01', '', 14));
+      box.append(skull);
+    }
+    return [lane(r.name, r.lasts ? plural(all.length, 'spawn') : `${dead.length} of ${all.length} killed`, box, r.says)];
+  },
+};
+
+// The raid's rows, or with `who` only what touched that raider and what everybody plays around.
+WDW.mechanicLanes = function (look, who) {
+  const out = [];
+  for (const r of rowsOf(look.detail)) {
+    if (!who) out.push(...DRAW[r.kind](look, r));
+    else if (r.kind === 'on') out.push(ownLane(look, r, who));
+    else if (r.key) out.push(...DRAW[r.kind](look, r));
+  }
+  return out.filter(Boolean);
+};
+
+// The health of the add to kill first, over the boss's own, with its spawn and death marked.
+WDW.focusOverlay = function (look, box, svg) {
+  const { piece } = WDW.pieces, { seconds } = look.detail, out = [];
+  for (const f of look.focus) {
+    if (f.unit && f.unit.hp.length) {
+      const points = [[f.from, 1], ...f.unit.hp, [f.to, f.died === undefined ? f.unit.hp.at(-1)[1] : 0]].map(([t, y]) => `${(t / seconds * 1000).toFixed(1)},${((1 - y) * 100).toFixed(1)}`);
+      box.querySelector('svg').append(svg('g', { class: 'focus' }, svg('path', { class: 'fill', d: `M${(f.from / seconds * 1000).toFixed(1)},100 L${points.join(' L')} L${(f.to / seconds * 1000).toFixed(1)},100 Z` }), svg('path', { class: 'line', d: `M${points.join(' L')}` })));
+    }
+    const left = f.unit && f.unit.hp.length ? Math.round(f.unit.hp.at(-1)[1] * 100) : 100, end = f.died === undefined ? `not killed, ${left}% left` : `killed at ${clock(f.died)}, after ${long(f.from, f.died)}`;
+    box.append(piece('spawn', f.from, undefined, seconds, f.name, `Spawns at ${clock(f.from)}`));
+    if (f.died !== undefined) {
+      const skull = piece('skull', f.died, undefined, seconds, f.name, `Died at ${clock(f.died)}, after ${long(f.from, f.died)}`);
+      skull.append(WDW.picture('inv_misc_bone_humanskull_01', '', 14));
+      box.append(skull);
+    }
+    out.push(el('p', 'note key', el('span', '', el('i', 'focus'), `${f.name}: the main target from ${clock(f.from)}, ${end}`)));
+  }
+  return out;
+};
+})(globalThis.WDW = globalThis.WDW || {});
