@@ -219,7 +219,7 @@ function pressedLane(look, bar, label = bar.name) {
   return lane(label, bar.saved ? String(u.used) : !u.possible && wait > 0 ? 'on cooldown' : `${u.used} of ${u.possible}`, box, bar.says, bar.spells);
 }
 
-WDW.pieces = { piece, track, lane, timed, colored };
+WDW.pieces = { piece, track, lane, timed, colored, iconed, railWidth };
 
 function ticksLane(look, bar) {
   const box = colored(track(look, 'pressed'), bar), casts = look.casts(bar.spells).filter((c) => c.t >= 0);
