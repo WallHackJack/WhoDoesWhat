@@ -803,6 +803,58 @@ function UI.AttachDrag(region, frame)
     end)
 end
 
+-- Let a window be made taller or shorter by dragging its bottom edge, no key
+-- held. A grip line in the middle of the edge marks it. `Bounds(frame)` returns
+-- the least and greatest height as a drag starts; `OnStop(frame)` runs once it
+-- ends, with the window at its new height. `frame.resizing` is set in between.
+function UI.AddBottomResize(frame, tip, Bounds, OnStop)
+    frame:SetResizable(true)
+    local handle = CreateFrame("Button", nil, frame)
+    -- Above the tab panel and its pages, or they would take the mouse first.
+    handle:SetFrameLevel(frame:GetFrameLevel() + 20)
+    handle:SetPoint("BOTTOMLEFT", 6, 0)
+    handle:SetPoint("BOTTOMRIGHT", -6, 0)
+    handle:SetHeight(UI.INSET + 6)
+    handle:SetHitRectInsets(0, 0, 0, -4)
+    local grip = handle:CreateTexture(nil, "ARTWORK")
+    grip:SetSize(40, 2)
+    grip:SetPoint("CENTER")
+    local function PaintGrip(lit)
+        local shade = lit and 0.8 or 0.35
+        grip:SetColorTexture(shade, shade, shade, lit and 1 or 0.8)
+    end
+    PaintGrip(false)
+
+    local function Finish()
+        if not frame.resizing then return end
+        frame.resizing = nil
+        frame:StopMovingOrSizing()
+        PaintGrip(handle:IsMouseOver())
+        OnStop(frame)
+    end
+    handle:SetScript("OnMouseDown", function(_, button)
+        if button ~= "LeftButton" then return end
+        local width = frame:GetWidth()
+        local least, greatest = Bounds(frame)
+        if frame.SetResizeBounds then
+            frame:SetResizeBounds(width, least, width, greatest)
+        else
+            frame:SetMinResize(width, least)
+            frame:SetMaxResize(width, greatest)
+        end
+        GameTooltip:Hide()
+        frame.resizing = true
+        frame:StartSizing("BOTTOM")
+    end)
+    handle:SetScript("OnMouseUp", Finish)
+    -- Escape can close the window mid-drag.
+    handle:SetScript("OnHide", Finish)
+    handle:SetScript("OnEnter", function() PaintGrip(true) end)
+    handle:SetScript("OnLeave", function() PaintGrip(frame.resizing) end)
+    UI.AddTooltip(handle, tip, nil, nil, true)
+    return handle
+end
+
 --------------------------------------------------------------------------------
 -- Scrolling
 --------------------------------------------------------------------------------

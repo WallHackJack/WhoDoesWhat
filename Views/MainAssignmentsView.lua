@@ -3,7 +3,8 @@ local UI = select(2, ...).UI
 local L = select(2, ...).L
 local Fill = select(2, ...).Fill
 
--- Main /wdw window: one fixed-size window, one tab per page.
+-- Main /wdw window: one window of fixed width, one tab per page. Dragging its
+-- bottom edge makes it taller.
 --
 --   Members  Blessings  Assignments  Buff Grid  Calculator  Blasted Lands  Settings   Logs  About
 --
@@ -53,6 +54,9 @@ local WINDOW_W = 900
 local WINDOW_H = 560
 -- Page key -> the content height that page asked for.
 local pageHeights = {}
+-- The height the bottom edge was dragged to, kept on every tab until /reload.
+-- Nil until then, and again once it is dragged back to the shortest.
+local draggedHeight = nil
 
 local SETTINGS_ICON = "|T" .. UI.GEAR_ICON .. ":14:14:0:0|t "
 local ISSUE_MARKUP = " |T" .. UI.WARNING_ICON .. ":14:14:0:0|t"
@@ -419,16 +423,23 @@ local function BuildBoardPage(f, page, key)
     page:HookScript("OnShow", function() RefreshBoard(f) end)
 end
 
--- Size the window to the selected page's request. It resizes from the top: the
--- window is re-anchored by its top-left first, so the title bar and the tab row
--- hold still and only the bottom edge moves. Never below WINDOW_H, and never
--- past the bottom of the screen -- the page scrolls beyond that.
-local function ApplyWindowHeight(f)
+-- The height the selected page gets on its own, before any dragging.
+local function PageWindowHeight(f)
     -- The window's chrome above and below a page: title bar, tab row, the
     -- panel's border and the page's inset in it (UI.AddTabs).
     local chromeH = f.tabTop + UI.TAB_H - UI.TAB_LIP + UI.INSET + 20
     local request = pageHeights[f.selectedPage]
-    local height = request and (request + chromeH) or WINDOW_H
+    return math.max(WINDOW_H, request and (request + chromeH) or 0)
+end
+
+-- Size the window to the selected page's request, or to the height it was
+-- dragged to when that is taller. It resizes from the top: the
+-- window is re-anchored by its top-left first, so the title bar and the tab row
+-- hold still and only the bottom edge moves. Never below WINDOW_H, and never
+-- past the bottom of the screen -- the page scrolls beyond that.
+local function ApplyWindowHeight(f)
+    if f.resizing then return end -- the drag has it; its end applies this
+    local height = math.max(PageWindowHeight(f), draggedHeight or 0)
     local top, left = f:GetTop(), f:GetLeft()
     if top and left then
         f:ClearAllPoints()
@@ -436,6 +447,20 @@ local function ApplyWindowHeight(f)
         height = math.min(height, top)
     end
     f:SetHeight(math.max(WINDOW_H, height))
+end
+
+-- How far the bottom edge can be dragged: from the page's own height down to
+-- the bottom of the screen.
+local function DragBounds(f)
+    local top = f:GetTop() or WINDOW_H
+    local least = math.max(WINDOW_H, math.min(PageWindowHeight(f), top))
+    return least, math.max(least, top)
+end
+
+local function OnDragged(f)
+    local height = f:GetHeight()
+    draggedHeight = height > DragBounds(f) + 1 and height or nil
+    ApplyWindowHeight(f)
 end
 
 -- Build the window once and reuse it: the chrome and the tab row. Every page is
@@ -498,6 +523,7 @@ local function EnsureMainFrame()
     }, { initial = "members", colors = THEME.tabs })
     for key, color in pairs(PAGE_COLORS) do UI.SetTabPageColor(pages[key], color) end
 
+    UI.AddBottomResize(f, L.MAIN_RESIZE_TIP, DragBounds, OnDragged)
     f:OnTabSelected(function() ApplyWindowHeight(f) end)
     f:HookScript("OnShow", ApplyWindowHeight)
     f:HookScript("OnShow", UpdateTabs)
