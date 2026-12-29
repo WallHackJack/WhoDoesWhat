@@ -197,7 +197,4 @@ WDW.readySection = function (graded, detail) {
     ...all.map((r) => el('div', 'ready-row', WDW.raiderLabel(r.who), el('div', 'share ' + over(r.ready.share), percent(r.ready.share)), el('div', 'worth ' + (Math.round(r.ready.points) < 0 ? 'down' : 'up'), signed(r.ready.points)), el('div', 'ready-icons', ...inOrder(r.ready).filter((p) => !p.unseen).map((p) => face(p, 26)))))),
     el('p', 'note', 'What everyone had on themselves as the fight began: flask, food, elixirs and weapon, against the best for their spec. Green is the best there is, pink a bonus that can take it past 100%, yellow has a better choice and dim is missing; hover for which. The points go on their grade.'));
 };
-
-// { share, of: 1 } for a row of pips, by fight.
-WDW.readyShare = (sheet, detail, who) => { const r = WDW.readyAt(sheet, detail, who); return r && { share: r.share, of: 1, over: over(r.share) }; };
 })(globalThis.WDW = globalThis.WDW || {});
