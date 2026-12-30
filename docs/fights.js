@@ -550,6 +550,7 @@ WDW.fightReader = function (gaps = false) {
       if (kind === 'SPELL_ENERGIZE') {
         if (f[33] === '0' && MANA.test(f[10]) && detail.mana[f[6]]) detail.mana[f[6]].got.push([at - started, +f[9], +f[31]]);
         if (isPlayer(f[5]) && f[33] === '3') tallyOf(f[6]).spilled.energy += +f[32] || 0;
+        if (isPlayer(f[5]) && f[33] === '0' && WDW.MANA_POTIONS[f[9]]) detail.drank.push({ t: at - started, who: f[6], amount: +f[31], over: +f[32] || 0, spell: +f[9] });
         if (isPlayer(f[5]) && f[33] === '3') detail.gains.push({ t: at - started, who: f[6], amount: +f[31], over: +f[32] || 0, spell: +f[9] });
       } else if (kind === 'SPELL_INTERRUPT' || kind === 'SPELL_DISPEL') {
         const who = isPlayer(f[1]) ? f[2] : ownerOf(f[1]);
@@ -587,7 +588,7 @@ WDW.fightReader = function (gaps = false) {
       // One that ran out where the log couldn't see.
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, health: {}, dropped: [], form: {}, aspect: {}, dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], totems: [], doings: [] };
+      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], drank: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, health: {}, dropped: [], form: {}, aspect: {}, dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], totems: [], doings: [] };
       for (const who in might) detail.power[who] = [[0, might[who]]];
       for (const who in holy) if (holy[who].up && at - holy[who].at < CRUSADER) detail.holy[who] = { procs: [], up: [[0, holy[who].up]] };
       for (const c of recent) {

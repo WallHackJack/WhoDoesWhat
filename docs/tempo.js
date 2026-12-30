@@ -79,7 +79,7 @@ function track(look, className = '', reach = false, lasting = false) {
   // Another main target, from its spawn to its death.
   for (const f of look.focus) if (!f.brief) box.append(piece('turned', f.from, f.to, seconds));
   for (const [a, b] of look.chased) box.append(piece('chased', a, b, seconds, 'Fixated', `${clock(a)} to ${clock(b)}, ${b - a < 0.5 ? 'under a second' : b - a < 1.5 ? '1 second' : `${Math.round(b - a)} seconds`}: it is after this raider. Graded as usual`));
-  for (const h of look.held) box.append(piece('held', h.from, h.to, seconds, h.says, `${h.spell}, ${clock(h.from)} to ${clock(h.to)}, so this time isn't graded`));
+  for (const h of look.held) box.append(piece('held', h.from, h.to, seconds, h.says, `${h.spell}, ${clock(h.from)} to ${clock(h.to)}, ${h.graded ? 'and it can be dodged, so this time is graded' : "so this time isn't graded"}`));
   for (const [a, b] of look.brief) box.append(piece('turned brief', a, b, seconds, 'Totems are the main target', `${clock(a)} to ${clock(b)}, so what is kept on the boss isn't counted`));
   return box;
 }
@@ -135,7 +135,8 @@ function leavingOut(row, look, name, counted, within = look.spans) {
   const brief = look.focus.filter((f) => f.brief), names = [...new Set(brief.map((f) => f.name))], kind = names[0] && names[0].split(' ').at(-1);
   if (look.who) {
     take('dead', look.dead);
-    take([...new Set(look.held.map((h) => h.says.toLowerCase()))].join(' or '), look.held.map((h) => [h.from, h.to]));
+    const held = look.held.filter((h) => !h.graded);
+    take([...new Set(held.map((h) => h.says.toLowerCase()))].join(' or '), held.map((h) => [h.from, h.to]));
   }
   // Getting back from a target, or to the next, takes a moment too.
   take(names.length > 1 && names.every((n) => n.endsWith(kind)) ? `with a ${kind} up` : `for ${names.join(' and ')}`, WDW.spans.union(brief.map((f) => [f.from, f.to + WDW.SWITCH])));
@@ -162,7 +163,7 @@ function iconed(press) {
 const SPENDERS = ['Rupture', 'Slice and Dice', 'Death Mark', 'Eviscerate', 'Expose Armor', 'Kidney Shot', 'Rip', 'Ferocious Bite'], spends = (bar) => SPENDERS.includes(bar.name);
 // A finisher's combo points, where the log could tell.
 const sent = (c) => (c.points > 0 ? el('b', 'sent', String(c.points)) : '');
-const withPoints = (c) => (c.points > 0 ? ` with ${c.points} combo point${c.points === 1 ? '' : 's'}${c.worth ? `, counted as ${c.worth} while everything is free` : ''}` : '');
+const withPoints = (c) => (c.points > 0 && !WDW.SPELLS[c.spell] ? ` with ${c.points} combo point${c.points === 1 ? '' : 's'}${c.worth ? `, counted as ${c.worth} while everything is free` : ''}` : '');
 // A press that came to nothing: gray, smaller and in front of the ones beside it. One that hit
 // critically has a yellow border.
 const FAILED = { MISS: 'Missed', DODGE: 'Dodged', PARRY: 'Parried', IMMUNE: 'Immune', EVADE: 'Evaded', RESIST: 'Resisted', DEFLECT: 'Deflected', REFLECT: 'Reflected' };
@@ -336,6 +337,9 @@ function idleLines(look, bar, u) {
   });
 }
 
+// What a mana potion had no room for, for its hover text.
+const thousands = (n) => n.toLocaleString('en-US');
+const spilt = (m) => (m && m.over ? `. ${thousands(m.over)} of its ${thousands(m.given)} mana went over full${m.lucky ? `, ${m.lucky < m.over ? `${thousands(m.lucky)} of that` : 'but only'} because it gave more than usual` : ''}` : '');
 // Pressed: the press, a full bar only for as long as it left a buff or a debuff, and the time
 // it was ready again.
 function pressedLane(look, bar, label = bar.name) {
@@ -360,10 +364,10 @@ function pressedLane(look, bar, label = bar.name) {
     const brew = full && bar.potion && WDW.potionHue(name);
     if (brew) full.style.setProperty('--hue', brew);
     if (full) box.append(full);
-    const filled = WDW.overfilled(look, c);
-    const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${onWhom(look, c)}${withPoints(c)}${how(c)}${filled && filled.over ? `. ${filled.over} of its ${filled.given} energy went over the cap` : ''}`);
+    const filled = WDW.overfilled(look, c), mana = WDW.overMana(look, c);
+    const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${onWhom(look, c)}${withPoints(c)}${how(c)}${filled && filled.over ? `. ${filled.over} of its ${filled.given} energy went over the cap` : ''}${spilt(mana)}`);
     asMissed(press, c);
-    if (filled && filled.bad) press.classList.add('over');
+    if ((filled && filled.bad) || (mana && mana.bad)) press.classList.add('over');
     const item = WDW.SPELLS[c.spell];
     const face = item ? WDW.picture(item[2], item[1], 26) : (bar.cooldown >= 20 || spends(bar) || bar.cooldown / seconds * railWidth() >= 25) && WDW.spellPicture(name);
     if (face) { iconed(press); press.append(face, spends(bar) ? sent(c) : ''); }
@@ -1200,8 +1204,9 @@ function iconsLane(look, spells, label = WDW.raiderLabel(look.who)) {
     }
   }
   for (const c of casts) {
-    const item = WDW.SPELLS[c.spell], press = piece('press iconed', Math.max(0, c.t), undefined, seconds, item[1], c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}`);
+    const item = WDW.SPELLS[c.spell], mana = WDW.overMana(look, c), press = piece('press iconed', Math.max(0, c.t), undefined, seconds, item[1], c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${spilt(mana)}`);
     iconed(press);
+    if (mana && mana.bad) press.classList.add('over');
     press.append(WDW.picture(item[2], item[1], 20));
     box.append(press);
   }
