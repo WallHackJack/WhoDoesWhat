@@ -5,9 +5,9 @@
 //     pulls: [{ enc, boss, at, end, kill, worn: Map(guid -> [[caster guid, spell]]),
 //               enchants: Map(guid -> [enchant id]) }],
 //     casts: [{ at, guid, spell }], deaths: [{ at, guid }],
-//     chiliProcs: [{ at, guid }], ended: [{ at, guid, spell }], gaps }
+//     chiliProcs: [{ at, guid }], ended: [{ at, guid, spell }], faded: [{ at, guid, spell }], gaps }
 // where `gaps` says the source leaves out what happens between fights and `ended` is
-// then the consumable buffs seen to end,
+// then the consumable buffs seen to end (`faded` is a log file's, which has the rest as well),
 // with times in seconds since 1970. pile() sorts that into fights the way
 // Tools/ReadCombatLog.ps1 does (keep the two in step, bar betweenFights), tally() turns spells into
 // consumables for this page, and encode() makes the text WhoDoesWhat imports
@@ -24,7 +24,7 @@ const CHILI_EAT = 15852, CHILI_SECONDS = 600;
 WDW.CHILI_PROC = 15851;
 
 WDW.newRaid = (map, zone) => ({ map, zone, last: 0, names: {}, classes: {}, specs: {},
-  pulls: [], casts: [], deaths: [], chiliProcs: [], ended: [], gaps: false });
+  pulls: [], casts: [], deaths: [], chiliProcs: [], ended: [], faded: [], gaps: false });
 
 // ---------------------------------------------------------------------------
 // The combat log file
@@ -74,7 +74,7 @@ function readCombatant(line, guid, pull, raid) {
 }
 
 const WANTED = ['SPELL_CAST_SUCCESS,Player-', 'ZONE_CHANGE,', 'ENCOUNTER_START,',
-  'ENCOUNTER_END,', 'COMBATANT_INFO,', 'UNIT_DIED,'];
+  'ENCOUNTER_END,', 'COMBATANT_INFO,', 'UNIT_DIED,', 'SPELL_AURA_REMOVED,Player-'];
 const PROC = ',' + WDW.CHILI_PROC + ',"';
 const PROC_LINE = /^SPELL_(?:DAMAGE|MISSED),(Player-[^,]+),/;
 
@@ -135,6 +135,8 @@ WDW.logReader = function () {
       if (pull && fights && raid.names[f[1]]) {
         fights.worn(raid.names[f[1]], pull.worn.get(f[1]), (guid) => raid.names[guid] || guid, t, WDW.gearIn(line), { agility: +f[4] || 0, crit: +f[12] || 0 });
       }
+    } else if (kind === 6) {
+      if (f[1] === f[5] && WDW.SPELLS[f[9]]) raid.faded.push({ at: t, guid: f[1], spell: +f[9] });
     } else if (f[9] !== '1') {
       // The last field marks one only playing dead.
       raid.deaths.push({ at: t, guid: f[5] });
@@ -210,13 +212,17 @@ function betweenFights(raid) {
     auras.map((a) => guid + ' ' + a[1]))));
   // `spell` was on `guid` at `at`; `gone` says it ended right then.
   const known = new Map();
+  const faded = (guid, spell, from, to) => raid.faded.some((e) => e.guid === guid && e.spell === spell && e.at > from && e.at < to);
   const wasOn = (at, guid, spell, seconds, survives, count, gone) => {
     const key = guid + ' ' + spell, last = known.get(key) || { at: -Infinity, seen: -Infinity, gone: -Infinity };
     let since = Math.max(last.at, ...(casts.get(key) || []).filter((t) => t <= at && t > last.gone));
     const missing = listed.has(key) && raid.pulls.some((p) =>
       p.at > Math.max(since, last.seen) && p.at < at && p.worn.has(guid));
     const died = !survives && raid.deaths.some((d) => d.guid === guid && d.at > since && d.at < at - 1);
-    if (since === -Infinity || at - since > seconds + 5 || missing || died) {
+    // A buff's clock stops while its wearer is logged out. A log file shows it run out, so
+    // one seen drunk there and never seen to fade is still that one, however late it is.
+    const over = at - since > seconds + 5 && (raid.gaps || !(casts.get(key) || []).includes(since) || faded(guid, spell, since, at));
+    if (since === -Infinity || over || missing || died) {
       since = at;
       found.push({ at, guid, spell, count });
     }
@@ -229,6 +235,12 @@ function betweenFights(raid) {
   };
   const steps = [...raid.ended.filter((e) => !(casts.get(e.guid + ' ' + e.spell) || []).some((t) => Math.abs(t - e.at) < 0.5))
     .map((e) => [e.at, () => buff(e.at, e.guid, e.spell, true)]),
+  // Fading in a log file with nobody having seen it before, as the buffs missing from the
+  // pulls' lists do: on since before the log.
+  ...raid.faded.filter((e) => raid.pulls.length && e.at > raid.pulls[0].at).map((e) => [e.at, () => {
+    const key = e.guid + ' ' + e.spell;
+    if (!known.has(key) && !listed.has(key) && !(casts.get(key) || []).some((t) => t < e.at - 0.5)) buff(e.at, e.guid, e.spell, true);
+  }]),
   ...raid.pulls.map((pull) => [pull.at, () => {
     for (const [wearer, auras] of pull.worn) {
       for (const spell of new Set(auras.filter(([by]) => by === wearer).map((a) => a[1]))) buff(pull.at, wearer, spell, false);
