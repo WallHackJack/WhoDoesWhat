@@ -55,7 +55,7 @@ function show(raid) {
   // A shared raid says so as well, whatever it came in.
   $('less-sure').hidden = !WDW.fromReport(raid.result);
   $('less-sure').open = false;
-  document.body.classList.toggle('plain', raid.kind === 'link');
+  document.body.classList.toggle('plain', raid.kind === 'link' || !!raid.plain);
   label('save', 'Save as a file');
   label('copy', 'Export to addon');
   WDW.markRaid(raid.id);
@@ -160,7 +160,7 @@ WDW.openKept = async function (id, place) {
 WDW.openTotals = async function () {
   if (busy) return;
   // As in openKept.
-  if (document.body.classList.contains('shared')) {
+  if (document.body.classList.contains('shared') && !WDW.fileTotals) {
     location.hash = TOTALS;
     return;
   }
@@ -174,6 +174,13 @@ WDW.openTotals = async function () {
   loaded(true);
   scrollTo(0, 0);
   await WDW.drawTotals(true);
+};
+$('to-totals').addEventListener('click', () => WDW.openTotals());
+// One of the raids in a file of the guild totals: only its consumes.
+WDW.openInFile = function (result) {
+  show({ id: null, kind: '', result, note: '', text: '', plain: true });
+  WDW.openTab('consumes');
+  scrollTo(0, 0);
 };
 
 // Keeps a raid that isn't the visitor's own, from a saved file's text.
@@ -211,6 +218,8 @@ WDW.toTop = function () {
   const past = $('results').getBoundingClientRect().top - $('bar').offsetHeight;
   if (past < 0) scrollBy(0, past);
 };
+const SAVES_RAID = $('save').querySelector('small').textContent;
+const SAVES_TOTALS = "The guild's totals and what each raid used as one page, to send or upload to Discord. Raids you only have from Warcraft Logs go in as a name and a link.";
 for (const list of document.querySelectorAll('.drop')) {
   const button = document.querySelector(`[popovertarget=${list.id}]`);
   // Under its button, but never past the edge of the window.
@@ -222,6 +231,7 @@ for (const list of document.querySelectorAll('.drop')) {
       label('save', 'Save as a file');
       label('copy', 'Export to addon');
     }
+    if (list.id === 'exports') $('save').querySelector('small').textContent = WDW.totalsOpen() ? SAVES_TOTALS : SAVES_RAID;
     const wide = document.documentElement.clientWidth, at = button.getBoundingClientRect();
     list.style.left = Math.max(8, Math.min(at.left, wide - list.offsetWidth - 8)) + 'px';
   });
@@ -509,6 +519,7 @@ async function readFiles(files) {
   if (pages.length) await run(pages.length > 1 ? `Opening ${pages.length} files…` : `Opening ${pages[0].name}…`, async () => {
     for (const page of pages) {
       const text = await WDW.textInFile(page);
+      if (!text && await WDW.isTotalsFile(page)) throw new Error(`${page.name} is a guild's totals, not one raid. Open it by itself: double-click it.`);
       if (!text) throw new Error(`${page.name} isn't a raid saved from this site.`);
       try { id = await keepFile(text); } catch (e) {
         console.error(e);
@@ -867,8 +878,8 @@ $('save').addEventListener('click', async () => {
   $('save').disabled = true;
   label('save', 'Saving…');
   try {
-    await WDW.saveFile(shown, current.note, placeNow(), current.text);
-    label('save', 'Saved');
+    const problem = WDW.totalsOpen() ? await WDW.saveGuild() : await WDW.saveFile(shown, current.note, placeNow(), current.text);
+    label('save', problem || 'Saved');
   } catch (error) {
     console.error(error);
     label('save', "Couldn't make the file. Reload the page and try again");
@@ -898,6 +909,21 @@ async function openShared(unpacking, damaged) {
     say(damaged, true);
   }
 }
+// The same for a file of the guild totals.
+async function openFileTotals() {
+  document.body.classList.add('shared', 'of-totals');
+  $('back').textContent = 'Return to live WhoDoesWhat Site';
+  $('raid-name').disabled = true;
+  try {
+    WDW.fileTotals = await WDW.savedTotals();
+    $('made').textContent = `Generated on ${new Date(WDW.fileTotals.made).toLocaleDateString([], { dateStyle: 'medium' })}`;
+    showPrices();
+    await WDW.openTotals();
+  } catch (e) {
+    console.error(e);
+    say('This file is damaged or was cut short. Ask for it again.', true);
+  }
+}
 $('keep').addEventListener('click', () => {
   if (!WDW.sendRaid(WDW.savedText())) label('keep', 'Blocked. Allow pop-ups and try again');
 });
@@ -916,7 +942,7 @@ function reprice() {
   else if (shown) WDW.showReport(shown);
 }
 function showPrices() {
-  const own = WDW.ownPrices(), theirs = !!(shown && shown.prices);
+  const own = WDW.ownPrices(), theirs = !!(WDW.fileTotals || shown && shown.prices);
   const list = theirs ? 'the prices this raid was shared with' : "this page's list";
   const day = new Date((own || WDW.PRICES_DATE) + 'T12:00').toLocaleDateString([], { dateStyle: 'long' });
   $('priced').textContent = own
@@ -940,6 +966,7 @@ $('list').addEventListener('click', () => {
   $('pasted').textContent = '';
   reprice();
 });
+if (WDW.savedTotals) return openFileTotals();
 if (WDW.saved) return openShared(WDW.unpackRaid(WDW.bytesOfText(WDW.savedText())), 'This file is damaged or was cut short. Ask for it again.');
 if (location.hash.startsWith('#r=')) {
   return openShared(WDW.unpackResult(location.hash.slice(3)).then((result) => ({ result, note: result.wcl ? WCL_NOTE : '' })),
@@ -956,6 +983,15 @@ if (location.hash === '#keep') {
     if (!text) return say("The raid didn't arrive. Drop its file here instead.", true);
     await WDW.openKept(await keepFile(text));
   }).catch((e) => { console.error(e); say("That file is damaged or was cut short. Ask for it again.", true); });
+}
+// From a file of the guild totals: a report's link filled in, for the reader to sign in for.
+const asked = /^#report=((?:a:)?[A-Za-z0-9]{16}(?:\+(?:a:)?[A-Za-z0-9]{16})*)$/.exec(location.hash);
+if (asked) {
+  history.replaceState(null, '', location.pathname);
+  $('link').value = asked[1].split('+').map((code) => linkTo('forever', code)).join('\n');
+  if (!WDW.clientId()) $('setup').open = true;
+  $('report').scrollIntoView({ block: 'center' });
+  return say(`The link is filled in. ${WDW.clientId() ? 'Press' : 'Add your client ID, then press'} Read report.`);
 }
 const pending = WDW.pendingReport();
 // Whatever becomes of the sign-in, the links aren't lost.
