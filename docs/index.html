@@ -7,11 +7,11 @@
 <meta name="referrer" content="no-referrer">
 <title>WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=123">
-<link rel="stylesheet" href="tempo.css?v=123">
-<link rel="stylesheet" href="mechanics.css?v=123">
-<link rel="stylesheet" href="ready.css?v=123">
-<link rel="stylesheet" href="enchants.css?v=123">
+<link rel="stylesheet" href="style.css?v=124">
+<link rel="stylesheet" href="tempo.css?v=124">
+<link rel="stylesheet" href="mechanics.css?v=124">
+<link rel="stylesheet" href="ready.css?v=124">
+<link rel="stylesheet" href="enchants.css?v=124">
 </head>
 <body>
 <!-- Stays at the top once there is a raid. -->
@@ -59,8 +59,8 @@
   <section class="sources" id="sources" aria-label="Where to read from">
     <div class="source" id="drop">
       <h2>Combat log file</h2>
-      <p>Drop it here, or <label class="pick">choose a file<input type="file" id="file" accept=".txt"></label></p>
-      <p class="note">It's in your WoW folder under <code>_forever_\Logs</code>, named <code>WoWCombatLog-…txt</code>. It's read on your computer and never uploaded.</p>
+      <p>Drop it here, or <label class="pick">choose a file<input type="file" id="file" accept=".txt" multiple></label></p>
+      <p class="note">It's in your WoW folder under <code>_forever_\Logs</code>, named <code>WoWCombatLog-…txt</code>. It's read on your computer and never uploaded. If a night is split over several files, choose them all.</p>
     </div>
     <form class="source" id="report">
       <h2>Warcraft Logs report</h2>
@@ -90,6 +90,12 @@
   <dialog id="range" aria-labelledby="range-title">
     <h2 id="range-title">What counts?</h2>
     <p class="note">Pick where your raid starts and where it ends. Everything between counts, and each boss brings the trash on the way to it.</p>
+    <div id="logs">
+      <ul id="log-list"></ul>
+      <label class="pick" id="add-log">Add another log<input type="file" id="more" accept=".txt" multiple></label>
+      <p id="log-note" role="status"></p>
+      <progress id="log-progress" max="1" value="0" hidden aria-label="Reading the logs"></progress>
+    </div>
     <div id="stretches"></div>
     <div class="actions">
       <button id="everything" class="quiet" type="button">Whole log</button>
@@ -125,31 +131,31 @@
   </footer>
 </main>
 <!-- Raise every v= with each change, or browsers mix old files with new ones for ten minutes. -->
-<script src="items.js?v=123"></script>
-<script src="recipes.js?v=123"></script>
-<script src="prices.js?v=123"></script>
-<script src="bosses.js?v=123"></script>
-<script src="classes.js?v=123"></script>
-<script src="fights.js?v=123"></script>
-<script src="lanes.js?v=123"></script>
-<script src="spells.js?v=123"></script>
-<script src="abilities.js?v=123"></script>
-<script src="marks.js?v=123"></script>
-<script src="sheets.js?v=123"></script>
-<script src="specs.js?v=123"></script>
-<script src="raid.js?v=123"></script>
-<script src="wcl.js?v=123"></script>
-<script src="share.js?v=123"></script>
-<script src="save.js?v=123"></script>
-<script src="tips.js?v=123"></script>
-<script src="tooltip.js?v=123"></script>
-<script src="report.js?v=123"></script>
-<script src="mechanics.js?v=123"></script>
-<script src="ready.js?v=123"></script>
-<script src="tempo.js?v=123"></script>
-<script src="gear.js?v=123"></script>
-<script src="enchants.js?v=123"></script>
-<script src="stats.js?v=123"></script>
-<script src="app.js?v=123"></script>
+<script src="items.js?v=124"></script>
+<script src="recipes.js?v=124"></script>
+<script src="prices.js?v=124"></script>
+<script src="bosses.js?v=124"></script>
+<script src="classes.js?v=124"></script>
+<script src="fights.js?v=124"></script>
+<script src="lanes.js?v=124"></script>
+<script src="spells.js?v=124"></script>
+<script src="abilities.js?v=124"></script>
+<script src="marks.js?v=124"></script>
+<script src="sheets.js?v=124"></script>
+<script src="specs.js?v=124"></script>
+<script src="raid.js?v=124"></script>
+<script src="wcl.js?v=124"></script>
+<script src="share.js?v=124"></script>
+<script src="save.js?v=124"></script>
+<script src="tips.js?v=124"></script>
+<script src="tooltip.js?v=124"></script>
+<script src="report.js?v=124"></script>
+<script src="mechanics.js?v=124"></script>
+<script src="ready.js?v=124"></script>
+<script src="tempo.js?v=124"></script>
+<script src="gear.js?v=124"></script>
+<script src="enchants.js?v=124"></script>
+<script src="stats.js?v=124"></script>
+<script src="app.js?v=124"></script>
 </body>
 </html>

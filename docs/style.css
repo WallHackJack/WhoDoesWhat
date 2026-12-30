@@ -67,6 +67,20 @@ dialog::backdrop { background: #000b; }
 dialog h2 { font-size: 24px; color: var(--gold); }
 .actions { display: flex; gap: 10px; justify-content: flex-end; }
 .actions #everything { margin-right: auto; }
+#logs { margin-top: 12px; padding: 8px 12px; background: var(--raised); border-radius: 4px; font-size: 14px; }
+#log-list { list-style: none; margin: 0; padding: 0; }
+#log-list li { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: center; padding: 2px 0; }
+#log-list b { font-weight: normal; overflow-wrap: anywhere; }
+#log-list span { color: var(--soft); }
+#log-list button { margin-left: auto; padding: 0 8px; font: inherit; color: var(--soft); background: none; border: 0; box-shadow: none; text-decoration: underline; cursor: pointer; }
+#log-list button:hover { color: var(--text); }
+#log-note { margin: 4px 0 0; color: var(--soft); }
+#log-note:empty { display: none; }
+#log-note.bad { color: var(--wipe); }
+#add-log { display: inline-block; margin-top: 6px; padding: 4px 12px; border: 1px solid #565b66; border-radius: 4px; text-decoration: none; }
+#add-log:hover { background: var(--line); }
+#add-log.off { opacity: .5; pointer-events: none; }
+#logs progress { width: 100%; }
 #stretches { margin: 14px 0; overflow-y: auto; min-height: 0; }
 .stretch, .stretch-head { display: grid; grid-template-columns: 44px 48px 48px minmax(0, 1fr) auto; align-items: center; }
 .stretch .face { width: 36px; height: 36px; margin: 2px; }

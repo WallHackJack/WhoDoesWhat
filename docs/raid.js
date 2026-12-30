@@ -5,9 +5,10 @@
 //     pulls: [{ enc, boss, at, end, kill, worn: Map(guid -> [[caster guid, spell]]),
 //               enchants: Map(guid -> [enchant id]) }],
 //     casts: [{ at, guid, spell }], deaths: [{ at, guid }],
-//     chiliProcs: [{ at, guid }], ended: [{ at, guid, spell }], faded: [{ at, guid, spell }], gaps }
+//     chiliProcs: [{ at, guid }], ended: [{ at, guid, spell }], faded: [{ at, guid, spell }], holes: [[from, to]], gaps }
 // where `gaps` says the source leaves out what happens between fights and `ended` is
-// then the consumable buffs seen to end (`faded` is a log file's, which has the rest as well),
+// then the consumable buffs seen to end (`faded` is a log file's, which has the rest as well; `holes`
+// is when it wasn't running),
 // with times in seconds since 1970. pile() sorts that into fights the way
 // Tools/ReadCombatLog.ps1 does (keep the two in step, bar betweenFights), tally() turns spells into
 // consumables for this page, and encode() makes the text WhoDoesWhat imports
@@ -24,7 +25,7 @@ const CHILI_EAT = 15852, CHILI_SECONDS = 600;
 WDW.CHILI_PROC = 15851;
 
 WDW.newRaid = (map, zone) => ({ map, zone, last: 0, names: {}, classes: {}, specs: {},
-  pulls: [], casts: [], deaths: [], chiliProcs: [], ended: [], faded: [], gaps: false });
+  pulls: [], casts: [], deaths: [], chiliProcs: [], ended: [], faded: [], holes: [], gaps: false });
 
 // ---------------------------------------------------------------------------
 // The combat log file
@@ -78,16 +79,59 @@ const WANTED = ['SPELL_CAST_SUCCESS,Player-', 'ZONE_CHANGE,', 'ENCOUNTER_START,'
 const PROC = ',' + WDW.CHILI_PROC + ',"';
 const PROC_LINE = /^SPELL_(?:DAMAGE|MISSED),(Player-[^,]+),/;
 
-// Feed it lines; `raids` fills up. `readable` says whether it was a combat log.
+// A pull whose log stops for longer than this ended there, as far as anyone can tell.
+const CUT_SECONDS = 60;
+
+// Feed it lines; `raids` fills up. `readable` says whether it was a combat log. One night in
+// several files goes through one reader, earliest first, with next() before each: what two of
+// them both have the time of counts from the earlier one. `fresh` says whether the file had
+// anything after that.
 WDW.logReader = function () {
-  const reader = { raids: [], readable: false };
+  const reader = { raids: [], readable: false, fresh: false };
+  // Every time the log wasn't running, for all its raids.
+  const holes = [];
+  let before = '', joining = false, skip = null;
+  const timeOf = (line) => logTime(line.slice(0, line.indexOf('  ')));
   // What happened inside the fights, for the Tempo and Stats tabs (fights.js).
   const fights = WDW.fightReader && WDW.fightReader();
   let raid = null;
+  reader.next = function () {
+    reader.readable = reader.fresh = false;
+    joining = before !== '';
+    skip = joining ? timeOf(before) : null;
+  };
+  // When the last line so far was written.
+  reader.until = () => timeOf(before);
+  // The log started again, in this file or the next.
+  function resume(at) {
+    const from = timeOf(before);
+    if (from === null || at - from <= 1) return;
+    holes.push([from, at]);
+    if (raid && at - raid.last >= SAME_RAID_SECONDS) raid = null;
+    const pull = raid && raid.pulls.at(-1);
+    if (!pull || pull.end !== null || at - from <= CUT_SECONDS) return;
+    pull.end = from;
+    pull.cut = true;
+    if (fights) fights.end(from);
+  }
   reader.line = function (line) {
     const gap = line.indexOf('  ');
     if (gap < 0) return;
     const start = gap + 2;
+    if (joining || line.startsWith('COMBAT_LOG_VERSION', start)) {
+      const at = logTime(line.slice(0, gap));
+      if (at === null) return;
+      // A file cut in two by hand goes straight on; only one that starts sooner overlaps.
+      if (!reader.readable && skip !== null && at >= skip) skip = null;
+      reader.readable = true;
+      if (skip !== null && at <= skip) return;
+      if (before) resume(at);
+      joining = false;
+      skip = null;
+    }
+    if (!reader.fresh && logTime(line.slice(0, gap)) === null) return;
+    reader.fresh = true;
+    before = line;
     if (raid && fights && fights.wants(line, start)) {
       const at = logTime(line.slice(0, gap));
       if (at !== null) fights.line(line, start, at);
@@ -111,6 +155,7 @@ WDW.logReader = function () {
       if (!raid) {
         reader.raids.push(raid = WDW.newRaid(f[1], f[2]));
         raid.first = t;
+        raid.holes = holes;
       }
       // The name you zoned in under; later ones are parts of the instance.
       if (raid.zone === 'UNKNOWN AREA') raid.zone = f[2];
@@ -128,7 +173,11 @@ WDW.logReader = function () {
         worn: new Map(), enchants: new Map() });
       if (fights) fights.begin(raid.pulls.at(-1), t);
     } else if (kind === 3) {
-      if (pull) { pull.end = t; pull.kill = f[5] === '1'; }
+      // One pull can start in a stretch the log lacks, and another end in one.
+      if (!pull || pull.enc !== +f[1]) return;
+      pull.kill = f[5] === '1';
+      if (pull.cut) return;
+      pull.end = t;
       if (fights) fights.end(t);
     } else if (kind === 4) {
       if (pull) readCombatant(line, f[1], pull, raid);
@@ -143,6 +192,15 @@ WDW.logReader = function () {
     }
   };
   return reader;
+};
+
+// When the first line of a File was written, or null if it isn't a combat log.
+WDW.logStart = async function (file) {
+  for (const line of (await file.slice(0, 65536).text()).split('\n')) {
+    const gap = line.indexOf('  '), at = gap > 0 ? logTime(line.slice(0, gap)) : null;
+    if (at !== null) return at;
+  }
+  return null;
 };
 
 // Read a File a piece at a time, so a big log neither fills memory nor freezes
@@ -213,6 +271,13 @@ function betweenFights(raid) {
   // `spell` was on `guid` at `at`; `gone` says it ended right then.
   const known = new Map();
   const faded = (guid, spell, from, to) => raid.faded.some((e) => e.guid === guid && e.spell === spell && e.at > from && e.at < to);
+  // Could the log have missed one drunk at `since` running out before `at`, for not running then?
+  const missed = (since, at, seconds) => {
+    const off = raid.holes.filter(([from, to]) => to > since && from < at);
+    return off.some(([, to]) => to > since + seconds)
+      && at - since - off.reduce((sum, [from, to]) => sum + to - from, 0) > seconds + 5;
+  };
+  const lasting = (spell) => ((WDW.SPELLS[spell] || [])[3] === 'f' ? FLASK_SECONDS : BUFF_SECONDS[spell] || 3600);
   const wasOn = (at, guid, spell, seconds, survives, count, gone) => {
     const key = guid + ' ' + spell, last = known.get(key) || { at: -Infinity, seen: -Infinity, gone: -Infinity };
     let since = Math.max(last.at, ...(casts.get(key) || []).filter((t) => t <= at && t > last.gone));
@@ -221,7 +286,7 @@ function betweenFights(raid) {
     const died = !survives && raid.deaths.some((d) => d.guid === guid && d.at > since && d.at < at - 1);
     // A buff's clock stops while its wearer is logged out. A log file shows it run out, so
     // one seen drunk there and never seen to fade is still that one, however late it is.
-    const over = at - since > seconds + 5 && (raid.gaps || !(casts.get(key) || []).includes(since) || faded(guid, spell, since, at));
+    const over = at - since > seconds + 5 && (raid.gaps || !(casts.get(key) || []).includes(since) || faded(guid, spell, since, at) || missed(since, at, seconds));
     if (since === -Infinity || over || missing || died) {
       since = at;
       found.push({ at, guid, spell, count });
@@ -239,7 +304,11 @@ function betweenFights(raid) {
   // pulls' lists do: on since before the log.
   ...raid.faded.filter((e) => raid.pulls.length && e.at > raid.pulls[0].at).map((e) => [e.at, () => {
     const key = e.guid + ' ' + e.spell;
-    if (!known.has(key) && !listed.has(key) && !(casts.get(key) || []).some((t) => t < e.at - 0.5)) buff(e.at, e.guid, e.spell, true);
+    if (listed.has(key)) return;
+    const drunk = (casts.get(key) || []).filter((t) => t < e.at - 0.5), since = drunk.at(-1);
+    // Or it was drunk while the log wasn't running, the last one having run out by then.
+    if (drunk.length ? raid.holes.some(([from]) => from > since && from < e.at) && (faded(e.guid, e.spell, since, e.at) || missed(since, e.at, lasting(e.spell)))
+      : !known.has(key)) buff(e.at, e.guid, e.spell, true);
   }]),
   ...raid.pulls.map((pull) => [pull.at, () => {
     for (const [wearer, auras] of pull.worn) {
