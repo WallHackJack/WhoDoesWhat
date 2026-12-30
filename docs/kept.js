@@ -118,6 +118,15 @@ WDW.betterCopy = function (id) {
   return better.length ? better.sort((a, b) => b.opened - a.opened)[0].id : null;
 };
 
+// The id of a copy that already has all of `pulls` ([encounter, time]) by these `people`, or null.
+// The combat log's comes first. An old link has only the consumables, so that isn't one.
+WDW.haveRaid = async function (pulls, people) {
+  await refresh();
+  const raid = { pulls, who: people.map(WDW.displayName) };
+  const have = raids.filter((r) => r.kind !== 'link' && sameRaid(r, raid) && pulls.every((p) => r.pulls.some(samePull(p))));
+  return have.length ? have.sort((a, b) => surely(b) - surely(a) || b.opened - a.opened)[0].id : null;
+};
+
 // Keeps a raid and returns its id. `range` says which part of a log it is.
 WDW.keepRaid = async function (kind, result, bytes, range = '') {
   // A link doesn't say when its later pulls were.

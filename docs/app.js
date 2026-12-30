@@ -592,26 +592,53 @@ const addLogs = (files) => {
 };
 
 // One night opens. Of more, each is kept as it is read, and the list on the start page has them.
-async function readReport(report) {
-  const many = report.codes.length > 1, ids = [];
-  await run(many ? `Reading ${report.codes.length} reports from Warcraft Logs…` : 'Reading the report from Warcraft Logs…', async () => {
+// Reports of raids that are in the list already aren't read, unless `again`.
+async function readReport(report, again) {
+  const many = report.codes.length > 1, ids = [], had = new Set();
+  let skipped = [];
+  const have = again ? null : async ({ pulls, people }) => {
+    const id = await WDW.haveRaid(pulls.map((p) => [p.enc, p.at]), [...people]);
+    if (id) had.add(id);
+    return !!id;
+  };
+  const onHad = (codes) => { skipped = codes; };
+  await run(again ? 'Reading from Warcraft Logs again…' : many ? `Checking ${report.codes.length} reports against your raids…` : 'Checking the report against your raids…', async () => {
     if (!many) {
       const raids = [];
-      await WDW.readReport(report, progress, (raid) => raids.push(raid));
-      await finish(raids, WCL_NOTE, true);
+      await WDW.readReport(report, progress, (raid) => raids.push(raid), () => say('Reading the report from Warcraft Logs…'), have, onHad);
+      if (!skipped.length) await finish(raids, WCL_NOTE, true);
       $('link').value = '';
       return;
     }
     const failed = await WDW.readReport(report, progress, async (raid) => {
       if (raid.pulls.length) ids.push((await keepParts([{ raid }], true, WCL_NOTE))[0].id);
-    }, (i, all) => say(`Reading report ${i + 1} of ${all} from Warcraft Logs…${ids.length ? ` Raids added so far: ${ids.length}.` : ''}`));
+    }, (i, all) => say(`Reading report ${i + 1} of ${all} from Warcraft Logs…${ids.length ? ` Raids added so far: ${ids.length}.` : ''}`), have, onHad);
     // What is left in the box is what to try again.
     $('link').value = failed.map(({ code }) => linkTo(report.host, code)).join('\n');
-    if (!ids.length && !failed.length) throw new Error('There are no boss pulls in there, so there is nothing to show.');
-    return [ids.length ? `Added ${ids.length} raid${ids.length > 1 ? 's' : ''} to your list below.` : '',
+    if (!ids.length && !failed.length && !skipped.length) throw new Error('There are no boss pulls in there, so there is nothing to show.');
+    return [ids.length ? `${again ? 'Read' : 'Added'} ${ids.length} raid${ids.length > 1 ? 's' : ''}${again ? ' again' : ' to your list below'}.` : '',
       ...(failed.length ? [`${failed.length} of ${report.codes.length} reports couldn't be read, and their links are still in the box. ${[...new Set(failed.map((f) => f.error.message))].join(' ')}`] : [])].filter(Boolean).join(' ');
   });
-  if (ids.length === 1 && !$('link').value) await WDW.openKept(ids[0]);
+  if (skipped.length) sayHad({ host: report.host, codes: skipped }, [...had], report.codes.length);
+  else if (ids.length === 1 && !$('link').value) await WDW.openKept(ids[0]);
+}
+// Which reports weren't read, with a button to do it anyway: it takes the page's latest changes.
+function sayHad(report, ids, all) {
+  const button = (text, press) => { const b = el('button', '', text); b.type = 'button'; b.addEventListener('click', press); return b; };
+  const n = report.codes.length, one = n === 1;
+  const line = el('span', 'had', all === 1 ? 'You already have this raid, so it wasn\'t read.' : `${n === all ? `All ${n}` : `${n} of ${all}`} reports ${one ? 'is' : 'are'} in your raids already, so ${one ? 'it wasn\'t' : 'they weren\'t'} read.`);
+  if (ids.length === 1) line.append(' ', button('Open it', () => WDW.openKept(ids[0])));
+  line.append(' ', button(one ? 'Read it again' : 'Read them again', () => {
+    if (busy) return;
+    if (WDW.signedIn(report.host)) return readReport(report, true);
+    say('Taking you to Warcraft Logs to sign in…');
+    WDW.signIn({ ...report, again: true });
+  }));
+  const status = $('status');
+  if (status.textContent) line.prepend(' ');
+  status.append(line);
+  status.hidden = false;
+  status.scrollIntoView({ block: 'nearest' });
 }
 const linkTo = (host, code) => `https://${host}.warcraftlogs.com/reports/${code}`;
 $('link').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('report').requestSubmit(); } });
@@ -785,6 +812,6 @@ if (pending && !pending.back) {
 }
 WDW.finishSignIn().then((report) => {
   if (!report) return (inAddress() || location.hash === TOTALS) && route();
-  readReport(report);
+  readReport(report, report.again);
 }).catch((error) => say(error.message, true));
 })(globalThis.WDW = globalThis.WDW || {});

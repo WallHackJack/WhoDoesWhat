@@ -78,7 +78,7 @@ WDW.finishSignIn = async function () {
   }
   sessionStorage.setItem(TOKEN + pending.host, JSON.stringify({
     token: got.access_token, until: Date.now() + (got.expires_in || 3600) * 1000 }));
-  return { host: pending.host, codes: pending.codes };
+  return { host: pending.host, codes: pending.codes, again: pending.again };
 };
 
 // An error that every other report would run into as well.
@@ -146,7 +146,9 @@ const buffSpells = () => Object.keys(WDW.SPELLS).filter((id) => /[bf]/.test(WDW.
 // the reports left can add to it. Players go by name, so two reports of one group's night make
 // one raid, while two groups in the same zone stay apart, and a fight two reports both have counts once. Reports are read earliest first, and one
 // that can't be read doesn't stop the others. Returns those: [{ code, error }]; if it was all of
-// them, it throws instead. `onReport` gets how many are done.
+// them, it throws instead. `onReport` gets how many are done and how many there are to read.
+// `have({ pulls, people })` says whether that raid needn't be read, before any of the slow work;
+// a report with nothing but such raids is left out, and `onHad` gets the codes of those.
 const SAME_RAID_SECONDS = 6 * 3600;
 const near = (raid, map, from, to) => raid.map === map && raid.spans.some(([a, b]) => from - b < SAME_RAID_SECONDS && a - to < SAME_RAID_SECONDS);
 // How much of the smaller of two groups is in the other: 0 to 1. A guild can have several groups
@@ -156,13 +158,19 @@ const SAME_GROUP = 0.5;
 // Whichever of `raids` a fight by `people` belongs to, if any.
 const raidFor = (raids, map, from, to, people) => raids.filter((r) => near(r, map, from, to) && shared(r.people, people) >= SAME_GROUP)
   .sort((a, b) => shared(b.people, people) - shared(a.people, people))[0];
-WDW.readReport = async function (reports, onProgress, onRaid, onReport = () => {}) {
-  const failed = [], found = [], left = [...reports.codes], total = left.length;
+WDW.readReport = async function (reports, onProgress, onRaid, onReport = () => {}, have = null, onHad = () => {}) {
+  const failed = [], left = [...reports.codes], total = left.length;
+  let found = [];
   const fails = (code, error) => { console.error(error); failed.push({ code, error }); if (error.stops) for (const other of left.splice(0)) failed.push({ code: other, error }); };
   onProgress(0);
   while (left.length) {
     const code = left.shift(), report = { ...reports, code };
     try { found.push([report, await about(report)]); } catch (e) { fails(code, e); }
+  }
+  if (have) {
+    const had = await hadIn(found, have);
+    if (had.size) onHad([...had]);
+    found = found.filter(([report]) => !had.has(report.code));
   }
   found.sort((a, b) => a[1].startTime - b[1].startTime);
   let open = [];
@@ -170,11 +178,11 @@ WDW.readReport = async function (reports, onProgress, onRaid, onReport = () => {
   for (const [i, [report, info]] of found.entries()) {
     if (!left.length) break;
     left.shift();
-    onReport(i, total);
+    onReport(i, found.length);
     try {
       const own = await readOne(report, info, open, (done) => onProgress((i + done) / found.length));
       for (const raid of own) {
-        const same = open.find((r) => shared(r.people, raid.people) >= SAME_GROUP && raid.spans.some(([a, b]) => near(r, raid.map, a, b)));
+        const same = open.find((r) => sameNight(r, raid));
         if (same) join(same, raid); else open.push(raid);
       }
     } catch (e) { fails(report.code, e); }
@@ -190,6 +198,24 @@ WDW.readReport = async function (reports, onProgress, onRaid, onReport = () => {
   if (failed.length === total) throw failed[0].error;
   return failed;
 };
+const sameNight = (r, raid) => shared(r.people, raid.people) >= SAME_GROUP && raid.spans.some(([a, b]) => near(r, raid.map, a, b));
+
+// The codes among `found` whose raids are all there already. One that is part of a raid with
+// something new in it isn't, since that raid needs all its reports.
+async function hadIn(found, have) {
+  const nights = [];
+  for (const [report, info] of found) for (const raid of raidsIn(report, info, []).raids) {
+    const same = nights.find((n) => sameNight(n, raid));
+    if (same) join(same, raid); else nights.push(raid);
+  }
+  const wanted = new Set(), known = new Set(), fought = nights.filter((n) => n.pulls.length);
+  for (const n of fought) for (const code of n.codes) (await have(n) ? known : wanted).add(code);
+  for (let before = -1; before !== wanted.size;) {
+    before = wanted.size;
+    for (const n of fought) if (n.codes.some((code) => wanted.has(code))) for (const code of n.codes) wanted.add(code);
+  }
+  return new Set([...known].filter((code) => !wanted.has(code)));
+}
 function join(raid, more) {
   for (const key of ['names', 'classes', 'specs']) Object.assign(raid[key], more[key]);
   for (const key of ['pulls', 'casts', 'deaths', 'chiliProcs', 'ended', 'faded', 'fights', 'spans', 'codes']) for (const one of more[key]) raid[key].push(one);
@@ -203,15 +229,13 @@ const about = (report) => ask(report, REPORT).catch((e) => {
   throw e;
 });
 
-// One report's raids, without the fights that `others` have.
-async function readOne(report, info, others, onProgress) {
-  onProgress(0);
+// One report's raids by its list of fights and people alone, without the fights `others` have.
+function raidsIn(report, info, others) {
   const raids = [];
   const seconds = (ms) => (info.startTime + ms) / 1000;
   const forever = report.host === 'forever' || info.masterData.gameVersion === 7;
-  const everyone = info.masterData.actors;
-  info.masterData.actors = everyone.filter((a) => a.type === 'Player');
-  const who = new Map(info.masterData.actors.map((a) => [a.id, WDW.actorName(a, forever)]));
+  const everyone = info.masterData.actors, players = everyone.filter((a) => a.type === 'Player');
+  const who = new Map(players.map((a) => [a.id, WDW.actorName(a, forever)]));
   const raidOf = new Map(), pullOf = new Map(), fights = [];
   const all = new Set(who.values());
   // Boss fights first: they have the whole group, trash may have only a few of it.
@@ -249,7 +273,7 @@ async function readOne(report, info, others, onProgress) {
   }
   for (const [raid, fight] of fights) raid.fights.push(fight);
   for (const raid of raids) raid.pulls.sort((a, b) => a.at - b.at);
-  for (const a of info.masterData.actors) for (const raid of raids) {
+  for (const a of players) for (const raid of raids) {
     // One report can have two groups of a night.
     if (!raid.people.has(who.get(a.id)) && raids.some((r) => r !== raid && r.map === raid.map)) continue;
     raid.names[who.get(a.id)] = who.get(a.id);
@@ -258,6 +282,13 @@ async function readOne(report, info, others, onProgress) {
     const spec = (a.icon || '').split('-')[1];
     if (spec) raid.specs[who.get(a.id)] = spec;
   }
+  return { raids, raidOf, pullOf, who, everyone, seconds };
+}
+
+// Those raids with all that was done in them.
+async function readOne(report, info, others, onProgress) {
+  onProgress(0);
+  const { raids, raidOf, pullOf, who, everyone, seconds } = raidsIn(report, info, others);
   const to = info.endTime - info.startTime;
   const share = 0.5;
   const take = (type, filter, done, put) => events(report, type, to, (e) => {
