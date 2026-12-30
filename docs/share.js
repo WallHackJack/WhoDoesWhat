@@ -1,6 +1,6 @@
-// A raid packed into the page's own address, after the #, which browsers never send
-// anywhere. It holds the finished result and what each item cost, and nothing about
-// how it was read: no log, report, client ID or sign-in.
+// Raids packed into the page's own address, after the #. The page made such links until
+// Dec 30, 2026, and still opens them. One holds the finished result and what each item cost, and
+// nothing about how it was read: no log, report, client ID or sign-in.
 //
 // Bytes, deflated, then in base64 as addresses spell it:
 //   2, flags (1 = read from Warcraft Logs), start, zone
@@ -23,52 +23,6 @@ const CLASSES = ['', 'Warrior', 'Paladin', 'Hunter', 'Rogue', 'Priest', 'Shaman'
 
 const through = WDW.through = async (bytes, stream) =>
   new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
-
-WDW.packResult = async function (result) {
-  const out = [];
-  const number = (n) => { while (n > 127) { out.push(n % 128 | 128); n = Math.floor(n / 128); } out.push(n); };
-  const text = (s) => { const b = new TextEncoder().encode(s); number(b.length); out.push(...b); };
-  const raiders = Object.keys(result.all);
-  const spells = [...new Set(raiders.flatMap((who) => Object.keys(result.all[who]).map(Number)))].sort((a, b) => a - b);
-  const bosses = [...new Set(result.pulls.map((p) => p.boss))];
-  number(VERSION);
-  number(result.wcl ? 1 : 0);
-  number(Math.floor(result.at));
-  text(result.zone);
-  number(raiders.length);
-  for (const who of raiders) {
-    text(WDW.displayName(who));
-    number(Math.max(0, CLASSES.indexOf(result.classes[who] || '')));
-  }
-  number(spells.length);
-  spells.forEach((spell, i) => {
-    const price = WDW.priceOf(WDW.SPELLS[spell][0], result.prices);
-    number(spell - (spells[i - 1] || 0));
-    number(price === undefined ? 0 : price + 1);
-  });
-  number(bosses.length);
-  bosses.forEach(text);
-  number(result.pulls.length);
-  for (const p of result.pulls) number(bosses.indexOf(p.boss) * 2 + (p.kill ? 1 : 0));
-  for (const spell of spells) for (const who of raiders) {
-    for (const uses of [...result.pulls.map((p) => p.uses), result.trash]) number((uses[who] || {})[spell] || 0);
-  }
-  for (const boss of bosses) number(result.pulls.find((p) => p.boss === boss).enc || 0);
-  for (const who of raiders) number(1 + Object.keys((WDW.CLASSES[result.classes[who]] || { specs: {} }).specs).indexOf(result.specs[who]));
-  const lost = [...result.pulls.map((p) => p.lost), result.trashLost].flatMap((uses, i) => Object.keys(uses || {})
-    .filter((who) => raiders.includes(who)).flatMap((who) => Object.entries(uses[who]).map(([spell, n]) => [i, raiders.indexOf(who), +spell, n])));
-  number(lost.length);
-  for (const one of lost) one.forEach(number);
-  // What deaths took and nobody was seen using needs its price too.
-  const extra = [...new Set(lost.map((l) => l[2]))].filter((spell) => !spells.includes(spell));
-  number(extra.length);
-  for (const spell of extra) { const price = WDW.priceOf(WDW.SPELLS[spell][0], result.prices); number(spell); number(price === undefined ? 0 : price + 1); }
-  const carried = raiders.flatMap((who, i) => Object.entries((result.carried || {})[who] || {}).map(([id, seconds]) => [i, +id, seconds]));
-  number(carried.length);
-  for (const one of carried) one.forEach(number);
-  const packed = await through(new Uint8Array(out), new CompressionStream('deflate-raw'));
-  return btoa(String.fromCharCode(...packed)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
 
 WDW.unpackResult = async function (packed) {
   const bytes = await through(Uint8Array.from(atob(packed.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)),

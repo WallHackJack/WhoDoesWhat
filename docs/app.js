@@ -36,11 +36,10 @@ function show(index) {
   WDW.showReport(shown);
   // Whatever a log throws at the others, the consumes still show.
   for (const tab of [WDW.showTempo, WDW.showStats, WDW.showEnchants]) try { tab(shown); } catch (e) { console.error(e); }
-  label('share', 'Copy link');
   label('save', 'Save as a file');
 }
 
-// The tabs over a raid. A raid shared by link has only its consumes.
+// The tabs over a raid. One from an old link has only its consumes.
 const TABS = ['tempo', 'consumes', 'stats', 'enchants'];
 WDW.openTab = function (name) {
   for (const tab of TABS) {
@@ -77,7 +76,6 @@ for (const list of document.querySelectorAll('.drop')) {
     if (e.newState !== 'open') return;
     // What was copied or saved last may be another page by now.
     if (list.id === 'exports' && !$('save').disabled) {
-      label('share', 'Copy link');
       label('save', 'Save as a file');
     }
     const wide = document.documentElement.clientWidth, at = button.getBoundingClientRect();
@@ -461,8 +459,6 @@ async function copy(id, text) {
   }
 }
 $('copy').addEventListener('click', () => copy('copy', importText));
-$('share').addEventListener('click', async () =>
-  copy('share', location.href.split('#')[0] + '#r=' + await WDW.packResult(shown)));
 
 // The whole raid, fights and all, as a page of its own (save.js).
 $('save').addEventListener('click', async () => {
