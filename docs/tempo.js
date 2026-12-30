@@ -252,8 +252,13 @@ function keptLane(look, bar, on, within = bar.afar && on !== 'self' ? look.afarS
     box.append(piece('up', a, b, seconds, bar.name, `${clock(a)} to ${clock(b)}, ${Math.round(b - a)} seconds` + (by.length ? `, from ${by.join(' and ')}` : '')));
   }
   // Every tick that was critical, over the seconds it stands for.
-  const crits = look.who && on !== 'self' ? look.detail.crits.filter((c) => c.who === look.who && c.spell === bar.name && bosses.includes(c.on)) : [], every = WDW.BLEED_TICKS[bar.name];
-  if (every) for (const c of crits) for (const [a, b] of WDW.spans.cross([[Math.max(0, c.t - every), c.t]], WDW.spans.union(auras.map((x) => [x.from, x.to])))) box.append(piece('up crit', a, b, seconds, bar.name, `Critical tick at ${clock(c.t)}: ${whole(c.amount)} damage`));
+  const crits = look.who && on !== 'self' ? look.detail.crits.filter((c) => c.who === look.who && [bar.name, ...bar.spells].includes(c.spell) && bosses.includes(c.on)) : [];
+  for (const c of crits) for (const [a, b] of WDW.spans.cross([[Math.max(0, c.t - WDW.BLEED_TICKS[c.spell]), c.t]], WDW.spans.union(auras.map((x) => [x.from, x.to])))) {
+    const tick = piece('up crit', a, b, seconds, bar.name, `Critical tick at ${clock(c.t)}: ${whole(c.amount)} damage`), on = bar.stacks && auras.find((x) => x.on === c.on && x.from <= b && x.to >= a);
+    // As tall as the stacks it was for.
+    if (on) tick.style.height = Math.max(20, (on.steps.filter(([t]) => t < b).at(-1) || on.steps[0])[1] / bar.stacks * (box.classList.contains('marked') ? 80 : 100)) + '%';
+    box.append(tick);
+  }
   // Their icons where there is room for them: the first of a quick few, or the last where stacks
   // count up, whose steps show anyway. Then the ones that missed.
   // On a raider's own page only theirs are icons, and everybody else's are pips.

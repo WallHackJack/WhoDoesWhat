@@ -64,10 +64,11 @@ WDW.WINDFURY = 10614;
 // Its hits, and how many swings in a row without one mean it was gone: about one in twelve sets it off.
 const WINDFURY_PROC = 10610, DRY = 55;
 
-// Bleeds whose critical ticks are marked, and the seconds between ticks. Every tick rolls its
-// own; no bleed is critical for good.
+// Bleeds and poisons whose critical ticks are marked, and the seconds between ticks. Every tick
+// rolls its own; none is critical for good.
 WDW.BLEEDS = ['Rip', 'Rake', 'Pounce Bleed', 'Lacerate', 'Rend', 'Deep Wounds', 'Deep Wound', 'Garrote', 'Rupture'];
-WDW.BLEED_TICKS = { Garrote: 3, Rupture: 2, Rip: 2, Rake: 3, Lacerate: 3, Rend: 3 };
+WDW.BLEED_TICKS = { Garrote: 3, Rupture: 2, Rip: 2, Rake: 3, Lacerate: 3, Rend: 3,
+  'Serpent Sting': 3, 'Deadly Poison III': 3, 'Deadly Poison IV': 3, 'Deadly Poison V': 3 };
 
 // Power Overwhelming, on the Well of Sorrow.
 const ALL_FREE = 1293537;

@@ -58,6 +58,24 @@ const busy = (weight, zero = 0.55, full = 0.94) => ({
   },
   fix: (m) => `You were casting ${percent(m.value)} of the time.` + (m.hole && m.hole[1] - m.hole[0] > 3 ? ` The longest wait was ${Math.round(m.hole[1] - m.hole[0])} seconds, at ${clock(m.hole[0])}.` : ''),
 });
+// A warlock's: which of the waits were for mana, with the health to Life Tap (Jack). Told, not
+// charged for again.
+const tapping = (mark) => ({
+  ...mark,
+  get(look, within) {
+    const got = mark.get(look, within), mana = (look.detail.mana || {})[look.who], full = (look.detail.health || {})[look.who] || [];
+    if (!got || !mana) return got;
+    const last = (list, t) => list.findLast(([at]) => at <= t), left = (t) => { const m = last(mana.at, t); return m ? (m[1] - m[2]) / mana.cap : 1; }, health = (t) => (last(full, t) || [0, 1])[1];
+    const dry = without(settled(within, 2), look.active).filter(([a, b]) => b - a > 1.5 && left(a + 0.3) < 0.1 && health(a + 0.5) >= 0.5).map(([a, b]) => ({ t: a, long: b - a, health: health(a + 0.5) }));
+    return { ...got, dry };
+  },
+  fix(m) {
+    const all = [...(m.dry || [])].sort((a, b) => b.long - a.long), [worst] = all, total = all.reduce((sum, d) => sum + d.long, 0);
+    if (total < 3) return mark.fix(m);
+    const same = m.hole && Math.abs(m.hole[0] - worst.t) < 0.5;
+    return mark.fix(same ? { ...m, hole: null } : m) + ` ${same ? 'The longest wait' : 'One wait'} was ${Math.round(worst.long)} seconds, at ${clock(worst.t)}, with hardly any mana and ${percent(worst.health)} health: Life Tap there.` + (all.length > 1 ? ` Waits like that came to ${Math.round(total)} seconds.` : '');
+  },
+});
 // The share of a sheet's strikes that came at the right time.
 const timely = (weight, name, zero, full, fix) => ({
   key: 'timely', name, weight, zero, full, show: percent,
@@ -375,7 +393,7 @@ sheet('affliction', 'Warlock', 'Affliction', 'Affliction Warlock', 'damage', {
   bars: [onBoss('Corruption'), { name: 'Bane of Agony', on: 'boss', spells: BANES, each: true, named: ['Banes', 'bane of theirs'] }, onBoss('Siphon Life', { ifSeen: true }), onBoss('Wrack', { proc: true, presses: true, says: 'The filler: stop it for anything above' }), CURSE, { ...proc('Shadow Trance'), behind: true }, TAP, AMPLIFY, ...WARLOCK, saved('Death Coil', 120)],
   marks: [
     kept('corruption', 'Corruption', 'Corruption', 18, 0.55, 0.96, 6), kept('bane', 'Bane of Agony', BANES, 20, 0.55, 0.96, 6),
-    ifKnown(kept('siphon', 'Siphon Life', 'Siphon Life', 14, 0.55, 0.95, 8), 'Siphon Life'), busy(20, 0.6, 0.96), CURSED,
+    ifKnown(kept('siphon', 'Siphon Life', 'Siphon Life', 14, 0.55, 0.95, 8), 'Siphon Life'), tapping(busy(20, 0.6, 0.96)), CURSED,
     { key: 'nightfall', name: 'Shadow Trances used', weight: 8, zero: 0.4, full: 1, show: percent,
       get(look) {
         const all = look.auras(['Shadow Trance'], 'self', 'anyone').filter((a) => a.to < look.detail.seconds - 2), bolts = look.casts(['Shadow Bolt']), wasted = all.filter((a) => !bolts.some((c) => Math.abs(c.t - a.to) < 0.5));
@@ -393,7 +411,7 @@ sheet('demonology', 'Warlock', 'Demonology', 'Demonology Warlock', 'damage', {
   bars: [{ name: 'Bane on the boss', on: 'boss', spells: BANES, each: true, named: ['Banes', 'bane of theirs'], says: 'Doom is worth more if the boss lives a minute, Agony if not' }, onBoss('Corruption'), onBoss('Immolate', { ifSeen: true }), anyones('Demonic Brand', ['Demonic Brand'], { says: 'From Searing Pain, on what your demon attacks' }), every('Searing Pain', ['Searing Pain'], { optional: true }), CURSE, TAP, AMPLIFY, ...WARLOCK],
   marks: [
     kept('bane', 'Bane on the boss', BANES, 20, 0.5, 0.95, 6), kept('corruption', 'Corruption', 'Corruption', 16, 0.5, 0.95, 6), ifKnown(kept('immolate', 'Immolate', 'Immolate', 10, 0.5, 0.92, 6), 'Immolate'),
-    shared('brand', 'Demonic Brand', 'Demonic Brand', 10, 0.15, 0.85, 8), busy(26, 0.6, 0.96), CURSED, big(12, [AMPLIFY, EUREKA, POTION]),
+    shared('brand', 'Demonic Brand', 'Demonic Brand', 10, 0.15, 0.85, 8), tapping(busy(26, 0.6, 0.96)), CURSED, big(12, [AMPLIFY, EUREKA, POTION]),
   ],
 });
 sheet('destruction', 'Warlock', 'Destruction', 'Destruction Warlock', 'damage', {
@@ -403,7 +421,7 @@ sheet('destruction', 'Warlock', 'Destruction', 'Destruction Warlock', 'damage', 
   marks: [
     kept('immolate', 'Immolate', 'Immolate', 18, 0.45, 0.93, 6), rate('conflagrate', 'Conflagrates', 'Conflagrate', 16, 2, 5.4, 'Conflagrate whenever it is ready and Immolate is up.'),
     kept('bane', 'Bane on the boss', BANES, 12, 0.45, 0.95, 6), kept('corruption', 'Corruption', 'Corruption', 10, 0.45, 0.95, 6),
-    rate('shadowburn', 'Shadowburns', 'Shadowburn', 10, 1.4, 3.6, ready('Shadowburn')), busy(22, 0.6, 0.96), CURSED, big(12, [AMPLIFY, EUREKA, POTION]),
+    rate('shadowburn', 'Shadowburns', 'Shadowburn', 10, 1.4, 3.6, ready('Shadowburn')), tapping(busy(22, 0.6, 0.96)), CURSED, big(12, [AMPLIFY, EUREKA, POTION]),
   ],
 });
 
