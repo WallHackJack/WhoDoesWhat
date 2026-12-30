@@ -205,6 +205,7 @@ async function fill(parts, wcl, gaps) {
     justRead.push(raid);
   }
   show(justRead[0]);
+  WDW.countReports(results);
 }
 
 const noteOf = (gaps, raid) => gaps + (raid.chiliProcs.length ? CHILI_NOTE : '');
