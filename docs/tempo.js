@@ -419,7 +419,11 @@ function ticksLane(look, bar) {
     if (bare(c)) press.classList.add('bare');
     box.append(press);
   }
-  if (spends(bar)) [...box.querySelectorAll('.press')].forEach((press, i) => { const face = WDW.spellPicture([bar.name, ...bar.spells]); if (face) { iconed(press); press.append(face); } press.append(sent(casts[i])); });
+  if (spends(bar) || bar.charged) [...box.querySelectorAll('.press')].forEach((press, i) => {
+    const face = WDW.spellPicture([bar.name, ...bar.spells]);
+    if (face) { iconed(press); press.append(face); }
+    press.append(bar.charged ? el('b', 'sent', String(WDW.buffStacks(look, bar.charged, casts[i].begun - 0.05))) : sent(casts[i]));
+  });
   return lane(bar.name, String(casts.length), box, bar.says, bar.spells);
 }
 
@@ -681,7 +685,7 @@ function lowLane(look, sheet, bar) {
     const press = pressed.find((p) => Math.abs(parseFloat(p.dataset.at) - m.t) < 0.001);
     if (press) WDW.tip(press, { name: `${m.rank === null ? '' : RANKS[m.rank][0]} ${sheet.strikes.spell}`.trim(), line: `Pressed at ${clock(m.t)}: ${m.has.join(', ')}. ${m.burst ? `${m.crit ? 'Critical' : 'Hit'} for ${whole(m.burst)}` : 'No hit was logged'}` });
   }
-  if (all.length) row.querySelector('.cost').textContent = `${all.filter((m) => m.rank !== 0).length} of ${all.length} good`;
+  if (all.length) row.querySelector('.cost').textContent = bar.charged ? `${all.filter((m) => m.rank === 3).length} of ${all.length} perfect` : `${all.filter((m) => m.rank !== 0).length} of ${all.length} good`;
   return row;
 }
 function blocksLane(look, sheet, bar) {

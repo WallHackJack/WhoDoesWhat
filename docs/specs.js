@@ -99,6 +99,7 @@ const outOf = (spells) => (look) => without(look.spans, look.up(spells, 'self', 
 // ---------------------------------------------------------------------------
 
 const buffStacks = (look, name, t) => Math.max(0, ...look.auras([name], 'self', 'anyone').filter((a) => a.from <= t && a.to >= t).map((a) => (a.steps.filter(([at]) => at <= t).at(-1) || [0, 1])[1]));
+WDW.buffStacks = buffStacks;
 // Every cast of `spell` with the hit it made. `judge(look, cast)` says { rank, has }; without
 // one any time is as good. `hit` is what it lands as, if that has another name. What a cast uses up is gone by its end, so look just before it began.
 const strikes = (spell, name, judge, hit = spell) => ({
@@ -597,8 +598,9 @@ const STANDS = (weight) => ({
 });
 sheet('enhancement', 'Shaman', 'Enhancement', 'Enhancement Shaman', 'damage', {
   melee: true,
-  strikes: strikes('Lightning Bolt', 'Lightning Bolts', (look, c, t) => (c.t < 3 ? { rank: 3, has: ['the opener'] } : withBuff('Maelstrom Weapon', 5)(look, c, t))),
-  bars: [onBoss('Flame Shock'), press('Earth Shock', 5.5), onSelf('Maelstrom Weapon', { proc: true, stacks: 5, says: 'Five make Lightning Bolt instant' }), onSelf('Flurry'), onSelf('Lightning Shield'), { name: 'Windfury Totem', on: 'raid', spells: ['Windfury Totem'], by: 'anyone', says: "Anyone's" },
+  strikes: { ...strikes('Lightning Bolt', 'Lightning Bolts', (look, c, t) => (c.t < 3 ? { rank: 3, has: ['the opener'] } : withBuff('Maelstrom Weapon', 5)(look, c, t))), low: true },
+  // The charges are on each bolt, so they have no row of their own (Jack).
+  bars: [{ name: 'Lightning Bolt', spells: ['Lightning Bolt'], ticks: true, charged: 'Maelstrom Weapon', says: 'The number is the charges of Maelstrom Weapon it was cast with: five make it instant' }, onBoss('Flame Shock'), press('Earth Shock', 5.5), onSelf('Flurry'), onSelf('Lightning Shield'), { name: 'Windfury Totem', on: 'raid', spells: ['Windfury Totem'], by: 'anyone', says: "Anyone's" },
     press('Stormstrike', 8), press('Fire Nova', 6), FARSEER, ELUNE, BREADTH, POTION, RUNE],
   marks: [
     STANDS(18), rate('stormstrike', 'Stormstrikes', 'Stormstrike', 20, 3.5, 7.2, ready('Stormstrike')), SHOCKED(12), rate('earth', 'Earth Shocks', 'Earth Shock', 14, 2, 6.7, 'Earth Shock whenever Flame Shock is up and shocks are ready.'),
