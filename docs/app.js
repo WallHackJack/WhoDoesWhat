@@ -176,11 +176,13 @@ function pickFrom(raids) {
   const list = [el('div', 'stretch-head', el('span'), el('span', '', 'Start'), el('span', '', 'End'))];
   rows.forEach((row, i) => {
     if (raids.length > 1 && (!i || rows[i - 1].raid !== row.raid)) {
-      const only = el('button', '', 'Only this raid');
-      only.type = 'button';
-      only.addEventListener('click', () => pick(i, rows.findLastIndex((r) => r.raid === row.raid)));
       const day = new Date(row.start * 1000).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
-      list.push(el('div', 'stretch-raid', el('h3', '', `${row.raid.zone}, ${day}`), only));
+      const whole = el('input');
+      Object.assign(whole, { type: 'radio', name: 'whole', value: i });
+      whole.addEventListener('change', () => pick(i, rows.findLastIndex((r) => r.raid === row.raid)));
+      row.whole = whole;
+      // The name picks it too.
+      list.push(el('label', 'stretch-raid', el('span', '', whole), el('h3', '', `${row.raid.zone}, ${day}`)));
     }
     const choice = (name, what, choose) => {
       const input = el('input');
@@ -210,6 +212,7 @@ function pick(from, to) {
     row.box.classList.toggle('in', i >= first && i <= last);
     row.box.querySelector('[name=first]').checked = i === first;
     row.box.querySelector('[name=last]').checked = i === last;
+    if (row.whole) row.whole.checked = i === first && last === rows.findLastIndex((r) => r.raid === row.raid);
   });
   $('everything').disabled = first === 0 && last === rows.length - 1;
 }

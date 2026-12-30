@@ -113,9 +113,11 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .stretch b { margin-right: 8px; font-size: 18px; }
 .stretch i { font-style: normal; font-size: 14px; color: var(--edge); }
 .stretch time { color: var(--soft); font-size: 14px; padding: 0 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.stretch-raid { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; margin-top: 14px; }
+.stretch-raid { display: grid; grid-template-columns: 44px 96px minmax(0, 1fr); align-items: center; min-height: 36px; margin-top: 14px; border-left: 3px solid transparent; cursor: pointer; }
+.stretch-raid > span { grid-column: 2; display: grid; place-items: center; }
 .stretch-raid h3 { margin: 0; font-size: 16px; color: var(--gold); }
-.stretch-raid button { font-size: 14px; padding: 4px 12px; background: var(--raised); color: var(--text); border: 1px solid var(--line); }
+.stretch-raid input { width: 20px; height: 20px; margin: 0; accent-color: var(--gold); }
+.stretch-raid:hover h3 { color: #fff; }
 
 /* The bar over a raid: which one, the tabs, and on Tempo the fight and the raider. */
 #bar { position: sticky; top: 0; z-index: 10; background: #121418f7; border-bottom: 1px solid var(--line); box-shadow: 0 4px 14px #0008; }
@@ -283,6 +285,7 @@ footer .addon { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 16px; 
   .saved .bar-row > .guest { flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 12px; }
   #day:has(+ #counts:not([hidden]):not(:empty)) { display: none; }
   .stretch, .stretch-head { grid-template-columns: 44px 40px 40px minmax(0, 1fr); }
+  .stretch-raid { grid-template-columns: 44px 80px minmax(0, 1fr); }
   .stretch time { grid-column: 4; padding: 0 8px 4px 0; }
   .stretch label, .stretch > :first-child { grid-row: 1 / 3; }
   .stretch > div { padding-top: 4px; }
