@@ -1102,7 +1102,7 @@ function raiderFight(raider, index) {
   // What comes back rarely enough to plan around: the sheet's own, then the rest they have.
   const known = new Set(sheet.bars.flatMap((bar) => [bar.name, ...bar.spells])), isBig = (bar) => bar.cooldown >= BIG && !bar.core;
   const isItem = (bar) => bar.potion || look.casts(bar.spells).some((c) => WDW.SPELLS[c.spell]) || bar.name === 'Rune' || bar.name === 'Thistle Tea';
-  const rest = WDW.cooldownsOf(kit).filter((c) => !known.has(c.name) && !c.spells.some((s) => known.has(s)) && (!c.saved || look.casts(c.spells).some((c) => c.t >= 0)));
+  const rest = WDW.cooldownsOf(kit).filter((c) => !look.lacks(c.spells) && !known.has(c.name) && !c.spells.some((s) => known.has(s)) && (!c.saved || look.casts(c.spells).some((c) => c.t >= 0)));
   const strike = sheet.strikes && sheet.strikes.spell, struck = (bar) => !bar.on && bar.spells.includes(strike);
   // Everybody's Windfury has its own place on a fighter's page.
   const helps = helpsOf(sheet, look), help = helpLanes(look, helps);
@@ -1295,7 +1295,7 @@ const TEAMS = [['tank', 'Tanks'], ['damage', 'DPS'], ['healer', 'Healers']];
 function cooldownSection(look, raiders, roles) {
   const { seconds } = look.detail, room = Math.max(4, seconds * 0.03);
   const row = (who) => {
-    const mine = WDW.look(look.detail, who), bars = WDW.cooldownsOf(kits[who]).filter((c) => !WDW.SMALL_COOLDOWNS.includes(c.name)), uses = bars.map((bar) => [bar, mine.uses(bar.spells, bar.cooldown, bar.resets)]);
+    const mine = WDW.look(look.detail, who), bars = WDW.cooldownsOf(kits[who]).filter((c) => !mine.lacks(c.spells) && !WDW.SMALL_COOLDOWNS.includes(c.name)), uses = bars.map((bar) => [bar, mine.uses(bar.spells, bar.cooldown, bar.resets)]);
     const others = WDW.potionSpells.filter((id) => !WDW.combatPotions.includes(id)), drunk = mine.uses(WDW.combatPotions, WDW.POTION_SECONDS, [], others);
     const all = [...uses.flatMap(([bar, u]) => u.casts.map((c) => ({ c, bar }))), ...drunk.casts.map((c) => ({ c, bar: null }))].sort((a, b) => a.c.t - b.c.t);
     const lines = [];
