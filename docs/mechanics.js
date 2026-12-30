@@ -104,7 +104,7 @@ const MECHANICS = {
   ],
   // Bandalar, Summit Guardian
   3337: [
-    boss('Force of Nature', 'Calls seven Treants', key), add('Treant', 'Gather and cleave them', key), on("Heaven's Wrath", 'Lightning strikes 10 yards around you when it ends', key), on('Entangling Roots', 'Rooted: dispel it'), cast('Wild Slash', 'Everyone in front of him'),
+    boss('Force of Nature', 'Calls seven Treants', key), add('Treant', 'Gather and cleave them', key), on("Heaven's Wrath", 'Lightning strikes 10 yards around you when it ends', { ...key, bombs: true }), on('Entangling Roots', 'Rooted: dispel it'), cast('Wild Slash', 'Everyone in front of him'),
   ],
   // Old Gloomlurker
   3338: [
@@ -324,6 +324,51 @@ function stamped(box, look, r, times, face = () => WDW.spellPicture([r.name, ...
     box.append(press);
   }
 }
+// Bombs on several raiders that go off together: for each time, { t, others, by }, with everybody
+// hit past their own, and for each carrier whom theirs hit, as { who, far, sure }. A raider hit
+// once more than their own bomb explains was hit by the nearest other carrier, twice more by the
+// two nearest. Sure when exactly that many were in range and both places were just seen. In the
+// early Dec 29 raid that explains all 41 hits: it reached whoever stood 10.0 yards away, not 10.1.
+const BLAST = 10.05, FRESH = 0.5;
+const blasts = new WeakMap();
+WDW.blastsOf = function (detail) {
+  if (blasts.has(detail)) return blasts.get(detail);
+  const all = detail.bombs || [], out = [];
+  // One who dies with it on sets nothing off.
+  for (const b of all) if (b.left && all.some((h) => !h.left && Math.abs(h.t - b.t) < 1.5) && !(out.length && b.t - out.at(-1).t < 1.5)) out.push({ t: b.t });
+  for (const one of out) {
+    const near = all.filter((b) => Math.abs(b.t - one.t) < 1.5), hits = near.filter((b) => !b.left);
+    // Where a carrier's own hit put them beats what was last seen of them.
+    const carriers = [...new Set(near.filter((b) => b.left).map((b) => b.on))].map((on) => hits.find((h) => h.on === on && h.x) || near.find((b) => b.left && b.on === on));
+    one.by = new Map(carriers.map((c) => [c.on, []]));
+    one.others = [];
+    for (const who of new Set(hits.map((h) => h.on))) {
+      const mine = hits.filter((h) => h.on === who), extra = mine.length - (one.by.has(who) ? 1 : 0), at = mine.find((h) => h.x);
+      for (let i = 0; i < extra; i++) one.others.push(who);
+      if (extra < 1) continue;
+      const from = carriers.filter((c) => c.on !== who).map((c) => ({ c, far: at && c.x ? Math.hypot(c.x - at.x, c.y - at.y) : NaN })).sort((x, y) => (Number.isNaN(x.far) ? 1e9 : x.far) - (Number.isNaN(y.far) ? 1e9 : y.far));
+      const known = from.length <= extra || from.every((x) => !Number.isNaN(x.far)), inside = from.filter((x) => x.far <= BLAST).length;
+      from.slice(0, extra).forEach(({ c, far }) => one.by.get(c.on).push({ who, far, sure: from.length <= extra || (known && inside === extra && at.old < FRESH && c.old < FRESH) }));
+    }
+  }
+  blasts.set(detail, out);
+  return out;
+};
+// The number beside each: for the whole raid all the others hit, or with `who` those hit by theirs.
+function splashed(look, r, who) {
+  const { detail } = look;
+  return WDW.blastsOf(detail).filter((one) => !who || one.by.has(who)).map((one) => {
+    const hit = who ? one.by.get(who) : one.others, n = hit.length, aura = aurasOf(detail, r).find((a) => Math.abs(a.to - one.t) < 1.5 && (!who || a.on === who)), from = aura ? aura.from : one.t;
+    const told = who ? hit.map((h) => WDW.displayName(h.who) + (Number.isNaN(h.far) ? '' : ` (${Math.round(h.far)} yards away)`) + (h.sure ? '' : ', probably')) : [...one.by].map(([c, list]) => `${WDW.displayName(c)}: ${list.length ? list.map((h) => WDW.displayName(h.who) + (h.sure ? '' : ' (probably)')).join(', ') : 'nobody'}`);
+    const node = WDW.pieces.piece('splash ' + (n > 1 ? 'bad' : n ? 'some' : 'good'), from, undefined, detail.seconds, n ? (who ? `${plural(n, 'other raider')} hit` : `${plural(n, 'hit')} on others`) : 'Nobody else hit',
+      `At ${clock(one.t)}${told.length ? ': ' + told.join('; ') : ''}${n ? '. Worked out from where everybody stood, as the log only names the boss' : ''}`);
+    // Clear of the picture where the bar is shorter than it, and in front of it near the end.
+    if (from / detail.seconds > 0.8) Object.assign(node.style, { left: 'auto', right: `calc(${(100 - from / detail.seconds * 100).toFixed(2)}% + 6px)` });
+    else node.style.paddingLeft = `max(34px, calc(${((one.t - from) / detail.seconds * 100).toFixed(2)}% + 6px))`;
+    node.append(el('b', '', String(n), el('span', '', who || n === 1 ? ' hit' : ' hits')));
+    return node;
+  });
+}
 // When an aura came, and came again.
 const comes = (a) => [Math.max(0, a.from), ...(a.again || [])];
 // How long that one lasted, or that it was put on again.
@@ -366,6 +411,7 @@ function ownLane(look, r, who, label) {
     box.append(node);
   }
   stamped(box, look, r, mine.flatMap((a) => (most && most <= FEW ? a.steps.map(([t, n]) => [t, `${plural(n, 'stack')} at ${clock(t)}`, n]) : comes(a).map((t) => [t, ran(a, t), '']))));
+  if (r.bombs) box.append(...splashed(look, r, who));
   return lane(label || r.name, most ? plural(top, 'stack') : plural(mine.length, 'time'), box, r.says, r.spells);
 }
 
@@ -408,6 +454,7 @@ const DRAW = {
     piled(box, look, auras.map((a) => [a.from, Math.max(a.to, a.from + 0.3), a]), 'up', 0, (a, b, now) => [r.name,
       `${clock(a)} to ${clock(b)}, on ${r.stacks ? some(now.map(([, , x]) => `${WDW.displayName(x.on)} (${at(x, a)})`)) : people(now.map(([, , x]) => x.on))}`]);
     stamped(box, look, r, auras.flatMap((a) => comes(a).map((t) => [t, `${WDW.displayName(a.on)} ${ran(a, t)}`, a.on])));
+    if (r.bombs) box.append(...splashed(look, r));
     const all = lane(r.name, plural(wearers.length, 'raider'), box, r.says, r.spells);
     return r.each ? [all, ...wearers.sort().map((who) => ownLane(look, r, who, WDW.pieces.named(who)))] : [all];
   },

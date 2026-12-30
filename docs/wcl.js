@@ -287,7 +287,7 @@ async function readFights(report, info, everyone, who, pullOf, between, onProgre
       if (!amount && !absorbed && FAILED[e.hitType]) return line(swing ? 'SWING_MISSED' : 'SPELL_MISSED', e, { [swing ? 9 : 12]: FAILED[e.hitType] });
       // The log calls a blow that was all absorbed a miss as well.
       if (!amount) return null;
-      const hurt = e.resourceActor === 2 ? { 14: e.hitPoints, 15: e.maxHitPoints } : {};
+      const hurt = e.resourceActor === 2 ? { 14: e.hitPoints, 15: e.maxHitPoints, ...(e.x !== undefined && { 26: e.x / 100, 27: e.y / 100 }) } : {};
       return line(swing ? 'SWING_DAMAGE' : e.tick ? 'SPELL_PERIODIC_DAMAGE' : 'SPELL_DAMAGE', e, { ...(swing ? {} : hurt), [base]: amount, [base + 6]: absorbed, [base + 7]: e.hitType === CRITICAL ? 1 : 0 });
     }
     if (e.type === 'heal') return line('SPELL_HEAL', e, { ...(e.resourceActor === 2 && { 14: e.hitPoints, 15: e.maxHitPoints }), 31: e.amount + (e.overheal || 0), 33: e.overheal || 0, 35: e.hitType === CRITICAL ? 1 : 0 });

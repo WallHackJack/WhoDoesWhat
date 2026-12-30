@@ -34,6 +34,8 @@
 
 // Del'lynar's Arcane Orb: thrown, and landing on whoever steps into it.
 const ORB = 1295752, ORB_HIT = 1295764;
+// Bandalar's, on three raiders at a time.
+const BOMB = { enc: 3337, spell: "Heaven's Wrath" };
 // What takes something off a raider, or off an enemy.
 WDW.DISPELS = ['Abolish Poison', 'Cure Poison', 'Cleanse', 'Purify', 'Dispel Magic', 'Remove Curse', 'Remove Lesser Curse', 'Cure Disease', 'Abolish Disease', 'Purge'];
 const EVENTS = /^(?:SPELL_(?:CAST_(?:SUCCESS|START)|ENERGIZE|MISSED|AURA_(?:APPLIED|REMOVED|REFRESH)|SUMMON|DAMAGE|PERIODIC_DAMAGE|HEAL|PERIODIC_HEAL|INTERRUPT|DISPEL|ABSORBED|INSTAKILL)|ENVIRONMENTAL_DAMAGE|SWING_(?:DAMAGE|MISSED)|SWING_DAMAGE_LANDED(?=,C)|RANGE_(?:DAMAGE|MISSED)|DAMAGE_SHIELD|UNIT_DIED)(?:_DOSE)?,/;
@@ -143,7 +145,7 @@ WDW.fightReader = function (gaps = false) {
   // The player a pet or totem belongs to, by name.
   const ownerOf = (guid) => names[owners[guid]];
   // Everyone's buffs and debuffs right now, fights or not: on -> "by spell" -> aura.
-  const open = new Map(), totems = new Map();
+  const open = new Map(), totems = new Map(), stood = new Map();
   // Attack power as each raider's own lines last gave it, and Crusader: how many are up, since when.
   const might = {}, holy = {}, hitAt = new WeakMap();
   // Who the log has shown changing form, and earlier pulls that couldn't tell.
@@ -363,6 +365,7 @@ WDW.fightReader = function (gaps = false) {
       const foe = detail.foes.get(guid);
       if (foe) foe.to = t; else detail.foes.set(guid, { name, from: t, to: t, died: undefined, called: false });
     }
+    bomb(f, t);
     if (!detail.foes.has(f[1])) return;
     soaked(f, t);
     // Whom a cast hit, on the cast; `missed` are those it didn't get.
@@ -375,6 +378,20 @@ WDW.fightReader = function (gaps = false) {
       spells[f[9]] = f[10];
       detail.doings.push({ t, guid: f[1], spell: +f[9], begun: kind === 'SPELL_CAST_START', ...(isPlayer(f[5]) && { on: f[6] }) });
     }
+  }
+
+  // What goes off around those who carry it (mechanics.js): each raider it left (`left`) and each
+  // hit, with where that raider stood in yards and for how long that had been known. The game
+  // names the boss for all of the hits, so where they stood is all that tells whose was whose.
+  function bomb(f, t) {
+    if (detail.enc !== BOMB.enc) return;
+    const about = f[12] && (f[12] === f[5] ? f[6] : f[12] === f[1] ? f[2] : ''), x = +f[26], y = +f[27];
+    if (about && isPlayer(f[12]) && x && y) stood.set(about, { t, x, y });
+    if (f[10] !== BOMB.spell || !isPlayer(f[5])) return;
+    const left = f[0] === 'SPELL_AURA_REMOVED';
+    if (!left && f[0] !== 'SPELL_DAMAGE' && f[0] !== 'SPELL_MISSED') return;
+    const spot = stood.get(f[6]);
+    (detail.bombs = detail.bombs || []).push({ t, on: f[6], left, ...(spot && { x: spot.x, y: spot.y, old: t - spot.t }) });
   }
 
   // A hit meant for somebody else that went into a raider's Grounding Totem, or that a raider
@@ -593,6 +610,7 @@ WDW.fightReader = function (gaps = false) {
       // One that ran out where the log couldn't see.
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
+      stood.clear();
       detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], drank: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, health: {}, dropped: [], form: {}, aspect: {}, dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], totems: [], doings: [] };
       for (const who in might) detail.power[who] = [[0, might[who]]];
       for (const who in holy) if (holy[who].up && at - holy[who].at < CRUSADER) detail.holy[who] = { procs: [], up: [[0, holy[who].up]] };

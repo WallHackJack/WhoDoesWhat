@@ -6,6 +6,9 @@
 .track .held { background: #ff7fb230; border: dashed #ff8fbcc0; border-width: 0 1px; }
 .track .chased { background: #4f74ff38; border: dashed #7d98ffc0; border-width: 0 1px; }
 .track .wrath { background: #38b6ff3d; border-color: #6fcbffc0; }
+.track .splash { overflow: visible; background: none; z-index: 2; display: flex; align-items: center; pointer-events: none; font-size: 12px; white-space: nowrap; }
+.track .splash b { pointer-events: auto; }
+.track .splash.good { color: #5fd068; } .track .splash.some { color: #ffd100; } .track .splash.bad { color: #ff6b5e; }
 .track .rooted { background: #6fae4a40; border-color: #93cf6cc0; }
 .track .spawn { width: 3px; margin-left: -1px; background: #ffd100; border-radius: 1px; z-index: 2; }
 .track .press.iconed.stopped { background: none; box-shadow: none; filter: grayscale(1) brightness(.75); }
@@ -17,3 +20,4 @@
 .timed .key { margin-top: 2px; }
 .track .off { background: repeating-linear-gradient(135deg, #a678f56b 0 5px, #8a63d81f 5px 10px); box-shadow: inset 1px 0 #a678f5a0, inset -1px 0 #a678f5a0; }
 .track .turned.brief { pointer-events: auto; }
+@media (max-width: 600px) { .track .splash b span { display: none; } }
