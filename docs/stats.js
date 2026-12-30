@@ -98,7 +98,7 @@ function rowsFor(people, kits) {
   groups.push(['Kept up', names(bars.filter((b) => b.on && !b.proc)).map((name) => [name, (m) => {
     const bar = mineOf(m, name), sheet = sheets.get(m.who);
     if (!bar) return null;
-    const share = average(m.looks, (look) => look.share(bar.spells, bar.on, bar.on === 'self' ? 'anyone' : bar.by || 'me', sheet.within ? sheet.within(look) : look.spans));
+    const share = average(m.looks.filter((look) => !WDW.unsaid(look, bar.spells, bar.on)), (look) => look.share(bar.spells, bar.on, bar.on === 'self' ? 'anyone' : bar.by || 'me', sheet.within ? sheet.within(look) : look.spans));
     return share === null ? null : { value: share, text: percent(share), full: 1 };
   }])]);
   // Whatever anyone else kept on a boss.

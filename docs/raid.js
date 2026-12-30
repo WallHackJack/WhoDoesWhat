@@ -183,7 +183,7 @@ WDW.logReader = function () {
     } else if (kind === 4) {
       if (pull) readCombatant(line, f[1], pull, raid);
       if (pull && fights && raid.names[f[1]]) {
-        fights.worn(raid.names[f[1]], pull.worn.get(f[1]), (guid) => raid.names[guid] || guid, t, WDW.gearIn(line), { agility: +f[4] || 0, crit: +f[12] || 0 });
+        fights.worn(raid.names[f[1]], pull.worn.get(f[1]), (guid) => raid.names[guid] || guid, t, WDW.gearIn(line), { agility: +f[4] || 0, crit: +fields(line, start, 12)[11] || 0 });
       }
     } else if (kind === 6) {
       if (f[1] === f[5] && WDW.SPELLS[f[9]]) raid.faded.push({ at: t, guid: f[1], spell: +f[9] });
@@ -435,7 +435,7 @@ WDW.pile = function (raid, from = -Infinity, to = Infinity) {
     pulls: [] };
   // How it ended counts in the grades (sheets.js).
   for (const p of pulls) if (p.detail) p.detail.kill = p.kill;
-  // Talents can be swapped between pulls. A Warcraft Logs report doesn't say (no `specs`).
+  // Talents can be swapped between pulls.
   for (const p of pulls) if (p.detail) p.detail.spec = Object.fromEntries([...p.specs || []].filter(([guid, spec]) => names[guid] && spec).map(([guid, spec]) => [names[guid], spec]));
   WDW.findLacks(pulls);
   const kept = pulls.map((p) => within(p.at) && { enc: p.enc, boss: p.boss, at: Math.floor(p.at), kill: p.kill, seconds: p.end === undefined ? null : p.end - p.at, uses: {}, lost: {}, detail: p.detail });

@@ -319,6 +319,7 @@ function keptLane(look, bar, on, within = bar.afar && on !== 'self' ? look.afarS
     for (const [a, b] of out) box.append(piece('up unspent', a, b, seconds, `Out of ${bar.name}`, `${clock(a)} to ${clock(b)}, ${Math.round(b - a)} seconds`));
     return leavingOut(lane(bar.name, percent(known ? known.value : length(all) ? 1 - length(out) / length(all) : 0), box, bar.says, bar.spells), look, bar.name, all, all);
   }
+  if (WDW.unsaid(look, bar.spells, on)) return lane(bar.name, "can't tell", box, `${bar.says ? bar.says + '. ' : ''}Warcraft Logs doesn't list it at the pull and nothing happened to it in this fight, so this isn't graded`, bar.spells);
   if (bar.counted) return lane(bar.name, `${auras.length} time${auras.length === 1 ? '' : 's'}`, box, bar.says, bar.spells);
   return telling(lane(bar.name, percent(known ? known.value : share) + (bar.presses ? `, ${presses.length}x` : ''), box, bar.says, bar.spells));
 }

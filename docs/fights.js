@@ -135,6 +135,7 @@ const FLASK = 7200, ELIXIR = 3600, isFlask = (spell) => (WDW.SPELLS[spell] || []
 // Hunters' aspects are the same: `keptOf` says which of the two a spell is, kept in detail.form
 // and detail.aspect. A warlock's sacrificed demon, detail.pact, is known the same way.
 WDW.PACTS = ['Burning Shadow', 'Touch of Fire', 'Fel Stamina', 'Fel Energy'];
+const SHAPES = /^(?:Dire Bear|Bear|Cat) Form$/, BEARISH = /^(?:Maul|Swipe|Lacerate|Primal Bite)$/, CATTISH = /^(?:Shred|Claw|Rake|Rip|Ferocious Bite)$/;
 WDW.FORMS = { 15473: 'Shadowform', 24858: 'Moonkin Form' };
 const HAWK = 14322, keptOf = (spell, name) => (WDW.FORMS[spell] ? 'form' : /^Aspect of the /.test(name) ? 'aspect' : WDW.PACTS.includes(name) || name === 'Demonic Sacrifice' ? 'pact' : null);
 // Critical strikes tell too: 200% in Shadowform, 150% out of it, in every pull that shows both.
@@ -151,23 +152,25 @@ WDW.mayHide = (detail, spell) => WDW.UNLISTED.includes(spell) && detail.since < 
 // `gaps` is for Warcraft Logs, which keeps nothing from between fights: whatever ends or is
 // renewed in a fight without having started in it was there from the pull.
 WDW.fightReader = function (gaps = false) {
-  const spells = {}, owners = {}, names = {}, points = {}, held = {}, fallen = new Set(), listed = new Set();
+  const spells = {}, owners = {}, names = {}, points = {}, held = {}, fallen = new Set(), lying = new Map(), up = new Map(), listed = new Set();
   // The player a pet or totem belongs to, by name.
   const ownerOf = (guid) => names[owners[guid]];
   // Everyone's buffs and debuffs right now, fights or not: on -> "by spell" -> aura.
-  const open = new Map(), totems = new Map(), stood = new Map();
+  // `met` is each of those seen in this pull so far: with Crusader on both weapons a second one
+  // ends that nobody saw begin, and that one wasn't there from the pull.
+  const open = new Map(), met = new Set(), totems = new Map(), stood = new Map();
   // Attack power as each raider's own lines last gave it, and Crusader: how many are up, since when.
   const might = {}, holy = {}, hitAt = new WeakMap();
   // Who the log has shown changing form, and earlier pulls that couldn't tell.
   const shaped = new Set(), untold = [], pacts = {};
   let bites = {};
-  let first = null, recent = [], begun = {}, hurt = {}, procs = [], swings = [], pull = null, started = 0, detail = null, orb = null, marking = {}, cured = null;
+  let first = null, recent = [], begun = {}, hurt = {}, procs = [], swings = [], swinging = [], pull = null, started = 0, detail = null, seen = {}, orb = null, marking = {}, cured = null;
 
   const idOf = (guid, name) => (isPlayer(guid) ? name : guid);
   const tallyOf = (who) => detail.tally[who] = detail.tally[who] || blank();
 
   function close(on, key, at) {
-    if (gaps && detail && at > started && !(open.has(on) && open.get(on).has(key))) had(on, key);
+    if (gaps && detail && at > started && !met.has(on + ' ' + key)) had(on, key);
     const mine = open.get(on), aura = mine && mine.get(key);
     if (!aura) return;
     mine.delete(key);
@@ -214,6 +217,7 @@ WDW.fightReader = function (gaps = false) {
   function put(on, by, spell, at, stacks) {
     if (!open.has(on)) open.set(on, new Map());
     const mine = open.get(on), key = by + ' ' + spell, aura = mine.get(key);
+    if (gaps) met.add(on + ' ' + key);
     if (!aura) mine.set(key, { by, spell, from: at, steps: [[at, stacks || 1]] });
     else if (stacks && aura.steps.at(-1)[1] !== stacks) aura.steps.push([at, stacks]);
   }
@@ -236,6 +240,22 @@ WDW.fightReader = function (gaps = false) {
     hits.push({ t, spell, by: f[2] === 'nil' || f[1] === f[5] ? '' : f[2], amount });
     if (hits.length > LAST_HITS) hits.shift();
   }
+  function reached(u, who, t) {
+    stretch(u.melee, t);
+    stretch(u.from[who] = u.from[who] || [], t);
+  }
+  // A Warcraft Logs report lists every white swing by itself (SWING_SEEN, wcl.js), and the damage
+  // only of those its owner was near enough to. Where it has both, the swing is what counts.
+  const told = (who, t) => t - seen[who] < 0.15;
+  function swung(f, t) {
+    if (!isPlayer(f[1]) || !isCreature(f[5])) return;
+    seen[f[2]] = t;
+    // One that missed says nothing about the reach, and that comes just after it.
+    swinging.push([unit(f[5], f[6], t, 0, 0), f[2], t]);
+    swings.push([t, f[2]]);
+    blow(f[2], t, f[5], true);
+  }
+  const settle = (t) => { while (swinging.length && t - swinging[0][2] > 0.15) reached(...swinging.shift()); };
   function damage(f, at) {
     // Melee lines have no spell, so what follows sits three fields earlier.
     const swing = f[0] === 'SWING_DAMAGE', base = swing ? 28 : 31, t = at - started;
@@ -255,16 +275,13 @@ WDW.fightReader = function (gaps = false) {
     // A melee line's health is the attacker's.
     const u = unit(f[5], f[6], t, swing ? 0 : +f[14], swing ? 0 : +f[15]);
     if (!who) return;
-    if (swing && mine) {
-      stretch(u.melee, t);
-      stretch(u.from[who] = u.from[who] || [], t);
-    }
+    if (swing && mine && !told(who, t)) reached(u, who, t);
     if (+f[9] === WINDFURY_PROC) {
       detail.gusts.push([t, who]);
       if (gaps) procs.push([t, who]);
     }
-    if (swing) swings.push([t, who]);
-    if (mine && (swing || (f[0] === 'SPELL_DAMAGE' && WEAPON.test(name)))) blow(who, t, f[5], swing);
+    if (swing && !(mine && told(who, t))) swings.push([t, who]);
+    if (mine && ((swing && !told(who, t)) || (f[0] === 'SPELL_DAMAGE' && WEAPON.test(name)))) blow(who, t, f[5], swing);
     if (!mine && name === 'Magma Totem' && down.has(who) && down.get(who).Fire) down.get(who).Fire.last = at;
     u.damage += amount;
     const second = Math.max(0, Math.floor(t)), rate = detail.dps[who] = detail.dps[who] || [];
@@ -331,7 +348,7 @@ WDW.fightReader = function (gaps = false) {
   // Attack power stands on a raider's own presses and swings, when they changed.
   function strength(f, at) {
     const swing = f[0] === 'SWING_DAMAGE';
-    if (!(swing ? f[9] === f[1] : f[0] === 'SPELL_CAST_SUCCESS' && (gaps || f[12] === f[1]))) return;
+    if (!(swing ? f[9] === f[1] : (f[0] === 'SPELL_CAST_SUCCESS' || f[0] === 'SWING_SEEN') && f[12] === f[1])) return;
     const now = +f[swing ? 13 : 16];
     if (!now || might[f[2]] === now) return;
     might[f[2]] = now;
@@ -386,7 +403,7 @@ WDW.fightReader = function (gaps = false) {
   // How full a raider was, whenever a line about them says so: a hit or a heal they took, or
   // something they pressed. Kept where it moved by a hundredth or more.
   function health(f, t) {
-    const landed = f[0] === 'SWING_DAMAGE_LANDED', at = landed ? 9 : 12, on = landed || /_(?:DAMAGE|HEAL)$/.test(f[0]) ? 5 : f[0] === 'SPELL_CAST_SUCCESS' ? 1 : 0;
+    const landed = f[0] === 'SWING_DAMAGE_LANDED', at = landed ? 9 : 12, on = landed || /_(?:DAMAGE|HEAL)$/.test(f[0]) ? 5 : f[0] === 'SPELL_CAST_SUCCESS' || f[0] === 'SWING_SEEN' ? 1 : 0;
     if (!on || f[0] === 'SWING_DAMAGE' || !isPlayer(f[on]) || (f[at] && f[at] !== f[on])) return;
     const most = +f[at + 3];
     if (!most) return;
@@ -400,6 +417,10 @@ WDW.fightReader = function (gaps = false) {
       const foe = detail.foes.get(guid);
       if (foe) foe.to = t; else detail.foes.set(guid, { name, from: t, to: t, died: undefined, called: false });
     }
+    // Up and about, which what they leave behind doesn't show.
+    if (kind === 'SPELL_DAMAGE') up.set(f[5], t);
+    if (kind.startsWith('SPELL_CAST') || kind === 'SWING_DAMAGE') up.set(f[1], t);
+    if (kind === 'SWING_DAMAGE') up.set(f[5], t);
     bomb(f, t);
     if (!detail.foes.has(f[1])) return;
     soaked(f, t);
@@ -541,9 +562,15 @@ WDW.fightReader = function (gaps = false) {
       // Only read for what the one hit has left.
       if (kind === 'SWING_DAMAGE_LANDED') return;
       if (detail) witness(f, at - started);
+      if (detail && swinging.length) settle(at - started);
+      if (kind === 'SWING_SEEN') { if (detail) swung(f, at - started); return; }
       if (kind === 'UNIT_DIED') {
         // The last field marks one only playing dead.
-        if (f[9] === '1') return;
+        if (f[9] === '1') {
+          // Bosses that fall together lie there like that until the last one does: no points to lose.
+          if (isCreature(f[5])) { fallen.add(f[5]); if (detail && !lying.has(f[5])) lying.set(f[5], at - started); }
+          return;
+        }
         const on = idOf(f[5], f[6]);
         // Flasks survive it.
         for (const [key, aura] of [...(open.get(on) || new Map())]) if (!isFlask(aura.spell)) close(on, key, at);
@@ -554,6 +581,8 @@ WDW.fightReader = function (gaps = false) {
           if (before) before.spirit = true; else detail.deaths.push({ t, who: on, hits: (hurt[on] || []).filter((h) => t - h.t < 12) });
           hurt[on] = [];
         }
+        // Warcraft Logs doesn't say which only play dead.
+        else if (gaps && detail) lying.set(on, at - started);
         else if (detail) {
           if (detail.units.has(on)) detail.units.get(on).died = at - started;
           if (detail.foes.has(on)) detail.foes.get(on).died = at - started;
@@ -569,7 +598,7 @@ WDW.fightReader = function (gaps = false) {
         if (f[1] === f[5] && isPlayer(f[1]) && keptOf(f[9], f[10])) formed(keptOf(f[9], f[10]), on, +f[9], kind, at);
         if (kind === 'SPELL_AURA_REMOVED') close(on, by + ' ' + f[9], at);
         else {
-          if (gaps && detail && !kind.startsWith('SPELL_AURA_APPLIED') && !(open.has(on) && open.get(on).has(by + ' ' + f[9]))) had(on, by + ' ' + f[9]);
+          if (gaps && detail && !kind.startsWith('SPELL_AURA_APPLIED') && !met.has(on + ' ' + by + ' ' + f[9])) had(on, by + ' ' + f[9]);
           put(on, by, +f[9], at, kind.endsWith('_DOSE') ? +f[13] : 0);
           // What a boss puts on again, unless it does so all the time (mechanics.js).
           // The same for what a raider leaves on a creature without a press, like Gift of Arthas.
@@ -622,9 +651,10 @@ WDW.fightReader = function (gaps = false) {
         }
       } else if (kind.endsWith('_MISSED')) {
         if (!isPlayer(f[1]) || !isCreature(f[5])) return;
+        if (kind === 'SWING_MISSED') swinging = swinging.filter(([, who]) => who !== f[2]);
         const missed = tallyOf(f[2]).missed, how = f[kind === 'SWING_MISSED' ? 9 : 12];
         missed[how] = (missed[how] || 0) + 1;
-        if (kind === 'SWING_MISSED' || (kind === 'SPELL_MISSED' && WEAPON.test(f[10]))) blow(f[2], at - started, f[5], kind === 'SWING_MISSED');
+        if ((kind === 'SWING_MISSED' && !told(f[2], at - started)) || (kind === 'SPELL_MISSED' && WEAPON.test(f[10]))) blow(f[2], at - started, f[5], kind === 'SWING_MISSED');
         if (WDW.BLASTS.includes(+f[9])) return blasted(f, at - started, 0, false, how);
         if (kind === 'SPELL_MISSED' && +f[9] === WDW.CHILI_PROC) return void breathed(f, at - started).not.push([f[6], how]);
         if (kind !== 'SPELL_MISSED' || !MISSES.includes(how)) return;
@@ -643,15 +673,19 @@ WDW.fightReader = function (gaps = false) {
       hurt = {};
       procs = [];
       swings = [];
+      swinging = [];
+      seen = {};
       orb = null;
       marking = {};
       bites = {};
-      if (gaps) { shaped.clear(); open.clear(); totems.clear(); down.clear(); }
+      lying.clear();
+      up.clear();
+      if (gaps) { shaped.clear(); open.clear(); met.clear(); fallen.clear(); totems.clear(); down.clear(); }
       // One that ran out where the log couldn't see.
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
       stood.clear();
-      detail = { ...emptyDetail(), since: gaps ? 0 : at - (first ?? at), spells, enc: into.enc };
+      detail = { ...emptyDetail(), gaps, since: gaps ? 0 : at - (first ?? at), spells, enc: into.enc };
       for (const who in might) detail.power[who] = [[0, might[who]]];
       for (const who in holy) if (holy[who].up && at - holy[who].at < CRUSADER) detail.holy[who] = { procs: [], up: [[0, holy[who].up]] };
       for (const c of recent) {
@@ -680,6 +714,14 @@ WDW.fightReader = function (gaps = false) {
     end(at) {
       if (!detail) return;
       detail.seconds = at - started;
+      settle(Infinity);
+      // One that lay down and never got up again was beaten there.
+      for (const [on, t] of lying) {
+        const foe = detail.foes.get(on);
+        if (!foe || up.get(on) > t + 3) continue;
+        foe.died = foe.died ?? t;
+        if (detail.units.has(on)) detail.units.get(on).died = foe.died;
+      }
       for (const [who, since] of totems) if (at - since > TOTEM_SECONDS) fell(who, at);
       for (const mine of down.values()) for (const one of Object.values(mine)) stoodFor(one, at, 'stood to the end');
       // A totem put down before the pull shows only by what it does: its hits, joined up
@@ -731,6 +773,17 @@ WDW.fightReader = function (gaps = false) {
         const on = inShadowform(bites[who]);
         if (on !== null) detail.form[who] = 0;
         if (on) { spells[SHADOWFORM] = 'Shadowform'; detail.auras.push({ on: who, by: who, spell: SHADOWFORM, from: 0, to: detail.seconds, steps: [[0, 1]] }); }
+      }
+      // The pull's list leaves out bears and cats, so one never seen changing was in it all along.
+      if (gaps) {
+        const inIt = new Set(detail.auras.filter((a) => SHAPES.test(spells[a.spell])).map((a) => a.on));
+        for (const c of detail.casts) {
+          const shape = c.t >= 0 && !inIt.has(c.who) && (BEARISH.test(spells[c.spell]) ? 9634 : CATTISH.test(spells[c.spell]) ? 768 : 0);
+          if (!shape) continue;
+          inIt.add(c.who);
+          spells[shape] = shape === 768 ? 'Cat Form' : 'Dire Bear Form';
+          detail.auras.push({ on: c.who, by: c.who, spell: shape, from: 0, to: detail.seconds, steps: [[0, 1]] });
+        }
       }
       untold.push({ detail, at: started });
       for (const who in detail.power) if (!detail.marks.some((m) => m.who === who)) delete detail.power[who];
