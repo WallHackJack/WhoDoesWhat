@@ -2,7 +2,8 @@
 // carries this page's own scripts and styles as they are now, so it keeps working however
 // the site changes later, and the raid's results with every fight in full. Pictures come
 // from the site. Left out: wcl.js, so nothing of a sign-in, and the visitor's kept grades,
-// client ID and price list, but for the price of what this raid used.
+// client ID and price list, but for the price of what this raid used. The text the addon
+// imports goes in too, ready made.
 //
 // Every script and style index.html loads goes in by itself. A new picture needs nothing
 // either: addresses in the file start from the site (its <base>).
@@ -34,7 +35,7 @@ const plain = (key, value) => (value instanceof Map ? { $map: [...value] } : val
   : value);
 const lively = (key, value) => (value && value.$map ? new Map(value.$map) : value && value.$set ? new Set(value.$set) : value);
 
-async function packed(result, note, place) {
+async function packed(result, note, place, importText) {
   const prices = {}, used = [result.all, result.trashLost, ...result.pulls.map((p) => p.lost)];
   for (const uses of used) for (const who in uses) for (const spell in uses[who]) {
     if (!WDW.SPELLS[spell]) continue;
@@ -44,20 +45,20 @@ async function packed(result, note, place) {
   // The fights of a log share one list of ability names.
   const spells = Object.assign({}, ...result.pulls.map((p) => p.detail && p.detail.spells));
   const pulls = result.pulls.map((p) => (p.detail ? { ...p, detail: { ...p.detail, spells: undefined } } : p));
-  const text = JSON.stringify({ note, place, made: Date.now(), spells, result: { ...result, prices, pulls } }, plain);
+  const text = JSON.stringify({ note, place, importText, made: Date.now(), spells, result: { ...result, prices, pulls } }, plain);
   return base64(await WDW.through(new TextEncoder().encode(text), new CompressionStream('deflate-raw')));
 }
 
-// What a saved file holds: { note, result, made: when it was saved, place: what was on the screen }.
+// What a saved file holds: { note, result, importText, made: when it was saved, place: what was on the screen }.
 WDW.saved = !!box;
 WDW.openSaved = async function () {
   const bytes = Uint8Array.from(atob(box.textContent.trim()), (c) => c.charCodeAt(0));
-  const { note, place, made, spells, result } = JSON.parse(new TextDecoder().decode(await WDW.through(bytes, new DecompressionStream('deflate-raw'))), lively);
+  const { note, place, importText, made, spells, result } = JSON.parse(new TextDecoder().decode(await WDW.through(bytes, new DecompressionStream('deflate-raw'))), lively);
   for (const p of result.pulls) if (p.detail) p.detail.spells = spells;
-  return { note, result, made, place };
+  return { note, result, importText, made, place };
 };
 
-WDW.saveFile = async function (result, note, place) {
+WDW.saveFile = async function (result, note, place, importText) {
   const site = new URL('.', location.origin + location.pathname).href, { origin } = location;
   const title = `${result.zone}, ${new Date(result.at * 1000).toLocaleDateString([], { dateStyle: 'medium' })}`.replace(/[&<]/g, (c) => ({ '&': '&amp;', '<': '&lt;' })[c]);
   // Only these very scripts and styles may run in the file.
@@ -96,7 +97,7 @@ WDW.saveFile = async function (result, note, place) {
 ${style}</head>
 <body class="shared saved">
 ${blank}
-<script type="text/plain" id="saved-raid">${await packed(result, note, place)}</script>
+<script type="text/plain" id="saved-raid">${await packed(result, note, place, importText)}</script>
 ${scripts}</body>
 </html>
 `;

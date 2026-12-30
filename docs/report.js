@@ -30,8 +30,9 @@ WDW.displayName = function (name) {
 };
 
 // Copper for one of `item`, 0 for a conjured one, undefined if nobody knows. A shared
-// raid brings its own `prices`.
-WDW.priceOf = (item, prices) => (WDW.FREE.includes(item) ? 0 : prices ? prices[item] : WDW.listPrice(item));
+// raid brings its own `prices`, which only what its reader pasted into a saved file beats.
+WDW.priceOf = (item, prices) => (WDW.FREE.includes(item) ? 0
+  : prices ? (WDW.saved ? WDW.ownPrice(item) : undefined) ?? prices[item] : WDW.listPrice(item));
 // And for one use of it.
 const useCost = (item, prices) => {
   const price = WDW.priceOf(item, prices);
