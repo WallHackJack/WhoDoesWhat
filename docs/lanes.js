@@ -283,6 +283,8 @@ class Look {
     const last = this.detail.last[this.who] || {};
     return Math.min(Infinity, ...Object.keys(last).filter((id) => names.includes(this.name(id)) || names.includes(+id)).map((id) => last[id]));
   }
+  // Whether these are all talents they didn't have in this pull (`WDW.findLacks`).
+  lacks(names) { const none = (this.detail.lacks || {})[this.who]; return !!none && names.length > 0 && names.every((n) => none.has(n)); }
   // When a press began its cooldown: most at once, but some only as what they gave is used up.
   spent(c) {
     const held = WDW.HELD.includes(this.name(c.spell)) && this.detail.auras.find((a) => a.on === this.who && a.spell === c.spell && a.from <= c.t + 0.3 && a.to > c.t);
@@ -292,6 +294,7 @@ class Look {
   // ready: spans it sat ready, idle: the same with the boss away or not }. A long one is ready with the boss away too; an attack isn't. Using it sooner than its cooldown (Preparation) is fine.
   // `shared` are others on the same cooldown, whose uses leave less room for these.
   uses(names, cooldown, resets = [], shared = null) {
+    if (this.lacks(names)) return { used: 0, possible: 0, ready: [], idle: [], casts: [], all: [] };
     const { spans: within } = this, casts = this.casts(names), all = shared ? this.casts([...names, ...shared]) : casts;
     const before = this.before(shared ? [...names, ...shared] : names);
     const end = within.length ? within.at(-1)[1] : 0;
@@ -385,6 +388,28 @@ function gradeOver(sheet, detail, who, kit) {
   const score = Math.min(100, before + WDW.soakPoints(detail, who));
   return { score, letter: WDW.letter(score), marks, seconds, played, ready: ready ? before - played : 0, soaked: score - before };
 }
+
+// The spec a raider played in a pull, when talents were swapped during the night: `usual`, unless
+// that pull's talents say otherwise. A druid in Feral talents who never clawed or mauled was
+// still doing their usual job.
+WDW.specIn = function (detail, who, usual) {
+  const spec = (detail.spec || {})[who];
+  if (!spec || spec === usual || (spec === 'Feral' && usual === 'Guardian')) return usual;
+  return spec === 'Feral' && !detail.casts.some((c) => c.who === who && c.t >= 0 && (WDW.BEAR.includes(c.spell) || WDW.CAT.includes(c.spell))) ? usual : spec;
+};
+// Buttons that come from talents. Whoever swapped talents lacks the ones they never pressed with
+// the talents of the pull: `detail.lacks`, { who: Set(name) }.
+const TALENTED = ['Swiftmend', 'Wild Growth', "Nature's Swiftness", 'Insect Swarm', 'Primal Bite', 'Mana Tide Totem', 'Riptide', 'Lightning Mastery', 'Rage of the Farseer', 'Holy Shock', 'Divine Favor', 'Holy Shield',
+  "Templar's Bulwark", 'Death Wish', 'Bloodthirst', 'Mortal Strike', 'Shield Slam', 'Last Stand', 'Concussion Blow', 'Cold Blood', 'Mutilate', 'Blade Flurry', 'Adrenaline Rush', 'Hemorrhage', 'Death Mark', 'Premeditation', 'Preparation', 'Ghostly Strike',
+  'Bestial Wrath', 'Intimidation', 'Power Infusion', 'Inner Focus', 'Penance', 'Pain Suppression', 'Prayer of Mending', 'Mind Flay', 'Arcane Power', 'Presence of Mind', 'Combustion', 'Blast Wave', 'Ice Barrier', 'Cold Snap', 'Amplify Curse', 'Siphon Life', 'Conflagrate', 'Shadowburn'];
+WDW.findLacks = function (pulls) {
+  const pressed = {}, all = pulls.map((p) => p.detail).filter(Boolean);
+  for (const d of all) for (const who in d.spec) {
+    const mine = pressed[who] = pressed[who] || {}, had = mine[d.spec[who]] = mine[d.spec[who]] || new Set();
+    for (const c of d.casts) if (c.who === who) had.add(d.spells[c.spell]);
+  }
+  for (const d of all) d.lacks = Object.fromEntries(Object.keys(d.spec).filter((who) => Object.keys(pressed[who]).length > 1).map((who) => [who, new Set(TALENTED.filter((name) => !pressed[who][d.spec[who]].has(name)))]));
+};
 
 // What each raider pressed at any time that night, by name: a racial or trinket nobody
 // saw them use is one they may not have.

@@ -72,6 +72,7 @@ function readCombatant(line, guid, pull, raid) {
   raid.classes[guid] = name;
   const talents = [...line.slice(open, line.indexOf(']', open)).matchAll(/\((\d+),\d+,(\d+)\)/g)].map((m) => [+m[1], +m[2]]);
   raid.specs[guid] = WDW.specOf(name, talents);
+  (pull.specs = pull.specs || new Map()).set(guid, raid.specs[guid]);
 }
 
 const WANTED = ['SPELL_CAST_SUCCESS,Player-', 'ZONE_CHANGE,', 'ENCOUNTER_START,',
@@ -434,6 +435,9 @@ WDW.pile = function (raid, from = -Infinity, to = Infinity) {
     pulls: [] };
   // How it ended counts in the grades (sheets.js).
   for (const p of pulls) if (p.detail) p.detail.kill = p.kill;
+  // Talents can be swapped between pulls. A Warcraft Logs report doesn't say (no `specs`).
+  for (const p of pulls) if (p.detail) p.detail.spec = Object.fromEntries([...p.specs || []].filter(([guid, spec]) => names[guid] && spec).map(([guid, spec]) => [names[guid], spec]));
+  WDW.findLacks(pulls);
   const kept = pulls.map((p) => within(p.at) && { enc: p.enc, boss: p.boss, at: Math.floor(p.at), kill: p.kill, seconds: p.end === undefined ? null : p.end - p.at, uses: {}, lost: {}, detail: p.detail });
   out.pulls = kept.filter(Boolean);
   const specs = specsOf(raid);

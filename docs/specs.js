@@ -12,7 +12,7 @@
 (function (WDW) {
 'use strict';
 
-const { percent, clock, marks: { kept, rate, capped, big, opener, upToTheEnd, lastPoints, tea, weaker, innervate, INNERVATE, ELUNE, TEA, FRENZY, BREADTH }, spans: { union, cross, without, settled, length, inside } } = WDW;
+const { percent, clock, marks: { kept, rate, capped, big, opener, upToTheEnd, lastPoints, tea, weaker, innervate, pressed, bark, BARKSKIN, INNERVATE, ELUNE, TEA, FRENZY, BREADTH }, spans: { union, cross, without, settled, length, inside } } = WDW;
 
 // ---------------------------------------------------------------------------
 // Marks more than one of them uses
@@ -486,11 +486,11 @@ sheet('holypriest', 'Priest', 'Holy', 'Holy Priest', 'healer', {
 sheet('balance', 'Druid', 'Balance', 'Balance Druid', 'damage', {
   within: casting, strikes: strikes('Starfire', 'Starfires', withBuff('Eclipse')),
   opener: [step('Wrath'), step('Insect Swarm'), step('Moonfire'), step('Starfire')],
-  bars: [form('Moonkin Form', 'Red is time alive without it. Shown, not graded'), every('Wrath'), onBoss('Moonfire'), onBoss('Insect Swarm'), FAERIE, onSelf('Eclipse', { proc: true, stacks: 4, says: 'From Wrath: quicker Starfires' }), proc('Clearcasting', 'Your next spell is free'), ELUNE, BEAST, POTION, RUNE, INNERVATE],
+  bars: [form('Moonkin Form', 'Red is time alive without it. Shown, not graded'), every('Wrath'), onBoss('Moonfire'), onBoss('Insect Swarm'), FAERIE, onSelf('Eclipse', { proc: true, stacks: 4, says: 'From Wrath: quicker Starfires' }), proc('Clearcasting', 'Your next spell is free'), ELUNE, BEAST, POTION, RUNE, INNERVATE, BARKSKIN],
   marks: [
     kept('moonfire', 'Moonfire', 'Moonfire', 18, 0.4, 0.85, 6), kept('swarm', 'Insect Swarm', 'Insect Swarm', 18, 0.45, 0.88, 6),
     timely(12, 'Starfires on Eclipse', 0.5, 1, 'Cast Wrath first: Starfire needs a charge of Eclipse.'), busy(28, 0.55, 0.94), shared('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 4, 0.5, 0.97),
-    big(16, [ELUNE, POTION]), innervate(8), opener(4, [step('Wrath'), step('Insect Swarm'), step('Moonfire'), step('Starfire')]),
+    big(16, [ELUNE, POTION]), innervate(8), bark(4), opener(4, [step('Wrath'), step('Insect Swarm'), step('Moonfire'), step('Starfire')]),
   ],
   medals: [['Stargazer', 'timely', 1, 'Every Starfire on Eclipse']],
 });
@@ -510,7 +510,7 @@ sheet('bear', 'Druid', ['Guardian', 'Feral'], 'Feral Bear', 'tank', {
   within: bearing,
   // A press hits for a fifth of the weapon more with every stack, so building up is only fine.
   strikes: strikes('Lacerate', 'Lacerates', (look, c, t) => { const n = lacerated(look, t); return { rank: n >= 5 ? 3 : 1, has: [`${n} of 5 stacks before it`] }; }),
-  bars: [onBoss('Lacerate', { stacks: 5, presses: true, drops: dropped }), FAERIE, DEMO, own('Primal Bite', 6), { name: 'Maul', spells: ['Maul'], ticks: true }, every('Swipe', ['Swipe'], { optional: true }), ELUNE, own('Damage Sigmoid', 300), INNERVATE, saved('Barkskin', 60), saved('Frenzied Regeneration', 180), POTION],
+  bars: [onBoss('Lacerate', { stacks: 5, presses: true, drops: dropped }), FAERIE, DEMO, own('Primal Bite', 6), { name: 'Maul', spells: ['Maul'], ticks: true }, every('Swipe', ['Swipe'], { optional: true }), ELUNE, own('Damage Sigmoid', 300), INNERVATE, BARKSKIN, saved('Frenzied Regeneration', 180), POTION],
   marks: [
     { key: 'lacerate', name: 'Lacerate at 5 stacks', weight: 24, zero: 0.25, full: 0.92, show: percent,
       get(look, within) {
@@ -523,17 +523,17 @@ sheet('bear', 'Druid', ['Guardian', 'Feral'], 'Feral Bear', 'tank', {
     rate('fill', 'Lacerates, Bites and Swipes', ['Lacerate', 'Swipe', 'Primal Bite'], 28, 14, 31, 'Never let a press go by: Lacerate, or Swipe at several.'),
     rate('bite', 'Primal Bites', 'Primal Bite', 5, 1.5, 6, 'A Primal Bite now and then is a little better than another Lacerate.', { only: knows('Primal Bite') }),
     rate('maul', 'Mauls', 'Maul', 18, 7, 20, 'Maul whenever you have 35 rage or more.', { only: tanked }),
-    shared('demo', 'Demoralized', ['Demoralizing Shout', 'Demoralizing Roar'], 8, 0.2, 0.88), shared('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 8, 0.4, 0.97), big(8, [ELUNE, POTION]), innervate(8),
+    shared('demo', 'Demoralized', ['Demoralizing Shout', 'Demoralizing Roar'], 8, 0.2, 0.88), shared('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 8, 0.4, 0.97), big(8, [ELUNE, POTION]), innervate(8), bark(4),
   ],
   medals: [['Mauled', 'maul', 20, 'Twenty Mauls a minute or more']],
 });
-const NATURE = own("Nature's Swiftness", 180, { saved: true });
+const NATURE = own("Nature's Swiftness", 180);
 sheet('restodruid', 'Druid', 'Restoration', 'Restoration Druid', 'healer', {
   within: alive,
   bars: [press('Swiftmend', 13), own('Wild Growth', 8), { name: 'Rejuvenation', spells: ['Rejuvenation'], ticks: true }, { name: 'Regrowth', spells: ['Regrowth'], ticks: true }, FAERIE, onBoss('Insect Swarm', { optional: true }), proc('Clearcasting', 'Your next spell is free: Wild Growth is the dearest'),
-    INNERVATE, NATURE, SERENITY, KNOWLEDGE, saved('Barkskin', 60), POTION, RUNE],
+    INNERVATE, NATURE, SERENITY, KNOWLEDGE, BARKSKIN, POTION, RUNE],
   marks: [
-    tending(60, 0.35, 0.78), reserves(17, [POTION]), innervate(8),
+    tending(60, 0.35, 0.78), reserves(17, [POTION]), innervate(8), pressed(8, NATURE), bark(4),
   ],
 });
 
@@ -624,7 +624,7 @@ sheet('restoshaman', 'Shaman', 'Restoration', 'Restoration Shaman', 'healer', {
   bars: [press('Riptide', 8, { lasts: [] }), { name: 'Chain Heal', spells: ['Chain Heal'], ticks: true }, { name: 'Healing Wave', spells: ['Healing Wave', 'Lesser Healing Wave'], ticks: true, says: 'Lesser ones too' }, onSelf('Water Shield'), { name: 'Windfury Totem', on: 'raid', spells: ['Windfury Totem'], by: 'anyone', says: "Anyone's" },
     own('Mana Tide Totem', 300, { window: 12 }), NATURE, SERENITY, KNOWLEDGE, POTION, RUNE],
   marks: [
-    tending(60, 0.35, 0.7), ownBuff('water', 'Water Shield', 15, 0.3, 0.92), reserves(25, [own('Mana Tide Totem', 300), POTION]),
+    tending(60, 0.35, 0.7), ownBuff('water', 'Water Shield', 15, 0.3, 0.92), reserves(25, [own('Mana Tide Totem', 300), POTION]), pressed(8, NATURE),
   ],
 });
 

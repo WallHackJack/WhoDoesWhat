@@ -18,12 +18,18 @@ const isShort = (n) => (n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n
 // "Restore Mana" is a potion's spell; people know the potion.
 const spellName = WDW.spellName = (detail, id) => (WDW.SPELLS[id] || [])[1] || detail.spells[id] || 'Spell ' + id;
 
+// The sheets for every spec a raider played that night, each with those specs of theirs: Map(sheet -> Set(spec)).
+function sheetsOf(result, who) {
+  const usual = result.specs[who], out = new Map();
+  for (const spec of new Set([usual, ...result.pulls.filter((p) => p.detail).map((p) => WDW.specIn(p.detail, who, usual))])) for (const sheet of WDW.sheetsFor(result.classes[who], spec)) out.set(sheet, (out.get(sheet) || new Set()).add(spec));
+  return out;
+}
 // Raiders with a sheet, best first: [{ who, sheet, pulls: [grade or null], score, seconds }].
 // The score is the pulls' own, by how long each lasted. A druid can be here as cat and bear.
 WDW.gradedRaiders = function (result) {
   const out = [], all = WDW.kits(result.pulls);
-  for (const who in result.classes) for (const sheet of WDW.sheetsFor(result.classes[who], result.specs[who])) {
-    const pulls = result.pulls.map((p) => (p.detail ? WDW.grade(sheet, p.detail, who, all[who]) : null)), real = pulls.filter(Boolean);
+  for (const who in result.classes) for (const [sheet, specs] of sheetsOf(result, who)) {
+    const pulls = result.pulls.map((p) => (p.detail && specs.has(WDW.specIn(p.detail, who, result.specs[who])) ? WDW.grade(sheet, p.detail, who, all[who]) : null)), real = pulls.filter(Boolean);
     if (!real.length) continue;
     const seconds = real.reduce((sum, g) => sum + g.seconds, 0);
     const score = real.reduce((sum, g) => sum + g.score * g.seconds, 0) / seconds;
@@ -1033,7 +1039,7 @@ function raiderFight(raider, index) {
   // Whether area damage has a say in this sheet's grade (specs.js).
   look.graded = sheet.role === 'damage';
   if (!look.mine.some((c) => c.t >= 0)) return [];
-  const kit = kits[who] || new Set(), has = (bar) => (!bar.ifSeen || bar.spells.some((s) => kit.has(s))) && (!bar.optional || look.casts(bar.spells).length > 0);
+  const kit = kits[who] || new Set(), has = (bar) => !look.lacks(bar.spells) && (!bar.ifSeen || bar.spells.some((s) => kit.has(s))) && (!bar.optional || look.casts(bar.spells).length > 0);
   const within = sheet.within ? sheet.within(look) : look.spans;
   // What comes back rarely enough to plan around: the sheet's own, then the rest they have.
   const known = new Set(sheet.bars.flatMap((bar) => [bar.name, ...bar.spells])), isBig = (bar) => bar.cooldown >= BIG && !bar.core;
@@ -1082,7 +1088,7 @@ function raiderFight(raider, index) {
     burst: Math.max(0, ...(sheet.strikes ? others.flatMap((o) => sheet.strikes.all(o.look).map((m) => m.burst)) : [])) });
   return [el('article', 'graded', el('div', 'graded-head',
     grade ? WDW.badge(grade.letter, grade.score, true) : el('div', 'badge big none', el('b', '', '?')),
-    el('div', 'graded-name', WDW.raiderLabel(who, sheet.specs[0]), el('p', 'note', sheet.title + (look.deaths.length ? `, died at ${look.deaths.map((d) => clock(d.t)).join(' and ')}` : ''))),
+    el('div', 'graded-name', WDW.raiderLabel(who, sheet.specs[0]), el('p', 'note', sheet.title + (detail.spec && detail.spec[who] === 'Feral' && sheet.role === 'healer' ? ' in Feral talents' : '') + (look.deaths.length ? `, died at ${look.deaths.map((d) => clock(d.t)).join(' and ')}` : ''))),
     grade ? el('div', 'fixes', el('h5', '', first.length ? 'Fix this first' : 'Nothing to fix'), first.length ? el('ol', '', ...first.map((m) => el('li', '', m.fix(m), el('span', 'worth', `${Math.round(m.lost)} points`))))
       : el('p', 'note', 'Full marks nearly everywhere. Go again!'))
       : el('p', 'note', sheet.short || 'Too short to grade.')),

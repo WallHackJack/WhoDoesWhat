@@ -183,6 +183,21 @@ const innervate = (weight) => ({
   },
   fix: (m) => (m.used ? `There was time for ${m.due} Innervates, and you gave ${m.used}.` : 'Innervate somebody. It was ready and nobody got it: a healer is best, from when their mana is under half.'),
 });
+// One button of its own, by how often it was pressed out of how often it could have been (Jack).
+// Every raider with it is asked, so `ifSeen` ones count from the first time they are seen to press it.
+const pressed = (weight, bar, full = 1) => ({
+  key: 'pressed-' + bar.name, name: bar.name, weight, zero: 0, full, show: percent,
+  get(look, within, kit) {
+    if (bar.ifSeen && !(kit && bar.spells.some((s) => kit.has(s)))) return null;
+    const u = look.uses(bar.spells, bar.cooldown);
+    return u.possible ? { value: Math.min(1, u.used / u.possible), used: u.used, possible: u.possible } : null;
+  },
+  fix: (m) => `${m.used ? `You used ${bar.name} ${m.used === 1 ? 'once' : `${m.used} times`}` : `You never used ${bar.name}`}, and there was time for ${m.possible}.`,
+});
+// Every druid learns it, and it works in every form. It is for taking less damage, so half as
+// often as it was ready is full marks.
+const BARKSKIN = { name: 'Barkskin', spells: ['Barkskin'], cooldown: 60, lasts: ['Barkskin'], always: true };
+const bark = (weight) => pressed(weight, BARKSKIN, 0.5);
 // What each Clearcasting went to: { from, to, c, good }, `good` null where it can't be told or
 // where it went to a bear's press. Best on what costs or gives the most (Jack).
 const FREED = ['Shred', 'Ferocious Bite', 'Hurricane'];
@@ -350,7 +365,7 @@ const cat = {
     { ...WDW.LESS_ARMOR, on: 'boss', by: 'anyone' },
     { name: 'Dire Bear Form', on: 'self', spells: ['Dire Bear Form', 'Bear Form'], proc: true, says: "Time as a bear isn't graded" },
     ELUNE, BREADTH, FRENZY, TEA,
-    INNERVATE, { name: 'Barkskin', spells: ['Barkskin'], cooldown: 60, lasts: ['Barkskin'], ifSeen: true, saved: true },
+    INNERVATE, BARKSKIN,
   ],
   marks: [
     upToTheEnd(kept('rip', 'Rip', 'Rip', 22, 0.45, 0.9, 8), 'Rip', 'boss'),
@@ -364,7 +379,7 @@ const cat = {
     capped(8),
     big(10, [ELUNE, FRENZY, TEA]),
     { ...kept('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 4, 0.6, 0.97, 8, 'anyone') },
-    lastPoints(5, 'Ferocious Bite'), tea(3), innervate(8), freed(3), weaker(25, ['Rip']),
+    lastPoints(5, 'Ferocious Bite'), tea(3), innervate(8), bark(4), freed(3), weaker(25, ['Rip']),
     opener(5, CAT_OPENER),
   ],
 };
@@ -407,14 +422,14 @@ WDW.medals = function (sheet, look, grade, best) {
 
 WDW.SHEETS = [subtlety, cat];
 // What specs.js builds its sheets from.
-WDW.marks = { kept, rate, capped, big, opener, upToTheEnd, lastPoints, tea, weaker, innervate, INNERVATE, ELUNE, TEA, FRENZY, BREADTH };
+WDW.marks = { kept, rate, capped, big, opener, upToTheEnd, lastPoints, tea, weaker, innervate, pressed, bark, BARKSKIN, INNERVATE, ELUNE, TEA, FRENZY, BREADTH };
 
 // ---------------------------------------------------------------------------
 // The whole raid's bars
 // ---------------------------------------------------------------------------
 
 // Pressed when they're needed, not whenever they're ready, so only how often is shown.
-const SAVED = ['Vanish', 'Evasion', 'Last Stand', 'Shield Wall', "Templar's Bulwark", 'Barkskin'];
+const SAVED = ['Vanish', 'Evasion', 'Last Stand', 'Shield Wall', "Templar's Bulwark"];
 // Big buttons of every class and some trinkets: [name, cooldown, how long its buff lasts when
 // that isn't logged]. A raider is only asked about ones they were seen to press. Cooldowns
 // are the game's where known and the shortest wait in our logs otherwise.
