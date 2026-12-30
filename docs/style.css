@@ -250,7 +250,10 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 
 #consumes > .note { margin-top: 12px; max-width: 75ch; }
 footer { margin-top: 48px; color: var(--soft); font-size: 14px; }
-footer .addon { font-size: 16px; margin-bottom: 8px; }
+/* The logo beside a link to CurseForge. */
+.cf { width: 1.4em; height: 1.4em; margin-right: 7px; vertical-align: -.38em; }
+.button .cf { filter: drop-shadow(0 0 1px #000); }
+footer .addon { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 16px; margin-bottom: 8px; }
 
 @media (max-width: 860px) {
   .row { grid-template-columns: 1fr auto; }
