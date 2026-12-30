@@ -273,7 +273,7 @@ function groupBox(group, ours) {
   const title = el('span', 'kept-title', el('b', '', nameOf(top)));
   if (lesser(top)) {
     const sign = el('img', 'lesser');
-    Object.assign(sign, { src: 'art/less-sure.svg', width: 16, height: 16 });
+    Object.assign(sign, { src: 'art/ui/warning.webp', width: 16, height: 16 });
     WDW.tip(sign, { name: 'Made from Warcraft Logs', about: "Some consumables are missing, and a few grades can be off. The raid's own combat log is better." });
     title.append(sign);
   }
