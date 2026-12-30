@@ -190,7 +190,7 @@ class Look {
     this.marked = WDW.markedOf(detail, who);
     this.lost = union([...this.dead, ...this.held.filter((h) => !h.graded).map((h) => [h.from, h.to])]);
     // When a boss was in reach of a weapon, and when this raider was alive to hit it.
-    const between = (reach) => without(union(this.bosses.flatMap((b) => cross(reach(b), this.main(b)))), [...this.brief.map(([, to]) => [to, to + SWITCH]), ...this.focus.filter((f) => !f.brief).flatMap((f) => [[f.from, f.from + SWITCH], ...(f.died === undefined ? [] : [[f.died, f.died + SWITCH]])])]);
+    const between = (reach) => without(union(this.bosses.flatMap((b) => cross(reach(b), this.main(b)))), [...this.brief.map(([, to]) => [to, to + SWITCH]), ...this.switches]);
     const near = between((b) => b.melee), swung = length(union(this.bosses.flatMap((b) => b.from[who] || [])));
     this.open = near;
     // Casts still reach some that no weapon can, like Onyxia in the air: what is put up from
@@ -215,6 +215,15 @@ class Look {
     const over = (mine) => { const out = []; for (const [t] of mine) { const last = out.at(-1), to = Math.min(this.detail.seconds, t + wait); if (t < 0) continue; if (last && t - last[1] <= 1) last[1] = Math.max(last[1], to); else out.push([Math.max(0, t), to]); } return cross(out, this.alive); };
     const boss = over(all.filter(([, on]) => bosses.has(on)));
     return this.swingSpans = { boss, other: without(over(all.filter(([, on]) => !bosses.has(on))), boss), wait };
+  }
+  // The time it takes to get to another main target.
+  get switches() {
+    return union(this.focus.filter((f) => !f.brief).flatMap((f) => [...(f.joins ? [] : [[f.from, f.from + SWITCH]]), ...(f.died === undefined ? [] : [[f.died, f.died + SWITCH]])]));
+  }
+  // Whose turn it is where they take turns or share it: { from, to, names }.
+  get stages() {
+    const turns = this.focus.filter((f) => f.turn), edges = [...new Set(turns.flatMap((f) => [f.from, f.to]))].sort((a, b) => a - b);
+    return edges.slice(1).map((to, i) => ({ from: edges[i], to, on: turns.filter((f) => f.from <= edges[i] && f.to >= to) })).filter((s) => s.on.length && s.to > s.from).map((s) => ({ from: s.from, to: s.to, names: s.on.map((f) => f.name), units: s.on.map((f) => f.unit) }));
   }
   // When this boss is the one to be on.
   main(boss) {
