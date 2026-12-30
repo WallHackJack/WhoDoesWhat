@@ -326,10 +326,16 @@ async function draw(again) {
   const top = controls(guilds, picked, reports, logsOnly);
   const unset = picked ? there.filter((raid) => raid.guild === undefined).length : 0, lost = ofGuild.length - sumsOf.size;
   const notes = [
-    unset && `${some(unset, 'raid has', 'raids have')} no guild set, so ${unset === 1 ? "it isn't" : "they aren't"} counted. Set it in the raid list, under the name at the top left.`,
+    unset && `${some(unset, 'raid has', 'raids have')} no guild set, so ${unset === 1 ? "it isn't" : "they aren't"} counted. `,
     needed && `${some(needed, 'raid needs', 'raids need')} a combat log and ${needed === 1 ? "isn't" : "aren't"} counted yet. The raid list shows which.`,
     lost && `${some(lost, 'raid')} couldn't be read and ${lost === 1 ? "isn't" : "aren't"} counted. Read the log or file again.`,
   ].filter(Boolean).map((text) => el('p', 'note', text));
+  if (unset) {
+    const set = el('button', 'plainly', 'Set them in the raid list');
+    set.type = 'button';
+    set.addEventListener('click', () => WDW.listUnset());
+    notes[0].append(set);
+  }
   if (!raids.length) {
     box.replaceChildren(...top, ...notes, el('p', 'empty', !there.length ? 'No raids here yet. Read a combat log or a report, and each raid you open is added up here.'
       : 'None of these raids came from a combat log. Untick the box above to count the ones from Warcraft Logs too.'));
@@ -342,10 +348,13 @@ async function draw(again) {
 }
 
 function heading(guild, raids) {
-  $('zone').textContent = guild ? `<${guild}>` : 'All raids';
+  shownGuild = guild;
+  $('zone').textContent = 'Guild totals';
   $('zone').title = $('day').title = '';
-  $('day').textContent = raids.length ? some(raids.length, 'raid') + ', ' + [...new Set([raids[0], raids.at(-1)].map((r) => day(r.raid)))].join(' to ') : '';
+  $('day').textContent = (guild ? `<${guild}>${raids.length ? ", " : ""}` : '') + (raids.length ? some(raids.length, 'raid') + ', ' + [...new Set([raids[0], raids.at(-1)].map((r) => day(r.raid)))].join(' to ') : '');
 }
+let shownGuild = '';
+WDW.totalsGuild = () => shownGuild;
 
 function howTo() {
   const a = el('a', '', 'How to fill them in');

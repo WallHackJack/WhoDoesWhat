@@ -253,7 +253,7 @@ WDW.takeRaid = async function (id) {
 
 const places = [document.getElementById('kept-list'), document.getElementById('kept-here')];
 let current = null, removed = null;
-WDW.markRaid = (id) => { current = id; draw(); };
+WDW.markRaid = (id) => { current = id; if (narrowed && !document.body.classList.contains('whole')) narrow(''); draw(); };
 
 // The copies of each raid, the last opened first, but one from Warcraft Logs after the combat
 // log's; the latest raid on top.
@@ -359,6 +359,20 @@ const setGuild = (raid, guild) => name(raid.id, { ...labelIn(raid), guild });
 // What both lists are narrowed to: words, a guild ("=Name", "pug", "unset" or "" for all), and
 // whether five-player dungeons are in.
 const want = { text: '', guild: '', dungeons: false };
+// Over the guild totals the list opens on the guild they are of, until the totals are left.
+let narrowed = false, asked = null;
+function narrow(guild) {
+  narrowed = !!guild;
+  Object.assign(want, { guild, text: '' });
+}
+places[0].addEventListener('beforetoggle', (e) => {
+  if (e.newState !== 'open' || !document.body.classList.contains('whole') || !WDW.totalsGuild) return;
+  narrow(asked ?? (WDW.totalsGuild() ? '=' + WDW.totalsGuild() : ''));
+  asked = null;
+  draw();
+});
+// Opens it on the raids without a guild.
+WDW.listUnset = () => { asked = 'unset'; places[0].showPopover(); };
 function wanted([top], anywhere) {
   if (!want.dungeons && WDW.isDungeon(top) && !anywhere) return false;
   if (want.guild && (want.guild === 'pug' ? top.guild !== '' : want.guild === 'unset' ? top.guild !== undefined : '=' + top.guild !== want.guild)) return false;

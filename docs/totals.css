@@ -58,3 +58,5 @@
   .links { flex-direction: column; text-align: right; }
 }
 #guild .all { display: block; margin: 10px auto 0; }
+.plainly { padding: 0; font: inherit; color: var(--gold); text-decoration: underline; background: none; border: 0; box-shadow: none; text-shadow: none; }
+.plainly:hover:enabled { background: none; }
