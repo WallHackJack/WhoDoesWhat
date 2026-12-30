@@ -176,26 +176,34 @@ function rowsFor(people, kits) {
 const counts = (from) => Object.fromEntries(Object.entries(from).map(([name, d]) => [name, d[0]]));
 const list = (from) => Object.entries(from).sort((a, b) => b[1] - a[1]).map(([name, n]) => `${name} ${n}`).join(', ');
 
+// The rows that have anything in them, drawn or not: [{ title, rows: [{ name, cells }] }], a cell being
+// null or what its row gave with `share`, how full its bar is (null for no bar), and `best`.
+function tableOf(people, kits) {
+  return rowsFor(people, kits).map(([title, rows]) => ({ title, rows: rows.map(([name, get]) => ({ name, cells: people.map(get) })).filter(({ cells }) => cells.some(Boolean)) }))
+    .filter(({ rows }) => rows.length).map(({ title, rows }) => ({ title, rows: rows.map(({ name, cells }) => {
+      const real = cells.filter(Boolean), most = Math.max(...real.map((c) => c.value), 0);
+      const best = real.length > 1 && (real[0].low ? Math.min : Math.max)(...real.map((c) => c.value)), same = real.every((o) => o.value === best);
+      return { name, cells: cells.map((c) => c && { ...c, share: people.length > 1 || c.full ? Math.min(1, c.value / (c.full || most || 1)) : null, best: real.length > 1 && c.value === best && !same }) };
+    }) }));
+}
+const itemCalled = (name) => Object.values(WDW.SPELLS).find((s) => s[1] === name);
+
 function table(people, kits) {
   const body = [];
-  for (const [title, rows] of rowsFor(people, kits)) {
-    const lines = rows.map(([name, get]) => [name, people.map(get)]).filter(([, cells]) => cells.some(Boolean));
-    if (!lines.length) continue;
+  for (const { title, rows } of tableOf(people, kits)) {
     const head = el('th', '', title);
     head.colSpan = people.length + 1;
     head.scope = 'colgroup';
     body.push(el('tr', 'group', head));
-    for (const [name, cells] of lines) {
-      const real = cells.filter(Boolean), most = Math.max(...real.map((c) => c.value), 0);
-      const best = real.length > 1 && (real[0].low ? Math.min : Math.max)(...real.map((c) => c.value));
-      const item = Object.values(WDW.SPELLS).find((s) => s[1] === name), face = WDW.spellPicture([name, ...name.split(' / ')]) || (item ? WDW.picture(item[2], '', 20) : ''), first = el('th', '', face, name);
+    for (const { name, cells } of rows) {
+      const item = itemCalled(name), face = WDW.spellPicture([name, ...name.split(' / ')]) || (item ? WDW.picture(item[2], '', 20) : ''), first = el('th', '', face, name);
       if (face) face.classList.add('spell');
       first.scope = 'row';
       body.push(el('tr', '', first, ...cells.map((c) => {
         if (!c) return el('td', 'none', '–');
-        const bar = people.length > 1 || c.full ? el('div', 'meter', el('i')) : '', number = el('b', c.letter ? 'q-' + c.letter : c.over || '', c.text);
-        if (bar) bar.firstChild.style.width = Math.min(1, c.value / (c.full || most || 1)) * 100 + '%';
-        const cell = el('td', real.length > 1 && c.value === best && !real.every((o) => o.value === best) ? 'best' : '', number, bar);
+        const bar = c.share === null ? '' : el('div', 'meter', el('i')), number = el('b', c.letter ? 'q-' + c.letter : c.over || '', c.text);
+        if (bar) bar.firstChild.style.width = c.share * 100 + '%';
+        const cell = el('td', c.best ? 'best' : '', number, bar);
         if (c.more) cell.title = c.more;
         return cell;
       })));
@@ -285,7 +293,7 @@ function draw() {
   };
   picked = picked.filter((who) => shown.classes[who]);
   const people = picked.map((who) => sums(who, pulls)).filter((m) => m.pulls);
-  people.sort((a, b) => b.total('damage') / (b.seconds || 1) - a.total('damage') / (a.seconds || 1));
+  people.sort(byDamage);
   $('stats').replaceChildren(
     el('div', 'picks classes', ...classes.map((c) => pick(`${c} (${byClass[c].length})`, c === chosen, WDW.CLASSES[c].color, () => { chosen = c; picked = [...byClass[c]]; WDW.redraw($('stats'), draw); }))),
     el('div', 'picks', ...[...byClass[chosen], ...picked.filter((who) => !byClass[chosen].includes(who))].map((who) => pick(WDW.displayName(who), picked.includes(who), WDW.CLASSES[shown.classes[who]].color, () => { picked = picked.includes(who) ? picked.filter((w) => w !== who) : [...picked, who]; WDW.redraw($('stats'), draw); })),
@@ -296,6 +304,24 @@ function draw() {
     el('p', 'note', 'Damage and healing are over the whole of each fight, pets included. What shields absorb has rows of its own. Casts are over the time alive. What is kept up counts only while alive with the boss in reach of weapons.'),
     ...rankings());
 }
+
+const byDamage = (a, b) => b.total('damage') / (b.seconds || 1) - a.total('damage') / (a.seconds || 1);
+// Every class's table as it first shows here, for the addon (ingame.js): [{ className, people: [who], groups:
+// tableOf's, each row with its picture's `spell` or `item` }].
+WDW.statsFor = function (result) {
+  const before = [shown, killsOnly];
+  try {
+    [shown, killsOnly] = [result, false];
+    const pulls = result.pulls.filter((p) => p.detail), kits = WDW.kits(result.pulls);
+    return [...new Set(Object.values(result.classes))].sort().map((className) => {
+      const people = Object.keys(result.classes).filter((who) => result.classes[who] === className).map((who) => sums(who, pulls)).filter((m) => m.pulls).sort(byDamage);
+      return { className, people: people.map((m) => m.who), groups: !people.length ? [] : tableOf(people, kits).map(({ title, rows }) => ({ title, rows: rows.map((r) => {
+        const spell = WDW.spellNumber([r.name, ...r.name.split(' / ')]), item = !spell && itemCalled(r.name);
+        return { ...r, spell, item: item ? item[0] : 0 };
+      }) })) };
+    }).filter((c) => c.people.length);
+  } finally { [shown, killsOnly] = before; }
+};
 
 // Every raid in a log goes in the book, shown or not.
 WDW.keepGrades = function (results) { for (const r of results.map(WDW.fightsOnly)) if (r.pulls.some((p) => p.detail)) keep(gradesOf(r), r.resets.map((p) => p.at)); };

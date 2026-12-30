@@ -577,9 +577,24 @@ function encodeForPrint(bytes) {
   return out.join('');
 }
 
-WDW.encode = async function (piles) {
-  const packed = new Blob([WDW.importLines(piles)]).stream()
-    .pipeThrough(new CompressionStream('deflate-raw'));
-  return '!WDW1!' + encodeForPrint(new Uint8Array(await new Response(packed).arrayBuffer()));
-};
+function decodeForPrint(text) {
+  const out = [];
+  for (let i = 0; i < text.length; i += 4) {
+    const four = text.slice(i, i + 4);
+    let n = 0;
+    for (let c = 0; c < four.length; c++) n |= PRINT.indexOf(four[c]) << 6 * c;
+    for (let b = 0; b < four.length - 1; b++) out.push(n >> 8 * b & 255);
+  }
+  return new Uint8Array(out);
+}
+
+// Text as LibDeflate's DecodeForPrint and DecompressDeflate read it, and back.
+WDW.packText = async (text) => encodeForPrint(await WDW.through(new TextEncoder().encode(text), new CompressionStream('deflate-raw')));
+WDW.unpackText = async (packed) => new TextDecoder().decode(await WDW.through(decodeForPrint(packed), new DecompressionStream('deflate-raw')));
+
+// ingame.js adds the grades, enchants and stats as the raid is exported.
+const PREFIX = '!WDW1!';
+WDW.encodeLines = async (text) => PREFIX + await WDW.packText(text);
+WDW.decodeLines = (text) => WDW.unpackText(text.slice(PREFIX.length));
+WDW.encode = (piles) => WDW.encodeLines(WDW.importLines(piles));
 })(globalThis.WDW = globalThis.WDW || {});

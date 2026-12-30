@@ -814,6 +814,9 @@ WDW.spellHue = function (names) {
   return own ? WDW.HUES[own] : id ? WEARERS[id][0] : '';
 };
 
+// The game's number for the first of these abilities that has a picture, or 0.
+WDW.spellNumber = (names) => PICTURES.get([].concat(names).find((name) => PICTURES.has(name))) || 0;
+
 // The picture of the first of these abilities that has one, or '' for none.
 WDW.spellPicture = function (names, size = 20) {
   const id = PICTURES.get([].concat(names).find((name) => PICTURES.has(name)));

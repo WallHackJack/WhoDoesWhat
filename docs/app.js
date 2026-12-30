@@ -555,15 +555,27 @@ function copyOldWay(text) {
   if (!copied) throw new Error('not copied');
 }
 
+// `text` may be a promise. The browser is told at the click, since some only let a page copy then.
 async function copy(id, text) {
   try {
-    await (navigator.clipboard ? navigator.clipboard.writeText(text).catch(() => copyOldWay(text)) : copyOldWay(text));
+    const late = Promise.resolve(text);
+    const item = () => new ClipboardItem({ 'text/plain': late.then((t) => new Blob([t], { type: 'text/plain' })) });
+    const plainly = async () => { const t = await late; await (navigator.clipboard ? navigator.clipboard.writeText(t).catch(() => copyOldWay(t)) : copyOldWay(t)); };
+    await (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem ? navigator.clipboard.write([item()]).catch(plainly) : plainly());
     label(id, 'Copied. Now paste it in the addon');
   } catch {
     label(id, 'Blocked. Allow clipboard access and try again');
   }
 }
-$('copy').addEventListener('click', () => copy('copy', current.text));
+// With its grades, enchants and stats, or without them if they can't be worked out.
+async function forAddon({ text, result }) {
+  try { return await WDW.withReport(text, result); } catch (e) { console.error(e); return text; }
+}
+$('copy').addEventListener('click', () => {
+  label('copy', 'Copying…');
+  // The label shows before the work starts.
+  copy('copy', new Promise((done) => { const raid = current; setTimeout(() => done(forAddon(raid)), 30); }));
+});
 
 // The whole raid, fights and all, as a page of its own (save.js).
 $('save').addEventListener('click', async () => {

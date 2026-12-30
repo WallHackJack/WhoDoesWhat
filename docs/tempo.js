@@ -958,7 +958,8 @@ function marksList(grade) {
     return row;
   }));
 }
-const fixes = (grade, count) => [...grade.marks].sort((a, b) => b.lost - a.lost).filter((m) => m.lost >= 1.5).slice(0, count);
+// The addon shows these too (ingame.js).
+const fixes = WDW.fixes = (grade, count) => [...grade.marks].sort((a, b) => b.lost - a.lost).filter((m) => m.lost >= 1.5).slice(0, count);
 
 // What a healer healed and shielded with, the most first: what was needed, and paler what went on
 // somebody already full. Never graded, since two healers often land on the same raider. A shield

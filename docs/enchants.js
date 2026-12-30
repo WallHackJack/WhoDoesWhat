@@ -67,7 +67,7 @@ function slotOf(sets, slot, wants, className) {
     const item = WDW.gearItem(id), place = placeOf(slot, item), best = (wants && wants[place]) || [];
     const optional = slot === SHOULDER || (slot === RANGED && className !== 'Hunter');
     const state = !enchant ? (optional ? 'free' : 'bare') : !best.length || best.includes(enchant) ? 'best' : 'weak';
-    return { item, enchant, place, state, pulls, better: state === 'bare' || state === 'weak' ? best[0] : 0 };
+    return { id, item, enchant, place, state, pulls, better: state === 'bare' || state === 'weak' ? best[0] : 0 };
   });
   return all.length ? { ...all[0], others: all.slice(1) } : null;
 }
@@ -84,6 +84,12 @@ const enchantsOf = WDW.enchantsOf = function (result, pulls, only) {
 };
 // The names of a raider's slots with nothing on them, for the Stats tab.
 WDW.bareSlots = (raider) => SLOTS.filter((_, i) => raider.slots[i] && raider.slots[i].state === 'bare').map(([, name]) => name);
+
+WDW.enchantNamed = named;
+// Shoulders and ranged weapons only where somebody has, or a hunter lacks, something there: [slot, name, place in a raider's slots].
+const slotsShown = WDW.slotsShown = (raiders) => SLOTS.map((s, i) => [...s, i]).filter(([slot, , i]) => (slot !== SHOULDER && slot !== RANGED) || raiders.some((r) => r.slots[i] && (r.slots[i].enchant || r.slots[i].state === 'bare')));
+
+WDW.mostToFix = (a, b) => b.bare - a.bare || b.weak - a.weak || WDW.displayName(a.who).localeCompare(WDW.displayName(b.who));
 
 const QUALITY = ['#9d9d9d', '#ffffff', '#1eff00', '#0070dd', '#a335ee', '#ff8000'];
 function cell(s, slotName, pulls) {
@@ -109,10 +115,8 @@ WDW.showEnchants = function (all) {
   if (nothing) { panel.replaceChildren(el('p', 'note', nothing)); return; }
   const pulls = result.pulls.filter((p) => p.detail), raiders = enchantsOf(result, pulls);
   if (!raiders.length) { panel.replaceChildren(el('p', 'note', "This log doesn't say what anybody was wearing.")); return; }
-  // The most to fix first.
-  raiders.sort((a, b) => b.bare - a.bare || b.weak - a.weak || WDW.displayName(a.who).localeCompare(WDW.displayName(b.who)));
-  // Shoulders and ranged weapons only where somebody has, or a hunter lacks, something there.
-  const shown = SLOTS.map((s, i) => [...s, i]).filter(([slot, , i]) => (slot !== SHOULDER && slot !== RANGED) || raiders.some((r) => r.slots[i] && (r.slots[i].enchant || r.slots[i].state === 'bare')));
+  raiders.sort(WDW.mostToFix);
+  const shown = slotsShown(raiders);
   const heading = (name, count) => { const th = el('th', '', name, el('small', count ? 'bad' : '', count ? `${count} missing` : ' ')); th.scope = 'col'; return th; };
   const rows = raiders.map((r) => {
     const name = el('th', '', WDW.raiderLabel(r.who));
