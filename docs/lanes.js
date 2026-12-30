@@ -175,7 +175,7 @@ class Look {
     // Mind controlled, stunned or running in fear (mechanics.js): nothing to answer for.
     this.held = WDW.heldOf(detail, who);
     this.chased = WDW.chasedOf(detail, who);
-    this.lost = union([...this.dead, ...this.held.map((h) => [h.from, h.to])]);
+    this.lost = union([...this.dead, ...this.held.filter((h) => !h.graded).map((h) => [h.from, h.to])]);
     // When a boss was in reach of a weapon, and when this raider was alive to hit it.
     const between = (reach) => without(union(this.bosses.flatMap((b) => cross(reach(b), this.main(b)))), [...this.brief.map(([, to]) => [to, to + SWITCH]), ...this.focus.filter((f) => !f.brief).flatMap((f) => [[f.from, f.from + SWITCH], ...(f.died === undefined ? [] : [[f.died, f.died + SWITCH]])])]);
     const near = between((b) => b.melee), swung = length(union(this.bosses.flatMap((b) => b.from[who] || [])));

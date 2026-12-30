@@ -124,7 +124,7 @@ const MECHANICS = {
   3342: [
     add('Huntress Sylandris', 'Makes every other add hit harder: kill first', key), add('Huntress Aelandra', 'Makes every other add hit harder: kill first', key), boss('Lunar Rage', 'A huge hit beside a Huntress: run', key),
     add('Druid of the Talon', "Debilitates Ala'ro until it dies"), add('Druid of the Claw'), add('Blackthorne Sentinel'), on('Lucent Beam', 'Standing in the beam'),
-    on('Moonfire', 'From Elder Minderel'), on('Faerie Fire', 'Less armor: swap tanks'), { ...on('Prismatic Affliction', 'Bloom, Wither or Enfeeble: dispel it'), spells: ['Bloom', 'Wither', 'Enfeeble'] }, on('Cyclonic Winds', 'Caught by the tornado'),
+    on('Moonfire', 'From Elder Minderel'), on('Faerie Fire', 'Less armor: swap tanks'), { ...on('Prismatic Affliction', 'Bloom, Wither or Enfeeble: dispel it'), spells: ['Bloom', 'Wither', 'Enfeeble'] }, on('Cyclonic Winds', 'Caught by the tornado: it can be dodged, so the time stunned is graded'),
   ],
   // Tracker Stillwind
   3343: [
@@ -191,6 +191,8 @@ const HELD = {
   'Divine Intervention': 'Out of the fight',
 };
 const HELD_LEAST = 3.9;
+// Anybody can step out of the way of these (Jack), so the time they take is graded like any other.
+const DODGED = ['Cyclonic Winds'];
 // Khalith's web leaves nothing on the raider in the log. They can't press anything from when he
 // starts on it until the web is broken.
 const WEB = 'Coiled Gallows';
@@ -212,7 +214,7 @@ WDW.chasedOf = (detail, who) => (who ? union(detail.auras.filter((a) => a.on ===
 WDW.heldOf = (detail, who) => [...webbed(detail, who), ...detail.auras.filter((a) => a.on === who && HELD[detail.spells[a.spell]] && Math.min(a.to, detail.seconds) - Math.max(0, a.from) >= HELD_LEAST)
   // The log can leave out the end of a Divine Intervention: whoever presses something is out of it.
   .map((a) => (detail.spells[a.spell] !== 'Divine Intervention' ? a : { ...a, to: Math.min(a.to, ...detail.casts.filter((c) => c.who === who && c.t > a.from + 0.5).map((c) => c.t)) })).filter((a) => a.to - Math.max(0, a.from) >= HELD_LEAST)
-  .map((a) => ({ from: Math.max(0, a.from), to: Math.min(a.to, detail.seconds), spell: detail.spells[a.spell], says: HELD[detail.spells[a.spell]] }))]
+  .map((a) => ({ from: Math.max(0, a.from), to: Math.min(a.to, detail.seconds), spell: detail.spells[a.spell], says: HELD[detail.spells[a.spell]], graded: DODGED.includes(detail.spells[a.spell]) }))]
   // Two at once are marked one after the other.
   .sort((a, b) => a.from - b.from).reduce((all, h) => { const from = Math.max(h.from, all.length ? all.at(-1).to : 0); return h.to - from > 0.3 ? [...all, { ...h, from }] : all; }, []);
 
