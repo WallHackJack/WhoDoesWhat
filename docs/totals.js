@@ -2,6 +2,11 @@
 // the guild's own tab in the addon's Reports. Each raid counts once however many copies of it
 // are kept, five-player dungeons never do, and nothing leaves the browser.
 //
+// Saved as a file (save.js), it holds each raid's consumes too, but only of raids from a combat
+// log. Warcraft Logs doesn't let its data be passed on, so of a raid known only from there goes
+// its name, date and zone and where the report is: nothing out of the report, and the totals in
+// the file leave it out.
+//
 // All raids go by one list of prices, so that the same potion costs everybody the same; a
 // price only a shared file knows comes from that file.
 (function (WDW) {
@@ -11,6 +16,8 @@ const $ = (id) => document.getElementById(id);
 const { el, displayName } = WDW, ALL = '', PICKED = 'wdw.guild', LOGS = 'wdw.logsOnly';
 // With more raids than this, attendance is one bar instead of a piece for each.
 const PIECES = 40;
+// Where the reports are: raids don't say, and the site is for WoW Forever.
+const HOST = 'forever';
 // The raiders shown until the rest are asked for: pugs can make it hundreds.
 const FIRST = 40;
 
@@ -38,9 +45,15 @@ function named(byWho, join) {
 const summed = (a, b) => WDW.mergeUses({ a }, { a: b }).a;
 const usesOf = (uses) => named(uses, summed), latest = (a, b) => b || a;
 
+// The Warcraft Logs reports it was made from, which are named in what the addon imports.
+async function codesIn(result, importText) {
+  const named = importText ? /^R\t.*source=wcl:(\S+)$/m.exec(await WDW.decodeLines(importText)) : null;
+  return named ? named[1].split(',') : result.codes || [];
+}
+
 // What the totals need of a raid's result, which is a small part of it.
-function digest(result) {
-  return { all: usesOf(result.all), carried: named(result.carried, (a, b) => ({ ...a, ...b })), prices: result.prices || {},
+async function digest({ result, importText }) {
+  return { report: WDW.fromReport(result), codes: await codesIn(result, importText), all: usesOf(result.all), carried: named(result.carried, (a, b) => ({ ...a, ...b })), prices: result.prices || {},
     classes: named(result.classes, latest), specs: named(result.specs, latest), trashLost: usesOf(result.trashLost),
     pulls: result.pulls.map((p) => {
       // Who was there, where the raid's fights are known in full.
@@ -51,7 +64,7 @@ function digest(result) {
 
 // Unpacking a raid takes a third of a second, so its digest is kept too, in a store of its own.
 // A raid read again gets a new id. Raise DIGEST with any change to what digest() makes.
-const DIGEST = 1, STORE = 'digests';
+const DIGEST = 2, STORE = 'digests';
 const digests = new Map();
 let base = null;
 const answer = (request) => new Promise((done, failed) => {
@@ -75,7 +88,7 @@ async function stored(mode, work) {
 async function digestOf(id) {
   let sums = await stored('readonly', (store) => store.get(id));
   if (!sums) {
-    try { sums = digest((await WDW.unpackRaid(await WDW.keptBytes(id))).result); } catch (e) { console.error(e); return null; }
+    try { sums = await digest(await WDW.unpackRaid(await WDW.keptBytes(id))); } catch (e) { console.error(e); return null; }
     await stored('readwrite', (store) => store.put(sums, id));
   }
   digests.set(id, sums);
@@ -93,9 +106,9 @@ async function forget(kept) {
 
 // `raids` is [{ raid, sums }], oldest first. In the shape of one raid's result for report.js,
 // with `pulls` a line for each boss, and `people`: { [who] = { at: Set of raid numbers, kills, wipes } }.
-function together(raids) {
+function together(raids, prices = WDW.PRICES) {
   const out = { all: {}, carried: {}, trashLost: {}, classes: {}, specs: {}, pulls: [], people: {}, kills: 0, wipes: 0,
-    prices: Object.assign({}, ...raids.map((r) => r.sums.prices), WDW.PRICES) };
+    prices: Object.assign({}, ...raids.map((r) => r.sums.prices), prices) };
   const bosses = new Map();
   const add = (into, key, uses) => { into[key] = WDW.mergeUses(into[key], uses); };
   raids.forEach(({ sums }, n) => {
@@ -208,8 +221,19 @@ function raidRow({ raid, sums }, prices) {
     el('span', '', el('b', '', nameOf(raid)), el('small', '', [day(raid), WDW.kindName(raid.kind)].join(' · '))),
     pullBar(kills, wipes, sums.pulls.length), WDW.money(WDW.costIn({ prices }, sums.all, sums.carried)));
   button.type = 'button';
-  button.addEventListener('click', () => WDW.openKept(raid.id));
+  button.addEventListener('click', () => (WDW.saved ? WDW.openInFile(raidOf(raid, sums, prices)) : WDW.openKept(raid.id)));
   return button;
+}
+// A raid in a file of the totals, as a result for report.js: its consumes and no more.
+const raidOf = (raid, sums, prices) => ({ ...sums, zone: raid.zone, at: raid.at, label: WDW.labelIn(raid), prices });
+
+// One that only Warcraft Logs has, in a file: where to find it, and a way to read it on the site.
+function huskRow({ raid, codes }) {
+  const link = (href, text) => { const a = el('a', '', text); Object.assign(a, { href, target: '_blank', rel: 'noopener noreferrer' }); return a; };
+  const under = [day(raid), nameOf(raid) !== WDW.raidName({ zone: raid.zone }) && WDW.raidName({ zone: raid.zone })].filter(Boolean).join(' · ');
+  return el('div', 'husk', WDW.keptIcon({ ...raid, pulls: [] }, 48), el('span', '', el('b', '', nameOf(raid)), el('small', '', under)),
+    el('span', 'links', ...codes.map((code, i) => link(`https://${HOST}.warcraftlogs.com/reports/${code}`, codes.length > 1 ? `Warcraft Logs, part ${i + 1}` : 'Warcraft Logs')),
+      ...(codes.length ? [link(`./#report=${codes.join('+')}`, 'Read it on WhoDoesWhat')] : [])));
 }
 
 function shorten(section) {
@@ -226,8 +250,33 @@ function shorten(section) {
   section.append(more);
 }
 
+// What the file of the totals on the screen holds: { guild, raids: [{ raid, sums }], husks:
+// [{ raid, codes }], prices }, oldest first.
+let forFile = null;
+function fileOf(guild, ofGuild, sumsOf) {
+  const raids = [], husks = [], known = {}, prices = {};
+  const label = (raid) => ({ ...WDW.labelIn(raid), zone: raid.zone, at: raid.at });
+  for (const raid of ofGuild) {
+    const sums = sumsOf.get(raid.id);
+    if (!sums) continue;
+    // Files and links kept long ago don't say by themselves that they are from a report.
+    if (lesser(raid) || sums.report) { husks.push({ raid: label(raid), codes: sums.codes }); continue; }
+    const { prices: own, report, codes, ...rest } = sums;
+    Object.assign(known, own);
+    raids.push({ raid: { ...label(raid), kind: raid.kind, pulls: sums.pulls.map((p) => [p.enc, null, p.kill]) }, sums: rest });
+  }
+  // As this browser sees them now, of what those raids used.
+  Object.assign(known, WDW.PRICES);
+  for (const { sums } of raids) for (const uses of [sums.all, sums.trashLost, ...sums.pulls.map((p) => p.lost)]) for (const who in uses) for (const spell in uses[who]) {
+    const item = (WDW.SPELLS[spell] || [])[0], price = item && WDW.priceOf(item, known);
+    if (price !== undefined) prices[item] = price;
+  }
+  return { guild, raids, husks, prices };
+}
+
 // Draws the totals of what is kept now. `again`: even if that is what is on the screen already.
 async function draw(again) {
+  if (WDW.saved) return drawFile();
   const mine = ++turn, box = $('guild');
   const there = WDW.keptGroups().map(best).filter((raid) => !WDW.isDungeon(raid)).sort((a, b) => a.at - b.at);
   const guilds = guildsOf(there), saved = remembered(PICKED);
@@ -238,24 +287,25 @@ async function draw(again) {
   const key = JSON.stringify([picked, logsOnly, there.map((r) => [r.id, r.guild, r.name])]);
   if (!again && key === onScreen) return;
 
-  const raids = [];
-  for (const [i, raid] of counted.entries()) {
+  const raids = [], sumsOf = new Map();
+  forFile = null;
+  for (const [i, raid] of ofGuild.entries()) {
     const sums = digests.get(raid.id) || await digestOf(raid.id);
     if (mine !== turn) return;
     $('progress').hidden = false;
-    $('progress').value = (i + 1) / counted.length;
-    if (sums) raids.push({ raid, sums });
+    $('progress').value = (i + 1) / ofGuild.length;
+    if (sums) sumsOf.set(raid.id, sums);
+    if (sums && counted.includes(raid)) raids.push({ raid, sums });
   }
   $('progress').hidden = true;
   if (!WDW.totalsOpen()) return;
   onScreen = key;
   forget(new Set(WDW.keptGroups().flat().map((raid) => raid.id)));
 
-  $('zone').textContent = picked ? `<${picked}>` : 'All raids';
-  $('day').title = '';
-  $('day').textContent = raids.length ? some(raids.length, 'raid') + ', ' + [...new Set([raids[0], raids.at(-1)].map((r) => day(r.raid)))].join(' to ') : '';
+  forFile = () => fileOf(picked, ofGuild, sumsOf);
+  heading(picked, raids);
   const top = controls(guilds, picked, reports, logsOnly);
-  const unset = picked ? there.filter((raid) => raid.guild === undefined).length : 0, lost = counted.length - raids.length;
+  const unset = picked ? there.filter((raid) => raid.guild === undefined).length : 0, lost = ofGuild.length - sumsOf.size;
   const notes = [
     unset && `${some(unset, 'raid has', 'raids have')} no guild set, so ${unset === 1 ? "it isn't" : "they aren't"} counted. Set it in the raid list, under the name at the top left.`,
     lost && `${some(lost, 'raid')} couldn't be read and ${lost === 1 ? "isn't" : "aren't"} counted. Read the log or file again.`,
@@ -265,7 +315,32 @@ async function draw(again) {
       : 'None of these raids came from a combat log. Untick the box above to count the ones from Warcraft Logs too.'));
     return;
   }
-  const sum = together(raids), total = el('div', 'total'), gone = el('div', 'gone');
+  const less = raids.filter((r) => lesser(r.raid)).length;
+  paint(raids, WDW.PRICES, [...top], notes, [], 'Each raid counts once, from its combat log if you have opened that. Five-player dungeons are left out.', [
+    `Gold uses ${WDW.ownPrices() ? 'your own prices' : "this page's auction prices"} for every raid, so one opened from somebody's file can cost something else here than on its own page.`,
+    less && `${some(less, 'raid')} here came from Warcraft Logs, which misses some of what was used between fights.`]);
+}
+
+function heading(guild, raids) {
+  $('zone').textContent = guild ? `<${guild}>` : 'All raids';
+  $('zone').title = $('day').title = '';
+  $('day').textContent = raids.length ? some(raids.length, 'raid') + ', ' + [...new Set([raids[0], raids.at(-1)].map((r) => day(r.raid)))].join(' to ') : '';
+}
+
+// In a file, what it holds is all there is.
+function drawFile() {
+  const { guild, raids, husks, prices } = WDW.fileTotals;
+  heading(guild, raids);
+  const missing = husks.length ? [el('p', 'missing', el('b', '', `These totals cover ${some(raids.length, 'raid')} of ${raids.length + husks.length}.`),
+    ` The other ${husks.length === 1 ? 'one is' : `${husks.length} are`} only on Warcraft Logs, which doesn't let its data be passed on. ${husks.length === 1 ? 'It is' : 'They are'} listed at the bottom, with links.`)] : [];
+  paint(raids, { ...WDW.PRICES, ...prices }, missing, [], husks.length ? [WDW.section(`Only on Warcraft Logs (${husks.length})`,
+    'Not in the totals. A combat log from anybody who was there would add them. To see one, open its report, or read it on WhoDoesWhat with your own Warcraft Logs sign-in.', ...[...husks].reverse().map(huskRow))] : [],
+  'Each of these was made from a combat log. Click one to see what it used.', [WDW.ownPrices() ? 'Gold uses your own prices, and those of whoever shared this for anything they lack.' : 'Gold uses the prices of whoever shared this.']);
+}
+
+// The page: `raids` added up at `prices`, with `top` and `notes` around the total and `after` at the end.
+function paint(raids, prices, top, notes, after, counting, words) {
+  const box = $('guild'), sum = together(raids, prices), total = el('div', 'total'), gone = el('div', 'gone');
   sum.tallyOf = (who) => tally(sum, raids, who);
   sum.averageOf = (who, copper) => {
     const n = sum.people[who].at.size;
@@ -273,16 +348,21 @@ async function draw(again) {
   };
   const { parts, unknown } = WDW.reportParts(sum, total, gone, 'Bosses');
   shorten(parts[1]);
-  const less = raids.filter((r) => lesser(r.raid)).length;
   box.replaceChildren(...top, el('div', 'totals', total, gone), ...notes, ...parts,
-    WDW.section('Raids counted', 'Each raid counts once, from its combat log if you have opened that. Five-player dungeons are left out.',
+    WDW.section('Raids counted', counting,
       ...[...raids].reverse().map((r) => raidRow(r, sum.prices))),
-    el('p', 'note', [`Gold uses ${WDW.ownPrices() ? 'your own prices' : "this page's auction prices"} for every raid, so one opened from somebody's file can cost something else here than on its own page.`,
-      less && `${some(less, 'raid')} here came from Warcraft Logs, which misses some of what was used between fights.`,
-      unknown.length && `No price is known for ${unknown.join(', ')}, so the gold leaves them out.`].filter(Boolean).join(' ')));
+    ...after, el('p', 'note', [...words, unknown.length && `No price is known for ${unknown.join(', ')}, so the gold leaves them out.`].filter(Boolean).join(' ')));
 }
 
 WDW.totalsOpen = () => document.body.classList.contains('whole');
 WDW.drawTotals = draw;
+// Saves the totals on the screen as a file. Returns why not, or nothing if it did.
+WDW.saveGuild = async function () {
+  const data = forFile && forFile();
+  if (!data) return 'Still adding up. Try again';
+  if (!data.raids.length) return 'Needs a raid from a combat log';
+  await WDW.saveTotals(data.guild ? `${data.guild} guild totals` : 'Raid totals', data);
+  return '';
+};
 document.addEventListener('wdw-kept', () => { if (WDW.totalsOpen()) draw(); });
 })(globalThis.WDW = globalThis.WDW || {});

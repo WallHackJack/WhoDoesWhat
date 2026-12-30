@@ -5,15 +5,18 @@
 // client ID and price list, but for the price of what this raid used. The text the addon
 // imports goes in too, ready made.
 //
+// The guild totals go in a file the same way (`saveTotals`), with totals.js's own data in place
+// of a raid.
+//
 // Every script and style index.html loads goes in by itself. A new picture needs nothing
 // either: addresses in the file start from the site (its <base>).
 (function (WDW) {
 'use strict';
 
-const LEFT_OUT = /\/(wcl|totals)\.js$/;
+const LEFT_OUT = /\/(wcl|totals)\.js$/, NOT_IN_TOTALS = /\/wcl\.js$/;
 // The page before anything was drawn on it.
 const blank = [...document.querySelectorAll('body > :not(script)')].map((part) => part.outerHTML).join('\n');
-const box = document.getElementById('saved-raid');
+const box = document.getElementById('saved-raid'), totals = document.getElementById('saved-totals');
 
 const base64 = (bytes) => new Promise((done, failed) => {
   const reader = new FileReader();
@@ -35,6 +38,9 @@ const plain = (key, value) => (value instanceof Map ? { $map: [...value] } : val
   : value);
 const lively = (key, value) => (value && value.$map ? new Map(value.$map) : value && value.$set ? new Set(value.$set) : value);
 
+const pack = (what) => WDW.through(new TextEncoder().encode(JSON.stringify(what, plain)), new CompressionStream('deflate-raw'));
+const unpack = async (bytes) => JSON.parse(new TextDecoder().decode(await WDW.through(bytes, new DecompressionStream('deflate-raw'))), lively);
+
 // A raid as bytes: what a saved file holds, and what the browser keeps (kept.js).
 WDW.packRaid = async function (result, note, place, importText) {
   const prices = {}, used = [result.all, result.trashLost, ...result.pulls.map((p) => p.lost)];
@@ -46,12 +52,12 @@ WDW.packRaid = async function (result, note, place, importText) {
   // The fights of a log share one list of ability names.
   const spells = Object.assign({}, ...result.pulls.map((p) => p.detail && p.detail.spells));
   const pulls = result.pulls.map((p) => (p.detail ? { ...p, detail: { ...p.detail, spells: undefined } } : p));
-  const text = JSON.stringify({ note, place, importText, made: Date.now(), spells, result: { ...result, prices, pulls } }, plain);
-  return WDW.through(new TextEncoder().encode(text), new CompressionStream('deflate-raw'));
+  return pack({ note, place, importText, made: Date.now(), spells, result: { ...result, prices, pulls } });
 };
 
 // What a saved file holds: { note, result, importText, made: when it was saved, place: what was on the screen }.
-WDW.saved = !!box;
+WDW.saved = !!(box || totals);
+WDW.savedTotals = totals ? () => unpack(WDW.bytesOfText(totals.textContent.trim())) : null;
 WDW.savedText = () => box.textContent.trim();
 WDW.bytesOfText = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 // The same out of a saved file somebody gives the page, or null if it isn't one.
@@ -59,16 +65,22 @@ WDW.textInFile = async function (file) {
   const found = /<script type="text\/plain" id="saved-raid">([A-Za-z0-9+/=]+)<\/script>/.exec(await file.text());
   return found && found[1];
 };
+WDW.isTotalsFile = async (file) => /<script type="text\/plain" id="saved-totals">/.test(await file.text());
 WDW.unpackRaid = async function (bytes) {
-  const { note, place, importText, made, spells, result } = JSON.parse(new TextDecoder().decode(await WDW.through(bytes, new DecompressionStream('deflate-raw'))), lively);
+  const { note, place, importText, made, spells, result } = await unpack(bytes);
   if (!result || !Array.isArray(result.pulls) || !result.all || !result.classes || !Number.isFinite(result.at)) throw new Error('not a raid');
   for (const p of result.pulls) if (p.detail) p.detail = { ...WDW.wholeDetail(p.detail), spells };
   return { note, result, importText, made, place };
 };
 
-WDW.saveFile = async function (result, note, place, importText) {
+WDW.saveFile = async (result, note, place, importText) => savePage(`${WDW.raidName(result)}, ${new Date(result.at * 1000).toLocaleDateString([], { dateStyle: 'medium' })}`,
+  `${WDW.raidName(result)} ${new Date(result.at * 1000).toLocaleDateString('en-CA')}`, 'saved-raid', await WDW.packRaid(result, note, place, importText), LEFT_OUT);
+WDW.saveTotals = async (name, data) => savePage(name, `${name} ${new Date().toLocaleDateString('en-CA')}`, 'saved-totals', await pack({ ...data, made: Date.now() }), NOT_IN_TOTALS);
+
+// Downloads a page with `bytes` inside, under `id`.
+async function savePage(heading, fileName, id, bytes, leftOut) {
   const site = new URL('.', location.origin + location.pathname).href, { origin } = location;
-  const title = `${WDW.raidName(result)}, ${new Date(result.at * 1000).toLocaleDateString([], { dateStyle: 'medium' })}`.replace(/[&<]/g, (c) => ({ '&': '&amp;', '<': '&lt;' })[c]);
+  const title = heading.replace(/[&<]/g, (c) => ({ '&': '&amp;', '<': '&lt;' })[c]);
   // Only these very scripts and styles may run in the file.
   const hashes = { script: [], style: [] };
   const inline = async (tag, text) => {
@@ -87,7 +99,7 @@ WDW.saveFile = async function (result, note, place, importText) {
 
   let scripts = '';
   for (const script of document.querySelectorAll('script[src]')) {
-    if (LEFT_OUT.test(new URL(script.src).pathname)) continue;
+    if (leftOut.test(new URL(script.src).pathname)) continue;
     // Neither may stand in a script inside a page.
     scripts += await inline('script', (await textOf(script.src)).replace(/<(?=\/script|!--)/gi, '\\x3c'));
   }
@@ -105,16 +117,16 @@ WDW.saveFile = async function (result, note, place, importText) {
 ${style}</head>
 <body class="shared saved">
 ${blank}
-<script type="text/plain" id="saved-raid">${await base64(await WDW.packRaid(result, note, place, importText))}</script>
+<script type="text/plain" id="${id}">${await base64(bytes)}</script>
 ${scripts}</body>
 </html>
 `;
 
-  const link = document.createElement('a'), day = new Date(result.at * 1000).toLocaleDateString('en-CA');
+  const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([file], { type: 'text/html' }));
   // Discord shows .html as text, and .htm as a file to download.
-  link.download = `${WDW.raidName(result).replace(/[^\p{L}\p{N}' -]+/gu, '')} ${day}.htm`;
+  link.download = `${fileName.replace(/[^\p{L}\p{N}' -]+/gu, '').trim()}.htm`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-};
+}
 })(globalThis.WDW = globalThis.WDW || {});

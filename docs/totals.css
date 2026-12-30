@@ -1,8 +1,8 @@
 /* The guild totals (totals.js), in place of a raid under the same bar. */
 .whole #results, body:not(.whole.loaded) #guild { display: none; }
-.whole #tabs, .whole #switch, .whole #counts, .whole #from, .whole #save, .whole #copy { display: none; }
+.whole #tabs, .whole #switch, .whole #counts, .whole #from, .whole #copy, .of-totals #copy, .of-totals #keep, body:not(.of-totals) #to-totals, .whole #to-totals { display: none; }
 .whole #day { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.whole #own-prices { margin-top: 0; border-top: 0; }
+.of-totals #own-prices { margin-top: 0; border-top: 0; }
 #guild .total { font-size: 28px; font-weight: 600; }
 #guild .total .name { color: var(--gold); }
 #guild .gone { font-size: 17px; color: var(--wipe); }
@@ -39,6 +39,15 @@
 .counted small { display: block; margin-top: 2px; font-size: 13px; color: var(--soft); }
 .counted .money { text-align: right; }
 
+/* In a file: how much of the guild it covers, and the raids it can only point to. */
+#guild .missing { margin-top: 16px; padding: 9px 14px; font-size: 14px; color: var(--soft); background: #ffb74d14; border: 1px solid #ffb74d66; border-left-width: 3px; border-radius: 4px; }
+#guild .missing b { color: #ffb74d; }
+.husk { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center; margin-bottom: 4px; padding-right: 10px; font-size: 17px; line-height: 1.2; background: var(--panel); }
+.husk .face { width: 48px; height: 48px; margin: 0; opacity: .5; }
+.husk b { display: block; font-weight: 400; color: var(--soft); }
+.husk small { display: block; margin-top: 2px; font-size: 13px; color: var(--soft); }
+.links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 16px; font-size: 14px; }
+
 @media (max-width: 860px) {
   .tallied .row:first-of-type { grid-template-columns: 1fr auto; }
   .tally { grid-column: 1 / -1; grid-template-columns: auto 1fr; gap: 16px; min-height: 0; margin-top: 4px; }
@@ -46,5 +55,6 @@
 @media (max-width: 640px) {
   .counted { grid-template-columns: 48px minmax(0, 1fr) auto; }
   .counted .pulls { display: none; }
+  .links { flex-direction: column; text-align: right; }
 }
 #guild .all { display: block; margin: 10px auto 0; }
