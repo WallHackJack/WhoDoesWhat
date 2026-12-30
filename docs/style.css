@@ -129,7 +129,7 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 #home[href]:hover img { filter: brightness(1.25); }
 .bar-raid { min-width: 0; line-height: 1.25; }
 .bar-raid h2 { font-size: 20px; font-weight: 400; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bar-raid .note { display: flex; gap: 10px; font-size: 13px; white-space: nowrap; }
+.bar-raid .note { display: flex; gap: 10px; font-size: 13px; white-space: nowrap; overflow: hidden; }
 #day { flex: none; font-size: 14px; }
 #raid-name { display: flex; align-items: center; max-width: 100%; padding: 0; font-size: 20px; line-height: 1.2; color: var(--text); text-shadow: none; background: none; border: 0; box-shadow: none; }
 #raid-name:hover:enabled { color: var(--gold); background: none; }
