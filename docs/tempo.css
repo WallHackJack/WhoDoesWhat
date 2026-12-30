@@ -115,8 +115,9 @@
 .skull img { display: block; width: 14px; height: 14px; border-radius: 50%; }
 .track.hits { height: 76px; }
 .track .hit { width: 9px; margin-left: -1px; background: var(--q); border-radius: 4px 4px 0 0; box-shadow: 0 0 0 1px var(--rail); animation: rise .45s ease-out; transform-origin: bottom; }
-.track > .behind { min-width: 5px; background: color-mix(in srgb, var(--hue) 45%, transparent); border-top: 3px solid var(--hue); border-radius: 0; }
-.track > .behind.wasted { background: repeating-linear-gradient(135deg, #ff3b3066 0 4px, transparent 4px 8px); border-top-color: #ff3b30; }
+/* A low strip, a fifth of the row (Jack), under hits that stand as tall as they hit hard. */
+.track > .behind { min-width: 5px; height: 20%; background: linear-gradient(color-mix(in srgb, var(--hue) 100%, #fff 14%), var(--hue)); border-radius: 4px 0 0 4px; }
+.track > .behind.wasted { background: repeating-linear-gradient(135deg, #ff3b3066 0 4px, transparent 4px 8px); border-radius: 4px; box-shadow: inset 0 0 0 1px #ff3b30; }
 .key i.behind { background: var(--hue); }
 .hit.crit { box-shadow: 0 0 0 1px var(--rail), 0 0 10px var(--q); }
 @keyframes rise { from { transform: scaleY(0); } }
