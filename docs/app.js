@@ -6,7 +6,7 @@
 const $ = (id) => document.getElementById(id);
 const { el } = WDW;
 
-let results = [], shown = null, importText = '', busy = false;
+let results = [], piles = [], shown = null, importText = '', busy = false;
 
 function say(text, bad) {
   $('status').textContent = text;
@@ -77,6 +77,7 @@ for (const list of document.querySelectorAll('.drop')) {
     // What was copied or saved last may be another page by now.
     if (list.id === 'exports' && !$('save').disabled) {
       label('save', 'Save as a file');
+      label('copy', 'Copy import text');
     }
     const wide = document.documentElement.clientWidth, at = button.getBoundingClientRect();
     list.style.left = Math.max(8, Math.min(at.left, wide - list.offsetWidth - 8)) + 'px';
@@ -114,7 +115,7 @@ function reveal() {
 
 // `parts` is what to show: [{ raid, from, to, start }], the last three only for part of one.
 async function fill(parts, wcl) {
-  const piles = parts.map((p) => WDW.pile(p.raid, p.from, p.to));
+  piles = parts.map((p) => WDW.pile(p.raid, p.from, p.to));
   results = piles.map((p, i) => ({ ...WDW.tally(p), zone: p.zone, classes: p.classes, specs: p.specs,
     at: p.pulls.length ? p.pulls[0].at : Math.floor(parts[i].start), wcl }));
   $('raids').replaceChildren(...results.map((r, i) => new Option(
@@ -452,7 +453,7 @@ function copyOldWay(text) {
 $('raids').addEventListener('change', (e) => show(+e.target.value));
 async function copy(id, text) {
   try {
-    await navigator.clipboard.writeText(text).catch(() => copyOldWay(text));
+    await (navigator.clipboard ? navigator.clipboard.writeText(text).catch(() => copyOldWay(text)) : copyOldWay(text));
     label(id, 'Copied');
   } catch {
     label(id, 'Blocked. Allow clipboard access and try again');
@@ -465,8 +466,11 @@ $('save').addEventListener('click', async () => {
   $('save').disabled = true;
   label('save', 'Saving…');
   try {
+    // Only this raid's, where a log held several.
+    const pile = piles[results.indexOf(shown)];
     await WDW.saveFile(shown, $('gaps').textContent,
-      { tab: TABS.find((tab) => !$(tab).hidden), tempo: WDW.tempoPlace(), stats: WDW.statsPlace() });
+      { tab: TABS.find((tab) => !$(tab).hidden), tempo: WDW.tempoPlace(), stats: WDW.statsPlace() },
+      pile.pulls.length ? await WDW.encode([pile]) : '');
     label('save', 'Saved');
   } catch (error) {
     console.error(error);
@@ -481,14 +485,17 @@ async function openShared(unpacking, damaged) {
   $('home').href = './';
   $('priced').textContent = 'Gold uses the prices of whoever shared this.';
   try {
-    const { result, note, made, place } = await unpacking;
+    const { result, note, made, place, importText: text } = await unpacking;
     if (WDW.saved) {
       if (made) $('made').textContent = `Generated on ${new Date(made).toLocaleDateString([], { dateStyle: 'medium' })}`;
       $('back').textContent = 'Return to live WhoDoesWhat Site';
+      importText = text || '';
+      $('copy').disabled = !text;
     }
     results = [result];
     $('gaps').textContent = note;
     show(0);
+    if (WDW.saved) showPrices();
     reveal();
     // A saved file opens on what was on the screen when it was saved.
     if (place) safely(() => {
@@ -504,12 +511,13 @@ window.addEventListener('hashchange', () => location.reload());
 
 // Whose prices the gold uses, and pasting your own.
 function showPrices() {
-  const own = WDW.ownPrices();
+  const own = WDW.ownPrices(), list = WDW.saved ? "this file's prices" : "this page's list";
   const day = new Date((own || WDW.PRICES_DATE) + 'T12:00').toLocaleDateString([], { dateStyle: 'long' });
   $('priced').textContent = own
-    ? `Gold uses your own prices from ${day}, and this page's list for anything they lack.`
-    : `Gold uses this page's auction prices from ${day}.`;
+    ? `Gold uses your own prices from ${day}, and ${list} for anything they lack.`
+    : WDW.saved ? 'Gold uses the prices of whoever saved this.' : `Gold uses this page's auction prices from ${day}.`;
   $('list').hidden = !own;
+  $('instead').textContent = `Goes back to ${list}.`;
   if (shown) WDW.showReport(shown);
 }
 $('prices').addEventListener('input', () => {
@@ -517,7 +525,7 @@ $('prices').addEventListener('input', () => {
   if (!text) return;
   $('prices').value = '';
   const ok = WDW.setOwnPrices(text);
-  $('pasted').textContent = ok ? 'Saved in this browser.'
+  $('pasted').textContent = ok ? 'Done. The gold now uses your prices, and this browser remembers them.'
     : "Those aren't WhoDoesWhat's prices, or part is missing. Copy them again from the Import window.";
   $('pasted').classList.toggle('bad', !ok);
   if (ok) showPrices();

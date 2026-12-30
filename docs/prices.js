@@ -52,8 +52,10 @@ WDW.setOwnPrices = (text) => {
   const got = read(text);
   if (text && !got) return false;
   own = got;
-  if (got) localStorage.setItem(OWN, text.trim()); else localStorage.removeItem(OWN);
+  // A saved file may have nowhere to keep them past this visit.
+  try { if (got) localStorage.setItem(OWN, text.trim()); else localStorage.removeItem(OWN); } catch (e) { console.warn(e); }
   return true;
 };
+WDW.ownPrice = (item) => (own ? own.prices[item] : undefined);
 WDW.listPrice = (item) => (own && own.prices[item]) ?? WDW.PRICES[item];
 })(globalThis.WDW = globalThis.WDW || {});
