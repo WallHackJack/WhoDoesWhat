@@ -1224,8 +1224,8 @@ function deathSection(detail, who) {
   const deaths = mine.sort((a, b) => a.t - b.t);
   return [el('section', 'graded wide', el('h5', '', 'Deaths'), el('ol', 'deaths', ...deaths.map((d) => {
     const hits = [...d.hits].reverse(), [last] = hits;
-    return el('li', '', el('time', '', clock(d.t)), WDW.raiderLabel(d.who), el('div', '', last ? el('b', '', WDW.spellPicture(last.spell), last.spell + (last.by ? ` from ${last.by}` : '')) : el('span', 'note', 'No hit was logged just before.'),
-      ...(hits.length ? [el('span', 'note', hits.map((h) => `${whole(h.amount)} ${h.spell}`).join(', '))] : [])));
+    return el('li', '', el('time', '', clock(d.t)), WDW.raiderLabel(d.who), el('div', '', last ? el('b', '', WDW.spellPicture(last.spell), last.spell + (last.by ? ` from ${shown.classes[last.by] ? WDW.displayName(last.by) : last.by}` : '')) : el('span', 'note', 'No hit was logged just before.'),
+      ...(hits.length ? [el('span', 'note', hits.map((h) => (h.amount ? `${whole(h.amount)} ${h.spell}` : `${h.spell}, which kills at once`)).join(', '))] : [])));
   })), el('p', 'note', 'The last hits before each death, newest first.'))];
 }
 function fightView(index) {
