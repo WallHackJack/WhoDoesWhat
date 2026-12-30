@@ -799,7 +799,8 @@ function rageLane(look) {
 }
 
 // Mana as a line from one time the log has it to the next, since it comes back all the time.
-function manaLane(look, cat) {
+// With their health over it where one pays for the other, as a warlock's does: both as a share of full.
+function manaLane(look, cat, health) {
   const { seconds } = look.detail, mana = (look.detail.mana || {})[look.who];
   if (!mana || mana.at.length < (cat ? 2 : 5)) return [];
   const box = track(look, 'plot mana'), all = mana.at, x = (t) => (Math.min(t, seconds) / seconds * 1000).toFixed(1), y = (n) => ((1 - Math.min(1, n / mana.cap)) * (PLOT - 4) + 2).toFixed(1), share = (n) => percent(Math.min(1, n / mana.cap));
@@ -820,10 +821,12 @@ function manaLane(look, cat) {
     const run = runs.find((r) => t >= r[0][0] && t <= r.at(-1)[0]), i = run ? run.findLastIndex(([at]) => at <= t) : -1, one = run && run[i], next = run && run[i + 1];
     return !one ? null : next && next[0] > one[0] ? one[1] + (next[1] - one[1]) * (t - one[0]) / (next[0] - one[0]) : one[1];
   };
+  const full = (health && (look.detail.health || {})[look.who]) || [], fullness = (t) => { const i = full.findLastIndex(([at]) => at <= t); return i < 0 ? 1 : full[i][1]; };
+  const lived = full.length ? alive.map(([a, b]) => `M${[[a, fullness(a)], ...full.filter(([t]) => t > a && t < b), [b, fullness(b)]].map(([t, n]) => `${x(t)},${y(n * mana.cap)}`).join(' L')}`).join(' ') : '';
   const wide = seconds / Math.max(20, Math.min(90, railWidth() / 10));
   for (let t = 0; t < seconds - wide / 2; t += wide) {
     const n = was(t + wide / 2);
-    if (n !== null) box.append(piece('read', t, Math.min(seconds, t + wide), seconds, `${whole(Math.round(n))} mana, ${share(n)}`, `At ${clock(t + wide / 2)}`));
+    if (n !== null) box.append(piece('read', t, Math.min(seconds, t + wide), seconds, `${whole(Math.round(n))} mana, ${share(n)}`, `At ${clock(t + wide / 2)}${lived ? `, with ${percent(fullness(t + wide / 2))} health` : ''}`));
   }
   // What filled it back up.
   const gave = (names) => look.auras(names, 'self', 'anyone').filter((a) => a.to > 0).map((a) => ({ t: Math.max(0, a.from), to: Math.min(seconds, a.to), spell: a.spell, line: `${clock(Math.max(0, a.from))} to ${clock(a.to)}` + (a.by && a.by !== look.who ? `, from ${WDW.displayName(a.by)}` : '') }));
@@ -838,9 +841,10 @@ function manaLane(look, cat) {
     mark.append(face);
     box.append(mark);
   }
-  box.prepend(svg('svg', { viewBox: `0 0 1000 ${PLOT}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { class: 'fill', d: fill }), svg('path', { class: 'line', d: line }), ...(guess ? [svg('path', { class: 'line guess', d: guess })] : [])));
+  box.prepend(svg('svg', { viewBox: `0 0 1000 ${PLOT}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { class: 'fill', d: fill }), svg('path', { class: 'line', d: line }), ...(lived ? [svg('path', { class: 'line life', d: lived })] : []), ...(guess ? [svg('path', { class: 'line guess', d: guess })] : [])));
   const low = Math.min(...runs.flat().map(([, n]) => n));
-  return [lane('Mana', `lowest ${share(low)}`, box, `Out of ${whole(mana.cap)}, as the log has it at every ${cat ? 'shift and every spell that costs mana, with an even line in between, dashed over a long wait' : 'spell'}. The pictures are what gave a lot back at once. Shown, not graded`)];
+  const key = lived && el('p', 'note key', ...['Mana', 'Health'].map((name) => el('span', '', el('i', name.toLowerCase()), name)));
+  return [lane(lived ? 'Mana and health' : 'Mana', `lowest ${share(low)}`, box, `Out of ${whole(mana.cap)}, as the log has it at every ${cat ? 'shift and every spell that costs mana, with an even line in between, dashed over a long wait' : 'spell'}. The pictures are what gave a lot back at once. Shown, not graded`, undefined, key || undefined)];
 }
 
 // The first presses as pictures with their times, and the guide's under them. Where the
@@ -1052,7 +1056,7 @@ function raiderFight(raider, index) {
   // The finisher's presses share a row with its hits.
   const finisher = !low && WDW.FINISHER.test(strike) && sheet.strikes.all(look).length > 0, [below, ...more] = (finisher || low ? [undefined] : drawn.filter(struck).map(draws));
   const strikes = finisher ? blocksLane(look, sheet, drawn.find(struck)) : low ? [] : hitsLane(look, sheet, below, behind), bars = [...(strikes.length ? strikes : below ? [below] : []), ...more, ...drawn.filter((bar) => (low || !struck(bar)) && !isBig(bar) && bar !== behind).map(draws)];
-  const near = nearLanes(look, sheet), energy = sheet.className === 'Rogue' || sheet.key === 'cat' ? [...energyLane(look), ...(sheet.key === 'cat' ? manaLane(look, true) : [])] : sheet.className === 'Warrior' || sheet.key === 'bear' ? rageLane(look) : manaLane(look);
+  const near = nearLanes(look, sheet), energy = sheet.className === 'Rogue' || sheet.key === 'cat' ? [...energyLane(look), ...(sheet.key === 'cat' ? manaLane(look, true) : [])] : sheet.className === 'Warrior' || sheet.key === 'bear' ? rageLane(look) : manaLane(look, false, sheet.className === 'Warlock');
   const big = [...drawn.filter((bar) => isBig(bar) && !struck(bar) && !isItem(bar)), ...rest].map(draws);
   // What they drank, ate and threw: the sheet's rows, then whatever those leave out.
   const drinks = drawn.filter((bar) => isBig(bar) && isItem(bar)), listed = new Set(drinks.flatMap((bar) => look.casts(bar.spells)));
