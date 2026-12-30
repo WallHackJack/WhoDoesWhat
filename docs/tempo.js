@@ -297,6 +297,13 @@ function keptLane(look, bar, on, within = bar.afar && on !== 'self' ? look.afarS
     mark.append(el('b', '', '\u2715'), el('span', '', String(d.stacks)));
     box.append(mark);
   }
+  // A form to stay in: red wherever they were out of it.
+  if (bar.out) {
+    const out = bar.out(look), all = look.alive;
+    if (!out) return lane(bar.name, "can't tell", box, `${bar.says}. The log never shows it here: it may have been on since before the log began, so this isn't graded`, bar.spells);
+    for (const [a, b] of out) box.append(piece('up unspent', a, b, seconds, `Out of ${bar.name}`, `${clock(a)} to ${clock(b)}, ${Math.round(b - a)} seconds`));
+    return leavingOut(lane(bar.name, percent(known ? known.value : length(all) ? 1 - length(out) / length(all) : 0), box, bar.says, bar.spells), look, bar.name, all, all);
+  }
   if (bar.counted) return lane(bar.name, `${auras.length} time${auras.length === 1 ? '' : 's'}`, box, bar.says, bar.spells);
   return telling(lane(bar.name, percent(known ? known.value : share) + (bar.presses ? `, ${presses.length}x` : ''), box, bar.says, bar.spells));
 }
@@ -1016,7 +1023,7 @@ function raiderFight(raider, index) {
   const strike = sheet.strikes && sheet.strikes.spell, struck = (bar) => !bar.on && bar.spells.includes(strike);
   // Everybody's Windfury has its own place on a fighter's page.
   const helps = helpsOf(sheet, look), help = helpLanes(look, helps);
-  const drawn = sheet.bars.filter((bar) => has(bar) && !(bar.by === 'anyone' && helps.includes(bar.name)) && !(sheet.melee && bar.on === 'raid') && ((bar.on !== 'self' && !bar.maybe) || look.up(bar.spells, bar.on, 'anyone').length));
+  const drawn = sheet.bars.filter((bar) => has(bar) && !(bar.by === 'anyone' && helps.includes(bar.name)) && !(sheet.melee && bar.on === 'raid') && ((bar.on !== 'self' && !bar.maybe) || bar.out || look.up(bar.spells, bar.on, 'anyone').length));
   // Rows that show their own hits need none drawn for them.
   const low = (sheet.strikes && sheet.strikes.low) || drawn.some((bar) => bar.volley && struck(bar));
   const draws = (bar) =>

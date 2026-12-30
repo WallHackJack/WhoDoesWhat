@@ -24,6 +24,25 @@ const worn = (key, name, spells, weight, zero, full, { grace = 4, own } = {}) =>
   const mark = kept(key, name, spells, weight, zero, full, grace, 'anyone', 'self');
   return { ...mark, get: (look, within) => (own && !look.up([].concat(spells), 'self', 'anyone').length ? null : mark.get(look, within)) };
 };
+// The form to stay in while alive, from when the log can tell. Three seconds are free after a
+// death, as long as putting it back on is the first thing they do. Nor is a short break to heal
+// held against anyone: Ala'ro has to be healed, and the forms don't allow it.
+const formless = (look, name) => {
+  const from = look.detail.form[look.who];
+  if (from === undefined) return null;
+  const heals = Object.keys((look.detail.tally[look.who] || {}).healing || {}).filter((s) => !['Vampiric Embrace', 'Devouring Plague', 'Leader of the Pack'].includes(s));
+  return without(cross(settled(look.alive, 3), [[from, look.detail.seconds]]), look.up([name], 'self', 'anyone'))
+    .filter(([a, b]) => b - a > 1.5 && !(b - a < 15 && look.casts(heals).some((c) => c.t >= a && c.t <= b + 0.5)));
+};
+const inForm = (key, name, weight, zero, full) => ({
+  key, name, weight, zero, full, show: percent,
+  get(look) {
+    const out = formless(look, name), all = out && cross(settled(look.alive, 3), [[look.detail.form[look.who], look.detail.seconds]]);
+    return out && length(all) > 5 ? { value: 1 - length(out) / length(all), out } : null;
+  },
+  fix: (m) => (m.value < 0.02 ? `You were never in ${name}.` : `You were out of ${name} for ${Math.round(length(m.out))} seconds, from ${m.out.slice(0, 3).map(([a]) => clock(a)).join(', ')}.`),
+});
+const form = (name, says) => ({ ...onSelf(name), out: (look) => formless(look, name), says });
 // Kept on the boss by anybody: a raid job, so it is worth little to any one of them.
 const shared = (key, name, spells, weight, zero, full, grace = 12) => kept(key, name, spells, weight, zero, full, grace, 'anyone');
 // Only for those who know the spell.
@@ -395,9 +414,10 @@ sheet('shadow', 'Priest', 'Shadow', 'Shadow Priest', 'damage', {
     return { rank: c.t < 6 ? 3 : pain && plague ? 3 : pain ? 2 : plague ? 1 : 0, has: [pain ? 'Shadow Word: Pain up' : 'no Shadow Word: Pain', plague ? 'Devouring Plague up' : 'no Devouring Plague'] };
   }),
   opener: [step('Mind Blast'), step('Shadow Word: Pain'), step('Devouring Plague'), step('Shadow Word: Death'), step('Vampiric Embrace'), step('Mind Blast'), step('Mind Flay')],
-  bars: [onBoss('Shadow Word: Pain'), onBoss('Devouring Plague'), onBoss('Vampiric Embrace'), anyones('Shadow Weaving', ['Shadow Weaving'], { stacks: 5 }), onBoss('Mind Flay', { proc: true, presses: true, says: 'The filler' }),
+  bars: [form('Shadowform', '10% more Shadow damage, and critical strikes for double instead of half as much again. Red is time alive without it'), onBoss('Shadow Word: Pain'), onBoss('Devouring Plague'), onBoss('Vampiric Embrace'), anyones('Shadow Weaving', ['Shadow Weaving'], { stacks: 5 }), onBoss('Mind Flay', { proc: true, presses: true, says: 'The filler' }),
     press('Mind Blast', 7.5), press('Shadow Word: Death', 18), FOCUS, EUREKA, BEAST, WEAKNESSES, POTION, RUNE],
   marks: [
+    inForm('form', 'Shadowform', 25, 0.6, 0.98),
     kept('pain', 'Shadow Word: Pain', 'Shadow Word: Pain', 20, 0.6, 0.97, 6), kept('plague', 'Devouring Plague', 'Devouring Plague', 16, 0.5, 0.95, 8),
     rate('blast', 'Mind Blasts', 'Mind Blast', 18, 3, 6.9, ready('Mind Blast')), rate('death', 'Shadow Word: Deaths', 'Shadow Word: Death', 10, 1.2, 3.2, 'Shadow Word: Death hurts, but it hurts them more.'),
     busy(18, 0.6), shared('embrace', 'Vampiric Embrace', 'Vampiric Embrace', 4, 0, 0.75), big(10, [FOCUS, EUREKA, POTION]), opener(4, [step('Mind Blast'), step('Shadow Word: Pain'), step('Devouring Plague'), step('Shadow Word: Death'), step('Mind Blast')]),
@@ -462,7 +482,7 @@ sheet('holypriest', 'Priest', 'Holy', 'Holy Priest', 'healer', {
 sheet('balance', 'Druid', 'Balance', 'Balance Druid', 'damage', {
   within: casting, strikes: strikes('Starfire', 'Starfires', withBuff('Eclipse')),
   opener: [step('Wrath'), step('Insect Swarm'), step('Moonfire'), step('Starfire')],
-  bars: [every('Wrath'), onBoss('Moonfire'), onBoss('Insect Swarm'), FAERIE, onSelf('Eclipse', { proc: true, stacks: 4, says: 'From Wrath: quicker Starfires' }), proc('Clearcasting', 'Your next spell is free'), ELUNE, BEAST, POTION, RUNE, INNERVATE],
+  bars: [form('Moonkin Form', 'Red is time alive without it. Shown, not graded'), every('Wrath'), onBoss('Moonfire'), onBoss('Insect Swarm'), FAERIE, onSelf('Eclipse', { proc: true, stacks: 4, says: 'From Wrath: quicker Starfires' }), proc('Clearcasting', 'Your next spell is free'), ELUNE, BEAST, POTION, RUNE, INNERVATE],
   marks: [
     kept('moonfire', 'Moonfire', 'Moonfire', 18, 0.4, 0.85, 6), kept('swarm', 'Insect Swarm', 'Insect Swarm', 18, 0.45, 0.88, 6),
     timely(12, 'Starfires on Eclipse', 0.5, 1, 'Cast Wrath first: Starfire needs a charge of Eclipse.'), busy(28, 0.55, 0.94), shared('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 4, 0.5, 0.97),

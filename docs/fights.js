@@ -12,6 +12,7 @@
 //     gains:  [{ t, who, amount }],   energy given by anything but time
 //     health: { [who] = [[t, share]] },   how full each raider was, 0 to 1
 //     mana:   { [who] = { cap, at: [[t, mana, cost]], got: [[t, spell, amount]] } },   `got` is what came all at once
+//     form: { [who] = second },                          from when their form is known (WDW.FORMS); not there: the log can't tell
 //     ground: { [who] = [{ t, hits, crits, amount, foes }] },   each Consecration or Hurricane with all it did
 //     rage:   { [who] = [[t, rage, cost]] },   out of 100 on every line that has it; null when they lived on something else
 //     dropped: [{ t, who, points }],   combo points left on a living target by building on another
@@ -115,6 +116,18 @@ WDW.gearIn = (line) => [...line.matchAll(/\((\d+),(\d+),\((?:(\d+),(\d+),\d+)?\)
 const FLASK = 7200, ELIXIR = 3600, isFlask = (spell) => (WDW.SPELLS[spell] || [])[3] === 'f';
 // Could someone have had this on at a pull without the log saying so? Only one of those the
 // list leaves out, put on before the log began. Warcraft Logs has nothing before a fight.
+// Forms that damage casters should stay in. The pull's own list never names them, so one put on
+// before the log began shows only once it ends.
+WDW.FORMS = { 15473: 'Shadowform', 24858: 'Moonkin Form' };
+// Critical strikes tell too: 200% in Shadowform, 150% out of it, in every pull that shows both.
+const SHADOW_HITS = ['Mind Blast', 'Mind Flay', 'Shadow Word: Pain', 'Shadow Word: Death', 'Devouring Plague'], SHADOWFORM = 15473;
+const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
+function inShadowform(hits) {
+  const all = Object.values(hits).flatMap(([plain, crits]) => (plain.length < 3 ? [] : crits.map((n) => n / middle(plain))));
+  if (all.length < 4) return null;
+  const by = middle(all);
+  return by > 1.85 && by < 2.15 ? true : by > 1.35 && by < 1.65 ? false : null;
+}
 WDW.mayHide = (detail, spell) => WDW.UNLISTED.includes(spell) && detail.since < (isFlask(spell) ? FLASK : ELIXIR);
 
 // `gaps` is for Warcraft Logs, which keeps nothing from between fights: whatever ends or is
@@ -127,6 +140,9 @@ WDW.fightReader = function (gaps = false) {
   const open = new Map(), totems = new Map();
   // Attack power as each raider's own lines last gave it, and Crusader: how many are up, since when.
   const might = {}, holy = {}, hitAt = new WeakMap();
+  // Who the log has shown changing form, and earlier pulls that couldn't tell.
+  const shaped = new Set(), untold = [];
+  let bites = {};
   let first = null, recent = [], begun = {}, hurt = {}, procs = [], swings = [], pull = null, started = 0, detail = null, orb = null, marking = {}, cured = null;
 
   const idOf = (guid, name) => (isPlayer(guid) ? name : guid);
@@ -149,6 +165,22 @@ WDW.fightReader = function (gaps = false) {
   function had(on, key) {
     const cut = key.lastIndexOf(' ');
     if (cut > 0) put(on, key.slice(0, cut), +key.slice(cut + 1), started);
+  }
+  // The first the log shows of someone's form: one that ends had been on all along.
+  function formed(who, spell, kind, at) {
+    if (shaped.has(who)) return;
+    shaped.add(who);
+    if (kind === 'SPELL_AURA_REMOVED') {
+      if (!gaps) for (const past of untold) if (at - past.at < 6 * 3600 && past.detail.form[who] === undefined) {
+        past.detail.form[who] = 0;
+        past.detail.auras.push({ on: who, by: who, spell, from: 0, to: past.detail.seconds, steps: [[0, 1]] });
+      }
+      if (detail) { detail.form[who] = 0; if (!(open.has(who) && open.get(who).has(who + ' ' + spell))) put(who, who, spell, started); }
+    } else if (detail) {
+      // Put on by a press, so it was off until then. Without one it may only have come into sight.
+      const pressed = detail.casts.some((c) => c.who === who && detail.spells[c.spell] === WDW.FORMS[spell] && Math.abs(at - started - c.t) < 1);
+      detail.form[who] = pressed && kind === 'SPELL_AURA_APPLIED' ? 0 : at - started;
+    }
   }
   function put(on, by, spell, at, stacks) {
     if (!open.has(on)) open.set(on, new Map());
@@ -210,6 +242,7 @@ WDW.fightReader = function (gaps = false) {
     to[f[5]] = (to[f[5]] || 0) + amount;
     if (mine && KEEP_HITS.test(name) && !(name === 'Lacerate' && f[0] === 'SPELL_PERIODIC_DAMAGE')) detail.hits.push({ t, who, spell: name, amount, crit });
     const tick = f[0] === 'SPELL_PERIODIC_DAMAGE';
+    if (mine && SHADOW_HITS.includes(name)) ((bites[who] = bites[who] || {})[name] = bites[who][name] || [[], []])[crit ? 1 : 0].push(amount);
     if (mine && crit && tick && WDW.BLEED_TICKS[name]) detail.crits.push({ t, who, spell: name, on: f[5], amount });
     if (mine && !swing && !tick) landed(who, name, f[5], t, amount, crit);
     if (mine && WDW.BLASTS.includes(+f[9])) blasted(f, t, amount, crit);
@@ -476,6 +509,7 @@ WDW.fightReader = function (gaps = false) {
         spells[f[9]] = f[10];
         const on = idOf(f[5], f[6]), by = idOf(f[1], f[2]);
         if (f[9] === '20007' || f[9] === 20007) crusader(on, kind, at);
+        if (WDW.FORMS[f[9]] && f[1] === f[5]) formed(on, +f[9], kind, at);
         if (kind === 'SPELL_AURA_REMOVED') close(on, by + ' ' + f[9], at);
         else {
           if (gaps && detail && !kind.startsWith('SPELL_AURA_APPLIED') && !(open.has(on) && open.get(on).has(by + ' ' + f[9]))) had(on, by + ' ' + f[9]);
@@ -549,11 +583,12 @@ WDW.fightReader = function (gaps = false) {
       swings = [];
       orb = null;
       marking = {};
-      if (gaps) { open.clear(); totems.clear(); down.clear(); }
+      bites = {};
+      if (gaps) { shaped.clear(); open.clear(); totems.clear(); down.clear(); }
       // One that ran out where the log couldn't see.
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, health: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], totems: [], doings: [] };
+      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, health: {}, dropped: [], form: {}, dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], totems: [], doings: [] };
       for (const who in might) detail.power[who] = [[0, might[who]]];
       for (const who in holy) if (holy[who].up && at - holy[who].at < CRUSADER) detail.holy[who] = { procs: [], up: [[0, holy[who].up]] };
       for (const c of recent) {
@@ -616,6 +651,14 @@ WDW.fightReader = function (gaps = false) {
         for (let i = 1; i < edges.length; i++) if (mine.filter((t) => t > edges[i - 1] && t < edges[i]).length >= DRY) detail.still.push([edges[i - 1], edges[i], who]);
       }
       // Only Death Marks ask for it.
+      // Forms: known from here on once seen. Until then only the critical strikes can say.
+      for (const who of shaped) if (detail.form[who] === undefined) detail.form[who] = 0;
+      for (const who in bites) if (detail.form[who] === undefined) {
+        const on = inShadowform(bites[who]);
+        if (on !== null) detail.form[who] = 0;
+        if (on) { spells[SHADOWFORM] = 'Shadowform'; detail.auras.push({ on: who, by: who, spell: SHADOWFORM, from: 0, to: detail.seconds, steps: [[0, 1]] }); }
+      }
+      untold.push({ detail, at: started });
       for (const who in detail.power) if (!detail.marks.some((m) => m.who === who)) delete detail.power[who];
       pull.detail = detail;
       pull = detail = null;
