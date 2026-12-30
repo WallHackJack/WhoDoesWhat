@@ -371,13 +371,29 @@ function pressedLane(look, bar, label = bar.name) {
   const row = lane(label, bar.saved && !(bar.burst && !u.used && u.possible) ? String(u.used) : !u.possible && wait > 0 ? 'on cooldown' : `${u.used} of ${u.possible}`, box, bar.says, bar.spells);
   // A potion or a big button of theirs with nothing at all in it is a big problem. One they were
   // never seen to use in this log they may not have.
-  const theirs = bar.potion || bar.spells.some((s) => kits[look.who] && kits[look.who].has(s));
+  const theirs = bar.potion || bar.always || bar.spells.some((s) => kits[look.who] && kits[look.who].has(s));
   return (!bar.saved || bar.burst) && !bar.core && bar.cooldown >= BIG && !u.all.length && u.possible && theirs ? problem(row) : row;
 }
 const problem = (row) => { row.classList.add('problem'); return row; };
 
 WDW.pieces = { piece, track, lane, timed, colored, iconed, railWidth };
 
+// Clearcasting on a cat: each from when it came to the press it paid for, whose picture is at its end.
+function freedLane(look, bar) {
+  const { seconds } = look.detail, all = WDW.freed(look), box = colored(track(look, 'kept marked'), bar), judged = all.filter((f) => f.good !== null);
+  for (const f of all) {
+    const name = f.c && look.name(f.c.spell), when = `${clock(f.from)} to ${clock(f.to)}`;
+    const up = piece('up' + (f.c || f.good === null ? '' : ' unspent'), f.from, f.to, seconds, bar.name, `${when}. ${name ? `Spent on ${name}` : f.good === false ? 'It ran out unused' : 'What it went to is not in the log'}`);
+    box.append(up);
+    if (!name) continue;
+    const press = piece('press', Math.max(0, f.c.t), undefined, seconds, name, `Clearcasting went to it at ${clock(f.c.t)}${how(f.c)}${f.good === false ? '. Better on Shred, Ferocious Bite or Hurricane' : f.good === null ? ', as a bear: not judged' : ''}`);
+    if (f.good === false) press.classList.add('over');
+    const face = WDW.spellPicture(name);
+    if (face) { iconed(press); press.append(face); }
+    box.append(press);
+  }
+  return lane(bar.name, judged.length ? `${judged.filter((f) => f.good).length} of ${judged.length} good` : `${all.length}x`, box, 'Your next ability is free. The picture is what it went to, with a red border where that was not Shred, Ferocious Bite or Hurricane', bar.spells);
+}
 function ticksLane(look, bar) {
   const box = colored(track(look, 'pressed'), bar), casts = WDW.pressed(look.casts(bar.spells), (c) => look.name(c.spell)).filter((c) => c.t >= 0);
   const bare = (c) => bar.wants && !c.failed && bar.wants.spells.includes(spellName(look.detail, c.spell)) && WDW.unbled(look.detail, c) && !(bar.wants.last && WDW.isLast(look, c));
@@ -1004,7 +1020,7 @@ function raiderFight(raider, index) {
   // Rows that show their own hits need none drawn for them.
   const low = (sheet.strikes && sheet.strikes.low) || drawn.some((bar) => bar.volley && struck(bar));
   const draws = (bar) =>
-    (bar.volley ? volleyLane(look, bar) : low && struck(bar) ? lowLane(look, sheet, bar) : bar.ground ? groundLane(look, bar) : bar.cures ? curesLane(look, bar) : bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
+    (bar.volley ? volleyLane(look, bar) : low && struck(bar) ? lowLane(look, sheet, bar) : bar.ground ? groundLane(look, bar) : bar.cures ? curesLane(look, bar) : bar.freed ? freedLane(look, bar) : bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
   // A proc goes behind the hits it is for.
   const behind = strike && !low && sheet.strikes.all(look).length ? drawn.find((bar) => bar.behind) : undefined;
   // The finisher's presses share a row with its hits.

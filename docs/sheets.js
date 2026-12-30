@@ -163,6 +163,29 @@ const weaker = (weight, spells) => ({
   },
   fix: (m) => { const [b, ...rest] = [...m.bad].sort((x, y) => y.lost - x.lost); return `Never put a weaker ${b.name} over a stronger one. At ${clock(b.t)}, ${b.points} point${b.points === 1 ? '' : 's'} replaced ${b.was} with ${Math.round(b.left)} seconds left.${rest.length ? ` Again at ${rest.sort((x, y) => x.t - y.t).slice(0, 3).map((x) => clock(x.t)).join(', ')}.` : ''}`; },
 });
+// Every druid has one, whatever else they do, and somebody could always use it (Jack). Only the
+// first is asked for once mana has had time to run down.
+const INNERVATE = { name: 'Innervate', spells: ['Innervate'], cooldown: 360, always: true };
+const innervate = (weight) => ({
+  key: 'innervate', name: 'Innervate', weight, zero: 0, full: 1, show: percent,
+  get(look) {
+    const u = look.uses(INNERVATE.spells, INNERVATE.cooldown), time = length(look.alive), due = Math.min(u.possible, Math.max(1, Math.ceil((time - 90) / INNERVATE.cooldown)));
+    return u.possible ? { value: Math.min(1, u.used / due), used: u.used, due } : null;
+  },
+  fix: (m) => (m.used ? `There was time for ${m.due} Innervates, and you gave ${m.used}.` : 'Innervate somebody. It was ready and nobody got it: a healer is best, from when their mana is under half.'),
+});
+// What each Clearcasting went to: { from, to, c, good }, `good` null where it can't be told or
+// where it went to a bear's press. Best on what costs or gives the most (Jack).
+const FREED = ['Shred', 'Ferocious Bite', 'Hurricane'];
+WDW.freed = (look) => look.auras(['Clearcasting'], 'self', 'anyone').filter((a) => a.to > 0).map((a) => {
+  const c = look.mine.findLast((x) => Math.abs(x.t - a.to) < 0.35), bear = c && (look.isUp(['Dire Bear Form', 'Bear Form'], 'self', 'anyone', c.t - 0.05) || ['Maul', 'Swipe', 'Lacerate', 'Primal Bite', 'Demoralizing Roar'].includes(look.name(c.spell)));
+  return { from: Math.max(0, a.from), to: Math.min(look.detail.seconds, a.to), c, good: c ? (bear ? null : FREED.includes(look.name(c.spell))) : a.to - a.from > 14 ? false : null };
+});
+const freed = (weight) => ({
+  key: 'freed', name: 'Clearcasting well spent', weight, zero: 0, full: 1, show: percent,
+  get(look) { const all = WDW.freed(look).filter((f) => f.good !== null); return all.length ? { value: all.filter((f) => f.good).length / all.length, bad: all.filter((f) => !f.good).map((f) => [f.to, f.c ? look.name(f.c.spell) : 'nothing']) } : null; },
+  fix: (m) => `Spend Clearcasting on Shred, Ferocious Bite or Hurricane. It went to ${m.bad.slice(0, 3).map(([t, name]) => `${name} at ${clock(t)}`).join(', ')}${m.bad.length > 3 ? ` and ${m.bad.length - 3} more` : ''}.`,
+});
 const lastPoints = (weight, spell) => ({
   key: 'last', name: 'Points spent as the boss dies', weight, zero: 0, full: 1, show: percent,
   get(look) {
@@ -268,11 +291,11 @@ const cat = {
     // In our logs Shred and Claw hit for 12 to 16% more with any bleed on the target, whoever's it
     // is, with attack power and slaying potions evened out. Probably 3% a point of a talent.
     { name: 'Shred', spells: ['Shred', 'Claw'], ticks: true, wants: { spells: ['Shred', 'Claw'] }, says: 'Claw too. Red where nothing was bleeding on the target: with a bleed on it, anyone\'s, both hit up to about 15% harder' },
-    { name: 'Clearcasting', on: 'self', spells: ['Clearcasting'], proc: true, says: 'Your next ability is free' },
+    { name: 'Clearcasting', on: 'self', spells: ['Clearcasting'], proc: true, freed: true },
     { ...WDW.LESS_ARMOR, on: 'boss', by: 'anyone' },
     { name: 'Dire Bear Form', on: 'self', spells: ['Dire Bear Form', 'Bear Form'], proc: true, says: "Time as a bear isn't graded" },
     ELUNE, BREADTH, FRENZY, TEA,
-    { name: 'Barkskin', spells: ['Barkskin'], cooldown: 60, lasts: ['Barkskin'], ifSeen: true, saved: true },
+    INNERVATE, { name: 'Barkskin', spells: ['Barkskin'], cooldown: 60, lasts: ['Barkskin'], ifSeen: true, saved: true },
   ],
   marks: [
     upToTheEnd(kept('rip', 'Rip', 'Rip', 22, 0.45, 0.9, 8), 'Rip', 'boss'),
@@ -286,7 +309,7 @@ const cat = {
     capped(8),
     big(10, [ELUNE, FRENZY, TEA]),
     { ...kept('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 4, 0.6, 0.97, 8, 'anyone') },
-    lastPoints(5, 'Ferocious Bite'), tea(3), weaker(25, ['Rip']),
+    lastPoints(5, 'Ferocious Bite'), tea(3), innervate(8), freed(3), weaker(25, ['Rip']),
     opener(5, CAT_OPENER),
   ],
 };
@@ -329,14 +352,14 @@ WDW.medals = function (sheet, look, grade, best) {
 
 WDW.SHEETS = [subtlety, cat];
 // What specs.js builds its sheets from.
-WDW.marks = { kept, rate, capped, big, opener, upToTheEnd, lastPoints, tea, weaker, ELUNE, TEA, FRENZY, BREADTH };
+WDW.marks = { kept, rate, capped, big, opener, upToTheEnd, lastPoints, tea, weaker, innervate, INNERVATE, ELUNE, TEA, FRENZY, BREADTH };
 
 // ---------------------------------------------------------------------------
 // The whole raid's bars
 // ---------------------------------------------------------------------------
 
 // Pressed when they're needed, not whenever they're ready, so only how often is shown.
-const SAVED = ['Vanish', 'Evasion', 'Last Stand', 'Shield Wall', "Templar's Bulwark", 'Barkskin', 'Innervate'];
+const SAVED = ['Vanish', 'Evasion', 'Last Stand', 'Shield Wall', "Templar's Bulwark", 'Barkskin'];
 // Big buttons of every class and some trinkets: [name, cooldown, how long its buff lasts when
 // that isn't logged]. A raider is only asked about ones they were seen to press. Cooldowns
 // are the game's where known and the shortest wait in our logs otherwise.
