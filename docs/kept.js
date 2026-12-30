@@ -5,7 +5,7 @@
 // One raid can be here more than once, from different sources. A new copy takes the place of
 // one of the same kind if it has every pull that one had; any other stays, listed under the
 // one opened last. Kept: { id, kind: log | wcl | file | link, zone, at, pulls: [[encounter,
-// time, kill]], who: [names], range, opened }, and the packed raid by the same id.
+// time, kill]], who: [names], range, opened, wcl }, and the packed raid by the same id.
 //
 // A saved file is a page of its own that can't reach this list, so its button opens the site
 // and hands the raid over (`sendRaid`, `receiveRaid`).
@@ -16,6 +16,8 @@ const { el } = WDW, LISTS = 'raids', PACKS = 'packs';
 const KINDS = { log: 'Combat log', wcl: 'Warcraft Logs', file: 'Shared file', link: 'Shared link' };
 const SAME_PULL_SECONDS = 60;
 WDW.kindName = (kind) => KINDS[kind];
+// Made from Warcraft Logs, which knows less than the log file, however it got here.
+WDW.fromReport = (result) => !!(result.codes || result.wcl);
 
 // ---------------------------------------------------------------------------
 // Keeping them
@@ -83,10 +85,20 @@ function sameRaid(a, b) {
   return shared * 2 >= Math.min(a.who.length, b.who.length);
 }
 
+// The id of a copy from the combat log that has every pull of this one from Warcraft Logs.
+// Files and links kept before `wcl` was don't say which they are.
+const lesser = (raid) => raid.wcl ?? raid.kind === 'wcl', surely = (raid) => raid.wcl === false || raid.kind === 'log';
+WDW.betterCopy = function (id) {
+  const raid = raids.find((r) => r.id === id);
+  if (!raid || !lesser(raid)) return null;
+  const better = raids.filter((r) => surely(r) && sameRaid(r, raid) && raid.pulls.every((p) => r.pulls.some(samePull(p))));
+  return better.length ? better.sort((a, b) => b.opened - a.opened)[0].id : null;
+};
+
 // Keeps a raid and returns its id. `range` says which part of a log it is.
 WDW.keepRaid = async function (kind, result, bytes, range = '') {
   // A link doesn't say when its later pulls were.
-  const raid = { id: crypto.randomUUID(), kind, range, zone: result.zone, at: result.at, opened: Date.now(),
+  const raid = { id: crypto.randomUUID(), kind, range, zone: result.zone, at: result.at, opened: Date.now(), wcl: WDW.fromReport(result),
     pulls: result.pulls.map((p, i) => [p.enc, p.at ?? (i ? null : result.at), p.kill]).filter((p) => p[1] !== null),
     kills: result.pulls.filter((p) => p.kill).length, wipes: result.pulls.filter((p) => !p.kill).length,
     who: Object.keys(result.classes).map(WDW.displayName) };
@@ -119,7 +131,8 @@ const places = [document.getElementById('kept-list'), document.getElementById('k
 let current = null, removed = null;
 WDW.markRaid = (id) => { current = id; draw(); };
 
-// The copies of each raid, the last opened first; the latest raid on top.
+// The copies of each raid, the last opened first, but one from Warcraft Logs after the combat
+// log's; the latest raid on top.
 function grouped() {
   const groups = [];
   for (const raid of [...raids].sort((a, b) => b.opened - a.opened)) {
@@ -128,7 +141,10 @@ function grouped() {
     mine[0].push(raid, ...mine.slice(1).flat());
     for (const g of mine.slice(1)) groups.splice(groups.indexOf(g), 1);
   }
-  for (const g of groups) g.sort((a, b) => b.opened - a.opened);
+  for (const g of groups) {
+    const after = new Map(g.map((r) => [r, WDW.betterCopy(r.id) ? 1 : 0]));
+    g.sort((a, b) => after.get(a) - after.get(b) || b.opened - a.opened);
+  }
   return groups.sort((a, b) => b[0].at - a[0].at);
 }
 

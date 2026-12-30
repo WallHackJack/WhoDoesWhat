@@ -50,10 +50,14 @@ function show(raid) {
   $('counts').hidden = !raid.parts;
   $('from').textContent = raid.parts || !raid.kind ? '' : WDW.kindName(raid.kind);
   $('copy').disabled = !raid.text;
+  // A shared raid says so as well, whatever it came in.
+  $('less-sure').hidden = !WDW.fromReport(raid.result);
+  $('less-sure').open = false;
   document.body.classList.toggle('plain', raid.kind === 'link');
   label('save', 'Save as a file');
   label('copy', 'Export to addon');
   WDW.markRaid(raid.id);
+  $('better').hidden = !WDW.betterCopy(raid.id);
   showPrices();
 }
 
@@ -621,6 +625,10 @@ async function openShared(unpacking, damaged) {
 }
 $('keep').addEventListener('click', () => {
   if (!WDW.sendRaid(WDW.savedText())) label('keep', 'Blocked. Allow pop-ups and try again');
+});
+$('open-better').addEventListener('click', () => {
+  const id = WDW.betterCopy(current.id);
+  if (id) WDW.openKept(id, placeNow());
 });
 window.addEventListener('hashchange', () => location.reload());
 
