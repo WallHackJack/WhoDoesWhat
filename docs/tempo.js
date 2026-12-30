@@ -187,7 +187,22 @@ const asMissed = (node, c) => { if (c.failed) node.classList.add('failed'); else
 const railWidth = () => (innerWidth > 960 ? Math.max(Math.min(1500, innerWidth - 160), Math.min(1000, innerWidth - 40)) - 380 : innerWidth - 66);
 
 // Kept up: solid while it was, as tall as its stacks.
-function keptLane(look, bar, on, within = bar.afar && on !== 'self' ? look.afarSpans : look.spans, known) {
+// Whether this raid could have had Faerie Fire or Curse of Recklessness on the boss: a druid, or
+// a second warlock, as the first has Curse of the Elements to see to (Jack).
+function couldArmor(detail) {
+  const count = (name) => raidersOf(detail).filter((who) => shown.classes[who] === name).length;
+  return count('Druid') > 0 || count('Warlock') > 1;
+}
+// What is kept on somebody, and all red where that one was never put up by a raid that could.
+function keptLane(look, bar, on, ...rest) {
+  const row = keptRow(look, bar, on, ...rest);
+  if (bar.name !== WDW.LESS_ARMOR.name || look.up(bar.spells, on, 'anyone').length || !couldArmor(look.detail) || WDW.unsaid(look, bar.spells, on)) return row;
+  // Where a fight has several bosses, this may be about just one of them.
+  const others = on === 'boss' ? [] : look.bosses.filter((b) => b.guid !== on && look.up(bar.spells, b.guid, 'anyone').length).map((b) => b.name);
+  row.querySelector('.track').append(el('b', 'unpressed', others.length ? `Only on ${others.join(' and ')}` : 'Nobody put it up'));
+  return problem(row);
+}
+function keptRow(look, bar, on, within = bar.afar && on !== 'self' ? look.afarSpans : look.spans, known) {
   const { seconds } = look.detail, bosses = look.bosses.map((b) => b.guid);
   // Their own presses that put it there: as pictures, or as lines where they come too fast for those.
   const mine = look.who && !bar.each && !((bar.stacks || bar.by === 'anyone') && on !== 'self') && !bar.presses && !bar.proc && !spends(bar) && on !== 'raid' && WDW.spellPicture([bar.name, ...bar.spells]) ? look.casts(bar.spells).filter((c) => c.t >= 0 && (on === 'self' || bosses.includes(c.on))) : [];
@@ -1394,12 +1409,12 @@ function whoseLane(look, says) {
 
 // Who has what kept on them: whoever the main target is at the time, or one of them alone.
 function debuffBox(look) {
-  const { seconds } = look.detail, turns = look.focus.filter((f) => !f.brief && f.unit), follow = turns.length > 0;
+  const { detail } = look, { seconds } = detail, turns = look.focus.filter((f) => !f.brief && f.unit), follow = turns.length > 0;
   const boss = look.bosses[target] || (follow ? null : look.bosses[0]), on = boss ? boss.guid : 'boss';
   const reach = (afar) => (boss && look.bosses.length > 1 ? WDW.spans.cross(WDW.spans.cross(afar ? WDW.spans.union([...boss.melee, ...(boss.shot || [])]) : boss.melee.length ? boss.melee : look.open, [[0, boss.died ?? seconds]]), look.main(boss)) : afar ? look.afar : look.open);
   const seen = (d) => look.up(d.spells, on, 'anyone').length > 0;
-  const lanes = WDW.RAID_DEBUFFS.filter(seen).map((d) => keptLane(look, { ...d, by: 'anyone' }, on, reach(d.afar)));
-  const missing = WDW.RAID_DEBUFFS.filter((d) => ['Sunder Armor', WDW.LESS_ARMOR.name, 'Curse of the Elements', 'Judgement of Wisdom'].includes(d.name) && !seen(d)).map((d) => d.name);
+  const lanes = WDW.RAID_DEBUFFS.filter((d) => seen(d) || (d === WDW.LESS_ARMOR && couldArmor(detail))).map((d) => keptLane(look, { ...d, by: 'anyone' }, on, reach(d.afar)));
+  const missing = WDW.RAID_DEBUFFS.filter((d) => ['Sunder Armor', WDW.LESS_ARMOR.name, 'Curse of the Elements', 'Judgement of Wisdom'].includes(d.name) && !seen(d) && !(d === WDW.LESS_ARMOR && couldArmor(detail))).map((d) => d.name);
   const button = (index, text) => {
     const pick = el('button', 'quiet', text);
     pick.type = 'button';
