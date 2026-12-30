@@ -211,6 +211,11 @@ function pick(from, to) {
 
 function rangeName() {
   if (first === 0 && last === rows.length - 1) return 'The whole log';
+  // The raid's own name stands above this one.
+  const { raid } = rows[first], until = rows[last].raid;
+  if ((rows[first - 1] || {}).raid !== raid && (rows[last + 1] || {}).raid !== until) {
+    return raid === until ? 'The whole raid' : `${new Set(rows.slice(first, last + 1).map((row) => row.raid)).size} whole raids`;
+  }
   return first === last ? `Only ${rows[first].name}` : `${rows[first].name} to ${rows[last].name}`;
 }
 

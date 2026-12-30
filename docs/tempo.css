@@ -249,7 +249,7 @@ img.spell { border-radius: 3px; flex: none; }
 .guide li { min-width: 0; } .opener .guide li .spell { border-width: 1px; }
 .opener .guide li.missed .spell { border: 1px dashed #ffb74d; opacity: .55; }
 .track .phase-tint { background: #ff8ad02b; }
-.energy .guess { stroke-dasharray: 4 4; opacity: .7; } .energy .points.idle { fill: #c8343a55; }
+.energy .guess, .mana .guess { stroke-dasharray: 4 4; opacity: .7; } .energy .points.idle { fill: #c8343a55; }
 .track .lost-points { top: 1px; bottom: auto; height: auto; margin-left: -6px; display: flex; align-items: center; gap: 1px; padding: 1px 3px; font-size: 13px; line-height: 1; color: #fff; background: #0b0c10d9; border-radius: 3px; z-index: 1; }
 .lost-points b, .key .is-lost { color: #ff4b4b; font-weight: 800; } .key .is-lost { margin-right: 6px; }
 
