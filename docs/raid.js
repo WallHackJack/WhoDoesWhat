@@ -542,6 +542,7 @@ WDW.tally = function (piled) {
 //   N name name ...           everyone, by number from here on
 //   R zone source             a raid, and what follows belongs to it. The source is
 //                             source=log, or source=wcl:CODE,CODE for Warcraft Logs reports
+//   A name guild icon        what the visitor calls it (withLabel), if anything
 //   P encounter time boss uses kill lost   a pull, kill being 1 or 0
 //   T / W / E / X / L uses    trash, worn, early, enchants, lost to deaths outside pulls
 //   C 1:Druid:Guardian;2:...  classes and specs, either empty if unknown
@@ -596,5 +597,12 @@ WDW.unpackText = async (packed) => new TextDecoder().decode(await WDW.through(de
 const PREFIX = '!WDW1!';
 WDW.encodeLines = async (text) => PREFIX + await WDW.packText(text);
 WDW.decodeLines = (text) => WDW.unpackText(text.slice(PREFIX.length));
+// `text`, one raid's, with the name, guild and icon in `label` for the addon to take over, if
+// it has any: A name guild icon, right after its R line. The guild is "=Name", or "pug".
+WDW.withLabel = async function (text, label) {
+  if (!text || !Object.keys(label).length) return text;
+  const { name = '', guild, icon = '' } = label;
+  return WDW.encodeLines((await WDW.decodeLines(text)).replace(/^R\t.*$/m, (line) => `${line}\nA\t${name}\t${guild === undefined ? '' : guild ? '=' + guild : 'pug'}\t${icon}`));
+};
 WDW.encode = (piles) => WDW.encodeLines(WDW.importLines(piles));
 })(globalThis.WDW = globalThis.WDW || {});

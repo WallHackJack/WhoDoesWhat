@@ -68,7 +68,7 @@ WDW.unpackRaid = async function (bytes) {
 
 WDW.saveFile = async function (result, note, place, importText) {
   const site = new URL('.', location.origin + location.pathname).href, { origin } = location;
-  const title = `${result.zone}, ${new Date(result.at * 1000).toLocaleDateString([], { dateStyle: 'medium' })}`.replace(/[&<]/g, (c) => ({ '&': '&amp;', '<': '&lt;' })[c]);
+  const title = `${WDW.raidName(result)}, ${new Date(result.at * 1000).toLocaleDateString([], { dateStyle: 'medium' })}`.replace(/[&<]/g, (c) => ({ '&': '&amp;', '<': '&lt;' })[c]);
   // Only these very scripts and styles may run in the file.
   const hashes = { script: [], style: [] };
   const inline = async (tag, text) => {
@@ -113,7 +113,7 @@ ${scripts}</body>
   const link = document.createElement('a'), day = new Date(result.at * 1000).toLocaleDateString('en-CA');
   link.href = URL.createObjectURL(new Blob([file], { type: 'text/html' }));
   // Discord shows .html as text, and .htm as a file to download.
-  link.download = `${result.zone.replace(/[^\p{L}\p{N}' -]+/gu, '')} ${day}.htm`;
+  link.download = `${WDW.raidName(result).replace(/[^\p{L}\p{N}' -]+/gu, '')} ${day}.htm`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 };

@@ -17,7 +17,7 @@
 <!-- Stays at the top once there is a raid. -->
 <div id="bar" hidden>
   <div class="bar-row">
-    <a id="home"><img src="logo.png" alt="WhoDoesWhat" width="34" height="34"></a>
+    <a id="home" href="./" title="Start page"><img src="logo.png" alt="WhoDoesWhat" width="34" height="34"></a>
     <div class="bar-raid">
       <h2><button id="raid-name" class="opens" type="button" popovertarget="kept-list" title="Your raids"><span id="zone"></span></button></h2>
       <p class="note"><span id="day"></span><button id="counts" type="button" title="Change which part of the log counts"></button><span id="from"></span></p>
@@ -79,7 +79,8 @@
       <h2>Warcraft Logs report</h2>
       <p class="warn">Less accurate than the log file. Warcraft Logs leaves out what was used between fights, so some of it has to be worked out and some is missed.</p>
       <label for="link">Report link</label>
-      <input id="link" type="text" autocomplete="off" spellcheck="false" placeholder="https://forever.warcraftlogs.com/reports/…">
+      <textarea id="link" rows="2" autocomplete="off" spellcheck="false" placeholder="https://forever.warcraftlogs.com/reports/…"></textarea>
+      <p class="note">Paste as many links as you like. Each night becomes its own raid.</p>
       <label for="client">Your client ID</label>
       <input id="client" type="text" autocomplete="off" spellcheck="false">
       <button type="submit">Read report</button>
@@ -94,10 +95,10 @@
       </details>
     </form>
   </section>
-  <section id="kept-here" class="kept" hidden></section>
-
   <p id="status" role="status" hidden></p>
   <progress id="progress" max="1" value="0" hidden></progress>
+
+  <section id="kept-here" class="kept" hidden></section>
 
   <p id="unmade" hidden>The log is read. <button id="choose" type="button">Choose what counts</button></p>
 
@@ -140,6 +141,25 @@
       <button id="cancel" class="quiet" type="button">Cancel</button>
       <button id="make" type="button" autofocus>Make the report</button>
     </div>
+  </dialog>
+
+  <dialog id="edit-raid" aria-labelledby="edit-title">
+    <form id="edit-form">
+      <h2 id="edit-title">Edit raid</h2>
+      <p class="note" id="edit-of"></p>
+      <label for="edit-name">Name</label>
+      <input id="edit-name" type="text" maxlength="40" autocomplete="off" spellcheck="false">
+      <label for="edit-guild">Guild</label>
+      <select id="edit-guild"></select>
+      <input id="edit-other" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Guild name" aria-label="Guild name" hidden>
+      <label>Icon</label>
+      <div id="edit-icons"></div>
+      <p class="note">Export to addon takes these along, so the raid looks the same in game.</p>
+      <div class="actions">
+        <button id="edit-cancel" class="quiet" type="button">Cancel</button>
+        <button type="submit">Save</button>
+      </div>
+    </form>
   </dialog>
 
   <section id="results" hidden>

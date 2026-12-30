@@ -53,12 +53,12 @@ function money(copper) {
 
 // `uses` added up by item, dearest first as in game. `carried` holds the flasks brought in
 // half used, by raider and spell, with the seconds each ran here: they cost only that share.
-function itemTotals(uses, carried = {}) {
+function itemTotals(uses, carried = {}, prices = shown.prices) {
   const byItem = new Map();
   for (const [who, spells] of Object.entries(uses)) for (const [spell, count] of Object.entries(spells)) {
     if (!WDW.SPELLS[spell]) continue;
     const [id, name, icon] = WDW.SPELLS[spell];
-    const entry = byItem.get(id) || { id, name, icon, stat: WDW.FOOD_STAT[spell], kind: WDW.kindOf(spell), count: 0, parts: [], price: useCost(id, shown.prices) };
+    const entry = byItem.get(id) || { id, name, icon, stat: WDW.FOOD_STAT[spell], kind: WDW.kindOf(spell), count: 0, parts: [], price: useCost(id, prices) };
     entry.count += count;
     const seconds = (carried[who] || {})[spell];
     if (seconds) entry.parts.push({ who, seconds });
@@ -70,6 +70,9 @@ function itemTotals(uses, carried = {}) {
 }
 const cost = (list) => list.reduce((sum, item) => sum + item.cost, 0);
 const costOf = (uses, carried) => cost(itemTotals(uses, carried));
+// What a whole raid cost, whichever one is on the page.
+WDW.raidCost = (result) => cost(itemTotals(result.all, result.carried, result.prices || null));
+WDW.money = money;
 const only = (uses, who) => (uses[who] ? { [who]: uses[who] } : {});
 
 function merge(...all) {
@@ -370,7 +373,8 @@ WDW.showReport = function (result) {
   const list = itemTotals(result.all, result.carried), raiders = raidersIn(result.all, result.carried);
   const lost = merge(result.trashLost || {}, ...result.pulls.map((p) => p.lost || {}));
   const unknown = list.filter((item) => item.price === undefined).map((item) => item.name);
-  $('zone').textContent = result.zone;
+  $('zone').textContent = WDW.raidName(result);
+  $('zone').title = WDW.raidName(result) === result.zone ? '' : result.zone;
   $('day').textContent = new Date(result.at * 1000).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   $('day').title = new Date(result.at * 1000).toLocaleDateString([], { dateStyle: 'full' });
   $('total').replaceChildren(el('span', 'name', 'Total:'), ' ', money(cost(list)));

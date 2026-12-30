@@ -61,8 +61,10 @@ code { font-size: .9em; background: var(--raised); padding: 1px 5px; border-radi
 .pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .pick:focus-within { outline: 2px solid var(--gold); outline-offset: 3px; }
 form label { display: block; font-size: 14px; color: var(--soft); margin-bottom: 4px; }
-input[type=text], select { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; }
+input[type=text], textarea, select { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; }
 form input[type=text] { margin-bottom: 12px; }
+textarea { display: block; resize: vertical; min-height: 60px; }
+#report .note { margin: 4px 0 12px; }
 select { width: auto; max-width: 100%; }
 /* The game's red buttons. */
 button { font-size: 17px; color: var(--gold); background: linear-gradient(#7d1210, #4d0806 55%, #650d0a); border: 1px solid #8f8468; border-radius: 4px; box-shadow: 0 0 0 1px #000, inset 0 1px 0 #ffffff26; text-shadow: 1px 1px 0 #000; padding: 7px 16px; cursor: pointer; }
@@ -171,32 +173,86 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 #better button { padding: 0; font: inherit; color: var(--gold); text-decoration: underline; background: none; border: 0; box-shadow: none; text-shadow: none; }
 #results:has(> #enchants:not([hidden])) > :is(#less-sure, #better) { display: none; }
 
-/* The raids kept in this browser. */
-#kept-list { width: 400px; }
+/* The raids kept in this browser, in the columns the addon's list has. */
+#kept-list { width: min(900px, calc(100vw - 16px)); }
 #kept-here { margin-top: 28px; }
-.kept h2 { color: var(--gold); }
-#kept-list h2 { padding: 0 6px; }
-.kept ul { list-style: none; margin: 8px 0; padding: 0; }
-#kept-here ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; }
-.kept li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; border-left: 3px solid transparent; border-radius: 4px; }
-#kept-here li { background: var(--panel); border: 1px solid var(--line); }
+.kept h2 { color: var(--gold); margin-right: auto; }
+.kept-top { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 0 6px; }
+.kept-top input[type=text] { width: 220px; padding: 5px 9px; font-size: 14px; }
+.kept-top select { padding: 5px 8px; font-size: 14px; }
+.kept-top button { font-size: 14px; padding: 4px 12px; }
+.kept-dungeons { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--soft); }
+.kept-dungeons input { accent-color: var(--gold); }
+.kept-head, .kept li { display: grid; grid-template-columns: 36px 78px minmax(0, 1fr) minmax(0, 170px) 40px 46px 54px 82px 54px 30px; gap: 0 10px; align-items: center; padding: 0 6px; }
+.kept-head { margin-top: 10px; padding-bottom: 3px; font-size: 13px; color: var(--gold); border-bottom: 1px solid var(--line); border-left: 3px solid transparent; }
+.kept-head span:nth-child(n+5):nth-child(-n+8), .kept-kills, .kept-wipes, .kept-who, .kept-gold { text-align: right; }
+.kept ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.kept li { position: relative; min-height: 48px; border-left: 3px solid transparent; font-size: 15px; }
+.kept li:nth-child(even) { background: #ffffff08; }
 .kept li.on { background: var(--raised); border-left-color: var(--gold); }
+.kept li:has(.kept-open:hover) { background: var(--raised); }
 .kept li button { color: var(--text); background: none; border: 0; box-shadow: none; text-shadow: none; }
-.kept li .kept-open { display: flex; gap: 12px; align-items: center; min-width: 0; padding: 8px 6px; text-align: left; border-radius: 4px; }
-.kept li .kept-open:hover { background: var(--raised); }
-.kept .face { flex: none; width: 40px; height: 40px; }
-.kept-open > span { min-width: 0; }
-.kept-open b { display: block; font-weight: 400; color: var(--gold); }
-.kept small { display: block; font: 13px/1.35 system-ui, sans-serif; color: var(--soft); }
-.kept li .kept-drop { padding: 0 12px; font: 20px/1 system-ui, sans-serif; color: var(--soft); }
+/* All of a row opens it, but for the buttons on it. */
+.kept li .kept-open { position: absolute; inset: 0; padding: 0; background: none; }
+.kept li > :not(.kept-open) { position: relative; pointer-events: none; }
+.kept li button:not(.kept-open) { pointer-events: auto; }
+.kept .face, .edit-icon .face { width: 36px; height: 36px; }
+.edit-icon .face { width: 32px; height: 32px; }
+.kept .face img, .edit-icon .face img { width: 100%; height: 100%; }
+.kept-day { color: var(--soft); font-size: 14px; white-space: nowrap; }
+.kept-name { min-width: 0; line-height: 1.25; }
+.kept-name b { display: block; font: 17px Philosopher, system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kept-name small { font-size: 12px; color: var(--soft); }
+.kept-name .lesser { color: #ffb74d; }
+.kept-guild { min-width: 0; font-size: 14px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kept-guild.ours { color: var(--kill); }
+.kept li .kept-guild button, .kept li .kept-edit { padding: 2px 9px; font-size: 14px; background: var(--raised); border: 1px solid #565b66; }
+.kept li .kept-guild button { margin-right: 5px; }
+.kept li .kept-guild button:hover, .kept li .kept-edit:hover { background: var(--line); }
+.kept-kills { color: var(--kill); }
+.kept-wipes { color: var(--wipe); }
+.kept-gold { white-space: nowrap; font-size: 14px; }
+.kept li .kept-drop { padding: 4px 8px; font: 20px/1 system-ui, sans-serif; color: var(--soft); }
 .kept li .kept-drop:hover { color: var(--wipe); background: none; }
-.kept-also { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 10px; padding: 0 6px 8px 58px; font-size: 13px; color: var(--soft); }
+.kept-also { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 0 10px; padding-bottom: 6px; font-size: 13px; color: var(--soft); }
 .kept-also span { display: inline-flex; }
 .kept li .kept-also button, .kept-undo button { padding: 0; font: inherit; color: var(--soft); text-decoration: underline; }
 .kept li .kept-also .kept-drop { padding: 0 6px; text-decoration: none; }
 .kept li .kept-also button:hover { color: var(--text); background: none; }
 .kept-undo button { color: var(--gold); background: none; border: 0; box-shadow: none; text-shadow: none; }
 #kept-list .note { padding: 0 6px; font-size: 13px; }
+@media (max-width: 800px) {
+  /* The date, guild and numbers go under the name. */
+  .kept-head { display: none; }
+  .kept ul { margin-top: 8px; border-top: 1px solid var(--line); }
+  .kept li { grid-template-columns: 36px repeat(5, auto) minmax(0, 1fr) auto auto; gap: 0 8px; padding: 6px; }
+  .kept li .face { grid-row: 1 / 3; }
+  .kept-name { grid-area: 1 / 2 / 2 / 8; }
+  .kept-day { grid-area: 2 / 2; }
+  .kept-kills { grid-area: 2 / 3; }
+  .kept-wipes { grid-area: 2 / 4; }
+  .kept-kills:not(:empty)::after { content: " K"; }
+  .kept-wipes:not(:empty)::after { content: " W"; }
+  .kept li > :is(.kept-day, .kept-kills, .kept-wipes) { white-space: nowrap; }
+  .kept-who, .kept-gold { display: none; }
+  .kept-guild { grid-area: 2 / 5 / 3 / 8; }
+  .kept-edit { grid-area: 1 / 8 / 3 / 9; }
+  .kept li > .kept-drop { grid-area: 1 / 9 / 3 / 10; }
+  .kept-also { grid-row: 3; }
+  .kept-top input[type=text] { flex: 1 1 160px; }
+}
+#edit-raid { width: min(440px, calc(100vw - 24px)); }
+#edit-form { overflow-y: auto; min-height: 0; margin: -4px; padding: 4px; }
+#edit-form label { margin-top: 12px; }
+#edit-form input[type=text] { margin-bottom: 0; }
+#edit-form select { width: 100%; }
+#edit-other { margin-top: 8px; }
+#edit-form .actions, #edit-form .note { margin-top: 14px; }
+#edit-form #edit-of { margin-top: 0; }
+.edit-kind { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+.edit-icon { width: 38px; height: 38px; padding: 2px; font: 12px system-ui, sans-serif; color: var(--soft); background: var(--bg); border: 1px solid var(--line); box-shadow: none; text-shadow: none; }
+.edit-icon:hover:enabled { background: var(--raised); }
+.edit-icon[aria-pressed=true] { outline: 2px solid var(--gold); }
 .totals { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: baseline; margin-top: 18px; line-height: 1.25; }
 #total { font-size: 28px; font-weight: 600; }
 #total .name { color: var(--gold); }

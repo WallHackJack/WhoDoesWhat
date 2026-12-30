@@ -35,6 +35,7 @@ const safely = (work) => { try { work(); } catch (e) { console.error(e); } };
 function show(raid) {
   current = raid;
   shown = raid.result;
+  if (raid.id) shown.label = WDW.keptLabel(raid.id);
   WDW.showReport(shown);
   // Whatever a log throws at the others, the consumes still show. One kept from an older page
   // may lack what a tab wants by now, and must not leave another raid's there.
@@ -57,12 +58,21 @@ function show(raid) {
   label('save', 'Save as a file');
   label('copy', 'Export to addon');
   WDW.markRaid(raid.id);
+  if (raid.id) address(raid.id);
   $('better').hidden = !WDW.betterCopy(raid.id);
+  if (raid.id) safely(() => WDW.pricedRaid(raid.id, WDW.raidCost(shown)));
   showPrices();
 }
 
+// The raid on the page was given another name, guild or icon, here or in another tab.
+document.addEventListener('wdw-kept', () => {
+  if (!current || !current.id || !WDW.isKept(current.id)) return;
+  shown.label = WDW.keptLabel(current.id);
+  $('zone').textContent = WDW.raidName(shown);
+});
+
 // What was on the screen, for this tab to come back to when it is loaded again.
-const LAST = 'wdw.open';
+const LAST = 'wdw.place';
 const placeNow = () => ({ tab: TABS.find((tab) => !$(tab).hidden), tempo: WDW.tempoPlace(), stats: WDW.statsPlace() });
 function goTo(place) {
   WDW.openTab(place.tab);
@@ -73,14 +83,46 @@ if (!WDW.saved) addEventListener('pagehide', () => safely(() => {
   if (current && current.id && !document.body.classList.contains('shared')) sessionStorage.setItem(LAST, JSON.stringify({ id: current.id, place: placeNow() }));
 }));
 
+// The address says which kept raid is on the page, so that loading it again, Back and Forward go
+// where they should: #raid=id, or nothing for the start page.
+const inAddress = () => (/^#raid=([\w-]+)$/.exec(location.hash) || [])[1];
+function address(id) {
+  if (document.body.classList.contains('shared') || inAddress() === (id || undefined)) return;
+  history.pushState(null, '', location.pathname + (id ? '#raid=' + id : ''));
+}
+function goHome() {
+  current = shown = null;
+  loaded(false);
+  importing(false);
+  $('unmade').hidden = true;
+  if ($('kept-list').matches(':popover-open')) $('kept-list').hidePopover();
+  WDW.markRaid(null);
+  say('');
+  address();
+  scrollTo(0, 0);
+}
+async function route() {
+  const id = inAddress(), last = JSON.parse(sessionStorage.getItem(LAST) || 'null');
+  if (busy) return;
+  if (!id) return goHome();
+  if (current && current.id === id && !$('results').hidden) return;
+  if (await WDW.openKept(id, last && last.id === id ? last.place : null)) return;
+  goHome();
+  say("That raid isn't kept in this browser any more. Read its log or report again.", true);
+}
+$('home').addEventListener('click', (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || document.body.classList.contains('shared')) return;
+  e.preventDefault();
+  if (!busy) goHome();
+});
+
 // One of the raids kept in this browser (kept.js); false if it can't be.
 let justRead = [];
 WDW.openKept = async function (id, place) {
   if (busy) return false;
   // A link's page has only that raid.
   if (document.body.classList.contains('shared')) {
-    sessionStorage.setItem(LAST, JSON.stringify({ id }));
-    location.assign('./');
+    location.hash = 'raid=' + id;
     return true;
   }
   busy = true;
@@ -193,11 +235,16 @@ function reveal() {
 
 // `parts` is what to show: [{ raid, from, to, start }], the last three only for part of one.
 async function fill(parts, wcl, gaps) {
+  justRead = await keepParts(parts, wcl, gaps);
+  show(justRead[0]);
+}
+// Works them out and keeps them: as show() takes them.
+async function keepParts(parts, wcl, gaps) {
   const piles = parts.map((p) => WDW.pile(p.raid, p.from, p.to));
   const results = piles.map((p, i) => ({ ...WDW.tally(p), zone: p.zone, classes: p.classes, specs: p.specs,
-    at: p.pulls.length ? p.pulls[0].at : Math.floor(parts[i].start), wcl }));
+    at: p.pulls.length ? p.pulls[0].at : Math.floor(parts[i].start), wcl, guild: parts[i].raid.guild }));
   safely(() => WDW.keepGrades(results));
-  justRead = [];
+  const out = [];
   for (const [i, result] of results.entries()) {
     const raid = { kind: wcl ? 'wcl' : 'log', result, note: noteOf(gaps, parts[i].raid), range: parts[i].range || '', parts: !wcl,
       // The addon finds its raid by the pulls.
@@ -206,10 +253,10 @@ async function fill(parts, wcl, gaps) {
     if (result.pulls.length) try {
       raid.id = await WDW.keepRaid(raid.kind, result, await WDW.packRaid(result, raid.note, null, raid.text), raid.range);
     } catch (e) { console.error(e); }
-    justRead.push(raid);
+    out.push(raid);
   }
-  show(justRead[0]);
   WDW.countReports(results);
+  return out;
 }
 
 const noteOf = (gaps, raid) => gaps + (raid.chiliProcs.length ? CHILI_NOTE : '');
@@ -360,8 +407,8 @@ async function run(message, work) {
   say(message);
   progress(0);
   try {
-    await work();
-    say('');
+    // What it has to say for itself, if anything.
+    say(await work() || '');
   } catch (error) {
     // fetch's own failure says nothing a visitor can use.
     say(error instanceof TypeError && /fetch/i.test(error.message)
@@ -369,7 +416,10 @@ async function run(message, work) {
       : error.message, true);
     // Nothing came of it, so the raid that was there still is.
     if (before) loaded(true);
+    $('status').scrollIntoView({ block: 'nearest' });
   }
+  // The raid that was there has gone from the page, so from the address too.
+  if ($('results').hidden) { current = null; address(); }
   progress(null);
   busy = false;
 }
@@ -518,10 +568,30 @@ const addLogs = (files) => {
   if (more.length) changeLogs([...logs.map((log) => log.file), ...more]); else logNote(files.every(isLog) ? 'Nothing to add: these are here already.' : 'Nothing to add: combat logs are .txt files.', !files.every(isLog));
 };
 
-const readReport = (report) => run('Reading the report from Warcraft Logs…', async () => {
-  await finish(await WDW.readReport(report, progress),
-    WCL_NOTE, true);
-});
+// One night opens. Of more, each is kept as it is read, and the list on the start page has them.
+async function readReport(report) {
+  const many = report.codes.length > 1, ids = [];
+  await run(many ? `Reading ${report.codes.length} reports from Warcraft Logs…` : 'Reading the report from Warcraft Logs…', async () => {
+    if (!many) {
+      const raids = [];
+      await WDW.readReport(report, progress, (raid) => raids.push(raid));
+      await finish(raids, WCL_NOTE, true);
+      $('link').value = '';
+      return;
+    }
+    const failed = await WDW.readReport(report, progress, async (raid) => {
+      if (raid.pulls.length) ids.push((await keepParts([{ raid }], true, WCL_NOTE))[0].id);
+    }, (i, all) => say(`Reading report ${i + 1} of ${all} from Warcraft Logs…${ids.length ? ` Raids added so far: ${ids.length}.` : ''}`));
+    // What is left in the box is what to try again.
+    $('link').value = failed.map(({ code }) => linkTo(report.host, code)).join('\n');
+    if (!ids.length && !failed.length) throw new Error('There are no boss pulls in there, so there is nothing to show.');
+    return [ids.length ? `Added ${ids.length} raid${ids.length > 1 ? 's' : ''} to your list below.` : '',
+      ...(failed.length ? [`${failed.length} of ${report.codes.length} reports couldn't be read, and their links are still in the box. ${[...new Set(failed.map((f) => f.error.message))].join(' ')}`] : [])].filter(Boolean).join(' ');
+  });
+  if (ids.length === 1 && !$('link').value) await WDW.openKept(ids[0]);
+}
+const linkTo = (host, code) => `https://${host}.warcraftlogs.com/reports/${code}`;
+$('link').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('report').requestSubmit(); } });
 
 for (const [id, read] of [['file', readFiles], ['more', addLogs]]) $(id).addEventListener('change', (e) => {
   const files = [...e.target.files];
@@ -542,7 +612,7 @@ $('report').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (busy) return;
   const report = WDW.parseReport($('link').value), client = $('client').value.trim();
-  if (!report) return say('Paste a link to a report, like https://forever.warcraftlogs.com/reports/ and its code. For a night in two reports, paste both.', true);
+  if (!report) return say('Paste a link to a report, like https://forever.warcraftlogs.com/reports/ and its code. You can paste several at once.', true);
   if (!client) {
     $('setup').open = true;
     return say('Reading a report needs your own Warcraft Logs client ID. The steps are under the button.', true);
@@ -578,6 +648,7 @@ async function copy(id, text) {
 }
 // With its grades, enchants and stats, or without them if they can't be worked out.
 async function forAddon({ text, result }) {
+  try { text = await WDW.withLabel(text, WDW.labelIn(result.label)); } catch (e) { console.error(e); }
   try { return await WDW.withReport(text, result); } catch (e) { console.error(e); return text; }
 }
 $('copy').addEventListener('click', () => {
@@ -603,7 +674,6 @@ $('save').addEventListener('click', async () => {
 // Somebody's shared raid: only the results, with nothing to read or import.
 async function openShared(unpacking, damaged) {
   document.body.classList.add('shared');
-  $('home').href = './';
   try {
     const { result, note, made, place, importText: text } = await unpacking;
     if (WDW.saved) {
@@ -630,7 +700,9 @@ $('open-better').addEventListener('click', () => {
   const id = WDW.betterCopy(current.id);
   if (id) WDW.openKept(id, placeNow());
 });
-window.addEventListener('hashchange', () => location.reload());
+window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith('#r=') || document.body.classList.contains('shared')) location.reload(); else route();
+});
 
 // Whose prices the gold uses, and pasting your own.
 function reprice() {
@@ -679,15 +751,16 @@ if (location.hash === '#keep') {
     await WDW.openKept(await keepFile(text));
   }).catch((e) => { console.error(e); say("That file is damaged or was cut short. Ask for it again.", true); });
 }
+const pending = WDW.pendingReport();
+// Whatever becomes of the sign-in, the links aren't lost.
+if (pending) $('link').value = pending.codes.map((code) => linkTo(pending.host, code)).join('\n');
+if (pending && !pending.back) {
+  WDW.dropPending();
+  history.replaceState(null, '', location.pathname);
+  return say('Signing in to Warcraft Logs was not finished, so nothing was read. Press Read report to try again.', true);
+}
 WDW.finishSignIn().then((report) => {
-  if (!report) {
-    // Loaded again: back to the raid this tab had open.
-    const last = JSON.parse(sessionStorage.getItem(LAST) || 'null');
-    sessionStorage.removeItem(LAST);
-    if (last) WDW.openKept(last.id, last.place).then((ok) => { if (!ok) say(''); });
-    return;
-  }
-  $('link').value = report.codes.map((code) => `https://${report.host}.warcraftlogs.com/reports/${code}`).join(' ');
+  if (!report) return inAddress() && route();
   readReport(report);
 }).catch((error) => say(error.message, true));
 })(globalThis.WDW = globalThis.WDW || {});

@@ -5,7 +5,11 @@
 // One raid can be here more than once, from different sources. A new copy takes the place of
 // one of the same kind if it has every pull that one had; any other stays, listed under the
 // one opened last. Kept: { id, kind: log | wcl | file | link, zone, at, pulls: [[encounter,
-// time, kill]], who: [names], range, opened, wcl }, and the packed raid by the same id.
+// time, kill]], who: [names], range, opened, wcl, copper, name, guild, icon }, and the packed
+// raid by the same id. The last three are what the visitor gave it, on every copy of the raid:
+// `guild` is "" for a pug, and `icon` is as in game, "mark:8", "boss:3484" or
+// "icon:inv_drink_05" (RaidBrowserView.lua). Missing where not set, and `copper`, the raid's
+// cost, on those not opened since the page first kept it.
 //
 // A saved file is a page of its own that can't reach this list, so its button opens the site
 // and hands the raid over (`sendRaid`, `receiveRaid`).
@@ -55,6 +59,7 @@ async function refresh() {
   try { there = await answer((await open()).transaction(LISTS).objectStore(LISTS).getAll()); } catch (e) { console.warn(e); }
   raids = [...there.filter((r) => !loose.has(r.id)), ...[...loose.values()].map((l) => l.raid)];
   draw();
+  document.dispatchEvent(new CustomEvent('wdw-kept'));
 }
 
 async function store(raid, bytes) {
@@ -87,6 +92,24 @@ function sameRaid(a, b) {
 
 // The id of a copy from the combat log that has every pull of this one from Warcraft Logs.
 // Files and links kept before `wcl` was don't say which they are.
+// The name, guild and icon in `from`, checked, since a file or link can say anything.
+const LABEL = ['name', 'guild', 'icon'], MOST_LETTERS = 40;
+const isIcon = (icon) => /^(mark:[1-8]|boss:\d{1,6}|icon:[a-z0-9_]{1,60})$/.test(icon);
+function labelIn(from) {
+  const out = {};
+  const text = (value) => value.replace(/[\x00-\x1f|\s]+/g, ' ').trim().slice(0, MOST_LETTERS);
+  if (from && typeof from.name === 'string' && text(from.name)) out.name = text(from.name);
+  if (from && typeof from.guild === 'string') out.guild = text(from.guild);
+  if (from && typeof from.icon === 'string' && isIcon(from.icon)) out.icon = from.icon;
+  return out;
+}
+WDW.labelIn = labelIn;
+const plainName = (zone) => zone.replace(/^The /, '');
+// What a raid goes by, as in game: its own name, or its zone's.
+WDW.raidName = (result) => (labelIn(result.label).name || plainName(result.zone));
+WDW.isKept = (id) => raids.some((r) => r.id === id);
+WDW.keptLabel = (id) => labelIn(raids.find((r) => r.id === id));
+
 const lesser = (raid) => raid.wcl ?? raid.kind === 'wcl', surely = (raid) => raid.wcl === false || raid.kind === 'log';
 WDW.betterCopy = function (id) {
   const raid = raids.find((r) => r.id === id);
@@ -101,8 +124,13 @@ WDW.keepRaid = async function (kind, result, bytes, range = '') {
   const raid = { id: crypto.randomUUID(), kind, range, zone: result.zone, at: result.at, opened: Date.now(), wcl: WDW.fromReport(result),
     pulls: result.pulls.map((p, i) => [p.enc, p.at ?? (i ? null : result.at), p.kill]).filter((p) => p[1] !== null),
     kills: result.pulls.filter((p) => p.kill).length, wipes: result.pulls.filter((p) => !p.kill).length,
-    who: Object.keys(result.classes).map(WDW.displayName) };
+    who: Object.keys(result.classes).map(WDW.displayName), copper: WDW.raidCost(result) };
   await refresh();
+  // Its other copies' name beats the one it came with.
+  const kin = raids.filter((r) => sameRaid(r, raid));
+  Object.assign(raid, result.guild ? labelIn({ guild: result.guild }) : {}, labelIn(result.label), ...kin.map(labelIn));
+  // One that only now has a guild gives it to the others.
+  for (const r of kin) if (LABEL.some((key) => r[key] !== raid[key])) await amend(r, labelIn(raid));
   const old = raids.filter((r) => r.kind === kind && sameRaid(r, raid) && r.pulls.every((p) => raid.pulls.some(samePull(p))));
   await store(raid, bytes);
   await drop(old.map((r) => r.id));
@@ -111,6 +139,31 @@ WDW.keepRaid = async function (kind, result, bytes, range = '') {
   if (navigator.storage && navigator.storage.persist && !/firefox/i.test(navigator.userAgent)) navigator.storage.persist().catch(() => {});
   return raid.id;
 };
+
+// Changes a kept raid's record.
+async function amend(raid, changes) {
+  for (const key of Object.keys(changes)) if (changes[key] === undefined) delete raid[key]; else raid[key] = changes[key];
+  if (!loose.has(raid.id)) await change((lists) => lists.put(raid)).catch((e) => console.warn(e));
+}
+// Names a raid, every copy of it; what `label` lacks goes back to unset.
+async function name(id, label) {
+  await refresh();
+  const group = grouped().find((g) => g.some((r) => r.id === id));
+  const clean = labelIn(label);
+  if (group && clean.name === plainName(group[0].zone)) delete clean.name;
+  for (const raid of group || []) await amend(raid, { name: undefined, guild: undefined, icon: undefined, ...clean });
+  await refresh();
+}
+// What was found out about one by opening it.
+WDW.pricedRaid = async (id, copper) => {
+  const raid = raids.find((r) => r.id === id);
+  if (raid && raid.copper !== copper) { await amend(raid, { copper }); draw(); }
+};
+WDW.keptBytes = bytesOf;
+// Every raid once, as its copies, the best first.
+WDW.keptGroups = () => grouped();
+// A five-player dungeon, going by its bosses and how many people were in it.
+WDW.isDungeon = (raid) => raid.who.length <= 5 && !raid.pulls.some((p) => WDW.bossFace(p[0]));
 
 // { raid, bytes } of one, now the last opened, or null if it has gone.
 WDW.takeRaid = async function (id) {
@@ -148,9 +201,13 @@ function grouped() {
   return groups.sort((a, b) => b[0].at - a[0].at);
 }
 
-const day = (raid) => new Date(raid.at * 1000).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', year: new Date(raid.at * 1000).getFullYear() === new Date().getFullYear() ? undefined : 'numeric', hour: 'numeric', minute: '2-digit' });
+const thisYear = (raid) => new Date(raid.at * 1000).getFullYear() === new Date().getFullYear();
+const day = (raid) => new Date(raid.at * 1000).toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric', year: thisYear(raid) ? undefined : '2-digit' });
+const time = (raid) => new Date(raid.at * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const some = (n, one, more) => (n ? [`${n} ${n > 1 ? more : one}`] : []);
 const outcome = (raid) => [...some(raid.kills, 'kill', 'kills'), ...some(raid.wipes, 'wipe', 'wipes')].join(', ');
+const nameOf = (raid) => raid.name || plainName(raid.zone);
+const guildText = (guild) => (guild ? `<${guild}>` : guild === '' ? 'Pug' : '');
 
 function button(className, act, ...inside) {
   const b = el('button', className, ...inside);
@@ -170,39 +227,163 @@ function removing(list, name) {
   return b;
 }
 
-function groupBox(group) {
-  const [top, ...rest] = group, face = top.pulls.findLast((p) => p[2]) || top.pulls.at(-1);
-  const name = `${top.zone}, ${day(top)}`;
-  const box = el('li', group.some((r) => r.id === current) ? 'on' : '',
-    button('kept-open', () => WDW.openKept(top.id), WDW.faceOf(face ? face[0] : 0),
-      el('span', '', el('b', '', top.zone), el('small', '', day(top)), el('small', '', [outcome(top), KINDS[top.kind]].filter(Boolean).join(' · ')))),
-    removing(group, name));
+// A raid's icon: the one it was given, or the face of its last boss.
+function iconOf(raid, size) {
+  const [kind, value] = (raid.icon || '').split(':');
+  if (kind === 'mark' || kind === 'icon') {
+    const img = WDW.picture(kind === 'mark' ? '' : value, '', size);
+    if (kind === 'mark') img.src = `art/marks/${value}.svg`;
+    return el('div', 'face', img);
+  }
+  const last = raid.pulls.findLast((p) => p[2]) || raid.pulls.at(-1);
+  return WDW.faceOf(kind === 'boss' ? +value : last ? last[0] : 0);
+}
+
+// The guilds in the list, the one with the most raids first.
+function guilds() {
+  const count = new Map();
+  for (const [top] of grouped()) if (top.guild) count.set(top.guild, (count.get(top.guild) || 0) + 1);
+  return [...count.keys()].sort((a, b) => count.get(b) - count.get(a) || a.localeCompare(b));
+}
+
+const cell = (name, text) => el('span', 'kept-' + name, text);
+function groupBox(group, ours) {
+  const [top, ...rest] = group, name = `${nameOf(top)}, ${day(top)}`;
+  const opens = button('kept-open', () => WDW.openKept(top.id)), edits = button('kept-edit quiet', () => edit(top), 'Edit');
+  opens.setAttribute('aria-label', `Open ${name}`);
+  edits.setAttribute('aria-label', `Edit ${name}`);
+  // A raid without a guild gets one with a click, as in game.
+  const guild = el('span', 'kept-guild' + (top.guild && top.guild === ours ? ' ours' : ''), guildText(top.guild));
+  if (top.guild === undefined && ours) guild.append(button('quiet', () => setGuild(top, ours), 'Ours'), button('quiet', () => setGuild(top, ''), 'Pug'));
+  if (top.guild === undefined && ours) guild.firstChild.title = `Set this raid's guild to <${ours}>`;
+  const when = cell('day', day(top));
+  when.title = new Date(top.at * 1000).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
+  const from = el('small', lesser(top) ? 'lesser' : '', KINDS[top.kind]);
+  const box = el('li', group.some((r) => r.id === current) ? 'on' : '', opens, iconOf(top, 36), when,
+    el('span', 'kept-name', el('b', '', nameOf(top)), el('small', '', top.name ? `${plainName(top.zone)} · ` : '', from)), guild,
+    cell('kills', top.kills || ''), cell('wipes', top.wipes || ''), cell('who', top.who.length),
+    el('span', 'kept-gold', ...(top.copper ? [WDW.money(top.copper)] : [])), edits, removing(group, name));
+  for (const [part, words] of [['kills', some(top.kills, 'kill', 'kills')], ['wipes', some(top.wipes, 'wipe', 'wipes')], ['who', some(top.who.length, 'raider', 'raiders')]]) box.querySelector('.kept-' + part).title = words.join('');
   if (rest.length) box.append(el('div', 'kept-also', 'Also kept:', ...rest.map((raid) => el('span', '',
-    button('', () => WDW.openKept(raid.id), `${KINDS[raid.kind]}, ${raid.pulls.length > 1 || raid.kind !== 'link' ? outcome(raid) : day(raid)}`),
+    button('', () => WDW.openKept(raid.id), `${KINDS[raid.kind]}, ${raid.pulls.length > 1 || raid.kind !== 'link' ? outcome(raid) : `${day(raid)}, ${time(raid)}`}`),
     removing([raid], `the ${KINDS[raid.kind]} copy of ${name}`)))));
   return box;
 }
+const setGuild = (raid, guild) => name(raid.id, { ...labelIn(raid), guild });
+
+// What both lists are narrowed to: words, a guild ("=Name", "pug", "unset" or "" for all), and
+// whether five-player dungeons are in.
+const want = { text: '', guild: '', dungeons: false };
+function wanted([top], anywhere) {
+  if (!want.dungeons && WDW.isDungeon(top) && !anywhere) return false;
+  if (want.guild && (want.guild === 'pug' ? top.guild !== '' : want.guild === 'unset' ? top.guild !== undefined : '=' + top.guild !== want.guild)) return false;
+  const all = [nameOf(top), top.zone, day(top), guildText(top.guild)].join('\n').toLowerCase();
+  return want.text.toLowerCase().split(/\s+/).every((word) => all.includes(word));
+}
+
+// Drawn once, so that typing in the search isn't cut off by the list changing.
+function build(place) {
+  const search = el('input'), guild = el('select'), dungeons = el('input');
+  Object.assign(search, { type: 'text', placeholder: 'Search name, zone or guild', autocomplete: 'off', spellcheck: false });
+  search.setAttribute('aria-label', 'Search your raids');
+  search.addEventListener('input', () => { want.text = search.value.trim(); draw(); });
+  guild.setAttribute('aria-label', 'Guild');
+  guild.addEventListener('change', () => { want.guild = guild.value; draw(); });
+  dungeons.type = 'checkbox';
+  dungeons.addEventListener('change', () => { want.dungeons = dungeons.checked; draw(); });
+  const box = el('label', 'kept-dungeons', dungeons, 'Dungeons');
+  const head = el('div', 'kept-head', ...['', 'Date', 'Raid', 'Guild', 'Kills', 'Wipes', 'Raiders', 'Total', ''].map((text) => el('span', '', text)));
+  // A page of its own (totals.js), where the site has one.
+  const totals = button('quiet', () => WDW.openTotals(), 'Guild totals');
+  const parts = { totals, search, guild, dungeons, box, head, list: el('ul'), rest: el('div', 'kept-rest') };
+  place.replaceChildren(el('div', 'kept-top', el('h2', '', 'Your raids'), totals, box, guild, search), head, parts.list, parts.rest);
+  return parts;
+}
+const built = new Map();
 
 function draw() {
   if (WDW.saved) return;
-  const groups = grouped();
+  const groups = grouped(), names = guilds(), ours = names[0], anyDungeon = groups.some(([top]) => WDW.isDungeon(top));
+  if (want.guild.startsWith('=') && !names.includes(want.guild.slice(1))) want.guild = '';
+  // Nothing but dungeons: hiding them would only puzzle.
+  const only = groups.every(([top]) => WDW.isDungeon(top)), rows = groups.filter((g) => wanted(g, only));
   for (const place of places) {
+    if (!built.has(place)) built.set(place, build(place));
+    const { totals, search, guild, dungeons, box, head, list, rest } = built.get(place);
     place.hidden = place.id === 'kept-here' && !groups.length && !removed;
-    place.replaceChildren(el('h2', '', 'Your raids'), el('ul', '', ...groups.map(groupBox)));
-    if (removed) place.append(el('p', 'note kept-undo', `Removed ${removed.name}. `, button('', async () => {
+    if (search !== document.activeElement) search.value = want.text;
+    guild.replaceChildren(new Option('Every guild', ''), ...names.map((n) => new Option(guildText(n), '=' + n)), new Option('Pugs', 'pug'), new Option('No guild set', 'unset'));
+    guild.value = want.guild;
+    dungeons.checked = want.dungeons;
+    totals.hidden = !groups.length || !WDW.openTotals;
+    box.hidden = !anyDungeon || only;
+    head.hidden = !rows.length;
+    list.replaceChildren(...rows.map((g) => groupBox(g, ours)));
+    rest.replaceChildren(...(groups.length && !rows.length ? [el('p', 'note', 'No raid matches that.')] : []));
+    if (removed) rest.append(el('p', 'note kept-undo', `Removed ${removed.name}. `, button('', async () => {
       const { packs } = removed;
       removed = null;
       for (const [raid, bytes] of packs) if (bytes) await store(raid, bytes);
       await refresh();
     }, 'Undo')));
-    place.append(el('p', 'note', loose.size ? "This browser won't let the page keep raids, so these go when you close it."
+    rest.append(el('p', 'note', loose.size ? "This browser won't let the page keep raids, so these go when you close it."
       : 'Every raid you open is kept here, in this browser only. Opening the same raid again replaces it.'));
   }
 }
+
+// ---------------------------------------------------------------------------
+// The raid editor, as in game: its name, its guild and its icon
+// ---------------------------------------------------------------------------
+
+// Those of the game's icons that the site has. WhoDoesWhat shows any it is given.
+const ICONS = ['inv_misc_bone_humanskull_01', 'spell_shadow_deathcoil', 'spell_shadow_metamorphosis', 'spell_fire_fire', 'spell_fire_selfdestruct',
+  'spell_frost_frostbolt02', 'spell_nature_lightning', 'spell_nature_starfall', 'spell_holy_holybolt', 'ability_stealth', 'ability_warrior_savageblow', 'ability_racial_bearform',
+  'inv_misc_monsterhead_04', 'inv_misc_herb_blacklotus', 'inv_potion_54', 'inv_drink_05', 'inv_misc_bomb_05', 'inv_misc_fish_11'];
+const $ = (id) => document.getElementById(id), OTHER = '+';
+
+function edit(raid) {
+  const dialog = $('edit-raid'), back = $('kept-list').matches(':popover-open'), pick = $('edit-guild'), other = $('edit-other');
+  let icon = raid.icon;
+  $('edit-of').textContent = `${plainName(raid.zone)}, ${day(raid)}`;
+  $('edit-name').value = raid.name || '';
+  $('edit-name').placeholder = plainName(raid.zone);
+  pick.replaceChildren(new Option('Not set', ''), ...guilds().map((n) => new Option(guildText(n), '=' + n)), new Option('Pug', 'pug'), new Option('Another guild…', OTHER));
+  pick.value = raid.guild ? '=' + raid.guild : raid.guild === '' ? 'pug' : '';
+  other.value = '';
+  other.hidden = true;
+  pick.onchange = () => { other.hidden = pick.value !== OTHER; if (!other.hidden) other.focus(); };
+  const bosses = [...new Set(raid.pulls.map((p) => p[0]))].filter((enc) => WDW.bossFace(enc));
+  const kinds = [[undefined, ...[8, 7, 6, 5, 4, 3, 2, 1].map((n) => 'mark:' + n)], bosses.map((enc) => 'boss:' + enc), ICONS.map((n) => 'icon:' + n)];
+  // One picked in game or by somebody else stays on offer.
+  if (icon && !kinds.flat().includes(icon)) kinds[2].push(icon);
+  $('edit-icons').replaceChildren(...kinds.filter((kind) => kind.length).map((kind) => el('div', 'edit-kind', ...kind.map((choice) => {
+    const b = button('edit-icon', () => {
+      icon = choice;
+      for (const one of $('edit-icons').querySelectorAll('button')) one.setAttribute('aria-pressed', one === b);
+    }, choice ? iconOf({ icon: choice, pulls: [] }, 32) : el('span', '', 'None'));
+    b.setAttribute('aria-pressed', choice === icon);
+    b.setAttribute('aria-label', choice ? choice.replace(':', ' ').replaceAll('_', ' ') : 'No icon');
+    return b;
+  }))));
+  $('edit-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const typed = other.value.trim().replace(/^<(.*)>$/, '$1').trim();
+    const guild = pick.value === 'pug' ? '' : pick.value === OTHER ? typed || undefined : pick.value ? pick.value.slice(1) : undefined;
+    dialog.close();
+    await name(raid.id, { name: $('edit-name').value, guild, icon });
+  };
+  $('edit-cancel').onclick = () => dialog.close();
+  // The list made way for the window.
+  dialog.onclose = () => { if (back) $('kept-list').showPopover(); };
+  dialog.showModal();
+}
+
 // Another tab may have opened some.
 if (!WDW.saved) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-  refresh();
+  // Resolves once the list has been read.
+  const first = refresh();
+  WDW.keptReady = () => first;
 }
 
 // ---------------------------------------------------------------------------

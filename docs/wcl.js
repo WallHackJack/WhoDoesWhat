@@ -19,7 +19,8 @@ WDW.setClientId = (id) => (id ? localStorage.setItem(CLIENT, id) : localStorage.
 // { host, codes } out of one or more report links, or null. Each game version is its
 // own host (forever, fresh, www) with its own sign-in, so the first link picks it.
 WDW.parseReport = function (text) {
-  const found = [...text.matchAll(/(?<![\w.-])([a-z]+)\.warcraftlogs\.com\/reports\/((?:a:)?[A-Za-z0-9]{16})(?![A-Za-z0-9])/g)];
+  // Links pasted one a line can arrive with nothing left between them.
+  const found = [...text.replace(/https?:/g, ' $&').matchAll(/(?<![\w.-])([a-z]+)\.warcraftlogs\.com\/reports\/((?:a:)?[A-Za-z0-9]{16})(?![A-Za-z0-9])/g)];
   const mine = found.filter((m) => m[1] === found[0][1]);
   return found.length ? { host: found[0][1], codes: [...new Set(mine.map((m) => m[2]))] } : null;
 };
@@ -47,6 +48,14 @@ WDW.signIn = async function (report) {
   }));
 };
 
+// What somebody left to sign in for, until finishSignIn: { host, codes, back }, `back` saying
+// whether Warcraft Logs sent them here again. Null if nothing.
+WDW.pendingReport = function () {
+  const pending = JSON.parse(sessionStorage.getItem(PENDING) || 'null'), query = new URLSearchParams(location.search);
+  return pending && { host: pending.host, codes: pending.codes, back: query.has('code') || query.has('error') };
+};
+WDW.dropPending = () => sessionStorage.removeItem(PENDING);
+
 // Back from the sign-in: the report that was being opened, or null if this is an
 // ordinary visit.
 WDW.finishSignIn = async function () {
@@ -72,6 +81,9 @@ WDW.finishSignIn = async function () {
   return { host: pending.host, codes: pending.codes };
 };
 
+// An error that every other report would run into as well.
+const stopping = (message) => Object.assign(new Error(message), { stops: true });
+
 // Forever signs in on its own host, but its API has been seen both there and on www,
 // so whichever answers is used.
 async function ask(report, query, variables) {
@@ -82,7 +94,7 @@ async function ask(report, query, variables) {
         Authorization: 'Bearer ' + token(report.host) },
       body: JSON.stringify({ query, variables: { code: report.code, ...variables } }) });
     if (answer.status === 429) {
-      throw new Error('Your Warcraft Logs client has used up its requests for this hour. Try again later.');
+      throw stopping('Your Warcraft Logs client has used up its requests for this hour. Try again later.');
     }
     const got = await answer.json().catch(() => ({}));
     if (answer.ok && (got.data || got.errors)) {
@@ -94,15 +106,15 @@ async function ask(report, query, variables) {
     refused = got.error || got.message || refused || 'error ' + answer.status;
   }
   if (/opted into/i.test(refused)) {
-    throw new Error(`Warcraft Logs wants your client switched to its new limits first: open `
+    throw stopping(`Warcraft Logs wants your client switched to its new limits first: open `
       + `${report.host}.warcraftlogs.com/profile, find the Web API section and press "Use New Limits".`);
   }
   sessionStorage.removeItem(TOKEN + report.host);
-  throw new Error(`Warcraft Logs would not answer (${refused}). Press the button to sign in again.`);
+  throw stopping(`Warcraft Logs would not answer (${refused}). Press the button to sign in again.`);
 }
 
 const REPORT = `query($code: String!) { reportData { report(code: $code) {
-  title startTime endTime zone { name }
+  title startTime endTime zone { name } guild { name }
   fights { id encounterID originalEncounterID name kill startTime endTime gameZone { id name } }
   masterData { gameVersion actors { id gameID name server type subType icon petOwner } abilities { gameID name } }
 } } }`;
@@ -130,23 +142,60 @@ WDW.actorName = (actor, forever) =>
 // The buffs whose ending is worth asking for.
 const buffSpells = () => Object.keys(WDW.SPELLS).filter((id) => /[bf]/.test(WDW.SPELLS[id][3])).join(',');
 
-// The reports as raids, in the shape raid.js describes; players go by name, so two
-// reports of one night make one raid. A fight two reports both have counts once.
-WDW.readReport = async function (reports, onProgress) {
-  const raids = new Map();
-  for (const [i, code] of reports.codes.entries()) {
-    await readOne({ ...reports, code }, raids, (done) => onProgress((i + done) / reports.codes.length));
-  }
-  for (const raid of raids.values()) {
-    raid.pulls.sort((a, b) => a.at - b.at);
-    raid.casts.sort((a, b) => a.at - b.at);
-  }
-  return [...raids.values()];
-};
-
-async function readOne(report, raids, onProgress) {
+// The reports as raids, in the shape raid.js describes, each handed to `onRaid` once none of
+// the reports left can add to it. Players go by name, so two reports of one night make one
+// raid, and a fight two reports both have counts once. Reports are read earliest first, and one
+// that can't be read doesn't stop the others. Returns those: [{ code, error }]; if it was all of
+// them, it throws instead. `onReport` gets how many are done.
+const SAME_RAID_SECONDS = 6 * 3600;
+const near = (raid, map, from, to) => raid.map === map && raid.spans.some(([a, b]) => from - b < SAME_RAID_SECONDS && a - to < SAME_RAID_SECONDS);
+WDW.readReport = async function (reports, onProgress, onRaid, onReport = () => {}) {
+  const failed = [], found = [], left = [...reports.codes], total = left.length;
+  const fails = (code, error) => { console.error(error); failed.push({ code, error }); if (error.stops) for (const other of left.splice(0)) failed.push({ code: other, error }); };
   onProgress(0);
-  const info = await ask(report, REPORT);
+  while (left.length) {
+    const code = left.shift(), report = { ...reports, code };
+    try { found.push([report, await about(report)]); } catch (e) { fails(code, e); }
+  }
+  found.sort((a, b) => a[1].startTime - b[1].startTime);
+  let open = [];
+  left.push(...found.map(([report]) => report.code));
+  for (const [i, [report, info]] of found.entries()) {
+    if (!left.length) break;
+    left.shift();
+    onReport(i, total);
+    try {
+      const own = await readOne(report, info, open, (done) => onProgress((i + done) / found.length));
+      for (const raid of own) {
+        const same = open.find((r) => raid.spans.some(([a, b]) => near(r, raid.map, a, b)));
+        if (same) join(same, raid); else open.push(raid);
+      }
+    } catch (e) { fails(report.code, e); }
+    const next = left.length ? found[i + 1][1].startTime / 1000 : Infinity;
+    const done = open.filter((raid) => Math.max(...raid.spans.map(([, to]) => to)) + SAME_RAID_SECONDS < next);
+    open = open.filter((raid) => !done.includes(raid));
+    for (const raid of done) {
+      raid.pulls.sort((a, b) => a.at - b.at);
+      raid.casts.sort((a, b) => a.at - b.at);
+      await onRaid(raid);
+    }
+  }
+  if (failed.length === total) throw failed[0].error;
+  return failed;
+};
+function join(raid, more) {
+  for (const key of ['names', 'classes', 'specs']) Object.assign(raid[key], more[key]);
+  for (const key of ['pulls', 'casts', 'deaths', 'chiliProcs', 'ended', 'faded', 'fights', 'spans', 'codes']) for (const one of more[key]) raid[key].push(one);
+  raid.guild = raid.guild || more.guild;
+}
+
+// Not every report's game may know of guilds.
+const about = (report) => ask(report, REPORT).catch((e) => { if (/guild/i.test(e.message)) return ask(report, REPORT.replace(' guild { name }', '')); throw e; });
+
+// One report's raids, without the fights that `others` have.
+async function readOne(report, info, others, onProgress) {
+  onProgress(0);
+  const raids = [];
   const seconds = (ms) => (info.startTime + ms) / 1000;
   const forever = report.host === 'forever' || info.masterData.gameVersion === 7;
   const everyone = info.masterData.actors;
@@ -155,16 +204,20 @@ async function readOne(report, raids, onProgress) {
   const raidOf = new Map(), pullOf = new Map(), fights = [];
   for (const f of info.fights) {
     const map = f.gameZone ? f.gameZone.id : 0, from = seconds(f.startTime), to = seconds(f.endTime);
-    let raid = raids.get(map);
+    if (others.some((r) => r.map === map && r.fights.some(([a, b]) => from < b && a < to))) continue;
+    let raid = raids.find((r) => near(r, map, from, to));
     if (!raid) {
       raid = WDW.newRaid(map, f.gameZone ? f.gameZone.name : (info.zone || {}).name || info.title);
       raid.gaps = true;
       raid.fights = [];
       raid.codes = [];
-      raids.set(map, raid);
+      raid.spans = [];
+      raids.push(raid);
     }
-    if (raid.fights.some(([a, b]) => from < b && a < to)) continue;
+    raid.spans.push([from, to]);
     if (!raid.codes.includes(report.code)) raid.codes.push(report.code);
+    // Whose report it is. None for one filed under a person, which may still be a guild's raid.
+    raid.guild = raid.guild || (info.guild || {}).name;
     fights.push([raid, [from, to]]);
     raidOf.set(f.id, raid);
     // A pull of a few seconds is filed as trash, with its number kept aside.
@@ -222,9 +275,11 @@ async function readOne(report, raids, onProgress) {
   try {
     await readFights(report, info, everyone, who, pullOf, between, (d) => onProgress(share + (1 - share) * d));
   } catch (e) {
+    if (e.stops) throw e;
     console.error(e);
     for (const pull of pullOf.values()) delete pull.detail;
   }
+  return raids;
 }
 
 // How a blow that did nothing failed, by Warcraft Logs' hit types.
