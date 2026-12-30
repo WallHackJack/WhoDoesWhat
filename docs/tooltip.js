@@ -11,7 +11,10 @@ function show(box, { item, name, line, draw, about }) {
   const { el } = WDW, [quality, ...lines] = WDW.TIPS[item] || [WDW.UNCOMMON.includes(item) ? 2 : 1];
   const title = el('b', '', name);
   title.style.color = QUALITY[quality];
-  if (!tip) document.body.append(tip = el('div', 'tip'));
+  if (!tip) tip = el('div', 'tip');
+  // An open pop-up lies over the whole page, so there it goes inside.
+  const home = box.closest('[popover]') || document.body;
+  if (tip.parentNode !== home) home.append(tip);
   tip.replaceChildren(title, ...lines.map(([left, color, right]) => {
     const row = el('div', left ? '' : 'gap', el('span', '', left), ...(right ? [el('span', '', right)] : []));
     if (color) row.style.color = '#' + color;

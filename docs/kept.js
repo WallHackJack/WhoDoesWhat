@@ -268,12 +268,22 @@ function groupBox(group, ours) {
   if (top.guild === undefined && ours) guild.firstChild.title = `Set this raid's guild to <${ours}>`;
   const when = cell('day', day(top));
   when.title = new Date(top.at * 1000).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
-  const from = el('small', lesser(top) ? 'lesser' : '', KINDS[top.kind]);
+  // The zone if the name isn't that, and where it came from. Warcraft Logs gets a sign by the name.
+  const under = [top.name && plainName(top.zone), top.kind !== 'wcl' && KINDS[top.kind]].filter(Boolean).join(' · ');
+  const title = el('span', 'kept-title', el('b', '', nameOf(top)));
+  if (lesser(top)) {
+    const sign = el('img', 'lesser');
+    Object.assign(sign, { src: 'art/less-sure.svg', width: 16, height: 16 });
+    WDW.tip(sign, { name: 'Made from Warcraft Logs', about: "Some consumables are missing, and a few grades can be off. The raid's own combat log is better." });
+    title.append(sign);
+  }
   const box = el('li', group.some((r) => r.id === current) ? 'on' : '', opens, iconOf(top, 36), when,
-    el('span', 'kept-name', el('b', '', nameOf(top)), el('small', '', top.name ? `${plainName(top.zone)} · ` : '', from)), guild,
+    el('span', 'kept-name', title, ...(under ? [el('small', '', under)] : [])), guild,
     cell('kills', top.kills || ''), cell('wipes', top.wipes || ''), cell('who', top.who.length),
     el('span', 'kept-gold', ...(top.copper ? [WDW.money(top.copper)] : [])), edits, removing(group, name));
   for (const [part, words] of [['kills', some(top.kills, 'kill', 'kills')], ['wipes', some(top.wipes, 'wipe', 'wipes')], ['who', some(top.who.length, 'raider', 'raiders')]]) box.querySelector('.kept-' + part).title = words.join('');
+  // What has a tooltip lies over the button that opens the raid. A tap on the sign only explains it.
+  box.addEventListener('click', (e) => { if (!e.target.closest('button') && !(e.pointerType === 'touch' && e.target.closest('.lesser'))) WDW.openKept(top.id); });
   if (rest.length) box.append(el('div', 'kept-also', 'Also kept:', ...rest.map((raid) => el('span', '',
     button('', () => WDW.openKept(raid.id), `${KINDS[raid.kind]}, ${raid.pulls.length > 1 || raid.kind !== 'link' ? outcome(raid) : `${day(raid)}, ${time(raid)}`}`),
     removing([raid], `the ${KINDS[raid.kind]} copy of ${name}`)))));
