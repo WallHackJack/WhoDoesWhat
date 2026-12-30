@@ -406,8 +406,10 @@ function choose() {
   $('range').showModal();
   $('stretches').scrollTop = 0;
 }
-$('how').addEventListener('click', () => $('how-to').showModal());
-$('how-close').addEventListener('click', () => $('how-to').close());
+for (const [button, window] of [['how', 'how-to'], ['how-id', 'how-client']]) {
+  $(button).addEventListener('click', () => $(window).showModal());
+  $(window).querySelector('.actions button').addEventListener('click', () => $(window).close());
+}
 $('counts').addEventListener('click', choose);
 $('choose').addEventListener('click', choose);
 $('range').addEventListener('close', () => {
@@ -706,8 +708,8 @@ $('report').addEventListener('submit', async (e) => {
   const report = WDW.parseReport($('link').value), client = $('client').value.trim();
   if (!report) return say('Paste a link to a report, like https://forever.warcraftlogs.com/reports/ and its code. You can paste several at once.', true);
   if (!client) {
-    $('setup').open = true;
-    return say('Reading a report needs your own Warcraft Logs client ID. The steps are under the button.', true);
+    $('client').focus();
+    return say('Reading a report needs your own Warcraft Logs client ID. Press "How to get my client ID?" for the steps.', true);
   }
   WDW.setClientId(client);
   if (WDW.signedIn(report.host)) return readReport(report);
@@ -869,9 +871,8 @@ const asked = /^#report=((?:a:)?[A-Za-z0-9]{16}(?:\+(?:a:)?[A-Za-z0-9]{16})*)$/.
 if (asked) {
   history.replaceState(null, '', location.pathname);
   $('link').value = asked[1].split('+').map((code) => linkTo('forever', code)).join('\n');
-  if (!WDW.clientId()) $('setup').open = true;
   $('report').scrollIntoView({ block: 'center' });
-  return say(`The link is filled in. ${WDW.clientId() ? 'Press' : 'Add your client ID, then press'} Read report.`);
+  return say(`The link is filled in. ${WDW.clientId() ? 'Press' : 'Add your client ID, then press'} Read reports.`);
 }
 const pending = WDW.pendingReport();
 // Whatever becomes of the sign-in, the links aren't lost.
@@ -879,7 +880,7 @@ if (pending) $('link').value = pending.codes.map((code) => linkTo(pending.host, 
 if (pending && !pending.back) {
   WDW.dropPending();
   history.replaceState(null, '', location.pathname);
-  return say('Signing in to Warcraft Logs was not finished, so nothing was read. Press Read report to try again.', true);
+  return say('Signing in to Warcraft Logs was not finished, so nothing was read. Press Read reports to try again.', true);
 }
 WDW.finishSignIn().then((report) => {
   if (!report) return (inAddress() || location.hash === TOTALS) && route();

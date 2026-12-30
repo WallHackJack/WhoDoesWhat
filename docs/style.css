@@ -27,7 +27,8 @@ header .top-link { align-self: flex-start; margin-left: auto; }
 .bar-buttons .top-link { align-self: center; margin-right: 6px; }
 .about h2 { margin: 28px 0 8px; font-size: 20px; color: var(--gold); }
 main.about { max-width: 760px; }
-.about ul { margin: 10px 0; padding-left: 22px; }
+.about ul, .about ol { margin: 10px 0; padding-left: 22px; }
+.about h3 { margin: 18px 0 6px; font-size: 16px; }
 .about li { margin-bottom: 6px; }
 .about p + p { margin-top: 10px; }
 .about .links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
@@ -41,17 +42,19 @@ code { font-size: .9em; background: var(--raised); padding: 1px 5px; border-radi
 
 .sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; margin-top: 24px; }
 .source { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 20px; min-width: 0; }
-.source h2 { margin-bottom: 12px; text-align: center; }
+.source h2 { margin-bottom: 4px; text-align: center; }
 .warn { color: #ffb74d; font-size: 14px; margin-bottom: 14px; }
-#drop { display: flex; flex-direction: column; border-style: dashed; }
-#drop h2 + p { margin: auto; }
-#drop .note { padding-top: 24px; }
-#drop p:has(#how) { text-align: center; }
-#how { font-size: 15px; padding: 5px 14px; }
+.source { display: flex; flex-direction: column; }
+#drop { border-style: dashed; }
+#drop .here { margin: auto; padding: 22px 0; }
+.source > .note { margin-bottom: 14px; text-align: center; }
+.source .does { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: auto; padding-top: 6px; }
+.source .does button { font-size: 15px; padding: 5px 14px; margin: 0; }
+.how > .note { margin-top: 14px; }
 .how { overflow-y: auto; min-height: 0; margin: 14px 0; }
 .how h3 { margin: 16px 0 6px; font-size: 16px; }
 .how > h3:first-child { margin-top: 0; }
-.how ol { padding-left: 22px; }
+.how ol { margin: 10px 0; padding-left: 22px; }
 .how li { margin-bottom: 6px; }
 .addon-way { margin: 16px 0; padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--gold); }
 .addon-way h3 { margin: 0 0 6px; color: var(--gold); }
@@ -64,7 +67,7 @@ form label { display: block; font-size: 14px; color: var(--soft); margin-bottom:
 input[type=text], textarea, select { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; }
 form input[type=text] { margin-bottom: 12px; }
 textarea { display: block; resize: vertical; min-height: 60px; }
-#report .note { margin: 4px 0 12px; }
+form textarea { margin-bottom: 12px; }
 select { width: auto; max-width: 100%; }
 /* The game's red buttons. */
 button { font-size: 17px; color: var(--gold); background: linear-gradient(#7d1210, #4d0806 55%, #650d0a); border: 1px solid #8f8468; border-radius: 4px; box-shadow: 0 0 0 1px #000, inset 0 1px 0 #ffffff26; text-shadow: 1px 1px 0 #000; padding: 7px 16px; cursor: pointer; }
@@ -73,9 +76,6 @@ button.quiet { color: var(--text); background: var(--raised); border-color: #565
 button.quiet:hover:enabled { background: var(--line); }
 button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-#setup { margin-top: 14px; font-size: 14px; }
-#setup summary { cursor: pointer; color: var(--soft); }
-#setup ol { padding-left: 20px; margin: 8px 0; }
 
 .bad { color: var(--wipe); }
 /* The game's own warning sign, before the words. */

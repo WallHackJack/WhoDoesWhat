@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>About WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=177">
+<link rel="stylesheet" href="style.css?v=178">
 </head>
 <body>
 <main class="about">
@@ -28,6 +28,7 @@
   <h2>This Website</h2>
   <p>It reads a WoW combat log, or a Warcraft Logs report, and shows how each fight was played, what everyone used, and what it cost. Send a report to anyone as a single file that opens in their browser.</p>
   <p>Combat logs are read in your browser and never uploaded.</p>
+  <p>It can also add up every raid your guild has done: see <a href="#guild">how to compile a full guild's data</a>.</p>
 
   <h2>The Addon</h2>
   <p>Type <code>/wdw</code> in game to open it. It runs on WoW Forever, Classic Era and TBC Anniversary.</p>
@@ -38,6 +39,34 @@
     <li><b>Assignments:</b> tanks, crowd control, misdirects, curses and other debuffs, shared with everyone in the raid who has the addon, with a button to whisper them to those who don't.</li>
   </ul>
   <p><a href="https://www.youtube.com/watch?v=g-M2CQ5YFB4" target="_blank" rel="noopener noreferrer">Watch the tour on YouTube</a></p>
+
+  <h2 id="guild">How to Compile a Full Guild's Data</h2>
+  <p>One person lists the guild's raids on this site and saves them as a single file. The file goes around the guild, and everyone with combat logs fills in what's missing.</p>
+  <h3>Start the guild file</h3>
+  <ol>
+    <li><b>List every raid.</b> On the <a href="./">front page</a>, paste all your guild's Warcraft Logs links into the <b>Report links</b> box. This shows which raids still need a combat log.</li>
+    <li><b>Add your combat logs.</b> Press <b>Mass import</b> above your raids and choose every <code>WoWCombatLog</code> file in your Logs folder, old ones too. Pick the raids you want and check the guild on the new ones.</li>
+    <li><b>Check the guilds.</b> Raids without one can be marked <b>Ours</b> or <b>Pug</b> in the raid list. If those buttons aren't there yet, set the guild on one raid with <b>Edit</b>.</li>
+    <li><b>Save the file.</b> Press <b>Guild totals</b> above the raid list, pick your guild, then choose <b>Options</b> and <b>Save as a file</b>. Post the <code>.htm</code> on your guild's Discord.</li>
+  </ol>
+  <h3>Fill in what's missing</h3>
+  <ol>
+    <li><b>Get the newest file</b> and drop it on the front page. Its raids join your own list.</li>
+    <li><b>Find the raids that say "Needs a log".</b> If you have the log from one of those nights, click the raid to add it. Or press <b>Mass import</b> and choose them all: logs you've already added are skipped.</li>
+    <li><b>Save the guild file again</b> and post it for the next person.</li>
+  </ol>
+  <p>If two people fill in the file at the same time, drop both files on the front page and save a new one. No raid is lost or counted twice.</p>
+  <h3>How imports are sorted out</h3>
+  <ul>
+    <li><b>What counts as the same raid:</b> a boss pull in common, within a minute, with at least half the same raiders. Two groups in one night stay two raids.</li>
+    <li><b>Combat logs win:</b> a combat log takes the place of a Warcraft Logs copy, unless it's missing some of the pulls. Then both are kept.</li>
+    <li><b>Fuller copies win:</b> a log of half the night never replaces one of the whole night. Logs split over several files are joined, so add them together.</li>
+    <li><b>Names, guilds and icons stay:</b> what you gave a raid is kept when a better copy comes in, or when you add somebody's guild file.</li>
+    <li><b>Each raid counts once</b> in the guild totals, from the best copy there is. Five-player dungeons are left out.</li>
+    <li><b>Warcraft Logs raids are only named in the file,</b> with a link to the report. Their numbers aren't in it, and the file says how many raids its totals cover.</li>
+    <li><b>Raids from a guild file show consumables only.</b> Read the log yourself for Tempo, Stats and Enchants.</li>
+  </ul>
+  <p>If a log was started after the first boss, its raid can stay listed as "Needs a log" too. Remove that entry by hand with the × beside it.</p>
 
   <h2>Questions and Bugs</h2>
   <p>Message <b>wallhackjack</b> on Discord, <a href="https://www.curseforge.com/wow/addons/whodoeswhat/comments" target="_blank" rel="noopener noreferrer">leave a comment on the addon's CurseForge page</a>, or <a href="https://github.com/WallHackJack/WhoDoesWhat/issues" target="_blank" rel="noopener noreferrer">report a bug</a>.</p>
