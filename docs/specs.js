@@ -632,6 +632,8 @@ for (const s of WDW.SHEETS) if (s.className === 'Druid') s.bars.push({ name: 'Hu
 // Everything taken off somebody, by whoever can: shown in a fight where they did, never graded.
 for (const s of WDW.SHEETS) if (['Druid', 'Priest', 'Paladin', 'Shaman', 'Mage'].includes(s.className)) s.bars.push({ name: 'Dispels', spells: WDW.DISPELS, cures: true, optional: true });
 
+for (const s of WDW.SHEETS) s.marks = [...s.marks, WDW.spiltMana(5)];
+
 // ---------------------------------------------------------------------------
 // Big damage cooldowns pressed together, for everyone who does damage
 // ---------------------------------------------------------------------------

@@ -51,6 +51,19 @@ WDW.overfilled = function (look, c) {
   return gain ? { given: Math.round(gain.amount + gain.over), over: Math.round(gain.over), bad: gain.over > FILLS[name] } : null;
 };
 
+// What a mana potion gives on average, by the game's text: from a quarter less to a quarter more.
+// None of the 430 in six logs gave more than that, so they don't have critical effects.
+WDW.MANA_POTIONS = { 17531: 1800, 17530: 1200, 11903: 800, 2023: 520 };
+// What went over full mana as one was drunk: { given, over, lucky, lost, bad }, or null. `lucky` is
+// the part that was only too much because it gave more than usual, and counts for half (Jack).
+// `lost` is a share of a usual potion.
+WDW.overMana = function (look, c) {
+  const usual = WDW.MANA_POTIONS[c.spell], got = usual && look.detail.drank.find((g) => g.who === c.who && g.spell === c.spell && Math.abs(g.t - c.t) < 0.3);
+  if (!got) return null;
+  const given = got.amount + got.over, lucky = Math.min(got.over, Math.max(0, given - usual)), lost = (got.over - lucky / 2) / usual;
+  return { given: Math.round(given), over: Math.round(got.over), lucky: Math.round(lucky), lost, bad: lost >= 0.2 };
+};
+
 // What a new press replaces outright: in six logs the new one always lasted its own full time
 // from the press, and what was left of the old one was lost. Seconds each lasts at the least,
 // by points for what spends them; what a raider's own last where they run out counts first.

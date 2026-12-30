@@ -76,7 +76,7 @@ WDW.LOCKOUT = 120;
 WDW.stoneSpells = Object.keys(WDW.SPELLS).filter((id) => /Healthstone$/.test(WDW.SPELLS[id][1])).map(Number);
 
 const ELUNE = { name: "Elune's Light", spells: ["Elune's Light"], cooldown: 180, lasts: ["Elune's Light"], ifSeen: true };
-const TEA = { name: 'Thistle Tea', spells: ['Restore Energy'], cooldown: 300 };
+const TEA = { name: 'Thistle Tea', spells: ['Restore Energy'], cooldown: 300, always: true };
 const FRENZY = { name: 'Combat potion', spells: ['Major Frenzy Potion', 'Superior Frenzy Potion', 'Mighty Rage', 'Great Rage', 'Restore Mana'], cooldown: 120, lasts: ['Major Frenzy Potion', 'Superior Frenzy Potion', 'Mighty Rage', 'Great Rage'], potion: true, shared: WDW.potionSpells };
 const BREADTH = { name: "Blackhand's Breadth", spells: ["Blackhand's Breadth"], cooldown: 300, ifSeen: true, marksBoss: true };
 
@@ -150,6 +150,15 @@ const tea = (weight) => ({
     return all.length ? { value: all.reduce((sum, d) => sum + d.over, 0) / all.length, drunk: all } : null;
   },
   fix: (m) => { const worst = [...m.drunk].sort((a, b) => b.over - a.over)[0]; return `Drink Thistle Tea with 20 energy or less. At ${clock(worst.t)}, ${worst.over} of its ${worst.given} went over the cap.`; },
+});
+// A mana potion drunk too near full. Only there when it happened, and as heavy as what was lost.
+WDW.spiltMana = (weight) => ({
+  key: 'spilt', name: 'Mana potion wasted', weight, zero: 0, full: -1, show: (v) => `${v.toLocaleString('en-US')} mana`,
+  get(look) {
+    const bad = look.casts(WDW.potionSpells).filter((c) => c.t >= 0).map((c) => ({ t: c.t, ...WDW.overMana(look, c) })).filter((d) => d.bad);
+    return bad.length ? { value: bad.reduce((sum, d) => sum + d.over, 0), weight: weight * Math.min(1, bad.reduce((sum, d) => sum + d.lost, 0)), bad } : null;
+  },
+  fix: (m) => { const worst = [...m.bad].sort((a, b) => b.lost - a.lost)[0]; return `Drink mana potions once there is room for all of it. At ${clock(worst.t)}, ${worst.over.toLocaleString('en-US')} of its ${worst.given.toLocaleString('en-US')} mana went over full.`; },
 });
 // A finisher put over a stronger one of their own, which is gone at once: a full one ruined
 // costs half the weight, one that was nearly over or nearly as strong little. The mark is only as
