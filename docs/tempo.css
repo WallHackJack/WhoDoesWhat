@@ -399,3 +399,7 @@ img.spell { border-radius: 3px; flex: none; }
 .track > .tap { top: 0; bottom: 0; width: 1px; background: #e58cc8a0; pointer-events: none; } .key i.tap { background: #e58cc8; }
 .track .lifted.tapped { top: auto; bottom: 2px; }
 .tapped .taps { position: absolute; right: -3px; bottom: -2px; padding: 0 2px; font: 700 10px/11px system-ui, sans-serif; font-style: normal; color: #fff; background: #000; border-radius: 3px; }
+/* A proc in the row of what it is for, in steps where it stacks. */
+.track > .behind.step { border-radius: 2px 2px 0 0; box-shadow: inset -1px 0 0 #0006; }
+.track > .behind.step.wasted { box-shadow: inset 0 0 0 1px #ff3b30; }
+.track > .behind.tall { height: 100%; opacity: .5; } .track > .behind b { position: absolute; left: 3px; bottom: 1px; font: 700 10px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; pointer-events: none; }
