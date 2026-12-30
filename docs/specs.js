@@ -51,6 +51,8 @@ const nearlyDead = (look) => {
   const boss = look.bosses[0], low = boss && boss.hp.find(([, share]) => share <= 0.2);
   return low ? cross([[low[0], boss.died ?? look.detail.seconds]], look.main(boss)) : [];
 };
+// What gives way to Execute under a fifth of the boss's health: only counted before that.
+const untilExecute = (mark) => ({ ...mark, get: (look, within, kit) => mark.get(look, without(within, nearlyDead(look)), kit) });
 const finish = (spell, weight, zero, full) => ({
   key: 'finish', name: `${spell}s at the end`, weight, zero, full, show: (n) => n.toFixed(1) + ' a minute',
   get(look, all) {
@@ -144,7 +146,8 @@ sheet('fury', 'Warrior', 'Fury', 'Fury Warrior', 'damage', {
     own('Death Wish', 180), RECKLESS, RAGE, ELUNE, BREADTH, FRENZY,
   ],
   marks: [
-    rate('bloodthirst', 'Bloodthirsts', 'Bloodthirst', 20, 2.5, 6.6, 'Save 30 rage for Bloodthirst as it comes back.'),
+    // Icy Veins: under 20% Execute goes first below 2,000 attack power, but Whirlwind stays on top.
+    untilExecute(rate('bloodthirst', 'Bloodthirsts', 'Bloodthirst', 20, 2.5, 6.6, 'Save 30 rage for Bloodthirst as it comes back.')),
     rate('whirlwind', 'Whirlwinds', 'Whirlwind', 20, 2, 6, ready('Whirlwind')),
     finish('Execute', 14, 5, 28),
     rate('reckless', 'Reckless Swings', 'Reckless Swings', 10, 1, 3.6, 'Reckless Swings pays for the rest: press it when short on rage.'),
@@ -164,11 +167,12 @@ sheet('arms', 'Warrior', 'Arms', 'Arms Warrior', 'damage', {
     every('Heroic Strike', ['Heroic Strike', 'Cleave'], { says: 'Cleave too', optional: true }), own('Sweeping Strikes', 30, { saved: true }), RECKLESS, RAGE, ELUNE, BREADTH, FRENZY,
   ],
   marks: [
-    rate('mortal', 'Mortal Strikes', 'Mortal Strike', 20, 3, 7.2, 'Save 30 rage for Mortal Strike as it comes back.'),
+    // Icy Veins: under 20% never wait for Mortal Strike's rage, and Slam comes after Execute.
+    untilExecute(rate('mortal', 'Mortal Strikes', 'Mortal Strike', 20, 3, 7.2, 'Save 30 rage for Mortal Strike as it comes back.')),
     kept('rend', 'Rend', 'Rend', 16, 0.55, 0.95),
     rate('overpower', 'Overpowers', 'Overpower', 14, 1.2, 4.7, 'Every Bloodthrill is a cheap Overpower.'),
     rate('spearing', 'Spearing Strikes', 'Spearing Strike', 10, 2, 3.9, 'Spearing Strike gives rage: press it whenever it is ready and rage is under 80.'),
-    rate('slam', 'Slams', 'Slam', 8, 1, 3.5, 'Fit in more Slams while you can stand still.'),
+    untilExecute(rate('slam', 'Slams', 'Slam', 8, 1, 3.5, 'Fit in more Slams while you can stand still.')),
     finish('Execute', 10, 6, 22),
     worn('shout', 'Battle Shout', 'Battle Shout', 6, 0.6, 0.98),
     big(12, [RAGE, ELUNE, FRENZY]),
