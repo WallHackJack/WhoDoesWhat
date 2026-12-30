@@ -117,8 +117,11 @@ function all(look) {
     for (const b of bleeds) b.lost = less(b.lost);
     // Half of what bad luck with criticals took is given back.
     const judged = Math.min(1, got + Math.max(0, Math.min(m.usual, limit) / most - got) / 2);
+    // One that never went off: its target died first, or the rogue did, or it got away or took nothing.
+    const victim = detail.units.get(m.on), ends = m.t + WINDOW + 0.5, dies = Math.min(victim && victim.died >= m.t - 0.1 ? victim.died : Infinity, detail.kill ? detail.seconds : Infinity);
+    const never = m.landed !== null || !m.points ? null : look.dead.some(([a]) => a >= m.t && a <= Math.min(ends, dies)) ? 'own' : dies <= ends ? 'died' : 'gone';
     const excused = m.landed === null || !m.points || m.away > 1.5;
-    return { ...m, most, scale: own * CAPS[m.worth], capped, bleeds, hemos, landedHemos, hemo, slice: share(['Slice and Dice'], 'self', 'me', m.within), share: got, judged,
+    return { ...m, never, left: dies - m.t, most, scale: own * CAPS[m.worth], capped, bleeds, hemos, landedHemos, hemo, slice: share(['Slice and Dice'], 'self', 'me', m.within), share: got, judged,
       full: m.worth >= top, exact: capped && m.worth === top, burstLost: { points: less(Math.min(at5, most) - m.burst), hemos: less(Math.max(0, ENOUGH - landedHemos) * storedOf(m.worth, 'Hemorrhage', mean('Hemorrhage'))),
         hemo: hemo < 0.97 ? less((1 - hemo) * bleeds.reduce((sum, b) => sum + storedOf(m.worth, b.name, b.amount), 0) * 0.4) : 0 },
       rank: excused ? null : LEVELS.filter((from) => judged >= from).length,
@@ -145,6 +148,16 @@ WDW.markDamage = (weight, zero, full) => ({
     return { value: all.reduce((sum, m) => sum + m.judged, 0) / all.length, why: most && most[0], bad: [...all].filter((m) => m.rank < 2).sort((a, b) => a.judged - b.judged).slice(0, 3).map((m) => m.t).sort((a, b) => a - b) };
   },
   fix: (m) => `Get more into each Death Mark's six seconds${m.why ? `. What cost the most: ${m.why}` : ''}.${m.bad.length ? ` The weakest: ${m.bad.map(clock).join(', ')}.` : ''}`,
+});
+
+// One whose target died first did nothing at all: heavily charged, however good the others were (Jack).
+WDW.markDuds = (weight) => ({
+  key: 'duds', name: 'Death Marks that never went off', weight, zero: 0, full: -1, show: (v) => `${v}x`,
+  get(look) {
+    const bad = WDW.deathMarks(look).filter((m) => m.never === 'died');
+    return bad.length ? { value: bad.length, weight: weight / 2 * Math.min(2, bad.length), bad } : null;
+  },
+  fix: (m) => `Eviscerate when the target has under ${WINDOW} seconds to live: a Death Mark does nothing if it dies first. ${m.bad.length === 1 ? 'The one' : 'Those'} at ${m.bad.slice(0, 3).map((b) => clock(b.t)).join(', ')} never went off.`,
 });
 
 // ---------------------------------------------------------------------------
@@ -216,7 +229,7 @@ WDW.markTip = function (look, m) {
     if (m.stand.missing.length) out.append(el('div', 'mark-boosts', el('span', '', 'Would raise it more'), ...m.stand.missing.map((name) => el('span', 'boost', name))));
   }
   const [worst] = m.exact ? [] : causes(m);
-  const say = m.landed === null ? 'The target died or the fight ended before it went off.'
+  const say = m.landed === null ? (m.never === 'died' ? `The target died ${m.left.toFixed(1)} seconds after the press, before it went off. All of it was lost.` : m.never === 'own' ? "You died before it went off, so it isn't judged." : "It never did any damage: the target got away or couldn't be hurt. It isn't judged.")
     : m.away > 1.5 ? `The target couldn't be hit for ${m.away.toFixed(1)} of the ${WINDOW} seconds, so it isn't judged.`
     : m.capped ? `Hit its cap for ${m.points} combo point${m.points === 1 ? '' : 's'}: ${whole(m.stored - m.burst)} more was stored than it could deal.` + (m.full ? '' : ' Five points raise the cap.')
     : worst ? `Cost the most: ${worst[0]}, about ${whole(worst[1])} damage.` + (m.judged > m.share + 0.03 ? ' Few criticals too, and half of that is forgiven.' : '')

@@ -282,6 +282,7 @@ img.spell { border-radius: 3px; flex: none; }
 .volley .block .tile img { width: 100%; height: auto; max-width: 24px; margin: 0 auto; }
 .block .many { position: absolute; left: 0; right: 0; text-align: center; font-size: 11px; line-height: 13px; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
 .block.unhit { background: #ffffff1a; }
+.track .block.never { background: repeating-linear-gradient(135deg, #ff4b3e 0 4px, #a3211a 4px 8px); } .key i.never { background: #ff3b30; }
 .track .block.blast { width: 28px; }
 .block.blast.unhit .tile img { border: 2px solid #ff3b30; box-shadow: 0 0 3px #ff3b30a0; }
 .block.blast.crit .tile img { border-color: #ffd100; }

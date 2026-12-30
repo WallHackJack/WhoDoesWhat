@@ -123,7 +123,7 @@ const upToTheEnd = (mark, spell, on) => ({ ...mark, get(look, within, kit) {
   return mark.get(look, kill ? cross(within, WDW.spans.union([[0, seconds - LAST], ...look.up([spell], on, 'me')])) : within, kit);
 } });
 // Finishers that take a while to pay, by how long they last with 1 to 5 points.
-const SLOW = { 'Slice and Dice': [13, 17, 22, 26, 30], Rupture: [14, 16, 18, 20, 22], Rip: [12, 12, 12, 12, 12], 'Death Mark': [6, 6, 6, 6, 6] };
+const SLOW = { 'Slice and Dice': [13, 17, 22, 26, 30], Rupture: [14, 16, 18, 20, 22], Rip: [12, 12, 12, 12, 12] };
 // Those pressed with the boss nearly dead, which died with most of it unused:
 // [{ name, t, left }]. Its health, 8% or less, is how the raider could tell.
 WDW.tooLate = function (look) {
@@ -132,11 +132,10 @@ WDW.tooLate = function (look) {
   const health = (b, t) => (b.hp.filter(([at]) => at <= t).at(-1) || [0, 1])[1];
   for (const c of look.casts(Object.keys(SLOW))) {
     const name = look.name(c.spell), left = WDW.left(look, c), target = look.bosses.find((b) => b.guid === c.on);
-    if (c.t < 0 || c.failed || !c.points || left > 8 || left >= SLOW[name][Math.min(5, c.points) - 1] * (name === 'Death Mark' ? 1 : 0.5)) continue;
+    if (c.t < 0 || c.failed || !c.points || left > 8 || left >= SLOW[name][Math.min(5, c.points) - 1] * 0.5) continue;
     const alive = target ? [target] : look.bosses.filter((b) => b.hp.length && !(b.died < c.t));
     if (!alive.length || Math.min(...alive.map((b) => health(b, c.t))) > 0.08) continue;
-    // Its burst made it, or it had run out and there was still a little time to use it.
-    if (name === 'Death Mark' && look.detail.hits.some((h) => h.who === look.who && h.spell === name && h.t > c.t + 1)) continue;
+    // It had run out and there was still a little time to use it.
     if (name === 'Slice and Dice' && left > 4 && !look.isUp([name], 'self', 'me', c.t - 0.3)) continue;
     out.push({ name, t: c.t, left });
   }
@@ -253,7 +252,7 @@ const subtlety = {
   ],
   marks: [
     rate('marks', 'Death Marks', 'Death Mark', 20, 2.5, 5.4, 'Press Death Mark more often.', { grace: 8 }),
-    WDW.markDamage(24, 0.65, 0.95),
+    WDW.markDamage(24, 0.65, 0.95), WDW.markDuds(25),
     kept('garrote', 'Garrote', 'Garrote', 13, 0.6, 0.97),
     upToTheEnd(kept('rupture', 'Rupture', 'Rupture', 12, 0.55, 0.9, 8), 'Rupture', 'boss'),
     kept('hemorrhage', 'Hemorrhage', 'Hemorrhage', 10, 0.6, 0.95),
