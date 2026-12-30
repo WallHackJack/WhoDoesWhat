@@ -143,6 +143,7 @@ function leavingOut(row, look, name, counted, within = look.spans) {
   take('with the boss out of reach', without(whole, look.open));
   if (look.who) {
     take('on other targets', WDW.spans.union([...look.adds, ...without(look.elsewhere, within)]));
+    if (['Dire Cat Form', 'Cat Form'].some((f) => look.up([f], 'self', 'anyone').length)) take('on a Hurricane that was worth it', without(WDW.hops(look).filter((h) => h.worth).map((h) => [h.from, h.to]), within));
     take('in another form or stance', without(whole, within));
     take('to get it up again', whole);
   }
@@ -504,7 +505,10 @@ function groundLane(look, bar) {
     box.append(block);
   });
   const hits = all.reduce((n, g) => n + g.hits, 0);
-  if (!u) return lane(bar.name, `${all.length}x, ${whole(hits)} hits`, box, 'Each block is one Hurricane, as wide as it was channeled and as tall as the hits it landed. The number is its hits. Shown only where it was cast, never graded', [bar.name]);
+  // Was it worth leaving cat form for?
+  const cat = !u && look.up(['Dire Cat Form', 'Cat Form'], 'self', 'anyone').length > 0, hops = cat ? WDW.hops(look) : [], good = hops.filter((h) => h.worth).length;
+  const verdict = hops.map((h) => `${clock(h.from)} to ${clock(h.to)}: ${whole(h.rate)} a second against ${whole(h.usual)} on the boss, ${h.worth ? 'worth it' : 'not worth it'}`).join('. ');
+  if (!u) return lane(bar.name, `${all.length}x, ${whole(hits)} hits`, box, `Each block is one Hurricane, as wide as it was channeled and as tall as the hits it landed. The number is its hits. ${cat ? `Where the whole trip out of cat form did at least as much damage a second as the rest of the fight, that time isn't graded. ${verdict}` : 'Shown only where it was cast, never graded'}`, [bar.name]);
   return lane(bar.name, `${u.used} of ${u.possible}, ${whole(hits)} hits`, box, 'Each block is one Consecration, as wide as it burned and as tall as the hits it landed. The number is its hits', [bar.name]);
 }
 

@@ -265,6 +265,29 @@ WDW.bites = function (look) {
 // Both take 505 armor, and only one of them counts: in our logs swings on Sonya hit exactly
 // as hard with both on as with either, five Sunders under them each time.
 WDW.LESS_ARMOR = { name: 'Faerie Fire / CoR', spells: ['Faerie Fire', 'Curse of Recklessness'], each: true, afar: true, says: 'Faerie Fire or Curse of Recklessness. They take the same armor and do not add up, so either one counts' };
+// Every time a cat left the form for Hurricane: { from, to, rate, usual, worth }. It runs from the
+// last press as a cat to the form being back, dips and all, and `rate` is the damage a second
+// over that and the few seconds of getting going again. `usual` is the same over the rest of their
+// time on the boss. Where it did at least as well it was the right thing to do (Jack).
+const CAT_PRESSES = ['Shred', 'Rake', 'Rip', 'Shifting Power', 'Ferocious Bite', 'Claw', 'Ravage'], BACK = 4, DIP = 6;
+WDW.hops = function (look) {
+  if (look.hopped) return look.hopped;
+  const { seconds } = look.detail, forms = look.up(['Dire Cat Form', 'Cat Form'], 'self', 'anyone'), cats = look.casts(CAT_PRESSES), out = [];
+  for (const c of look.casts(['Hurricane']).filter((c) => c.t >= 0)) {
+    if (out.length && c.t < out.at(-1).to) continue;
+    const last = cats.findLast((x) => x.t < c.t), held = look.auras(['Hurricane'], 'self', 'me').find((a) => Math.abs(a.from - c.t) < 0.5);
+    const from = Math.max(0, c.t - DIP, last ? last.t + 1 : 0), back = forms.find(([a, b]) => a > c.t && b - a > 2), died = look.dead.find(([a]) => a > c.t);
+    const to = Math.min(seconds, back ? back[0] : Infinity, died ? died[0] : Infinity, held ? held.to + 30 : c.t + 40);
+    out.push({ from, to: Math.max(to, c.t) });
+  }
+  const dps = look.detail.dps[look.who] || [], over = (spans) => {
+    let sum = 0;
+    for (const [a, b] of spans) for (let s = Math.floor(a); s < b; s++) sum += (dps[s] || 0) * (Math.min(b, s + 1) - Math.max(a, s));
+    return length(spans) ? sum / length(spans) : 0;
+  };
+  const wide = (h) => [h.from, Math.min(seconds, h.to + BACK)], usual = over(WDW.spans.without(look.spans, WDW.spans.union(out.map(wide))));
+  return look.hopped = out.map((h) => { const rate = over([wide(h)]); return { ...h, rate, usual, worth: usual > 0 && rate >= usual }; });
+};
 const CAT_OPENER = [
   { name: 'Ravage', spells: ['Ravage', 'Shred', 'Pounce'] }, { name: 'Rake', spells: ['Rake'] },
   { name: 'Combat potion', any: true, spells: FRENZY.spells }, { name: 'Shred', spells: ['Shred'] },
@@ -275,11 +298,11 @@ const cat = {
   strikes: { spell: 'Ferocious Bite', name: 'Bites', low: true, all: (look) => WDW.bites(look).map((b) => ({ ...b, rank: b.good ? 3 : b.safe ? 1 : 0,
     has: [`${b.points} points`, b.energy === null ? 'free' : `${b.energy} energy${b.clear ? ' on Clearcasting' : ''}`, b.rip ? `${b.rip.toFixed(1)} seconds of Rip left` : b.dry ? 'nothing bleeding on the target, where any bleed would add 10 to 16%' : 'no Rip up', ...(b.last ? ['the boss about to die'] : [])] })) },
   opener: CAT_OPENER,
-  // Only the time in cat form is a cat's to answer for.
+  // Only the time in cat form is a cat's to answer for, and not a Hurricane that was worth it.
   within: (look) => {
     const cats = look.casts(['Shred', 'Rake', 'Rip', 'Shifting Power', 'Ferocious Bite', 'Claw', 'Ravage']);
     if (cats.length < 8) return [];
-    return WDW.spans.without(look.spans, look.up(['Dire Bear Form', 'Bear Form'], 'self', 'anyone'));
+    return WDW.spans.without(WDW.spans.without(look.spans, look.up(['Dire Bear Form', 'Bear Form'], 'self', 'anyone')), WDW.hops(look).filter((h) => h.worth).map((h) => [h.from, h.to]));
   },
   bars: [
     { name: 'Rip', on: 'boss', spells: ['Rip'] },
