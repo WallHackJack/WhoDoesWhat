@@ -144,7 +144,7 @@ function leavingOut(row, look, name, counted, within = look.spans) {
   take('with the boss out of reach', without(whole, look.open));
   if (look.who) {
     take('on other targets', WDW.spans.union([...look.adds, ...without(look.elsewhere, within)]));
-    if (['Dire Cat Form', 'Cat Form'].some((f) => look.up([f], 'self', 'anyone').length)) take('on a Hurricane that was worth it', without(WDW.hops(look).filter((h) => h.worth).map((h) => [h.from, h.to]), within));
+    take('on area damage that was worth it', without(look.graded ? WDW.worthIt(look) : [], within));
     take('in another form or stance', without(whole, within));
     take('to get it up again', whole);
   }
@@ -498,14 +498,17 @@ const RANKS = [['Poor', 'F'], ['Fine', 'C'], ['Good', 'A'], ['Perfect', 'S']];
 // Ground that burns: a block for each, as wide as it burned and as tall as it hit often.
 const BURNS = 8;
 function groundLane(look, bar) {
-  const { seconds } = look.detail, all = ((look.detail.ground || {})[look.who] || []).filter((g) => g.t >= 0 || g.hits), u = bar.cooldown ? look.uses(bar.spells, bar.cooldown) : null;
-  const held = u ? [] : look.auras(bar.spells, 'self', 'me'), ends = (g) => { const a = held.find((x) => Math.abs(x.from - g.t) < 0.5); return u ? g.t + BURNS : a ? a.to : g.t + 10; };
+  const { seconds } = look.detail, all = ((look.detail.ground || {})[look.who] || []).filter((g) => bar.spells.includes(g.spell) && (g.t >= 0 || g.hits)), u = bar.cooldown ? look.uses(bar.spells, bar.cooldown) : null;
+  const held = u ? [] : look.auras(bar.spells, 'self', 'me'), ends = (g) => { const a = held.find((x) => Math.abs(x.from - g.t) < 0.5); return u ? g.t + BURNS : a ? a.to : WDW.CHANNELS.includes(bar.name) && g.hits ? g.last : bar.name === 'Arcane Explosion' ? g.t + 1.5 : g.t + (bar.name === 'Flamestrike' ? 8 : 10); };
   const box = colored(track(look, 'blocks ground'), bar), most = Math.max(...all.map((g) => g.hits), 1), scale = railWidth() / seconds;
+  // Whether it was worth what else they could have done.
+  const trips = look.graded && !u ? WDW.trips(look) : [], tripOf = (g) => trips.find((h) => g.t >= h.from - 0.1 && g.t <= h.to), mine = trips.filter((h) => all.some((g) => tripOf(g) === h));
+  const verdict = (g) => { const h = tripOf(g); return h ? `. ${clock(h.from)} to ${clock(h.to)} did ${whole(h.rate)} damage a second, against ${whole(h.usual)} on the boss: ${h.worth ? 'worth it, so nothing else is asked for meanwhile' : 'less than that, so graded as usual'}` : ''; };
   if (u) box.append(...idleLines(look, bar, u));
   all.forEach((g, i) => {
     const from = Math.max(0, g.t), to = Math.min(seconds, ends(g), all[i + 1] ? all[i + 1].t : Infinity), px = (to - from) * scale, foes = g.foes.size;
     const block = piece('block', from, to, seconds, g.hits ? `${g.hits} hit${g.hits === 1 ? '' : 's'}, ${whole(g.amount)} damage` : 'It hit nothing',
-      `${g.t < 0 ? 'Put down before the pull' : `Pressed at ${clock(g.t)}`}${u ? '' : `, channeled for ${(to - from).toFixed(1)} seconds`}${g.hits ? `, hit ${foes === 1 ? 'one enemy' : foes + ' enemies'}${g.crits ? `, ${g.crits} critical` : ''}` : ''}`);
+      `${g.t < 0 ? 'Put down before the pull' : `Pressed at ${clock(g.t)}`}${u || !WDW.CHANNELS.includes(bar.name) ? '' : `, channeled for ${(to - from).toFixed(1)} seconds`}${g.hits ? `, hit ${foes === 1 ? 'one enemy' : foes + ' enemies'}${g.crits ? `, ${g.crits} critical` : ''}` : ''}${verdict(g)}`);
     block.style.height = `calc(18px + (100% - 18px) * ${(g.hits / most).toFixed(3)})`;
     if (!g.hits) block.classList.add('unhit');
     const face = px >= FACE + 4 && WDW.spellPicture(bar.name, FACE);
@@ -514,10 +517,7 @@ function groundLane(look, bar) {
     box.append(block);
   });
   const hits = all.reduce((n, g) => n + g.hits, 0);
-  // Was it worth leaving cat form for?
-  const cat = !u && look.up(['Dire Cat Form', 'Cat Form'], 'self', 'anyone').length > 0, hops = cat ? WDW.hops(look) : [], good = hops.filter((h) => h.worth).length;
-  const verdict = hops.map((h) => `${clock(h.from)} to ${clock(h.to)}: ${whole(h.rate)} a second against ${whole(h.usual)} on the boss, ${h.worth ? 'worth it' : 'not worth it'}`).join('. ');
-  if (!u) return lane(bar.name, `${all.length}x, ${whole(hits)} hits`, box, `Each block is one Hurricane, as wide as it was channeled and as tall as the hits it landed. The number is its hits. ${cat ? `Where the whole trip out of cat form did at least as much damage a second as the rest of the fight, that time isn't graded. ${verdict}` : 'Shown only where it was cast, never graded'}`, [bar.name]);
+  if (!u) return lane(bar.name, `${all.length}x, ${whole(hits)} hits`, box, `Each block is one ${bar.name}, as wide as it lasted and as tall as the hits it landed. The number is its hits. ${trips.length ? `Where that time did at least as much damage a second as the rest of the fight, nothing else is asked for meanwhile: ${mine.filter((h) => h.worth).length} of ${mine.length} here` : 'Shown only where it was cast, never graded'}`, [bar.name]);
   return lane(bar.name, `${u.used} of ${u.possible}, ${whole(hits)} hits`, box, 'Each block is one Consecration, as wide as it burned and as tall as the hits it landed. The number is its hits', [bar.name]);
 }
 
@@ -1026,6 +1026,8 @@ function helpLanes(look, names) {
 
 function raiderFight(raider, index) {
   const { who, sheet, pulls } = raider, { detail } = shown.pulls[index], look = WDW.look(detail, who), grade = pulls[index];
+  // Whether area damage has a say in this sheet's grade (specs.js).
+  look.graded = sheet.role === 'damage';
   if (!look.mine.some((c) => c.t >= 0)) return [];
   const kit = kits[who] || new Set(), has = (bar) => (!bar.ifSeen || bar.spells.some((s) => kit.has(s))) && (!bar.optional || look.casts(bar.spells).length > 0);
   const within = sheet.within ? sheet.within(look) : look.spans;

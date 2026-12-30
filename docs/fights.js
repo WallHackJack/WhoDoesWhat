@@ -13,7 +13,7 @@
 //     health: { [who] = [[t, share]] },   how full each raider was, 0 to 1
 //     mana:   { [who] = { cap, at: [[t, mana, cost]], got: [[t, spell, amount]] } },   `got` is what came all at once
 //     form, aspect: { [who] = second },                  from when theirs is known (WDW.FORMS); not there: the log can't tell
-//     ground: { [who] = [{ t, hits, crits, amount, foes }] },   each Consecration or Hurricane with all it did
+//     ground: { [who] = [{ t, spell, last, hits, crits, amount, foes }] },   each press of what hits an area (GROUND) with all it did
 //     rage:   { [who] = [[t, rage, cost]] },   out of 100 on every line that has it; null when they lived on something else
 //     dropped: [{ t, who, points }],   combo points left on a living target by building on another
 //     dps:    { [who] = [damage in each second] },
@@ -49,7 +49,10 @@ for (const [slot, seconds, names] of [['Air', 300, 'Windfury,Grace of Air,Windwa
 const AIR = /^(?:Windfury|Grace of Air|Grounding|Windwall|Nature Resistance|Tranquil Air|Sentry) Totem$|^Totemic Recall$/;
 // No class has both.
 const CURES = new RegExp(`^(?:${WDW.DISPELS.join('|')})$`);
-const GROUND = ['Consecration', 'Hurricane'];
+// What hits an area: how soon after the press its damage can come, and for how long.
+const GROUND = { Consecration: [0.6, 10.7], Hurricane: [0.6, 10.7], Volley: [0.6, 10.7], Blizzard: [0.6, 10.7], 'Rain of Fire': [0.6, 10.7], Hellfire: [0.6, 15.7], Flamestrike: [-0.1, 10], 'Arcane Explosion': [-0.1, 1.5] };
+// Its damage goes by another name.
+const areaOf = (name) => (name === 'Hellfire Effect' ? 'Hellfire' : name);
 const TOTEM_SECONDS = 300, CRUSADER = 15;
 // A judgement hits by its seal's name.
 const FLIES = 4, comesOf = (hit, cast) => hit === cast || (cast === 'Judgement' && /^Judgement of/.test(hit));
@@ -245,7 +248,7 @@ WDW.fightReader = function (gaps = false) {
     if (mine && crit && tick && WDW.BLEED_TICKS[name]) detail.crits.push({ t, who, spell: name, on: f[5], amount });
     if (mine && !swing && !tick) landed(who, name, f[5], t, amount, crit);
     if (mine && WDW.BLASTS.includes(+f[9])) blasted(f, t, amount, crit);
-    if (mine && GROUND.includes(name)) burned(who, f[5], t, amount, crit);
+    if (mine && GROUND[areaOf(name)]) burned(who, areaOf(name), f[5], t, amount, crit);
     if (mine && marking[who]) stored(marking[who], f[5], t, name, amount, crit);
     count(tallyOf(who).damage, mine ? name : `${name} (${f[2]})`, amount, crit);
   }
@@ -388,13 +391,15 @@ WDW.fightReader = function (gaps = false) {
 
   // Consecration burns once a second for eight, Hurricane once a second while channeled, the first time a second after the press, so what comes
   // sooner is still the one before.
-  const laid = (t) => ({ t, hits: 0, crits: 0, amount: 0, foes: new Set() });
-  function burned(who, on, t, amount, crit) {
+  const laid = (t, spell) => ({ t, spell, last: t, hits: 0, crits: 0, amount: 0, foes: new Set() });
+  function burned(who, spell, on, t, amount, crit) {
+    const [soon, late] = GROUND[spell];
     const all = detail.ground[who] = detail.ground[who] || [];
-    let one = all.findLast((g) => g.t <= t - 0.6 && t - g.t < 10.7);
+    let one = all.findLast((g) => g.spell === spell && g.t <= t - soon && t - g.t < late);
     // Put down just before the pull.
-    if (!one) { one = laid(t - 1); all.push(one); all.sort((a, b) => a.t - b.t); }
+    if (!one) { one = laid(t - Math.max(0, soon), spell); all.push(one); all.sort((a, b) => a.t - b.t); }
     one.hits++;
+    one.last = t;
     one.amount += amount;
     if (crit) one.crits++;
     one.foes.add(on);
@@ -455,7 +460,7 @@ WDW.fightReader = function (gaps = false) {
     // What it cured can be logged just ahead of the press.
     if (cured && cured.who === who && cured.spell === spell && cured.on === f[5] && at - cured.at < 0.2) { mine.cured = cured.names; cured = null; }
     recent.push(mine);
-    if (detail && GROUND.includes(f[10])) (detail.ground[who] = detail.ground[who] || []).push(laid(at - started));
+    if (detail && GROUND[f[10]]) (detail.ground[who] = detail.ground[who] || []).push(laid(at - started, f[10]));
     if (detail && f[10] === 'Death Mark') detail.marks.push(marking[who] = { t: at - started, who, on: mine.on, power: +f[16] || 0, hits: [] });
     if (detail && mine.on && detail.units.has(mine.on)) stretch(detail.units.get(mine.on).shot, at - started);
     if (detail) detail.casts.push({ ...mine, t: at - started, begun: since - started });

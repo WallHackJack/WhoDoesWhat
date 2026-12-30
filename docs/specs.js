@@ -628,7 +628,14 @@ sheet('restoshaman', 'Shaman', 'Restoration', 'Restoration Shaman', 'healer', {
 
 WDW.SHEETS.push(...sheets);
 // Any druid may stop for one. Only shown where they did, and never graded.
-for (const s of WDW.SHEETS) if (s.className === 'Druid') s.bars.push({ name: 'Hurricane', spells: ['Hurricane'], ground: true, optional: true });
+const AREAS = { Druid: ['Hurricane'], Hunter: ['Volley'], Mage: ['Blizzard', 'Flamestrike', 'Arcane Explosion'], Warlock: ['Rain of Fire', 'Hellfire'] };
+for (const s of WDW.SHEETS) for (const name of AREAS[s.className] || []) s.bars.push({ name, spells: [name], ground: true, optional: true });
+// Area damage that did at least as much as their single target is good play (Jack), so nothing
+// else is asked for meanwhile. The cat has its own way of saying so (sheets.js).
+for (const s of WDW.SHEETS) if (AREAS[s.className] && s.role === 'damage' && s.key !== 'cat') {
+  const all = s.whole = s.within || ((look) => look.spans);
+  s.within = (look) => without(all(look), WDW.worthIt(look));
+}
 // Everything taken off somebody, by whoever can: shown in a fight where they did, never graded.
 for (const s of WDW.SHEETS) if (['Druid', 'Priest', 'Paladin', 'Shaman', 'Mage'].includes(s.className)) s.bars.push({ name: 'Dispels', spells: WDW.DISPELS, cures: true, optional: true });
 

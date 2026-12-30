@@ -234,6 +234,11 @@ class Look {
   get active() {
     if (this.activeSpans) return this.activeSpans;
     const channels = this.detail.auras.filter((a) => a.by === this.who && WDW.CHANNELS.includes(this.name(a.spell))).map((a) => [a.from, a.to]);
+    // Rain of Fire leaves no buff to go by, only its damage, up to the next press.
+    for (const g of this.detail.ground[this.who] || []) if (WDW.CHANNELS.includes(g.spell) && g.hits && g.t >= 0) {
+      const next = this.mine.find((c) => c.t > g.t + 0.1);
+      channels.push([g.t, Math.max(g.t, Math.min(g.last, next ? next.begun : Infinity))]);
+    }
     return this.activeSpans = cross(union([...this.mine.filter((c) => c.t >= 0).map((c) => [Math.max(0, c.begun), Math.max(c.t, c.begun + (c.energy === null ? 1.5 : 1)) + 0.1]), ...channels]), this.alive);
   }
   deadSpans() {
@@ -352,6 +357,13 @@ WDW.sheetsFor = (className, spec) => WDW.SHEETS.filter((s) => s.className === cl
 // for one too short to say anything about.
 const SHORTEST = 45;
 WDW.grade = function (sheet, detail, who, kit) {
+  const best = gradeOver(sheet, detail, who, kit);
+  // Leaving out area damage that was worth it (sheets.js) is there to help, never to cost.
+  if (!sheet.whole || !WDW.worthIt(WDW.look(detail, who)).length) return best;
+  const whole = gradeOver({ ...sheet, within: sheet.whole }, detail, who, kit);
+  return !best || (whole && whole.score > best.score) ? whole : best;
+};
+function gradeOver(sheet, detail, who, kit) {
   const look = WDW.look(detail, who), within = sheet.within ? sheet.within(look) : look.spans;
   // Not there, or only for the first moments of it.
   const seconds = length(look.paced(within));
@@ -372,7 +384,7 @@ WDW.grade = function (sheet, detail, who, kit) {
   // And up for the big hits they took for others (mechanics.js).
   const score = Math.min(100, before + WDW.soakPoints(detail, who));
   return { score, letter: WDW.letter(score), marks, seconds, played, ready: ready ? before - played : 0, soaked: score - before };
-};
+}
 
 // What each raider pressed at any time that night, by name: a racial or trinket nobody
 // saw them use is one they may not have.

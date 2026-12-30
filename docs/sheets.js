@@ -274,6 +274,13 @@ WDW.bites = function (look) {
 // Both take 505 armor, and only one of them counts: in our logs swings on Sonya hit exactly
 // as hard with both on as with either, five Sunders under them each time.
 WDW.LESS_ARMOR = { name: 'Faerie Fire / CoR', spells: ['Faerie Fire', 'Curse of Recklessness'], each: true, afar: true, says: 'Faerie Fire or Curse of Recklessness. They take the same armor and do not add up, so either one counts' };
+// Damage a second over these stretches, adds and all.
+function rateOver(look, spans) {
+  const dps = look.detail.dps[look.who] || [];
+  let sum = 0;
+  for (const [a, b] of spans) for (let s = Math.floor(a); s < b; s++) sum += (dps[s] || 0) * (Math.min(b, s + 1) - Math.max(a, s));
+  return length(spans) ? sum / length(spans) : 0;
+}
 // Every time a cat left the form for Hurricane: { from, to, rate, usual, worth }. It runs from the
 // last press as a cat to the form being back, dips and all, and `rate` is the damage a second
 // over that and the few seconds of getting going again. `usual` is the same over the rest of their
@@ -289,14 +296,33 @@ WDW.hops = function (look) {
     const to = Math.min(seconds, back ? back[0] : Infinity, died ? died[0] : Infinity, held ? held.to + 30 : c.t + 40);
     out.push({ from, to: Math.max(to, c.t) });
   }
-  const dps = look.detail.dps[look.who] || [], over = (spans) => {
-    let sum = 0;
-    for (const [a, b] of spans) for (let s = Math.floor(a); s < b; s++) sum += (dps[s] || 0) * (Math.min(b, s + 1) - Math.max(a, s));
-    return length(spans) ? sum / length(spans) : 0;
-  };
-  const wide = (h) => [h.from, Math.min(seconds, h.to + BACK)], usual = over(WDW.spans.without(look.spans, WDW.spans.union(out.map(wide))));
-  return look.hopped = out.map((h) => { const rate = over([wide(h)]); return { ...h, rate, usual, worth: usual > 0 && rate >= usual }; });
+  const wide = (h) => [h.from, Math.min(seconds, h.to + BACK)], usual = rateOver(look, WDW.spans.without(look.spans, WDW.spans.union(out.map(wide))));
+  return look.hopped = out.map((h) => { const rate = rateOver(look, [wide(h)]); return { ...h, rate, usual, worth: usual > 0 && rate >= usual }; });
 };
+// The same for those who need no other form for it: { from, to, rate, usual, worth } for every
+// stretch of nothing but area spells, from the first press to the next of anything else, with up
+// to three idle seconds on either side. It has to hit two enemies or more.
+const AREA = ['Hurricane', 'Volley', 'Blizzard', 'Rain of Fire', 'Hellfire', 'Flamestrike', 'Arcane Explosion'], IDLE = 3;
+WDW.sweeps = function (look) {
+  if (look.swept) return look.swept;
+  const { seconds } = look.detail, all = look.mine.filter((c) => c.t >= 0 && !WDW.SPELLS[c.spell] && look.name(c.spell) !== 'Auto Shot').sort((a, b) => a.t - b.t), laid = look.detail.ground[look.who] || [], out = [];
+  let done = 0;
+  all.forEach((c, i) => {
+    const name = look.name(c.spell), began = Math.max(0, Math.min(c.begun, c.t)), next = all[i + 1] ? Math.max(c.t, Math.min(all[i + 1].begun, all[i + 1].t)) : seconds;
+    const g = laid.find((x) => x.spell === name && Math.abs(x.t - c.t) < 0.3), held = WDW.CHANNELS.includes(name) && look.auras([name], 'self', 'me').find((a) => Math.abs(a.from - c.t) < 0.6);
+    const ends = Math.min(next, Math.max(c.t + 1.5, held ? held.to : WDW.CHANNELS.includes(name) && g ? g.last : 0));
+    if (AREA.includes(name)) {
+      const from = Math.max(began - IDLE, Math.min(began, done)), to = Math.min(next, ends + IDLE), last = out.at(-1), foes = g ? g.foes.size : 0;
+      if (last && from - last.to < 0.5) { last.to = to; last.foes = Math.max(last.foes, foes); } else out.push({ from, to, foes });
+    }
+    done = ends;
+  });
+  const usual = rateOver(look, WDW.spans.without(WDW.spans.without(look.spans, look.elsewhere), WDW.spans.union(out.map((h) => [h.from, h.to]))));
+  return look.swept = out.map((h) => { const rate = rateOver(look, [[h.from, h.to]]); return { ...h, rate, usual, worth: usual > 0 && h.foes > 1 && rate >= usual }; });
+};
+// Whichever of the two fits how they fought, and when it was worth it.
+WDW.trips = (look) => (look.casts(CAT_PRESSES).length < 8 ? WDW.sweeps(look) : WDW.hops(look));
+WDW.worthIt = (look) => WDW.spans.union(WDW.trips(look).filter((h) => h.worth).map((h) => [h.from, h.to]));
 const CAT_OPENER = [
   { name: 'Ravage', spells: ['Ravage', 'Shred', 'Pounce'] }, { name: 'Rake', spells: ['Rake'] },
   { name: 'Combat potion', any: true, spells: FRENZY.spells }, { name: 'Shred', spells: ['Shred'] },
@@ -308,11 +334,8 @@ const cat = {
     has: [`${b.points} points`, b.energy === null ? 'free' : `${b.energy} energy${b.clear ? ' on Clearcasting' : ''}`, b.rip ? `${b.rip.toFixed(1)} seconds of Rip left` : b.dry ? 'nothing bleeding on the target, where any bleed would add 10 to 16%' : 'no Rip up', ...(b.last ? ['the boss about to die'] : [])] })) },
   opener: CAT_OPENER,
   // Only the time in cat form is a cat's to answer for, and not a Hurricane that was worth it.
-  within: (look) => {
-    const cats = look.casts(['Shred', 'Rake', 'Rip', 'Shifting Power', 'Ferocious Bite', 'Claw', 'Ravage']);
-    if (cats.length < 8) return [];
-    return WDW.spans.without(WDW.spans.without(look.spans, look.up(['Dire Bear Form', 'Bear Form'], 'self', 'anyone')), WDW.hops(look).filter((h) => h.worth).map((h) => [h.from, h.to]));
-  },
+  whole: (look) => (look.casts(CAT_PRESSES).length < 8 ? [] : WDW.spans.without(look.spans, look.up(['Dire Bear Form', 'Bear Form'], 'self', 'anyone'))),
+  within: (look) => WDW.spans.without(cat.whole(look), WDW.worthIt(look)),
   bars: [
     { name: 'Rip', on: 'boss', spells: ['Rip'] },
     // 10 to 16% by druid in our logs, told from 39 Bites with no bleed on the target, with points,
