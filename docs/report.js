@@ -1,4 +1,4 @@
-// One raid's report, laid out like the addon's Consumes tab (Views/ConsumesView.lua):
+// One raid's report, laid out like the addon's Reports tab (Views/ConsumesView.lua):
 // everything used, a card per raider and one per fight, each opening to show more.
 (function (WDW) {
 'use strict';
@@ -30,9 +30,9 @@ WDW.displayName = function (name) {
 };
 
 // Copper for one of `item`, 0 for a conjured one, undefined if nobody knows. A shared
-// raid brings its own `prices`, which only what its reader pasted into a saved file beats.
+// raid brings its own `prices`, which only what its reader pasted beats.
 WDW.priceOf = (item, prices) => (WDW.FREE.includes(item) ? 0
-  : prices ? (WDW.saved ? WDW.ownPrice(item) : undefined) ?? prices[item] : WDW.listPrice(item));
+  : prices ? WDW.ownPrice(item) ?? prices[item] : WDW.listPrice(item));
 // And for one use of it.
 const useCost = (item, prices) => {
   const price = WDW.priceOf(item, prices);

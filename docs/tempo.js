@@ -82,12 +82,9 @@ function track(look, className = '', reach = false, lasting = false) {
   }
   if (reach && !look.who) for (const [a, b] of look.adds) box.append(piece('away adds', a, b, seconds, 'On something else', `Hitting adds ${clock(a)} to ${clock(b)}, so not graded`));
   for (const [a, b] of look.dead) box.append(piece('dead', a, b, seconds, 'Dead', `${clock(a)} to ${clock(b)}`));
-  // Another main target, from its spawn to its death.
+  // Another main target, from its spawn to its death. Where targets take turns a row of its own says
+  // so (`whoseLane`): stretches through every row were too much (Jack).
   for (const f of look.focus) if (!f.brief && !f.turn) box.append(piece('turned', f.from, f.to, seconds));
-  look.stages.forEach((s, i) => {
-    const both = s.names.length > 1, shared = look.focus[0].shared;
-    box.append(piece('turned brief' + (shared && i !== 1 ? ' plain' : ''), s.from, s.to, seconds, `On ${s.names.join(' or ')}`, `The main target${both ? 's' : ''} ${clock(s.from)} to ${clock(s.to)}, ${both ? 'as they share their health. What is kept on either counts' : `as ${shared ? 'the other takes next to no damage' : 'most of the raid was on it'}. What is kept on a target is judged on this one`}`));
-  });
   for (const m of look.marked) box.append(piece(m.look, m.from, m.to, seconds, m.name, `${clock(m.from)} to ${clock(m.to)}, ${m.to - m.from < 0.5 ? 'under a second' : m.to - m.from < 1.5 ? '1 second' : `${Math.round(m.to - m.from)} seconds`}: ${m.says}. Graded as usual`));
   for (const h of look.held) box.append(piece('held', h.from, h.to, seconds, h.says, `${h.spell}, ${clock(h.from)} to ${clock(h.to)}, ${h.graded ? 'and it can be dodged, so this time is graded' : "so this time isn't graded"}`));
   for (const [a, b] of look.brief) box.append(piece('turned brief', a, b, seconds, 'Totems are the main target', `${clock(a)} to ${clock(b)}, so what is kept on the boss isn't counted`));
@@ -196,7 +193,7 @@ function keptLane(look, bar, on, within = bar.afar && on !== 'self' ? look.afarS
   const mine = look.who && !bar.each && !((bar.stacks || bar.by === 'anyone') && on !== 'self') && !bar.presses && !bar.proc && !spends(bar) && on !== 'raid' && WDW.spellPicture([bar.name, ...bar.spells]) ? look.casts(bar.spells).filter((c) => c.t >= 0 && (on === 'self' || bosses.includes(c.on))) : [];
   const pressed = mine, often = mine.length > seconds / 8;
   const box = colored(track(look, (bar.proc ? 'proc' : 'kept') + (bar.presses || spends(bar) ? ' marked' : pressed.length ? ' marked' : ''), !['self', 'raid'].includes(on) && (bar.afar || (look.far && WDW.farOff(bar.spells, 'boss')) ? 'afar' : true), WDW.lasts(bar.spells, on)), bar);
-  const auras = look.auras(bar.spells, on, bar.by || 'me');
+  const auras = bar.passed ? look.passed(bar.spells) : look.auras(bar.spells, on, bar.by || 'me');
   // Every press by anybody that put it up again, and where it came from no press the log has.
   // What others gave a raider, like Battle Shout, is marked beside the raider's own presses of it.
   const given = on === 'self' && bar.by === 'anyone' && !!look.who;
@@ -217,11 +214,11 @@ function keptLane(look, bar, on, within = bar.afar && on !== 'self' ? look.afarS
     for (const a of [...auras].sort((x, y) => x.from - y.from || y.to - x.to)) {
       const last = turns.at(-1), name = look.name(a.spell);
       if (last && a.to <= last.to) continue;
-      if (last && last.name === name && a.from <= last.to + 0.5) { last.to = a.to; last.by.add(a.by); }
+      if (last && last.name === name && a.from <= last.to + 0.5 && !(bar.passed && !last.by.has(a.by))) { last.to = a.to; last.by.add(a.by); }
       else turns.push({ name, from: last ? Math.max(a.from, last.to) : a.from, to: a.to, by: new Set([a.by]) });
     }
     for (const { name, from, to, by } of turns) {
-      const line = `${clock(from)} to ${clock(to)}, from ${[...by].map(WDW.displayName).join(' and ')}`, up = piece('up', from, to, seconds, name, line);
+      const line = `${clock(from)} to ${clock(to)}, from ${[...by].map(WDW.displayName).join(' and ')}`, up = piece(bar.passed && !by.has(look.who) ? 'up elsewhere' : 'up', from, to, seconds, name, line + (bar.passed && !by.has(look.who) ? ', who cast it over theirs' : ''));
       up.style.setProperty('--hue', WDW.spellHue([name]) || 'var(--up)');
       box.append(up);
       if ((to - from) / seconds * railWidth() >= 14 && !strokes.some((s) => Math.abs(s.t - from) < 1)) strokes.push({ t: from, name, by: [...by][0], n: 0 });
@@ -287,11 +284,12 @@ function keptLane(look, bar, on, within = bar.afar && on !== 'self' ? look.afarS
     pips.push(s.t);
     box.prepend(pip);
   }
-  const share = look.share(bar.spells, on, bar.by || 'me', within) || 0;
+  const shareOf = (spells) => { const time = look.counted(spells, on, bar.by || 'me', within), all = length(time); return !bar.passed ? look.share(spells, on, bar.by || 'me', within) || 0 : all ? length(WDW.spans.cross(WDW.spans.union(auras.filter((a) => spells.includes(look.name(a.spell))).map((a) => [a.from, a.to])), time)) / all : 0; };
+  const share = shareOf(bar.spells);
   const telling = (row) => leavingOut(row, look, bar.name, (known && known.counted) || look.counted(bar.spells, on, bar.by || 'me', within), within);
   if (bar.named) {
     // Which of them it was, the longest first: mostly one by its name, several as what they are.
-    const which = bar.spells.map((s) => [s, look.share([s], on, bar.by || 'me', within) || 0]).filter(([, n]) => n >= 0.01).sort((a, b) => b[1] - a[1]);
+    const which = bar.spells.map((s) => [s, shareOf([s])]).filter(([, n]) => n >= 0.01).sort((a, b) => b[1] - a[1]);
     if (which.length) return telling(lane(which.filter(([, n]) => n >= 0.05).length < 2 ? which[0][0] : bar.named[0], percent(known ? known.value : share), box, `Time with any ${bar.named[1]} up: ${which.map(([s, n]) => `${s} ${percent(n)}`).join(', ')}` + (bar.says ? `. ${bar.says}` : ''), which.map(([s]) => s)));
   }
   // Pressed for its own sake too: a mark for every time.
@@ -316,7 +314,7 @@ function keptLane(look, bar, on, within = bar.afar && on !== 'self' ? look.afarS
   }
   // A form to stay in: red wherever they were out of it.
   if (bar.out) {
-    const out = bar.out(look), all = look.alive;
+    const out = bar.out(look), all = bar.over ? bar.over(look) : look.alive;
     if (!out) return lane(bar.name, "can't tell", box, `${bar.says}. The log never shows it here: it may have been on since before the log began, so this isn't graded`, bar.spells);
     for (const [a, b] of out) box.append(piece('up unspent', a, b, seconds, `Out of ${bar.name}`, `${clock(a)} to ${clock(b)}, ${Math.round(b - a)} seconds`));
     return leavingOut(lane(bar.name, percent(known ? known.value : length(all) ? 1 - length(out) / length(all) : 0), box, bar.says, bar.spells), look, bar.name, all, all);
@@ -1129,7 +1127,7 @@ function raiderFight(raider, index) {
   const strike = sheet.strikes && sheet.strikes.spell, struck = (bar) => (!bar.on || bar.holds) && bar.spells.includes(strike);
   // Everybody's Windfury has its own place on a fighter's page.
   const helps = helpsOf(sheet, look), help = helpLanes(look, helps);
-  const drawn = sheet.bars.filter((bar) => has(bar) && !(bar.by === 'anyone' && helps.includes(bar.name)) && !(sheet.melee && bar.on === 'raid') && ((bar.on !== 'self' && !bar.maybe) || bar.out || (bar.told && look.detail[bar.told][look.who] !== undefined) || look.up(bar.spells, bar.on, 'anyone').length));
+  const drawn = sheet.bars.filter((bar) => has(bar) && !(bar.by === 'anyone' && helps.includes(bar.name)) && !(sheet.melee && bar.on === 'raid') && ((bar.on !== 'self' && !bar.maybe) || (bar.out && !bar.told) || (bar.told && look.detail[bar.told][look.who] !== undefined) || look.up(bar.spells, bar.on, 'anyone').length));
   // Rows that show their own hits need none drawn for them.
   const low = (sheet.strikes && sheet.strikes.low) || drawn.some((bar) => bar.volley && struck(bar));
   const draws = (bar) =>
@@ -1184,7 +1182,7 @@ function raiderFight(raider, index) {
   ...(sheet.opener ? [openerStrip(look, sheet, others.map((o) => o.look))] : [])),
   ...(healer ? healingBox(look) : []),
   ...box(...part('Big cooldowns', [...big, ...used]), ...part('Special', blastLane(look)), ...part('Raid buffs', near), ...part('Boss debuffs', help)),
-  el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...energy, ...(sheet.melee ? meleeLane(look) : []), ...bars]), ...(sheet.className === 'Shaman' ? part('Totems', totemLanes(look)) : [])),),
+  el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(!healer && look.stages.length ? whoseLane(look, 'What is kept on a target is judged on this one, with a few seconds to get to the next.') : []), ...(healer ? [] : [damage]), ...energy, ...(sheet.melee ? meleeLane(look) : []), ...bars]), ...(sheet.className === 'Shaman' ? part('Totems', totemLanes(look)) : [])),),
   ...box(...mechanics)];
 }
 
@@ -1377,6 +1375,22 @@ function fightView(index) {
 // A box of bars for the whole raid, with what there is to say about it underneath.
 const raidBox = (look, title, lanes, note) => el('section', 'graded wide', timed(look, el('h5', 'part', title), ...lanes), ...(note ? [el('p', 'note', note)] : []));
 
+// One slim row that names the main target all through the fight.
+function whoseLane(look, says) {
+  const { seconds } = look.detail, turns = look.focus.filter((f) => !f.brief && f.unit), rail = el('div', 'track whose');
+  // The boss is plain, and whoever else takes a turn has a color each.
+  const others = [...new Set(turns.map((f) => f.unit))].filter((u) => u !== look.bosses[0]), kindOf = (u) => ['', ' add', ' add two'][others.indexOf(u) + 1] || '';
+  const parts = turns[0].shared ? look.stages.map((s) => ({ name: s.names.join(' and '), kind: s.units.length > 1 ? '' : kindOf(s.units[0]), from: s.from, to: s.to }))
+    : look.bosses.flatMap((b) => look.main(b).map(([from, to]) => ({ name: b.name, kind: kindOf(b), from, to }))).sort((x, y) => x.from - y.from);
+  for (const { name, kind, from, to } of parts) {
+    const part = piece('turn' + kind, from, to, seconds, name, `The main target ${clock(from)} to ${clock(to)}`);
+    // Short enough to fit: which Huntress it is.
+    part.append(el('span', '', name.replace(/^Huntress /, '')));
+    rail.append(part);
+  }
+  return [lane('Main target', '', rail, says)];
+}
+
 // Who has what kept on them: whoever the main target is at the time, or one of them alone.
 function debuffBox(look) {
   const { seconds } = look.detail, turns = look.focus.filter((f) => !f.brief && f.unit), follow = turns.length > 0;
@@ -1400,17 +1414,7 @@ function debuffBox(look) {
   };
   const picks = look.bosses.length > 1 ? [el('div', 'picks', ...(follow ? [button(null, 'Main target')] : []), ...look.bosses.map((b, i) => button(i, b.name)))] : [];
   // Whose turn it is, over the bars that follow it.
-  const whose = [];
-  if (!boss) {
-    const rail = el('div', 'track whose'), shared = turns[0].shared;
-    const parts = shared ? look.stages.map((s, i) => ({ name: s.names.join(' and '), add: i === 1, from: s.from, to: s.to })) : look.bosses.flatMap((b) => look.main(b).map(([from, to]) => ({ name: b.name, add: turns.some((f) => f.unit === b), from, to }))).sort((x, y) => x.from - y.from);
-    for (const { name, add, from, to } of parts) {
-      const part = piece('turn' + (add ? ' add' : ''), from, to, seconds, name, `The main target ${clock(from)} to ${clock(to)}`);
-      part.append(el('span', '', name));
-      rail.append(part);
-    }
-    whose.push(lane('Main target', '', rail, 'The bars below are what was on it at the time, and the shares are out of the time it was in reach.'));
-  }
+  const whose = boss ? [] : whoseLane(look, 'The bars below are what was on it at the time, and the shares are out of the time it was in reach.');
   const box = raidBox(look, boss ? `Debuffs on ${boss.name}` : 'Debuffs on the main target', [...picks, ...whose, ...lanes], missing.length ? `Never on it: ${missing.map((n) => (n === WDW.LESS_ARMOR.name ? 'Faerie Fire or Curse of Recklessness' : n)).join(', ')}.` : '');
   return box;
 }

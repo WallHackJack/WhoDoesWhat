@@ -113,9 +113,11 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .stretch b { margin-right: 8px; font-size: 18px; }
 .stretch i { font-style: normal; font-size: 14px; color: var(--edge); }
 .stretch time { color: var(--soft); font-size: 14px; padding: 0 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.stretch-raid { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; margin-top: 14px; }
+.stretch-raid { display: grid; grid-template-columns: 44px 96px minmax(0, 1fr); align-items: center; min-height: 36px; margin-top: 14px; border-left: 3px solid transparent; cursor: pointer; }
+.stretch-raid > span { grid-column: 2; display: grid; place-items: center; }
 .stretch-raid h3 { margin: 0; font-size: 16px; color: var(--gold); }
-.stretch-raid button { font-size: 14px; padding: 4px 12px; background: var(--raised); color: var(--text); border: 1px solid var(--line); }
+.stretch-raid input { width: 20px; height: 20px; margin: 0; accent-color: var(--gold); }
+.stretch-raid:hover h3 { color: #fff; }
 
 /* The bar over a raid: which one, the tabs, and on Tempo the fight and the raider. */
 #bar { position: sticky; top: 0; z-index: 10; background: #121418f7; border-bottom: 1px solid var(--line); box-shadow: 0 4px 14px #0008; }
@@ -127,7 +129,12 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .bar-raid h2 { font-size: 20px; font-weight: 400; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar-raid .note { display: flex; gap: 10px; font-size: 13px; white-space: nowrap; }
 #day { flex: none; font-size: 14px; }
-.bar-raid select { padding: 1px 4px; font-size: 15px; }
+#raid-name { display: flex; align-items: center; max-width: 100%; padding: 0; font-size: 20px; line-height: 1.2; color: var(--text); text-shadow: none; background: none; border: 0; box-shadow: none; }
+#raid-name:hover:enabled { color: var(--gold); background: none; }
+#raid-name:disabled { opacity: 1; }
+#raid-name:disabled::after { display: none; }
+#from:empty { display: none; }
+#zone { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #counts { min-width: 0; max-width: 230px; overflow: hidden; text-overflow: ellipsis; padding: 0; font: inherit; color: var(--soft); text-shadow: none; background: none; border: 0; box-shadow: none; text-decoration: underline dotted; text-underline-offset: 3px; }
 #counts:hover { color: var(--text); }
 .bar-buttons { display: flex; gap: 8px; margin-left: auto; }
@@ -151,7 +158,34 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .loaded main { padding-top: 0; }
 #results { display: flow-root; }
 .importing .sources { padding-bottom: 20px; border-bottom: 1px solid var(--line); }
-.loaded header, .loaded:not(.importing) .sources { display: none; }
+.loaded header, .loaded:not(.importing) .sources, .loaded:not(.importing) #kept-here, .shared #kept-here { display: none; }
+
+/* The raids kept in this browser. */
+#kept-list { width: 400px; }
+#kept-here { margin-top: 28px; }
+.kept h2 { color: var(--gold); }
+#kept-list h2 { padding: 0 6px; }
+.kept ul { list-style: none; margin: 8px 0; padding: 0; }
+#kept-here ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; }
+.kept li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; border-left: 3px solid transparent; border-radius: 4px; }
+#kept-here li { background: var(--panel); border: 1px solid var(--line); }
+.kept li.on { background: var(--raised); border-left-color: var(--gold); }
+.kept li button { color: var(--text); background: none; border: 0; box-shadow: none; text-shadow: none; }
+.kept li .kept-open { display: flex; gap: 12px; align-items: center; min-width: 0; padding: 8px 6px; text-align: left; border-radius: 4px; }
+.kept li .kept-open:hover { background: var(--raised); }
+.kept .face { flex: none; width: 40px; height: 40px; }
+.kept-open > span { min-width: 0; }
+.kept-open b { display: block; font-weight: 400; color: var(--gold); }
+.kept small { display: block; font: 13px/1.35 system-ui, sans-serif; color: var(--soft); }
+.kept li .kept-drop { padding: 0 12px; font: 20px/1 system-ui, sans-serif; color: var(--soft); }
+.kept li .kept-drop:hover { color: var(--wipe); background: none; }
+.kept-also { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 10px; padding: 0 6px 8px 58px; font-size: 13px; color: var(--soft); }
+.kept-also span { display: inline-flex; }
+.kept li .kept-also button, .kept-undo button { padding: 0; font: inherit; color: var(--soft); text-decoration: underline; }
+.kept li .kept-also .kept-drop { padding: 0 6px; text-decoration: none; }
+.kept li .kept-also button:hover { color: var(--text); background: none; }
+.kept-undo button { color: var(--gold); background: none; border: 0; box-shadow: none; text-shadow: none; }
+#kept-list .note { padding: 0 6px; font-size: 13px; }
 .totals { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: baseline; margin-top: 18px; line-height: 1.25; }
 #total { font-size: 28px; font-weight: 600; }
 #total .name { color: var(--gold); }
@@ -249,8 +283,15 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .tip .ours { margin-top: 6px; padding-top: 6px; border-top: 1px solid #ffffff2e; }
 
 #consumes > .note { margin-top: 12px; max-width: 75ch; }
+.ticker { font-size: 15px; color: var(--soft); }
+.ticker b { font: 700 20px Philosopher, system-ui, sans-serif; color: var(--gold); font-variant-numeric: tabular-nums; }
+/* On the start page the one at the top is enough. */
+body:not(.loaded) footer .ticker { display: none; }
 footer { margin-top: 48px; color: var(--soft); font-size: 14px; }
-footer .addon { font-size: 16px; margin-bottom: 8px; }
+/* The logo beside a link to CurseForge. */
+.cf { width: 1.4em; height: 1.4em; margin-right: 7px; vertical-align: -.38em; }
+.button .cf { filter: drop-shadow(0 0 1px #000); }
+footer .addon { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 16px; margin-bottom: 8px; }
 
 @media (max-width: 860px) {
   .row { grid-template-columns: 1fr auto; }
@@ -280,6 +321,7 @@ footer .addon { font-size: 16px; margin-bottom: 8px; }
   .saved .bar-row > .guest { flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 12px; }
   #day:has(+ #counts:not([hidden]):not(:empty)) { display: none; }
   .stretch, .stretch-head { grid-template-columns: 44px 40px 40px minmax(0, 1fr); }
+  .stretch-raid { grid-template-columns: 44px 80px minmax(0, 1fr); }
   .stretch time { grid-column: 4; padding: 0 8px 4px 0; }
   .stretch label, .stretch > :first-child { grid-row: 1 / 3; }
   .stretch > div { padding-top: 4px; }

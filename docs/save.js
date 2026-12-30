@@ -35,7 +35,8 @@ const plain = (key, value) => (value instanceof Map ? { $map: [...value] } : val
   : value);
 const lively = (key, value) => (value && value.$map ? new Map(value.$map) : value && value.$set ? new Set(value.$set) : value);
 
-async function packed(result, note, place, importText) {
+// A raid as bytes: what a saved file holds, and what the browser keeps (kept.js).
+WDW.packRaid = async function (result, note, place, importText) {
   const prices = {}, used = [result.all, result.trashLost, ...result.pulls.map((p) => p.lost)];
   for (const uses of used) for (const who in uses) for (const spell in uses[who]) {
     if (!WDW.SPELLS[spell]) continue;
@@ -46,15 +47,22 @@ async function packed(result, note, place, importText) {
   const spells = Object.assign({}, ...result.pulls.map((p) => p.detail && p.detail.spells));
   const pulls = result.pulls.map((p) => (p.detail ? { ...p, detail: { ...p.detail, spells: undefined } } : p));
   const text = JSON.stringify({ note, place, importText, made: Date.now(), spells, result: { ...result, prices, pulls } }, plain);
-  return base64(await WDW.through(new TextEncoder().encode(text), new CompressionStream('deflate-raw')));
-}
+  return WDW.through(new TextEncoder().encode(text), new CompressionStream('deflate-raw'));
+};
 
 // What a saved file holds: { note, result, importText, made: when it was saved, place: what was on the screen }.
 WDW.saved = !!box;
-WDW.openSaved = async function () {
-  const bytes = Uint8Array.from(atob(box.textContent.trim()), (c) => c.charCodeAt(0));
+WDW.savedText = () => box.textContent.trim();
+WDW.bytesOfText = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+// The same out of a saved file somebody gives the page, or null if it isn't one.
+WDW.textInFile = async function (file) {
+  const found = /<script type="text\/plain" id="saved-raid">([A-Za-z0-9+/=]+)<\/script>/.exec(await file.text());
+  return found && found[1];
+};
+WDW.unpackRaid = async function (bytes) {
   const { note, place, importText, made, spells, result } = JSON.parse(new TextDecoder().decode(await WDW.through(bytes, new DecompressionStream('deflate-raw'))), lively);
-  for (const p of result.pulls) if (p.detail) p.detail.spells = spells;
+  if (!result || !Array.isArray(result.pulls) || !result.all || !result.classes || !Number.isFinite(result.at)) throw new Error('not a raid');
+  for (const p of result.pulls) if (p.detail) p.detail = { ...WDW.wholeDetail(p.detail), spells };
   return { note, result, importText, made, place };
 };
 
@@ -97,7 +105,7 @@ WDW.saveFile = async function (result, note, place, importText) {
 ${style}</head>
 <body class="shared saved">
 ${blank}
-<script type="text/plain" id="saved-raid">${await packed(result, note, place, importText)}</script>
+<script type="text/plain" id="saved-raid">${await base64(await WDW.packRaid(result, note, place, importText))}</script>
 ${scripts}</body>
 </html>
 `;
