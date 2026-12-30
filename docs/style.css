@@ -23,7 +23,7 @@ header img { flex: none; border-radius: 8px; }
 .guest, .shared .own, .shared .sources, .shared #counts, .shared .bar-buttons, .saved #new, .saved #save { display: none; }
 .shared .guest { display: block; }
 .saved .bar-buttons { display: flex; order: 1; margin-left: 0; }
-header .top-link { white-space: nowrap; align-self: flex-start; margin-left: auto; }
+header .top-link { align-self: flex-start; margin-left: auto; }
 .bar-buttons .top-link { align-self: center; margin-right: 6px; }
 .about h2 { margin: 28px 0 8px; font-size: 20px; color: var(--gold); }
 .about p, .about ul { max-width: 72ch; }
