@@ -20,8 +20,10 @@ const { percent, clock, marks: { kept, rate, capped, big, opener, upToTheEnd, la
 
 const knows = (...spells) => (look, kit) => !!kit && spells.some((s) => kit.has(s));
 // Something worn, whoever put it there. `own` leaves it out for those never seen with it.
-const worn = (key, name, spells, weight, zero, full, { grace = 4, own } = {}) => {
+const worn = (key, name, spells, weight, zero, full, { grace = 4, own, told } = {}) => {
   const mark = kept(key, name, spells, weight, zero, full, grace, 'anyone', 'self');
+  // `told`: a kind the pull's list leaves out, only asked for from when the log can tell.
+  if (told) return { ...mark, get: (look, within) => { const from = look.detail[told][look.who]; return from === undefined ? null : mark.get(look, cross(within, [[from, look.detail.seconds]])); } };
   return { ...mark, get: (look, within) => (own && !look.up([].concat(spells), 'self', 'anyone').length ? null : mark.get(look, within)) };
 };
 // The form to stay in while alive, from when the log can tell. Three seconds are free after a
@@ -258,10 +260,11 @@ sheet('assassination', 'Rogue', 'Assassination', 'Assassination Rogue', 'damage'
 
 // Some of them fight hand to hand, and are asked for that instead.
 const upClose = (look) => look.casts(['Raptor Strike', 'Strider Kick']).length / (length(look.alive) || 1) * 60 >= 3, afar = (look) => !upClose(look);
-const ASPECTS = ['Aspect of the Hawk', 'Aspect of the Beast'];
-const HUNTING = [onBoss('Serpent Sting'), anyones("Hunter's Mark"), { name: 'Aspect of the Hawk or Beast', on: 'self', spells: ASPECTS, each: true, named: ['Aspects', 'attack aspect'], says: 'Hawk for shooting, Beast hand to hand' }, proc('Quick Shots', 'Faster shots, from the Hawk'), every('Auto Shot')];
+// The Wild gives the raid Nature resistance, as against the Wild King: a job, not a mistake.
+const ASPECTS = ['Aspect of the Hawk', 'Aspect of the Beast', 'Aspect of the Wild'];
+const HUNTING = [onBoss('Serpent Sting'), anyones("Hunter's Mark"), { name: 'Aspect of the Hawk or Beast', on: 'self', spells: ASPECTS, each: true, named: ['Aspects', 'attack aspect'], told: 'aspect', says: 'Hawk for shooting, Beast hand to hand, Wild for the raid against Nature damage' }, proc('Quick Shots', 'Faster shots, from the Hawk'), every('Auto Shot')];
 const PACE = own('Rapid Fire', 180), MARKED = shared('mark', "Hunter's Mark", "Hunter's Mark", 6, 0.4, 0.97), STING = (weight) => kept('sting', 'Serpent Sting', 'Serpent Sting', weight, 0.45, 0.93);
-const ASPECT = worn('aspect', 'Aspect of the Hawk or Beast', ASPECTS, 6, 0.6, 0.98), AUTO = rate('auto', 'Auto Shots', 'Auto Shot', 8, 10, 23, 'Leave room for Auto Shot between the others, and stand still for it.', { only: afar });
+const ASPECT = worn('aspect', 'Aspect of the Hawk or Beast', ASPECTS, 6, 0.6, 0.98, { told: 'aspect' }), AUTO = rate('auto', 'Auto Shots', 'Auto Shot', 8, 10, 23, 'Leave room for Auto Shot between the others, and stand still for it.', { only: afar });
 const HAND = [rate('raptor', 'Raptor Strikes', 'Raptor Strike', 14, 3, 7, ready('Raptor Strike'), { only: upClose }), rate('kick', 'Strider Kicks', 'Strider Kick', 10, 2.5, 6, ready('Strider Kick'), { only: upClose }),
   rate('mongoose', 'Mongoose Bites', 'Mongoose Bite', 8, 1, 4.2, ready('Mongoose Bite'), { only: upClose })];
 const HAND_BARS = [['Raptor Strike', 6], ['Strider Kick', 8], ['Mongoose Bite', 5]].map(([name, cooldown]) => own(name, cooldown, { optional: true }));
