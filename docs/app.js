@@ -1,5 +1,5 @@
 // The page itself: takes a log file or a report link, and shows what raid.js makes
-// of it, laid out like the addon's Consumes tab.
+// of it, laid out like the addon's Reports tab.
 (function (WDW) {
 'use strict';
 
@@ -77,7 +77,7 @@ for (const list of document.querySelectorAll('.drop')) {
     // What was copied or saved last may be another page by now.
     if (list.id === 'exports' && !$('save').disabled) {
       label('save', 'Save as a file');
-      label('copy', 'Copy import text');
+      label('copy', 'Export to addon');
     }
     const wide = document.documentElement.clientWidth, at = button.getBoundingClientRect();
     list.style.left = Math.max(8, Math.min(at.left, wide - list.offsetWidth - 8)) + 'px';
@@ -122,7 +122,7 @@ async function fill(parts, wcl) {
     `${r.zone}, ${new Date(r.at * 1000).toLocaleDateString()}`, i)));
   $('zone').hidden = piles.length > 1;
   $('raids').hidden = piles.length < 2;
-  label('copy', 'Copy import text');
+  label('copy', 'Export to addon');
   // The addon finds its raid by the pulls.
   const known = piles.filter((p) => p.pulls.length);
   $('copy').disabled = !known.length;
@@ -459,7 +459,7 @@ $('raids').addEventListener('change', (e) => show(+e.target.value));
 async function copy(id, text) {
   try {
     await (navigator.clipboard ? navigator.clipboard.writeText(text).catch(() => copyOldWay(text)) : copyOldWay(text));
-    label(id, 'Copied');
+    label(id, 'Copied. Now paste it in the addon');
   } catch {
     label(id, 'Blocked. Allow clipboard access and try again');
   }
@@ -531,7 +531,7 @@ $('prices').addEventListener('input', () => {
   $('prices').value = '';
   const ok = WDW.setOwnPrices(text);
   $('pasted').textContent = ok ? 'Done. The gold now uses your prices, and this browser remembers them.'
-    : "Those aren't WhoDoesWhat's prices, or part is missing. Copy them again from the Import window.";
+    : "Those aren't WhoDoesWhat's prices, or part is missing. Copy them again from Reports, then Tools, in the addon.";
   $('pasted').classList.toggle('bad', !ok);
   if (ok) showPrices();
 });
