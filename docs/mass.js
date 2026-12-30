@@ -91,6 +91,8 @@ const gist = (raid) => ({ zone: raid.zone, pulls: raid.pulls.map((p) => [p.enc, 
 
 WDW.readMany = async function (files) {
   const bad = new Set(), found = [], onBad = (log) => { bad.add(log.file.name); log.bad = true; };
+  // The raid on the page, to go back to if nothing is added.
+  const open = (/^#raid=(.+)/.exec(location.hash) || [])[1];
   let dungeons = 0;
 
   // `found` gets { zone, pulls, people, logs, copies, had, worked }: `had` if the list has it in full
@@ -132,7 +134,7 @@ WDW.readMany = async function (files) {
   });
   if (!found.length) return bad.size && !$('status').classList.contains('bad') ? tellHow({ bad }) : undefined;
   const picked = await choose(found, dungeons);
-  if (!picked) return reading.say('Nothing was added.');
+  if (!picked) return open && await WDW.openKept(open) ? undefined : reading.say('Nothing was added.');
   await keep(picked, bad, onBad);
 };
 

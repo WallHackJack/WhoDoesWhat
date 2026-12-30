@@ -380,8 +380,11 @@ function build(place) {
   const head = el('div', 'kept-head', ...['', 'Date', 'Raid', 'Guild', 'Kills', 'Wipes', 'Raiders', 'Total', ''].map((text) => el('span', '', text)));
   // A page of its own (totals.js).
   const totals = button('quiet', () => WDW.openTotals(), 'Guild totals');
+  // Many logs at once, for new raids and the ones that lack theirs (mass.js).
+  const mass = button('quiet', () => document.getElementById('many').click(), 'Mass import');
+  mass.title = 'Choose many combat logs at once. You see which raids are in them and which of yours need them, and pick what to add.';
   const parts = { totals, search, guild, dungeons, box, head, list: el('ul'), rest: el('div', 'kept-rest') };
-  place.replaceChildren(el('div', 'kept-top', el('h2', '', 'Your raids'), totals, box, guild, search), head, parts.list, parts.rest);
+  place.replaceChildren(el('div', 'kept-top', el('h2', '', 'Your raids'), mass, totals, box, guild, search), head, parts.list, parts.rest);
   return parts;
 }
 const built = new Map();
