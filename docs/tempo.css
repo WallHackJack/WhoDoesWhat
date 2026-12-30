@@ -9,6 +9,8 @@
 
 /* Grades wear the game's item quality colors. */
 .q-S { --q: #ff8000; } .q-A { --q: #c069ff; } .q-B { --q: #4a9dff; } .q-C { --q: #1eff00; } .q-D { --q: #f0f0f0; } .q-F { --q: #9d9d9d; }
+/* Warcraft Logs' own colors, for Death Marks. */
+.q-pink { --q: #e268a8; } .q-orange { --q: #ff8000; } .q-purple { --q: #a335ee; } .q-blue { --q: #0070ff; } .q-green { --q: #1eff00; } .q-grey { --q: #666; }
 .badge { --size: 40px; position: relative; flex: none; display: grid; place-content: center; text-align: center; width: var(--size); height: var(--size); border-radius: 50%; line-height: 1;
   background: radial-gradient(closest-side, var(--panel) calc(100% - 4px), transparent calc(100% - 3px)), conic-gradient(var(--q, var(--soft)) calc(var(--score, 0) * 1%), #30343d 0); }
 .badge b { font-size: 17px; color: var(--q, var(--soft)); }
@@ -283,6 +285,7 @@ img.spell { border-radius: 3px; flex: none; }
 .block .many { position: absolute; left: 0; right: 0; text-align: center; font-size: 11px; line-height: 13px; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
 .block.unhit { background: #ffffff1a; }
 .track .block.never { background: repeating-linear-gradient(135deg, #ff4b3e 0 4px, #a3211a 4px 8px); } .key i.never { background: #ff3b30; }
+.track .block.unseen { background: #ffffff0d; box-shadow: none; border: 1px dashed #c9c9c9; } .key i.unseen { box-sizing: border-box; background: #ffffff0d; border: 1px dashed #c9c9c9; }
 .track .block.blast { width: 28px; }
 .block.blast.unhit .tile img { border: 2px solid #ff3b30; box-shadow: 0 0 3px #ff3b30a0; }
 .block.blast.crit .tile img { border-color: #ffd100; }

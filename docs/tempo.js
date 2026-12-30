@@ -387,12 +387,14 @@ function pressedLane(look, bar, label = bar.name) {
     const face = item ? WDW.picture(item[2], item[1], 26) : (bar.cooldown >= 20 || spends(bar) || bar.cooldown / seconds * railWidth() >= 25) && WDW.spellPicture(name);
     if (face) { iconed(press); press.append(face, spends(bar) ? sent(c) : ''); }
     box.append(press);
-    // Their name after it, or before it where the fight ends too soon, if there is room.
-    if (c.to && bar.cooldown >= BIG) {
-      const px = railWidth() / seconds, end = Math.max(until, from + 28 / px), after = (Math.min(seconds, next ? next.t : Infinity) - end) * px, before = (from - (i ? u.casts[i - 1].t + 60 / px : 0)) * px, named = el('span', 'given', WDW.displayName(c.to));
-      if (after >= 70) { named.style.left = `calc(${end / seconds * 100}% + 6px)`; named.style.maxWidth = `${after - 10}px`; }
-      else if (before >= 70) { named.style.right = `calc(${100 - from / seconds * 100}% + 6px)`; named.style.maxWidth = `${before - 10}px`; }
-      if (after >= 70 || before >= 70) box.append(named);
+    // Whom it was for, or the energy a tea had no room for: after it, or before it where the fight
+    // ends too soon, if there is room.
+    const lost = !c.to && filled && filled.over ? `${filled.over} energy wasted` : '', need = lost ? 124 : 70;
+    if ((c.to || lost) && bar.cooldown >= BIG) {
+      const px = railWidth() / seconds, end = Math.max(until, from + 28 / px), after = (Math.min(seconds, next ? next.t : Infinity) - end) * px, before = (from - (i ? u.casts[i - 1].t + 60 / px : 0)) * px, named = el('span', 'given', lost || WDW.displayName(c.to));
+      if (after >= need) { named.style.left = `calc(${end / seconds * 100}% + 6px)`; named.style.maxWidth = `${after - 10}px`; }
+      else if (before >= need) { named.style.right = `calc(${100 - from / seconds * 100}% + 6px)`; named.style.maxWidth = `${before - 10}px`; }
+      if (after >= need || before >= need) box.append(named);
     }
   });
   const row = lane(label, bar.saved && !(bar.burst && !u.used && u.possible) ? String(u.used) : !u.possible && wait > 0 ? 'on cooldown' : `${u.used} of ${u.possible}`, box, bar.says, bar.spells);
@@ -690,10 +692,13 @@ function hitsLane(look, sheet, under, behind) {
   return [under ? withKey(under, key) : lane(sheet.strikes.name, ranked ? `${all.filter((m) => m.rank === 3).length} of ${all.length} perfect` : String(all.length), box, '', [name], key)];
 }
 function hitsKey(all, counted) {
-  const best = all.reduce((a, b) => (b.burst > a.burst ? b : a)), count = (rank) => all.filter((m) => m.rank === rank && (!m.never || m.never === 'unseen')).length, nevers = all.filter((m) => m.never && m.never !== 'unseen').length;
-  return el('p', 'note key', ...RANKS.map(([word, letter], i) => [word, letter, count(i)]).filter(([, , n]) => n).reverse().map(([word, letter, n]) => el('span', '', el('i', 'q-' + letter), counted ? `${n} ${word.toLowerCase()}` : word)),
-    ...(counted && count(null) ? [el('span', '', el('i', 'q-B'), `${count(null)} not judged`)] : []),
+  // Death Marks go by the percent of the most they could do, not by words.
+  const tiers = all.some((m) => m.tier) && WDW.TIERS.map(([from, color], i) => [from ? `at ${from}%+` : `under ${WDW.TIERS[i - 1][0]}%`, color, all.filter((m) => m.tier === color).length]).filter(([, , n]) => n);
+  const best = all.reduce((a, b) => (b.burst > a.burst ? b : a)), count = (rank) => all.filter((m) => m.rank === rank && !m.never).length, unseen = all.filter((m) => m.never === 'unseen').length, nevers = all.filter((m) => m.never).length - unseen;
+  return el('p', 'note key', ...(tiers ? tiers.map(([word, color, n]) => el('span', '', el('i', 'q-' + color), `${n} ${word}`)) : RANKS.map(([word, letter], i) => [word, letter, count(i)]).filter(([, , n]) => n).reverse().map(([word, letter, n]) => el('span', '', el('i', 'q-' + letter), counted ? `${n} ${word.toLowerCase()}` : word))),
+    ...(counted && !tiers && count(null) ? [el('span', '', el('i', 'q-B'), `${count(null)} not judged`)] : []),
     ...(nevers ? [el('span', '', el('i', 'never'), `${nevers} never went off`)] : []),
+    ...(unseen ? [el('span', '', el('i', 'unseen'), `${unseen} missing from the log`)] : []),
     best.burst ? ` Biggest: ${whole(best.burst)} at ${clock(best.t)}.` : '');
 }
 
@@ -723,35 +728,42 @@ function blocksLane(look, sheet, bar) {
   // The most one could deal as attack power and crit came and went: a block that reaches it is capped.
   for (const [a, b, cap] of caps) {
     const line = piece('cap-line', a, b, seconds);
-    line.style.bottom = `calc(${FACE + 5}px + (100% - ${FACE + 5}px) * ${(cap / most).toFixed(3)} - 1px)`;
+    line.style.bottom = `calc(${(cap / most * 100).toFixed(1)}% - 1px)`;
     box.append(line);
   }
   all.forEach((m, i) => {
-    const [word, letter] = m.rank === null ? ['', 'B'] : RANKS[m.rank], gap = all[i + 1] ? (all[i + 1].t - m.t) * scale : Infinity, lasted = m.landed ? m.landed - m.t : 0, wide = Math.max(FACE + 4, lasted * scale);
+    const [word, letter] = m.rank === null ? ['', 'B'] : m.tier ? ['', m.tier] : RANKS[m.rank], gap = all[i + 1] ? (all[i + 1].t - m.t) * scale : Infinity, lasted = m.landed ? m.landed - m.t : 0, wide = Math.max(FACE + 4, lasted * scale);
     const block = sheet.strikes.tip ? piece('block q-' + letter, m.t, undefined, seconds) : piece('block q-' + letter, m.t, undefined, seconds, m.burst ? `${word ? word + ': ' : ''}${whole(m.burst)} damage${m.crit ? ', a critical' : ''}` : 'No hit was logged',
       `${m.has.length ? m.has.join(', ') + '. ' : ''}Pressed at ${clock(m.t)}${m.landed ? `, hit at ${clock(m.landed)}` : ''}`);
     if (sheet.strikes.tip) WDW.tip(block, sheet.strikes.tip(look, m));
     const px = Math.max(5, Math.min(wide, gap - 1));
     block.style.width = lasted && px === lasted * scale ? `${lasted / seconds * 100}%` : px + 'px';
     block.style.left = `min(${m.t / seconds * 100}%, 100% - ${Math.ceil(px)}px)`;
-    block.style.height = `calc(${FACE + 5}px + (100% - ${FACE + 5}px) * ${(m.burst / most).toFixed(3)})`;
+    block.style.height = m.burst ? `${(m.burst / most * 100).toFixed(1)}%` : `${FACE + 5}px`;
     if (!m.burst) block.classList.add('unhit');
-    // One that never went off: red, as tall as the row and as wide as it was up.
-    if (m.never && m.never !== 'unseen') {
-      block.classList.add('never');
+    // One that never went off: red, as tall as the row and as wide as it was up. One whose end
+    // the log lost: only an outline.
+    if (m.never) {
+      block.classList.add(m.never === 'unseen' ? 'unseen' : 'never');
       block.style.height = '100%';
       block.style.width = Math.max(5, Math.min(gap - 1, Math.max(FACE + 4, Math.min(6, m.left, seconds - m.t) * scale))) + 'px';
     }
     if (m.crit) block.classList.add('crit');
-    const face = px >= FACE - 2 && WDW.spellPicture(name, FACE);
+    // As tall as its share of the cap from the floor up, so a short one gets a smaller picture.
+    const face = px >= FACE - 2 && WDW.spellPicture(name, FACE), size = m.burst && !m.never ? Math.max(14, Math.min(FACE, Math.floor(m.burst / most * 60) - 3)) : FACE;
     if (face) {
+      if (size < FACE) face.style.width = face.style.height = size + 'px';
       const holder = el('b', 'tile', face);
       WDW.tip(holder, { name, line: '', ...described([name]) });
       // Back from the picture onto the block: the block's own text again.
       holder.addEventListener('pointerleave', (e) => { if (e.relatedTarget === block) block.dispatchEvent(new PointerEvent('pointerenter', { pointerType: e.pointerType, clientX: e.clientX, clientY: e.clientY })); });
       block.append(holder);
     }
-    if (m.points > 0 && px >= 9) block.append(el('b', 'sent', String(m.points)));
+    if (m.points > 0 && px >= 9) {
+      const sent = el('b', 'sent', String(m.points));
+      if (face && size < FACE) sent.style.left = size - 7 + 'px';
+      block.append(sent);
+    }
     box.append(block);
   });
   for (const c of look.casts([name])) if (c.t >= 0 && WDW.wasted(look, c)) {
@@ -771,21 +783,29 @@ function energyLane(look) {
   if (casts.length < 5) return [];
   const box = track(look, 'plot energy'), cap = Math.max(...casts.map((c) => c.cap)), x = (t) => (t / seconds * 1000).toFixed(1), y = (e) => ((1 - Math.max(0, Math.min(1, e / cap))) * (PLOT - 4) + 2).toFixed(1);
   let line = '', guess = '', steps = '', idle = '';
+  const marks = [], teaFace = (c) => { const item = WDW.SPELLS[c.spell]; return item ? WDW.picture(item[2], item[1], 18) : WDW.spellPicture(spellName(look.detail, c.spell), 18); };
   const died = (a, b) => look.dead.some(([from]) => from > a && from <= b), phases = WDW.phasesOf(look.detail);
   for (const p of phases) box.append(piece('phase-tint', p.from, p.to, seconds, p.name, `${clock(p.from)} to ${clock(p.to)}`));
   casts.forEach((c, i) => {
+    // A Thistle Tea's energy in the log is what it left them with, so the line stands up from what they had.
+    const tea = look.name(c.spell) === 'Restore Energy' && WDW.overfilled(look, c), had = tea ? Math.max(0, c.energy - tea.given + tea.over) : c.energy;
     const next = casts[i + 1], after = Math.max(0, c.energy - c.cost), left = !c.failed && WDW.FINISHER.test(spellName(look.detail, c.spell)) ? c.kept || 0 : c.points;
     const on = next ? !died(c.t, next.t) : false, until = on ? next.t : Math.min(seconds, c.t + 1, ...look.dead.map(([from]) => from).filter((t) => t > c.t)), waited = on && next.t - c.t > LONG;
-    line += `${line ? 'L' : 'M'}${x(c.t)},${y(c.energy)} L${x(c.t)},${y(after)} `;
+    line += `${line ? 'L' : 'M'}${x(c.t)},${y(had)} L${x(c.t)},${y(after)} `;
+    if (tea) {
+      const face = teaFace(c), mark = piece('lifted', c.t, undefined, seconds, 'Thistle Tea', `At ${clock(c.t)}, with ${had} of ${c.cap} energy. It gave ${tea.given - tea.over}${tea.over ? `, and ${tea.over} more had no room` : ''}`);
+      if (face) { mark.style.left = `min(${mark.style.left}, 100% - 20px)`; mark.append(face); marks.push(mark); }
+    }
     if (on) {
       // Up at ten a second, then flat if it was full before the next press.
-      const full = Math.min(next.t, c.t + (next.cap - after) / 10), way = (next.energy >= next.cap || waited ? `L${x(full)},${y(Math.min(next.cap, after + (full - c.t) * 10))} ` : '') + `L${x(next.t)},${y(next.energy)} `;
-      if (waited) { guess += `M${x(c.t)},${y(after)} ${way}`; line += `M${x(next.t)},${y(next.energy)} `; } else line += way;
+      const full = Math.min(next.t, c.t + (next.cap - after) / 10), drunk = look.name(next.spell) === 'Restore Energy' && WDW.overfilled(look, next), then = drunk ? Math.max(0, next.energy - drunk.given + drunk.over) : next.energy, way = (then >= next.cap || waited ? `L${x(full)},${y(Math.min(next.cap, after + (full - c.t) * 10))} ` : '') + `L${x(next.t)},${y(then)} `;
+      if (waited) { guess += `M${x(c.t)},${y(after)} ${way}`; line += `M${x(next.t)},${y(then)} `; } else line += way;
     } else if (next) line += `M${x(next.t)},${y(next.energy)} `;
     if (left) { const step = `M${x(c.t)},${PLOT} V${PLOT - left * PLOT / 5} H${x(until)} V${PLOT} Z `; if (waited) idle += step; else steps += step; }
-    box.append(piece('read', c.t, until, seconds, spellName(look.detail, c.spell), `${clock(c.t)}: pressed at ${c.energy} of ${c.cap} energy${c.cost ? `, cost ${c.cost}` : ''}. ${left ? `${left} combo point${left === 1 ? '' : 's'} after it` : c.points ? `Spent ${c.points} combo point${c.points === 1 ? '' : 's'}` : 'No combo points'}.`));
+    if (!tea) box.append(piece('read', c.t, until, seconds, spellName(look.detail, c.spell), `${clock(c.t)}: pressed at ${c.energy} of ${c.cap} energy${c.cost ? `, cost ${c.cost}` : ''}. ${left ? `${left} combo point${left === 1 ? '' : 's'} after it` : c.points ? `Spent ${c.points} combo point${c.points === 1 ? '' : 's'}` : 'No combo points'}.`));
   });
   box.prepend(svg('svg', { viewBox: `0 0 1000 ${PLOT}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { class: 'points', d: steps }), svg('path', { class: 'points idle', d: idle }), svg('path', { class: 'line', d: line }), svg('path', { class: 'line guess', d: guess })));
+  box.append(...marks);
   const lost = (look.detail.dropped || []).filter((d) => d.who === look.who && d.t >= 0 && d.t <= seconds);
   for (const d of lost) {
     const mark = piece('lost-points', d.t, undefined, seconds, `${d.points} combo point${d.points === 1 ? '' : 's'} lost`, `At ${clock(d.t)}, by building on a new target while the last one was alive`);
