@@ -17,7 +17,7 @@
 'use strict';
 
 const { el } = WDW, LISTS = 'raids', PACKS = 'packs';
-const KINDS = { log: 'Combat log', wcl: 'Warcraft Logs', file: 'Shared file', link: 'Shared link' };
+const KINDS = { log: 'Combat log', wcl: 'Warcraft Logs', file: 'Shared file', link: 'Shared link', need: 'Needs a log' };
 const SAME_PULL_SECONDS = 60;
 WDW.kindName = (kind) => KINDS[kind];
 // Made from Warcraft Logs, which knows less than the log file, however it got here.
@@ -84,7 +84,9 @@ const bytesOf = async (id) => (loose.has(id) ? loose.get(id).bytes
 
 const samePull = (a) => (b) => a[0] === b[0] && Math.abs(a[1] - b[1]) <= SAME_PULL_SECONDS;
 // A pull in common, by mostly the same people: a guild can have two groups in at once.
+// One that is only named (keepNeeded) may have neither: the same zone and first pull will do.
 function sameRaid(a, b) {
+  if (!a.pulls.length || !b.pulls.length) return plainName(a.zone) === plainName(b.zone) && Math.abs(a.at - b.at) <= SAME_PULL_SECONDS;
   if (!a.pulls.some((p) => b.pulls.some(samePull(p)))) return false;
   const shared = a.who.filter((name) => b.who.includes(name)).length;
   return shared * 2 >= Math.min(a.who.length, b.who.length);
@@ -114,7 +116,7 @@ const lesser = (raid) => raid.wcl ?? raid.kind === 'wcl', surely = (raid) => rai
 WDW.betterCopy = function (id) {
   const raid = raids.find((r) => r.id === id);
   if (!raid || !lesser(raid)) return null;
-  const better = raids.filter((r) => surely(r) && sameRaid(r, raid) && raid.pulls.every((p) => r.pulls.some(samePull(p))));
+  const better = raids.filter((r) => surely(r) && !r.brief && sameRaid(r, raid) && raid.pulls.every((p) => r.pulls.some(samePull(p))));
   return better.length ? better.sort((a, b) => b.opened - a.opened)[0].id : null;
 };
 
@@ -123,9 +125,21 @@ WDW.betterCopy = function (id) {
 WDW.haveRaid = async function (pulls, people) {
   await refresh();
   const raid = { pulls, who: people.map(WDW.displayName) };
-  const have = raids.filter((r) => r.kind !== 'link' && sameRaid(r, raid) && pulls.every((p) => r.pulls.some(samePull(p))));
+  const have = raids.filter((r) => r.kind !== 'link' && r.kind !== 'need' && !r.brief && sameRaid(r, raid) && pulls.every((p) => r.pulls.some(samePull(p))));
   return have.length ? have.sort((a, b) => surely(b) - surely(a) || b.opened - a.opened)[0].id : null;
 };
+
+// The copies of the raid with these `pulls` and `people`: { id, wcl, need, brief, sure, all, more }.
+// `sure` is a full one from a combat log, `brief` one with only its consumables, `all` one with every one of its pulls, `more` one with others too.
+WDW.copiesOf = async function (pulls, people, zone) {
+  await refresh();
+  const raid = { zone, at: pulls.length ? pulls[0][1] : 0, pulls, who: people.map(WDW.displayName) };
+  return raids.filter((r) => sameRaid(r, raid)).map((r) => ({ id: r.id, wcl: r.kind === 'wcl', need: r.kind === 'need', brief: !!r.brief, sure: surely(r) && !r.brief,
+    all: pulls.every((p) => r.pulls.some(samePull(p))), more: r.pulls.some((p) => !pulls.some(samePull(p))) }));
+};
+WDW.dropRaids = async (ids) => { await drop(ids); await refresh(); };
+// How many raids there are with nothing better than Warcraft Logs.
+WDW.lesserRaids = () => grouped().filter((g) => !WDW.isDungeon(g[0]) && g.every(lesser)).length;
 
 // Keeps a raid and returns its id. `range` says which part of a log it is.
 WDW.keepRaid = async function (kind, result, bytes, range = '') {
@@ -134,19 +148,47 @@ WDW.keepRaid = async function (kind, result, bytes, range = '') {
     pulls: result.pulls.map((p, i) => [p.enc, p.at ?? (i ? null : result.at), p.kill]).filter((p) => p[1] !== null),
     kills: result.pulls.filter((p) => p.kill).length, wipes: result.pulls.filter((p) => !p.kill).length,
     who: Object.keys(result.classes).map(WDW.displayName), copper: WDW.raidCost(result) };
+  // Nothing of the fights in it, as in a guild's file or an old link.
+  if (!result.pulls.some((p) => p.detail)) raid.brief = true;
   await refresh();
   // Its other copies' name beats the one it came with.
   const kin = raids.filter((r) => sameRaid(r, raid));
   Object.assign(raid, result.guild ? labelIn({ guild: result.guild }) : {}, labelIn(result.label), ...kin.map(labelIn));
   // One that only now has a guild gives it to the others.
   for (const r of kin) if (LABEL.some((key) => r[key] !== raid[key])) await amend(r, labelIn(raid));
-  const old = raids.filter((r) => r.kind === kind && sameRaid(r, raid) && r.pulls.every((p) => raid.pulls.some(samePull(p))));
+  const over = (r) => r.pulls.every((p) => raid.pulls.some(samePull(p)));
+  const old = kin.filter((r) => r.kind === 'need' || (over(r) && (raid.brief ? r.kind === kind && r.brief : r.kind === kind || (r.brief && surely(raid)))));
   await store(raid, bytes);
   await drop(old.map((r) => r.id));
   await refresh();
   // Asks the browser not to throw them out when space runs low. Firefox would put a question.
   if (navigator.storage && navigator.storage.persist && !/firefox/i.test(navigator.userAgent)) navigator.storage.persist().catch(() => {});
   return raid.id;
+};
+
+// Raids that somebody's guild file only names, for whoever has their logs: entries of kind "need",
+// without a report, which go once a copy of the raid is kept. `list` is
+// [{ zone, at, name, guild, icon, codes, pulls: [[encounter, time, killed]], who }], `at` its first
+// pull and `codes` its Warcraft Logs reports; the last three needn't be there. Returns how many
+// are new.
+WDW.keepNeeded = async function (list) {
+  await refresh();
+  let count = 0;
+  const number = (n) => typeof n === 'number' && Number.isFinite(n), word = (s) => typeof s === 'string' && s.length < 80;
+  for (const from of Array.isArray(list) ? list : []) {
+    if (!from || !word(from.zone) || !number(from.at)) continue;
+    const listOf = (what) => (Array.isArray(what) ? what : []);
+    const pulls = listOf(from.pulls).filter((p) => Array.isArray(p) && number(p[0]) && number(p[1])).slice(0, 300).map((p) => [p[0], p[1], !!p[2]]);
+    const raid = { id: crypto.randomUUID(), kind: 'need', range: '', zone: from.zone, at: from.at, opened: 0, wcl: true, pulls,
+      kills: pulls.filter((p) => p[2]).length, wipes: pulls.filter((p) => !p[2]).length, who: listOf(from.who).filter(word).slice(0, 100), copper: 0,
+      codes: listOf(from.codes).filter((c) => typeof c === 'string' && /^(a:)?[A-Za-z0-9]{16}$/.test(c)).slice(0, 10), ...labelIn(from) };
+    if (raids.some((r) => sameRaid(r, raid))) continue;
+    try { await change((lists) => lists.put(raid)); } catch (e) { console.warn(e); loose.set(raid.id, { raid, bytes: null }); }
+    raids.push(raid);
+    count++;
+  }
+  await refresh();
+  return count;
 };
 
 // Changes a kept raid's record.
@@ -173,7 +215,7 @@ WDW.keptBytes = bytesOf;
 WDW.keptGroups = () => grouped();
 WDW.keptIcon = (raid, size) => iconOf(raid, size);
 // A five-player dungeon, going by its bosses and how many people were in it.
-WDW.isDungeon = (raid) => raid.who.length <= 5 && !raid.pulls.some((p) => WDW.bossFace(p[0]));
+WDW.isDungeon = (raid) => raid.pulls.length > 0 && raid.who.length <= 5 && !raid.pulls.some((p) => WDW.bossFace(p[0]));
 
 // { raid, bytes } of one, now the last opened, or null if it has gone.
 WDW.takeRaid = async function (id) {
@@ -205,7 +247,7 @@ function grouped() {
     for (const g of mine.slice(1)) groups.splice(groups.indexOf(g), 1);
   }
   for (const g of groups) {
-    const after = new Map(g.map((r) => [r, WDW.betterCopy(r.id) ? 1 : 0]));
+    const after = new Map(g.map((r) => [r, r.brief ? 2 : WDW.betterCopy(r.id) ? 1 : 0]));
     g.sort((a, b) => after.get(a) - after.get(b) || b.opened - a.opened);
   }
   return groups.sort((a, b) => b[0].at - a[0].at);
@@ -259,8 +301,11 @@ function guilds() {
 const cell = (name, text) => el('span', 'kept-' + name, text);
 function groupBox(group, ours) {
   const [top, ...rest] = group, name = `${nameOf(top)}, ${day(top)}`;
-  const opens = button('kept-open', () => WDW.openKept(top.id)), edits = button('kept-edit quiet', () => edit(top), 'Edit');
-  opens.setAttribute('aria-label', `Open ${name}`);
+  // One that lacks its log asks for that instead.
+  const need = top.kind === 'need', act = () => (need ? document.getElementById('many').click() : WDW.openKept(top.id));
+  const opens = button('kept-open', act), edits = button('kept-edit quiet', () => edit(top), 'Edit');
+  opens.setAttribute('aria-label', need ? `Add the log of ${name}` : `Open ${name}`);
+  if (need) opens.title = 'Nobody has added this raid\'s combat log yet. If you have it, press to choose it.';
   edits.setAttribute('aria-label', `Edit ${name}`);
   // A raid without a guild gets one with a click, as in game.
   const guild = el('span', 'kept-guild' + (top.guild && top.guild === ours ? ' ours' : ''), guildText(top.guild));
@@ -271,19 +316,19 @@ function groupBox(group, ours) {
   // The zone if the name isn't that, and where it came from. Warcraft Logs gets a sign by the name.
   const under = [top.name && plainName(top.zone), top.kind !== 'wcl' && KINDS[top.kind]].filter(Boolean).join(' · ');
   const title = el('span', 'kept-title', el('b', '', nameOf(top)));
-  if (lesser(top)) {
+  if (lesser(top) && !need) {
     const sign = el('img', 'lesser');
     Object.assign(sign, { src: 'art/ui/warning.webp', width: 16, height: 16 });
     WDW.tip(sign, { name: 'Made from Warcraft Logs', about: "Some consumables are missing, and a few grades can be off. The raid's own combat log is better." });
     title.append(sign);
   }
   const box = el('li', group.some((r) => r.id === current) ? 'on' : '', opens, iconOf(top, 36), when,
-    el('span', 'kept-name', title, ...(under ? [el('small', '', under)] : [])), guild,
-    cell('kills', top.kills || ''), cell('wipes', top.wipes || ''), cell('who', top.who.length),
+    el('span', 'kept-name', title, ...(under ? [el('small', need ? 'need' : '', under)] : [])), guild,
+    cell('kills', top.kills || ''), cell('wipes', top.wipes || ''), cell('who', top.who.length || ''),
     el('span', 'kept-gold', ...(top.copper ? [WDW.money(top.copper)] : [])), edits, removing(group, name));
   for (const [part, words] of [['kills', some(top.kills, 'kill', 'kills')], ['wipes', some(top.wipes, 'wipe', 'wipes')], ['who', some(top.who.length, 'raider', 'raiders')]]) box.querySelector('.kept-' + part).title = words.join('');
   // What has a tooltip lies over the button that opens the raid. A tap on the sign only explains it.
-  box.addEventListener('click', (e) => { if (!e.target.closest('button') && !(e.pointerType === 'touch' && e.target.closest('.lesser'))) WDW.openKept(top.id); });
+  box.addEventListener('click', (e) => { if (!e.target.closest('button') && !(e.pointerType === 'touch' && e.target.closest('.lesser'))) act(); });
   if (rest.length) box.append(el('div', 'kept-also', 'Also kept:', ...rest.map((raid) => el('span', '',
     button('', () => WDW.openKept(raid.id), `${KINDS[raid.kind]}, ${raid.pulls.length > 1 || raid.kind !== 'link' ? outcome(raid) : `${day(raid)}, ${time(raid)}`}`),
     removing([raid], `the ${KINDS[raid.kind]} copy of ${name}`)))));

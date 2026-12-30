@@ -516,8 +516,164 @@ async function readFiles(files) {
       }
     }
   });
+  if (texts.length > 1 && await areNights(texts)) return readMany(texts);
   if (texts.length) return readLogFiles(texts);
   if (id) await WDW.openKept(id);
+}
+
+// ---------------------------------------------------------------------------
+// Many logs at once: every whole raid in them goes in the list, with nothing to pick
+// ---------------------------------------------------------------------------
+
+const HOUR = 3600;
+// More than one night's: too far apart for one raid.
+async function areNights(files) {
+  const starts = (await Promise.all(files.map(WDW.logStart))).filter((at) => at !== null).sort((a, b) => a - b);
+  return starts.length > 1 && starts.at(-1) - starts[0] > 18 * HOUR;
+}
+
+// The logs read this way before, so that a whole folder can be chosen again and only what is
+// new gets read: { [file]: { until, raids: [{ zone, pulls: [[encounter, time]], people }] } }.
+const READ_BEFORE = 'wdw.logs', MOST_REMEMBERED = 300;
+const fileKey = (file) => [file.name, file.size, file.lastModified].join('|');
+function readBefore() {
+  try { return JSON.parse(localStorage.getItem(READ_BEFORE)) || {}; } catch { return {}; }
+}
+function rememberLog(log) {
+  const all = { ...readBefore() }, key = fileKey(log.file);
+  delete all[key];
+  all[key] = { until: log.until, raids: log.raids };
+  try { localStorage.setItem(READ_BEFORE, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-MOST_REMEMBERED)))); } catch (e) { console.warn(e); }
+}
+
+// Which of `logs`, earliest first, needn't be read: all their raids are in the list from a
+// combat log already, and no log to be read could have the rest of one.
+async function doneLogs(logs) {
+  const before = readBefore(), done = new Set();
+  for (const log of logs) {
+    const was = before[fileKey(log.file)];
+    if (!was) continue;
+    log.until = was.until;
+    let all = true;
+    for (const raid of was.raids) all = all && (await WDW.copiesOf(raid.pulls, raid.people, raid.zone)).some((c) => c.sure && c.all);
+    if (all) done.add(log);
+  }
+  for (let size = -1; size !== done.size;) {
+    size = done.size;
+    logs.forEach((log, i) => {
+      if (!done.has(log)) return;
+      const last = logs[i - 1], next = logs[i + 1];
+      if ((last && !done.has(last) && log.at - (last.until ?? last.at + 12 * HOUR) < WDW.SAME_RAID_SECONDS)
+        || (next && !done.has(next) && next.at - log.until < WDW.SAME_RAID_SECONDS)) done.delete(log);
+    });
+  }
+  return done;
+}
+
+async function readMany(files, again) {
+  const logs = [], bad = [], count = { added: 0, filled: 0, updated: 0, had: 0, dungeons: 0 };
+  let skipped = [], read = 0;
+  const raidsSoFar = () => count.added + count.filled + count.updated;
+
+  // One raid into the list.
+  async function take(raid) {
+    const pulls = raid.pulls.map((p) => [p.enc, p.at]), people = Object.keys(raid.classes).map((guid) => raid.names[guid]).filter(Boolean);
+    if (WDW.isDungeon({ pulls, who: people })) { count.dungeons++; return null; }
+    const copies = await WDW.copiesOf(pulls, people, raid.zone), sure = copies.filter((c) => c.sure);
+    if (sure.some((c) => c.all && c.more)) count.had++;
+    else {
+      const [{ id }] = await keepParts([{ raid, range: 'The whole raid' }], undefined, JUJU_NOTE);
+      if (!id) throw new Error("A raid couldn't be kept.");
+      count[sure.length ? 'updated' : copies.some((c) => c.wcl || c.need || c.brief) ? 'filled' : 'added']++;
+      // The Warcraft Logs copy has nothing that this one lacks.
+      await WDW.dropRaids(copies.filter((c) => c.wcl && !c.more).map((c) => c.id));
+    }
+    return { zone: raid.zone, pulls, people };
+  }
+
+  await run(`Looking through ${files.length} logs…`, async () => {
+    for (const file of files) {
+      if (logs.some((log) => sameFile(log.file, file))) continue;
+      const at = isLog(file) ? await WDW.logStart(file) : null;
+      if (at === null) bad.push(file.name); else logs.push({ file, at, raids: [] });
+    }
+    if (!logs.length) throw new Error("None of those look like WoW combat logs. Their names start with WoWCombatLog.");
+    logs.sort((a, b) => a.at - b.at);
+    const done = again ? new Set() : await doneLogs(logs), todo = logs.filter((log) => !done.has(log));
+    skipped = [...done].map((log) => log.file);
+    const all = todo.reduce((sum, { file }) => sum + file.size, 0);
+    let bytes = 0, reader = null, chain = [];
+    // Takes the raids that can't go on after `next`, then lets go of them: a night's worth
+    // of fights is a lot to hold.
+    const settle = async (next) => {
+      for (const raid of [...reader.raids]) {
+        if (next - raid.last < WDW.SAME_RAID_SECONDS) continue;
+        reader.raids.splice(reader.raids.indexOf(raid), 1);
+        if (!raid.pulls.length) continue;
+        const from = chain.filter((log) => log.at <= raid.last && log.until >= raid.first);
+        try {
+          const kept = await take(raid);
+          if (kept) for (const log of from) log.raids.push(kept);
+        } catch (e) {
+          console.error(e);
+          for (const log of from) if (!bad.includes(log.file.name)) { bad.push(log.file.name); log.failed = true; }
+        }
+      }
+      if (reader.raids.length) return;
+      for (const log of chain) if (!log.failed) rememberLog(log);
+      chain = [];
+      reader = null;
+    };
+    for (const [i, log] of todo.entries()) {
+      say(`Reading log ${i + 1} of ${todo.length}, ${log.file.name}…${raidsSoFar() ? ` Raids so far: ${raidsSoFar()}.` : ''}`);
+      reader = reader || WDW.logReader();
+      reader.next();
+      try {
+        await WDW.readLogFile(log.file, reader, (share) => progress((bytes + share * log.file.size) / all));
+        log.until = reader.until();
+        chain.push(log);
+        read++;
+      } catch (e) {
+        console.error(e);
+        bad.push(log.file.name);
+        if (!reader.until()) reader = null;
+      }
+      bytes += log.file.size;
+      // One from the same time as this is someone else's, maybe of another group, so it is
+      // read by itself.
+      const next = todo[i + 1];
+      if (reader) await settle(next && next.at > reader.until() - 60 ? next.at : Infinity);
+    }
+    return '';
+  });
+  if (!logs.length) return;
+  sayMany({ count, bad, read, skipped });
+}
+function sayMany({ count, bad, read, skipped }) {
+  const raids = (n) => `${n} raid${n === 1 ? '' : 's'}`, logs = (n) => `${n} log${n === 1 ? '' : 's'}`;
+  const said = [
+    count.added && `${raids(count.added)} added`,
+    count.filled && `${raids(count.filled)} filled in from the log`,
+    count.updated && `${raids(count.updated)} read again, now up to date`,
+    count.had && `${raids(count.had)} left alone, since you have more of ${count.had === 1 ? 'it' : 'them'} already`,
+    count.dungeons && `${count.dungeons} dungeon${count.dungeons === 1 ? '' : 's'} left out`,
+  ].filter(Boolean), still = WDW.lesserRaids(), lines = [];
+  if (read) lines.push(el('span', '', `Read ${logs(read)}: ${said.join(', ') || 'no raids in there'}.`));
+  if (skipped.length) lines.push(el('span', 'had', `${skipped.length === 1 && !read ? 'That log was' : `${logs(skipped.length)} ${skipped.length === 1 ? 'was' : 'were'}`} read before, and all the raids in ${skipped.length === 1 ? 'it' : 'them'} are in your list. `,
+    pressing(skipped.length === 1 ? 'Read it again' : 'Read them again', () => { if (!busy) readMany(skipped, true); })));
+  if (bad.length) lines.push(el('span', 'unread', `Couldn't read ${bad.join(', ')}.`));
+  if (still) lines.push(el('span', '', `${raids(still)} in your list still ${still === 1 ? 'needs its' : 'need their'} combat log.`));
+  const status = $('status');
+  status.classList.remove('bad');
+  status.replaceChildren(...lines.map((line) => el('span', 'line', line)));
+  status.hidden = !lines.length;
+  status.scrollIntoView({ block: 'nearest' });
+}
+function pressing(text, press) {
+  const b = el('button', '', text);
+  b.type = 'button';
+  b.addEventListener('click', press);
+  return b;
 }
 
 const alreadyIn = (names) => `${names.join(' and ')} added nothing: the other logs already cover that time.`;
@@ -624,11 +780,10 @@ async function readReport(report, again) {
 }
 // Which reports weren't read, with a button to do it anyway: it takes the page's latest changes.
 function sayHad(report, ids, all) {
-  const button = (text, press) => { const b = el('button', '', text); b.type = 'button'; b.addEventListener('click', press); return b; };
   const n = report.codes.length, one = n === 1;
   const line = el('span', 'had', all === 1 ? 'You already have this raid, so it wasn\'t read.' : `${n === all ? `All ${n}` : `${n} of ${all}`} reports ${one ? 'is' : 'are'} in your raids already, so ${one ? 'it wasn\'t' : 'they weren\'t'} read.`);
-  if (ids.length === 1) line.append(' ', button('Open it', () => WDW.openKept(ids[0])));
-  line.append(' ', button(one ? 'Read it again' : 'Read them again', () => {
+  if (ids.length === 1) line.append(' ', pressing('Open it', () => WDW.openKept(ids[0])));
+  line.append(' ', pressing(one ? 'Read it again' : 'Read them again', () => {
     if (busy) return;
     if (WDW.signedIn(report.host)) return readReport(report, true);
     say('Taking you to Warcraft Logs to sign in…');
@@ -643,7 +798,7 @@ function sayHad(report, ids, all) {
 const linkTo = (host, code) => `https://${host}.warcraftlogs.com/reports/${code}`;
 $('link').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('report').requestSubmit(); } });
 
-for (const [id, read] of [['file', readFiles], ['more', addLogs]]) $(id).addEventListener('change', (e) => {
+for (const [id, read] of [['file', readFiles], ['more', addLogs], ['many', readMany]]) $(id).addEventListener('change', (e) => {
   const files = [...e.target.files];
   e.target.value = '';
   if (files.length) read(files);

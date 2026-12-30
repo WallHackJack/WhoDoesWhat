@@ -19,7 +19,7 @@
 // A use this soon before a pull was for that pull, as in ConsumeLedger.lua.
 const PREPULL_SECONDS = 20;
 // Back in the same instance within this long is the same raid.
-const SAME_RAID_SECONDS = 6 * 3600;
+const SAME_RAID_SECONDS = WDW.SAME_RAID_SECONDS = 6 * 3600;
 // Dragonbreath Chili: no log records eating it or its buff, only the fire it breathes.
 const CHILI_EAT = 15852, CHILI_SECONDS = 600;
 WDW.CHILI_PROC = 15851;
