@@ -1,0 +1,220 @@
+// Every raid opened here, kept in the visitor's own browser (IndexedDB) and nowhere else, so
+// they can be browsed: read from a log or a Warcraft Logs report, somebody's saved file, or an
+// old link. What is kept is the finished result, packed as in a saved file (save.js), not the log.
+//
+// One raid can be here more than once, from different sources. A new copy takes the place of
+// one of the same kind if it has every pull that one had; any other stays, listed under the
+// one opened last. Kept: { id, kind: log | wcl | file | link, zone, at, pulls: [[encounter,
+// time, kill]], who: [names], range, opened }, and the packed raid by the same id.
+//
+// A saved file is a page of its own that can't reach this list, so its button opens the site
+// and hands the raid over (`sendRaid`, `receiveRaid`).
+(function (WDW) {
+'use strict';
+
+const { el } = WDW, LISTS = 'raids', PACKS = 'packs';
+const KINDS = { log: 'Combat log', wcl: 'Warcraft Logs', file: 'Shared file', link: 'Shared link' };
+const SAME_PULL_SECONDS = 60;
+WDW.kindName = (kind) => KINDS[kind];
+
+// ---------------------------------------------------------------------------
+// Keeping them
+// ---------------------------------------------------------------------------
+
+let raids = [], base = null;
+// What the browser wouldn't keep is still here until the page closes.
+const loose = new Map();
+
+const answer = (request) => new Promise((done, failed) => {
+  request.onsuccess = () => done(request.result);
+  request.onerror = () => failed(request.error);
+});
+const open = () => (base = base || (async () => {
+  const request = indexedDB.open('wdw', 1);
+  request.onupgradeneeded = () => {
+    request.result.createObjectStore(LISTS, { keyPath: 'id' });
+    request.result.createObjectStore(PACKS);
+  };
+  const db = await answer(request);
+  db.onversionchange = () => { db.close(); base = null; };
+  return db;
+})().catch((e) => { base = null; throw e; }));
+
+// `work` gets both stores; done once it is all on the disk.
+async function change(work) {
+  const tx = (await open()).transaction([LISTS, PACKS], 'readwrite');
+  const over = new Promise((done, failed) => { tx.oncomplete = done; tx.onabort = tx.onerror = () => failed(tx.error); });
+  work(tx.objectStore(LISTS), tx.objectStore(PACKS));
+  return over;
+}
+
+async function refresh() {
+  let there = [];
+  try { there = await answer((await open()).transaction(LISTS).objectStore(LISTS).getAll()); } catch (e) { console.warn(e); }
+  raids = [...there.filter((r) => !loose.has(r.id)), ...[...loose.values()].map((l) => l.raid)];
+  draw();
+}
+
+async function store(raid, bytes) {
+  try {
+    await change((lists, packs) => { lists.put(raid); packs.put(bytes, raid.id); });
+    loose.delete(raid.id);
+  } catch (e) {
+    console.warn(e);
+    loose.set(raid.id, { raid, bytes });
+  }
+}
+async function drop(ids) {
+  for (const id of ids) loose.delete(id);
+  try { await change((lists, packs) => { for (const id of ids) { lists.delete(id); packs.delete(id); } }); } catch (e) { console.warn(e); }
+}
+const bytesOf = async (id) => (loose.has(id) ? loose.get(id).bytes
+  : answer((await open()).transaction(PACKS).objectStore(PACKS).get(id)));
+
+// ---------------------------------------------------------------------------
+// Which are the same raid
+// ---------------------------------------------------------------------------
+
+const samePull = (a) => (b) => a[0] === b[0] && Math.abs(a[1] - b[1]) <= SAME_PULL_SECONDS;
+// A pull in common, by mostly the same people: a guild can have two groups in at once.
+function sameRaid(a, b) {
+  if (!a.pulls.some((p) => b.pulls.some(samePull(p)))) return false;
+  const shared = a.who.filter((name) => b.who.includes(name)).length;
+  return shared * 2 >= Math.min(a.who.length, b.who.length);
+}
+
+// Keeps a raid and returns its id. `range` says which part of a log it is.
+WDW.keepRaid = async function (kind, result, bytes, range = '') {
+  // A link doesn't say when its later pulls were.
+  const raid = { id: crypto.randomUUID(), kind, range, zone: result.zone, at: result.at, opened: Date.now(),
+    pulls: result.pulls.map((p, i) => [p.enc, p.at ?? (i ? null : result.at), p.kill]).filter((p) => p[1] !== null),
+    kills: result.pulls.filter((p) => p.kill).length, wipes: result.pulls.filter((p) => !p.kill).length,
+    who: Object.keys(result.classes).map(WDW.displayName) };
+  await refresh();
+  const old = raids.filter((r) => r.kind === kind && sameRaid(r, raid) && r.pulls.every((p) => raid.pulls.some(samePull(p))));
+  await store(raid, bytes);
+  await drop(old.map((r) => r.id));
+  await refresh();
+  // Asks the browser not to throw them out when space runs low. Firefox would put a question.
+  if (navigator.storage && navigator.storage.persist && !/firefox/i.test(navigator.userAgent)) navigator.storage.persist().catch(() => {});
+  return raid.id;
+};
+
+// { raid, bytes } of one, now the last opened, or null if it has gone.
+WDW.takeRaid = async function (id) {
+  await refresh();
+  const raid = raids.find((r) => r.id === id), bytes = raid && await bytesOf(id).catch(() => null);
+  if (!bytes) return null;
+  raid.opened = Date.now();
+  if (!loose.has(id)) await change((lists) => lists.put(raid)).catch((e) => console.warn(e));
+  draw();
+  return { raid, bytes };
+};
+
+// ---------------------------------------------------------------------------
+// The list, under the raid's name and on the start page
+// ---------------------------------------------------------------------------
+
+const places = [document.getElementById('kept-list'), document.getElementById('kept-here')];
+let current = null, removed = null;
+WDW.markRaid = (id) => { current = id; draw(); };
+
+// The copies of each raid, the last opened first; the latest raid on top.
+function grouped() {
+  const groups = [];
+  for (const raid of [...raids].sort((a, b) => b.opened - a.opened)) {
+    const mine = groups.filter((g) => g.some((r) => sameRaid(r, raid)));
+    if (!mine.length) { groups.push([raid]); continue; }
+    mine[0].push(raid, ...mine.slice(1).flat());
+    for (const g of mine.slice(1)) groups.splice(groups.indexOf(g), 1);
+  }
+  for (const g of groups) g.sort((a, b) => b.opened - a.opened);
+  return groups.sort((a, b) => b[0].at - a[0].at);
+}
+
+const day = (raid) => new Date(raid.at * 1000).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', year: new Date(raid.at * 1000).getFullYear() === new Date().getFullYear() ? undefined : 'numeric', hour: 'numeric', minute: '2-digit' });
+const some = (n, one, more) => (n ? [`${n} ${n > 1 ? more : one}`] : []);
+const outcome = (raid) => [...some(raid.kills, 'kill', 'kills'), ...some(raid.wipes, 'wipe', 'wipes')].join(', ');
+
+function button(className, act, ...inside) {
+  const b = el('button', className, ...inside);
+  b.type = 'button';
+  b.addEventListener('click', act);
+  return b;
+}
+function removing(list, name) {
+  const b = button('kept-drop', async () => {
+    const packs = await Promise.all(list.map(async (raid) => [raid, await bytesOf(raid.id).catch(() => null)]));
+    removed = { name, packs };
+    await drop(list.map((raid) => raid.id));
+    await refresh();
+  }, '×');
+  b.title = 'Remove from this list';
+  b.setAttribute('aria-label', `Remove ${name} from this list`);
+  return b;
+}
+
+function groupBox(group) {
+  const [top, ...rest] = group, face = top.pulls.findLast((p) => p[2]) || top.pulls.at(-1);
+  const name = `${top.zone}, ${day(top)}`;
+  const box = el('li', group.some((r) => r.id === current) ? 'on' : '',
+    button('kept-open', () => WDW.openKept(top.id), WDW.faceOf(face ? face[0] : 0),
+      el('span', '', el('b', '', top.zone), el('small', '', day(top)), el('small', '', [outcome(top), KINDS[top.kind]].filter(Boolean).join(' · ')))),
+    removing(group, name));
+  if (rest.length) box.append(el('div', 'kept-also', 'Also kept:', ...rest.map((raid) => el('span', '',
+    button('', () => WDW.openKept(raid.id), `${KINDS[raid.kind]}, ${raid.pulls.length > 1 || raid.kind !== 'link' ? outcome(raid) : day(raid)}`),
+    removing([raid], `the ${KINDS[raid.kind]} copy of ${name}`)))));
+  return box;
+}
+
+function draw() {
+  if (WDW.saved) return;
+  const groups = grouped();
+  for (const place of places) {
+    place.hidden = place.id === 'kept-here' && !groups.length && !removed;
+    place.replaceChildren(el('h2', '', 'Your raids'), el('ul', '', ...groups.map(groupBox)));
+    if (removed) place.append(el('p', 'note kept-undo', `Removed ${removed.name}. `, button('', async () => {
+      const { packs } = removed;
+      removed = null;
+      for (const [raid, bytes] of packs) if (bytes) await store(raid, bytes);
+      await refresh();
+    }, 'Undo')));
+    place.append(el('p', 'note', loose.size ? "This browser won't let the page keep raids, so these go when you close it."
+      : 'Every raid you open is kept here, in this browser only. Opening the same raid again replaces it.'));
+  }
+}
+// Another tab may have opened some.
+if (!WDW.saved) {
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  refresh();
+}
+
+// ---------------------------------------------------------------------------
+// From a saved file to the site
+// ---------------------------------------------------------------------------
+
+// In the file: opens the site and gives it `packed` once it says it is there.
+WDW.sendRaid = function (packed) {
+  const site = new URL('./#keep', document.baseURI), tab = window.open(site.href);
+  if (!tab) return false;
+  addEventListener('message', function give(e) {
+    if (e.source !== tab || e.origin !== site.origin || e.data !== 'wdw-ready') return;
+    removeEventListener('message', give);
+    tab.postMessage({ wdwRaid: packed }, site.origin);
+  });
+  return true;
+};
+// On the site: the raid of the file that opened it, or null if none comes.
+WDW.receiveRaid = () => new Promise((done) => {
+  if (!window.opener) return done(null);
+  const from = window.opener;
+  const wait = setTimeout(() => done(null), 10000);
+  addEventListener('message', function take(e) {
+    if (e.source !== from || !e.data || typeof e.data.wdwRaid !== 'string') return;
+    clearTimeout(wait);
+    removeEventListener('message', take);
+    done(e.data.wdwRaid);
+  });
+  from.postMessage('wdw-ready', '*');
+});
+})(globalThis.WDW = globalThis.WDW || {});

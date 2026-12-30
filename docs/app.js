@@ -6,7 +6,8 @@
 const $ = (id) => document.getElementById(id);
 const { el } = WDW;
 
-let results = [], piles = [], shown = null, importText = '', busy = false;
+// `shown` is a raid's result, `current` that raid as it stands on the page: { id, kind, result, note, text, range }.
+let shown = null, current = null, busy = false;
 
 function say(text, bad) {
   $('status').textContent = text;
@@ -31,12 +32,85 @@ const CHILI_NOTE = ' Dragonbreath Chilies are an estimate: logs show only their 
 // An export's name, over what it says about itself.
 const label = (id, text) => { $(id).querySelector('b').textContent = text; };
 const safely = (work) => { try { work(); } catch (e) { console.error(e); } };
-function show(index) {
-  shown = results[index];
+function show(raid) {
+  current = raid;
+  shown = raid.result;
   WDW.showReport(shown);
-  // Whatever a log throws at the others, the consumes still show.
-  for (const tab of [WDW.showTempo, WDW.showStats, WDW.showEnchants]) try { tab(shown); } catch (e) { console.error(e); }
+  // Whatever a log throws at the others, the consumes still show. One kept from an older page
+  // may lack what a tab wants by now, and must not leave another raid's there.
+  for (const [id, tab] of [['tempo', WDW.showTempo], ['stats', WDW.showStats], ['enchants', WDW.showEnchants]]) {
+    try { tab(shown); } catch (e) {
+      console.error(e);
+      $(id).replaceChildren(el('p', 'note', "This can't be shown. If the raid was opened a while ago, read its log again."));
+    }
+  }
+  $('gaps').textContent = raid.note;
+  // The part that counts can change only while its log is still open here.
+  $('counts').textContent = raid.range;
+  $('counts').hidden = !raid.parts;
+  $('from').textContent = raid.parts || !raid.kind ? '' : WDW.kindName(raid.kind);
+  $('copy').disabled = !raid.text;
+  document.body.classList.toggle('plain', raid.kind === 'link');
   label('save', 'Save as a file');
+  label('copy', 'Copy import text');
+  WDW.markRaid(raid.id);
+  showPrices();
+}
+
+// What was on the screen, for this tab to come back to when it is loaded again.
+const LAST = 'wdw.open';
+const placeNow = () => ({ tab: TABS.find((tab) => !$(tab).hidden), tempo: WDW.tempoPlace(), stats: WDW.statsPlace() });
+function goTo(place) {
+  WDW.openTab(place.tab);
+  WDW.tempoPlace(place.tempo);
+  WDW.statsPlace(place.stats);
+}
+if (!WDW.saved) addEventListener('pagehide', () => safely(() => {
+  if (current && current.id && !document.body.classList.contains('shared')) sessionStorage.setItem(LAST, JSON.stringify({ id: current.id, place: placeNow() }));
+}));
+
+// One of the raids kept in this browser (kept.js); false if it can't be.
+let justRead = [];
+WDW.openKept = async function (id, place) {
+  if (busy) return false;
+  // A link's page has only that raid.
+  if (document.body.classList.contains('shared')) {
+    sessionStorage.setItem(LAST, JSON.stringify({ id }));
+    location.assign('./');
+    return true;
+  }
+  busy = true;
+  let opened = false;
+  try {
+    const got = await WDW.takeRaid(id), mine = justRead.find((raid) => raid.id === id);
+    if (!got) throw new Error('gone');
+    let raid = mine;
+    if (!raid) {
+      const { result, note, importText } = await WDW.unpackRaid(got.bytes);
+      // The visitor's own raids go by today's prices.
+      if (got.raid.kind === 'log' || got.raid.kind === 'wcl') delete result.prices;
+      raid = { id, kind: got.raid.kind, result, note, text: importText, range: got.raid.range };
+    }
+    say('');
+    $('unmade').hidden = true;
+    if ($('kept-list').matches(':popover-open')) $('kept-list').hidePopover();
+    show(raid);
+    fresh = true;
+    reveal();
+    if (place) safely(() => goTo(place));
+    opened = true;
+  } catch (e) {
+    console.error(e);
+    say("That raid couldn't be opened. Read its log or file again.", true);
+  }
+  busy = false;
+  return opened;
+};
+
+// Keeps a raid that isn't the visitor's own, from a saved file's text.
+async function keepFile(text) {
+  const bytes = WDW.bytesOfText(text);
+  return WDW.keepRaid('file', (await WDW.unpackRaid(bytes)).result, bytes);
 }
 
 // The tabs over a raid. One from an old link has only its consumes.
@@ -114,41 +188,40 @@ function reveal() {
 }
 
 // `parts` is what to show: [{ raid, from, to, start }], the last three only for part of one.
-async function fill(parts, wcl) {
-  piles = parts.map((p) => WDW.pile(p.raid, p.from, p.to));
-  results = piles.map((p, i) => ({ ...WDW.tally(p), zone: p.zone, classes: p.classes, specs: p.specs,
+async function fill(parts, wcl, gaps) {
+  const piles = parts.map((p) => WDW.pile(p.raid, p.from, p.to));
+  const results = piles.map((p, i) => ({ ...WDW.tally(p), zone: p.zone, classes: p.classes, specs: p.specs,
     at: p.pulls.length ? p.pulls[0].at : Math.floor(parts[i].start), wcl }));
-  $('raids').replaceChildren(...results.map((r, i) => new Option(
-    `${r.zone}, ${new Date(r.at * 1000).toLocaleDateString()}`, i)));
-  $('zone').hidden = piles.length > 1;
-  $('raids').hidden = piles.length < 2;
-  label('copy', 'Copy import text');
-  // The addon finds its raid by the pulls.
-  const known = piles.filter((p) => p.pulls.length);
-  $('copy').disabled = !known.length;
   safely(() => WDW.keepGrades(results));
-  show(0);
-  const mine = results, text = await WDW.encode(known);
-  if (results === mine) importText = text;
+  justRead = [];
+  for (const [i, result] of results.entries()) {
+    const raid = { kind: wcl ? 'wcl' : 'log', result, note: noteOf(gaps, parts[i].raid), range: parts[i].range || '', parts: !wcl,
+      // The addon finds its raid by the pulls.
+      text: piles[i].pulls.length ? await WDW.encode([piles[i]]) : '' };
+    // A stretch of trash alone isn't a raid to come back to.
+    if (result.pulls.length) try {
+      raid.id = await WDW.keepRaid(raid.kind, result, await WDW.packRaid(result, raid.note, null, raid.text), raid.range);
+    } catch (e) { console.error(e); }
+    justRead.push(raid);
+  }
+  show(justRead[0]);
 }
 
-const tellGaps = (gaps, raids) => {
-  $('gaps').textContent = gaps + (raids.some((r) => r.chiliProcs.length) ? CHILI_NOTE : '');
-};
+const noteOf = (gaps, raid) => gaps + (raid.chiliProcs.length ? CHILI_NOTE : '');
 
 async function finish(raids, gaps, wcl) {
   const withPulls = raids.filter((r) => r.pulls.length);
   fresh = true;
   if (!withPulls.length) throw new Error('There are no boss pulls in there, so there is nothing to show.');
-  tellGaps(gaps, raids);
-  $('counts').hidden = !!wcl;
   if (!wcl) {
     made = null;
+    justRead = [];
     pickFrom(withPulls);
     return choose();
   }
-  await fill(withPulls.map((raid) => ({ raid })), wcl);
+  await fill(withPulls.map((raid) => ({ raid })), wcl, gaps);
   reveal();
+  showOthers();
 }
 
 // ---------------------------------------------------------------------------
@@ -214,7 +287,7 @@ function pick(from, to) {
   $('everything').disabled = first === 0 && last === rows.length - 1;
 }
 
-function rangeName() {
+function rangeName(first, last) {
   if (first === 0 && last === rows.length - 1) return logs.length > 1 ? `All ${logs.length} logs` : 'The whole log';
   // The raid's own name stands above this one.
   const { raid } = rows[first], until = rows[last].raid;
@@ -222,6 +295,11 @@ function rangeName() {
     return raid === until ? 'The whole raid' : `${new Set(rows.slice(first, last + 1).map((row) => row.raid)).size} whole raids`;
   }
   return first === last ? `Only ${rows[first].name}` : `${rows[first].name} to ${rows[last].name}`;
+}
+
+// More than one raid came of it, and only the first is on the page: the list has the rest.
+function showOthers() {
+  if (justRead.length > 1) $('kept-list').showPopover();
 }
 
 // The window: closed without the button, it leaves things as they were and a way back.
@@ -241,18 +319,22 @@ $('range').addEventListener('close', () => {
 });
 $('cancel').addEventListener('click', () => $('range').close());
 $('make').addEventListener('click', async () => {
+  if (busy) return;
+  busy = true;
   made = [first, last];
   const parts = [];
-  for (const row of rows.slice(first, last + 1)) {
-    const part = parts[parts.length - 1];
-    if (part && part.raid === row.raid) part.to = row.to;
-    else parts.push({ raid: row.raid, from: row.from, to: row.to, start: row.start });
+  for (let i = first; i <= last; i++) {
+    const row = rows[i], part = parts[parts.length - 1];
+    if (part && part.raid === row.raid) Object.assign(part, { to: row.to, last: i });
+    else parts.push({ raid: row.raid, from: row.from, to: row.to, start: row.start, first: i, last: i });
   }
-  $('counts').textContent = rangeName();
-  tellGaps(JUJU_NOTE, parts.map((part) => part.raid));
+  for (const part of parts) part.range = rangeName(part.first, part.last);
   $('range').close();
-  await fill(parts);
-  reveal();
+  try {
+    await fill(parts, undefined, JUJU_NOTE);
+    reveal();
+    showOthers();
+  } finally { busy = false; }
 });
 $('everything').addEventListener('click', () => pick(0, rows.length - 1));
 
@@ -323,7 +405,7 @@ async function readLogs(files, onProgress) {
   return idle.map((log) => log.file.name);
 }
 
-const readFiles = (files) => run(files.length > 1 ? `Reading ${files.length} logs…` : `Reading ${files[0].name}…`, async () => {
+const readLogFiles = (files) => run(files.length > 1 ? `Reading ${files.length} logs…` : `Reading ${files[0].name}…`, async () => {
   // These take the place of whatever was there, unless they can't be read.
   const before = [logs, reading];
   logs = [];
@@ -334,6 +416,24 @@ const readFiles = (files) => run(files.length > 1 ? `Reading ${files.length} log
   await finish(reading.raids, JUJU_NOTE);
   if (idle.length) logNote(alreadyIn(idle));
 });
+
+// Logs, or raids saved as files: those are all kept, and the last one is opened.
+async function readFiles(files) {
+  const pages = files.filter((file) => /\.html?$/i.test(file.name)), texts = files.filter((file) => !pages.includes(file));
+  let id = null;
+  if (pages.length) await run(pages.length > 1 ? `Opening ${pages.length} files…` : `Opening ${pages[0].name}…`, async () => {
+    for (const page of pages) {
+      const text = await WDW.textInFile(page);
+      if (!text) throw new Error(`${page.name} isn't a raid saved from this site.`);
+      try { id = await keepFile(text); } catch (e) {
+        console.error(e);
+        throw new Error(`${page.name} is damaged or was cut short. Ask for it again.`);
+      }
+    }
+  });
+  if (texts.length) return readLogFiles(texts);
+  if (id) await WDW.openKept(id);
+}
 
 const alreadyIn = (names) => `${names.join(' and ')} added nothing: the other logs already cover that time.`;
 
@@ -402,8 +502,8 @@ async function changeLogs(files) {
   busy = false;
 }
 const addLogs = (files) => {
-  const more = files.filter((file) => !logs.some((log) => sameFile(log.file, file)));
-  if (more.length) changeLogs([...logs.map((log) => log.file), ...more]); else logNote("That log is already here.");
+  const more = files.filter((file) => !/\.html?$/i.test(file.name) && !logs.some((log) => sameFile(log.file, file)));
+  if (more.length) changeLogs([...logs.map((log) => log.file), ...more]); else logNote('Nothing to add: these are here already, or not logs.');
 };
 
 const readReport = (report) => run('Reading the report from Warcraft Logs…', async () => {
@@ -452,7 +552,6 @@ function copyOldWay(text) {
   if (!copied) throw new Error('not copied');
 }
 
-$('raids').addEventListener('change', (e) => show(+e.target.value));
 async function copy(id, text) {
   try {
     await (navigator.clipboard ? navigator.clipboard.writeText(text).catch(() => copyOldWay(text)) : copyOldWay(text));
@@ -461,18 +560,14 @@ async function copy(id, text) {
     label(id, 'Blocked. Allow clipboard access and try again');
   }
 }
-$('copy').addEventListener('click', () => copy('copy', importText));
+$('copy').addEventListener('click', () => copy('copy', current.text));
 
 // The whole raid, fights and all, as a page of its own (save.js).
 $('save').addEventListener('click', async () => {
   $('save').disabled = true;
   label('save', 'Saving…');
   try {
-    // Only this raid's, where a log held several.
-    const pile = piles[results.indexOf(shown)];
-    await WDW.saveFile(shown, $('gaps').textContent,
-      { tab: TABS.find((tab) => !$(tab).hidden), tempo: WDW.tempoPlace(), stats: WDW.statsPlace() },
-      pile.pulls.length ? await WDW.encode([pile]) : '');
+    await WDW.saveFile(shown, current.note, placeNow(), current.text);
     label('save', 'Saved');
   } catch (error) {
     console.error(error);
@@ -485,42 +580,44 @@ $('save').addEventListener('click', async () => {
 async function openShared(unpacking, damaged) {
   document.body.classList.add('shared');
   $('home').href = './';
-  $('priced').textContent = 'Gold uses the prices of whoever shared this.';
   try {
     const { result, note, made, place, importText: text } = await unpacking;
     if (WDW.saved) {
       if (made) $('made').textContent = `Generated on ${new Date(made).toLocaleDateString([], { dateStyle: 'medium' })}`;
       $('back').textContent = 'Return to live WhoDoesWhat Site';
-      importText = text || '';
-      $('copy').disabled = !text;
+      $('keep').hidden = false;
+      $('raid-name').disabled = true;
     }
-    results = [result];
-    $('gaps').textContent = note;
-    show(0);
-    if (WDW.saved) showPrices();
+    let id = null;
+    if (!WDW.saved) try { id = await WDW.keepRaid('link', result, await WDW.packRaid(result, note, null, '')); } catch (e) { console.error(e); }
+    show({ id, kind: WDW.saved ? '' : 'link', result, note, text: text || '' });
     reveal();
     // A saved file opens on what was on the screen when it was saved.
-    if (place) safely(() => {
-      WDW.openTab(place.tab);
-      WDW.tempoPlace(place.tempo);
-      WDW.statsPlace(place.stats);
-    });
-  } catch {
+    if (place) safely(() => goTo(place));
+  } catch (e) {
+    console.error(e);
     say(damaged, true);
   }
 }
+$('keep').addEventListener('click', () => {
+  if (!WDW.sendRaid(WDW.savedText())) label('keep', 'Blocked. Allow pop-ups and try again');
+});
 window.addEventListener('hashchange', () => location.reload());
 
 // Whose prices the gold uses, and pasting your own.
+function reprice() {
+  showPrices();
+  if (shown) WDW.showReport(shown);
+}
 function showPrices() {
-  const own = WDW.ownPrices(), list = WDW.saved ? "this file's prices" : "this page's list";
+  const own = WDW.ownPrices(), theirs = !!(shown && shown.prices);
+  const list = theirs ? 'the prices this raid was shared with' : "this page's list";
   const day = new Date((own || WDW.PRICES_DATE) + 'T12:00').toLocaleDateString([], { dateStyle: 'long' });
   $('priced').textContent = own
     ? `Gold uses your own prices from ${day}, and ${list} for anything they lack.`
-    : WDW.saved ? 'Gold uses the prices of whoever saved this.' : `Gold uses this page's auction prices from ${day}.`;
+    : theirs ? 'Gold uses the prices of whoever shared this.' : `Gold uses this page's auction prices from ${day}.`;
   $('list').hidden = !own;
   $('instead').textContent = `Goes back to ${list}.`;
-  if (shown) WDW.showReport(shown);
 }
 $('prices').addEventListener('input', () => {
   const text = $('prices').value.trim();
@@ -530,14 +627,14 @@ $('prices').addEventListener('input', () => {
   $('pasted').textContent = ok ? 'Done. The gold now uses your prices, and this browser remembers them.'
     : "Those aren't WhoDoesWhat's prices, or part is missing. Copy them again from the Import window.";
   $('pasted').classList.toggle('bad', !ok);
-  if (ok) showPrices();
+  if (ok) reprice();
 });
 $('list').addEventListener('click', () => {
   WDW.setOwnPrices('');
   $('pasted').textContent = '';
-  showPrices();
+  reprice();
 });
-if (WDW.saved) return openShared(WDW.openSaved(), 'This file is damaged or was cut short. Ask for it again.');
+if (WDW.saved) return openShared(WDW.unpackRaid(WDW.bytesOfText(WDW.savedText())), 'This file is damaged or was cut short. Ask for it again.');
 if (location.hash.startsWith('#r=')) {
   return openShared(WDW.unpackResult(location.hash.slice(3)).then((result) => ({ result, note: result.wcl ? WCL_NOTE : '' })),
     'That link is damaged or was cut short. Ask for it again.');
@@ -545,8 +642,23 @@ if (location.hash.startsWith('#r=')) {
 showPrices();
 $('client').value = WDW.clientId();
 $('redirect').textContent = WDW.redirectUrl();
+// Handed over by a saved file's button.
+if (location.hash === '#keep') {
+  history.replaceState(null, '', location.pathname);
+  say('Adding the raid from your file…');
+  return WDW.receiveRaid().then(async (text) => {
+    if (!text) return say("The raid didn't arrive. Drop its file here instead.", true);
+    await WDW.openKept(await keepFile(text));
+  }).catch((e) => { console.error(e); say("That file is damaged or was cut short. Ask for it again.", true); });
+}
 WDW.finishSignIn().then((report) => {
-  if (!report) return;
+  if (!report) {
+    // Loaded again: back to the raid this tab had open.
+    const last = JSON.parse(sessionStorage.getItem(LAST) || 'null');
+    sessionStorage.removeItem(LAST);
+    if (last) WDW.openKept(last.id, last.place).then((ok) => { if (!ok) say(''); });
+    return;
+  }
   $('link').value = report.codes.map((code) => `https://${report.host}.warcraftlogs.com/reports/${code}`).join(' ');
   readReport(report);
 }).catch((error) => say(error.message, true));

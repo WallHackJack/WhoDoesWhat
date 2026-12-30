@@ -1,7 +1,7 @@
 /* The Tempo and Stats tabs. */
 :root { --up: #338ced; --press: #e76624; --potion: #00a888; --rail: #0f1115; }
 #tabs { display: flex; gap: 2px; align-self: stretch; }
-.shared:not(.saved) #tabs { display: none; }
+.shared:not(.saved) #tabs, .plain #tabs { display: none; }
 #tabs button { background: none; border: 0; box-shadow: none; color: var(--soft); font-size: 18px; padding: 4px 13px 2px; border-bottom: 3px solid transparent; border-radius: 4px 4px 0 0; }
 #tabs button:hover { color: var(--text); background: var(--panel); }
 #tabs button[aria-selected=true] { color: var(--gold); border-color: var(--gold); }

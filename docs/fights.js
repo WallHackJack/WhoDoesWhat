@@ -104,6 +104,12 @@ const isCreature = (guid) => guid.startsWith('Creature-') || guid.startsWith('Ve
 // the damage by who took it, and `spilled` the combo points, energy and healing there was no room for,
 // `over` that healing by spell, and `shields` what each of a raider's shields took, on anybody.
 const blank = () => ({ damage: {}, healing: {}, over: {}, shields: {}, taken: {}, missed: {}, stopped: {}, cleansed: {}, to: {}, spilled: { points: 0, energy: 0, healing: 0 } });
+// A pull's `detail` before anything happens in it.
+const emptyDetail = () => ({ seconds: 0, units: new Map(), auras: [], casts: [], hits: [], blows: {}, breaths: {}, taps: {}, gusts: [], still: [], gains: [], drank: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, health: {}, dropped: [], form: {}, aspect: {}, pact: {}, dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, foes: new Map(), soaks: [], totems: [], doings: [] });
+// One kept from an older page, with whatever it lacks there but empty. A new part of a detail
+// belongs in emptyDetail, or raids kept before it can't be shown.
+WDW.wholeDetail = (detail) => ({ ...emptyDetail(), ...detail,
+  tally: Object.fromEntries(Object.entries(detail.tally || {}).map(([who, t]) => [who, { ...blank(), ...t }])) });
 const LAST_HITS = 6;
 // Blows that only land in weapon range: with white swings they tell when a raider was in it.
 const WEAPON = /^(Sinister Strike|Hemorrhage|Mutilate|Backstab|Shank|Ghostly Strike|Garrote|Eviscerate|Heroic Strike|Cleave|Whirlwind|Mortal Strike|Bloodthirst|Execute|Overpower|Slam|Shield Slam|Revenge|Sunder Armor|Hamstring|Reckless Swings|Spearing Strike|Stormstrike|Holy Strike|Shred|Claw|Rake|Ravage|Ferocious Bite|Maul|Swipe|Lacerate|Primal Bite|Kick|Pummel|Shield Bash|Windfury (?:Weapon|Totem))$/;
@@ -645,7 +651,7 @@ WDW.fightReader = function (gaps = false) {
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
       stood.clear();
-      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], blows: {}, breaths: {}, taps: {}, gusts: [], still: [], gains: [], drank: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, health: {}, dropped: [], form: {}, aspect: {}, pact: {}, dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], totems: [], doings: [] };
+      detail = { ...emptyDetail(), since: gaps ? 0 : at - (first ?? at), spells, enc: into.enc };
       for (const who in might) detail.power[who] = [[0, might[who]]];
       for (const who in holy) if (holy[who].up && at - holy[who].at < CRUSADER) detail.holy[who] = { procs: [], up: [[0, holy[who].up]] };
       for (const c of recent) {
