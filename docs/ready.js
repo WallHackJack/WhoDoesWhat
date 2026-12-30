@@ -44,7 +44,7 @@ const PLACES = {
 };
 // Nice to have, never missed: each one somebody had on adds to their share, past 100%.
 const BONUS = [5665, 15852, 10667, 10668, 10669, 10692, 10693, 11371, 16325, 16326];
-const CHILI = 15852, BONUS_SHARE = 0.05;
+const CHILI = 15852, BONUS_SHARE = 0.02;
 
 // Per kind of spec: [place, how much it matters], with what fills it where that differs.
 const flask = (weight, fills) => ['flask', weight, 'Flask', fills], food = (weight, best) => ['food', weight, 'Food', eat(best)];
@@ -85,7 +85,7 @@ const MAIN = 15, OFF = 16;
 
 // Where a raid usually is: ready to this share moves no grade. Everything on adds MOST_UP
 // points, nothing at all takes MOST_DOWN. Bonuses go on along the same line, to TOP.
-const USUAL = 0.75, MOST_UP = 5, MOST_DOWN = 10, TOP = 8;
+const USUAL = 0.75, MOST_UP = 5, MOST_DOWN = 10, TOP = 6;
 
 const looked = new WeakMap();
 // { share, points, places: [{ name, worth, weight, had: [spell], best: [spell], unseen }], also: [spell] }
@@ -168,8 +168,8 @@ function says(p) {
   const had = [...new Set(p.had.map(nameOf))].join(' and ');
   if (p.parts && p.parts.length > 1) { const lacking = p.parts.filter((o) => o.worth < 0.95); return `${nameOf(p.had[0])}, counted for both. ` + (lacking.length ? lacking.map((o) => `Better for ${o.name.toLowerCase()}: ${bestOf(o)}`).join('. ') : 'As good as it gets'); }
   if (p.extra) return 'Also on. It changes neither the share nor the grade';
-  if (p.bonus && !p.had.length) return p.best[0] === CHILI ? 'A bonus worth 5% more. None of its fire is in the log for this fight' : 'A bonus worth 5% more. Going without costs nothing';
-  if (p.bonus) return p.had[0] === CHILI ? 'A bonus, worth 5% more. Known by its fire during the fight, since no log shows it being eaten' : 'A bonus, worth 5% more, and never held against anyone without it';
+  if (p.bonus && !p.had.length) return p.best[0] === CHILI ? 'A bonus worth 2% more. None of its fire is in the log for this fight' : 'A bonus worth 2% more. Going without costs nothing';
+  if (p.bonus) return p.had[0] === CHILI ? 'A bonus, worth 2% more. Known by its fire during the fight, since no log shows it being eaten' : 'A bonus, worth 2% more, and never held against anyone without it';
   if (p.unseen) return "The log can't show whether one was on, so this isn't counted";
   if (!p.had.length) return `Nothing. Best: ${bestOf(p)}`;
   return p.worth >= 0.95 ? `${had}. As good as it gets` : p.place === 'weapon' && p.had.length === 1 && p.worth <= 0.5 ? `${had}, on one weapon or a weak one. Best: ${bestOf(p)}` : `${had}. Better: ${bestOf(p)}`;
