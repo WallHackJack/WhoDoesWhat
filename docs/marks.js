@@ -117,9 +117,11 @@ function all(look) {
     for (const b of bleeds) b.lost = less(b.lost);
     // Half of what bad luck with criticals took is given back.
     const judged = Math.min(1, got + Math.max(0, Math.min(m.usual, limit) / most - got) / 2);
-    // One that never went off: its target died first, or the rogue did, or it got away or took nothing.
+    // One that never went off: its target died first, or the rogue did, or it ended and took nothing.
+    // With not even its end in the log there is no telling: the target left, or whoever recorded
+    // the log stood too far away for a while.
     const victim = detail.units.get(m.on), ends = m.t + WINDOW + 0.5, dies = Math.min(victim && victim.died >= m.t - 0.1 ? victim.died : Infinity, detail.kill ? detail.seconds : Infinity);
-    const never = m.landed !== null || !m.points ? null : look.dead.some(([a]) => a >= m.t && a <= Math.min(ends, dies)) ? 'own' : dies <= ends ? 'died' : 'gone';
+    const never = m.landed !== null || !m.points ? null : look.dead.some(([a]) => a >= m.t && a <= Math.min(ends, dies)) ? 'own' : dies <= ends ? 'died' : detail.auras.some((a) => a.by === look.who && a.on === m.on && look.name(a.spell) === 'Death Mark' && a.to > m.t && a.to <= ends) ? 'gone' : 'unseen';
     const excused = m.landed === null || !m.points || m.away > 1.5;
     return { ...m, never, left: dies - m.t, most, scale: own * CAPS[m.worth], capped, bleeds, hemos, landedHemos, hemo, slice: share(['Slice and Dice'], 'self', 'me', m.within), share: got, judged,
       full: m.worth >= top, exact: capped && m.worth === top, burstLost: { points: less(Math.min(at5, most) - m.burst), hemos: less(Math.max(0, ENOUGH - landedHemos) * storedOf(m.worth, 'Hemorrhage', mean('Hemorrhage'))),
@@ -187,7 +189,7 @@ function partsOf(m) {
   return [...parts, ['Other', other.reduce((sum, [, n]) => sum + n, 0), other.map(([name]) => name)]].filter(([, n]) => n > m.stored * 0.005);
 }
 
-WDW.markName = (m) => (m.landed === null ? 'Never went off' : `${m.rank === null ? 'Not judged' : WORDS[m.rank]}: ${whole(m.burst)} damage`);
+WDW.markName = (m) => (m.never === 'unseen' ? 'Not in the log' : m.landed === null ? 'Never went off' : `${m.rank === null ? 'Not judged' : WORDS[m.rank]}: ${whole(m.burst)} damage`);
 WDW.markLine = (m) => (m.landed === null ? `Pressed at ${clock(m.t)}` : `${percent(m.share)} of about ${whole(m.most)}. Pressed at ${clock(m.t)} with ${m.points} combo points. ` + m.bleeds.map((b) => `${b.name} up ${percent(b.up)}, ${times(b.ticks, 'tick')}`).join('. ') + `. ${times(m.hemos, 'Hemorrhage')}. Slice and Dice up ${percent(m.slice)}`);
 WDW.markTip = function (look, m) {
   const out = el('div', 'mark-tip'), rows = el('div', 'mark-rows'), lossy = m.landed !== null && causes(m).length > 0;
@@ -229,7 +231,7 @@ WDW.markTip = function (look, m) {
     if (m.stand.missing.length) out.append(el('div', 'mark-boosts', el('span', '', 'Would raise it more'), ...m.stand.missing.map((name) => el('span', 'boost', name))));
   }
   const [worst] = m.exact ? [] : causes(m);
-  const say = m.landed === null ? (m.never === 'died' ? `The target died ${m.left.toFixed(1)} seconds after the press, before it went off. All of it was lost.` : m.never === 'own' ? "You died before it went off, so it isn't judged." : "It never did any damage: the target got away or couldn't be hurt. It isn't judged.")
+  const say = m.landed === null ? (m.never === 'died' ? `The target died ${m.left.toFixed(1)} seconds after the press, before it went off. All of it was lost.` : m.never === 'own' ? "You died before it went off, so it isn't judged." : m.never === 'unseen' ? "The log doesn't show how it ended: the target left, or whoever recorded the log was too far away to see it. It isn't judged." : "It did no damage: the target couldn't be hurt. It isn't judged.")
     : m.away > 1.5 ? `The target couldn't be hit for ${m.away.toFixed(1)} of the ${WINDOW} seconds, so it isn't judged.`
     : m.capped ? `Hit its cap for ${m.points} combo point${m.points === 1 ? '' : 's'}: ${whole(m.stored - m.burst)} more was stored than it could deal.` + (m.full ? '' : ' Five points raise the cap.')
     : worst ? `Cost the most: ${worst[0]}, about ${whole(worst[1])} damage.` + (m.judged > m.share + 0.03 ? ' Few criticals too, and half of that is forgiven.' : '')

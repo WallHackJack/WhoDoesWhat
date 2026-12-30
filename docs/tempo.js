@@ -680,7 +680,7 @@ function hitsLane(look, sheet, under, behind) {
   return [under ? withKey(under, key) : lane(sheet.strikes.name, ranked ? `${all.filter((m) => m.rank === 3).length} of ${all.length} perfect` : String(all.length), box, '', [name], key)];
 }
 function hitsKey(all, counted) {
-  const best = all.reduce((a, b) => (b.burst > a.burst ? b : a)), count = (rank) => all.filter((m) => m.rank === rank && !m.never).length, nevers = all.filter((m) => m.never).length;
+  const best = all.reduce((a, b) => (b.burst > a.burst ? b : a)), count = (rank) => all.filter((m) => m.rank === rank && (!m.never || m.never === 'unseen')).length, nevers = all.filter((m) => m.never && m.never !== 'unseen').length;
   return el('p', 'note key', ...RANKS.map(([word, letter], i) => [word, letter, count(i)]).filter(([, , n]) => n).reverse().map(([word, letter, n]) => el('span', '', el('i', 'q-' + letter), counted ? `${n} ${word.toLowerCase()}` : word)),
     ...(counted && count(null) ? [el('span', '', el('i', 'q-B'), `${count(null)} not judged`)] : []),
     ...(nevers ? [el('span', '', el('i', 'never'), `${nevers} never went off`)] : []),
@@ -727,7 +727,7 @@ function blocksLane(look, sheet, bar) {
     block.style.height = `calc(${FACE + 5}px + (100% - ${FACE + 5}px) * ${(m.burst / most).toFixed(3)})`;
     if (!m.burst) block.classList.add('unhit');
     // One that never went off: red, as tall as the row and as wide as it was up.
-    if (m.never) {
+    if (m.never && m.never !== 'unseen') {
       block.classList.add('never');
       block.style.height = '100%';
       block.style.width = Math.max(5, Math.min(gap - 1, Math.max(FACE + 4, Math.min(6, m.left, seconds - m.t) * scale))) + 'px';
