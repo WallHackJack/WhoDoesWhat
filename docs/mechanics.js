@@ -243,9 +243,11 @@ const webbed = (detail, who) => {
   });
 };
 // What a raider can still act under, so it is only marked through their rows and the time is
-// graded like any other: a boss or an add after them and nobody else, or a root.
+// graded like any other: a boss or an add after them and nobody else, a root, or a bomb. Jack calls
+// these stretches through every row swim lanes.
 const MARKED = {
   Fixate: { name: 'Fixated', look: 'chased', says: 'it is after this raider' },
+  "Heaven's Wrath": { name: "Heaven's Wrath", look: 'chased wrath', says: 'lightning strikes everyone within 10 yards of this raider when it ends' },
   // Nobody pressed anything in the first three seconds of any of 24 in the Dec 29 log.
   'Crushing Brambles': { name: 'Rooted', look: 'chased rooted', says: 'stuck in the Crushing Brambles, and stunned for the first 3 seconds' },
 };
