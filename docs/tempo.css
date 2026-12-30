@@ -394,3 +394,7 @@ img.spell { border-radius: 3px; flex: none; }
 .track > .up.elsewhere { opacity: .5; }
 .track > .gap { position: absolute; top: 0; bottom: 0; }
 .track > .gap:hover { background: #ff3b3026; }
+/* Life Taps on a warlock's mana and health. */
+.track > .tap { top: 0; bottom: 0; width: 1px; background: #e58cc8a0; pointer-events: none; } .key i.tap { background: #e58cc8; }
+.track .lifted.tapped { top: auto; bottom: 2px; }
+.tapped .taps { position: absolute; right: -3px; bottom: -2px; padding: 0 2px; font: 700 10px/11px system-ui, sans-serif; font-style: normal; color: #fff; background: #000; border-radius: 3px; }

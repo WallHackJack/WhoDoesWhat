@@ -384,13 +384,15 @@ sheet('frost', 'Mage', 'Frost', 'Frost Mage', 'damage', {
 // ---------------------------------------------------------------------------
 
 const CURSES = ['Curse of the Elements', 'Curse of Recklessness', 'Curse of Weakness', 'Curse of Tongues', 'Curse of Shadow'];
-const CURSE = { name: 'Curse on the boss', on: 'boss', spells: CURSES, each: true, named: ['Curses', 'curse of theirs'] }, BANES = ['Bane of Agony', 'Bane of Doom'], TAP = { name: 'Life Tap', spells: ['Life Tap'], ticks: true };
+// It does damage, but the guides keep it for running and the last seconds, so it is only shown where pressed.
+const COIL = every('Death Coil', ['Death Coil'], { optional: true });
+const CURSE = { name: 'Curse on the boss', on: 'boss', spells: CURSES, each: true, named: ['Curses', 'curse of theirs'] }, BANES = ['Bane of Agony', 'Bane of Doom'];
 // Someone with no curse to look after hardly casts one.
 const CURSED = { ...kept('curse', 'Curse on the boss', CURSES, 8, 0.5, 0.98, 10), get(look, within) { const share = look.share(CURSES, 'boss', 'me', settled(within, 10)); return share >= 0.15 ? { value: share, hole: look.hole(look.up(CURSES, 'boss', 'me'), within) } : null; } }, AMPLIFY = own('Amplify Curse', 180), WARLOCK = [EUREKA, BEAST, WEAKNESSES, POTION];
 sheet('affliction', 'Warlock', 'Affliction', 'Affliction Warlock', 'damage', {
   within: casting,
   strikes: strikes('Shadow Bolt', 'Shadow Bolts', withBuff('Shadow Trance')),
-  bars: [onBoss('Corruption'), { name: 'Bane of Agony', on: 'boss', spells: BANES, each: true, named: ['Banes', 'bane of theirs'] }, onBoss('Siphon Life', { ifSeen: true }), onBoss('Wrack', { proc: true, presses: true, says: 'The filler: stop it for anything above' }), CURSE, { ...proc('Shadow Trance'), behind: true }, TAP, AMPLIFY, ...WARLOCK, saved('Death Coil', 120)],
+  bars: [onBoss('Corruption'), { name: 'Bane of Agony', on: 'boss', spells: BANES, each: true, named: ['Banes', 'bane of theirs'] }, onBoss('Siphon Life', { ifSeen: true }), onBoss('Wrack', { proc: true, presses: true, says: 'The filler: stop it for anything above' }), CURSE, { ...proc('Shadow Trance'), behind: true }, COIL, AMPLIFY, ...WARLOCK],
   marks: [
     kept('corruption', 'Corruption', 'Corruption', 18, 0.55, 0.96, 6), kept('bane', 'Bane of Agony', BANES, 20, 0.55, 0.96, 6),
     ifKnown(kept('siphon', 'Siphon Life', 'Siphon Life', 14, 0.55, 0.95, 8), 'Siphon Life'), tapping(busy(20, 0.6, 0.96)), CURSED,
@@ -408,7 +410,7 @@ sheet('affliction', 'Warlock', 'Affliction', 'Affliction Warlock', 'damage', {
 });
 sheet('demonology', 'Warlock', 'Demonology', 'Demonology Warlock', 'damage', {
   within: casting, strikes: strikes('Shadow Bolt', 'Shadow Bolts'),
-  bars: [{ name: 'Bane on the boss', on: 'boss', spells: BANES, each: true, named: ['Banes', 'bane of theirs'], says: 'Doom is worth more if the boss lives a minute, Agony if not' }, onBoss('Corruption'), onBoss('Immolate', { ifSeen: true }), anyones('Demonic Brand', ['Demonic Brand'], { says: 'From Searing Pain, on what your demon attacks' }), every('Searing Pain', ['Searing Pain'], { optional: true }), CURSE, TAP, AMPLIFY, ...WARLOCK],
+  bars: [{ name: 'Bane on the boss', on: 'boss', spells: BANES, each: true, named: ['Banes', 'bane of theirs'], says: 'Doom is worth more if the boss lives a minute, Agony if not' }, onBoss('Corruption'), onBoss('Immolate', { ifSeen: true }), anyones('Demonic Brand', ['Demonic Brand'], { says: 'From Searing Pain, on what your demon attacks' }), every('Searing Pain', ['Searing Pain'], { optional: true }), CURSE, COIL, AMPLIFY, ...WARLOCK],
   marks: [
     kept('bane', 'Bane on the boss', BANES, 20, 0.5, 0.95, 6), kept('corruption', 'Corruption', 'Corruption', 16, 0.5, 0.95, 6), ifKnown(kept('immolate', 'Immolate', 'Immolate', 10, 0.5, 0.92, 6), 'Immolate'),
     shared('brand', 'Demonic Brand', 'Demonic Brand', 10, 0.15, 0.85, 8), tapping(busy(26, 0.6, 0.96)), CURSED, big(12, [AMPLIFY, EUREKA, POTION]),
@@ -417,7 +419,7 @@ sheet('demonology', 'Warlock', 'Demonology', 'Demonology Warlock', 'damage', {
 sheet('destruction', 'Warlock', 'Destruction', 'Destruction Warlock', 'damage', {
   within: casting, strikes: strikes('Conflagrate', 'Conflagrates'),
   bars: [onBoss('Immolate'), { name: 'Bane on the boss', on: 'boss', spells: BANES, each: true, named: ['Banes', 'bane of theirs'], says: 'Doom is worth more if the boss lives a minute, Agony if not' }, onBoss('Corruption'), CURSE, onSelf('Shadow and Flame', { spells: ['Shadow', 'Flame'], says: 'From Conflagrate and Shadowburn' }),
-    every('Incinerate'), press('Conflagrate', 10), press('Shadowburn', 15, { lasts: [] }), TAP, AMPLIFY, ...WARLOCK],
+    every('Incinerate'), press('Conflagrate', 10), press('Shadowburn', 15, { lasts: [] }), COIL, AMPLIFY, ...WARLOCK],
   marks: [
     kept('immolate', 'Immolate', 'Immolate', 18, 0.45, 0.93, 6), rate('conflagrate', 'Conflagrates', 'Conflagrate', 16, 2, 5.4, 'Conflagrate whenever it is ready and Immolate is up.'),
     kept('bane', 'Bane on the boss', BANES, 12, 0.45, 0.95, 6), kept('corruption', 'Corruption', 'Corruption', 10, 0.45, 0.95, 6),

@@ -901,9 +901,23 @@ function manaLane(look, cat, health) {
     mark.append(face);
     box.append(mark);
   }
+  // A warlock's Life Taps: a line each, and a picture for every few too close to tell apart.
+  const taps = health ? look.casts(['Life Tap']).filter((c) => c.t >= 0) : [], gaveBack = (look.detail.taps || {})[look.who] || [], groups = [];
+  for (const { t } of taps) {
+    const group = groups.at(-1);
+    box.append(piece('tap', t, undefined, seconds));
+    if (group && (t - group[0]) / seconds * railWidth() < 22) group.push(t); else groups.push([t]);
+  }
+  for (const group of groups) {
+    const got = gaveBack.filter(([t]) => t >= group[0] - 0.5 && t <= group.at(-1) + 0.5), given = got.reduce((n, g) => n + g[1], 0), over = got.reduce((n, g) => n + g[2], 0), first = clock(group[0]), last = clock(group.at(-1));
+    const mark = piece('lifted tapped', group[0], undefined, seconds, 'Life Tap', `${group.length > 1 ? `${group.length} from ${first} to ${last}` : `At ${first}`}${given ? `: ${whole(given)} mana` : ''}${over ? `, and ${whole(over)} more there was no room for` : ''}${lived ? `. ${percent(fullness(group.at(-1) + 0.1))} health after` : ''}`);
+    mark.style.left = `min(${mark.style.left}, 100% - 20px)`;
+    mark.append(WDW.spellPicture('Life Tap', 18) || '', ...(group.length > 1 ? [el('b', 'taps', String(group.length))] : []));
+    box.append(mark);
+  }
   box.prepend(svg('svg', { viewBox: `0 0 1000 ${PLOT}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { class: 'fill', d: fill }), svg('path', { class: 'line', d: line }), ...(lived ? [svg('path', { class: 'line life', d: lived })] : []), ...(guess ? [svg('path', { class: 'line guess', d: guess })] : [])));
   const low = Math.min(...runs.flat().map(([, n]) => n));
-  const key = lived && el('p', 'note key', ...['Mana', 'Health'].map((name) => el('span', '', el('i', name.toLowerCase()), name)));
+  const key = (lived || taps.length > 0) && el('p', 'note key', ...['Mana', ...(lived ? ['Health'] : [])].map((name) => el('span', '', el('i', name.toLowerCase()), name)), ...(taps.length ? [el('span', '', el('i', 'tap'), `${taps.length} Life Tap${taps.length === 1 ? '' : 's'}`)] : []));
   return [lane(lived ? 'Mana and health' : 'Mana', `lowest ${share(low)}`, box, `Out of ${whole(mana.cap)}, as the log has it at every ${cat ? 'shift and every spell that costs mana, with an even line in between, dashed over a long wait' : 'spell'}. The pictures are what gave a lot back at once. Shown, not graded`, undefined, key || undefined)];
 }
 
