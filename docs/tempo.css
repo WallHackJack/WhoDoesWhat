@@ -275,7 +275,7 @@ img.spell { border-radius: 3px; flex: none; }
 .cure span { position: relative; margin-left: calc(max(var(--long) - 18px, 0px) + 5px); font: 11px/1 system-ui, sans-serif; font-style: normal; color: var(--text, #ddd); white-space: nowrap; }
 .cure span.late { position: absolute; right: calc(100% + 5px); margin: 0; }
 .track.cures { overflow: hidden; }
-.cure.idle img { opacity: .45; }
+.cure.idle img { border: 2px solid #ff3b30; box-shadow: 0 0 3px #ff3b30a0; }
 .volley .block { border-radius: 3px 3px 2px 2px; } .volley .block .tile { left: 0; right: 0; bottom: 0; }
 .volley .block .tile img { width: 100%; height: auto; max-width: 24px; margin: 0 auto; }
 .block .many { position: absolute; left: 0; right: 0; text-align: center; font-size: 11px; line-height: 13px; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }

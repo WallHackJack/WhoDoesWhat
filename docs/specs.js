@@ -410,9 +410,18 @@ sheet('shadow', 'Priest', 'Shadow', 'Shadow Priest', 'damage', {
 // there was to heal differs from fight to fight. What gives mana back is only asked for where
 // mana ran under half, and from when there was room for it. A buff is only asked of those the
 // log has ever shown with it or pressing it.
+// Waiting only counts while somebody was hurt: a good healer rightly waits when nobody is.
+const tending = (weight, zero, full) => ({
+  key: 'tending', name: 'Casting when someone is hurt', weight, zero, full, show: percent,
+  get(look, within) {
+    const all = settled(within, 2), did = cross(look.active, all), hurt = WDW.hurting(look.detail), idle = without(all, look.active), waited = hurt ? cross(idle, hurt) : idle;
+    return length(all) ? { value: length(did) / (length(did) + length(waited) || 1), hole: [...waited].sort((a, b) => b[1] - b[0] - a[1] + a[0])[0] } : null;
+  },
+  fix: (m) => `You were casting ${percent(m.value)} of the time that somebody was under 80% health.` + (m.hole && m.hole[1] - m.hole[0] > 3 ? ` The longest wait was ${Math.round(m.hole[1] - m.hole[0])} seconds, at ${clock(m.hole[0])}.` : ''),
+});
 const GIVES_MANA = ['Potion', 'Innervate', 'Mana Tide Totem'];
 const reserves = (weight, list) => ({
-  ...big(weight, list),
+  ...big(weight, list), zero: 0,
   get(look, within, kit) {
     const mana = (look.detail.mana || {})[look.who], left = mana && mana.at.length > 4 ? mana.at.map(([t, now, cost]) => [t, (now - (cost || 0)) / mana.cap]) : null;
     const from = !left ? 0 : left.some(([, n]) => n < 0.5) ? left.find(([, n]) => n < 0.7)[0] : Infinity, end = within.length ? within.at(-1)[1] : 0, missed = [];
@@ -435,14 +444,14 @@ sheet('discipline', 'Priest', 'Discipline', 'Discipline Priest', 'healer', {
   within: alive,
   bars: [FIRE, { name: 'Penance', spells: ['Penance'], ticks: true }, { name: 'Power Word: Shield', spells: ['Power Word: Shield'], ticks: true }, every('Renew'), HEALS, { name: 'Prayer of Healing', spells: ['Prayer of Healing'], ticks: true, optional: true }, own('Prayer of Mending', 10), INFUSION, FOCUS, SERENITY, KNOWLEDGE, POTION, RUNE, saved('Pain Suppression', 180)],
   marks: [
-    busy(60, 0.4, 0.85), ownBuff('fire', 'Inner Fire', 15, 0.5, 0.98), reserves(25, [INFUSION, FOCUS, POTION]),
+    tending(60, 0.4, 0.84), ownBuff('fire', 'Inner Fire', 15, 0.5, 0.98), reserves(25, [INFUSION, FOCUS, POTION]),
   ],
 });
 sheet('holypriest', 'Priest', 'Holy', 'Holy Priest', 'healer', {
   within: alive,
   bars: [FIRE, press('Prayer of Mending', 10, { lasts: [] }), { name: 'Renew', spells: ['Renew'], ticks: true }, HEALS, every('Power Word: Shield', ['Power Word: Shield'], { optional: true }), { name: 'Prayer of Healing', spells: ['Prayer of Healing'], ticks: true, optional: true }, INFUSION, FOCUS, SERENITY, KNOWLEDGE, POTION, RUNE],
   marks: [
-    busy(60, 0.3, 0.68), ownBuff('fire', 'Inner Fire', 15, 0.5, 0.98), reserves(25, [INFUSION, FOCUS, POTION]),
+    tending(60, 0.35, 0.7), ownBuff('fire', 'Inner Fire', 15, 0.5, 0.98), reserves(25, [INFUSION, FOCUS, POTION]),
   ],
 });
 
@@ -500,7 +509,7 @@ sheet('restodruid', 'Druid', 'Restoration', 'Restoration Druid', 'healer', {
   bars: [press('Swiftmend', 13), own('Wild Growth', 8), { name: 'Rejuvenation', spells: ['Rejuvenation'], ticks: true }, { name: 'Regrowth', spells: ['Regrowth'], ticks: true }, FAERIE, onBoss('Insect Swarm', { optional: true }), proc('Clearcasting', 'Your next spell is free: Wild Growth is the dearest'),
     own('Innervate', 360), NATURE, SERENITY, KNOWLEDGE, saved('Barkskin', 60), POTION, RUNE],
   marks: [
-    busy(60, 0.35, 0.8), reserves(25, [own('Innervate', 360), POTION]),
+    tending(60, 0.35, 0.78), reserves(25, [own('Innervate', 360), POTION]),
   ],
 });
 
@@ -538,7 +547,7 @@ sheet('holypaladin', 'Paladin', 'Holy', 'Holy Paladin', 'healer', {
   within: alive,
   bars: [own('Holy Shock', 10), proc('Infusion of Light', 'A quicker Holy Light'), { name: 'Flash of Light', spells: ['Flash of Light'], ticks: true }, { name: 'Holy Light', spells: ['Holy Light'], ticks: true }, SEAL, own("Light's Vigil", 10), FAVOR, SERENITY, KNOWLEDGE, POTION, RUNE],
   marks: [
-    busy(60, 0.2, 0.5), kept('judged', 'Judgement debuff', JUDGED, 12, 0.1, 0.8, 10), reserves(25, [FAVOR, POTION]),
+    tending(60, 0.25, 0.54), kept('judged', 'Judgement debuff', JUDGED, 12, 0.1, 0.8, 10), reserves(25, [FAVOR, POTION]),
   ],
 });
 
@@ -590,13 +599,15 @@ sheet('restoshaman', 'Shaman', 'Restoration', 'Restoration Shaman', 'healer', {
   bars: [press('Riptide', 8, { lasts: [] }), { name: 'Chain Heal', spells: ['Chain Heal'], ticks: true }, { name: 'Healing Wave', spells: ['Healing Wave', 'Lesser Healing Wave'], ticks: true, says: 'Lesser ones too' }, onSelf('Water Shield'), { name: 'Windfury Totem', on: 'raid', spells: ['Windfury Totem'], by: 'anyone', says: "Anyone's" },
     own('Mana Tide Totem', 300, { window: 12 }), NATURE, SERENITY, KNOWLEDGE, POTION, RUNE],
   marks: [
-    busy(60, 0.3, 0.68), ownBuff('water', 'Water Shield', 15, 0.3, 0.92), reserves(25, [own('Mana Tide Totem', 300), POTION]),
+    tending(60, 0.35, 0.7), ownBuff('water', 'Water Shield', 15, 0.3, 0.92), reserves(25, [own('Mana Tide Totem', 300), POTION]),
   ],
 });
 
 WDW.SHEETS.push(...sheets);
 // Any druid may stop for one. Only shown where they did, and never graded.
-for (const s of WDW.SHEETS) if (s.className === 'Druid') s.bars.push({ name: 'Hurricane', spells: ['Hurricane'], ground: true, optional: true }, { name: 'Poison cures', spells: ['Abolish Poison', 'Cure Poison'], cures: true, optional: true });
+for (const s of WDW.SHEETS) if (s.className === 'Druid') s.bars.push({ name: 'Hurricane', spells: ['Hurricane'], ground: true, optional: true });
+// Everything taken off somebody, by whoever can: shown in a fight where they did, never graded.
+for (const s of WDW.SHEETS) if (['Druid', 'Priest', 'Paladin', 'Shaman', 'Mage'].includes(s.className)) s.bars.push({ name: 'Dispels', spells: WDW.DISPELS, cures: true, optional: true });
 
 // ---------------------------------------------------------------------------
 // Big damage cooldowns pressed together, for everyone who does damage

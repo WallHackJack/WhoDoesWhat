@@ -188,10 +188,13 @@ WDW.soakPoints = (detail, who) => Math.min(SOAK_MOST, WDW.soaksOf(detail, who).l
 const HELD = {
   'Primal Attraction': 'Mind controlled', 'Crushing Waters': 'Caught in a bubble', 'Dreadful Screech': 'Running in fear', 'Bellowing Roar': 'Running in fear',
   'Cyclonic Winds': 'Stunned', 'Savage Slam': 'Stunned', 'Hammer of Justice': 'Stunned by a mind controlled paladin',
+  'Divine Intervention': 'Out of the fight',
 };
 const HELD_LEAST = 3.9;
 // [{ from, to, spell, says }] for one raider.
 WDW.heldOf = (detail, who) => detail.auras.filter((a) => a.on === who && HELD[detail.spells[a.spell]] && Math.min(a.to, detail.seconds) - Math.max(0, a.from) >= HELD_LEAST)
+  // The log can leave out the end of a Divine Intervention: whoever presses something is out of it.
+  .map((a) => (detail.spells[a.spell] !== 'Divine Intervention' ? a : { ...a, to: Math.min(a.to, ...detail.casts.filter((c) => c.who === who && c.t > a.from + 0.5).map((c) => c.t)) })).filter((a) => a.to - Math.max(0, a.from) >= HELD_LEAST)
   .map((a) => ({ from: Math.max(0, a.from), to: Math.min(a.to, detail.seconds), spell: detail.spells[a.spell], says: HELD[detail.spells[a.spell]] }))
   // Two at once are marked one after the other.
   .sort((a, b) => a.from - b.from).reduce((all, h) => { const from = Math.max(h.from, all.length ? all.at(-1).to : 0); return h.to - from > 0.3 ? [...all, { ...h, from }] : all; }, []);

@@ -140,6 +140,17 @@ const SWITCH = WDW.SWITCH = 5;
 // While a raider has one of these everything is free, so sitting on full energy wastes none.
 const FREE = ['Power Overwhelming'];
 
+// When anybody alive was under 80% health, so that a heal had somewhere to go. What was last
+// known of a raider holds for ten seconds. Null where nothing is known of anybody.
+const wounds = new WeakMap();
+WDW.hurting = function (detail) {
+  if (!wounds.has(detail)) {
+    const all = Object.entries(detail.health || {}), out = [];
+    for (const [who, known] of all) out.push(...cross(union(known.flatMap(([t, share], i) => (share > 0 && share < 0.8 ? [[Math.max(0, t), Math.min(detail.seconds, t + 10, i + 1 < known.length ? known[i + 1][0] : Infinity)]] : [])).filter(([a, b]) => b > a)), WDW.look(detail, who).alive));
+    wounds.set(detail, all.length ? union(out) : null);
+  }
+  return wounds.get(detail);
+};
 const looks = new WeakMap();
 // One raider's view of one fight. Everything is worked out when first asked for.
 WDW.look = function (detail, who) {

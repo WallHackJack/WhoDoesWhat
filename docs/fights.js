@@ -10,6 +10,7 @@
 //     casts:  [{ t, who, spell, on, begun, energy, cap, cost, points }],   t under 0 for just before the pull
 //     hits:   [{ t, who, spell, amount, crit }],   the few spells in KEEP_HITS
 //     gains:  [{ t, who, amount }],   energy given by anything but time
+//     health: { [who] = [[t, share]] },   how full each raider was, 0 to 1
 //     mana:   { [who] = { cap, at: [[t, mana, cost]], got: [[t, spell, amount]] } },   `got` is what came all at once
 //     ground: { [who] = [{ t, hits, crits, amount, foes }] },   each Consecration or Hurricane with all it did
 //     rage:   { [who] = [[t, rage, cost]] },   out of 100 on every line that has it; null when they lived on something else
@@ -32,6 +33,8 @@
 
 // Del'lynar's Arcane Orb: thrown, and landing on whoever steps into it.
 const ORB = 1295752, ORB_HIT = 1295764;
+// What takes something off a raider, or off an enemy.
+WDW.DISPELS = ['Abolish Poison', 'Cure Poison', 'Cleanse', 'Purify', 'Dispel Magic', 'Remove Curse', 'Remove Lesser Curse', 'Cure Disease', 'Abolish Disease', 'Purge'];
 const EVENTS = /^(?:SPELL_(?:CAST_(?:SUCCESS|START)|ENERGIZE|MISSED|AURA_(?:APPLIED|REMOVED|REFRESH)|SUMMON|DAMAGE|PERIODIC_DAMAGE|HEAL|PERIODIC_HEAL|INTERRUPT|DISPEL|ABSORBED|INSTAKILL)|ENVIRONMENTAL_DAMAGE|SWING_(?:DAMAGE|MISSED)|SWING_DAMAGE_LANDED(?=,C)|RANGE_(?:DAMAGE|MISSED)|DAMAGE_SHIELD|UNIT_DIED)(?:_DOSE)?,/;
 // Casts this long before a pull were for it, as in raid.js.
 const PREPULL = 20;
@@ -44,7 +47,7 @@ for (const [slot, seconds, names] of [['Air', 300, 'Windfury,Grace of Air,Windwa
   for (const name of names.split(',')) TOTEMS[name + ' Totem'] = [slot, seconds];
 const AIR = /^(?:Windfury|Grace of Air|Grounding|Windwall|Nature Resistance|Tranquil Air|Sentry) Totem$|^Totemic Recall$/;
 // No class has both.
-const CURES = /^(?:Cure|Abolish) Poison$/;
+const CURES = new RegExp(`^(?:${WDW.DISPELS.join('|')})$`);
 const GROUND = ['Consecration', 'Hurricane'];
 const TOTEM_SECONDS = 300, CRUSADER = 15;
 // A judgement hits by its seal's name.
@@ -77,7 +80,7 @@ function split(line, start) {
 const KEEP_HITS = /^(?:Death Mark|Ferocious Bite|Eviscerate|Execute|Mortal Strike|Shield Slam|Pyroblast|Ice Lance|Starfire|Mind Blast|Shadow Bolt|Conflagrate|Lightning Bolt|Chain Lightning|Aimed Shot|Multi-Shot|Raptor Strike|Hammer of Wrath|Judgement of (?:Command|Righteousness|Fury)|Primal Bite|Lacerate)$/;
 
 // Big ones cast on somebody, where it matters on whom.
-const GIVEN = WDW.GIVEN = /^(?:Cure Poison|Abolish Poison|Innervate|Power Infusion|Pain Suppression|Lay on Hands|Light's Vigil|Fear Ward|Rebirth|Divine Intervention|Contingency Plan|Blessing of (?:Protection|Freedom|Sacrifice))$/;
+const GIVEN = WDW.GIVEN = /^(?:Cure Poison|Abolish Poison|Cleanse|Purify|Dispel Magic|Remove Curse|Remove Lesser Curse|Cure Disease|Abolish Disease|Innervate|Power Infusion|Pain Suppression|Lay on Hands|Light's Vigil|Fear Ward|Rebirth|Divine Intervention|Contingency Plan|Blessing of (?:Protection|Freedom|Sacrifice))$/;
 
 // What spends combo points, all of them.
 const FINISHER = WDW.FINISHER = /^(?:Death Mark|Rupture|Eviscerate|Slice and Dice|Kidney Shot|Expose Armor|Rip|Ferocious Bite)$/;
@@ -308,6 +311,16 @@ WDW.fightReader = function (gaps = false) {
   }
 
   // The other side: who was there from when to when, and what they cast (mechanics.js).
+  // How full a raider was, whenever a line about them says so: a hit or a heal they took, or
+  // something they pressed. Kept where it moved by a hundredth or more.
+  function health(f, t) {
+    const landed = f[0] === 'SWING_DAMAGE_LANDED', at = landed ? 9 : 12, on = landed || /_(?:DAMAGE|HEAL)$/.test(f[0]) ? 5 : f[0] === 'SPELL_CAST_SUCCESS' ? 1 : 0;
+    if (!on || f[0] === 'SWING_DAMAGE' || !isPlayer(f[on]) || (f[at] && f[at] !== f[on])) return;
+    const most = +f[at + 3];
+    if (!most) return;
+    const all = detail.health[f[on + 1]] = detail.health[f[on + 1]] || [], share = Math.round(+f[at + 2] / most * 100) / 100;
+    if (!all.length || all.at(-1)[1] !== share) all.push([t, share]);
+  }
   function witness(f, t) {
     const kind = f[0];
     for (const [guid, name] of [[f[1], f[2]], [f[5], f[6]]]) {
@@ -408,7 +421,7 @@ WDW.fightReader = function (gaps = false) {
     }
     if (BUILDER.test(f[10]) && mine.on && (!held[who] || held[who].on !== mine.on)) held[who] = { on: mine.on, at, was: held[who] && held[who].on };
     // What it cured can be logged just ahead of the press.
-    if (cured && cured.who === who && cured.spell === spell && cured.on === f[6] && at - cured.at < 0.2) { mine.cured = [cured.name]; cured = null; }
+    if (cured && cured.who === who && cured.spell === spell && cured.on === f[5] && at - cured.at < 0.2) { mine.cured = cured.names; cured = null; }
     recent.push(mine);
     if (detail && GROUND.includes(f[10])) (detail.ground[who] = detail.ground[who] || []).push(laid(at - started));
     if (detail && f[10] === 'Death Mark') detail.marks.push(marking[who] = { t: at - started, who, on: mine.on, power: +f[16] || 0, hits: [] });
@@ -435,7 +448,7 @@ WDW.fightReader = function (gaps = false) {
       if (kind === 'SPELL_INSTAKILL') { if (detail && isPlayer(f[5])) struck(f, at - started, f[10], 0); return; }
       if (kind === 'ENVIRONMENTAL_DAMAGE') { if (detail && isPlayer(f[5])) { count(tallyOf(f[6]).taken, f[28], +f[29] || 0, false); struck(f, at - started, f[28], +f[29] || 0); } return; }
       if (isPlayer(f[1])) strength(f, at);
-      if (detail) { rage(f, at - started); mana(f, at - started); }
+      if (detail) { rage(f, at - started); mana(f, at - started); health(f, at - started); }
       // Only read for what the one hit has left.
       if (kind === 'SWING_DAMAGE_LANDED') return;
       if (detail) witness(f, at - started);
@@ -509,9 +522,9 @@ WDW.fightReader = function (gaps = false) {
         const who = isPlayer(f[1]) ? f[2] : ownerOf(f[1]);
         if (who) count(tallyOf(who)[kind === 'SPELL_DISPEL' ? 'cleansed' : 'stopped'], f[13], 0, false);
         if (kind === 'SPELL_DISPEL' && who === f[2] && CURES.test(f[10])) {
-          // Abolish Poison goes on curing for eight seconds.
-          const press = detail.casts.findLast((c) => c.who === who && c.spell === +f[9] && (c.to || who) === f[6] && at - started - c.t < 8.6);
-          if (press) (press.cured = press.cured || []).push(f[13]); else cured = { who, spell: +f[9], on: f[6], name: f[13], at };
+          // Abolish Poison goes on curing for eight seconds, Abolish Disease for twenty.
+          const press = detail.casts.findLast((c) => c.who === who && c.spell === +f[9] && (isCreature(f[5]) ? c.on === f[5] : !c.on && (c.to || who) === f[6]) && at - started - c.t < (f[10] === 'Abolish Disease' ? 20.6 : f[10] === 'Abolish Poison' ? 8.6 : 1));
+          if (press) (press.cured = press.cured || []).push(f[13]); else if (cured && cured.who === who && cured.on === f[5] && at - cured.at < 0.2) cured.names.push(f[13]); else cured = { who, spell: +f[9], on: f[5], names: [f[13]], at };
         }
       } else if (kind.endsWith('_MISSED')) {
         if (!isPlayer(f[1]) || !isCreature(f[5])) return;
@@ -540,7 +553,7 @@ WDW.fightReader = function (gaps = false) {
       // One that ran out where the log couldn't see.
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
-      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], totems: [], doings: [] };
+      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, health: {}, dropped: [], dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], totems: [], doings: [] };
       for (const who in might) detail.power[who] = [[0, might[who]]];
       for (const who in holy) if (holy[who].up && at - holy[who].at < CRUSADER) detail.holy[who] = { procs: [], up: [[0, holy[who].up]] };
       for (const c of recent) {

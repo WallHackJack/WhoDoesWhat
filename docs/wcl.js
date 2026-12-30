@@ -290,7 +290,7 @@ async function readFights(report, info, everyone, who, pullOf, between, onProgre
       const hurt = e.resourceActor === 2 ? { 14: e.hitPoints, 15: e.maxHitPoints } : {};
       return line(swing ? 'SWING_DAMAGE' : e.tick ? 'SPELL_PERIODIC_DAMAGE' : 'SPELL_DAMAGE', e, { ...(swing ? {} : hurt), [base]: amount, [base + 6]: absorbed, [base + 7]: e.hitType === CRITICAL ? 1 : 0 });
     }
-    if (e.type === 'heal') return line('SPELL_HEAL', e, { 31: e.amount + (e.overheal || 0), 33: e.overheal || 0, 35: e.hitType === CRITICAL ? 1 : 0 });
+    if (e.type === 'heal') return line('SPELL_HEAL', e, { ...(e.resourceActor === 2 && { 14: e.hitPoints, 15: e.maxHitPoints }), 31: e.amount + (e.overheal || 0), 33: e.overheal || 0, 35: e.hitType === CRITICAL ? 1 : 0 });
     // By whoever put the shield up, on whom it held, with the blow it took beside it.
     if (e.type === 'absorbed') {
       const [guid, name] = unit(e.sourceID, e.sourceInstance);

@@ -484,14 +484,14 @@ function groundLane(look, bar) {
   return lane(bar.name, `${u.used} of ${u.possible}, ${whole(hits)} hits`, box, 'Each block is one Consecration, as wide as it burned and as tall as the hits it landed. The number is its hits', [bar.name]);
 }
 
-// Poisons cured: every press with its picture, who it was for and how long it stayed. They come
+// Dispels and cures: every press with its picture, who it was for and how long it stayed. They come
 // a second apart, so each takes the first line with room for it, with the names where that
 // leaves the row a fair height.
 function curesLane(look, bar) {
   const { seconds } = look.detail, scale = railWidth() / seconds, casts = look.casts(bar.spells).filter((c) => c.t >= 0), box = track(look, 'cures'), LINE = 22;
   const all = casts.map((c) => {
-    const name = look.name(c.spell), on = c.to || look.who, aura = look.detail.auras.find((a) => a.on === on && a.by === look.who && a.spell === c.spell && Math.abs(a.from - c.t) < 0.5);
-    return { c, name, on, until: aura ? aura.to : c.t };
+    const name = look.name(c.spell), foe = c.on && look.detail.foes.get(c.on), on = foe ? foe.name : c.to || look.who, aura = look.detail.auras.find((a) => a.on === on && a.by === look.who && a.spell === c.spell && Math.abs(a.from - c.t) < 0.5);
+    return { c, name, on, foe, until: aura ? aura.to : c.t };
   });
   // The first free line for each, left to right: `wide` is how far one reaches, `before` how far back.
   const lines = (wide, before = () => 0) => {
@@ -502,7 +502,8 @@ function curesLane(look, bar) {
       return line;
     });
   };
-  const bars = (x) => Math.max(20, (x.until - x.c.t) * scale), short = (x) => WDW.displayName(x.on).split(' ')[0], called = (x) => 6 + short(x).length * 7.5;
+  const poison = all.every((x) => x.name.endsWith(' Poison'));
+  const bars = (x) => Math.max(20, (x.until - x.c.t) * scale), short = (x) => (x.foe ? x.on : WDW.displayName(x.on)).split(' ')[0], called = (x) => 6 + short(x).length * 7.5;
   // At the very end the name goes in front.
   const late = (x) => x.c.t * scale + bars(x) + called(x) > seconds * scale;
   let at = lines((x) => bars(x) + (late(x) ? 0 : called(x)), (x) => (late(x) ? called(x) : 0)), named = true;
@@ -510,7 +511,7 @@ function curesLane(look, bar) {
   box.style.height = (Math.max(...at) + 1) * LINE + 2 + 'px';
   all.forEach((x, i) => {
     const { c, name } = x, lasted = x.until - c.t, what = c.cured || [], kinds = [...new Set(what)].map((k) => (what.filter((w) => w === k).length > 1 ? `${k} ${what.filter((w) => w === k).length} times` : k));
-    const says = `At ${clock(c.t)}${onWhom(look, c)}${lasted > 0.5 ? `, on them for ${Math.round(lasted)} seconds` : ''}. ${kinds.length ? `Cured ${kinds.join(' and ')}` : 'Cured nothing'}`;
+    const says = `At ${clock(c.t)}${x.foe ? ` on ${x.on}` : onWhom(look, c)}${lasted > 0.5 ? `, on them for ${Math.round(lasted)} seconds` : ''}. ${kinds.length ? `${poison ? 'Cured' : 'Removed'} ${kinds.join(' and ')}` : poison ? 'Cured nothing' : 'Removed nothing'}`;
     const press = piece('cure', c.t, undefined, seconds, name, says), face = WDW.spellPicture(name, 18);
     press.style.left = `min(${c.t / seconds * 100}%, 100% - 20px)`;
     press.style.top = at[i] * LINE + 2 + 'px';
@@ -522,7 +523,7 @@ function curesLane(look, bar) {
     box.append(press);
   });
   const cured = all.reduce((n, x) => n + (x.c.cured || []).length, 0);
-  return lane(bar.name, `${casts.length}x, ${cured} cured`, box, 'Each icon is one press, with who it was for. The bar is how long Abolish Poison stayed on them, and a faded icon cured nothing. Shown only where one was cast, never graded', bar.spells.filter((s) => all.some((x) => x.name === s)));
+  return lane(poison ? 'Poison cures' : bar.name, `${casts.length}x, ${cured} ${poison ? 'cured' : 'removed'}`, box, `Each icon is one press, with who it was for. ${all.some((x) => x.until - x.c.t > 0.5) ? 'The bar is how long it stayed on them. ' : ''}A red border means it ${poison ? 'cured' : 'removed'} nothing. Shown only where one was cast, never graded`, bar.spells.filter((s) => all.some((x) => x.name === s)));
 }
 
 // Shots on one cooldown: a block for every press in its own color, as tall as all it did, with

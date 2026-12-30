@@ -323,7 +323,7 @@ WDW.medals = function (sheet, look, grade, best) {
   const [light, potion] = [look.up(["Elune's Light"], 'self', 'anyone'), look.up(FRENZY.lasts, 'self', 'anyone')];
   if (length(cross(light, potion)) >= 10) give('All at once', "Elune's Light and a potion together");
   if (best.pulls && grade.score > best.score) give('Personal best', 'Best grade of the night for this raider');
-  if (!look.deaths.length && new Set(look.detail.deaths.map((d) => d.who)).size >= 8 && look.detail.deaths.at(-1).t > seconds - 60) give('Still standing', 'Alive at the end when most were not');
+  if (!look.deaths.length && !look.held.some((h) => h.spell === 'Divine Intervention') && new Set(look.detail.deaths.map((d) => d.who)).size >= 8 && look.detail.deaths.at(-1).t > seconds - 60) give('Still standing', 'Alive at the end when most were not');
   return out;
 };
 
