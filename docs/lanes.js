@@ -437,11 +437,19 @@ WDW.findLacks = function (pulls) {
   }
 };
 
+// Buffs no list at the pull has, where a Warcraft Logs report shows nothing of them in the fight.
+const UNLISTED_BUFFS = ['Battle Shout', 'Trueshot Aura', 'Leader of the Pack', 'Moonkin Aura'];
+WDW.unsaid = (look, spells, on) => !!look.detail.gaps && on === 'self' && spells.some((s) => UNLISTED_BUFFS.includes(s)) && !look.up(spells, 'self', 'anyone').length;
+
 // What each raider pressed at any time that night, by name: a racial or trinket nobody
 // saw them use is one they may not have.
 WDW.kits = function (pulls) {
   const kits = {};
-  for (const { detail } of pulls) if (detail) for (const c of detail.casts) (kits[c.who] = kits[c.who] || new Set()).add(detail.spells[c.spell]);
+  for (const { detail } of pulls) if (detail) {
+    for (const c of detail.casts) (kits[c.who] = kits[c.who] || new Set()).add(detail.spells[c.spell]);
+    // A Warcraft Logs report has no presses from between fights, only what they left.
+    if (detail.gaps) for (const a of detail.auras) if (a.on === a.by) (kits[a.on] = kits[a.on] || new Set()).add(detail.spells[a.spell]);
+  }
   return kits;
 };
 

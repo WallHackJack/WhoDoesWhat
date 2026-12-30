@@ -172,7 +172,7 @@ async function readOne(report, raids, onProgress) {
     if (!enc) continue;
     // Past the zones' own numbers, some games' encounters carry a prefix (251084 and
     // 301084 are both the game's 1084).
-    const pull = { enc: enc % 50000, boss: f.name, at: from, end: to,
+    const pull = { enc: enc % 50000, boss: NAMED[enc % 50000] || f.name, at: from, end: to,
       kill: !!f.kill, worn: new Map(), enchants: new Map() };
     pullOf.set(f.id, pull);
     raid.pulls.push(pull);
@@ -196,6 +196,13 @@ async function readOne(report, raids, onProgress) {
     if (!pull) return;
     pull.worn.set(guid, (e.auras || []).map((a) => [who.get(a.source), a.ability]));
     pull.enchants.set(guid, (e.gear || []).map((g) => +g.temporaryEnchant).filter(Boolean));
+    // The spec by the talents, as from a log file: Warcraft Logs often leaves it out for whoever
+    // changed theirs that night, and names one for the whole report. The number is the class's.
+    const name = WDW.classOf(e.specID) || raid.classes[guid], spec = WDW.specOf(name, (e.talentTree || []).map((t) => [t.nodeID, t.rank]));
+    if (!spec) return;
+    raid.classes[guid] = name;
+    raid.specs[guid] = spec;
+    (pull.specs = pull.specs || new Map()).set(guid, spec);
   });
   await take('Deaths', undefined, [0.1, 0.15], (e, raid, at) => {
     if (!e.feign) raid.deaths.push({ at, guid: who.get(e.targetID) });
@@ -227,23 +234,47 @@ const SHIELDS = new Set(['Thorns', 'Retribution Aura', 'Fire Shield', 'Lightning
 const AURAS = { applybuff: 'APPLIED', applydebuff: 'APPLIED', refreshbuff: 'REFRESH', refreshdebuff: 'REFRESH', removebuff: 'REMOVED', removedebuff: 'REMOVED',
   applybuffstack: 'APPLIED_DOSE', applydebuffstack: 'APPLIED_DOSE', removebuffstack: 'REMOVED_DOSE', removedebuffstack: 'REMOVED_DOSE' };
 
+// What the game calls these fights, which Warcraft Logs names after one of the bosses.
+const NAMED = { 3340: 'Sylvestris and Stormwraith', 3341: 'Priestess of the Eclipse', 3342: "The Restoration of Ala'ro", 3485: 'Torment of the Sayaad' };
+
 // Every event of the boss fights, handed to fights.js as the combat log line it came from:
 // the same fields in the same places, only those fights.js looks at.
 async function readFights(report, info, everyone, who, pullOf, between, onProgress) {
   const reader = WDW.fightReader(true), actors = new Map(everyone.map((a) => [a.id, a])), names = new Map(info.masterData.abilities.map((a) => [a.gameID, a.name]));
   // [guid, name] of whoever an event is by or on.
+  // A creature that changed sides has two numbers there, with the same count of its kind.
+  const first = new Map(), kindOf = (a) => `${a.gameID} ${a.name} ${a.petOwner}`;
+  for (const a of everyone) if (a.type !== 'Player' && !first.has(kindOf(a))) first.set(kindOf(a), a.id);
+  // The report numbers creatures of a kind, and a new one can get the number of one that died.
+  const fell = new Map();
+  const alive = (id, instance, at) => {
+    const last = instance && fell.size && actors.has(id) && fell.get(`${first.get(kindOf(actors.get(id)))}.${instance}`);
+    if (last && last.at && at - last.at > 3000) { last.at = 0; last.lives++; }
+  };
   const unit = (id, instance) => {
     const a = actors.get(id);
-    if (!a) return ['', 'nil'];
+    // Below 0 is nobody: the ground, a fall, a cast at nothing.
+    if (!a || id < 0) return ['', 'nil'];
     if (a.type === 'Player') return ['Player-' + id, who.get(id)];
     // As the log has them, the creature's own number second to last.
-    return [`${a.petOwner ? 'Pet' : 'Creature'}-0-0-0-0-${a.gameID || 0}-${id}.${a.petOwner ? 0 : instance || 0}`, a.name.replace(/^zzOLD/, '')];
+    const one = `${first.get(kindOf(a))}.${a.petOwner ? 0 : instance || 0}`, last = fell.get(one);
+    return [`${a.petOwner ? 'Pet' : 'Creature'}-0-0-0-0-${a.gameID || 0}-${one}${last && last.lives ? '.' + last.lives : ''}`, a.name.replace(/^zzOLD/, '')];
   };
   const line = (kind, e, rest) => {
     const [from, by] = unit(e.sourceID, e.sourceInstance), [to, on] = unit(e.targetID, e.targetInstance), f = [kind, from, by, '', '', to, on, '', ''];
     if (!kind.startsWith('SWING')) { f[9] = String(e.abilityGameID); f[10] = names.get(e.abilityGameID) || 'Spell ' + e.abilityGameID; }
     for (const at in rest) f[at] = String(rest[at]);
     return f;
+  };
+  // Whoever a line describes, the one who did it or the one it was done to: health, attack
+  // power, what they live on and where they stand, from field `at` on as in the log.
+  const about = (e, at = 12) => {
+    if (e.resourceActor !== 1 && e.resourceActor !== 2) return {};
+    const own = e.classResources || [], all = (what) => own.map((r) => r[what] || 0).join('|');
+    return { [at]: (e.resourceActor === 1 ? unit(e.sourceID, e.sourceInstance) : unit(e.targetID, e.targetInstance))[0],
+      [at + 2]: e.hitPoints, [at + 3]: e.maxHitPoints, [at + 4]: e.attackPower || 0,
+      [at + 10]: own.map((r) => r.type).join('|'), [at + 11]: all('amount'), [at + 12]: all('max'), [at + 13]: all('cost'),
+      ...(e.x !== undefined && { [at + 14]: e.x / 100, [at + 15]: e.y / 100 }) };
   };
   const owned = everyone.filter((a) => a.petOwner && actors.has(a.petOwner));
   const pulls = [...pullOf].filter(([, pull]) => pull.end - pull.at > 5), done = new Set();
@@ -253,9 +284,16 @@ async function readFights(report, info, everyone, who, pullOf, between, onProgre
     while (between.length && between[0][0] < pull.at) { const [when, e] = between.shift(); reader.fields(line('SPELL_CAST_SUCCESS', e), when); }
     reader.begin(pull, pull.at);
     for (const pet of owned) reader.fields(line('SPELL_SUMMON', { sourceID: pet.petOwner, targetID: pet.id, abilityGameID: 0 }), pull.at);
+    fell.clear();
     await events(report, 'All', stop, (e) => {
+      // Only what the living do: what a totem or a spell left goes on for a while.
+      if (e.type === 'summon' || (e.type === 'damage' && !e.tick)) alive(e.targetID, e.targetInstance, e.timestamp);
+      if (e.type === 'cast' || e.type === 'begincast') alive(e.sourceID, e.sourceInstance, e.timestamp);
       const out = event(e);
-      if (out) reader.fields(out, at(e));
+      if (!out) return;
+      // The log has a white hit a second time, with how the one it hit stands after it.
+      if (out[0] === 'SWING_DAMAGE') reader.fields(line('SWING_DAMAGE_LANDED', e, about(e, 9)), at(e));
+      reader.fields(out, at(e));
     }, (d) => onProgress((done.size + (d && 0.5)) / pulls.length), undefined, { fights: [id], resources: true, from: fight.startTime });
     done.add(id);
     onProgress(done.size / pulls.length);
@@ -276,29 +314,38 @@ async function readFights(report, info, everyone, who, pullOf, between, onProgre
     if (AURAS[e.type]) return line('SPELL_AURA_' + AURAS[e.type], e, { 13: e.stack || 0 });
     if (e.type === 'begincast') return line('SPELL_CAST_START', e);
     if (e.type === 'cast') {
-      if (spell === MELEE) return null;
-      const own = e.resourceActor === 1 ? e.classResources || [] : [], all = (what) => own.map((r) => r[what] || 0).join('|');
-      return line('SPELL_CAST_SUCCESS', e, { ...(own.length && { 12: unit(e.sourceID, e.sourceInstance)[0] }), 16: e.resourceActor === 1 ? e.attackPower || 0 : 0, 22: own.map((r) => r.type).join('|'), 23: all('amount'), 24: all('max'), 25: all('cost') });
+      // Every white swing is a cast there as well, those whose damage the report lacks included.
+      return line(spell === MELEE ? 'SWING_SEEN' : 'SPELL_CAST_SUCCESS', e, about(e));
     }
     if (e.type === 'damage') {
       const swing = spell === MELEE, base = swing ? 28 : 31, absorbed = e.absorbed || 0, amount = e.amount + (e.overkill || 0);
-      // Ticks and shields that did nothing aren't blows that missed.
-      if (!amount && (e.tick || SHIELDS.has(names.get(spell)))) return null;
-      if (!amount && !absorbed && FAILED[e.hitType]) return line(swing ? 'SWING_MISSED' : 'SPELL_MISSED', e, { [swing ? 9 : 12]: FAILED[e.hitType] });
-      // The log calls a blow that was all absorbed a miss as well.
-      if (!amount) return null;
-      const hurt = e.resourceActor === 2 ? { 14: e.hitPoints, 15: e.maxHitPoints, ...(e.x !== undefined && { 26: e.x / 100, 27: e.y / 100 }) } : {};
-      return line(swing ? 'SWING_DAMAGE' : e.tick ? 'SPELL_PERIODIC_DAMAGE' : 'SPELL_DAMAGE', e, { ...(swing ? {} : hurt), [base]: amount, [base + 6]: absorbed, [base + 7]: e.hitType === CRITICAL ? 1 : 0 });
+      if (!amount) {
+        // Ticks and shields that did nothing aren't blows that missed.
+        if (e.tick || SHIELDS.has(names.get(spell))) return null;
+        // The log calls a blow that was all absorbed a miss as well.
+        const how = absorbed ? 'ABSORB' : FAILED[e.hitType];
+        return how ? line(swing ? 'SWING_MISSED' : 'SPELL_MISSED', e, { [swing ? 9 : 12]: how }) : null;
+      }
+      return line(swing ? 'SWING_DAMAGE' : e.tick ? 'SPELL_PERIODIC_DAMAGE' : 'SPELL_DAMAGE', e, { ...(swing ? {} : about(e)), [base]: amount, [base + 6]: absorbed, [base + 7]: e.hitType === CRITICAL ? 1 : 0 });
     }
-    if (e.type === 'heal') return line('SPELL_HEAL', e, { ...(e.resourceActor === 2 && { 14: e.hitPoints, 15: e.maxHitPoints }), 31: e.amount + (e.overheal || 0), 33: e.overheal || 0, 35: e.hitType === CRITICAL ? 1 : 0 });
+    if (e.type === 'heal') return line(e.tick ? 'SPELL_PERIODIC_HEAL' : 'SPELL_HEAL', e, { ...about(e), 31: e.amount + (e.overheal || 0), 33: e.overheal || 0, 35: e.hitType === CRITICAL ? 1 : 0 });
     // By whoever put the shield up, on whom it held, with the blow it took beside it.
     if (e.type === 'absorbed') {
       const [guid, name] = unit(e.sourceID, e.sourceInstance);
       return line('SPELL_ABSORBED', { ...e, sourceID: e.attackerID, sourceInstance: e.attackerInstance, abilityGameID: e.extraAbilityGameID }, { 12: guid, 13: name, 16: spell, 17: names.get(spell) || 'Spell ' + spell, 19: e.amount || 0, 20: 0, 21: 0 });
     }
-    if (e.type === 'resourcechange') return line('SPELL_ENERGIZE', e, { 31: e.resourceChange - (e.waste || 0), 32: e.waste || 0, 33: e.resourceChangeType });
+    if (e.type === 'resourcechange') return line('SPELL_ENERGIZE', e, { ...about(e), 31: e.resourceChange - (e.waste || 0), 32: e.waste || 0, 33: e.resourceChangeType });
     if (e.type === 'interrupt' || e.type === 'dispel') return line('SPELL_' + e.type.toUpperCase(), e, { 13: names.get(e.extraAbilityGameID) || '' });
-    if (e.type === 'death') return line('UNIT_DIED', e, { 9: e.feign ? 1 : 0 });
+    if (e.type === 'summon') return line('SPELL_SUMMON', e);
+    if (e.type === 'instakill') return line('SPELL_INSTAKILL', e);
+    if (e.type === 'death') {
+      const out = line('UNIT_DIED', e, { 9: e.feign ? 1 : 0 }), a = actors.get(e.targetID);
+      if (e.targetInstance && a && a.type !== 'Player' && !a.petOwner) {
+        const one = `${first.get(kindOf(a))}.${e.targetInstance}`;
+        fell.set(one, { lives: 0, ...fell.get(one), at: e.timestamp });
+      }
+      return out;
+    }
     return null;
   }
 }

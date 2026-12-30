@@ -26,6 +26,12 @@ const worn = (key, name, spells, weight, zero, full, { grace = 4, own, told } = 
   if (told) return { ...mark, get: (look, within) => { const from = look.detail[told][look.who]; return from === undefined ? null : mark.get(look, cross(within, [[from, look.detail.seconds]])); } };
   return { ...mark, get: (look, within) => (own && !look.up([].concat(spells), 'self', 'anyone').length ? null : mark.get(look, within)) };
 };
+// Battle Shout: the pull's list leaves it out, so a Warcraft Logs report where nothing happened to
+// it in the fight can't say whether they had it.
+const shout = (weight) => {
+  const mark = worn('shout', 'Battle Shout', 'Battle Shout', weight, 0.6, 0.98);
+  return { ...mark, get: (look, within) => (WDW.unsaid(look, ['Battle Shout'], 'self') ? null : mark.get(look, within)) };
+};
 // The form to stay in while alive, from when the log can tell. Three seconds are free after a
 // death, as long as putting it back on is the first thing they do. Nor is a short break to heal
 // held against anyone: Ala'ro has to be healed, and the forms don't allow it.
@@ -191,7 +197,7 @@ sheet('fury', 'Warrior', 'Fury', 'Fury Warrior', 'damage', {
     rate('whirlwind', 'Whirlwinds', 'Whirlwind', 20, 2, 6, ready('Whirlwind')),
     finish('Execute', 14, 5, 28),
     rate('reckless', 'Reckless Swings', 'Reckless Swings', 10, 1, 3.6, 'Reckless Swings pays for the rest: press it when short on rage.'),
-    worn('shout', 'Battle Shout', 'Battle Shout', 8, 0.6, 0.98),
+    shout(8),
     worn('flurry', 'Flurry', 'Flurry', 6, 0.4, 0.75, { own: true }),
     big(16, [own('Death Wish', 180), RAGE, ELUNE, FRENZY]),
   ],
@@ -213,7 +219,7 @@ sheet('arms', 'Warrior', 'Arms', 'Arms Warrior', 'damage', {
     rate('spearing', 'Spearing Strikes', 'Spearing Strike', 10, 2, 3.9, 'Spearing Strike gives rage: press it whenever it is ready and rage is under 80.'),
     untilExecute(rate('slam', 'Slams', 'Slam', 8, 1, 3.5, 'Fit in more Slams while you can stand still.')),
     finish('Execute', 10, 6, 22),
-    worn('shout', 'Battle Shout', 'Battle Shout', 6, 0.6, 0.98),
+    shout(6),
     big(12, [RAGE, ELUNE, FRENZY]),
   ],
   medals: [['Open wound', 'rend', 0.95, 'Rend hardly ever fell off']],
@@ -232,7 +238,7 @@ sheet('warriortank', 'Warrior', 'Protection', 'Protection Warrior', 'tank', {
     shared('sunder', 'Sunder Armor', ['Sunder Armor', 'Expose Armor'], 14, 0.75, 0.98),
     shared('clap', 'Thunder Clap', 'Thunder Clap', 12, 0.25, 0.9),
     shared('demo', 'Demoralized', ['Demoralizing Shout', 'Demoralizing Roar'], 8, 0.2, 0.88),
-    worn('shout', 'Battle Shout', 'Battle Shout', 6, 0.6, 0.98),
+    shout(6),
     big(8, [RAGE, ELUNE, POTION]),
   ],
   medals: [['Brick wall', 'block', 9.5, 'Shield Block as often as it was ready'], ['Dulled', 'clap', 0.95, 'Thunder Clap hardly ever fell off']],
