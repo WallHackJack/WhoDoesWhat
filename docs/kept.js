@@ -333,7 +333,8 @@ function groupBox(group, ours) {
   const when = cell('day', day(top));
   when.title = new Date(top.at * 1000).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
   // The zone if the name isn't that, and where it came from. Warcraft Logs gets a sign by the name.
-  const under = [top.name && plainName(top.zone), top.kind !== 'wcl' && KINDS[top.kind]].filter(Boolean).join(' · ');
+  const zone = top.name && plainName(top.zone), from = top.kind !== 'wcl' && KINDS[top.kind];
+  const under = (top.kind === 'need' ? [from, zone] : [zone, from]).filter(Boolean).join(' · ');
   const title = el('span', 'kept-title', el('b', '', nameOf(top)));
   if (lesser(top) && !need) {
     const sign = el('img', 'lesser');

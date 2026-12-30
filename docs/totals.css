@@ -1,6 +1,6 @@
 /* The guild totals (totals.js), in place of a raid under the same bar. */
 .whole #results, body:not(.whole.loaded) #guild { display: none; }
-.whole #tabs, .whole #switch, .whole #counts, .whole #from, .whole #copy, .of-totals #copy, .of-totals #keep, body:not(.of-totals) #to-totals, .whole #to-totals { display: none; }
+.whole #tabs, .whole #switch, .whole #counts, .whole #from, .whole #copy, .of-totals #copy, .of-totals:not(.whole) #keep, body:not(.of-totals) #to-totals, .whole #to-totals { display: none; }
 .whole #day { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .of-totals #own-prices { margin-top: 0; border-top: 0; }
 #guild .total { font-size: 28px; font-weight: 600; }

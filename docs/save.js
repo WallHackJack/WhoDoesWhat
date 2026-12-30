@@ -57,7 +57,8 @@ WDW.packRaid = async function (result, note, place, importText) {
 
 // What a saved file holds: { note, result, importText, made: when it was saved, place: what was on the screen }.
 WDW.saved = !!(box || totals);
-WDW.savedTotals = totals ? () => unpack(WDW.bytesOfText(totals.textContent.trim())) : null;
+WDW.savedTotals = totals ? () => totals.textContent.trim() : null;
+WDW.unpackTotals = unpack;
 WDW.savedText = () => box.textContent.trim();
 WDW.bytesOfText = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 // The same out of a saved file somebody gives the page, or null if it isn't one.
@@ -65,7 +66,10 @@ WDW.textInFile = async function (file) {
   const found = /<script type="text\/plain" id="saved-raid">([A-Za-z0-9+/=]+)<\/script>/.exec(await file.text());
   return found && found[1];
 };
-WDW.isTotalsFile = async (file) => /<script type="text\/plain" id="saved-totals">/.test(await file.text());
+WDW.totalsInFile = async function (file) {
+  const found = /<script type="text\/plain" id="saved-totals">([A-Za-z0-9+/=]+)<\/script>/.exec(await file.text());
+  return found && found[1];
+};
 WDW.unpackRaid = async function (bytes) {
   const { note, place, importText, made, spells, result } = await unpack(bytes);
   if (!result || !Array.isArray(result.pulls) || !result.all || !result.classes || !Number.isFinite(result.at)) throw new Error('not a raid');

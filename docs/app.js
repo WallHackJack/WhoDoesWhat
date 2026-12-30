@@ -57,7 +57,7 @@ function show(raid) {
   // A shared raid says so as well, whatever it came in.
   $('less-sure').hidden = !WDW.fromReport(raid.result);
   $('less-sure').open = false;
-  document.body.classList.toggle('plain', raid.kind === 'link' || !!raid.plain);
+  document.body.classList.toggle('plain', !shown.pulls.some((p) => p.detail));
   label('save', 'Save as a file');
   label('copy', 'Export to addon');
   WDW.markRaid(raid.id);
@@ -180,7 +180,7 @@ WDW.openTotals = async function () {
 $('to-totals').addEventListener('click', () => WDW.openTotals());
 // One of the raids in a file of the guild totals: only its consumes.
 WDW.openInFile = function (result) {
-  show({ id: null, kind: '', result, note: '', text: '', plain: true });
+  show({ id: null, kind: '', result, note: '', text: '' });
   WDW.openTab('consumes');
   scrollTo(0, 0);
 };
@@ -518,16 +518,29 @@ const readLogFiles = (files) => run(files.length > 1 ? `Reading ${files.length} 
 
 const isLog = (file) => /\.txt$/i.test(file.name), isPage = (file) => /\.html?$/i.test(file.name);
 
+// What came in with files of guild totals: { added, had, needed }.
+const addUp = (a, b) => (a ? { added: a.added + b.added, had: a.had + b.had, needed: a.needed + b.needed } : b);
+async function showCame({ added, had, needed }) {
+  await WDW.openTotals();
+  const raids = (n) => `${n} ${n === 1 ? 'raid' : 'raids'}`;
+  say([added ? `Added ${raids(added)}.` : 'No new raids with a combat log in there.', had ? `${raids(had)} ${had === 1 ? 'was' : 'were'} here already.` : '',
+    needed ? `${raids(needed)} still ${needed === 1 ? 'needs' : 'need'} a log: the raid list says which.` : ''].filter(Boolean).join(' '));
+}
+
 // Logs, or raids saved as files: those are all kept, and the last one is opened.
 async function readFiles(files) {
   const other = files.find((file) => !isLog(file) && !isPage(file));
   if (other) return run('', () => { throw new Error(`${other.name} isn't a combat log. Those are .txt files with names starting in WoWCombatLog.`); });
   const pages = files.filter(isPage), texts = files.filter(isLog);
-  let id = null;
+  let id = null, came = null;
   if (pages.length) await run(pages.length > 1 ? `Opening ${pages.length} files…` : `Opening ${pages[0].name}…`, async () => {
     for (const page of pages) {
       const text = await WDW.textInFile(page);
-      if (!text && await WDW.isTotalsFile(page)) throw new Error(`${page.name} is a guild's totals, not one raid. Open it by itself: double-click it.`);
+      const totals = !text && await WDW.totalsInFile(page);
+      if (totals) try { came = addUp(came, await WDW.takeGuildFile(WDW.bytesOfText(totals))); continue; } catch (e) {
+        console.error(e);
+        throw new Error(`${page.name} is damaged, or from before these files could be added. Ask for a new one.`);
+      }
       if (!text) throw new Error(`${page.name} isn't a raid saved from this site.`);
       try { id = await keepFile(text); } catch (e) {
         console.error(e);
@@ -537,6 +550,7 @@ async function readFiles(files) {
   });
   if (texts.length > 1 && await WDW.areNights(texts)) return WDW.readMany(texts);
   if (texts.length) return readLogFiles(texts);
+  if (came) return showCame(came);
   if (id) await WDW.openKept(id);
 }
 
@@ -777,7 +791,9 @@ async function openFileTotals() {
   $('back').textContent = 'Return to live WhoDoesWhat Site';
   $('raid-name').disabled = true;
   try {
-    WDW.fileTotals = await WDW.savedTotals();
+    WDW.fileTotals = await WDW.unpackTotals(WDW.bytesOfText(WDW.savedTotals()));
+    $('keep').hidden = false;
+    $('keep').querySelector('small').textContent = 'Opens the WhoDoesWhat site and adds all of these raids to your list there, so you can fill in the missing ones from your logs.';
     $('made').textContent = `Generated on ${new Date(WDW.fileTotals.made).toLocaleDateString([], { dateStyle: 'medium' })}`;
     showPrices();
     await WDW.openTotals();
@@ -787,7 +803,7 @@ async function openFileTotals() {
   }
 }
 $('keep').addEventListener('click', () => {
-  if (!WDW.sendRaid(WDW.savedText())) label('keep', 'Blocked. Allow pop-ups and try again');
+  if (!WDW.sendRaid(WDW.savedTotals ? WDW.savedTotals() : WDW.savedText())) label('keep', 'Blocked. Allow pop-ups and try again');
 });
 $('open-better').addEventListener('click', () => {
   const id = WDW.betterCopy(current.id);
@@ -840,9 +856,11 @@ $('redirect').textContent = WDW.redirectUrl();
 // Handed over by a saved file's button.
 if (location.hash === '#keep') {
   history.replaceState(null, '', location.pathname);
-  say('Adding the raid from your file…');
+  say('Adding what is in your file…');
   return WDW.receiveRaid().then(async (text) => {
-    if (!text) return say("The raid didn't arrive. Drop its file here instead.", true);
+    if (!text) return say("The file didn't arrive. Drop it here instead.", true);
+    const bytes = WDW.bytesOfText(text);
+    if ((await WDW.unpackTotals(bytes)).husks) return showCame(await WDW.takeGuildFile(bytes));
     await WDW.openKept(await keepFile(text));
   }).catch((e) => { console.error(e); say("That file is damaged or was cut short. Ask for it again.", true); });
 }
