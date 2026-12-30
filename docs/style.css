@@ -78,6 +78,8 @@ button:disabled { opacity: .5; cursor: default; }
 #setup ol { padding-left: 20px; margin: 8px 0; }
 
 .bad { color: var(--wipe); }
+/* The game's own warning sign, before the words. */
+.warns::before, .bad:is(#status, #log-note, #pasted)::before { content: ""; display: inline-block; width: 1.15em; height: 1.15em; margin-right: .4em; vertical-align: -.2em; background: url(art/ui/warning.webp) center / contain no-repeat; }
 #status { margin-top: 20px; }
 #status.bad { color: var(--wipe); }
 .had { color: var(--text); }
@@ -264,9 +266,9 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 /* Coins, their letters kept for whoever copies or can't see them. */
 .money { white-space: nowrap; color: #fff; font-variant-numeric: tabular-nums; }
 .amount + .amount { margin-left: .3em; }
-.coin { display: inline-block; width: .88em; height: .88em; margin-left: .14em; overflow: hidden; text-indent: 2em; vertical-align: -.1em; background: url(art/gold.svg) center / contain no-repeat; }
-.s .coin { background-image: url(art/silver.svg); }
-.c .coin { background-image: url(art/copper.svg); }
+.coin { display: inline-block; width: .88em; height: .88em; margin-left: .14em; overflow: hidden; text-indent: 2em; vertical-align: -.1em; background: url(art/ui/gold.webp) center / contain no-repeat; }
+.s .coin { background-image: url(art/ui/silver.webp); }
+.c .coin { background-image: url(art/ui/copper.webp); }
 
 .part { margin-top: 24px; }
 .part h3 { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; font-size: 19px; font-weight: 600; color: var(--gold); }

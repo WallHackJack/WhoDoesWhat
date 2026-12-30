@@ -242,7 +242,7 @@ function iconOf(raid, size) {
   const [kind, value] = (raid.icon || '').split(':');
   if (kind === 'mark' || kind === 'icon') {
     const img = WDW.picture(kind === 'mark' ? '' : value, '', size);
-    if (kind === 'mark') img.src = `art/marks/${value}.svg`;
+    if (kind === 'mark') img.src = `art/marks/${value}.webp`;
     return el('div', 'face', img);
   }
   const last = raid.pulls.findLast((p) => p[2]) || raid.pulls.at(-1);

@@ -1503,10 +1503,10 @@ function chooser() {
     return b;
   };
   const score = (r) => (pull ? (r.pulls[first] || { score: -1 }).score : r.score);
-  const groups = [['tank', 'Tanks'], ['damage', 'Damage'], ['healer', 'Healers']].map(([key, title]) => [title, graded.filter((r) => r.sheet.role === key).sort((a, b) => score(b) - score(a))]).filter(([, list]) => list.length);
+  const groups = [['tank', 'Tanks'], ['damage', 'Damage'], ['healer', 'Healers']].map(([key, title]) => [title, key, graded.filter((r) => r.sheet.role === key).sort((a, b) => score(b) - score(a))]).filter(([, , list]) => list.length);
   const raiders = el('section', 'choose-raiders' + (pull ? ' next' : ''), el('h3', '', 'Raiders'),
     el('div', 'raider-picks', someone(RAID, ...raidFace(pull && pull.detail ? raidersOf(pull.detail).length : Object.keys(shown.classes).length))),
-    ...groups.flatMap(([title, list]) => [el('h4', '', title), el('div', 'raider-picks', ...list.map(tile))]));
+    ...groups.flatMap(([title, key, list]) => [el('h4', '', WDW.picture('../ui/' + key, '', 18), title), el('div', 'raider-picks', ...list.map(tile))]));
   const fights = el('section', 'choose-fights' + (wanted ? ' next' : ''), el('h3', '', 'Fights'), el('div', 'fight-cards', ...shown.pulls.map((p, i) => {
     const boss = p.detail && WDW.bossesOf(p.detail)[0], g = raider && raider.pulls[i], deaths = p.detail ? p.detail.deaths.length : 0;
     const left = !p.kill && boss && boss.hp.length ? ` at ${percent(boss.hp.at(-1)[1])}` : '', there = !raider || wasIn(raider, i);

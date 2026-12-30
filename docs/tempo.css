@@ -256,7 +256,7 @@ img.spell { border-radius: 3px; flex: none; }
 .track .phase-tint { background: #ff8ad02b; }
 .energy .guess, .mana .guess { stroke-dasharray: 4 4; opacity: .7; } .energy .points.idle { fill: #c8343a55; }
 .track .lost-points { top: 1px; bottom: auto; height: auto; margin-left: -6px; display: flex; align-items: center; gap: 1px; padding: 1px 3px; font-size: 13px; line-height: 1; color: #fff; background: #0b0c10d9; border-radius: 3px; z-index: 1; }
-.lost-points b, .key .is-lost { color: #ff4b4b; font-weight: 800; } .key .is-lost { margin-right: 6px; }
+.lost-points b, .key .is-lost { flex: none; display: inline-block; width: 12px; height: 12px; overflow: hidden; text-indent: 2em; vertical-align: -1px; background: url(art/ui/cross.webp) center / contain no-repeat; } .key .is-lost { margin-right: 6px; }
 
 /* How good a finisher was, as a mark on its row where it hit. */
 .marked > .hit { width: 6px; margin-left: 0; border-radius: 2px; z-index: 1; }
@@ -301,10 +301,10 @@ img.spell { border-radius: 3px; flex: none; }
 .mark-bar i { flex: none; height: 100%; border-right: 1px solid #0a1030; }
 .tip .mark-parts { flex-wrap: wrap; justify-content: flex-start; gap: 0 10px; margin-bottom: 7px; font-size: 12px; color: #c4c8d4; }
 .mark-parts i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; }
-.tip .mark-rows { display: grid; grid-template-columns: 9px auto 1fr auto; gap: 1px 8px; align-items: baseline; }
+.tip .mark-rows { display: grid; grid-template-columns: 13px auto 1fr auto; gap: 1px 8px; align-items: baseline; }
 .mark-rows > i::before { content: ''; font-style: normal; font-size: 12px; }
-.mark-rows > i.good::before { content: '\2713'; color: #4fd16a; }
-.mark-rows > i.bad::before { content: '\2715'; color: #ff6b5e; }
+.mark-rows > i:is(.good, .bad)::before { display: inline-block; width: 13px; height: 13px; vertical-align: -2px; background: url(art/ui/check.webp) center / contain no-repeat; }
+.mark-rows > i.bad::before { background-image: url(art/ui/cross.webp); }
 .mark-rows > span:nth-child(4n + 3) { text-align: right; }
 .mark-rows .low { color: #ff9a8f; }
 .mark-rows em { min-width: 38px; font-style: normal; text-align: right; color: #ff9a8f; font-variant-numeric: tabular-nums; }
@@ -355,6 +355,7 @@ img.spell { border-radius: 3px; flex: none; }
 .choose > section { padding: 12px 14px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; scroll-margin-top: calc(var(--bar, 52px) + 8px); transition: border-color .2s; }
 .choose > .next { border-color: var(--gold); }
 .choose h3 { margin: 0 0 8px; font-size: 15px; color: var(--gold); }
+.choose h4 img { width: 18px; height: 18px; margin-right: 6px; vertical-align: -4px; }
 .choose h4 { margin: 12px 0 5px; font-size: 13px; font-weight: 600; color: var(--soft); }
 .choose .raider-pick, .fight-card { background: var(--rail); }
 .fight-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 6px; }
