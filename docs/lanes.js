@@ -281,6 +281,12 @@ class Look {
       return { ...a, from, to, steps: [...(before ? [[from, before[1]]] : []), ...a.steps.filter(([t]) => t > from && t < to)] };
     }));
   }
+  // Theirs, and the same from somebody who then pressed it over theirs: a boss has one of each,
+  // and the last to press it owns it from there on.
+  passed(names) {
+    const mine = this.auras(names, 'boss', 'me');
+    return this.auras(names, 'boss', 'anyone').filter((a) => a.by === this.who || mine.some((m) => m.on === a.on && this.name(m.spell) === this.name(a.spell) && a.from >= m.from));
+  }
   // Everything this raider put on a boss.
   get onBosses() { return this.detail.auras.filter((a) => a.by === this.who && this.bosses.some((b) => b.guid === a.on)); }
   up(names, on, by) { return union(this.auras(names, on, by).map((a) => [a.from, a.to])); }

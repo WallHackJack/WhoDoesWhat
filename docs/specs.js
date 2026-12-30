@@ -387,16 +387,25 @@ sheet('frost', 'Mage', 'Frost', 'Frost Mage', 'damage', {
 const CURSES = ['Curse of the Elements', 'Curse of Recklessness', 'Curse of Weakness', 'Curse of Tongues', 'Curse of Shadow'];
 // It does damage, but the guides keep it for running and the last seconds, so it is only shown where pressed.
 const COIL = every('Death Coil', ['Death Coil'], { optional: true });
-const CURSE = { name: 'Curse on the boss', on: 'boss', spells: CURSES, each: true, named: ['Curses', 'curse of theirs'] }, BANES = ['Bane of Agony', 'Bane of Doom'];
+const CURSE = { name: 'Curse on the boss', on: 'boss', spells: CURSES, each: true, named: ['Curses', 'curse of theirs'], passed: true, says: 'Paler where another warlock cast the same one over it' }, BANES = ['Bane of Agony', 'Bane of Doom'];
 // Someone with no curse to look after hardly casts one.
-const CURSED = { ...kept('curse', 'Curse on the boss', CURSES, 8, 0.5, 0.98, 10), get(look, within) { const share = look.share(CURSES, 'boss', 'me', settled(within, 10)); return share >= 0.15 ? { value: share, hole: look.hole(look.up(CURSES, 'boss', 'me'), within) } : null; } }, AMPLIFY = own('Amplify Curse', 180), WARLOCK = [EUREKA, BEAST, WEAKNESSES, POTION];
+const CURSED = { ...kept('curse', 'Curse on the boss', CURSES, 8, 0.5, 0.98, 10), get(look, within) { const up = union(look.passed(CURSES).map((a) => [a.from, a.to])), all = look.counted(CURSES, 'boss', 'me', settled(within, 10)), share = length(all) ? length(cross(up, all)) / length(all) : 0; return share >= 0.15 ? { value: share, hole: look.hole(up, within) } : null; } }, AMPLIFY = own('Amplify Curse', 180), WARLOCK = [EUREKA, BEAST, WEAKNESSES, POTION];
+// The demon given up for 15% more damage. Dying ends it, and calling another takes ten seconds,
+// so only time before a first death counts. No row for those the log never shows doing it.
+const PACT = ['Burning Shadow', 'Touch of Fire'];
+const pactTime = (look) => { const from = look.detail.pact[look.who]; return from === undefined ? null : cross(settled(look.alive, 5), [[from, Math.min(look.detail.seconds, ...look.dead.map(([a]) => a))]]); };
+const pactless = (look) => { const all = pactTime(look); return all && without(all, look.up(PACT, 'self', 'anyone')).filter(([a, b]) => b - a > 1.5); };
+const SACRIFICE = { ...onSelf('Demonic Sacrifice', { spells: PACT, told: 'pact' }), out: pactless, over: pactTime, says: '15% more Shadow damage from an Imp, or Fire from a Succubus. Red is time without it, up to their first death, which ends it' };
+const SACRIFICED = { key: 'pact', name: 'Demonic Sacrifice', weight: 10, zero: 0.3, full: 0.98, show: percent,
+  get(look) { const all = pactTime(look), out = pactless(look); return all && length(all) > 5 ? { value: 1 - length(out) / length(all), out } : null; },
+  fix: (m) => (m.value < 0.02 ? 'You had no Demonic Sacrifice on: it is 15% more damage.' : `You were without Demonic Sacrifice for ${Math.round(length(m.out))} seconds, from ${m.out.slice(0, 3).map(([a]) => clock(a)).join(', ')}.`) };
 sheet('affliction', 'Warlock', 'Affliction', 'Affliction Warlock', 'damage', {
   within: casting,
   strikes: strikes('Shadow Bolt', 'Shadow Bolts', withBuff('Shadow Trance')),
-  bars: [onBoss('Corruption'), { name: 'Bane of Agony', on: 'boss', spells: BANES, each: true, named: ['Banes', 'bane of theirs'] }, onBoss('Siphon Life', { ifSeen: true }), onBoss('Wrack', { proc: true, presses: true, says: 'The filler: stop it for anything above' }), CURSE, proc('Shadow Trance', undefined, { tuck: 'Shadow Bolt' }), COIL, AMPLIFY, ...WARLOCK],
+  bars: [onBoss('Corruption'), { name: 'Bane of Agony', on: 'boss', spells: BANES, each: true, named: ['Banes', 'bane of theirs'] }, onBoss('Siphon Life', { ifSeen: true }), onBoss('Wrack', { proc: true, presses: true, says: 'The filler: stop it for anything above' }), CURSE, proc('Shadow Trance', undefined, { tuck: 'Shadow Bolt' }), SACRIFICE, COIL, AMPLIFY, ...WARLOCK],
   marks: [
     kept('corruption', 'Corruption', 'Corruption', 18, 0.55, 0.96, 6), kept('bane', 'Bane of Agony', BANES, 20, 0.55, 0.96, 6),
-    ifKnown(kept('siphon', 'Siphon Life', 'Siphon Life', 14, 0.55, 0.95, 8), 'Siphon Life'), tapping(busy(20, 0.6, 0.96)), CURSED,
+    ifKnown(kept('siphon', 'Siphon Life', 'Siphon Life', 14, 0.55, 0.95, 8), 'Siphon Life'), tapping(busy(20, 0.6, 0.96)), CURSED, SACRIFICED,
     { key: 'nightfall', name: 'Shadow Trances used', weight: 8, zero: 0.4, full: 1, show: percent,
       get(look) {
         const all = look.auras(['Shadow Trance'], 'self', 'anyone').filter((a) => a.to < look.detail.seconds - 2), bolts = look.casts(['Shadow Bolt']), wasted = all.filter((a) => !bolts.some((c) => Math.abs(c.t - a.to) < 0.5));
@@ -411,20 +420,20 @@ sheet('affliction', 'Warlock', 'Affliction', 'Affliction Warlock', 'damage', {
 });
 sheet('demonology', 'Warlock', 'Demonology', 'Demonology Warlock', 'damage', {
   within: casting, strikes: strikes('Shadow Bolt', 'Shadow Bolts'),
-  bars: [{ name: 'Bane on the boss', on: 'boss', spells: BANES, each: true, named: ['Banes', 'bane of theirs'], says: 'Doom is worth more if the boss lives a minute, Agony if not' }, onBoss('Corruption'), onBoss('Immolate', { ifSeen: true }), CURSE, every('Searing Pain', ['Searing Pain'], { optional: true }), anyones('Demonic Brand', ['Demonic Brand'], { says: 'From Searing Pain, on what your demon attacks' }), COIL, AMPLIFY, ...WARLOCK],
+  bars: [{ name: 'Bane on the boss', on: 'boss', spells: BANES, each: true, named: ['Banes', 'bane of theirs'], says: 'Doom is worth more if the boss lives a minute, Agony if not' }, onBoss('Corruption'), onBoss('Immolate', { ifSeen: true }), CURSE, every('Searing Pain', ['Searing Pain'], { optional: true }), anyones('Demonic Brand', ['Demonic Brand'], { says: 'From Searing Pain, on what your demon attacks' }), SACRIFICE, COIL, AMPLIFY, ...WARLOCK],
   marks: [
     kept('bane', 'Bane on the boss', BANES, 20, 0.5, 0.95, 6), kept('corruption', 'Corruption', 'Corruption', 16, 0.5, 0.95, 6), ifKnown(kept('immolate', 'Immolate', 'Immolate', 10, 0.5, 0.92, 6), 'Immolate'),
-    shared('brand', 'Demonic Brand', 'Demonic Brand', 10, 0.15, 0.85, 8), tapping(busy(26, 0.6, 0.96)), CURSED, big(12, [AMPLIFY, EUREKA, POTION]),
+    shared('brand', 'Demonic Brand', 'Demonic Brand', 10, 0.15, 0.85, 8), tapping(busy(26, 0.6, 0.96)), CURSED, SACRIFICED, big(12, [AMPLIFY, EUREKA, POTION]),
   ],
 });
 sheet('destruction', 'Warlock', 'Destruction', 'Destruction Warlock', 'damage', {
   within: casting, strikes: strikes('Conflagrate', 'Conflagrates'),
   bars: [press('Conflagrate', 10), onBoss('Immolate'), press('Shadowburn', 15, { lasts: [] }), onSelf('Shadow and Flame', { spells: ['Shadow', 'Flame'], says: 'From Conflagrate and Shadowburn' }), every('Incinerate'), onBoss('Corruption'), { name: 'Bane on the boss', on: 'boss', spells: BANES, each: true, named: ['Banes', 'bane of theirs'], says: 'Doom is worth more if the boss lives a minute, Agony if not' }, CURSE,
-    COIL, AMPLIFY, ...WARLOCK],
+    SACRIFICE, COIL, AMPLIFY, ...WARLOCK],
   marks: [
     kept('immolate', 'Immolate', 'Immolate', 18, 0.45, 0.93, 6), rate('conflagrate', 'Conflagrates', 'Conflagrate', 16, 2, 5.4, 'Conflagrate whenever it is ready and Immolate is up.'),
     kept('bane', 'Bane on the boss', BANES, 12, 0.45, 0.95, 6), kept('corruption', 'Corruption', 'Corruption', 10, 0.45, 0.95, 6),
-    rate('shadowburn', 'Shadowburns', 'Shadowburn', 10, 1.4, 3.6, ready('Shadowburn')), tapping(busy(22, 0.6, 0.96)), CURSED, big(12, [AMPLIFY, EUREKA, POTION]),
+    rate('shadowburn', 'Shadowburns', 'Shadowburn', 10, 1.4, 3.6, ready('Shadowburn')), tapping(busy(22, 0.6, 0.96)), CURSED, SACRIFICED, big(12, [AMPLIFY, EUREKA, POTION]),
   ],
 });
 
@@ -789,7 +798,7 @@ Object.assign(WDW.HUES, {
   'Presence of Mind': '#4a78b8', Pyroblast: '#d95a1a', 'Heating Up': '#f0a03a', 'Fire Blast': '#dd7f2e', Combustion: '#e8512a', 'Frigid Power': '#7cc4e8',
   'Fingers of Frost': '#a5d4ee',
   // Warlock
-  'Shadow Trance': '#8f6bd0', 'Amplify Curse': '#4f8488', 'Demonic Brand': '#b04a30', 'Shadow and Flame': '#c06ab0',
+  'Shadow Trance': '#8f6bd0', 'Demonic Sacrifice': '#57979e', 'Amplify Curse': '#4f8488', 'Demonic Brand': '#b04a30', 'Shadow and Flame': '#c06ab0',
   // Priest
   'Shadow Word: Death': '#c02a18', Penance: '#d8d264', 'Prayer of Mending': '#b8a34a', 'Prayer of Healing': '#ecd977', 'Pain Suppression': '#c9cfe0',
   // Druid
