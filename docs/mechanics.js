@@ -25,6 +25,10 @@ const FOCUS = { 3486: ['Fire Totem', 'Water Totem', 'Wind Totem', 'Earth Totem']
 // nothing is asked of anybody, on it or on the boss.
 const BRIEF = { 3486: 'Totems' };
 
+// Those the raid goes back and forth between, one main target at a time (Jack, of Ala'ro's two
+// Huntresses). The boss of the fight isn't asked about until the last of them is dead.
+const TURNS = { 3342: ['Huntress Sylandris', 'Huntress Aelandra'] };
+
 // Adds with a picture of their own (art/adds, by creature id), taken with the game's screenshots.
 const FACES = {
   "Ala'ro": 250073, 'Archer': 264137, 'Avatar of Vengeance': 261108, 'Blackthorne Sentinel': 256481, 'Corrupted Tear': 264891, 'Druid of the Claw': 256478, 'Dryad': 263298, 'Earth Totem': 267484, 'Fire Totem': 267487, 'Fragmented Soul': 256819, 'Guardian Effigy': 272552, 'Huntress': 264133, 'Huntress Aelandra': 254160, 'Huntress Sylandris': 254161, 'Mist-Forgotten Horror': 257495, 'Onyxian Lair Guard': 267197, 'Onyxian Warder': 12129, 'Onyxian Whelp': 11262, 'Silken Tomb': 256746, 'Spirit of Vengeance': 264530, 'Treant': 249823, 'Treant Sapling': 264138, 'Water Totem': 267488, 'Wind Totem': 267489,
@@ -35,9 +39,11 @@ const FACES = {
 // again within `every` seconds. `before` and `after` are the most seconds it takes the boss to
 // get away and the raid to be back on it: that much of the time out of reach belongs to it too.
 // `tells` is what it does to the raid, for the hover text, and `ticks` marks each of its casts.
+// `turns` is the wait for the boss once the last of the encounter's TURNS is dead.
 // What marks a phase needs no row of its own in MECHANICS.
 const PHASES = {
   1084: [{ name: 'Air phase', casts: ['Fireball'], every: 30, before: 12, after: 6, says: 'She is in the air, out of reach of weapons' }],
+  3342: [{ name: 'No main target', turns: true, says: 'Both Huntresses are dead and Elder Minderel is not here yet' }],
   3487: [
     { name: 'Orb phase', casts: ['Inexorable Advance'], every: 12, before: 2, after: 6, says: 'He teleports away and sends orbs through the room', tells: 'Inexorable Advance: run to the other side', ticks: 'A wave of orbs sets off' },
     { name: 'Beaten', casts: ['Time Stop', 'Open Portal'], every: 20, before: 0, after: 6, says: 'He is beaten and opens a portal', tells: 'Time Stop holds the whole raid' },
@@ -154,7 +160,7 @@ const MECHANICS = {
   // Nythus the Dreambound
   3348: [
     boss('Dreamless Waking', 'He is stunned and takes double damage', { helps: true, key: true }), on('Unstable Dream', 'Haste and mana for everyone', { helps: true, self: true, key: true }),
-    on('Crushing Brambles', 'Rooted until the brambles die', key), on('Breath of Decay', 'More nature damage on the tank: swap', { stacks: 2 }), cast('Emerald Lightning', 'Starts at the farthest raider'),
+    { ...on('Crushing Brambles', 'Stunned for 3 seconds and rooted until the brambles die', key), name: 'Rooted by Brambles', hue: '#6fae4a' }, on('Breath of Decay', 'More nature damage on the tank: swap', { stacks: 2 }), cast('Emerald Lightning', 'Starts at the farthest raider'),
   ],
   // The Wild King
   3349: [
@@ -169,9 +175,38 @@ const DULL = /^Dazed$/;
 // Whoever put something on a raider, when it wasn't a raider or a pet.
 const FOE = /^(?:Creature|Vehicle|GameObject)-|^0*$/;
 
-// The adds to kill first in this fight, each { guid, name, unit, from, to, died }.
-WDW.focusOf = (detail) => [...detail.foes].filter(([, foe]) => (FOCUS[detail.enc] || []).includes(foe.name))
-  .map(([guid, foe]) => ({ guid, ...foe, brief: detail.enc in BRIEF, to: foe.died ?? detail.seconds, unit: detail.units.get(guid) }));
+// The adds to kill first in this fight, each { guid, name, unit, from, to, died }, and once for
+// each of its turns where the raid goes back and forth between them (`turn`).
+WDW.focusOf = (detail) => (TURNS[detail.enc] ? turnsOf(detail, TURNS[detail.enc]) : [...detail.foes].filter(([, foe]) => (FOCUS[detail.enc] || []).includes(foe.name))
+  .map(([guid, foe]) => ({ guid, ...foe, brief: detail.enc in BRIEF, to: foe.died ?? detail.seconds, unit: detail.units.get(guid) })));
+
+// Which of `names` most of the raid is on, by whom they swing at and what they cast at. Somebody
+// is it from the pull until the last one dies. A few seconds of cleaving the other is no turn.
+const LEAD = 4;
+function turnsOf(detail, names) {
+  const all = [...detail.foes].filter(([guid, foe]) => names.includes(foe.name) && detail.units.get(guid)).map(([guid, foe]) => ({ guid, ...foe, unit: detail.units.get(guid), on: [] }));
+  if (!all.length) return [];
+  const end = Math.max(...all.map((f) => f.died ?? detail.seconds)), aimed = new Map(all.map((f) => [f.guid, detail.casts.filter((c) => c.on === f.guid && c.t >= 0)]));
+  const swings = new Set(all.flatMap((f) => Object.keys(f.unit.from)));
+  for (const f of all) for (let t = 0; t < end; t++) {
+    const who = new Set([...Object.keys(f.unit.from).filter((w) => f.unit.from[w].some(([a, b]) => a <= t + 1 && b >= t)), ...aimed.get(f.guid).filter((c) => !swings.has(c.who) && c.t > t - 1 && c.t <= t + 2).map((c) => c.who)]);
+    f.on.push(t < (f.died ?? detail.seconds) ? who.size : -1);
+  }
+  const most = (t) => all.reduce((a, b) => (b.on[t] > a.on[t] ? b : a)), start = [...Array(Math.ceil(end)).keys()].find((t) => most(t).on[t] > 1) ?? 0;
+  const turns = [{ f: most(start), from: 0 }];
+  let lead = null;
+  for (let t = start; t < end; t++) {
+    const { f } = turns.at(-1), other = most(t);
+    if (other === f || other.on[t] <= f.on[t]) { lead = null; continue; }
+    if (!lead || lead.f !== other) lead = { f: other, from: t };
+    if (f.on[t] < 0) lead.from = Math.max(f.died, turns.at(-1).from);
+    if (f.on[t] < 0 || t - lead.from >= LEAD) { turns.push(lead); lead = null; }
+  }
+  return turns.map(({ f: { on, ...f }, from }, i) => {
+    const to = turns[i + 1] ? turns[i + 1].from : end;
+    return { ...f, brief: false, turn: true, spawned: f.from, from, to, died: f.died !== undefined && to >= f.died - 0.01 ? f.died : undefined };
+  });
+}
 
 // Massive hits somebody can take for the others, and what that spares them. Each one the log
 // proves is worth a point, up to SOAK_MOST in a fight; nobody loses any for not soaking.
@@ -207,9 +242,14 @@ const webbed = (detail, who) => {
     return [{ from: start ? start.t : c.t, to: Math.min(detail.seconds, ...free, ...pressed, ...dead), spell: WEB, says: 'Caught in a web' }];
   });
 };
-// A boss or an add is after this raider and nobody else. They can still act, so it is only
-// marked through their rows and the time is graded like any other.
-WDW.chasedOf = (detail, who) => (who ? union(detail.auras.filter((a) => a.on === who && detail.spells[a.spell] === 'Fixate').map((a) => [Math.max(0, a.from), Math.min(a.to, detail.seconds)])) : []);
+// What a raider can still act under, so it is only marked through their rows and the time is
+// graded like any other: a boss or an add after them and nobody else, or a root.
+const MARKED = {
+  Fixate: { name: 'Fixated', look: 'chased', says: 'it is after this raider' },
+  // Nobody pressed anything in the first three seconds of any of 24 in the Dec 29 log.
+  'Crushing Brambles': { name: 'Rooted', look: 'chased rooted', says: 'stuck in the Crushing Brambles, and stunned for the first 3 seconds' },
+};
+WDW.markedOf = (detail, who) => (who ? Object.entries(MARKED).flatMap(([spell, m]) => union(detail.auras.filter((a) => a.on === who && detail.spells[a.spell] === spell).map((a) => [Math.max(0, a.from), Math.min(a.to, detail.seconds)])).map(([from, to]) => ({ ...m, from, to }))) : []);
 // [{ from, to, spell, says }] for one raider.
 WDW.heldOf = (detail, who) => [...webbed(detail, who), ...detail.auras.filter((a) => a.on === who && HELD[detail.spells[a.spell]] && Math.min(a.to, detail.seconds) - Math.max(0, a.from) >= HELD_LEAST)
   // The log can leave out the end of a Divine Intervention: whoever presses something is out of it.
@@ -226,6 +266,11 @@ WDW.phasesOf = function (detail) {
   const bosses = new Set(WDW.bossesOf(detail).map((b) => b.guid));
   for (const p of PHASES[detail.enc] || []) {
     const seen = [];
+    if (p.turns) {
+      const { focus, open } = WDW.look(detail, ''), last = focus.at(-1), next = last && last.died !== undefined && open.find(([a]) => a > last.died);
+      if (next && next[0] - last.died > 1.5) out.push({ name: p.name, says: p.says, from: last.died, to: next[0], ticks: [] });
+      continue;
+    }
     if (p.during) seen.push(...union(detail.auras.filter((a) => p.during.includes(detail.spells[a.spell]) && !FOE.test(a.on)).map((a) => [a.from, a.to])));
     else for (const { t } of detail.doings.filter((c) => bosses.has(c.guid) && p.casts.includes(detail.spells[c.spell])).sort((a, b) => a.t - b.t)) {
       if (seen.length && t - seen.at(-1)[1] < p.every) seen.at(-1)[1] = t; else seen.push([t, t]);
@@ -445,7 +490,8 @@ WDW.mechanicLanes = function (look, who) {
 // The health of the add to kill first, over the boss's own, with its spawn and death marked.
 WDW.focusOverlay = function (look, box, svg) {
   const { piece } = WDW.pieces, { seconds } = look.detail, out = [];
-  for (const f of look.focus) {
+  const once = look.focus.filter((f) => !f.turn || f === look.focus.findLast((x) => x.guid === f.guid)).map((f) => (f.turn ? { ...f, from: f.spawned } : f));
+  for (const f of once) {
     if (f.unit && f.unit.hp.length) {
       const points = [[f.from, 1], ...f.unit.hp, [f.to, f.died === undefined ? f.unit.hp.at(-1)[1] : 0]].map(([t, y]) => `${(t / seconds * 1000).toFixed(1)},${((1 - y) * 100).toFixed(1)}`);
       box.querySelector('svg').append(svg('g', { class: 'focus' }, svg('path', { class: 'fill', d: `M${(f.from / seconds * 1000).toFixed(1)},100 L${points.join(' L')} L${(f.to / seconds * 1000).toFixed(1)},100 Z` }), svg('path', { class: 'line', d: `M${points.join(' L')}` })));
@@ -457,7 +503,8 @@ WDW.focusOverlay = function (look, box, svg) {
       skull.append(WDW.picture('inv_misc_bone_humanskull_01', '', 14));
       box.append(skull);
     }
-    if (!f.brief) out.push(el('p', 'note key', el('span', '', el('i', 'focus'), `${f.name}: the main target from ${clock(f.from)}, ${end}`)));
+    const turns = look.focus.filter((x) => x.turn && x.guid === f.guid).map((x) => `${clock(x.from)} to ${clock(x.to)}`);
+    if (!f.brief) out.push(el('p', 'note key', el('span', '', el('i', 'focus'), turns.length ? `${f.name}: the main target ${turns.join(' and ')}, ${end}` : `${f.name}: the main target from ${clock(f.from)}, ${end}`)));
   }
   if (look.brief.length) out.push(el('p', 'note key', el('span', '', el('i', 'focus'), `${BRIEF[look.detail.enc]}: the main target ${look.brief.map(([a, b]) => `${clock(a)} to ${clock(b)}`).join(', ')}`)));
   return out;

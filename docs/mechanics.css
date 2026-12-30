@@ -5,6 +5,7 @@
 .track .turned { background: #ffd1000f; border: dashed #ffd100a0; border-width: 0 1px; pointer-events: none; }
 .track .held { background: #ff7fb230; border: dashed #ff8fbcc0; border-width: 0 1px; }
 .track .chased { background: #4f74ff38; border: dashed #7d98ffc0; border-width: 0 1px; }
+.track .rooted { background: #6fae4a40; border-color: #93cf6cc0; }
 .track .spawn { width: 3px; margin-left: -1px; background: #ffd100; border-radius: 1px; z-index: 2; }
 .track .press.iconed.stopped { background: none; box-shadow: none; filter: grayscale(1) brightness(.75); }
 .track .press.stopped:not(.iconed) { background: var(--rail); box-shadow: 0 0 0 1px var(--hue); }
