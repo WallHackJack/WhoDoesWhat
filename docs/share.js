@@ -12,7 +12,8 @@
 //   an encounter id for each boss
 //   a spec for each raider, by its place in CLASSES' list, 0 for none
 //   what deaths took: how many entries, then fight (between pulls last), raider, item, count
-// The first links stop before one of those last three.
+//   flasks brought in half used: how many, then raider, spell, seconds each ran in the raid
+// Older links stop before one of those last four.
 // where numbers are 7 bits a byte, low ones first, and text is its length, then UTF-8.
 (function (WDW) {
 'use strict';
@@ -62,6 +63,9 @@ WDW.packResult = async function (result) {
   const extra = [...new Set(lost.map((l) => l[2]))].filter((spell) => !spells.includes(spell));
   number(extra.length);
   for (const spell of extra) { const price = WDW.priceOf(WDW.SPELLS[spell][0], result.prices); number(spell); number(price === undefined ? 0 : price + 1); }
+  const carried = raiders.flatMap((who, i) => Object.entries((result.carried || {})[who] || {}).map(([id, seconds]) => [i, +id, seconds]));
+  number(carried.length);
+  for (const one of carried) one.forEach(number);
   const packed = await through(new Uint8Array(out), new CompressionStream('deflate-raw'));
   return btoa(String.fromCharCode(...packed)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 };
@@ -111,6 +115,13 @@ WDW.unpackResult = async function (packed) {
     for (let n = count(); n > 0; n--) {
       const id = number(), price = number();
       if (WDW.SPELLS[id] && price) result.prices[WDW.SPELLS[id][0]] = price - 1;
+    }
+  }
+  if (at < bytes.length) {
+    result.carried = {};
+    for (let n = count(); n > 0; n--) {
+      const [who, id, seconds] = [raiders[number()], number(), number()];
+      if (who !== undefined && WDW.SPELLS[id] && seconds < WDW.FLASK_SECONDS) (result.carried[who] = result.carried[who] || {})[id] = seconds;
     }
   }
   return result;

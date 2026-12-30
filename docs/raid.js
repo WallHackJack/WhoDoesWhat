@@ -192,7 +192,7 @@ const BUFF_SECONDS = { 17038: 1800, 25804: 900, 25722: 900, 5665: 600, 16323: 18
   // Food: what WhoDoesWhat has seen in game, the longer where it saw both.
   1248406: 1800, 1248420: 1800, 1248422: 1800, 1248421: 900, 1249519: 900, 1249520: 900, 1249523: 900, 1249926: 900, 1249927: 900,
   1294007: 900, 1225778: 900, 1225779: 900, 1225780: 900, 18125: 600, 18141: 600, 25661: 900 };
-const FLASK_SECONDS = 7200, WEAPON_SECONDS = 1800;
+const FLASK_SECONDS = WDW.FLASK_SECONDS = 7200, WEAPON_SECONDS = 1800;
 
 // What must have been used unseen, mostly between fights in a report: a buff
 // or weapon stone on at a pull, or ending in a fight, was put on again if the last one
@@ -252,6 +252,29 @@ function betweenFights(raid) {
   }])].sort((a, b) => a[0] - b[0]);
   for (const [, look] of steps) look();
   return found;
+}
+
+// The flasks brought into the raid half used: { at, guid, spell, seconds }, `at` as in
+// betweenFights and `seconds` how long each ran in the raid, from `from` on. Only one seen to run
+// out says how much was left of it, sooner after the start than a whole flask lasts. One
+// replaced early, or on to the end, isn't here. Time logged out can't be told from time out of
+// sight, so it counts as used.
+function carriedFlasks(raid, found, from) {
+  const isFlask = (spell) => (WDW.SPELLS[spell] || [])[3] === 'f';
+  const first = Math.max(from, raid.fights ? Math.min(...raid.fights.map(([start]) => start)) : raid.first);
+  const out = [], seen = new Set();
+  for (const f of found) {
+    if (!isFlask(f.spell) || seen.has(f.guid)) continue;
+    seen.add(f.guid);
+    const end = [...raid.faded, ...raid.ended].filter((e) => e.guid === f.guid && e.spell === f.spell && e.at >= f.at)
+      .reduce((least, e) => Math.min(least, e.at), Infinity);
+    const seconds = Math.ceil(end - first);
+    if (seconds <= 0 || seconds >= FLASK_SECONDS) continue;
+    // Another drunk by then would have ended it, in Warcraft Logs a moment either way.
+    if (raid.casts.some((c) => c.guid === f.guid && isFlask(c.spell) && c.at <= end + 2)) continue;
+    out.push({ ...f, seconds });
+  }
+  return out;
 }
 
 // The raid cut at its bosses, in order: [{ pulls, from, to, start, end }], one stretch
@@ -332,12 +355,13 @@ function specsOf(raid) {
 
 // `uses` is { [name] = { [spell] = count } }, and so is `lost`, the buffs deaths took. `worn` is the buffs people had on at a
 // pull that were never seen cast, `enchants` their weapons' temporary enchants at
-// their first pull, and `early` what they cast before it.
+// their first pull, and `early` what they cast before it. `carried` is { [name] = { [spell] =
+// seconds } }, the flasks among `trash` that were part used before the raid (carriedFlasks).
 WDW.pile = function (raid, from = -Infinity, to = Infinity) {
   const { names, pulls } = raid;
   const within = (at) => at >= from && at < to;
   const group = new Set(pulls.flatMap((p) => [...p.worn.keys()]));
-  const out = { zone: raid.zone, codes: raid.codes, trash: {}, worn: {}, early: {}, enchants: {}, lost: {}, classes: {}, specs: {},
+  const out = { zone: raid.zone, codes: raid.codes, trash: {}, worn: {}, early: {}, enchants: {}, lost: {}, carried: {}, classes: {}, specs: {},
     pulls: [] };
   // How it ended counts in the grades (sheets.js).
   for (const p of pulls) if (p.detail) p.detail.kill = p.kill;
@@ -365,7 +389,11 @@ WDW.pile = function (raid, from = -Infinity, to = Infinity) {
   // used out of its owner's sight, so its buffs are checked too, but every stone and
   // oil it lacks is one from before it started.
   const settled = (spell) => WDW.SPELLS[spell] && (raid.gaps || WDW.SPELLS[spell][3] !== 'w');
-  for (const f of betweenFights(raid)) {
+  const found = betweenFights(raid);
+  for (const f of carriedFlasks(raid, found, from)) {
+    if (names[f.guid] && within(f.at)) add(out.carried, names[f.guid], f.spell, f.seconds);
+  }
+  for (const f of found) {
     if (names[f.guid] && settled(f.spell) && within(f.at)) add(out.trash, names[f.guid], f.spell, f.count);
   }
   // Buffs worn at a pull and not seen cast before it. One never seen cast counts
@@ -428,7 +456,7 @@ WDW.tally = function (piled) {
     const more = spell && piled.enchants[who][enchant] - ((piled.early[who] || {})[spell] || 0);
     if (more > 0) take(trash, { [who]: { [spell]: more } });
   }
-  return { trash, trashLost: piled.lost, all, pulls: piled.pulls.map((p) =>
+  return { trash, trashLost: piled.lost, all, carried: piled.carried, pulls: piled.pulls.map((p) =>
     ({ enc: p.enc, boss: p.boss, at: p.at, kill: p.kill, seconds: p.seconds, uses: take({}, p.uses), lost: p.lost, detail: p.detail })) };
 };
 
@@ -458,7 +486,7 @@ WDW.importLines = function (piles) {
   for (const p of piles) {
     lines.push(`R\t${p.zone}\tsource=${p.codes ? 'wcl:' + p.codes.join(',') : 'log'}`);
     for (const pull of p.pulls) lines.push(`P\t${pull.enc}\t${pull.at}\t${pull.boss}\t${write(pull.uses)}\t${pull.kill ? 1 : 0}\t${write(pull.lost)}`);
-    lines.push('T\t' + write(p.trash), 'W\t' + write(p.worn), 'E\t' + write(p.early), 'X\t' + write(p.enchants), 'L\t' + write(p.lost),
+    lines.push('T\t' + write(p.trash), 'W\t' + write(p.worn), 'E\t' + write(p.early), 'X\t' + write(p.enchants), 'L\t' + write(p.lost), 'F\t' + write(p.carried),
       'C\t' + Object.keys(p.classes).map((who) => `${number(who)}:${p.classes[who]}:${p.specs[who] || ''}`).join(';'));
   }
   return ['WDW\t1', ['N', ...numbers.keys()].join('\t'), ...lines, 'END'].join('\n');

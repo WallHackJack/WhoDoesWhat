@@ -50,21 +50,25 @@ function money(copper) {
     el('span', 'amount ' + unit, el('span', 'digits', n.toLocaleString()), el('span', 'coin', unit))));
 }
 
-// `uses` added up by item, dearest first as in game.
-function itemTotals(uses) {
+// `uses` added up by item, dearest first as in game. `carried` holds the flasks brought in
+// half used, by raider and spell, with the seconds each ran here: they cost only that share.
+function itemTotals(uses, carried = {}) {
   const byItem = new Map();
-  for (const spells of Object.values(uses)) for (const [spell, count] of Object.entries(spells)) {
+  for (const [who, spells] of Object.entries(uses)) for (const [spell, count] of Object.entries(spells)) {
     if (!WDW.SPELLS[spell]) continue;
     const [id, name, icon] = WDW.SPELLS[spell];
-    const entry = byItem.get(id) || { id, name, icon, stat: WDW.FOOD_STAT[spell], kind: WDW.kindOf(spell), count: 0, price: useCost(id, shown.prices) };
+    const entry = byItem.get(id) || { id, name, icon, stat: WDW.FOOD_STAT[spell], kind: WDW.kindOf(spell), count: 0, parts: [], price: useCost(id, shown.prices) };
     entry.count += count;
-    entry.cost = entry.count * (entry.price || 0);
+    const seconds = (carried[who] || {})[spell];
+    if (seconds) entry.parts.push({ who, seconds });
+    const whole = entry.count - entry.parts.reduce((sum, p) => sum + 1 - p.seconds / WDW.FLASK_SECONDS, 0);
+    entry.cost = whole * (entry.price || 0);
     byItem.set(id, entry);
   }
   return [...byItem.values()].sort((a, b) => b.cost - a.cost || b.count - a.count || a.id - b.id);
 }
 const cost = (list) => list.reduce((sum, item) => sum + item.cost, 0);
-const costOf = (uses) => cost(itemTotals(uses));
+const costOf = (uses, carried) => cost(itemTotals(uses, carried));
 const only = (uses, who) => (uses[who] ? { [who]: uses[who] } : {});
 
 function merge(...all) {
@@ -87,7 +91,7 @@ function usedUp(pull) {
   return merge(used, pull.lost);
 }
 
-const raidersIn = (uses) => Object.keys(uses).map((who) => ({ who, copper: costOf(only(uses, who)) }))
+const raidersIn = (uses, carried) => Object.keys(uses).map((who) => ({ who, copper: costOf(only(uses, who), carried) }))
   .sort((a, b) => b.copper - a.copper || a.who.localeCompare(b.who));
 
 // ---------------------------------------------------------------------------
@@ -106,11 +110,22 @@ function picture(icon, name, size) {
   return img;
 }
 
+// Why some of `item`'s flasks cost less.
+function partsLine({ parts, count }) {
+  if (!parts.length) return '';
+  const time = ({ seconds }) => `${Math.round(seconds / 60)} of its ${WDW.FLASK_SECONDS / 60} minutes`;
+  if (parts.length === 1) {
+    return `. ${count > 1 ? 'One' : 'It'} was already on before the raid and ran for ${time(parts[0])} here, so only that share is charged`;
+  }
+  return `. ${parts.length} were already on before the raid, so only the time they ran here is charged: `
+    + parts.map((p) => `${WDW.displayName(p.who)}, ${time(p)}`).join('; ');
+}
+
 function itemIcon(item, big) {
   const box = el('span', WDW.UNCOMMON.includes(item.id) ? 'item uncommon' : 'item', picture(item.icon, item.name, big ? 40 : 28),
     el('span', 'n', big ? 'x' + item.count : item.count > 1 ? String(item.count) : ''));
   // A log tells only the stat somebody ate for.
-  const food = item.stat ? `. Any ${item.stat} food: the log doesn't say which, so all count as this one, and at least this many` : '';
+  const food = item.stat ? `. Any ${item.stat} food: the log doesn't say which, so all count as this one, and at least this many` : partsLine(item);
   WDW.tip(box, { item: item.id, name: item.name, line: `Used ${item.count}` + (item.price === undefined ? ', price unknown'
     : item.price ? `, for ${plain(item.cost)}` + (item.count > 1 ? ` (${plain(item.price)} each)` : '') : ', free') + food,
   // The same with coins.
@@ -318,7 +333,7 @@ function everything(list) {
 
 function raider(who, copper, lost) {
   return card('raider', color(who), WDW.displayName(who), (open) => {
-    const list = itemTotals(only(shown.all, who));
+    const list = itemTotals(only(shown.all, who), shown.carried);
     if (!open) return [row('', raiderLabel(who), copper, icons(list, false))];
     return [row('', raiderLabel(who), copper), ...kindRows(list, false),
       ...(lost ? [row('lost', 'Lost to deaths', lost)] : [])];
@@ -345,7 +360,7 @@ function fight(pull, n, faces) {
 
 WDW.showReport = function (result) {
   shown = result;
-  const list = itemTotals(result.all), raiders = raidersIn(result.all);
+  const list = itemTotals(result.all, result.carried), raiders = raidersIn(result.all, result.carried);
   const lost = merge(result.trashLost || {}, ...result.pulls.map((p) => p.lost || {}));
   const unknown = list.filter((item) => item.price === undefined).map((item) => item.name);
   $('zone').textContent = result.zone;
