@@ -421,9 +421,13 @@ const readLogFiles = (files) => run(files.length > 1 ? `Reading ${files.length} 
   if (idle.length) logNote(alreadyIn(idle));
 });
 
+const isLog = (file) => /\.txt$/i.test(file.name), isPage = (file) => /\.html?$/i.test(file.name);
+
 // Logs, or raids saved as files: those are all kept, and the last one is opened.
 async function readFiles(files) {
-  const pages = files.filter((file) => /\.html?$/i.test(file.name)), texts = files.filter((file) => !pages.includes(file));
+  const other = files.find((file) => !isLog(file) && !isPage(file));
+  if (other) return run('', () => { throw new Error(`${other.name} isn't a combat log. Those are .txt files with names starting in WoWCombatLog.`); });
+  const pages = files.filter(isPage), texts = files.filter(isLog);
   let id = null;
   if (pages.length) await run(pages.length > 1 ? `Opening ${pages.length} files…` : `Opening ${pages[0].name}…`, async () => {
     for (const page of pages) {
@@ -506,8 +510,8 @@ async function changeLogs(files) {
   busy = false;
 }
 const addLogs = (files) => {
-  const more = files.filter((file) => !/\.html?$/i.test(file.name) && !logs.some((log) => sameFile(log.file, file)));
-  if (more.length) changeLogs([...logs.map((log) => log.file), ...more]); else logNote('Nothing to add: these are here already, or not logs.');
+  const more = files.filter((file) => isLog(file) && !logs.some((log) => sameFile(log.file, file)));
+  if (more.length) changeLogs([...logs.map((log) => log.file), ...more]); else logNote(files.every(isLog) ? 'Nothing to add: these are here already.' : 'Nothing to add: combat logs are .txt files.', !files.every(isLog));
 };
 
 const readReport = (report) => run('Reading the report from Warcraft Logs…', async () => {

@@ -26,7 +26,7 @@ header img { flex: none; border-radius: 8px; }
 header .top-link { align-self: flex-start; margin-left: auto; }
 .bar-buttons .top-link { align-self: center; margin-right: 6px; }
 .about h2 { margin: 28px 0 8px; font-size: 20px; color: var(--gold); }
-.about p, .about ul { max-width: 72ch; }
+main.about { max-width: 760px; }
 .about ul { margin: 10px 0; padding-left: 22px; }
 .about li { margin-bottom: 6px; }
 .about p + p { margin-top: 10px; }
