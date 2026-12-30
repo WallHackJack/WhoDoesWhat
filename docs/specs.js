@@ -521,14 +521,17 @@ sheet('holypriest', 'Priest', 'Holy', 'Holy Priest', 'healer', {
 // Druids
 // ---------------------------------------------------------------------------
 
+// Wrath can come before the dots, as they were ending when a crit sped things up, or after them. Both
+// are done, and both leave the same short gap in the dots.
+const STARRY = [step('Insect Swarm'), step('Moonfire'), { ...step('Wrath'), any: true }, step('Starfire')];
 sheet('balance', 'Druid', 'Balance', 'Balance Druid', 'damage', {
   within: casting, strikes: strikes('Starfire', 'Starfires', withBuff('Eclipse')),
-  opener: [step('Wrath'), step('Insect Swarm'), step('Moonfire'), step('Starfire')],
+  opener: STARRY,
   bars: [proc('Eclipse', 'From Wrath: quicker Starfires', { stacks: 4, tuck: 'Starfire' }), every('Wrath'), onBoss('Moonfire'), onBoss('Insect Swarm'), FAERIE, proc('Clearcasting', 'Your next spell is free'), form('Moonkin Form', 'Red is time alive without it. Shown, not graded'), ELUNE, BEAST, POTION, RUNE, INNERVATE, BARKSKIN],
   marks: [
     kept('moonfire', 'Moonfire', 'Moonfire', 18, 0.4, 0.85, 6), kept('swarm', 'Insect Swarm', 'Insect Swarm', 18, 0.45, 0.88, 6),
     timely(12, 'Starfires on Eclipse', 0.5, 1, 'Cast Wrath first: Starfire needs a charge of Eclipse.'), busy(28, 0.55, 0.94), shared('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 4, 0.5, 0.97),
-    big(16, [ELUNE, POTION]), innervate(8), bark(4), opener(4, [step('Wrath'), step('Insect Swarm'), step('Moonfire'), step('Starfire')]),
+    big(16, [ELUNE, POTION]), innervate(8), bark(4), opener(4, STARRY),
   ],
   medals: [['Stargazer', 'timely', 1, 'Every Starfire on Eclipse']],
 });
