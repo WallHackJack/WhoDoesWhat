@@ -255,11 +255,19 @@ WDW.fightReader = function (gaps = false) {
     if (mine && crit && tick && WDW.BLEED_TICKS[name]) detail.crits.push({ t, who, spell: name, on: f[5], amount });
     if (mine && !swing && !tick) landed(who, name, f[5], t, amount, crit);
     if (mine && WDW.BLASTS.includes(+f[9])) blasted(f, t, amount, crit);
+    if (mine && !swing && !tick && +f[9] === WDW.CHILI_PROC) breathed(f, t).hits.push([f[6], amount, crit]);
     if (mine && GROUND[areaOf(name)]) burned(who, areaOf(name), f[5], t, amount, crit);
     if (mine && marking[who]) stored(marking[who], f[5], t, name, amount, crit);
     count(tallyOf(who).damage, mine ? name : `${name} (${f[2]})`, amount, crit);
   }
 
+  // The Dragonbreath Chili's fire goes off by itself and reaches everyone in front at once.
+  function breathed(f, t) {
+    const mine = detail.breaths[f[2]] = detail.breaths[f[2]] || [], last = mine.at(-1);
+    if (!last || t - last.t > 0.3 || last.on.has(f[5])) mine.push({ t, hits: [], not: [], self: 0, on: new Set() });
+    mine.at(-1).on.add(f[5]);
+    return mine.at(-1);
+  }
   // What an explosive did, on its press: { hits: [[name, amount, crit]], not: [[name, how]], self }.
   function blasted(f, t, amount, crit, how) {
     const press = detail.casts.findLast((c) => c.who === f[2] && c.spell === +f[9] && t - c.t < 3);
@@ -593,6 +601,7 @@ WDW.fightReader = function (gaps = false) {
         missed[how] = (missed[how] || 0) + 1;
         if (kind === 'SWING_MISSED' || (kind === 'SPELL_MISSED' && WEAPON.test(f[10]))) blow(f[2], at - started, f[5], kind === 'SWING_MISSED');
         if (WDW.BLASTS.includes(+f[9])) return blasted(f, at - started, 0, false, how);
+        if (kind === 'SPELL_MISSED' && +f[9] === WDW.CHILI_PROC) return void breathed(f, at - started).not.push([f[6], how]);
         if (kind !== 'SPELL_MISSED' || !MISSES.includes(how)) return;
         // The press it belongs to, a few seconds back for what flies. A finisher keeps its points.
         const press = detail.casts.findLast((c) => c.who === f[2] && c.spell === +f[9] && at - started - c.t < 3), latest = press && !press.failed && press.on === f[5];
@@ -617,7 +626,7 @@ WDW.fightReader = function (gaps = false) {
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
       stood.clear();
-      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], blows: {}, gusts: [], still: [], gains: [], drank: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, health: {}, dropped: [], form: {}, aspect: {}, dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], totems: [], doings: [] };
+      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], blows: {}, breaths: {}, gusts: [], still: [], gains: [], drank: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, health: {}, dropped: [], form: {}, aspect: {}, dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], totems: [], doings: [] };
       for (const who in might) detail.power[who] = [[0, might[who]]];
       for (const who in holy) if (holy[who].up && at - holy[who].at < CRUSADER) detail.holy[who] = { procs: [], up: [[0, holy[who].up]] };
       for (const c of recent) {

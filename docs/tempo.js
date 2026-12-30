@@ -608,8 +608,14 @@ function volleyLane(look, bar) {
 }
 
 // Everything they blew up: a block for each, as tall as the enemies it hit.
-function blastLane(look) {
-  const { seconds } = look.detail, all = look.mine.filter((c) => WDW.BLASTS.includes(c.spell) && (c.t >= 0 || (c.blast && c.blast.hits.length)));
+const CHILI = 15852;
+const blastLane = (look) => [...blastRow(look, 'Explosives', look.mine.filter((c) => WDW.BLASTS.includes(c.spell) && (c.t >= 0 || (c.blast && c.blast.hits.length))),
+  'Each block is one explosive, as tall as the enemies it hit. The number is how many. A red outline damaged nobody: nothing was in reach, or only what is immune. Shown, never graded'),
+...blastRow(look, 'Dragonbreath Chili', (look.detail.breaths[look.who] || []).filter((b) => b.t >= 0).map((b) => ({ t: b.t, spell: CHILI, blast: b })),
+  'Each block is one time its fire went off, as tall as the enemies it hit. The number is how many. Shown, never graded')];
+// Blocks as tall as the enemies hit, for what hits everyone around at once.
+function blastRow(look, label, all, says) {
+  const { seconds } = look.detail;
   if (!all.length) return [];
   const none = { hits: [], not: [], self: 0 }, box = track(look, 'blocks ground'), most = Math.max(...all.map((c) => (c.blast || none).hits.length), 1);
   const enemies = (n) => (n === 1 ? 'one enemy' : n + ' enemies');
@@ -618,7 +624,7 @@ function blastLane(look) {
     // Alike enemies share a line.
     const each = new Map();
     for (const [foe, dealt] of hits) { const e = each.get(foe) || [0, 0]; each.set(foe, [e[0] + 1, e[1] + dealt]); }
-    const lines = [`${c.t < 0 ? 'Used just before the pull' : `At ${clock(c.t)}`}. ${hits.length ? `Hit ${enemies(hits.length)} for ${whole(amount)} damage${crits ? `, ${crits} critical` : ''}` : not.length ? 'Wasted: it damaged nobody' : 'Wasted: nobody was in reach'}`,
+    const lines = [`${c.t < 0 ? 'Used just before the pull' : `At ${clock(c.t)}`}. ${hits.length ? `Hit ${enemies(hits.length)} for ${whole(amount)} damage${crits ? `, ${crits} critical` : ''}` : not.length ? (c.spell === CHILI ? 'It damaged nobody' : 'Wasted: it damaged nobody') : 'Wasted: nobody was in reach'}`,
       ...[...each].sort((a, b) => b[1][1] - a[1][1]).map(([foe, [n, dealt]]) => `${n > 1 ? n + 'x ' : ''}${foe}: ${whole(dealt)}`),
       ...[...new Set(not.map(([foe, how]) => (how === 'IMMUNE' ? `${foe} is immune` : `${foe}: ${(FAILED[how] || 'Absorbed').toLowerCase()}`)))],
       ...(self ? [`It also did ${whole(self)} to them`] : [])];
@@ -633,7 +639,7 @@ function blastLane(look) {
     box.append(block);
   }
   const hits = all.reduce((n, c) => n + (c.blast || none).hits.length, 0);
-  return [lane('Explosives', `${all.length}x, ${whole(hits)} hit${hits === 1 ? '' : 's'}`, box, 'Each block is one explosive, as tall as the enemies it hit. The number is how many. A red outline damaged nobody: nothing was in reach, or only what is immune. Shown, never graded', all.map((c) => spellName(look.detail, c.spell)))];
+  return [lane(label, `${all.length}x, ${whole(hits)} hit${hits === 1 ? '' : 's'}`, box, says, all.map((c) => spellName(look.detail, c.spell)))];
 }
 
 // Every one of the sheet's strikes where it hit. Where the sheet has a row for the presses it
@@ -1095,7 +1101,7 @@ function raiderFight(raider, index) {
   const named = new Set(items.flatMap(([, casts]) => casts));
   items.push(['Other consumables', look.mine.filter((c) => WDW.SPELLS[c.spell] && c.t >= 0 && !named.has(c) && !WDW.BLASTS.includes(c.spell))]);
   const used = [...drinks.map(draws), ...items.map(([name, casts]) => [name, casts.filter((c) => !listed.has(c) && !(name === 'Other potions' && drinks.includes(POTION)))]).filter(([, casts]) => casts.length)
-    .map(([name, casts]) => iconsLane(look, [...new Set(casts.map((c) => c.spell))], name)), ...blastLane(look)];
+    .map(([name, casts]) => iconsLane(look, [...new Set(casts.map((c) => c.spell))], name))];
   const part = (title, lanes) => (lanes.length ? [el('h5', 'part', title), ...lanes] : []);
 
   const mine = pace(detail, who), most = Math.max(...mine, 1);
@@ -1125,7 +1131,7 @@ function raiderFight(raider, index) {
   ...WDW.readyPanel(sheet, detail, who),
   ...(sheet.opener ? [openerStrip(look, sheet, others.map((o) => o.look))] : [])),
   ...(healer ? healingBox(look) : []),
-  ...box(...part('Big cooldowns', [...big, ...used]), ...part('Raid buffs', near), ...part('Boss debuffs', help)),
+  ...box(...part('Big cooldowns', [...big, ...used]), ...part('Special', blastLane(look)), ...part('Raid buffs', near), ...part('Boss debuffs', help)),
   el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...energy, ...(sheet.melee ? meleeLane(look) : []), ...bars]), ...(sheet.className === 'Shaman' ? part('Totems', totemLanes(look)) : [])),),
   ...box(...mechanics)];
 }
