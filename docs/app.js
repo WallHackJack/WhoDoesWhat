@@ -36,6 +36,7 @@ function show(raid) {
   current = raid;
   shown = raid.result;
   if (raid.id) shown.label = WDW.keptLabel(raid.id);
+  document.body.classList.remove('whole');
   WDW.showReport(shown);
   // Whatever a log throws at the others, the consumes still show. One kept from an older page
   // may lack what a tab wants by now, and must not leave another raid's there.
@@ -66,7 +67,7 @@ function show(raid) {
 
 // The raid on the page was given another name, guild or icon, here or in another tab.
 document.addEventListener('wdw-kept', () => {
-  if (!current || !current.id || !WDW.isKept(current.id)) return;
+  if (WDW.totalsOpen() || !current || !current.id || !WDW.isKept(current.id)) return;
   shown.label = WDW.keptLabel(current.id);
   $('zone').textContent = WDW.raidName(shown);
 });
@@ -80,18 +81,19 @@ function goTo(place) {
   WDW.statsPlace(place.stats);
 }
 if (!WDW.saved) addEventListener('pagehide', () => safely(() => {
-  if (current && current.id && !document.body.classList.contains('shared')) sessionStorage.setItem(LAST, JSON.stringify({ id: current.id, place: placeNow() }));
+  if (current && current.id && !document.body.classList.contains('whole') && !document.body.classList.contains('shared')) sessionStorage.setItem(LAST, JSON.stringify({ id: current.id, place: placeNow() }));
 }));
 
 // The address says which kept raid is on the page, so that loading it again, Back and Forward go
-// where they should: #raid=id, or nothing for the start page.
-const inAddress = () => (/^#raid=([\w-]+)$/.exec(location.hash) || [])[1];
-function address(id) {
-  if (document.body.classList.contains('shared') || inAddress() === (id || undefined)) return;
-  history.pushState(null, '', location.pathname + (id ? '#raid=' + id : ''));
+// where they should: #raid=id, #totals for all of them, or nothing for the start page.
+const TOTALS = '#totals', inAddress = () => (/^#raid=([\w-]+)$/.exec(location.hash) || [])[1];
+function address(id, hash = id ? '#raid=' + id : '') {
+  if (document.body.classList.contains('shared') || location.hash === hash) return;
+  history.pushState(null, '', location.pathname + hash);
 }
 function goHome() {
   current = shown = null;
+  document.body.classList.remove('whole');
   loaded(false);
   importing(false);
   $('unmade').hidden = true;
@@ -104,8 +106,9 @@ function goHome() {
 async function route() {
   const id = inAddress(), last = JSON.parse(sessionStorage.getItem(LAST) || 'null');
   if (busy) return;
+  if (location.hash === TOTALS) return WDW.totalsOpen() ? undefined : WDW.keptReady().then(WDW.openTotals);
   if (!id) return goHome();
-  if (current && current.id === id && !$('results').hidden) return;
+  if (current && current.id === id && !WDW.totalsOpen() && !$('results').hidden) return;
   if (await WDW.openKept(id, last && last.id === id ? last.place : null)) return;
   goHome();
   say("That raid isn't kept in this browser any more. Read its log or report again.", true);
@@ -151,6 +154,26 @@ WDW.openKept = async function (id, place) {
   }
   busy = false;
   return opened;
+};
+
+// All the raids kept in this browser added up (totals.js), in place of one raid.
+WDW.openTotals = async function () {
+  if (busy) return;
+  // As in openKept.
+  if (document.body.classList.contains('shared')) {
+    location.hash = TOTALS;
+    return;
+  }
+  say('');
+  $('unmade').hidden = true;
+  if ($('kept-list').matches(':popover-open')) $('kept-list').hidePopover();
+  document.body.classList.add('whole');
+  address(null, TOTALS);
+  WDW.markRaid(null);
+  importing(false);
+  loaded(true);
+  scrollTo(0, 0);
+  await WDW.drawTotals(true);
 };
 
 // Keeps a raid that isn't the visitor's own, from a saved file's text.
@@ -707,7 +730,8 @@ window.addEventListener('hashchange', () => {
 // Whose prices the gold uses, and pasting your own.
 function reprice() {
   showPrices();
-  if (shown) WDW.showReport(shown);
+  if (document.body.classList.contains('whole')) WDW.drawTotals(true);
+  else if (shown) WDW.showReport(shown);
 }
 function showPrices() {
   const own = WDW.ownPrices(), theirs = !!(shown && shown.prices);
@@ -760,7 +784,7 @@ if (pending && !pending.back) {
   return say('Signing in to Warcraft Logs was not finished, so nothing was read. Press Read report to try again.', true);
 }
 WDW.finishSignIn().then((report) => {
-  if (!report) return inAddress() && route();
+  if (!report) return (inAddress() || location.hash === TOTALS) && route();
   readReport(report);
 }).catch((error) => say(error.message, true));
 })(globalThis.WDW = globalThis.WDW || {});

@@ -162,6 +162,7 @@ WDW.pricedRaid = async (id, copper) => {
 WDW.keptBytes = bytesOf;
 // Every raid once, as its copies, the best first.
 WDW.keptGroups = () => grouped();
+WDW.keptIcon = (raid, size) => iconOf(raid, size);
 // A five-player dungeon, going by its bosses and how many people were in it.
 WDW.isDungeon = (raid) => raid.who.length <= 5 && !raid.pulls.some((p) => WDW.bossFace(p[0]));
 
@@ -293,7 +294,7 @@ function build(place) {
   dungeons.addEventListener('change', () => { want.dungeons = dungeons.checked; draw(); });
   const box = el('label', 'kept-dungeons', dungeons, 'Dungeons');
   const head = el('div', 'kept-head', ...['', 'Date', 'Raid', 'Guild', 'Kills', 'Wipes', 'Raiders', 'Total', ''].map((text) => el('span', '', text)));
-  // A page of its own (totals.js), where the site has one.
+  // A page of its own (totals.js).
   const totals = button('quiet', () => WDW.openTotals(), 'Guild totals');
   const parts = { totals, search, guild, dungeons, box, head, list: el('ul'), rest: el('div', 'kept-rest') };
   place.replaceChildren(el('div', 'kept-top', el('h2', '', 'Your raids'), totals, box, guild, search), head, parts.list, parts.rest);
@@ -315,7 +316,7 @@ function draw() {
     guild.replaceChildren(new Option('Every guild', ''), ...names.map((n) => new Option(guildText(n), '=' + n)), new Option('Pugs', 'pug'), new Option('No guild set', 'unset'));
     guild.value = want.guild;
     dungeons.checked = want.dungeons;
-    totals.hidden = !groups.length || !WDW.openTotals;
+    totals.hidden = !groups.length;
     box.hidden = !anyDungeon || only;
     head.hidden = !rows.length;
     list.replaceChildren(...rows.map((g) => groupBox(g, ours)));

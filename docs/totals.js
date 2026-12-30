@@ -1,0 +1,288 @@
+// The guild totals: every raid kept in this browser (kept.js) added up and drawn as one, like
+// the guild's own tab in the addon's Reports. Each raid counts once however many copies of it
+// are kept, five-player dungeons never do, and nothing leaves the browser.
+//
+// All raids go by one list of prices, so that the same potion costs everybody the same; a
+// price only a shared file knows comes from that file.
+(function (WDW) {
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+const { el, displayName } = WDW, ALL = '', PICKED = 'wdw.guild', LOGS = 'wdw.logsOnly';
+// With more raids than this, attendance is one bar instead of a piece for each.
+const PIECES = 40;
+// The raiders shown until the rest are asked for: pugs can make it hundreds.
+const FIRST = 40;
+
+const remembered = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const remember = (key, value) => { try { localStorage.setItem(key, value); } catch (e) { console.warn(e); } };
+
+// ---------------------------------------------------------------------------
+// One raid
+// ---------------------------------------------------------------------------
+
+const lesser = (raid) => raid.wcl ?? raid.kind === 'wcl', surely = (raid) => raid.wcl === false || raid.kind === 'log';
+// The copy that counts: from the combat log if there is one, then the most pulls.
+const best = (group) => [...group].sort((a, b) => surely(b) - surely(a) || lesser(a) - lesser(b)
+  || b.pulls.length - a.pulls.length || b.opened - a.opened)[0];
+
+// People by the name they go by, since a log and Warcraft Logs write it differently.
+function named(byWho, join) {
+  const out = {};
+  for (const who in byWho || {}) {
+    const name = displayName(who);
+    out[name] = name in out ? join(out[name], byWho[who]) : byWho[who];
+  }
+  return out;
+}
+const summed = (a, b) => WDW.mergeUses({ a }, { a: b }).a;
+const usesOf = (uses) => named(uses, summed), latest = (a, b) => b || a;
+
+// What the totals need of a raid's result, which is a small part of it.
+function digest(result) {
+  return { all: usesOf(result.all), carried: named(result.carried, (a, b) => ({ ...a, ...b })), prices: result.prices || {},
+    classes: named(result.classes, latest), specs: named(result.specs, latest), trashLost: usesOf(result.trashLost),
+    pulls: result.pulls.map((p) => {
+      // Who was there, where the raid's fights are known in full.
+      const there = Object.keys((p.detail && p.detail.gear) || {}).map(displayName);
+      return { enc: p.enc, boss: p.boss, kill: p.kill, uses: usesOf(p.uses), lost: usesOf(p.lost), there: there.length ? new Set(there) : null };
+    }) };
+}
+
+// Unpacking a raid takes a third of a second, so its digest is kept too, in a store of its own.
+// A raid read again gets a new id. Raise DIGEST with any change to what digest() makes.
+const DIGEST = 1, STORE = 'digests';
+const digests = new Map();
+let base = null;
+const answer = (request) => new Promise((done, failed) => {
+  request.onsuccess = () => done(request.result);
+  request.onerror = () => failed(request.error);
+});
+const open = () => (base = base || (() => {
+  const request = indexedDB.open('wdw-totals', DIGEST);
+  request.onupgradeneeded = () => {
+    const db = request.result;
+    if (db.objectStoreNames.contains(STORE)) db.deleteObjectStore(STORE);
+    db.createObjectStore(STORE);
+  };
+  return answer(request).then((db) => { db.onversionchange = () => { db.close(); base = null; }; return db; });
+})().catch((e) => { base = null; throw e; }));
+// Does `work` on the store, or nothing in a browser that won't keep any.
+async function stored(mode, work) {
+  try { return await answer(work((await open()).transaction(STORE, mode).objectStore(STORE))); } catch (e) { console.warn(e); return undefined; }
+}
+// Null for one that can't be read any more.
+async function digestOf(id) {
+  let sums = await stored('readonly', (store) => store.get(id));
+  if (!sums) {
+    try { sums = digest((await WDW.unpackRaid(await WDW.keptBytes(id))).result); } catch (e) { console.error(e); return null; }
+    await stored('readwrite', (store) => store.put(sums, id));
+  }
+  digests.set(id, sums);
+  return sums;
+}
+// Those of raids no longer kept go. `kept`: the ids of every copy that is.
+async function forget(kept) {
+  for (const id of digests.keys()) if (!kept.has(id)) digests.delete(id);
+  for (const id of await stored('readonly', (store) => store.getAllKeys()) || []) if (!kept.has(id)) await stored('readwrite', (store) => store.delete(id));
+}
+
+// ---------------------------------------------------------------------------
+// All of them as one
+// ---------------------------------------------------------------------------
+
+// `raids` is [{ raid, sums }], oldest first. In the shape of one raid's result for report.js,
+// with `pulls` a line for each boss, and `people`: { [who] = { at: Set of raid numbers, kills, wipes } }.
+function together(raids) {
+  const out = { all: {}, carried: {}, trashLost: {}, classes: {}, specs: {}, pulls: [], people: {}, kills: 0, wipes: 0,
+    prices: Object.assign({}, ...raids.map((r) => r.sums.prices), WDW.PRICES) };
+  const bosses = new Map();
+  const add = (into, key, uses) => { into[key] = WDW.mergeUses(into[key], uses); };
+  raids.forEach(({ sums }, n) => {
+    add(out, 'all', sums.all);
+    add(out, 'trashLost', sums.trashLost);
+    // As they last played.
+    for (const key of ['classes', 'specs']) for (const who in sums[key]) if (sums[key][who]) out[key][who] = sums[key][who];
+    for (const who in sums.carried) for (const spell in sums.carried[who]) {
+      const mine = out.carried[who] = out.carried[who] || {};
+      (mine[spell] = mine[spell] || []).push(sums.carried[who][spell]);
+    }
+    for (const who of new Set([...Object.keys(sums.classes), ...Object.keys(sums.all)])) {
+      const mine = out.people[who] = out.people[who] || { at: new Set(), kills: 0, wipes: 0 };
+      mine.at.add(n);
+      for (const p of sums.pulls) if (!p.there || p.there.has(who)) mine[p.kill ? 'kills' : 'wipes']++;
+    }
+    for (const p of sums.pulls) {
+      const key = p.enc || p.boss;
+      if (!bosses.has(key)) bosses.set(key, { enc: p.enc, boss: p.boss, uses: {}, lost: {}, kills: 0, wipes: 0 });
+      const boss = bosses.get(key);
+      add(boss, 'uses', p.uses);
+      add(boss, 'lost', p.lost);
+      boss[p.kill ? 'kills' : 'wipes']++;
+      out[p.kill ? 'kills' : 'wipes']++;
+    }
+  });
+  // Those who used nothing are in the list too.
+  for (const who in out.people) out.all[who] = out.all[who] || {};
+  const cost = new Map([...bosses.values()].map((b) => [b, WDW.costIn(out, WDW.usedUp(b))]));
+  out.pulls = [...bosses.values()].sort((a, b) => cost.get(b) - cost.get(a) || a.boss.localeCompare(b.boss));
+  for (const b of out.pulls) { b.kill = b.kills > 0; b.outcome = () => pullBar(b.kills, b.wipes, b.kills + b.wipes); }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Pieces
+// ---------------------------------------------------------------------------
+
+const some = (n, one, more = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : more}`;
+const day = (raid) => new Date(raid.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', year: new Date(raid.at * 1000).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+const nameOf = (raid) => WDW.raidName({ label: raid, zone: raid.zone });
+
+function share(className, part, whole) {
+  const bar = el('i', className);
+  bar.style.flexGrow = whole ? part / whole : 0;
+  return bar;
+}
+// Green for the kills and then red for the wipes, out of `all` pulls, with the numbers after.
+function pullBar(kills, wipes, all) {
+  const box = el('span', 'pulls', el('span', 'portion', share('killed', kills, all), share('wiped', wipes, all), share('', all - kills - wipes, all)),
+    el('b', 'killed', String(kills)), el('b', 'wiped', String(wipes)));
+  box.setAttribute('role', 'img');
+  box.setAttribute('aria-label', `${some(kills, 'kill')}, ${some(wipes, 'wipe')}`);
+  return box;
+}
+
+// A piece for each raid, oldest first, gold for the ones they came to, over the pulls they were there for.
+function tally(sum, raids, who) {
+  const { at, kills, wipes } = sum.people[who];
+  const pieces = raids.length > PIECES ? [share('came', at.size, raids.length), share('', raids.length - at.size, raids.length)]
+    : raids.map((_, n) => share(at.has(n) ? 'came' : '', 1, 1));
+  const box = el('div', 'tally', el('span', 'pulls', el('span', raids.length > PIECES ? 'portion' : 'portion pieces', ...pieces), el('b', 'came', `${at.size}/${raids.length}`)),
+    pullBar(kills, wipes, sum.kills + sum.wipes));
+  const missed = raids.filter((_, n) => !at.has(n)).map(({ raid }) => `${nameOf(raid)}, ${day(raid)}`);
+  const lines = [['Raids attended', at.size, raids.length], ['Boss kills', kills, sum.kills], ['Wipes', wipes, sum.wipes]].map(([name, n, of]) => [name, `${n} of ${of}`]);
+  const absent = missed.length ? `Missed: ${missed.slice(0, 8).join('; ')}${missed.length > 8 ? ` and ${missed.length - 8} more` : ''}` : '';
+  WDW.tip(box, { name: displayName(who), line: [...lines.map((l) => l.join(' ')), absent].filter(Boolean).join('. '),
+    draw: () => [el('div', 'list', ...lines.flat().map((text) => el('span', '', text))), ...(absent ? [el('p', '', absent)] : [])] });
+  return box;
+}
+
+// ---------------------------------------------------------------------------
+// The page
+// ---------------------------------------------------------------------------
+
+let turn = 0, onScreen = '';
+
+// The guilds of `raids`, the one with the most raids first.
+function guildsOf(raids) {
+  const count = new Map();
+  for (const { guild } of raids) if (guild) count.set(guild, (count.get(guild) || 0) + 1);
+  return [...count.keys()].sort((a, b) => count.get(b) - count.get(a) || a.localeCompare(b));
+}
+
+function controls(guilds, picked, reports, logsOnly) {
+  const box = el('div', 'of-guild');
+  if (guilds.length) {
+    const select = el('select', '', ...[...guilds, ALL].map((guild) => {
+      const option = el('option', '', guild ? `<${guild}>` : 'All raids');
+      option.value = guild;
+      option.selected = guild === picked;
+      return option;
+    }));
+    select.addEventListener('change', () => { remember(PICKED, select.value); draw(true); });
+    box.append(el('label', '', 'Raids of ', select));
+  }
+  if (reports) {
+    const tick = el('input');
+    tick.type = 'checkbox';
+    tick.checked = logsOnly;
+    tick.addEventListener('change', () => { remember(LOGS, tick.checked ? '1' : ''); draw(true); });
+    box.append(el('label', '', tick, ' Only raids from a combat log'));
+  }
+  return box.children.length ? [box] : [];
+}
+
+function raidRow({ raid, sums }, prices) {
+  const kills = sums.pulls.filter((p) => p.kill).length, wipes = sums.pulls.length - kills;
+  const button = el('button', 'counted', WDW.keptIcon(raid, 48),
+    el('span', '', el('b', '', nameOf(raid)), el('small', '', [day(raid), WDW.kindName(raid.kind)].join(' · '))),
+    pullBar(kills, wipes, sums.pulls.length), WDW.money(WDW.costIn({ prices }, sums.all, sums.carried)));
+  button.type = 'button';
+  button.addEventListener('click', () => WDW.openKept(raid.id));
+  return button;
+}
+
+function shorten(section) {
+  const cards = [...section.querySelectorAll('.card')], rest = cards.slice(FIRST);
+  if (rest.length < 5) return;
+  for (const card of rest) card.hidden = true;
+  const more = el('button', 'quiet all', `Show all ${cards.length} raiders`);
+  more.type = 'button';
+  more.addEventListener('click', () => {
+    more.remove();
+    for (const card of rest) card.hidden = false;
+    rest[0].querySelector('.toggle').focus({ preventScroll: true });
+  });
+  section.append(more);
+}
+
+// Draws the totals of what is kept now. `again`: even if that is what is on the screen already.
+async function draw(again) {
+  const mine = ++turn, box = $('guild');
+  const there = WDW.keptGroups().map(best).filter((raid) => !WDW.isDungeon(raid)).sort((a, b) => a.at - b.at);
+  const guilds = guildsOf(there), saved = remembered(PICKED);
+  // The guild with the most raids, unless another was picked and still has some.
+  const picked = saved === ALL || guilds.includes(saved) ? saved : guilds[0] || ALL;
+  const ofGuild = there.filter((raid) => !picked || raid.guild === picked), reports = ofGuild.filter(lesser).length;
+  const logsOnly = !!remembered(LOGS), counted = ofGuild.filter((raid) => !logsOnly || !lesser(raid));
+  const key = JSON.stringify([picked, logsOnly, there.map((r) => [r.id, r.guild, r.name])]);
+  if (!again && key === onScreen) return;
+
+  const raids = [];
+  for (const [i, raid] of counted.entries()) {
+    const sums = digests.get(raid.id) || await digestOf(raid.id);
+    if (mine !== turn) return;
+    $('progress').hidden = false;
+    $('progress').value = (i + 1) / counted.length;
+    if (sums) raids.push({ raid, sums });
+  }
+  $('progress').hidden = true;
+  if (!WDW.totalsOpen()) return;
+  onScreen = key;
+  forget(new Set(WDW.keptGroups().flat().map((raid) => raid.id)));
+
+  $('zone').textContent = picked ? `<${picked}>` : 'All raids';
+  $('day').title = '';
+  $('day').textContent = raids.length ? some(raids.length, 'raid') + ', ' + [...new Set([raids[0], raids.at(-1)].map((r) => day(r.raid)))].join(' to ') : '';
+  const top = controls(guilds, picked, reports, logsOnly);
+  const unset = picked ? there.filter((raid) => raid.guild === undefined).length : 0, lost = counted.length - raids.length;
+  const notes = [
+    unset && `${some(unset, 'raid has', 'raids have')} no guild set, so ${unset === 1 ? "it isn't" : "they aren't"} counted. Set it in the raid list, under the name at the top left.`,
+    lost && `${some(lost, 'raid')} couldn't be read and ${lost === 1 ? "isn't" : "aren't"} counted. Read the log or file again.`,
+  ].filter(Boolean).map((text) => el('p', 'note', text));
+  if (!raids.length) {
+    box.replaceChildren(...top, ...notes, el('p', 'empty', !there.length ? 'No raids here yet. Read a combat log or a report, and each raid you open is added up here.'
+      : 'None of these raids came from a combat log. Untick the box above to count the ones from Warcraft Logs too.'));
+    return;
+  }
+  const sum = together(raids), total = el('div', 'total'), gone = el('div', 'gone');
+  sum.tallyOf = (who) => tally(sum, raids, who);
+  sum.averageOf = (who, copper) => {
+    const n = sum.people[who].at.size;
+    return el('div', 'row average', el('div', 'label', 'Average'), el('div', 'cost', WDW.money(copper / n)), el('div', '', `a raid, over ${some(n, 'raid')}`));
+  };
+  const { parts, unknown } = WDW.reportParts(sum, total, gone, 'Bosses');
+  shorten(parts[1]);
+  const less = raids.filter((r) => lesser(r.raid)).length;
+  box.replaceChildren(...top, el('div', 'totals', total, gone), ...notes, ...parts,
+    WDW.section('Raids counted', 'Each raid counts once, from its combat log if you have opened that. Five-player dungeons are left out.',
+      ...[...raids].reverse().map((r) => raidRow(r, sum.prices))),
+    el('p', 'note', [`Gold uses ${WDW.ownPrices() ? 'your own prices' : "this page's auction prices"} for every raid, so one opened from somebody's file can cost something else here than on its own page.`,
+      less && `${some(less, 'raid')} here came from Warcraft Logs, which misses some of what was used between fights.`,
+      unknown.length && `No price is known for ${unknown.join(', ')}, so the gold leaves them out.`].filter(Boolean).join(' ')));
+}
+
+WDW.totalsOpen = () => document.body.classList.contains('whole');
+WDW.drawTotals = draw;
+document.addEventListener('wdw-kept', () => { if (WDW.totalsOpen()) draw(); });
+})(globalThis.WDW = globalThis.WDW || {});

@@ -52,7 +52,8 @@ function money(copper) {
 }
 
 // `uses` added up by item, dearest first as in game. `carried` holds the flasks brought in
-// half used, by raider and spell, with the seconds each ran here: they cost only that share.
+// half used, by raider and spell, with the seconds each ran here (a list of them, for several
+// raids together): they cost only that share.
 function itemTotals(uses, carried = {}, prices = shown.prices) {
   const byItem = new Map();
   for (const [who, spells] of Object.entries(uses)) for (const [spell, count] of Object.entries(spells)) {
@@ -60,8 +61,7 @@ function itemTotals(uses, carried = {}, prices = shown.prices) {
     const [id, name, icon] = WDW.SPELLS[spell];
     const entry = byItem.get(id) || { id, name, icon, stat: WDW.FOOD_STAT[spell], kind: WDW.kindOf(spell), count: 0, parts: [], price: useCost(id, prices) };
     entry.count += count;
-    const seconds = (carried[who] || {})[spell];
-    if (seconds) entry.parts.push({ who, seconds });
+    for (const seconds of [(carried[who] || {})[spell] || []].flat()) entry.parts.push({ who, seconds });
     const whole = entry.count - entry.parts.reduce((sum, p) => sum + 1 - p.seconds / WDW.FLASK_SECONDS, 0);
     entry.cost = whole * (entry.price || 0);
     byItem.set(id, entry);
@@ -126,8 +126,9 @@ function partsLine({ parts, count }) {
   if (parts.length === 1) {
     return `. ${count > 1 ? 'One' : 'It'} was already on before the raid and ran for ${time(parts[0])} here, so only that share is charged`;
   }
-  return `. ${parts.length} were already on before the raid, so only the time they ran here is charged: `
-    + parts.map((p) => `${WDW.displayName(p.who)}, ${time(p)}`).join('; ');
+  const start = `. ${parts.length} were already on before the raid, so only the time they ran here is charged`;
+  if (parts.length > 6) return start;
+  return start + ': ' + parts.map((p) => `${WDW.displayName(p.who)}, ${time(p)}`).join('; ');
 }
 
 function itemIcon(item, big) {
@@ -341,22 +342,28 @@ function everything(list) {
   });
 }
 
+// `shown.tallyOf` and `shown.averageOf` are the guild totals' (totals.js): what goes between a
+// raider's gold and icons, and their last row.
 function raider(who, copper, lost) {
-  return card('raider', color(who), WDW.displayName(who), (open) => {
-    const list = itemTotals(only(shown.all, who), shown.carried);
-    if (!open) return [row('', raiderLabel(who), copper, icons(list, false))];
-    return [row('', raiderLabel(who), copper), ...kindRows(list, false),
-      ...(lost ? [row('lost', 'Lost to deaths', lost)] : [])];
+  const { tallyOf, averageOf } = shown;
+  return card(tallyOf ? 'raider tallied' : 'raider', color(who), WDW.displayName(who), (open) => {
+    const list = itemTotals(only(shown.all, who), shown.carried), top = row('', raiderLabel(who), copper);
+    if (tallyOf) top.append(tallyOf(who));
+    if (!open) top.append(icons(list, false, !!tallyOf));
+    if (!open) return [top];
+    return [top, ...kindRows(list, false),
+      ...(lost ? [row('lost', 'Lost to deaths', lost)] : []), ...(averageOf ? [averageOf(who, copper)] : [])];
   });
 }
 
+// `pull.outcome` draws how it went for one that is all the pulls of a boss (totals.js).
 function fight(pull, n, faces) {
   const used = usedUp(pull), list = itemTotals(used);
   return card(faces ? 'fight faced' : 'fight', pull.kill ? 'var(--kill)' : 'var(--wipe)', pull.boss, (open) => {
     const head = el('div', 'head', ...(faces ? [bossFace(pull.enc)] : []),
       el('div', 'title', el('h4', '', `${n}. ${pull.boss}`),
-        el('div', 'result', el('span', '', pull.kill ? 'Kill' : 'Wipe'), money(cost(list)))),
-      list.length ? icons(list, true) : el('p', 'note', 'Nothing used.'));
+        el('div', 'result', pull.outcome ? pull.outcome() : el('span', '', pull.kill ? 'Kill' : 'Wipe'), money(cost(list)))),
+      list.length ? icons(list, true, !open && !!pull.outcome) : el('p', 'note', 'Nothing used.'));
     if (!open || !list.length) return [head];
     const lost = pull.lost || {}, losers = raidersIn(lost).filter((r) => r.copper);
     return [head, el('div', 'inside',
@@ -368,26 +375,35 @@ function fight(pull, n, faces) {
   });
 }
 
-WDW.showReport = function (result) {
+// Everything about `result` under the bar, and its totals into `total` and `lost`. The guild
+// totals (totals.js) are drawn by this too, as if all of the raids were one.
+WDW.reportParts = function (result, total, lost, fights) {
   shown = result;
   const list = itemTotals(result.all, result.carried), raiders = raidersIn(result.all, result.carried);
-  const lost = merge(result.trashLost || {}, ...result.pulls.map((p) => p.lost || {}));
-  const unknown = list.filter((item) => item.price === undefined).map((item) => item.name);
+  const gone = merge(result.trashLost || {}, ...result.pulls.map((p) => p.lost || {}));
+  total.replaceChildren(el('span', 'name', 'Total:'), ' ', money(cost(list)));
+  lost.replaceChildren('Lost to deaths: ', money(costOf(gone)));
+  lost.hidden = !costOf(gone);
+  const faces = result.pulls.some((p) => WDW.bossFace(p.enc));
+  fitting.disconnect();
+  opened = null;
+  return { unknown: list.filter((item) => item.price === undefined).map((item) => item.name), parts: [
+    section('Everything Used', '', everything(list), ...making(list)),
+    section(`Raiders (${raiders.length})`, '', ...raiders.map((r) => raider(r.who, r.copper, costOf(only(gone, r.who))))),
+    ...(result.pulls.length ? [section(fights, 'What each fight used up for good: combat consumables, and the buffs deaths took.',
+      ...result.pulls.map((p, i) => fight(p, i + 1, faces)))] : [])] };
+};
+// What `uses` cost at the prices of `result`, and what a fight used up for good.
+WDW.costIn = (result, uses, carried) => { const was = shown; shown = result; try { return costOf(uses, carried); } finally { shown = was; } };
+Object.assign(WDW, { usedUp, mergeUses: merge });
+
+WDW.showReport = function (result) {
   $('zone').textContent = WDW.raidName(result);
   $('zone').title = WDW.raidName(result) === result.zone ? '' : result.zone;
   $('day').textContent = new Date(result.at * 1000).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   $('day').title = new Date(result.at * 1000).toLocaleDateString([], { dateStyle: 'full' });
-  $('total').replaceChildren(el('span', 'name', 'Total:'), ' ', money(cost(list)));
-  $('lost').replaceChildren('Lost to deaths: ', money(costOf(lost)));
-  $('lost').hidden = !costOf(lost);
+  const { parts, unknown } = WDW.reportParts(result, $('total'), $('lost'), 'Fights');
   $('unpriced').textContent = unknown.length ? ` No price is known for ${unknown.join(', ')}, so the gold leaves them out.` : '';
-  const faces = result.pulls.some((p) => WDW.bossFace(p.enc));
-  fitting.disconnect();
-  opened = null;
-  $('fights').replaceChildren(
-    section('Everything Used', '', everything(list), ...making(list)),
-    section(`Raiders (${raiders.length})`, '', ...raiders.map((r) => raider(r.who, r.copper, costOf(only(lost, r.who))))),
-    ...(result.pulls.length ? [section('Fights', 'What each fight used up for good: combat consumables, and the buffs deaths took.',
-      ...result.pulls.map((p, i) => fight(p, i + 1, faces)))] : []));
+  $('fights').replaceChildren(...parts);
 };
 })(globalThis.WDW = globalThis.WDW || {});
