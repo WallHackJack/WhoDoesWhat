@@ -1,4 +1,4 @@
-// One raid's report, laid out like the addon's Consumes tab (Views/ConsumesView.lua):
+// One raid's report, laid out like the addon's Reports tab (Views/ConsumesView.lua):
 // everything used, a card per raider and one per fight, each opening to show more.
 (function (WDW) {
 'use strict';

@@ -1,5 +1,5 @@
 // The page itself: takes a log file or a report link, and shows what raid.js makes
-// of it, laid out like the addon's Consumes tab.
+// of it, laid out like the addon's Reports tab.
 (function (WDW) {
 'use strict';
 
@@ -52,7 +52,7 @@ function show(raid) {
   $('copy').disabled = !raid.text;
   document.body.classList.toggle('plain', raid.kind === 'link');
   label('save', 'Save as a file');
-  label('copy', 'Copy import text');
+  label('copy', 'Export to addon');
   WDW.markRaid(raid.id);
   showPrices();
 }
@@ -151,7 +151,7 @@ for (const list of document.querySelectorAll('.drop')) {
     // What was copied or saved last may be another page by now.
     if (list.id === 'exports' && !$('save').disabled) {
       label('save', 'Save as a file');
-      label('copy', 'Copy import text');
+      label('copy', 'Export to addon');
     }
     const wide = document.documentElement.clientWidth, at = button.getBoundingClientRect();
     list.style.left = Math.max(8, Math.min(at.left, wide - list.offsetWidth - 8)) + 'px';
@@ -249,11 +249,13 @@ function pickFrom(raids) {
   const list = [el('div', 'stretch-head', el('span'), el('span', '', 'Start'), el('span', '', 'End'))];
   rows.forEach((row, i) => {
     if (raids.length > 1 && (!i || rows[i - 1].raid !== row.raid)) {
-      const only = el('button', '', 'Only this raid');
-      only.type = 'button';
-      only.addEventListener('click', () => pick(i, rows.findLastIndex((r) => r.raid === row.raid)));
       const day = new Date(row.start * 1000).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
-      list.push(el('div', 'stretch-raid', el('h3', '', `${row.raid.zone}, ${day}`), only));
+      const whole = el('input');
+      Object.assign(whole, { type: 'radio', name: 'whole', value: i });
+      whole.addEventListener('change', () => pick(i, rows.findLastIndex((r) => r.raid === row.raid)));
+      row.whole = whole;
+      // The name picks it too.
+      list.push(el('label', 'stretch-raid', el('span', '', whole), el('h3', '', `${row.raid.zone}, ${day}`)));
     }
     const choice = (name, what, choose) => {
       const input = el('input');
@@ -283,6 +285,7 @@ function pick(from, to) {
     row.box.classList.toggle('in', i >= first && i <= last);
     row.box.querySelector('[name=first]').checked = i === first;
     row.box.querySelector('[name=last]').checked = i === last;
+    if (row.whole) row.whole.checked = i === first && last === rows.findLastIndex((r) => r.raid === row.raid);
   });
   $('everything').disabled = first === 0 && last === rows.length - 1;
 }
@@ -555,7 +558,7 @@ function copyOldWay(text) {
 async function copy(id, text) {
   try {
     await (navigator.clipboard ? navigator.clipboard.writeText(text).catch(() => copyOldWay(text)) : copyOldWay(text));
-    label(id, 'Copied');
+    label(id, 'Copied. Now paste it in the addon');
   } catch {
     label(id, 'Blocked. Allow clipboard access and try again');
   }
@@ -625,7 +628,7 @@ $('prices').addEventListener('input', () => {
   $('prices').value = '';
   const ok = WDW.setOwnPrices(text);
   $('pasted').textContent = ok ? 'Done. The gold now uses your prices, and this browser remembers them.'
-    : "Those aren't WhoDoesWhat's prices, or part is missing. Copy them again from the Import window.";
+    : "Those aren't WhoDoesWhat's prices, or part is missing. Copy them again from Reports, then Tools, in the addon.";
   $('pasted').classList.toggle('bad', !ok);
   if (ok) reprice();
 });
