@@ -232,6 +232,8 @@ function choose() {
   $('range').showModal();
   $('stretches').scrollTop = 0;
 }
+$('how').addEventListener('click', () => $('how-to').showModal());
+$('how-close').addEventListener('click', () => $('how-to').close());
 $('counts').addEventListener('click', choose);
 $('choose').addEventListener('click', choose);
 $('range').addEventListener('close', () => {

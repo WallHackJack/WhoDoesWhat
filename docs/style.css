@@ -23,6 +23,17 @@ header img { flex: none; border-radius: 8px; }
 .guest, .shared .own, .shared .sources, .shared #counts, .shared .bar-buttons, .saved #new, .saved #save { display: none; }
 .shared .guest { display: block; }
 .saved .bar-buttons { display: flex; order: 1; margin-left: 0; }
+header .top-link { white-space: nowrap; align-self: flex-start; margin-left: auto; }
+.bar-buttons .top-link { align-self: center; margin-right: 6px; }
+.about h2 { margin: 28px 0 8px; font-size: 20px; color: var(--gold); }
+.about p, .about ul { max-width: 72ch; }
+.about ul { margin: 10px 0; padding-left: 22px; }
+.about li { margin-bottom: 6px; }
+.about p + p { margin-top: 10px; }
+.about .links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.button { font: 17px Philosopher, system-ui, sans-serif; color: var(--gold); background: linear-gradient(#7d1210, #4d0806 55%, #650d0a); border: 1px solid #8f8468; border-radius: 4px; box-shadow: 0 0 0 1px #000, inset 0 1px 0 #ffffff26; text-shadow: 1px 1px 0 #000; padding: 7px 16px; text-decoration: none; }
+.button:hover { color: #fff; }
+.button.quiet { color: var(--text); background: var(--raised); border-color: #565b66; }
 header p { margin-top: 6px; color: var(--soft); max-width: 62ch; }
 a { color: var(--gold); }
 code { font-size: .9em; background: var(--raised); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
@@ -35,6 +46,16 @@ code { font-size: .9em; background: var(--raised); padding: 1px 5px; border-radi
 #drop { display: flex; flex-direction: column; border-style: dashed; }
 #drop h2 + p { margin: auto; }
 #drop .note { padding-top: 24px; }
+#drop p:has(#how) { text-align: center; }
+#how { font-size: 15px; padding: 5px 14px; }
+.how { overflow-y: auto; min-height: 0; margin: 14px 0; }
+.how h3 { margin: 16px 0 6px; font-size: 16px; }
+.how > h3:first-child { margin-top: 0; }
+.how ol { padding-left: 22px; }
+.how li { margin-bottom: 6px; }
+.addon-way { margin: 16px 0; padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--gold); }
+.addon-way h3 { margin: 0 0 6px; color: var(--gold); }
+.addon-way p + p { margin-top: 6px; }
 #drop.over { border-color: var(--gold); background: var(--raised); }
 .pick { color: var(--gold); text-decoration: underline; cursor: pointer; }
 .pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -253,6 +274,7 @@ footer .addon { font-size: 16px; margin-bottom: 8px; }
 /* A phone on its side has no height to spare. */
 @media (max-height: 460px) { #bar { position: static; } }
 @media (max-width: 640px) {
+  .bar-buttons .top-link { display: none; }
   .bar-buttons button { font-size: 15px; padding: 3px 9px; }
   /* In a saved file, a line of its own under the raid. */
   .saved .bar-row > .guest { flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 12px; }

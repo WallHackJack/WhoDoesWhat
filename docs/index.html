@@ -7,11 +7,11 @@
 <meta name="referrer" content="no-referrer">
 <title>WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=149">
-<link rel="stylesheet" href="tempo.css?v=149">
-<link rel="stylesheet" href="mechanics.css?v=149">
-<link rel="stylesheet" href="ready.css?v=149">
-<link rel="stylesheet" href="enchants.css?v=149">
+<link rel="stylesheet" href="style.css?v=150">
+<link rel="stylesheet" href="tempo.css?v=150">
+<link rel="stylesheet" href="mechanics.css?v=150">
+<link rel="stylesheet" href="ready.css?v=150">
+<link rel="stylesheet" href="enchants.css?v=150">
 </head>
 <body>
 <!-- Stays at the top once there is a raid. -->
@@ -30,6 +30,7 @@
       <button id="tab-enchants" role="tab" type="button" aria-controls="enchants" aria-selected="false" tabindex="-1">Enchants</button>
     </div>
     <div class="bar-buttons">
+      <a class="top-link" href="about.html" target="_blank">About</a>
       <button id="new" class="quiet" type="button" aria-expanded="false" aria-controls="sources">New import</button>
       <button id="export" class="opens" type="button" popovertarget="exports">Options</button>
     </div>
@@ -60,12 +61,14 @@
       <p class="own">See what your raid used and what it cost, how every fight was played, and fill in the consumables the addon couldn't see.</p>
       <p class="guest">Somebody shared this raid with you. <a href="./">Read your own log</a></p>
     </div>
+    <a class="top-link" href="about.html">About</a>
   </header>
 
   <section class="sources" id="sources" aria-label="Where to read from">
     <div class="source" id="drop">
       <h2>Combat log file</h2>
       <p>Drop it here, or <label class="pick">choose a file<input type="file" id="file" accept=".txt" multiple></label></p>
+      <p><button id="how" class="quiet" type="button">How to get my combat logs?</button></p>
       <p class="note">It's in your WoW folder under <code>_forever_\Logs</code>, named <code>WoWCombatLog-…txt</code>. It's read on your computer and never uploaded. If a night is split over several files, choose them all.</p>
     </div>
     <form class="source" id="report">
@@ -92,6 +95,30 @@
   <progress id="progress" max="1" value="0" hidden></progress>
 
   <p id="unmade" hidden>The log is read. <button id="choose" type="button">Choose what counts</button></p>
+
+  <dialog id="how-to" aria-labelledby="how-title">
+    <h2 id="how-title">How to get your combat logs</h2>
+    <div class="how">
+      <h3>Before the raid</h3>
+      <ol>
+        <li>In game, open Options, go to Network, and tick <b>Advanced Combat Logging</b>. You only do this once.</li>
+        <li>When you're in the raid, type <code>/combatlog</code>. The chat says that combat is being logged.</li>
+        <li>Type <code>/combatlog</code> again after the raid to stop. The same command does both, so don't type it twice by accident.</li>
+      </ol>
+      <div class="addon-way">
+        <h3>Or let WhoDoesWhat do it</h3>
+        <p>The WhoDoesWhat addon offers to turn all of that on when you enter a raid. Press <b>Turn on</b>, and it starts the log in every raid and stops it after you leave. This comes with the next version after 2.3.0.</p>
+        <p><a href="https://www.curseforge.com/wow/addons/whodoeswhat" target="_blank" rel="noopener noreferrer">Get WhoDoesWhat on CurseForge</a></p>
+      </div>
+      <h3>After the raid</h3>
+      <ol>
+        <li>Open your World of Warcraft folder, then the folder of your game version, then <code>Logs</code>. For WoW Forever that is <code>World of Warcraft\_forever_\Logs</code>.</li>
+        <li>Find the file named <code>WoWCombatLog-…txt</code> with the date of your raid, as month, day and year. A raid is often around 100 MB.</li>
+        <li>Drop it on this page. If the night is split over several files, choose them all.</li>
+      </ol>
+    </div>
+    <div class="actions"><button id="how-close" type="button" autofocus>Close</button></div>
+  </dialog>
 
   <dialog id="range" aria-labelledby="range-title">
     <h2 id="range-title">What counts?</h2>
@@ -126,36 +153,36 @@
   </section>
 
   <footer>
-    <p class="addon"><a href="https://www.curseforge.com/wow/addons/whodoeswhat" target="_blank" rel="noopener noreferrer">Get the WhoDoesWhat addon on CurseForge</a> or see <a href="https://github.com/WallHackJack/WhoDoesWhat" target="_blank" rel="noopener noreferrer">its code on GitHub</a>.</p>
+    <p class="addon"><a href="https://www.curseforge.com/wow/addons/whodoeswhat" target="_blank" rel="noopener noreferrer">Get the WhoDoesWhat addon on CurseForge</a> or see <a href="https://github.com/WallHackJack/WhoDoesWhat" target="_blank" rel="noopener noreferrer">its code on GitHub</a>. <a href="about.html" target="_blank">About WhoDoesWhat</a></p>
     <p>Not affiliated with Warcraft Logs or Blizzard Entertainment. World of Warcraft, its item text and its pictures are © Blizzard Entertainment, Inc.</p>
   </footer>
 </main>
-<!-- Raise every v= with each change, or browsers mix old files with new ones for ten minutes. -->
-<script src="items.js?v=149"></script>
-<script src="recipes.js?v=149"></script>
-<script src="prices.js?v=149"></script>
-<script src="bosses.js?v=149"></script>
-<script src="classes.js?v=149"></script>
-<script src="fights.js?v=149"></script>
-<script src="lanes.js?v=149"></script>
-<script src="spells.js?v=149"></script>
-<script src="abilities.js?v=149"></script>
-<script src="marks.js?v=149"></script>
-<script src="sheets.js?v=149"></script>
-<script src="specs.js?v=149"></script>
-<script src="raid.js?v=149"></script>
-<script src="wcl.js?v=149"></script>
-<script src="share.js?v=149"></script>
-<script src="save.js?v=149"></script>
-<script src="tips.js?v=149"></script>
-<script src="tooltip.js?v=149"></script>
-<script src="report.js?v=149"></script>
-<script src="mechanics.js?v=149"></script>
-<script src="ready.js?v=149"></script>
-<script src="tempo.js?v=149"></script>
-<script src="gear.js?v=149"></script>
-<script src="enchants.js?v=149"></script>
-<script src="stats.js?v=149"></script>
-<script src="app.js?v=149"></script>
+<!-- Raise every v= with each change, here and in about.html, or browsers mix old files with new ones for ten minutes. -->
+<script src="items.js?v=150"></script>
+<script src="recipes.js?v=150"></script>
+<script src="prices.js?v=150"></script>
+<script src="bosses.js?v=150"></script>
+<script src="classes.js?v=150"></script>
+<script src="fights.js?v=150"></script>
+<script src="lanes.js?v=150"></script>
+<script src="spells.js?v=150"></script>
+<script src="abilities.js?v=150"></script>
+<script src="marks.js?v=150"></script>
+<script src="sheets.js?v=150"></script>
+<script src="specs.js?v=150"></script>
+<script src="raid.js?v=150"></script>
+<script src="wcl.js?v=150"></script>
+<script src="share.js?v=150"></script>
+<script src="save.js?v=150"></script>
+<script src="tips.js?v=150"></script>
+<script src="tooltip.js?v=150"></script>
+<script src="report.js?v=150"></script>
+<script src="mechanics.js?v=150"></script>
+<script src="ready.js?v=150"></script>
+<script src="tempo.js?v=150"></script>
+<script src="gear.js?v=150"></script>
+<script src="enchants.js?v=150"></script>
+<script src="stats.js?v=150"></script>
+<script src="app.js?v=150"></script>
 </body>
 </html>
