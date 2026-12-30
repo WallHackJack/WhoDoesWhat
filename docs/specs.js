@@ -371,20 +371,22 @@ const CURSE = { name: 'Curse on the boss', on: 'boss', spells: CURSES, each: tru
 const CURSED = { ...kept('curse', 'Curse on the boss', CURSES, 8, 0.5, 0.98, 10), get(look, within) { const share = look.share(CURSES, 'boss', 'me', settled(within, 10)); return share >= 0.15 ? { value: share, hole: look.hole(look.up(CURSES, 'boss', 'me'), within) } : null; } }, AMPLIFY = own('Amplify Curse', 180), WARLOCK = [EUREKA, BEAST, WEAKNESSES, POTION];
 sheet('affliction', 'Warlock', 'Affliction', 'Affliction Warlock', 'damage', {
   within: casting,
-  strikes: strikes('Shadow Bolt', 'Shadow Bolts', withBuff('Shadow Trance', 1, 'Nightfall')),
+  strikes: strikes('Shadow Bolt', 'Shadow Bolts', withBuff('Shadow Trance')),
   bars: [onBoss('Corruption'), { name: 'Bane of Agony', on: 'boss', spells: BANES, each: true, named: ['Banes', 'bane of theirs'] }, onBoss('Siphon Life', { ifSeen: true }), onBoss('Wrack', { proc: true, presses: true, says: 'The filler: stop it for anything above' }), CURSE, { ...proc('Shadow Trance'), behind: true }, TAP, AMPLIFY, ...WARLOCK, saved('Death Coil', 120)],
   marks: [
     kept('corruption', 'Corruption', 'Corruption', 18, 0.55, 0.96, 6), kept('bane', 'Bane of Agony', BANES, 20, 0.55, 0.96, 6),
     ifKnown(kept('siphon', 'Siphon Life', 'Siphon Life', 14, 0.55, 0.95, 8), 'Siphon Life'), busy(20, 0.6, 0.96), CURSED,
-    { key: 'nightfall', name: 'Nightfalls used', weight: 8, zero: 0.4, full: 1, show: percent,
+    { key: 'nightfall', name: 'Shadow Trances used', weight: 8, zero: 0.4, full: 1, show: percent,
       get(look) {
         const all = look.auras(['Shadow Trance'], 'self', 'anyone').filter((a) => a.to < look.detail.seconds - 2), bolts = look.casts(['Shadow Bolt']), wasted = all.filter((a) => !bolts.some((c) => Math.abs(c.t - a.to) < 0.5));
         return all.length ? { value: 1 - wasted.length / all.length, wasted } : null;
       },
-      fix: (m) => `Nightfall went to waste at ${m.wasted.slice(0, 4).map((a) => clock(a.from)).join(', ')}: it is a free, instant Shadow Bolt.` },
+      fix: (m) => `Shadow Trance went to waste at ${m.wasted.slice(0, 4).map((a) => clock(a.from)).join(', ')}: it is a free, instant Shadow Bolt.` },
     big(12, [AMPLIFY, EUREKA, POTION]),
   ],
-  medals: [['Slow death', 'corruption', 0.96, 'Corruption hardly ever fell off'], ['Insomnia', 'nightfall', 1, 'Not one Nightfall wasted']],
+  // Insomnia is for the same Shadow Bolts, and Jack likes it better.
+  flawless: false,
+  medals: [['Slow death', 'corruption', 0.96, 'Corruption hardly ever fell off'], ['Insomnia', 'nightfall', 1, 'Not one Shadow Trance wasted']],
 });
 sheet('demonology', 'Warlock', 'Demonology', 'Demonology Warlock', 'damage', {
   within: casting, strikes: strikes('Shadow Bolt', 'Shadow Bolts'),

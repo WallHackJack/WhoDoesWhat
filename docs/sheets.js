@@ -404,7 +404,7 @@ WDW.medals = function (sheet, look, grade, best) {
   } else {
     const all = sheet.strikes ? sheet.strikes.all(look) : [], top = Math.max(0, ...all.map((m) => m.burst));
     if (top && top > best.burst && best.pulls) give('Big one', `This raider's hardest ${sheet.strikes.spell} of the night: ${top.toLocaleString()}`);
-    if (all.length >= 5 && all.every((m) => m.rank === 3)) give('Flawless', `All ${all.length} ${sheet.strikes.name} at the right time`);
+    if (sheet.flawless !== false && all.length >= 5 && all.every((m) => m.rank === 3)) give('Flawless', `All ${all.length} ${sheet.strikes.name} at the right time`);
     for (const [name, key, from, line] of sheet.medals || []) if (mark(key).value >= from) give(name, line);
   }
   if (!grade) return out;
