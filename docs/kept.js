@@ -129,14 +129,33 @@ WDW.haveRaid = async function (pulls, people) {
   return have.length ? have.sort((a, b) => surely(b) - surely(a) || b.opened - a.opened)[0].id : null;
 };
 
-// The copies of the raid with these `pulls` and `people`: { id, wcl, need, brief, sure, all, more }.
-// `sure` is a full one from a combat log, `brief` one with only its consumables, `all` one with every one of its pulls, `more` one with others too.
-WDW.copiesOf = async function (pulls, people, zone) {
+// The copies in the list of a raid { zone, pulls: [[encounter, time]], people }, best first:
+// { id, raid, wcl, sure, all, more }. `sure` is a full one from a combat log, `all` one with every
+// one of its pulls, `more` one with others too.
+WDW.copiesOf = async function (one) {
   await refresh();
-  const raid = { zone, at: pulls.length ? pulls[0][1] : 0, pulls, who: people.map(WDW.displayName) };
-  return raids.filter((r) => sameRaid(r, raid)).map((r) => ({ id: r.id, wcl: r.kind === 'wcl', need: r.kind === 'need', brief: !!r.brief, sure: surely(r) && !r.brief,
-    all: pulls.every((p) => r.pulls.some(samePull(p))), more: r.pulls.some((p) => !pulls.some(samePull(p))) }));
+  const mine = asKept(one);
+  for (const group of grouped()) if (group.some((r) => sameRaid(r, mine))) return group.filter((r) => sameRaid(r, mine)).map((r) => ({
+    id: r.id, raid: r, wcl: r.kind === 'wcl', sure: surely(r) && !r.brief && r.kind !== 'link', ...comparing(mine, r) }));
+  return [];
 };
+const asKept = ({ zone, pulls, people }) => ({ zone, at: pulls.length ? pulls[0][1] : 0, pulls, who: people.map(WDW.displayName) });
+const comparing = (mine, r) => ({ all: mine.pulls.every((p) => r.pulls.some(samePull(p))), more: r.pulls.some((p) => !mine.pulls.some(samePull(p))) });
+// The same for two that needn't be in the list: null if they aren't one raid.
+WDW.compareRaids = (a, b) => (sameRaid(asKept(a), asKept(b)) ? comparing(asKept(a), asKept(b)) : null);
+// The guild at least half these people have raided with, going by the raids that have one, or
+// undefined.
+WDW.guessGuild = function (people) {
+  const who = people.map(WDW.displayName), known = new Map();
+  for (const raid of raids) if (raid.guild) {
+    if (!known.has(raid.guild)) known.set(raid.guild, new Set());
+    for (const name of raid.who) known.get(raid.guild).add(name);
+  }
+  const share = (guild) => who.filter((name) => known.get(guild).has(name)).length;
+  const best = [...known.keys()].sort((a, b) => share(b) - share(a))[0];
+  return best && share(best) * 2 >= who.length ? best : undefined;
+};
+WDW.keptGuilds = () => guilds();
 WDW.dropRaids = async (ids) => { await drop(ids); await refresh(); };
 // How many raids there are with nothing better than Warcraft Logs.
 WDW.lesserRaids = () => grouped().filter((g) => !WDW.isDungeon(g[0]) && g.every(lesser)).length;

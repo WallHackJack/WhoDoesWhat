@@ -252,6 +252,24 @@ dialog h2 { font-size: 24px; color: var(--gold); }
   .kept-also { grid-row: 3; }
   .kept-top input[type=text] { flex: 1 1 160px; }
 }
+#add-many { font-size: 15px; padding: 5px 14px; }
+#mass { width: min(760px, calc(100vw - 24px)); }
+#mass .actions { margin-top: 16px; }
+#mass-list { overflow-y: auto; min-height: 0; margin: 4px -8px 0; padding: 0 8px; }
+.mass-head { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; margin-top: 16px; cursor: pointer; }
+.mass-head h3 { margin: 0; font-size: 17px; font-weight: 600; color: var(--gold); }
+.mass-head small { grid-column: 2; font-size: 13px; color: var(--soft); }
+.mass-row { display: grid; grid-template-columns: 34px 36px minmax(0, 1fr) 76px 170px; gap: 0 10px; align-items: center; min-height: 44px; margin-top: 2px; padding: 3px 8px 3px 0; opacity: .6; }
+.mass-row:has(input:checked) { opacity: 1; background: var(--raised); }
+#mass input[type=checkbox] { width: 18px; height: 18px; margin: 0; justify-self: center; accent-color: var(--gold); cursor: pointer; }
+.mass-row .face, .mass-row .face img { width: 36px; height: 36px; }
+.mass-row label { min-width: 0; margin: 0; color: var(--text); cursor: pointer; line-height: 1.25; }
+.mass-row b { display: block; font: 17px Philosopher, system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mass-row small { font-size: 13px; color: var(--soft); }
+.mass-row i { font-style: normal; font-size: 14px; color: var(--kill); white-space: nowrap; }
+.mass-row i + i { margin-left: 8px; color: var(--wipe); }
+.mass-guild { min-width: 0; font-size: 14px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mass-guild :is(select, input) { width: 100%; margin: 0; padding: 5px 8px; font-size: 14px; }
 #edit-raid { width: min(440px, calc(100vw - 24px)); }
 #edit-form { overflow-y: auto; min-height: 0; margin: -4px; padding: 4px; }
 #edit-form label { margin-top: 12px; }
@@ -398,6 +416,8 @@ footer .addon { display: flex; flex-wrap: wrap; justify-content: center; gap: 4p
   /* In a saved file, a line of its own under the raid. */
   .saved .bar-row > .guest { flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 12px; }
   #day:has(+ #counts:not([hidden]):not(:empty)) { display: none; }
+  .mass-row { grid-template-columns: 30px 36px minmax(0, 1fr) auto; padding-bottom: 6px; }
+  .mass-guild { grid-column: 3 / -1; }
   .stretch, .stretch-head { grid-template-columns: 44px 40px 40px minmax(0, 1fr); }
   .stretch-raid { grid-template-columns: 44px 80px minmax(0, 1fr); }
   .stretch time { grid-column: 4; padding: 0 8px 4px 0; }

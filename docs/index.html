@@ -7,12 +7,12 @@
 <meta name="referrer" content="no-referrer">
 <title>WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=173">
-<link rel="stylesheet" href="tempo.css?v=173">
-<link rel="stylesheet" href="mechanics.css?v=173">
-<link rel="stylesheet" href="ready.css?v=173">
-<link rel="stylesheet" href="enchants.css?v=173">
-<link rel="stylesheet" href="totals.css?v=173">
+<link rel="stylesheet" href="style.css?v=174">
+<link rel="stylesheet" href="tempo.css?v=174">
+<link rel="stylesheet" href="mechanics.css?v=174">
+<link rel="stylesheet" href="ready.css?v=174">
+<link rel="stylesheet" href="enchants.css?v=174">
+<link rel="stylesheet" href="totals.css?v=174">
 </head>
 <body>
 <!-- Stays at the top once there is a raid. -->
@@ -75,7 +75,7 @@
       <p>Drop it here, or <label class="pick">choose a file<input type="file" id="file" accept=".txt" multiple></label></p>
       <p><button id="how" class="quiet" type="button">How to get my combat logs?</button> <label class="button quiet" id="add-many">Add many logs at once<input type="file" id="many" accept=".txt" multiple></label></p>
       <p class="note">It's in your WoW folder under <code>_forever_\Logs</code>, named <code>WoWCombatLog-…txt</code>. It's read on your computer and never uploaded. If a night is split over several files, choose them all.</p>
-      <p class="note">Many logs at once can be from any nights. Every whole raid in them goes in your raids, in place of its Warcraft Logs copy if you have one.</p>
+      <p class="note">Many logs at once can be from any nights. You see which raids are in them and which you still need, and pick what to add.</p>
       <p class="note"><b>Got a report somebody sent you?</b> Drop its <code>.htm</code> file here to add it to your raids.</p>
     </div>
     <form class="source" id="report">
@@ -146,6 +146,16 @@
     </div>
   </dialog>
 
+  <dialog id="mass" aria-labelledby="mass-title">
+    <h2 id="mass-title">Raids in these logs</h2>
+    <p class="note" id="mass-note"></p>
+    <div id="mass-list"></div>
+    <div class="actions">
+      <button id="mass-cancel" class="quiet" type="button">Cancel</button>
+      <button id="mass-add" type="button">Add</button>
+    </div>
+  </dialog>
+
   <dialog id="edit-raid" aria-labelledby="edit-title">
     <form id="edit-form">
       <h2 id="edit-title">Edit raid</h2>
@@ -198,35 +208,36 @@
   </footer>
 </main>
 <!-- Raise every v= with each change, here and in about.html, or browsers mix old files with new ones for ten minutes. -->
-<script src="items.js?v=173"></script>
-<script src="recipes.js?v=173"></script>
-<script src="prices.js?v=173"></script>
-<script src="bosses.js?v=173"></script>
-<script src="classes.js?v=173"></script>
-<script src="fights.js?v=173"></script>
-<script src="lanes.js?v=173"></script>
-<script src="spells.js?v=173"></script>
-<script src="abilities.js?v=173"></script>
-<script src="marks.js?v=173"></script>
-<script src="sheets.js?v=173"></script>
-<script src="specs.js?v=173"></script>
-<script src="raid.js?v=173"></script>
-<script src="wcl.js?v=173"></script>
-<script src="share.js?v=173"></script>
-<script src="save.js?v=173"></script>
-<script src="tips.js?v=173"></script>
-<script src="tooltip.js?v=173"></script>
-<script src="report.js?v=173"></script>
-<script src="kept.js?v=173"></script>
-<script src="mechanics.js?v=173"></script>
-<script src="ready.js?v=173"></script>
-<script src="tempo.js?v=173"></script>
-<script src="gear.js?v=173"></script>
-<script src="enchants.js?v=173"></script>
-<script src="stats.js?v=173"></script>
-<script src="totals.js?v=173"></script>
-<script src="counter.js?v=173"></script>
-<script src="ingame.js?v=173"></script>
-<script src="app.js?v=173"></script>
+<script src="items.js?v=174"></script>
+<script src="recipes.js?v=174"></script>
+<script src="prices.js?v=174"></script>
+<script src="bosses.js?v=174"></script>
+<script src="classes.js?v=174"></script>
+<script src="fights.js?v=174"></script>
+<script src="lanes.js?v=174"></script>
+<script src="spells.js?v=174"></script>
+<script src="abilities.js?v=174"></script>
+<script src="marks.js?v=174"></script>
+<script src="sheets.js?v=174"></script>
+<script src="specs.js?v=174"></script>
+<script src="raid.js?v=174"></script>
+<script src="wcl.js?v=174"></script>
+<script src="share.js?v=174"></script>
+<script src="save.js?v=174"></script>
+<script src="tips.js?v=174"></script>
+<script src="tooltip.js?v=174"></script>
+<script src="report.js?v=174"></script>
+<script src="kept.js?v=174"></script>
+<script src="mechanics.js?v=174"></script>
+<script src="ready.js?v=174"></script>
+<script src="tempo.js?v=174"></script>
+<script src="gear.js?v=174"></script>
+<script src="enchants.js?v=174"></script>
+<script src="stats.js?v=174"></script>
+<script src="totals.js?v=174"></script>
+<script src="counter.js?v=174"></script>
+<script src="ingame.js?v=174"></script>
+<script src="app.js?v=174"></script>
+<script src="mass.js?v=174"></script>
 </body>
 </html>

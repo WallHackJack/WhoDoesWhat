@@ -13,7 +13,7 @@
 (function (WDW) {
 'use strict';
 
-const LEFT_OUT = /\/(wcl|totals)\.js$/, NOT_IN_TOTALS = /\/wcl\.js$/;
+const LEFT_OUT = /\/(wcl|totals|mass)\.js$/, NOT_IN_TOTALS = /\/(wcl|mass)\.js$/;
 // The page before anything was drawn on it.
 const blank = [...document.querySelectorAll('body > :not(script)')].map((part) => part.outerHTML).join('\n');
 const box = document.getElementById('saved-raid'), totals = document.getElementById('saved-totals');
