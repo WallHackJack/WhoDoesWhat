@@ -387,3 +387,7 @@ img.spell { border-radius: 3px; flex: none; }
   .heal-bar { grid-column: 1 / -1; grid-row: 2; height: 10px; }
   .heal-head > span:nth-child(2) { display: none; }
 }
+/* Melee uptime: something other than the boss, and the gaps, which only answer the pointer. */
+.track > .up.elsewhere { opacity: .5; }
+.track > .gap { position: absolute; top: 0; bottom: 0; }
+.track > .gap:hover { background: #ff3b3026; }

@@ -789,6 +789,18 @@ function energyLane(look) {
 }
 
 // Rage as steps: it only comes with blows and goes with presses, so it stays level in between.
+// When they were in weapon range and swinging, as far as their own blows tell. Out of the time a
+// boss could be hit; something else in reach counts too.
+function meleeLane(look) {
+  const { seconds } = look.detail, { boss, other } = look.swinging, { cross, without, union } = WDW.spans, could = without(look.open, look.lost);
+  if (!length(could) || !length(union([...boss, ...other]))) return [];
+  const box = track(look, 'kept'), up = cross(union([...boss, ...other]), could), gaps = without(could, up).filter(([a, b]) => b - a >= 1).sort((a, b) => b[1] - b[0] - a[1] + a[0]);
+  box.style.setProperty('--hue', '#b9a27c');
+  for (const [a, b] of other) if (b - a > 0.3) box.append(piece('up elsewhere', a, b, seconds, 'On something else', `${clock(a)} to ${clock(b)}`));
+  for (const [a, b] of boss) box.append(piece('up', a, b, seconds, 'In melee', `${clock(a)} to ${clock(b)}`));
+  for (const [a, b] of gaps) box.append(piece('gap', a, b, seconds, 'Not swinging', `${Math.round(b - a)} second${Math.round(b - a) === 1 ? '' : 's'}, ${clock(a)} to ${clock(b)}, with a boss in reach`));
+  return [leavingOut(lane('Melee uptime', percent(length(up) / length(could)), box, `In weapon range and swinging, going by their own swings and strikes, missed ones too. Counted while they were alive and a boss could be hit. Paler is on something else. Shown, not graded${gaps.length ? `. The longest gap was ${Math.round(gaps[0][1] - gaps[0][0])} seconds, at ${clock(gaps[0][0])}` : ''}`), look, 'Melee uptime', could, could)];
+}
 function rageLane(look) {
   const { seconds } = look.detail, all = (look.detail.rage || {})[look.who] || [];
   if (all.filter(([, n]) => n !== null).length < 10) return [];
@@ -1114,7 +1126,7 @@ function raiderFight(raider, index) {
   ...(sheet.opener ? [openerStrip(look, sheet, others.map((o) => o.look))] : [])),
   ...(healer ? healingBox(look) : []),
   ...box(...part('Big cooldowns', [...big, ...used]), ...part('Raid buffs', near), ...part('Boss debuffs', help)),
-  el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...energy, ...bars]), ...(sheet.className === 'Shaman' ? part('Totems', totemLanes(look)) : [])),),
+  el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(healer ? [] : [damage]), ...energy, ...(sheet.melee ? meleeLane(look) : []), ...bars]), ...(sheet.className === 'Shaman' ? part('Totems', totemLanes(look)) : [])),),
   ...box(...mechanics)];
 }
 

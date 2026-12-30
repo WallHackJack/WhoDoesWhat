@@ -105,6 +105,8 @@ const isCreature = (guid) => guid.startsWith('Creature-') || guid.startsWith('Ve
 // `over` that healing by spell, and `shields` what each of a raider's shields took, on anybody.
 const blank = () => ({ damage: {}, healing: {}, over: {}, shields: {}, taken: {}, missed: {}, stopped: {}, cleansed: {}, to: {}, spilled: { points: 0, energy: 0, healing: 0 } });
 const LAST_HITS = 6;
+// Blows that only land in weapon range: with white swings they tell when a raider was in it.
+const WEAPON = /^(Sinister Strike|Hemorrhage|Mutilate|Backstab|Shank|Ghostly Strike|Garrote|Eviscerate|Heroic Strike|Cleave|Whirlwind|Mortal Strike|Bloodthirst|Execute|Overpower|Slam|Shield Slam|Revenge|Sunder Armor|Hamstring|Reckless Swings|Spearing Strike|Stormstrike|Holy Strike|Shred|Claw|Rake|Ravage|Ferocious Bite|Maul|Swipe|Lacerate|Primal Bite|Kick|Pummel|Shield Bash|Windfury (?:Weapon|Totem))$/;
 const stretch = (spans, t) => {
   const last = spans.at(-1);
   if (last && t - last[1] <= AWAY) last[1] = t; else spans.push([t, t + 0.5]);
@@ -205,6 +207,7 @@ WDW.fightReader = function (gaps = false) {
     return u;
   }
 
+  const blow = (who, t, on, swing) => (detail.blows[who] = detail.blows[who] || []).push([t, on, swing]);
   // The last few things that hurt a raider, for when they die of them.
   function struck(f, t, spell, amount) {
     const hits = hurt[f[6]] = hurt[f[6]] || [];
@@ -239,6 +242,7 @@ WDW.fightReader = function (gaps = false) {
       if (gaps) procs.push([t, who]);
     }
     if (swing) swings.push([t, who]);
+    if (mine && (swing || (f[0] === 'SPELL_DAMAGE' && WEAPON.test(name)))) blow(who, t, f[5], swing);
     if (!mine && name === 'Magma Totem' && down.has(who) && down.get(who).Fire) down.get(who).Fire.last = at;
     u.damage += amount;
     const second = Math.max(0, Math.floor(t)), rate = detail.dps[who] = detail.dps[who] || [];
@@ -587,6 +591,7 @@ WDW.fightReader = function (gaps = false) {
         if (!isPlayer(f[1]) || !isCreature(f[5])) return;
         const missed = tallyOf(f[2]).missed, how = f[kind === 'SWING_MISSED' ? 9 : 12];
         missed[how] = (missed[how] || 0) + 1;
+        if (kind === 'SWING_MISSED' || (kind === 'SPELL_MISSED' && WEAPON.test(f[10]))) blow(f[2], at - started, f[5], kind === 'SWING_MISSED');
         if (WDW.BLASTS.includes(+f[9])) return blasted(f, at - started, 0, false, how);
         if (kind !== 'SPELL_MISSED' || !MISSES.includes(how)) return;
         // The press it belongs to, a few seconds back for what flies. A finisher keeps its points.
@@ -612,7 +617,7 @@ WDW.fightReader = function (gaps = false) {
       for (const mine of open.values()) for (const [key, aura] of mine) if (WDW.UNLISTED.includes(aura.spell) && at - aura.from > (isFlask(aura.spell) ? FLASK : ELIXIR) + 600) mine.delete(key);
       recent = recent.filter((c) => at - c.at < REMEMBER);
       stood.clear();
-      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], gusts: [], still: [], gains: [], drank: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, health: {}, dropped: [], form: {}, aspect: {}, dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], totems: [], doings: [] };
+      detail = { seconds: 0, since: gaps ? 0 : at - (first ?? at), spells, units: new Map(), auras: [], casts: [], hits: [], blows: {}, gusts: [], still: [], gains: [], drank: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, health: {}, dropped: [], form: {}, aspect: {}, dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, enc: into.enc, foes: new Map(), soaks: [], totems: [], doings: [] };
       for (const who in might) detail.power[who] = [[0, might[who]]];
       for (const who in holy) if (holy[who].up && at - holy[who].at < CRUSADER) detail.holy[who] = { procs: [], up: [[0, holy[who].up]] };
       for (const c of recent) {

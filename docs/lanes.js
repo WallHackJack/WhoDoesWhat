@@ -206,6 +206,16 @@ class Look {
     this.spans = without(without(this.open, this.lost), this.adds);
     this.afarSpans = without(without(this.afar, this.lost), this.adds);
   }
+  // In weapon range and swinging: { boss: spans, other: spans on something else, wait }. A blow, landed or
+  // not, is good for as long as this raider's next swing usually takes and a little more.
+  get swinging() {
+    if (this.swingSpans) return this.swingSpans;
+    const all = this.detail.blows[this.who] || [], white = all.filter(([t, , swing]) => swing && t >= 0).map(([t]) => t), waits = white.slice(1).map((t, i) => t - white[i]).filter((w) => w > 0.1).sort((a, b) => a - b);
+    const wait = Math.max(2.6, Math.min(5, (waits[Math.floor(waits.length / 2)] || 0) * 1.3)), bosses = new Set(this.bosses.map((b) => b.guid));
+    const over = (mine) => { const out = []; for (const [t] of mine) { const last = out.at(-1), to = Math.min(this.detail.seconds, t + wait); if (t < 0) continue; if (last && t - last[1] <= 1) last[1] = Math.max(last[1], to); else out.push([Math.max(0, t), to]); } return cross(out, this.alive); };
+    const boss = over(all.filter(([, on]) => bosses.has(on)));
+    return this.swingSpans = { boss, other: without(over(all.filter(([, on]) => !bosses.has(on))), boss), wait };
+  }
   // When this boss is the one to be on.
   main(boss) {
     const own = this.focus.filter((f) => f.unit === boss).map((f) => [f.from, f.to]);
