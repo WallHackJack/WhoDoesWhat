@@ -29,6 +29,11 @@ const BRIEF = { 3486: 'Totems' };
 // Huntresses). The boss of the fight isn't asked about until the last of them is dead.
 const TURNS = { 3342: ['Huntress Sylandris', 'Huntress Aelandra'] };
 
+// Bosses that share their health and take turns being untouchable (99% less damage while the aura
+// is on them): whoever hasn't got it is the main target, and with it on neither, both are, where
+// what is kept on either counts (Jack, of Sylvestris and Stormwraith).
+const TOGETHER = { 3340: { aura: "Elune's Grace", names: ['Sylvestris Dusksong', 'Stormwraith'] } };
+
 // Adds with a picture of their own (art/adds, by creature id), taken with the game's screenshots.
 const FACES = {
   "Ala'ro": 250073, 'Archer': 264137, 'Avatar of Vengeance': 261108, 'Blackthorne Sentinel': 256481, 'Corrupted Tear': 264891, 'Druid of the Claw': 256478, 'Dryad': 263298, 'Earth Totem': 267484, 'Fire Totem': 267487, 'Fragmented Soul': 256819, 'Guardian Effigy': 272552, 'Huntress': 264133, 'Huntress Aelandra': 254160, 'Huntress Sylandris': 254161, 'Mist-Forgotten Horror': 257495, 'Onyxian Lair Guard': 267197, 'Onyxian Warder': 12129, 'Onyxian Whelp': 11262, 'Silken Tomb': 256746, 'Spirit of Vengeance': 264530, 'Treant': 249823, 'Treant Sapling': 264138, 'Water Totem': 267488, 'Wind Totem': 267489,
@@ -150,7 +155,7 @@ const MECHANICS = {
   ],
   // Sylvestris and Stormwraith
   3340: [
-    boss("Elune's Grace", '', key), boss('Lightning Aura', '', key), on('Ruination', 'A curse: decurse it', key), on('Storm Leap', 'Slowed'), on('Rain of Arrows', 'Standing in the arrows'), on('Rupture', 'A bleed on the tank', { stacks: 2 }), cast('Ricochet', 'Jumps to those near you'), cast('Charged Shot', 'Knocks the tank back'),
+    boss("Elune's Grace", 'Takes 99% less damage: hit the other one', key), boss('Lightning Aura', '', key), on('Ruination', 'A curse: decurse it', key), on('Storm Leap', 'Slowed'), on('Rain of Arrows', 'Standing in the arrows'), on('Rupture', 'A bleed on the tank', { stacks: 2 }), cast('Ricochet', 'Jumps to those near you'), cast('Charged Shot', 'Knocks the tank back'),
   ],
   // Council of Thorns
   3347: [
@@ -177,8 +182,19 @@ const FOE = /^(?:Creature|Vehicle|GameObject)-|^0*$/;
 
 // The adds to kill first in this fight, each { guid, name, unit, from, to, died }, and once for
 // each of its turns where the raid goes back and forth between them (`turn`).
-WDW.focusOf = (detail) => (TURNS[detail.enc] ? turnsOf(detail, TURNS[detail.enc]) : [...detail.foes].filter(([, foe]) => (FOCUS[detail.enc] || []).includes(foe.name))
+WDW.focusOf = (detail) => (TOGETHER[detail.enc] ? togetherOf(detail, TOGETHER[detail.enc]) : TURNS[detail.enc] ? turnsOf(detail, TURNS[detail.enc]) : [...detail.foes].filter(([, foe]) => (FOCUS[detail.enc] || []).includes(foe.name))
   .map(([guid, foe]) => ({ guid, ...foe, brief: detail.enc in BRIEF, to: foe.died ?? detail.seconds, unit: detail.units.get(guid) })));
+
+function togetherOf(detail, { aura, names }) {
+  const { without } = WDW.spans, shut = (guid) => detail.auras.filter((a) => a.on === guid && detail.spells[a.spell] === aura).map((a) => [a.from, a.to]);
+  const all = [...detail.foes].filter(([guid, foe]) => names.includes(foe.name) && detail.units.get(guid));
+  // A log that says nothing of the aura leaves them as any two bosses.
+  if (!all.some(([guid]) => shut(guid).length)) return [];
+  const free = all.flatMap(([guid, foe]) => without([[0, detail.seconds]], shut(guid)).filter(([a, b]) => b - a > 1).map(([from, to]) => ({ guid, ...foe, unit: detail.units.get(guid), brief: false, turn: true, shared: true, spawned: 0, from, to, died: undefined })));
+  // Nobody has to go anywhere for one that comes to join the other.
+  for (const f of free) f.joins = f.from === 0 || free.some((x) => x !== f && x.from < f.from - 0.5 && x.to > f.from + 0.5);
+  return free.sort((a, b) => a.from - b.from);
+}
 
 // Which of `names` most of the raid is on, by whom they swing at and what they cast at. Somebody
 // is it from the pull until the last one dies. A few seconds of cleaving the other is no turn.
@@ -540,6 +556,8 @@ WDW.mechanicLanes = function (look, who) {
 // The health of the add to kill first, over the boss's own, with its spawn and death marked.
 WDW.focusOverlay = function (look, box, svg) {
   const { piece } = WDW.pieces, { seconds } = look.detail, out = [];
+  // One health for both, which is the boss's own line.
+  if (look.focus.some((f) => f.shared)) return look.stages.map((s) => el('p', '', `${s.names.join(' and ')}: the main target${s.names.length > 1 ? 's' : ''} ${clock(s.from)} to ${clock(s.to)}.`));
   const once = look.focus.filter((f) => !f.turn || f === look.focus.findLast((x) => x.guid === f.guid)).map((f) => (f.turn ? { ...f, from: f.spawned } : f));
   for (const f of once) {
     if (f.unit && f.unit.hp.length) {

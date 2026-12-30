@@ -83,7 +83,11 @@ function track(look, className = '', reach = false, lasting = false) {
   if (reach && !look.who) for (const [a, b] of look.adds) box.append(piece('away adds', a, b, seconds, 'On something else', `Hitting adds ${clock(a)} to ${clock(b)}, so not graded`));
   for (const [a, b] of look.dead) box.append(piece('dead', a, b, seconds, 'Dead', `${clock(a)} to ${clock(b)}`));
   // Another main target, from its spawn to its death.
-  for (const f of look.focus) if (!f.brief) box.append(f.turn ? piece('turned brief', f.from, f.to, seconds, `On ${f.name}`, `The main target ${clock(f.from)} to ${clock(f.to)}, as most of the raid was on it. What is kept on a target is judged on this one`) : piece('turned', f.from, f.to, seconds));
+  for (const f of look.focus) if (!f.brief && !f.turn) box.append(piece('turned', f.from, f.to, seconds));
+  look.stages.forEach((s, i) => {
+    const both = s.names.length > 1, shared = look.focus[0].shared;
+    box.append(piece('turned brief' + (shared && i !== 1 ? ' plain' : ''), s.from, s.to, seconds, `On ${s.names.join(' or ')}`, `The main target${both ? 's' : ''} ${clock(s.from)} to ${clock(s.to)}, ${both ? 'as they share their health. What is kept on either counts' : `as ${shared ? 'the other takes next to no damage' : 'most of the raid was on it'}. What is kept on a target is judged on this one`}`));
+  });
   for (const m of look.marked) box.append(piece(m.look, m.from, m.to, seconds, m.name, `${clock(m.from)} to ${clock(m.to)}, ${m.to - m.from < 0.5 ? 'under a second' : m.to - m.from < 1.5 ? '1 second' : `${Math.round(m.to - m.from)} seconds`}: ${m.says}. Graded as usual`));
   for (const h of look.held) box.append(piece('held', h.from, h.to, seconds, h.says, `${h.spell}, ${clock(h.from)} to ${clock(h.to)}, ${h.graded ? 'and it can be dodged, so this time is graded' : "so this time isn't graded"}`));
   for (const [a, b] of look.brief) box.append(piece('turned brief', a, b, seconds, 'Totems are the main target', `${clock(a)} to ${clock(b)}, so what is kept on the boss isn't counted`));
@@ -146,7 +150,7 @@ function leavingOut(row, look, name, counted, within = look.spans) {
   }
   // Getting back from a target, or to the next, takes a moment too.
   take(names.length > 1 && names.every((n) => n.endsWith(kind)) ? `with a ${kind} up` : `for ${names.join(' and ')}`, WDW.spans.union(brief.map((f) => [f.from, f.to + WDW.SWITCH])));
-  take('to get to a new main target', WDW.spans.union(look.focus.filter((f) => !f.brief).flatMap((f) => [[f.from, f.from + WDW.SWITCH], ...(f.died === undefined ? [] : [[f.died, f.died + WDW.SWITCH]])])));
+  take('to get to a new main target', look.switches);
   take('with the boss out of reach', without(whole, look.open));
   if (look.who) {
     take('on other targets', WDW.spans.union([...look.adds, ...without(look.elsewhere, within)]));
@@ -477,7 +481,7 @@ function bossLane(look) {
     box.append(skull);
   }
   const notes = WDW.focusOverlay(look, box, svg).map((n) => n.textContent);
-  return [lane(boss.name, boss.died === undefined && !shown.pulls[fight].kill ? percent(boss.hp.at(-1)[1]) + ' left' : 'Killed', box, ['Its health, and who died when.', ...notes].join(' '))];
+  return [lane(look.focus.some((f) => f.shared) ? shown.pulls[fight].boss : boss.name, boss.died === undefined && !shown.pulls[fight].kill ? percent(boss.hp.at(-1)[1]) + ' left' : 'Killed', box, ['Its health, and who died when.', ...notes].join(' '))];
 }
 
 // The clock over some lanes, a line under the pointer through all of them, and the time it is at.
@@ -1350,10 +1354,11 @@ function debuffBox(look) {
   // Whose turn it is, over the bars that follow it.
   const whose = [];
   if (!boss) {
-    const rail = el('div', 'track whose'), parts = look.bosses.flatMap((b) => look.main(b).map(([from, to]) => ({ b, from, to }))).sort((x, y) => x.from - y.from);
-    for (const { b, from, to } of parts) {
-      const part = piece('turn' + (turns.some((f) => f.unit === b) ? ' add' : ''), from, to, seconds, b.name, `The main target ${clock(from)} to ${clock(to)}`);
-      part.append(el('span', '', b.name));
+    const rail = el('div', 'track whose'), shared = turns[0].shared;
+    const parts = shared ? look.stages.map((s, i) => ({ name: s.names.join(' and '), add: i === 1, from: s.from, to: s.to })) : look.bosses.flatMap((b) => look.main(b).map(([from, to]) => ({ name: b.name, add: turns.some((f) => f.unit === b), from, to }))).sort((x, y) => x.from - y.from);
+    for (const { name, add, from, to } of parts) {
+      const part = piece('turn' + (add ? ' add' : ''), from, to, seconds, name, `The main target ${clock(from)} to ${clock(to)}`);
+      part.append(el('span', '', name));
       rail.append(part);
     }
     whose.push(lane('Main target', '', rail, 'The bars below are what was on it at the time, and the shares are out of the time it was in reach.'));
