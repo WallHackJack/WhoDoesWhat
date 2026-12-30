@@ -173,11 +173,11 @@ function raiderName(who) {
 }
 
 // A row's name column, with the raider's spec beside the gold.
-function raiderLabel(who) {
+function raiderLabel(who, spec = (shown.specs || {})[who] || '') {
   const label = el('div', 'label', raiderName(who));
-  const icon = WDW.specIcon(shown.classes[who], (shown.specs || {})[who]);
+  const icon = WDW.specIcon(shown.classes[who], spec);
   if (icon) {
-    const name = WDW.specName(shown.classes[who], shown.specs[who] || ''), img = picture(icon, name, 20);
+    const name = WDW.specName(shown.classes[who], spec), img = picture(icon, name, 20);
     img.className = 'spec';
     img.title = name;
     label.append(img);
