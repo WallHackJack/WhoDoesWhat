@@ -338,7 +338,7 @@ WDW.fightReader = function (gaps = false) {
     if (kind === 'SPELL_SUMMON' && detail.foes.has(f[5])) detail.foes.get(f[5]).called = true;
     if (kind === 'SPELL_CAST_SUCCESS' || kind === 'SPELL_CAST_START') {
       spells[f[9]] = f[10];
-      detail.doings.push({ t, guid: f[1], spell: +f[9], begun: kind === 'SPELL_CAST_START' });
+      detail.doings.push({ t, guid: f[1], spell: +f[9], begun: kind === 'SPELL_CAST_START', ...(isPlayer(f[5]) && { on: f[6] }) });
     }
   }
 

@@ -191,11 +191,28 @@ const HELD = {
   'Divine Intervention': 'Out of the fight',
 };
 const HELD_LEAST = 3.9;
+// Khalith's web leaves nothing on the raider in the log. They can't press anything from when he
+// starts on it until the web is broken.
+const WEB = 'Coiled Gallows';
+const webbed = (detail, who) => {
+  const casts = detail.doings.filter((c) => !c.begun && detail.spells[c.spell] === WEB), webs = [...detail.foes.values()].filter((f) => f.name === WEB).sort((a, b) => a.from - b.from);
+  return casts.flatMap((c, i) => {
+    if (c.on !== who) return [];
+    // The first web seen after each cast is that raider's. Without a line for its end, that is
+    // the last hit on it, or their next press.
+    const start = detail.doings.findLast((d) => d.begun && d.spell === c.spell && d.guid === c.guid && d.t <= c.t && c.t - d.t < 6), web = webs.find((f) => f.from >= c.t && (!casts[i + 1] || f.from < casts[i + 1].t));
+    const free = web ? [web.died ?? web.to] : [], pressed = detail.casts.filter((x) => x.who === who && x.t > c.t + 1).map((x) => x.t), dead = detail.deaths.filter((d) => d.who === who && d.t > c.t).map((d) => d.t);
+    return [{ from: start ? start.t : c.t, to: Math.min(detail.seconds, ...free, ...pressed, ...dead), spell: WEB, says: 'Caught in a web' }];
+  });
+};
+// A boss or an add is after this raider and nobody else. They can still act, so it is only
+// marked through their rows and the time is graded like any other.
+WDW.chasedOf = (detail, who) => (who ? union(detail.auras.filter((a) => a.on === who && detail.spells[a.spell] === 'Fixate').map((a) => [Math.max(0, a.from), Math.min(a.to, detail.seconds)])) : []);
 // [{ from, to, spell, says }] for one raider.
-WDW.heldOf = (detail, who) => detail.auras.filter((a) => a.on === who && HELD[detail.spells[a.spell]] && Math.min(a.to, detail.seconds) - Math.max(0, a.from) >= HELD_LEAST)
+WDW.heldOf = (detail, who) => [...webbed(detail, who), ...detail.auras.filter((a) => a.on === who && HELD[detail.spells[a.spell]] && Math.min(a.to, detail.seconds) - Math.max(0, a.from) >= HELD_LEAST)
   // The log can leave out the end of a Divine Intervention: whoever presses something is out of it.
   .map((a) => (detail.spells[a.spell] !== 'Divine Intervention' ? a : { ...a, to: Math.min(a.to, ...detail.casts.filter((c) => c.who === who && c.t > a.from + 0.5).map((c) => c.t)) })).filter((a) => a.to - Math.max(0, a.from) >= HELD_LEAST)
-  .map((a) => ({ from: Math.max(0, a.from), to: Math.min(a.to, detail.seconds), spell: detail.spells[a.spell], says: HELD[detail.spells[a.spell]] }))
+  .map((a) => ({ from: Math.max(0, a.from), to: Math.min(a.to, detail.seconds), spell: detail.spells[a.spell], says: HELD[detail.spells[a.spell]] }))]
   // Two at once are marked one after the other.
   .sort((a, b) => a.from - b.from).reduce((all, h) => { const from = Math.max(h.from, all.length ? all.at(-1).to : 0); return h.to - from > 0.3 ? [...all, { ...h, from }] : all; }, []);
 

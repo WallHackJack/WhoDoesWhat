@@ -78,6 +78,7 @@ function track(look, className = '', reach = false, lasting = false) {
   for (const [a, b] of look.dead) box.append(piece('dead', a, b, seconds, 'Dead', `${clock(a)} to ${clock(b)}`));
   // Another main target, from its spawn to its death.
   for (const f of look.focus) if (!f.brief) box.append(piece('turned', f.from, f.to, seconds));
+  for (const [a, b] of look.chased) box.append(piece('chased', a, b, seconds, 'Fixated', `${clock(a)} to ${clock(b)}, ${b - a < 0.5 ? 'under a second' : b - a < 1.5 ? '1 second' : `${Math.round(b - a)} seconds`}: it is after this raider. Graded as usual`));
   for (const h of look.held) box.append(piece('held', h.from, h.to, seconds, h.says, `${h.spell}, ${clock(h.from)} to ${clock(h.to)}, so this time isn't graded`));
   for (const [a, b] of look.brief) box.append(piece('turned brief', a, b, seconds, 'Totems are the main target', `${clock(a)} to ${clock(b)}, so what is kept on the boss isn't counted`));
   return box;
