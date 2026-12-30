@@ -650,7 +650,32 @@ function blastRow(look, label, all, says) {
 
 // Every one of the sheet's strikes where it hit. Where the sheet has a row for the presses it
 // is a mark on that row, colored by how good it was; else a bar as tall as it hit hard.
-function hitsLane(look, sheet, under, behind) {
+// A proc in the row of the press it is for, from when it came until it was used or ran out, in
+// steps where it stacks. A `loose` one can go to other spells too, so is never called unused;
+// `wait` is how long after it ends its spell shows in the log. Gives back what to say under the row's name.
+function tuck(look, box, proc) {
+  const { seconds } = look.detail, name = proc.tuck, presses = look.casts([name]), procs = look.auras(proc.spells, 'self', 'anyone').filter((a) => a.to > 0), hue = WDW.spellHue([proc.name]) || 'var(--up)', tall = !box.classList.contains('hits');
+  if (!procs.length) return null;
+  let wasted = 0;
+  const parts = [];
+  for (const a of procs) {
+    const used = presses.some((c) => c.t > a.from - 0.1 && Math.min(c.t, c.begun) < a.to + (proc.wait || 0.5)), over = !used && !proc.loose && a.to < seconds - 2, lasted = `${clock(Math.max(0, a.from))} to ${clock(a.to)}, ${(a.to - Math.max(0, a.from)).toFixed(1)} seconds`;
+    if (over) wasted++;
+    const steps = proc.stacks ? a.steps.map(([from, n], i) => [from, (a.steps[i + 1] || [a.to])[0], n]).filter(([from, to]) => to > Math.max(0, from)) : [[a.from, a.to, 0]];
+    for (const [from, to, n] of steps) {
+      const bar = piece('behind' + (over ? ' wasted' : '') + (n ? ' step' : '') + (tall ? ' tall' : ''), Math.max(0, from), to, seconds, proc.name, `${n ? `${n} of ${proc.stacks}. ` : ''}${lasted}. ${used ? `Used on ${name}` : over ? `No ${name} used it` : proc.loose ? `No ${name} in it` : 'The fight ended first'}`);
+      bar.style.setProperty('--hue', hue);
+      if (n) { bar.style.height = n / proc.stacks * (tall ? 100 : 34) + '%'; if ((to - Math.max(0, from)) / seconds * railWidth() >= 11) bar.append(el('b', '', String(n))); }
+      parts.push(bar);
+    }
+  }
+  box.prepend(...parts);
+  const dot = el('i', 'behind'), said = el('span', '', dot, `${proc.name}: ${procs.length}${wasted ? `, ${wasted} unused` : ''}`), about = WDW.about(proc.name);
+  dot.style.setProperty('--hue', hue);
+  WDW.tip(said, { name: proc.name, line: `Each stretch is one, from the proc to the ${name} that used it or until it ran out${proc.stacks ? `, as tall as its stacks, up to ${proc.stacks}` : ''}. ${proc.loose ? 'Other spells can use it too' : wasted ? 'A red one went unused' : 'None went unused'}`, ...(about ? { about } : {}) });
+  return said;
+}
+function hitsLane(look, sheet, under, behind = []) {
   const all = sheet.strikes ? sheet.strikes.all(look) : [], { seconds } = look.detail;
   if (!all.length) return [];
   const box = under ? under.querySelector('.track') : track(look, 'hits'), most = Math.max(...all.map((m) => m.burst), 1), name = sheet.strikes.spell, ranked = all.some((m) => m.rank !== null);
@@ -671,24 +696,7 @@ function hitsLane(look, sheet, under, behind) {
     box.append(bar);
   }
   const key = hitsKey(all, !!under);
-  // The proc these are for, from when it came until it was used or ran out.
-  if (behind) {
-    const presses = look.casts([name]), procs = look.auras(behind.spells, 'self', 'anyone').filter((a) => a.to > 0);
-    let wasted = 0;
-    for (const a of procs) {
-      const used = presses.some((c) => Math.abs(c.t - a.to) < 0.5), over = !used && a.to < seconds - 2, lasted = `${clock(a.from)} to ${clock(a.to)}, ${(a.to - Math.max(0, a.from)).toFixed(1)} seconds`;
-      if (over) wasted++;
-      const bar = piece('behind' + (over ? ' wasted' : ''), Math.max(0, a.from), a.to, seconds, behind.name, `${lasted}. ${used ? `Used on an instant ${name}` : over ? `No ${name} used it` : 'The fight ended first'}`);
-      bar.style.setProperty('--hue', WDW.spellHue([behind.name]) || 'var(--up)');
-      box.prepend(bar);
-    }
-    if (procs.length) {
-      const dot = el('i', 'behind'), said = el('span', '', dot, `${behind.name}: ${procs.length}${wasted ? `, ${wasted} unused` : ''}`), about = WDW.about(behind.name);
-      dot.style.setProperty('--hue', WDW.spellHue([behind.name]) || 'var(--up)');
-      WDW.tip(said, { name: behind.name, line: `Each stretch is one, from the proc to the ${name} that used it or until it ran out. ${wasted ? 'A red one went unused' : 'None went unused'}`, ...(about ? { about } : {}) });
-      key.prepend(said);
-    }
-  }
+  for (const proc of behind) { const said = tuck(look, box, proc); if (said) key.prepend(said); }
   return [under ? withKey(under, key) : lane(sheet.strikes.name, ranked ? `${all.filter((m) => m.rank === 3).length} of ${all.length} perfect` : String(all.length), box, '', [name], key)];
 }
 function hitsKey(all, counted) {
@@ -1117,7 +1125,7 @@ function raiderFight(raider, index) {
   const known = new Set(sheet.bars.flatMap((bar) => [bar.name, ...bar.spells])), isBig = (bar) => bar.cooldown >= BIG && !bar.core;
   const isItem = (bar) => bar.potion || look.casts(bar.spells).some((c) => WDW.SPELLS[c.spell]) || bar.name === 'Rune' || bar.name === 'Thistle Tea';
   const rest = WDW.cooldownsOf(kit).filter((c) => !look.lacks(c.spells) && !known.has(c.name) && !c.spells.some((s) => known.has(s)) && (!c.saved || look.casts(c.spells).some((c) => c.t >= 0)));
-  const strike = sheet.strikes && sheet.strikes.spell, struck = (bar) => !bar.on && bar.spells.includes(strike);
+  const strike = sheet.strikes && sheet.strikes.spell, struck = (bar) => (!bar.on || bar.holds) && bar.spells.includes(strike);
   // Everybody's Windfury has its own place on a fighter's page.
   const helps = helpsOf(sheet, look), help = helpLanes(look, helps);
   const drawn = sheet.bars.filter((bar) => has(bar) && !(bar.by === 'anyone' && helps.includes(bar.name)) && !(sheet.melee && bar.on === 'raid') && ((bar.on !== 'self' && !bar.maybe) || bar.out || (bar.told && look.detail[bar.told][look.who] !== undefined) || look.up(bar.spells, bar.on, 'anyone').length));
@@ -1125,11 +1133,16 @@ function raiderFight(raider, index) {
   const low = (sheet.strikes && sheet.strikes.low) || drawn.some((bar) => bar.volley && struck(bar));
   const draws = (bar) =>
     (bar.volley ? volleyLane(look, bar) : low && struck(bar) ? lowLane(look, sheet, bar) : bar.ground ? groundLane(look, bar) : bar.cures ? curesLane(look, bar) : bar.freed ? freedLane(look, bar) : bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
-  // A proc goes behind the hits it is for.
-  const behind = strike && !low && sheet.strikes.all(look).length ? drawn.find((bar) => bar.behind) : undefined;
+  // A proc goes in the row of what it is for, where that has one.
+  const onHits = strike && !low && sheet.strikes.all(look).length > 0, hostOf = (proc) => drawn.find((bar) => !bar.tuck && !bar.on && bar.spells.includes(proc.tuck) && look.casts(bar.spells).some((c) => c.t >= 0));
+  const behind = drawn.filter((bar) => bar.tuck && onHits && bar.tuck === strike), tucked = drawn.filter((bar) => bar.tuck && !behind.includes(bar) && hostOf(bar));
+  const hosted = (bar) => {
+    const row = draws(bar), said = tucked.filter((proc) => hostOf(proc) === bar).map((proc) => tuck(look, row.querySelector('.track'), proc)).filter(Boolean);
+    return said.length ? withKey(row, el('p', 'note key', ...said)) : row;
+  };
   // The finisher's presses share a row with its hits.
   const finisher = !low && WDW.FINISHER.test(strike) && sheet.strikes.all(look).length > 0, [below, ...more] = (finisher || low ? [undefined] : drawn.filter(struck).map(draws));
-  const strikes = finisher ? blocksLane(look, sheet, drawn.find(struck)) : low ? [] : hitsLane(look, sheet, below, behind), bars = [...(strikes.length ? strikes : below ? [below] : []), ...more, ...drawn.filter((bar) => (low || !struck(bar)) && !isBig(bar) && bar !== behind).map(draws)];
+  const strikes = finisher ? blocksLane(look, sheet, drawn.find(struck)) : low ? [] : hitsLane(look, sheet, below, behind), bars = [...(strikes.length ? strikes : below ? [below] : []), ...more, ...drawn.filter((bar) => (low || !struck(bar)) && !isBig(bar) && !behind.includes(bar) && !tucked.includes(bar)).map(hosted)];
   const near = nearLanes(look, sheet), energy = sheet.className === 'Rogue' || sheet.key === 'cat' ? [...energyLane(look), ...(sheet.key === 'cat' ? manaLane(look, true) : [])] : sheet.className === 'Warrior' || sheet.key === 'bear' ? rageLane(look) : manaLane(look, false, sheet.className === 'Warlock');
   const big = [...drawn.filter((bar) => isBig(bar) && !struck(bar) && !isItem(bar)), ...rest].map(draws);
   // What they drank, ate and threw: the sheet's rows, then whatever those leave out.
