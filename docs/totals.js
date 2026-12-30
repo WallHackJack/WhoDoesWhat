@@ -33,9 +33,10 @@ const remember = (key, value) => { try { localStorage.setItem(key, value); } cat
 // ---------------------------------------------------------------------------
 
 const lesser = (raid) => raid.wcl ?? raid.kind === 'wcl', surely = (raid) => raid.wcl === false || raid.kind === 'log';
-// The copy that counts: from the combat log if there is one, then the most pulls, then the one with its fights.
+// The copy that counts: from the combat log if there is one, then the most pulls, then the
+// earlier half of the night, so that everybody's totals agree, then the one with its fights.
 const best = (group) => [...group].sort((a, b) => surely(b) - surely(a) || lesser(a) - lesser(b)
-  || b.pulls.length - a.pulls.length || !!a.brief - !!b.brief || b.opened - a.opened)[0];
+  || b.pulls.length - a.pulls.length || (Math.abs(a.at - b.at) > 60 ? a.at - b.at : 0) || !!a.brief - !!b.brief || b.opened - a.opened)[0];
 
 // People by the name they go by, since a log and Warcraft Logs write it differently.
 function named(byWho, join) {
@@ -393,12 +394,14 @@ WDW.takeGuildFile = async function (bytes) {
     // The first files didn't have the times of the pulls, which tell raids apart.
     if (!Number.isFinite(raid.at) || typeof raid.zone !== 'string' || !sums.pulls.length || !sums.pulls.every((p) => Number.isFinite(p.at))) throw new Error('not a raid');
   }
-  for (const { raid, sums } of all) {
+  for (const [i, { raid, sums }] of all.entries()) {
+    // A second log of a raid that is counted already.
+    const isExtra = i >= file.raids.length;
     const { text, ...rest } = sums, copies = await WDW.copiesOf({ zone: raid.zone, pulls: sums.pulls.map((p) => [p.enc, p.at]), people: Object.keys(sums.classes) });
-    if (copies.some((c) => c.all && c.raid.kind !== 'link' && surely(c.raid))) { out.had++; continue; }
+    if (copies.some((c) => c.all && c.raid.kind !== 'link' && surely(c.raid))) { if (!isExtra) out.had++; continue; }
     const result = { ...rest, zone: raid.zone, at: raid.at, label: WDW.labelIn(raid), prices: file.prices };
     await WDW.keepRaid('file', result, await WDW.packRaid(result, '', null, typeof text === 'string' ? text : ''));
-    out.added++;
+    if (!isExtra) out.added++;
   }
   out.needed = await WDW.keepNeeded(file.husks.filter(({ raid }) => Number.isFinite(raid.at) && typeof raid.zone === 'string').map(({ raid, codes }) => ({ ...WDW.labelIn(raid), zone: raid.zone, at: raid.at,
     codes })));
