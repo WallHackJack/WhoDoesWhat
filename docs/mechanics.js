@@ -248,6 +248,7 @@ const webbed = (detail, who) => {
 const MARKED = {
   Fixate: { name: 'Fixated', look: 'chased', says: 'it is after this raider' },
   "Heaven's Wrath": { name: "Heaven's Wrath", look: 'chased wrath', says: 'lightning strikes everyone within 10 yards of this raider when it ends' },
+  'Reeking Miasma': { name: 'Reeking Miasma', look: 'chased miasma', says: 'it hurts everyone near this raider until they jump in the water' },
   // Nobody pressed anything in the first three seconds of any of 24 in the Dec 29 log.
   'Crushing Brambles': { name: 'Rooted', look: 'chased rooted', says: 'stuck in the Crushing Brambles, and stunned for the first 3 seconds' },
 };
