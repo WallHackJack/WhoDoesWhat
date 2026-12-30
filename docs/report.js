@@ -110,6 +110,11 @@ function picture(icon, name, size) {
   return img;
 }
 
+// How many of `item` to show: a flask brought in half used counts as the part of it that ran
+// here, to the nearest quarter and never none. The gold goes by the exact time.
+const shownCount = ({ count, parts }) => parts.reduce((sum, p) =>
+  sum - 1 + Math.max(1, Math.round(4 * p.seconds / WDW.FLASK_SECONDS)) / 4, count);
+
 // Why some of `item`'s flasks cost less.
 function partsLine({ parts, count }) {
   if (!parts.length) return '';
@@ -122,14 +127,15 @@ function partsLine({ parts, count }) {
 }
 
 function itemIcon(item, big) {
+  const count = shownCount(item);
   const box = el('span', WDW.UNCOMMON.includes(item.id) ? 'item uncommon' : 'item', picture(item.icon, item.name, big ? 40 : 28),
-    el('span', 'n', big ? 'x' + item.count : item.count > 1 ? String(item.count) : ''));
+    el('span', 'n', big ? 'x' + count : count !== 1 ? String(count) : ''));
   // A log tells only the stat somebody ate for.
   const food = item.stat ? `. Any ${item.stat} food: the log doesn't say which, so all count as this one, and at least this many` : partsLine(item);
-  WDW.tip(box, { item: item.id, name: item.name, line: `Used ${item.count}` + (item.price === undefined ? ', price unknown'
-    : item.price ? `, for ${plain(item.cost)}` + (item.count > 1 ? ` (${plain(item.price)} each)` : '') : ', free') + food,
+  WDW.tip(box, { item: item.id, name: item.name, line: `Used ${count}` + (item.price === undefined ? ', price unknown'
+    : item.price ? `, for ${plain(item.cost)}` + (count !== 1 ? ` (${plain(item.price)} each)` : '') : ', free') + food,
   // The same with coins.
-  draw: item.price && (() => [`Used ${item.count}, for `, money(item.cost), ...(item.count > 1 ? [' (', money(item.price), ' each)'] : []), food]) });
+  draw: item.price && (() => [`Used ${count}, for `, money(item.cost), ...(count !== 1 ? [' (', money(item.price), ' each)'] : []), food]) });
   return box;
 }
 
@@ -152,8 +158,8 @@ function fit(row) {
   if (count === items.length) return;
   const more = el('span', 'more', `+${items.length - count} more`);
   const rest = row.list.slice(count), shownRest = rest.slice(0, 20);
-  WDW.tip(more, { name: `${rest.length} more`, line: rest.map((item) => `${item.name} x${item.count}, ${plain(item.cost)}`).join('. '),
-    draw: () => [el('div', 'list', ...shownRest.flatMap((item) => [el('span', '', `${item.name} x${item.count}`), item.price ? money(item.cost) : el('span', '', item.price === 0 ? 'free' : '?')])),
+  WDW.tip(more, { name: `${rest.length} more`, line: rest.map((item) => `${item.name} x${shownCount(item)}, ${plain(item.cost)}`).join('. '),
+    draw: () => [el('div', 'list', ...shownRest.flatMap((item) => [el('span', '', `${item.name} x${shownCount(item)}`), item.price ? money(item.cost) : el('span', '', item.price === 0 ? 'free' : '?')])),
       ...(rest.length > 20 ? [el('p', '', `and ${rest.length - 20} more`)] : [])] });
   row.append(more);
 }
