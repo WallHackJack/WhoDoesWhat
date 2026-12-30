@@ -217,7 +217,7 @@ WDW.readySection = function (graded, detail) {
     .sort((a, b) => b.ready.share - a.ready.share).filter((r, i, list) => list.findIndex((o) => o.who === r.who) === i);
   if (!all.length) return null;
   return el('section', 'graded wide', el('h5', '', 'Ready at the pull'), el('div', 'ready-rows',
-    ...all.map((r) => el('div', 'ready-row', WDW.raiderLabel(r.who), el('div', 'share ' + over(r.ready.share), percent(r.ready.share)), worthOf(r.ready), el('div', 'ready-icons', ...inOrder(r.ready).filter((p) => !p.unseen).map((p) => face(p, 26)))))),
+    ...all.map((r) => el('div', 'ready-row', WDW.pieces.named(r.who), el('div', 'share ' + over(r.ready.share), percent(r.ready.share)), worthOf(r.ready), el('div', 'ready-icons', ...inOrder(r.ready).filter((p) => !p.unseen).map((p) => face(p, 26)))))),
     el('p', 'note', 'What everyone had on themselves as the fight began: flask, food, elixirs and weapon, against the best for their spec. Green is the best there is, pink a bonus that can take it past 100%, yellow has a better choice and dim is missing; hover for which. It moves their grade a little.'));
 };
 })(globalThis.WDW = globalThis.WDW || {});

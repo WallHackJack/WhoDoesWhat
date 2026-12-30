@@ -407,7 +407,7 @@ const DRAW = {
       `${clock(a)} to ${clock(b)}, on ${r.stacks ? some(now.map(([, , x]) => `${WDW.displayName(x.on)} (${at(x, a)})`)) : people(now.map(([, , x]) => x.on))}`]);
     stamped(box, look, r, auras.flatMap((a) => comes(a).map((t) => [t, `${WDW.displayName(a.on)} ${ran(a, t)}`, a.on])));
     const all = lane(r.name, plural(wearers.length, 'raider'), box, r.says, r.spells);
-    return r.each ? [all, ...wearers.sort().map((who) => ownLane(look, r, who, WDW.raiderLabel(who)))] : [all];
+    return r.each ? [all, ...wearers.sort().map((who) => ownLane(look, r, who, WDW.pieces.named(who)))] : [all];
   },
   boss(look, r) {
     const { piece, track, lane, colored } = WDW.pieces, { detail } = look, auras = aurasOf(detail, r), box = colored(track(look, r.helps ? 'help' : 'phase'), r);
