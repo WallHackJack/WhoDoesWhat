@@ -216,9 +216,9 @@ class Look {
     const boss = over(all.filter(([, on]) => bosses.has(on)));
     return this.swingSpans = { boss, other: without(over(all.filter(([, on]) => !bosses.has(on))), boss), wait };
   }
-  // The time it takes to get to another main target.
+  // The time it takes to get to another main target; the pull itself is no swap.
   get switches() {
-    return union(this.focus.filter((f) => !f.brief).flatMap((f) => [...(f.joins ? [] : [[f.from, f.from + SWITCH]]), ...(f.died === undefined ? [] : [[f.died, f.died + SWITCH]])]));
+    return union(this.focus.filter((f) => !f.brief).flatMap((f) => [...(f.joins || !f.from ? [] : [[f.from, f.from + SWITCH]]), ...(f.died === undefined ? [] : [[f.died, f.died + SWITCH]])]));
   }
   // Whose turn it is where they take turns or share it: { from, to, names }.
   get stages() {

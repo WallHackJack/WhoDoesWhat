@@ -236,6 +236,7 @@ img.spell { border-radius: 3px; flex: none; }
 .track.whose { background: none; height: 20px; }
 .whose .turn { display: flex; align-items: center; overflow: hidden; padding: 0 7px; font-size: 13px; line-height: 1; white-space: nowrap; color: var(--text); background: #ffffff14; box-shadow: inset 2px 0 #ffffff50; }
 .whose .turn.add { background: #ffd1002b; box-shadow: inset 2px 0 #ffd100; }
+.whose .turn.two { background: #5fb0ff2b; box-shadow: inset 2px 0 #5fb0ff; }
 .whose .turn span { overflow: hidden; text-overflow: ellipsis; }
 
 /* The opener: a picture for every press, its time under it. */

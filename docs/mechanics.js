@@ -27,7 +27,7 @@ const BRIEF = { 3486: 'Totems' };
 
 // Those the raid goes back and forth between, one main target at a time (Jack, of Ala'ro's two
 // Huntresses). The boss of the fight isn't asked about until the last of them is dead.
-const TURNS = { 3342: ['Huntress Sylandris', 'Huntress Aelandra'] };
+const TURNS = { 3342: ['Huntress Sylandris', 'Huntress Aelandra'], 3345: ['Gharalis the Abyssal', 'Kathris'] };
 
 // Bosses that share their health and take turns being untouchable (99% less damage while the aura
 // is on them): whoever hasn't got it is the main target, and with it on neither, both are, where
@@ -559,10 +559,16 @@ WDW.focusOverlay = function (look, box, svg) {
   // One health for both, which is the boss's own line.
   if (look.focus.some((f) => f.shared)) return look.stages.map((s) => el('p', '', `${s.names.join(' and ')}: the main target${s.names.length > 1 ? 's' : ''} ${clock(s.from)} to ${clock(s.to)}.`));
   const once = look.focus.filter((f) => !f.turn || f === look.focus.findLast((x) => x.guid === f.guid)).map((f) => (f.turn ? { ...f, from: f.spawned } : f));
+  const [main] = look.bosses;
   for (const f of once) {
-    if (f.unit && f.unit.hp.length) {
+    if (f.unit && f.unit !== main && f.unit.hp.length) {
       const points = [[f.from, 1], ...f.unit.hp, [f.to, f.died === undefined ? f.unit.hp.at(-1)[1] : 0]].map(([t, y]) => `${(t / seconds * 1000).toFixed(1)},${((1 - y) * 100).toFixed(1)}`);
       box.querySelector('svg').append(svg('g', { class: 'focus' }, svg('path', { class: 'fill', d: `M${(f.from / seconds * 1000).toFixed(1)},100 L${points.join(' L')} L${(f.to / seconds * 1000).toFixed(1)},100 Z` }), svg('path', { class: 'line', d: `M${points.join(' L')}` })));
+    }
+    // Bosses that swap in and out neither spawn nor die on the way.
+    if (WDW.bossesOf(look.detail).includes(f.unit)) {
+      out.push(el('p', 'note key', el('span', '', el('i', f.unit === main ? 'health' : 'focus'), `${f.name}: the main target ${look.main(f.unit).map(([a, b]) => `${clock(a)} to ${clock(b)}`).join(' and ')}`)));
+      continue;
     }
     const left = f.unit && f.unit.hp.length ? Math.round(f.unit.hp.at(-1)[1] * 100) : 100, end = f.died === undefined ? `not killed, ${left}% left` : `killed at ${clock(f.died)}, after ${long(f.from, f.died)}`;
     box.append(piece('spawn', f.from, undefined, seconds, f.name, `Spawns at ${clock(f.from)}`));
