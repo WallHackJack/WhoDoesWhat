@@ -22,7 +22,7 @@ G.view = (cv, g) => {
 
   // What the ranged raiders send at the enemies.
   function bolts(t, ctx) {
-    for (const q of g.fx) { const p = ctx.p[q.i], o = ctx.u[q.u], u = (t - q.t) / .3 + .15, c = raid[q.i].color; if (u < 1) for (let i = 0; i < 4; i++) { const w = u - i * .06; if (w > 0) glow.put(lerp(p.x, o.x, w), lerp(2.2, 4, w) + Math.sin(w * PI) * .6, lerp(p.z, o.z, w), .9 - i * .18, c, .8 - i * .18); } else if (u < 1.5) glow.put(o.x, 4, o.z, 2.2 * (1.5 - u) * 2, c, .4); }
+    for (const q of g.fx) { const p = ctx.p[q.i], o = ctx.u[q.u], u = (t - q.t) / .3 + .15, c = raid[q.i].color; if (u < 1) for (let i = 0; i < 4; i++) { const w = u - i * .06; if (w > 0) glow.put(lerp(p.x, o.x, w), lerp(2.2, 4 + (q.u ? 0 : F.lift(0, t)), w) + Math.sin(w * PI) * .6, lerp(p.z, o.z, w), .9 - i * .18, c, .8 - i * .18); } else if (u < 1.5) glow.put(o.x, 4 + (q.u ? 0 : F.lift(0, t)), o.z, 2.2 * (1.5 - u) * 2, c, .4); }
   }
 
   // things on an enemy by the player: the mark, and the blood of the bleeds
@@ -41,15 +41,16 @@ G.view = (cv, g) => {
     const ctx = { u: units.map((u) => g.state(u, t)), p: raid.map((r, i) => (i === me ? { x: P.x, z: P.z, f: P.f, h: P.hp / P.max, d: P.d, v: P.v } : { x: g.mates[i].x, z: g.mates[i].z, f: g.mates[i].f, h: g.mates[i].hp, d: g.mates[i].d, v: g.mates[i].v })) };
     dress(P.body || raid[me].body); marks.start(); glow.start(); dust.start();
     for (const u of units) { const b = ctx.u[u.i], seen = u.i ? 1 : b.seen * (g.veil ?? 1), on = F.here(u, t) && seen > .01; if (!on) { if (bodies[u.i]) bodies[u.i].root.visible = false; continue; } const o = bodyOf(u); o.root.visible = true; if (o.skins && o.was !== seen) { o.was = seen; o.skins.forEach((a, q) => { q.opacity = a * seen; }); }
-      o.root.position.set(b.x, u.i ? -2.5 * cl(t - u.dies - .5) : F.lift(0, t), b.z); o.root.rotation.y = b.f; o.pose(F.pose(u, t, b), t, b); if (g.up(u) || u.i && !u.idle && !g.minor(u) && !G.boss.plain?.test(u.name)) { const picked = P.foe === u.i, r = u.reach * .85; marks.put(b.x, b.z, r, 1, '#ff3b30', (picked ? .95 : .45) * seen, picked ? .3 : .14); if (picked) for (let i = 0; i < 3; i++) glow.put(b.x + Math.cos(b.f) * (r + .2 + i * .5), .2, b.z - Math.sin(b.f) * (r + .2 + i * .5), 1.2 - i * .3, '#ff4a38', .7 * seen); } }
+      o.root.position.set(b.x, (u.i ? -2.5 * cl(t - u.dies - .5) : 0) + F.lift(u.i, t), b.z); o.root.rotation.y = b.f; o.pose(F.pose(u, t, b), t, b); if (g.up(u) || u.i && !u.idle && !g.minor(u) && !G.boss.plain?.test(u.name)) { const picked = P.foe === u.i, r = u.reach * .85; marks.put(b.x, b.z, r, 1, '#ff3b30', (picked ? .95 : .45) * seen, picked ? .3 : .14); if (picked) for (let i = 0; i < 3; i++) glow.put(b.x + Math.cos(b.f) * (r + .2 + i * .5), .2, b.z - Math.sin(b.f) * (r + .2 + i * .5), 1.2 - i * .3, '#ff4a38', .7 * seen); } }
     raid.forEach((r, i) => {
-      const f = figs[i], p = ctx.p[i], you = i === me, m = you ? P : g.mates[i], fell = m.dead ? t - m.dead.t : -1, y = you ? P.y : G.ground(p.x, p.z), walk = cl(p.v / 4), ph = p.d * 1.6, gone = Math.max(0, t - m.last), wait = m.next === undefined ? 9 : m.next, act = gone < .45 ? 1 - ease(gone / .45) : 0, over = sinceEnd, hop = over > .6 && !m.dead ? Math.abs(Math.sin((over + i * .37) * 5)) * .8 : 0;
+      const f = figs[i], p = ctx.p[i], you = i === me, m = you ? P : g.mates[i], fell = m.dead ? t - m.dead.t : -1, hang = g.hang && g.hang(i), y = hang ? G.ground(p.x, p.z) + hang.y : you ? P.y : G.ground(p.x, p.z), walk = cl(p.v / 4), ph = p.d * 1.6, gone = Math.max(0, t - m.last), wait = m.next === undefined ? 9 : m.next, act = gone < .45 ? 1 - ease(gone / .45) : 0, over = sinceEnd, hop = over > .6 && !m.dead ? Math.abs(Math.sin((over + i * .37) * 5)) * .8 : 0;
+      f.g.visible = !(hang && hang.inside);
       if (fell >= 0) { const k = cl(fell / .24); f.g.position.set(p.x, y + .4 * k + Math.sin(k * PI) * .3, p.z); f.g.rotation.set(0, p.f, 1.5 * k, 'YXZ'); if (f.pose) f.pose(t, { i, walk: 0, step: 0, act: 0, over: -1, fell, wait: 9, gone: 9 }); return; }
       f.g.rotation.set(0, p.f, 0); f.g.position.set(p.x, y + hop + Math.abs(Math.sin(ph)) * .1 * walk, p.z); f.top.rotation.z = -(.1 * walk + .22 * act);
       if (f.tail) { f.legs.forEach((l, j) => { l.rotation.z = Math.sin(ph * 1.2 + (j % 3 ? PI : 0)) * .8 * walk + (j < 2 ? act * 1.1 : 0); }); f.tail.rotation.y = Math.sin(t * 2.4) * .5; } else f.legs.forEach((l, j) => { l.rotation.z = Math.sin(ph + j * PI) * .8 * walk; });
       if (f.pose) f.pose(t, { i, walk, step: ph, act, over, fell: -1, wait, gone: Math.min(gone, 9), ...(m.melee || you && G.spec.role === 'melee' ? {} : { cast: { back: you ? (P.casting ? cl((t - P.casting.from) / .4) : 0) : wait < .4 ? 1 - wait / .4 : 0, out: act } }) }); if (f.near) f.near(cam, H * gl.getPixelRatio());
       if (you) { const a = P.stealth ? .38 : 1; if (f.shown !== a) { f.shown = a; f.skins.forEach((q, old) => { q.transparent = a < 1 || old.transparent; q.opacity = old.opacity * a; q.depthWrite = old.depthWrite; q.needsUpdate = true; }); } marks.put(p.x, p.z, 1.3, 1, r.color, .8, .16, 0, { y }); }
-      else marks.put(p.x, p.z, .95, 1, r.color, .55, .12, 0, { y }); if (m.root > t) marks.put(p.x, p.z, 2.6, 3, '#ff4fd8', 1);
+      else marks.put(p.x, p.z, .95, 1, r.color, .55, .12, 0, { y }); if (m.root > t && !hang) marks.put(p.x, p.z, 2.6, 3, '#ff4fd8', 1);
     });
     if (g.t > -1.2) try { F.effects(t, ctx, kit); } catch (e) { if (!draw.said) console.error(draw.said = e); }
     own.draw(t, ctx); bolts(t, ctx); mine(t, ctx); if (ours) ours.draw(t, ctx); marks.end(); glow.end(); dust.end(); scene.fog.near = 60; scene.fog.far = 170; if (arena.more) arena.more(t, ctx);
@@ -61,7 +62,7 @@ G.view = (cv, g) => {
     if (!api.portrait && ++drawn > 2) api.portrait = shoot();
     if (fog) fog(g, look, cam, H * gl.getPixelRatio()); arena.view(cam); gl.render(scene, cam); G.ctx = ctx;
   }
-  const api = { draw, look, gl, scene, portrait: null, proj(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, v3.z < 1]; }, tall: (u) => u.tall * (g.minor(u) ? .6 : 1),
+  const api = { draw, look, gl, scene, portrait: null, proj(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, v3.z < 1]; }, lift: (u) => (u.i ? 0 : F.lift(0, Math.min(g.t, F.LEN - .5))), tall: (u) => u.tall * (g.minor(u) ? .6 : 1),
     size(w, h) { W = w; H = h; gl.setPixelRatio(Math.min(devicePixelRatio, 1.5)); gl.setSize(w, h, false); cam.aspect = w / h; cam.setViewOffset(w, h, 0, h * .13, w, h); for (const s of [glow, dust]) s.m.uniforms.h.value = h * gl.getPixelRatio(); } };
   return api;
 };
