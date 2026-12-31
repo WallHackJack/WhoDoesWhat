@@ -41,7 +41,27 @@ const killing = (i, r, d) => { const near = D.hurt.filter((h) => h[1] === i && (
 // So: [killed, back up, end of the form], and in raid[i].dead that end is the fourth entry.
 const souls = (i, r) => { const l = r.dead || [], o = []; if (r.cls !== 'Priest') return l; for (let n = 0; n < l.length; n++) { const d = l[n], e = l[n + 1]; if (e && e[0] - d[0] > 14 && e[0] - d[0] < 16) { o.push([d[0], e[1], e[0]]); n++; continue; }
   const lost = D.auras.filter((a) => a[0] === i && a[3] > d[0] - 15.4 && a[3] < d[0] - 1).map((a) => a[3]).sort((a, b) => a - b), k = lost.find((q, j) => lost[j + 5] - q < .06); o.push(k === undefined ? d : [k, d[1], d[0]]); } return o; };
-const raid = D.raid.map((r, i) => Object.assign({}, r, { g: grid(r.at, 3, strides(r.at, D.press.filter((p) => p[0] === i && p[2] - p[1] > .3).map((p) => [p[1], p[2]]))), dead: souls(i, r).map((d) => { const k = killing(i, r, d); return d[2] ? [k[0], k[1], k[2], d[2]] : k; }) })), units = D.units.map((u, i) => Object.assign({}, u, { i, g: grid(u.at, 2), show: [u.from, u.died ? u.to : u.to + 1.5], dies: u.died ? u.to : 1e9 }));
+const raid = D.raid.map((r, i) => Object.assign({}, r, { g: grid(r.at, 3, strides(r.at, D.press.filter((p) => p[0] === i && p[2] - p[1] > .3).map((p) => [p[1], p[2]]))), dead: souls(i, r).map((d) => { const k = killing(i, r, d); return d[2] ? [k[0], k[1], k[2], d[2]] : k; }) }));
+// Sometimes the log says nothing about an enemy for many seconds while the raid goes on hitting it (whoever kept the log was too far away). A straight line to its next reading would leave it far behind the fight.
+// So in such a gap it stands in front of those who hit it in melee, as far off as they usually stand, and moves no faster than 9 yards a second. Only where the line is clearly wrong.
+const SILENT = 1.5, sought = (u, i) => {
+  const rows = u.at, gaps = []; for (let k = 1; k < rows.length; k++) if (rows[k][0] - rows[k - 1][0] > SILENT) gaps.push(k); if (!gaps.length) return rows;
+  const M = S('Melee'), near = (r, t) => { let lo = 0, hi = r.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (r[m][0] < t) lo = m + 1; else hi = m; } return lo && t - r[lo - 1][0] < r[lo][0] - t ? r[lo - 1] : r[lo]; };
+  // everybody at arm's length from it: [t, x, y, where they look, raider]
+  const arm = []; for (const [t, w] of [...D.hits.filter((h) => h[7] === i && h[6] === M && h[4] === 0 && /melee|tank/.test(raid[h[1]].role)).map((h) => [h[0], h[1]]), ...D.hurt.filter((h) => h[5] === i && h[3] === M && h[1] >= 0).map((h) => [h[0], h[1]])]) { const q = raid[w].at.length && near(raid[w].at, t); if (q && Math.abs(q[0] - t) < .3) arm.push([t, q[1], q[2], q[3], w]); } arm.sort((a, b) => a[0] - b[0]);
+  const mid = (a) => a.sort((p, q) => p - q)[a.length >> 1], usual = arm.map((a) => { const q = near(rows, a[0]); return Math.abs(q[0] - a[0]) < .3 ? Math.hypot(q[1] - a[1], q[2] - a[2]) : -1; }).filter((d) => d >= 0), far = usual.length > 5 ? mid(usual) : 5, extra = [];
+  for (const k of gaps) { const a = rows[k - 1], b = rows[k], T = b[0] - a[0], line = (t) => [lerp(a[1], b[1], (t - a[0]) / T), lerp(a[2], b[2], (t - a[0]) / T)], got = []; let off = 0;
+    for (let t = a[0] + .5; t < b[0] - .3; t += .5) { const l = arm.filter((q) => Math.abs(q[0] - t) < .75), who = new Set(l.map((q) => q[4])); if (who.size < 2) continue;
+      let x = mid(l.map((q) => q[1] + Math.cos(q[3]) * far)), y = mid(l.map((q) => q[2] + Math.sin(q[3]) * far)); for (let n = 0; n < 8; n++) { let X = 0, Y = 0; for (const q of l) { const d = Math.hypot(x - q[1], y - q[2]) || 1; X += q[1] + (x - q[1]) / d * far; Y += q[2] + (y - q[2]) / d * far; } x = lerp(x, X / l.length, .5); y = lerp(y, Y / l.length, .5); }
+      const p = line(t); off = Math.max(off, Math.hypot(p[0] - x, p[1] - y)); got.push([t, x, y]); }
+    if (off < 5) continue;
+    const calm = got.map((q, n) => { const l = got.slice(Math.max(0, n - 1), n + 2); return [q[0], l.reduce((s, p) => s + p[1], 0) / l.length, l.reduce((s, p) => s + p[2], 0) / l.length]; });
+    // no faster than 9 yards a second, forward from the last reading and back from the next
+    for (const [from, l] of [[a, calm], [b, [...calm].reverse()]]) { let q = from; for (const p of l) { const d = Math.hypot(p[1] - q[1], p[2] - q[2]), most = 9 * Math.abs(p[0] - q[0]); if (d > most) { p[1] = q[1] + (p[1] - q[1]) * most / d; p[2] = q[2] + (p[2] - q[2]) * most / d; } q = p; } }
+    let q = a; for (const p of calm) { const e = Math.hypot(p[1] - q[1], p[2] - q[2]) < .8 ? [p[0], q[1], q[2]] : p; extra.push(q = [e[0], e[1], e[2], a[3], lerp(a[4], b[4], (e[0] - a[0]) / T)]); } }
+  return extra.length ? [...rows, ...extra].sort((p, q) => p[0] - q[0]) : rows; };
+const units = D.units.map((u, i) => Object.assign({}, u, { i, at: sought(u, i), g: null, show: [u.from, u.died ? u.to : u.to + 1.5], dies: u.died ? u.to : 1e9 }));
+for (const u of units) u.g = grid(u.at, 2);
 // Where somebody looks. The log says it only now and then, and a line from one reading to the next would be a slow spin nobody makes. So they hold still and turn just before the reading that says otherwise; whoever runs looks where they run, and goes on looking there after.
 // `also`: [t, angle, far] - an attack at something more than `far` off where they look turns them too. The quick turn itself comes from smooth().
 const DEAD = .22 /* 13 degrees: less isn't worth a turn */, off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
