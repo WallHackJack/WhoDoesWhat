@@ -107,24 +107,26 @@ G.sim = (plan, how) => {
 
   // ---- the others: the log's way, but out of what is bad if they know better ----
   function teammates(t, dt) {
-    const bad = b.dangers(t); // [{ q: a place, r: how near is bad, bad: who stays in it all the same, soft }]
+    const bad = b.dangers(t); // [{ q: a place, r: how near is bad, bad: who stays in it all the same, soft, anyhow: also out of it in a fight with the log's mistakes }]
+    const calm = flawless || random, heed = calm ? bad : bad.filter((h) => h.anyhow), round = b.round ? b.round(t) : []; // round: small things to walk round, [{ q, r, free: who walks over it }]
     for (const m of g.mates) {
       const i = m.i; if (i === me) continue; const l = F.at(raid[i].g, t); if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead) m.dead = null;
       if (m.dead) { m.v = 0; continue; }
       if (m.root > t) { m.v = 0; m.ox = m.x - l.x; m.oz = m.z - l.z; m.hurt = Math.max(0, m.hurt - .07 * dt); m.hp = cl((flawless || random ? .55 + .45 * (F.down(i, t) ? 1 : l.h) : l.h) - m.hurt); continue; }
       if (m.fly) { if (t < m.fly.t + 1.2) { m.ox += m.fly.x * dt; m.oz += m.fly.z * dt; } else m.fly = null; }
-      const steer = flawless || random; let x = l.x, z = l.z;
-      if (steer) {
-        let wx = 0, wz = 0, run = false; const cx = l.x + m.ox, cz = l.z + m.oz;
-        for (const h of bad) { let dx = cx - h.q.x, dz = cz - h.q.z, d = Math.hypot(dx, dz); if (d < .1) { dx = Math.cos(i * 2.4); dz = Math.sin(i * 2.4); d = 1; } if (h.bad.includes(i)) { if (d > h.r * .45 && d < 40) { wx -= dx / d; wz -= dz / d; run = true; } } else if (d < h.r) { const e = b.edge(cx, cz); if (e) { dx -= e[0] * d * 1.2; dz -= e[1] * d * 1.2; d = Math.hypot(dx, dz) || 1; } wx += dx / d; wz += dz / d; run = true; } }
-        if (run) { const n = Math.hypot(wx, wz) || 1; m.ox += wx / n * 8 * dt; m.oz += wz / n * 8 * dt; }
-        else { const o = Math.hypot(m.ox, m.oz), k = o ? Math.max(0, 1 - 5 * dt / o) : 0, nx = l.x + m.ox * k, nz = l.z + m.oz * k; if (!bad.some((h) => !h.bad.includes(i) && Math.hypot(nx - h.q.x, nz - h.q.z) < h.r + .3)) { m.ox *= k; m.oz *= k; } }
-        x = l.x + m.ox; z = l.z + m.oz; { const [X, Z] = b.keep(x, z, 1.5, l); if (X !== x || Z !== z) { x = X; z = Z; m.ox = x - l.x; m.oz = z - l.z; } }
+      let x = l.x, z = l.z, wx = 0, wz = 0, run = false; const cx = l.x + m.ox, cz = l.z + m.oz; if (m.lure && (t > m.lure.to || m.lure.q.shut)) m.lure = null;
+      if (m.lure) { wx = m.lure.q.x - cx; wz = m.lure.q.z - cz; run = true; }
+      else for (const h of heed) { let dx = cx - h.q.x, dz = cz - h.q.z, d = Math.hypot(dx, dz); if (d < .1) { dx = Math.cos(i * 2.4); dz = Math.sin(i * 2.4); d = 1; } if (h.bad.includes(i)) { if (d > h.r * .45 && d < 40) { wx -= dx / d; wz -= dz / d; run = true; } } else if (d < h.r) { const e = b.edge(cx, cz); if (e) { dx -= e[0] * d * 1.2; dz -= e[1] * d * 1.2; d = Math.hypot(dx, dz) || 1; } wx += dx / d; wz += dz / d; run = true; } }
+      if (run) { const n = Math.hypot(wx, wz) || 1; m.ox += wx / n * 8 * dt; m.oz += wz / n * 8 * dt; }
+      else if (!m.fly && (m.ox || m.oz)) { const o = Math.hypot(m.ox, m.oz), k = Math.max(0, 1 - 5 * dt / (o || 1)), nx = l.x + m.ox * k, nz = l.z + m.oz * k; if (!heed.some((h) => !h.bad.includes(i) && Math.hypot(nx - h.q.x, nz - h.q.z) < h.r + .3)) { m.ox *= k; m.oz *= k; } }
+      if (m.ox || m.oz) {
+        if (!m.fly) for (const h of round) if (!(m.lure && m.lure.q === h.q) && !h.free.includes(i)) { const dx = l.x + m.ox - h.q.x, dz = l.z + m.oz - h.q.z, d = Math.hypot(dx, dz) || .01; if (d < h.r) { const k = Math.min(h.r - d, 14 * dt), s = d < h.r - .1 ? 5 * dt : 0; m.ox += dx / d * k - dz / d * s; m.oz += dz / d * k + dx / d * s; } }
+        x = l.x + m.ox; z = l.z + m.oz; const [X, Z] = b.keep(x, z, 1.5, l); if (X !== x || Z !== z) { x = X; z = Z; m.ox = x - l.x; m.oz = z - l.z; }
       }
-      else if (m.ox || m.oz) { const o = Math.hypot(m.ox, m.oz), k = Math.max(0, 1 - 6 * dt / (o || 1)); m.ox *= k; m.oz *= k; x += m.ox; z += m.oz; } // back to its place after a trap
       const step = Math.hypot(x - m.x, z - m.z), v = step / (dt || 1e-3); m.v = lerp(m.v, Math.min(v, 14), Math.min(1, dt * 12)); m.d += Math.min(step, 1);
       const face = m.v > 2.5 && step > .001 ? Math.atan2(-(z - m.z), x - m.x) : l.f; m.f = R.turn(m.f, face, Math.min(1, dt * 12)); m.x = x; m.z = z; m.hurt = Math.max(0, m.hurt - .07 * dt);
-      m.hp = steer ? cl((.55 + .45 * (F.down(i, t) ? 1 : l.h)) - m.hurt) : cl(l.h - m.hurt);
+      if (b.stepped) b.stepped(m, t);
+      m.hp = calm ? cl((.55 + .45 * (F.down(i, t) ? 1 : l.h)) - m.hurt) : cl(l.h - m.hurt);
     }
     // what they do to the enemies, as in the log
     const l = plan.hits; for (; hitAt < l.length && l[hitAt][0] <= t; hitAt++) { const h = l[hitAt], m = g.mates[h[1]]; if (m.dead) continue; g.dealt[h[7]] += h[2]; g.done[h[1]] += h[2]; if (!(h[4] & 2)) { m.last = h[0]; const u = units[h[7]]; if (!m.melee && F.here(u, t)) g.fx.push({ kind: 'bolt', t: h[0], i: h[1], u: h[7] }); } }

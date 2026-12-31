@@ -1,6 +1,6 @@
 // Sonya Darkhallow: everything only she does. Her times and who was hit come from the pull, the rest is worked out live.
 // What a boss's file has to have: enc, id, name, raid; files = scripts of its own; reach = how near is melee; art = pictures of what hurts, by number; colors = of its casts; plain, dark (names); from = who does it if not the boss;
-// practice(), lap(), prepare() for the pull (pull.js); sim(g, s) with reset, where, away, up, minor, takes, tick, dangers, keep, edge, drag, busy (the healers can't heal just now), casts, ill, lit, won (sim.js); view(g, v) with draw (view.js).
+// practice(), lap(), prepare() for the pull (pull.js); sim(g, s) with reset, where, away, up, minor, takes, tick, dangers, round and stepped if there are traps, keep, edge, drag, busy (the healers can't heal just now), casts, ill, lit, won (sim.js); view(g, v) with draw (view.js).
 (function (G) {
 'use strict';
 const PI = Math.PI, TAU = PI * 2, V = '#a04dff', KN = '#efe4ff';
@@ -40,7 +40,7 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
     blasts.forEach((t, i) => { for (let j = 0; j < i % 3; j++) hurt.push([t, 2 + (i * 3 + j * 4) % 8, 3535, spell('Shadow Barrage'), 0, 0]); }); blinks.forEach((t, i) => hurt.push([t + 1, 2 + (i * 5 + 1) % 8, 2100, spell('Fan of Knives'), 0, 0]));
     const chase = ravens.map(([t, k], i) => [t, 2 + k, 2 + (i * 3 + 1) % 8]);
     return { id: 'sonya', name: 'Sonya Darkhallow', where: '', kill: true, len: LEN, c, room, units, raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase, press: [], power: [],
-      auras: [...nights.map((q) => [0, 'Deepening Shadows', q[1], q[2], 0, 0, []]), [-1, 'Assimilate', 254.5, 266, 0, -2, []]] };
+      auras: [...nights.map((q) => [0, 'Deepening Shadows', q[1], q[2], 0, 0, []]), [4, 'Trap of Night', 57.5, 63.5, 0, -2, []], [7, 'Trap of Night', 187, 193, 0, -2, []], [-1, 'Assimilate', 254.5, 266, 0, -2, []]] };
   },
 
   lap(P, end) { const stun = P.auras.find((a) => a[1] === 'Assimilate' && a[0] === -1); return { from: Math.max(stun ? stun[3] + 1 : 0, P.len - 63, P.len * .5), gap: 4 }; },
@@ -54,6 +54,8 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
     Object.assign(plan, { blasts: done('Shadow Barrage').map((t) => ({ s: start('Shadow Barrage', t), t, ...place(t - .1), bad: victims('Shadow Barrage', t - .4, t + .6) })),
       fans: done('Fan of Knives').map((t) => ({ s: Math.min(t - .3, done('Blink').findLast((b) => b <= t && b > t - 2) || t - .8), t, ...place(t), who: whose(t), bad: victims('Fan of Knives', t - .4, t + .4) })),
       kicks: done('Forceful Kick').map((t) => ({ t })), rays: all.filter((c) => c[2] === 'Mark of the Raven' && c[1] === 'start').map((c) => { const lap = laps.findLast((s) => c[0] >= from + s) || 0, q = (P.chase || []).find((k) => k[1] === c[3] && Math.abs(k[0] - c[0] + lap) < 1); return { t: c[0], u: c[3], who: q ? q[2] : -1, bad: victims('Mark of the Raven', c[0] + 2.8, c[0] + 13.5), burns: wrong.filter((h) => name(h) === 'Mark of the Raven' && h[0] > c[0] + 2.8 && h[0] < c[0] + 13.5 && h[1] !== me).length }; }),
+      // Who stepped on a trap: all it held at once, whoever stood in the middle of them first.
+      snares: P.auras.filter((a) => a[1] === 'Trap of Night' && a[0] >= 0).sort((a, b) => a[2] - b[2]).reduce((l, a) => { const q = l[l.length - 1]; if (q && a[2] - q.t < .3) q.who.push(a[0]); else l.push({ t: a[2], to: a[3], who: [a[0]] }); return l; }, []).map((q) => { const xy = (i) => at(D.raid[i].at, q.t).slice(1, 3), sum = (i) => q.who.reduce((n, k) => n + Math.hypot(xy(i)[0] - xy(k)[0], xy(i)[1] - xy(k)[1]), 0); return { ...q, who: q.who.filter((i) => i !== me).sort((a, b) => sum(a) - sum(b)) }; }).filter((q) => q.who.length),
       nights: done('Enveloping Shadows').map((t) => { const a = P.auras.filter((q) => q[1] === 'Deepening Shadows' && Math.abs(q[2] - t) < 2); return { s: start('Enveloping Shadows', t), t, e: a.length ? Math.max(...a.map((q) => q[3])) : t + 22 }; }) });
     D.auras = P.auras.filter((a) => /^(Deepening Shadows|Assimilate)$/.test(a[1]) && (a[0] < 0 || a[0] !== me));
     if (!D.auras.some((a) => a[1] === 'Deepening Shadows')) for (const q of plan.nights) D.auras.push([me, 'Deepening Shadows', q.t, q.e, 0, 0, []]);
@@ -63,12 +65,19 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
   sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, roll, any, off, flawless, random }) {
     const R = REPLAY, { cl, ease, lerp } = R, { F, plan, me } = g, { units, raid, D } = F, boss = units[0];
     const avatar = units.find((u) => u.name === 'Avatar of Vengeance'), statues = units.filter((u) => u.name === 'Guardian Effigy'), spirits = units.filter((u) => u.name === 'Spirit of Vengeance');
-    const gone = D.casts.filter((c) => c[2] === 'Assimilate' && c[1] === 'done').map((c) => c[0])[0] || 1e9, traps = R.traps, late = traps.map((w) => w.traps.map((q) => q.late));
+    const gone = D.casts.filter((c) => c[2] === 'Assimilate' && c[1] === 'done').map((c) => c[0])[0] || 1e9, traps = R.traps;
+    // The log's trapped raiders step on a trap where they stood. The room has none there, it leaves every spot free that somebody walked over: so this one comes up once nobody does any more.
+    if (!flawless && !random) for (const q of plan.snares) { const w = traps.find((w) => q.t >= w.from && q.t < w.to); if (!w) continue; const p = F.at(raid[q.who[0]].g, q.t); let up = w.from + .2; for (let t = w.from; t < q.t - .3; t += .1) if (raid.some((r, i) => i !== me && !F.down(i, t) && near(F.at(r.g, t), p, 1.9))) up = Math.min(t + .1, q.t - .4); q.trap = { x: p.x, z: p.z, u: 99, v: 99, kind: Math.floor(R.hash(q.t) * 3), turn: R.hash(q.t + 1) * TAU, late: up - w.from, free: q.who }; w.traps.push(q.trap); }
+    const late = traps.map((w) => w.traps.map((q) => q.late)), set = (t) => { const w = traps.find((q) => t >= q.from + .8 && t < q.to - .6); return w ? w.traps.filter((q) => !q.shut && t > w.from + q.late + .25) : []; };
+    // A trap shuts on whoever steps on it, and holds everybody within 4 yards of them.
+    const snap = (q, by, t, who = [], to = t + 6) => { const P = g.P; q.late = 1e9; q.shut = true;
+      if (by === P || !P.dead && !P.air && !P.pushed && P.root < t && near(P, by, TRAP)) { P.root = t + 6; P.pushed = null; if (t >= P.safe) P.stealth = false; P.ills['Trap of Night'] = { from: t, to: t + 6, art: 1305350 }; tell({ me: true, word: 'Rooted', name: 'Trap of Night', big: true }); }
+      for (const m of g.mates) if (m.i !== me && !m.dead && (m === by || who.includes(m.i) || !m.fly && m.root < t && near(m, by, TRAP))) { m.root = to; m.lure = m.fly = null; tell({ mate: m.i, word: 'Rooted', name: 'Trap of Night' }); } };
     const night = (t) => plan.nights.find((q) => t >= q.t && t < q.e);
     const reset = () => {
-      R.rays.length = 0; traps.forEach((w, k) => w.traps.forEach((q, n) => { q.late = late[k][n]; }));
+      R.rays.length = 0; traps.forEach((w, k) => w.traps.forEach((q, n) => { q.late = late[k][n]; q.shut = false; })); for (const q of plan.snares) q.done = false;
       g.barrages = plan.blasts.map((q) => ({ ...q, set: false })); g.fans = plan.fans.map((q) => ({ ...q, set: false })); g.kicks = plan.kicks.map((q) => ({ ...q })); g.calls = plan.rays.map((q) => ({ ...q }));
-      g.poolAt = 0; g.spheres = []; for (const u of spirits) { u.acts = []; u.spot = null; } g.gnaw = 0;
+      g.poolAt = 0; g.soakAt = 0; g.spheres = []; for (const u of spirits) { u.acts = []; u.spot = null; } g.gnaw = 0;
     };
     function where(t, p) {
       const n = night(t);
@@ -83,14 +92,14 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
     function tick(t) {
       const P = g.P;
       for (const q of g.barrages) {
-        if (!q.set && t >= q.s - .05) { q.set = true; const h = bossAt(q.s - .35), l = living().filter((i) => !near(pos(i), h, HOP)), you = l.includes(me) && Math.random() < YOU, p = you ? P : random ? pos(any(l.length ? l : living())) : null; if (p) { q.x = p.x; q.z = p.z; } q.bad = flawless || you && !random ? [] : clumsy(q, q.bad.length); boss.acts.push({ act: 'barrage', t: q.s, to: q.t + .15 }); }
+        if (!q.set && t >= q.s - .05) { q.set = true; const h = bossAt(q.s - .35), l = living().filter((i) => !near(pos(i), h, HOP)), you = l.includes(me) && Math.random() < YOU, p = you ? P : random ? pos(any(l.length ? l : living())) : null; q.moved = !!p; if (p) { q.x = p.x; q.z = p.z; } q.bad = flawless || you && !random ? [] : clumsy(q, q.bad.length); boss.acts.push({ act: 'barrage', t: q.s, to: q.t + .15 }); }
         if (!q.hit && t >= q.t) { q.hit = true; if (near(P, q, BLAST)) { wound(3540 * roll(), 'Shadow Barrage', true); thrown(q, 38, 1.25); } for (const i of living()) if (i !== me && !q.bad.includes(i) && g.mates[i].root > t && near(g.mates[i], q, BLAST)) wrong(i, .5, 'Shadow Barrage', true); for (const i of q.bad) { wrong(i, .55, 'Shadow Barrage'); const m = g.mates[i]; if (random && !flawless && m.root < t) { const d = Math.hypot(m.x - q.x, m.z - q.z) || 1; m.fly = { t, x: (m.x - q.x) / d * 30, z: (m.z - q.z) / d * 30 }; } } g.shake = { at: g.now, k: .55 }; }
       }
       // the puddles her Barrages leave stay for the whole fight
       if (!P.air && g.barrages.some((q) => q.hit && t > q.t + .6 && near(P, q, POOL))) { P.ills['Shadow Pool'] = { from: t, to: t + .2, art: 1305053, bare: true }; if (t >= g.poolAt) { g.poolAt = t + 1; wound(515, 'Shadow Pool'); } }
       for (const q of g.fans) {
         // She blinks to a raider at least 10 yards from her: the log's if they are far enough now, else any who is. With everybody closer she can't (80 Fans in three nights: never one closer).
-        const aim = () => { const h = q.from, l = living().filter((i) => raid[i].role !== 'tank' && Math.hypot(pos(i).x - h.x, pos(i).z - h.z) >= HOP), as = !random && l.includes(q.who); q.off = !l.length; if (q.off) { q.x = h.x; q.z = h.z; q.bad = []; return; } if (!as) q.who = any(l); q.x = pos(q.who).x; q.z = pos(q.who).z; q.bad = flawless ? [] : as ? q.bad : random ? clumsy(q, q.bad.length) : q.who === me ? [] : [q.who]; };
+        const aim = () => { const h = q.from, l = living().filter((i) => raid[i].role !== 'tank' && Math.hypot(pos(i).x - h.x, pos(i).z - h.z) >= HOP), as = !random && l.includes(q.who); q.off = !l.length; if (q.off) { q.x = h.x; q.z = h.z; q.bad = []; return; } if (!as) { q.who = any(l); q.moved = true; } q.x = pos(q.who).x; q.z = pos(q.who).z; q.bad = flawless ? [] : as ? q.bad : random ? clumsy(q, q.bad.length) : q.who === me ? [] : [q.who]; };
         if (!q.set && t >= q.s - 1.2) { q.set = true; q.from = { x: g.boss.x, z: g.boss.z }; aim(); }
         if (!q.gone && t >= q.s) { q.gone = true; q.from = { x: g.boss.x, z: g.boss.z }; if (q.off || q.who === me || Math.hypot(q.x - g.boss.x, q.z - g.boss.z) < HOP) aim(); if (q.off) q.hit = true; else { boss.acts.push({ act: 'fan', t: q.t }); g.boss = bossAt(t); } }
         if (!q.hit && t >= q.t) { q.hit = true; if (near(P, q, FAN)) { wound(1850 * roll(), 'Fan of Knives', true); if (!P.dead) P.ills['Fan of Knives'] = { from: t, to: t + 15.1, next: t + 3, n: 1230, art: 1292396 }; } for (const i of q.bad) wrong(i, .32, 'Fan of Knives'); }
@@ -103,7 +112,11 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
           if (t >= (q.burn || q.s)) { q.burn = t + 1; if (near(P, q, BEAM)) wound(1700 * roll(), 'Mark of the Raven', true); for (const i of q.bad) if (q.burns > 0 && near(g.mates[i], q, BEAM + 1.5)) { q.burns--; wrong(i, .26, 'Mark of the Raven'); } if (random && q.burns <= 0) q.bad = []; } }
       }
       const n = night(t); if (n && t >= (g.gnaw || 0) || g.gnaw > t + 2) { g.gnaw = t + 1; if (n) wound(138 + Math.random() * 7, 'Deepening Shadows'); } if (n) P.ills['Deepening Shadows'] = { from: n.t, to: n.e, art: 603 };
-      const w = traps.find((q) => t >= q.from + .8 && t < q.to - .6); if (w && !P.air && P.root < t) for (const q of w.traps) if (q.late < 9 && near(P, q, 1.3)) { q.late = 1e9; P.root = t + 6; P.pushed = null; if (t >= P.safe) P.stealth = false; P.ills['Trap of Night'] = { from: t, to: t + 6, art: 1305350 }; tell({ me: true, word: 'Rooted', name: 'Trap of Night', big: true }); for (const m of g.mates) if (m.i !== me && !m.dead && near(m, P, TRAP)) { m.root = t + 6; tell({ mate: m.i, word: 'Rooted', name: 'Trap of Night' }); } break; }
+      const live = set(t), far = (m, q) => Math.hypot(q.x - m.x, q.z - m.z); if (!P.air && P.root < t) { const q = live.find((q) => near(P, q, 1.3)); if (q) snap(q, P, t); }
+      if (!flawless) for (const q of plan.snares) if (!q.done && t >= q.t) { q.done = true; if (!random) { if (q.trap && !q.trap.shut) snap(q.trap, g.mates[q.who[0]], t, q.who, q.to); continue; }
+        // random targets: as often as in the log somebody walks into one, whoever is nearest
+        const free = live.filter((q) => !q.shut), c = g.mates.filter((m) => m.i !== me && !m.dead && !m.fly && m.root < t && raid[m.i].role !== 'tank').flatMap((m) => free.map((q) => ({ m, q, d: far(m, q) }))).sort((a, b) => a.d - b.d)[0]; if (c) c.m.lure = { q: c.q, to: t + 3 }; }
+      if (t >= g.soakAt || g.soakAt > t + 2) { g.soakAt = t + 1; for (const m of g.mates) if (m.i !== me && !m.dead && !m.fly && g.barrages.some((q) => q.hit && t > q.t + 1.5 && near(m, q, POOL - .4))) wrong(m.i, .08, 'Shadow Pool'); }
       ghosts(t);
     }
 
@@ -118,8 +131,8 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
     }
 
     function dangers(t) {
-      const bad = []; for (const q of g.barrages) if (q.set && t < q.t) bad.push({ q, r: BLAST + 1.5, bad: q.bad }); else if (q.hit) bad.push({ q, r: POOL + .7, bad: [] });
-      for (const q of g.fans) if (q.set && !q.off && t < q.t) bad.push({ q, r: FAN + 1, bad: q.bad }); for (const q of g.calls) if (q.set && t < q.e) bad.push({ q, r: BEAM + 2.5, bad: q.bad, soft: t < q.s });
+      const bad = []; for (const q of g.barrages) if (q.set && t < q.t) bad.push({ q, r: BLAST + 1.5, bad: q.bad, anyhow: q.moved }); else if (q.hit) bad.push({ q, r: POOL + .7, bad: [], anyhow: true });
+      for (const q of g.fans) if (q.set && !q.off && t < q.t) bad.push({ q, r: FAN + 1, bad: q.bad, anyhow: q.moved }); for (const q of g.calls) if (q.set && t < q.e) bad.push({ q, r: BEAM + 2.5, bad: q.bad, soft: t < q.s });
       return bad;
     }
     // The platform has a rim; who isn't the player (l = where the log has them) may be past it if the log says so. And nobody walks through a statue.
@@ -128,7 +141,9 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
       for (const u of statues) { const p = F.at(u.g, g.t), d = Math.hypot(x - p.x, z - p.z); if (d < 3.2) { x = p.x + (x - p.x) * 3.2 / (d || 1); z = p.z + (z - p.z) * 3.2 / (d || 1); } }
       return [x, z];
     }
-    return { reset, where, tick, dangers, keep, night, away: (t) => !!night(t), up: (u, t) => u.name !== 'Guardian Effigy' && t < gone, minor: (u) => u.name === 'Spirit of Vengeance', takes: (u) => (u === 0 && avatar && g.t > avatar.from && g.t < gone ? .01 : 1), drag: () => null,
+    // Teammates go round the traps, and one who lands on one all the same is held like the player.
+    const round = (t) => set(t + .8).map((q) => ({ q, r: 2.4, free: q.free || [] })), stepped = (m, t) => { if (flawless || m.fly || m.root > t) return; const q = set(t).find((q) => !(q.free && q.free.includes(m.i)) && near(m, q, 1.3)); if (q) snap(q, m, t); };
+    return { reset, where, tick, dangers, round, stepped, keep, night, away: (t) => !!night(t), up: (u, t) => u.name !== 'Guardian Effigy' && t < gone, minor: (u) => u.name === 'Spirit of Vengeance', takes: (u) => (u === 0 && avatar && g.t > avatar.from && g.t < gone ? .01 : 1), drag: () => null,
       edge: (x, z) => { const c = Math.hypot(x - MX, z - MZ); return c > 42 ? [(x - MX) / c, (z - MZ) / c] : null; },
       ill: (i, t) => (i === me ? [] : (g.calls.some((q) => q.set && q.who === i && t < q.e) ? [1310753] : []).concat(night(t) ? [603] : [])), lit: (t) => new Set(g.calls.filter((q) => q.set && t < q.e).map((q) => q.who)),
       casts: () => [...g.barrages.filter((q) => q.set).map((q) => ({ name: 'Shadow Barrage', from: q.s, to: q.t })), ...g.fans.filter((q) => q.gone && !q.off).map((q) => ({ name: 'Fan of Knives', from: Math.min(q.t - .4, q.s + .4), to: q.t }))], won: () => { R.rays.length = 0; } };
