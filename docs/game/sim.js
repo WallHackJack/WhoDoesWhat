@@ -8,8 +8,13 @@ const RUN = 7, LEAD = 3;
 
 G.sim = (plan, how) => {
   const F = R.fight, { units, raid, D } = F, me = plan.me, boss = units[0], flawless = how.mates === 'flawless', random = how.aims === 'random';
+<<<<<<< HEAD
   const B = G.boss, first = B.first || 0, REACH = B.reach, nigh = (u) => (B.reaches && units[u] ? B.reaches(units[u]) : REACH) /* how near is melee to that enemy */, baseActs = boss.acts.slice(); let b = null, s = null; // the boss's own side of the fight and the spec's, each from its file
   const S = G.spec, NEAR = S.near || 6, powers = Object.entries(S.powers);
+=======
+  const B = G.boss, REACH = B.reach, baseActs = boss.acts.slice(); let b = null, s = null; // the boss's own side of the fight and the spec's, each from its file
+  const S = G.spec, START = Math.max(S.near || 6, B.start || 0) /* a big one can't be begun at from inside it */, powers = Object.entries(S.powers);
+>>>>>>> origin/main
   const g = { plan, how, F, me, hears: [] }, hear = (kind, o) => { for (const f of g.hears) f(kind, o); }; // what grade.js and mark.js follow the player by
   let hitAt = 0;
   const say = (s) => { g.error = { s, at: performance.now() }; }, went = (name, no) => { if (no) for (let i = g.went.length - 1; i >= 0; i--) { const q = g.went[i]; if (q.name !== name) continue; if (!q.no || g.now - q.at > 4) break; q.no = no; q.at = q.again = g.now; return; } /* failing again shakes the crossed-out icon already there */ g.went.push({ name, no, at: g.now }); if (g.went.length > 8) g.went.shift(); }, alive = (i) => !g.mates[i].dead, tell = (o) => { o.at = g.now; g.floats.push(o); if (g.floats.length > 80) g.floats.shift(); };
@@ -20,8 +25,13 @@ G.sim = (plan, how) => {
     boss.acts = baseActs.slice(); boss.dies = 1e9;
     g.mates = raid.map((r, i) => { const p = F.at(r.g, 0); return { i, x: p.x, z: p.z, ox: 0, oz: 0, f: p.f, d: 0, v: 0, hp: 1, hurt: 0, dead: null, last: -9, next: 9, root: -99, fly: null, melee: r.role === 'tank' || r.role === 'melee' }; });
     // the player starts where the one they stand in for did, but close enough to her to open right away
+<<<<<<< HEAD
     const w = F.at(raid[me].g, -1), o = F.at(units[first].g, 0); let dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz) || 1; dx *= NEAR / d; dz *= NEAR / d; let x = o.x + dx, z = o.z + dz; [x, z] = b.keep(x, z, 3.5);
     g.P = { x, z, y: 0, vy: 0, f: Math.atan2(-(o.z - z), o.x - x), d: 0, v: 0, hp: S.hp, max: S.hp, points: 0, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: false, hidden: 0, foe: first, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, safe: -99, root: -99, dead: null, air: false };
+=======
+    const w = F.at(raid[me].g, -1), o = F.at(boss.g, 0); let dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz) || 1; dx *= START / d; dz *= START / d; let x = o.x + dx, z = o.z + dz; [x, z] = b.keep(x, z, 3.5);
+    g.P = { x, z, y: 0, vy: 0, f: Math.atan2(-(o.z - z), o.x - x), d: 0, v: 0, hp: S.hp, max: S.hp, points: 0, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: false, hidden: 0, foe: 0, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, safe: -99, root: -99, dead: null, air: false };
+>>>>>>> origin/main
     for (const [k, q] of powers) g.P[k] = q.start; if (s.reset) s.reset(g.P);
     for (const u of units) if (u.live) Object.assign(u, { from: 1e9, dies: 1e9, show: [1e9, 1e9], acts: [], spot: null });
     g.nextHeal = 0; b.reset(); g.queued = null; g.shake = null; g.boss = bossAt(-1); hear('reset');
@@ -50,8 +60,17 @@ G.sim = (plan, how) => {
   };
   const miss = (u, name, how) => { tell({ u, word: how, name, mine: true }); hear('miss', { u, name }); };
   const behind = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(g.P.z - b.z), g.P.x - b.x), b.f) > PI / 2; }, facing = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(b.z - g.P.z), b.x - g.P.x), g.P.f) < PI / 2; };
+<<<<<<< HEAD
   const far = (u) => { const b = g.state(units[u], g.t); return Math.hypot(b.x - g.P.x, b.z - g.P.z, b.y > 3 ? b.y : 0); };
   g.reach = (a) => { const r = nigh(g.P.foe); return a.far && a.far > 5 ? a.far + r - 5 : r; }; g.far = far;
+=======
+  const far = (u) => { const b = g.state(units[u], g.t); return Math.hypot(b.x - g.P.x, b.z - g.P.z); };
+  // How near one has to be: a boss's size counts, an add has its own (b.size). What hangs in the air (b.high) is out of reach of weapons.
+  const wide = (u) => (b.size ? b.size(units[u]) : REACH), high = (u) => !!b.high && b.high(units[u], g.t), arm = (u) => (high(u) ? -1 : wide(u));
+  g.reach = (a, u = g.P.foe) => (u < 0 ? REACH : a.far && a.far > 5 ? a.far + wide(u) - 5 : arm(u)); g.far = far; g.high = high;
+  // Running in fear for `len` seconds: no key and no ability works (but one with `fearless`), unless the spec can't be frightened just now.
+  g.fear = (len, by, art) => { const P = g.P, t = g.t; if (P.dead || g.over) return false; if (s.fearless && s.fearless()) { tell({ me: true, word: 'Immune', name: by }); return false; } P.fled = t + len; P.flee = null; P.run = null; P.stealth = false; g.queued = null; P.fright = art; P.ills[by] = { from: t, to: t + len, art }; tell({ me: true, word: 'Feared', name: by, big: true }); return true; };
+>>>>>>> origin/main
   const act = () => { g.P.last = g.t; };
   Object.assign(g, {
     land(name) { const u = g.P.foe; act(); if (Math.random() < .03) { miss(u, name, Math.random() < .5 ? 'Miss' : 'Dodge'); if (s.missed) s.missed(name, g.paid); return false; } return true; },
@@ -69,7 +88,11 @@ G.sim = (plan, how) => {
   const lacks = (a) => g.cost(a) > g.P[g.kind(a)], GCD = g.gcd = () => (S.gcd || 1.5) / (s.haste ? s.haste() : 1);
   // Why something can't be pressed now, or ''
   g.why = (a, on) => {
+<<<<<<< HEAD
     const P = g.P, t = g.t, w = P.foe >= 0 && units[P.foe]; if (P.dead) return 'You are dead'; if (P.held && t < P.held.to) return P.held.why || "Can't do that while incapacitated"; if (a.dagger) return 'Must have a Dagger equipped in the main hand'; if (a.no) return a.no; if (a.count && (P.used[a.name] || 0) >= a.count) return 'No charges remain';
+=======
+    const P = g.P, t = g.t, w = P.foe >= 0 && units[P.foe]; if (P.dead) return 'You are dead'; if (P.fled > t && !a.fearless) return 'You are fleeing'; if (a.dagger) return 'Must have a Dagger equipped in the main hand'; if (a.no) return a.no; if (a.count && (P.used[a.name] || 0) >= a.count) return 'No charges remain';
+>>>>>>> origin/main
     if (g.left(a.name) > 0 && !(a.name === 'Stealth' && P.stealth)) return 'Ability is not ready yet'; if (a.gcd !== false && P.gcd > t) return ' '; if (a.calm && t >= 0 && !P.stealth) return "You can't do that while in combat"; if (s.why) { const no = s.why(a, on); if (no) return no; }
     if (a.foe) { if (!w || !g.up(w)) return 'You have no target'; if (a.open && !P.stealth && !(s.opens && s.opens(a))) return 'Must be in Stealth'; if (a.ends && !P.points) return 'That ability requires combo points'; }
     if (lacks(a)) return `Not enough ${g.kind(a)}`; if (a.foe) { if (far(P.foe) > g.reach(a)) return 'Out of range'; if (!facing(P.foe)) return 'Target needs to be in front of you'; if (a.back && !behind(P.foe)) return 'You must be behind your target'; }
@@ -77,7 +100,11 @@ G.sim = (plan, how) => {
   };
   // How its button looks: 'no' = can't be used at all now, 'far' = out of range, 'off' = wrong side or not facing, 'poor' = energy, '' = ready (or only waiting for its cooldown)
   g.look = (a) => {
+<<<<<<< HEAD
     const P = g.P, w = P.foe >= 0 && units[P.foe]; if (P.dead || P.held && g.t < P.held.to || g.over || a.dagger || a.no || a.count && (P.used[a.name] || 0) >= a.count || a.calm && g.t >= 0 && !P.stealth) return 'no';
+=======
+    const P = g.P, w = P.foe >= 0 && units[P.foe]; if (P.dead || g.over || P.fled > g.t && !a.fearless || a.dagger || a.no || a.count && (P.used[a.name] || 0) >= a.count || a.calm && g.t >= 0 && !P.stealth) return 'no';
+>>>>>>> origin/main
     if (a.foe && (!w || !g.up(w)) || a.open && !P.stealth && !(s.opens && s.opens(a)) || a.ends && !P.points) return 'no'; const own = s.look ? s.look(a) : ''; if (own) return own; if (a.foe && far(P.foe) > g.reach(a)) return 'far';
     return lacks(a) ? 'poor' : a.foe && (!facing(P.foe) || a.back && !behind(P.foe)) ? 'off' : '';
   };
@@ -93,7 +120,7 @@ G.sim = (plan, how) => {
   // It goes off: paid, on cooldown, done. gcd = false if the global cooldown was started already.
   g.fire = (a, on, gcd = a.gcd) => {
     const P = g.P, { name } = a, kind = g.kind(a); g.paid = g.cost(a); hear('press', { name, on, kind, energy: P[kind], cost: g.paid, points: P.points, u: a.foe ? P.foe : -1 }); if (g.paid) P[kind] -= g.paid; if (s.paid) s.paid(a); if (gcd !== false) P.gcd = g.t + (gcd || GCD()); if (a.cd) P.cds[a.group || a.name] = { from: g.t, to: g.t + a.cd }; if (a.count) P.used[name] = (P.used[name] || 0) + 1;
-    if (a.immune) { act(); miss(P.foe, name, 'Immune'); } else a.use(g, P.points, on);
+    if (a.fearless && P.fled > g.t) { P.fled = -99; for (const k in P.ills) if (P.ills[k].art === P.fright) delete P.ills[k]; } if (a.immune) { act(); miss(P.foe, name, 'Immune'); } else a.use(g, P.points, on);
     if (s.after) s.after(a);
     if (a.foe && !a.hush) { P.stealth = false; P.auto = true; }
     hear('pressed', { name });
@@ -123,7 +150,7 @@ G.sim = (plan, how) => {
 
   // ---- the others: the log's way, but out of what is bad if they know better ----
   function teammates(t, dt) {
-    const bad = b.dangers(t); // [{ q: a place, r: how near is bad, bad: who stays in it all the same, soft, anyhow: also out of it in a fight with the log's mistakes }]
+    const bad = b.dangers(t); // [{ q: a place, or from(x, z) => the nearest point of something long, r: how near is bad, bad: who stays in it all the same, soft, anyhow: also out of it in a fight with the log's mistakes }]
     const calm = flawless || random, heed = calm ? bad : bad.filter((h) => h.anyhow), round = b.round ? b.round(t) : []; // round: small things to walk round, [{ q, r, free: who walks over it }]
     for (const m of g.mates) {
       const i = m.i; if (i === me) continue; const l = F.at(raid[i].g, t); if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead) m.dead = null;
@@ -132,9 +159,15 @@ G.sim = (plan, how) => {
       if (m.fly) { if (t < m.fly.t + 1.2) { m.ox += m.fly.x * dt; m.oz += m.fly.z * dt; } else m.fly = null; }
       let x = l.x, z = l.z, wx = 0, wz = 0, run = false; const cx = l.x + m.ox, cz = l.z + m.oz; if (m.lure && (t > m.lure.to || m.lure.q.shut)) m.lure = null;
       if (m.lure) { wx = m.lure.q.x - cx; wz = m.lure.q.z - cz; run = true; }
+<<<<<<< HEAD
       else for (const h of heed) { if (h.only !== undefined && h.only !== i) continue; let dx = cx - h.q.x, dz = cz - h.q.z, d = Math.hypot(dx, dz); if (d < .1) { dx = Math.cos(i * 2.4); dz = Math.sin(i * 2.4); d = 1; } if (h.bad.includes(i)) { if (d > h.r * .45 && d < 40) { wx -= dx / d; wz -= dz / d; run = true; } } else if (d < h.r) { const e = b.edge(cx, cz); if (e) { dx -= e[0] * d * 1.2; dz -= e[1] * d * 1.2; d = Math.hypot(dx, dz) || 1; } wx += dx / d; wz += dz / d; run = true; } }
       if (run) { const n = Math.hypot(wx, wz) || 1; m.ox += wx / n * 8 * dt; m.oz += wz / n * 8 * dt; }
       else if (!m.fly && (m.ox || m.oz)) { const o = Math.hypot(m.ox, m.oz), k = Math.max(0, 1 - 5 * dt / (o || 1)), nx = l.x + m.ox * k, nz = l.z + m.oz * k; if (!heed.some((h) => !h.bad.includes(i) && (h.only === undefined || h.only === i) && Math.hypot(nx - h.q.x, nz - h.q.z) < h.r + .3)) { m.ox *= k; m.oz *= k; } }
+=======
+      else for (const h of heed) { const q = h.from ? h.from(cx, cz) : h.q; let dx = cx - q.x, dz = cz - q.z, d = Math.hypot(dx, dz); if (d < .1) { dx = Math.cos(i * 2.4); dz = Math.sin(i * 2.4); d = 1; } if (h.bad.includes(i)) { if (d > h.r * .45 && d < 40) { wx -= dx / d; wz -= dz / d; run = true; } } else if (d < h.r) { const e = b.edge(cx, cz); if (e) { dx -= e[0] * d * 1.2; dz -= e[1] * d * 1.2; d = Math.hypot(dx, dz) || 1; } wx += dx / d; wz += dz / d; run = true; } }
+      if (run) { const n = Math.hypot(wx, wz) || 1; m.ox += wx / n * 8 * dt; m.oz += wz / n * 8 * dt; }
+      else if (!m.fly && (m.ox || m.oz)) { const o = Math.hypot(m.ox, m.oz), k = Math.max(0, 1 - 5 * dt / (o || 1)), nx = l.x + m.ox * k, nz = l.z + m.oz * k; if (!heed.some((h) => { if (h.bad.includes(i)) return false; const q = h.from ? h.from(nx, nz) : h.q; return Math.hypot(nx - q.x, nz - q.z) < h.r + .3; })) { m.ox *= k; m.oz *= k; } }
+>>>>>>> origin/main
       if (m.ox || m.oz) {
         if (!m.fly) for (const h of round) if (!(m.lure && m.lure.q === h.q) && !h.free.includes(i)) { const dx = l.x + m.ox - h.q.x, dz = l.z + m.oz - h.q.z, d = Math.hypot(dx, dz) || .01; if (d < h.r) { const k = Math.min(h.r - d, 14 * dt), s = d < h.r - .1 ? 5 * dt : 0; m.ox += dx / d * k - dz / d * s; m.oz += dz / d * k + dx / d * s; } }
         x = l.x + m.ox; z = l.z + m.oz; const [X, Z] = b.keep(x, z, 1.5, l); if (X !== x || Z !== z) { x = X; z = Z; m.ox = x - l.x; m.oz = z - l.z; }
@@ -156,17 +189,30 @@ G.sim = (plan, how) => {
     if (P.pushed) { const k = Math.min(1, (t - P.pushed.t) / P.pushed.time); if (k >= 1) P.pushed = null; else { fx = Math.cos(P.pushed.a) * P.pushed.v * (1 - k * .4); fz = -Math.sin(P.pushed.a) * P.pushed.v * (1 - k * .4); } }
     // a Charge: P.run = { x, z, v: yards a second, done() }, straight there whatever the keys say
     else if (P.run) { const q = P.run, dx = q.x - P.x, dz = q.z - P.z, d = Math.hypot(dx, dz); if (d < Math.max(.3, q.v * dt) || P.root > t || t > (q.until = q.until || t + 3)) { P.run = null; if (q.done) q.done(); } else { fx = dx / d * q.v; fz = dz / d * q.v; P.f = Math.atan2(-dz, dx); } }
+<<<<<<< HEAD
     else if (P.root < t && !held && (fwd || side)) { const n = Math.hypot(fwd, side), sp = (fwd < 0 ? 4.5 : RUN) * (s.speed ? s.speed() : 1) * (b.pace ? b.pace() : 1); fx = (c * fwd - e * side) / n * sp; fz = (e * fwd + c * side) / n * sp; if (P.stealth === 'Shadowmeld') P.stealth = false; }
+=======
+    else if (P.fled > t) { if (P.root < t) { if (!P.flee || t >= P.flee.to) P.flee = { a: P.flee ? P.flee.a + (Math.random() - .5) * 2.4 : Math.atan2(-(P.z - g.boss.z), P.x - g.boss.x) + (Math.random() - .5) * 3, to: t + .7 + Math.random() * .7 }; P.f = P.flee.a; fx = Math.cos(P.f) * 5.5; fz = -Math.sin(P.f) * 5.5; } }
+    else if (P.root < t && (fwd || side)) { const n = Math.hypot(fwd, side), sp = (fwd < 0 ? 4.5 : RUN) * (s.speed ? s.speed() : 1); fx = (c * fwd - e * side) / n * sp; fz = (e * fwd + c * side) / n * sp; if (P.stealth === 'Shadowmeld') P.stealth = false; }
+>>>>>>> origin/main
     // A jump keeps going where it was going: half the speed it began with, half what the keys said in its first 0.2 seconds.
     if (P.pushed) P.leap = null; else if (P.leap) { const q = P.leap; if (q.dt < .2) { q.dt += dt; q.sx += fx * dt; q.sz += fz * dt; } const k = Math.min(1, q.dt / .2) / 2, n = q.dt || 1; fx = lerp(q.x, q.sx / n, k); fz = lerp(q.z, q.sz / n, k); }
     const own = Math.hypot(fx, fz), drag = held ? null : b.drag(t); if (drag) { fx += drag[0]; fz += drag[1]; }
     let [x, z] = b.keep(P.x + fx * dt, P.z + fz * dt, 0);
     if (G.ground(x, z) > P.y + 1) { x = P.x; z = P.z; } const step = Math.hypot(x - P.x, z - P.z); P.v = drag ? own : step / (dt || 1); P.back = fwd < 0; P.d += step * (fwd < 0 ? -1 : 1); P.x = x; P.z = z; const y = G.ground(x, z);
+<<<<<<< HEAD
     if (keys.jump && !P.air && P.root < t) { P.vy = 8.6; P.leap = { x: fx, z: fz, dt: 0, sx: 0, sz: 0 }; } keys.jump = false; if (held) { P.y = y + (P.held.y || 0); P.air = false; } else if (P.vy > 0 || P.y > y + .35) { P.air = true; P.y += P.vy * dt; P.vy -= 24 * dt; if (P.y <= y && P.vy < 0) { P.y = y; P.vy = 0; P.air = false; P.leap = null; } } else { P.y = y; P.vy = 0; P.air = false; P.leap = null; }
+=======
+    if (keys.jump && !P.air && P.root < t && !(P.fled > t)) { P.vy = 8.6; P.leap = { x: fx, z: fz, dt: 0, sx: 0, sz: 0 }; } keys.jump = false; if (P.vy > 0 || P.y > y + .35) { P.air = true; P.y += P.vy * dt; P.vy -= 24 * dt; if (P.y <= y && P.vy < 0) { P.y = y; P.vy = 0; P.air = false; P.leap = null; } } else { P.y = y; P.vy = 0; P.air = false; P.leap = null; }
+>>>>>>> origin/main
     for (const [k, q] of powers) P[k] = cl(P[k] + (typeof q.gain === 'function' ? q.gain(P, t) : q.gain || 0) * dt, 0, g.most(k)); if (s.moved) s.moved(own); if (P.stealth && t > P.hidden) P.stealth = false; for (const k in P.buffs) if (t >= P.buffs[k].to) delete P.buffs[k];
     if (P.foe >= 0 && !g.up(units[P.foe])) { const away = P.foe; if (b.next) P.foe = b.next(away); else if (away !== 0 || g.over) { P.foe = 0; } } if (s.tick) s.tick(t, dt); if (g.queued && P.gcd <= t && !(P.busy > t)) { const q = g.queued; g.queued = null; if (t - q.t < .5) g.press(q.name, q.on); }
     // white hits
+<<<<<<< HEAD
     const sw = s.swings && s.swings(), can = sw && P.auto && !held && t >= 0 && !(P.stealth && t < P.safe) && P.foe >= 0 && g.up(units[P.foe]) && far(P.foe) <= nigh(P.foe) && facing(P.foe);
+=======
+    const sw = s.swings && s.swings(), can = sw && P.auto && t >= 0 && !(P.stealth && t < P.safe) && P.foe >= 0 && g.up(units[P.foe]) && far(P.foe) <= arm(P.foe) && !(P.fled > t) && facing(P.foe);
+>>>>>>> origin/main
     if (can) P.stealth = false; if (can) for (const [k, every, n, off] of sw.hands) if (t >= (P[k] || 0)) { P[k] = t + every / (sw.quick || 1); act(); if (s.swing && s.swing(k, P.foe)) continue; const q = Math.random(), front = !behind(P.foe); if (q < off) miss(P.foe, 'Melee', 'Miss'); else if (q < (front ? .22 : .1)) miss(P.foe, 'Melee', front && Math.random() < .6 ? 'Parry' : 'Dodge'); else { const big = Math.random() < crit('Melee'); deal(P.foe, n * might('Melee') * roll() * (big ? 2 : 1), 'Melee', { big }); if (s.struck) s.struck(k); } }
     P.next = can ? Math.min(...sw.hands.map((q) => P[q[0]] || 0)) - t : 9;
   }
