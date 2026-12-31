@@ -26,6 +26,8 @@ const HOST = 'forever';
 const FIRST = 40;
 // The places for raids at the top of the page, the last one for the way to them all.
 const LATEST = 5;
+// A raid of one quick boss still took this long, or its gold per hour would say nothing.
+const SHORTEST = 1800;
 
 const remembered = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const remember = (key, value) => { try { localStorage.setItem(key, value); } catch (e) { console.warn(e); } };
@@ -65,13 +67,13 @@ async function digest({ result, importText }) {
     pulls: result.pulls.map((p) => {
       // Who was there, where the raid's fights are known in full.
       const there = p.detail ? Object.keys(p.detail.gear || {}).map(displayName) : [...(p.there || [])];
-      return { enc: p.enc, at: p.at, boss: p.boss, kill: p.kill, uses: usesOf(p.uses), lost: usesOf(p.lost), there: there.length ? new Set(there) : null };
+      return { enc: p.enc, at: p.at, seconds: p.seconds, boss: p.boss, kill: p.kill, uses: usesOf(p.uses), lost: usesOf(p.lost), there: there.length ? new Set(there) : null };
     }) };
 }
 
 // Unpacking a raid takes a third of a second, so its digest is kept too, in a store of its own.
 // A raid read again gets a new id. Raise DIGEST with any change to what digest() makes.
-const DIGEST = 3, STORE = 'digests';
+const DIGEST = 4, STORE = 'digests';
 const digests = new Map();
 let base = null;
 const answer = (request) => new Promise((done, failed) => {
@@ -111,14 +113,23 @@ async function forget(kept) {
 // All of them as one
 // ---------------------------------------------------------------------------
 
+// How long a raid lasted, in seconds: from the start of its first pull to the end of its last. Links
+// and older guild files don't have every time, so it is at least what they say.
+function lengthOf({ pulls }) {
+  const timed = pulls.filter((p) => Number.isFinite(p.at));
+  const span = timed.length ? Math.max(...timed.map((p) => p.at + (p.seconds || 0))) - Math.min(...timed.map((p) => p.at)) : 0;
+  return Math.max(SHORTEST, span, pulls.reduce((sum, p) => sum + (p.seconds || 0), 0));
+}
+
 // `raids` is [{ raid, sums }], oldest first. In the shape of one raid's result for report.js,
-// with `pulls` a line for each boss, and `people`: { [who] = { at: Set of raid numbers, kills, wipes } }.
+// with `pulls` a line for each boss, and `people`: { [who] = { at: Set of raid numbers, seconds, kills, wipes } }.
 function together(raids, prices = WDW.PRICES) {
   const out = { all: {}, carried: {}, trashLost: {}, classes: {}, specs: {}, pulls: [], people: {}, kills: 0, wipes: 0,
     prices: Object.assign({}, ...raids.map((r) => r.sums.prices), prices) };
   const bosses = new Map();
   const add = (into, key, uses) => { into[key] = WDW.mergeUses(into[key], uses); };
   raids.forEach(({ sums }, n) => {
+    const seconds = lengthOf(sums);
     add(out, 'all', sums.all);
     add(out, 'trashLost', sums.trashLost);
     // As they last played.
@@ -128,8 +139,9 @@ function together(raids, prices = WDW.PRICES) {
       (mine[spell] = mine[spell] || []).push(sums.carried[who][spell]);
     }
     for (const who of new Set([...Object.keys(sums.classes), ...Object.keys(sums.all)])) {
-      const mine = out.people[who] = out.people[who] || { at: new Set(), kills: 0, wipes: 0 };
+      const mine = out.people[who] = out.people[who] || { at: new Set(), seconds: 0, kills: 0, wipes: 0 };
       mine.at.add(n);
+      mine.seconds += seconds;
       for (const p of sums.pulls) if (!p.there || p.there.has(who)) mine[p.kill ? 'kills' : 'wipes']++;
     }
     for (const p of sums.pulls) {
@@ -184,6 +196,21 @@ function tally(sum, raids, who) {
   const absent = missed.length ? `Missed: ${missed.slice(0, 8).join('; ')}${missed.length > 8 ? ` and ${missed.length - 8} more` : ''}` : '';
   WDW.tip(box, { name: displayName(who), line: [...lines.map((l) => l.join(' ')), absent].filter(Boolean).join('. '),
     draw: () => [el('div', 'list', ...lines.flat().map((text) => el('span', '', text))), ...(absent ? [el('p', '', absent)] : [])] });
+  return box;
+}
+
+// What somebody's gold comes to for each hour of the raids they came to.
+const HOURLY = 'Gold spent, divided by the hours of the raids they came to. A raid runs from its first boss pull to the end of its last, and counts as at least half an hour.';
+function hourly(sum, who, copper) {
+  const { seconds } = sum.people[who], minutes = Math.round(seconds / 60);
+  const box = el('div', 'cost hourly', WDW.money(copper / seconds * 3600));
+  const over = `Over ${minutes >= 60 ? `${Math.floor(minutes / 60)} h ` : ''}${minutes % 60} min of raids`;
+  WDW.tip(box, { name: 'Gold per hour', line: `${over}. ${HOURLY}`, draw: () => [el('p', '', over), el('p', '', HOURLY)] });
+  return box;
+}
+function columns() {
+  const box = el('div', 'columns', el('span', ''), el('span', '', 'Gold spent'), el('span', 'hint', 'Per hour'), el('span', '', 'Raids, kills and wipes'));
+  WDW.tip(box.children[2], { name: 'Gold per hour', line: HOURLY, draw: () => [el('p', '', HOURLY)] });
   return box;
 }
 
@@ -406,13 +433,14 @@ function drawFile() {
 // The page: `raids` added up at `prices`, with `top` and `notes` around the total and `after` at the end.
 function paint(raids, prices, top, notes, after, counting, words) {
   const box = $('guild'), sum = together(raids, prices), total = el('div', 'total'), gone = el('div', 'gone');
-  sum.tallyOf = (who) => tally(sum, raids, who);
+  sum.tallyOf = (who, copper) => [hourly(sum, who, copper), tally(sum, raids, who)];
   sum.averageOf = (who, copper) => {
     const n = sum.people[who].at.size;
     return el('div', 'row average', el('div', 'label', 'Average'), el('div', 'cost', WDW.money(copper / n)), el('div', '', `a raid, over ${some(n, 'raid')}`));
   };
   const { parts, unknown } = WDW.reportParts(sum, total, gone, 'Bosses');
   shorten(parts[1]);
+  parts[1].querySelector('.card')?.before(columns());
   const list = WDW.section('Raids counted', counting, ...[...raids].reverse().map((r) => raidRow(r, sum.prices)));
   list.classList.add('listed');
   box.replaceChildren(waysIn(raids, list), ...top, el('div', 'totals', total, gone), ...notes, ...parts, list,

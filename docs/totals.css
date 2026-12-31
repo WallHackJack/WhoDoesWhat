@@ -25,7 +25,12 @@
 .killed { --shade: var(--kill); }
 .wiped { --shade: var(--wipe); }
 .tally { display: grid; gap: 5px; align-content: center; min-height: 32px; }
-.tallied .row:first-of-type { grid-template-columns: 204px 122px 158px minmax(0, 1fr); }
+.tallied .row:first-of-type { grid-template-columns: 204px 122px 104px 158px minmax(0, 1fr); }
+.hourly { font-size: 15px; color: var(--soft); }
+.columns { display: grid; grid-template-columns: 204px 122px 104px 158px; gap: 12px; margin: 0 0 6px 12px; font-size: 13px; color: var(--soft); }
+.columns span { text-align: right; }
+.columns span:last-child { text-align: left; }
+.columns .hint { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 .average { color: var(--soft); }
 .average > :last-child { align-self: center; }
 #guild .result { align-items: center; }
@@ -49,7 +54,10 @@
 .links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 16px; font-size: 14px; }
 
 @media (max-width: 860px) {
-  .tallied .row:first-of-type { grid-template-columns: 1fr auto; }
+  .tallied .row:first-of-type { grid-template-columns: 1fr auto auto; }
+  .columns { display: none; }
+  .hourly { font-size: 13px; }
+  .hourly::after { content: "/h"; margin-left: 2px; }
   .tally { grid-column: 1 / -1; grid-template-columns: auto 1fr; gap: 16px; min-height: 0; margin-top: 4px; }
 }
 @media (max-width: 640px) {

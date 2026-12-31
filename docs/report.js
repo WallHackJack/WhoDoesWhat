@@ -348,7 +348,7 @@ function raider(who, copper, lost) {
   const { tallyOf, averageOf } = shown;
   return card(tallyOf ? 'raider tallied' : 'raider', color(who), WDW.displayName(who), (open) => {
     const list = itemTotals(only(shown.all, who), shown.carried), top = row('', raiderLabel(who), copper);
-    if (tallyOf) top.append(tallyOf(who));
+    if (tallyOf) top.append(...tallyOf(who, copper));
     if (!open) top.append(icons(list, false, !!tallyOf));
     if (!open) return [top];
     return [top, ...kindRows(list, false),
