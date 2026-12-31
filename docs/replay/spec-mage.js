@@ -1,0 +1,22 @@
+// What mages add to the beat bar. How it works: ENGINE.md, "Class extras".
+REPLAY.spec('Mage', (me) => {
+  const { presses: all, len: LEN } = me, marks = new Map(), mark = (p, m) => marks.set(p, { ...m, ...marks.get(p) }), done = all.filter((p) => p.res !== 4), died = (t) => me.dies.some((d) => Math.abs(d - t) < .6);
+  // The press that used a proc up: as its cast ended. Arcane Missiles use theirs as they begin, half a second before the first one flies.
+  const user = (t, fits) => { let best = null, near = .3; for (const p of done) { const d = p.name === 'Arcane Missiles' ? Math.abs(p.s - t - .5) - .2 : Math.abs(p.e - t); if (d < near && fits(p)) { near = d; best = p; } } return best; };
+  const proc = (name, color, fits, lasts) => me.auras(name).filter((q) => q.to > 0 && q.from < LEN).map((q) => { const by = q.to < LEN ? user(q.to, fits) : null; if (by) mark(by, { color, icon: name }); return { ...q, name, color, by, mark: false, lasts, wasted: !by && lasts > 0 && q.from > -50 && q.to < LEN && q.to - q.from > lasts - .6 && !died(q.to) }; });
+  const beads = (spans, max, color, full) => ({ max, color, full, steps: [[-9, 0], ...spans.flatMap((q) => [...(q.n.length && q.n[0][0] <= q.from + .05 ? [] : [[q.from, 1]]), ...q.n, [q.to, 0]])].sort((a, b) => a[0] - b[0]) });
+  // Heating Up: three beads, and the square once a quick Pyroblast is ready. A slow one is a mistake, but not as the opener.
+  const heat = me.auras('Heating Up'), hot = heat.map((q) => { const third = q.n.find((s) => s[1] >= 3), by = q.to < LEN ? user(q.to, (p) => p.name === 'Pyroblast') : null; return { name: 'Heating Up', color: '#ff9a3a', from: third ? third[0] : 1e9, to: q.to, by, mark: false, wasted: !by && q.to < LEN - .5 && !died(q.to) }; }).filter((q) => q.from < q.to);
+  for (const p of done) if (p.name === 'Pyroblast') { const q = me.during(heat, p.s), n = q ? me.count(q, p.s + .05) : 0; if (n >= 3) mark(p, { color: '#ff9a3a', icon: 'Heating Up' }); else if (p.s >= 3 && !heat.some((h) => h.from < -50 && p.s < h.to)) mark(p, { bad: true, tag: n + '/3' }); }
+  // Ice Lance is for Fingers of Frost
+  const frost = me.auras('Fingers of Frost'); for (const p of done) if (p.name === 'Ice Lance') mark(p, me.during(frost, p.s, .1) ? { color: '#a5d4ee', icon: 'Fingers of Frost' } : { bad: true });
+  const barrage = proc('Missile Barrage', '#e070ee', (p) => p.name === 'Arcane Missiles', 15), slow = new Set(['Pyroblast', 'Fireball', 'Frostbolt', 'Arcane Wrath', 'Arcane Blast', 'Scorch', 'Flamestrike', 'Frostfire Bolt', 'Greater Cryoblast']);
+  const procs = [...hot, ...barrage, ...proc('Presence of Mind', '#7fa8ff', (p) => slow.has(p.name), 0), ...proc('Clearcasting', '#7fd8ff', () => true, 15), ...proc('Revelation', '#ffe08a', (p) => p.amt > 0, 0)];
+  // Arcane Blast hits harder the more of them came before: how many it had behind it
+  const blast = me.auras('Arcane Blast').filter((q) => q.from > -50); for (const p of done) if (p.name === 'Arcane Blast') { const q = blast.find((q) => q.from < p.e - .05 && q.to >= p.e), n = q ? me.count(q, p.e - .06) : 0; if (n) marks.set(p, { ...marks.get(p), tag: Math.min(4, n) + '' }); }
+  for (const p of done) if (p.name === 'Remove Lesser Curse' && p.to !== undefined) { const a = REPLAY.fight.D.auras.find((a) => a[0] === p.to && a[4] && Math.abs(a[3] - p.e) < .2); mark(p, a ? { color: '#6fe08a', icon: a[1] } : { bad: true }); }
+  const tint = { 'Arcane Power': '#c06cf0', Combustion: '#ff6a2a', 'Power Infusion': '#ffe08a', 'Eureka!': '#6fd0f0', 'Eye of the Beast': '#e0584a', 'Analyzing Weaknesses': '#5fb0e0' };
+  return { procs, marks, pips: heat.length ? beads(heat, 3, '#ff9a3a', '#ff4a2d') : frost.length ? beads(frost, 2, '#a5d4ee', '#e6f7ff') : null,
+    windows: Object.entries(tint).flatMap(([n, color]) => me.auras(n).filter((q) => q.to - q.from < 45).map((q) => ({ from: q.from, to: q.to, color }))),
+    squares: { waits: { 'Arcane Wrath': 10, 'Ice Lance': 8, 'Ice Barrier': 30, 'Blast Wave': 45, Counterspell: 30, 'Frost Nova': 25, 'Fire Ward': 30, 'Frost Ward': 30, 'Eureka!': 120, Combustion: 180, 'Cold Snap': 600, 'Ice Block': 300, 'Replenish Mana': 120 }, shared: me.spec === 'Frost' ? { "Winter's Chill": 15 } : { 'Fire Vulnerability': 30 }, first: ['Ignite', 'Fire Blast', 'Arcane Wrath', 'Ice Lance', 'Arcane Power', 'Combustion', 'Presence of Mind', 'Eureka!', 'Cold Snap', 'Ice Barrier', 'Evocation', 'Ice Block', 'Replenish Mana', 'Blast Wave'] } };
+});

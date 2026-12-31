@@ -14,6 +14,7 @@ import json, os, re, shutil, sys
 
 SRC, OUT = sys.argv[1], os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'replay')
 SHARED = ['util.js', 'core.js', 'beat.js', 'raidfx.js', 'raiders.js', 'room2d.js', 'view2d.js', 'view3d.js', 'kit3d.js', 'scene.js', 'main.js', 'three.min.js']
+SHARED += sorted(f for f in os.listdir(SRC) if re.fullmatch(r'spec-[a-z]+\.js', f))  # one for each class, loaded by main.js
 POLICY = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; base-uri 'none'; form-action 'none'"
 read = lambda path: open(os.path.join(SRC, path), encoding='utf8').read()
 
@@ -57,12 +58,12 @@ WDW.REPLAYS = {{
 WDW.hasReplay = (enc) => enc in WDW.REPLAYS;
 }})(globalThis.WDW = globalThis.WDW || {{}});
 ''')
-# No raider's name may end up on the public site. "Holy" is a school of magic as well.
+# No raider's name may end up on the public site. "Holy" is a school of magic as well, "Warrior" a class.
 for root, _, files in os.walk(OUT):
     for f in files:
         if f.endswith(('.js', '.html')) and f != 'three.min.js':
             text = open(os.path.join(root, f), encoding='utf8').read()
-            for name in names - {'Holy'}:
+            for name in names - {'Holy', 'Warrior'}:
                 if re.search(rf'\b{re.escape(name)}\b', text): sys.exit(f"{f} holds the name of a raider from a log")
 size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(OUT) for f in fs)
 print(len(fights), 'fights,', round(size / 1e6, 1), 'MB in docs/replay')

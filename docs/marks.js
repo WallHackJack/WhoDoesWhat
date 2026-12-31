@@ -137,6 +137,19 @@ function all(look) {
       crits: Object.entries(m.sums).filter(([name]) => DIRECT.test(name)).reduce(([n, of], [, s]) => [n + s.crits, of + s.times], [0, 0]) };
   });
 }
+// For the boss replays (replay/spec-rogue.js), which have no stats to work out a cap with: every Death
+// Mark of the replay's raiders as [raider, pressed, went off or null, damage, the most, its own cap, ran
+// into it, how good 0 to 3 or null]. `raid` is the replay's, whose names lack the realm.
+WDW.marksFor = function (detail, raid) {
+  const all = [...new Set(detail.marks.map((m) => m.who))];
+  return raid.flatMap((r, i) => {
+    const mine = all.filter((who) => who.split('-')[0] === r.name);
+    return mine.length !== 1 ? [] : WDW.deathMarks(WDW.look(detail, mine[0])).filter((m) => m.points).map((m) => {
+      const limit = m.capped ? m.burst : m.most * CAPS[m.worth] / CAPS[m.lent ? 4 : 5];
+      return [i, m.t, m.landed, m.burst, Math.round(m.most), Math.round(limit), +m.capped, m.rank];
+    });
+  });
+};
 // What took the most off it: [what, about how much].
 const causes = (m) => [
   [`${m.points} combo point${m.points === 1 ? '' : 's'}, not 5`, m.full ? 0 : m.burstLost.points],

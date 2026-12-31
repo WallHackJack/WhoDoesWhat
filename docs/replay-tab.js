@@ -120,6 +120,8 @@ WDW.replayPull = function (from) {
   if (!frame || from !== frame.contentWindow) throw new Error('not the one on the page');
   const { pull, shown: { all, result } } = playing, { id, c, room } = WDW.REPLAYS[pull.enc], root = new URL('.', document.baseURI).href;
   const got = WDW.wholeReplay(all[WDW.pullKey(pull)], { id, name: pull.boss, kill: pull.kill, c, room, where: `${WDW.raidName({ zone: result.zone })}, ${new Date(pull.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })}` }, pull.detail ? pull.detail.spells : {});
+  // What only the raid itself can tell. The replay does without it too.
+  try { if (pull.detail) got.marks = WDW.marksFor(pull.detail, got.raid); } catch (e) { console.error('No Death Marks for the replay', e); }
   const icons = {}, files = [], fileAt = new Map();
   for (const name of new Set([...got.auras.map((a) => a[1]), ...got.casts.map((a) => a[2]), ...got.press.map((p) => p[3]), ...got.spells])) {
     const number = DRINKS[name] ? 0 : WDW.spellNumber(name), file = DRINKS[name] ? `art/icons/${DRINKS[name]}.webp` : number ? `art/spells/${number}.webp` : '';
