@@ -17,11 +17,12 @@ G.menu = async (load) => {
 
   // ---- the specs: those in G.SPECS can be played ----
   G.use(kept.spec || 'subtlety');
-  for (const [cls, { color, specs }] of Object.entries(WDW.CLASSES)) {
-    const c = el('div', 'class'); c.style.setProperty('--c', color); c.append(el('b', '', cls));
-    for (const spec of Object.keys(specs)) { const id = Object.keys(G.SPECS).find((q) => G.SPECS[q].cls === cls && G.SPECS[q].spec === spec), can = !!id, l = el(can ? 'label' : 'span', can ? '' : 'locked'); l.title = WDW.specName(cls, spec) + (can ? '' : ': locked'); if (can) { const r = Object.assign(el('input'), { type: 'radio', name: 'spec', value: id, checked: id === G.spec.id }); r.setAttribute('aria-label', l.title); l.append(r); } l.append(img(icon(cls, spec))); c.append(l); }
-    $('specs').append(c);
+  const all = Object.entries(WDW.CLASSES).flatMap(([cls, { specs }]) => Object.keys(specs).map((spec) => ({ cls, spec, id: Object.keys(G.SPECS).find((q) => G.SPECS[q].cls === cls && G.SPECS[q].spec === spec) })));
+  for (const { cls, spec, id } of [...all.filter((q) => q.id), ...all.filter((q) => !q.id)]) {
+    const l = el(id ? 'label' : 'span', id ? '' : 'locked'); l.title = WDW.specName(cls, spec) + (id ? '' : ': locked'); if (id) { const r = Object.assign(el('input'), { type: 'radio', name: 'spec', value: id, checked: id === G.spec.id }); r.setAttribute('aria-label', l.title); l.append(r); }
+    const two = el('span', 'pair'); two.append(img(`../art/icons/classicon_${cls.toLowerCase()}.webp`), img(icon(cls, spec))); l.append(two); $('specs').append(l);
   }
+  const named = () => { $('chosen').textContent = WDW.specName(G.spec.cls, G.spec.spec); $('chosen').style.color = G.spec.color; }; named();
 
   // ---- the raid ----
   let kills = [], own = null, pull = null, asked = 0, guild = null;
@@ -50,7 +51,7 @@ G.menu = async (load) => {
   form.pull.addEventListener('change', () => { kept.pulls = { ...kept.pulls, [G.boss.id]: kills[form.pull.value] ? kills[form.pull.value].key : 'none' }; save(); pick(); });
   form.addEventListener('change', (e) => {
     const n = e.target.name; if (n === 'boss') { kept.boss = form.boss.value; face(); }
-    if (n === 'spec') { kept.spec = G.use(form.spec.value).id; delete kept.name; delete kept.slot; if (own && !go.disabled) people(); }
+    if (n === 'spec') { kept.spec = G.use(form.spec.value).id; named(); delete kept.name; delete kept.slot; if (own && !go.disabled) people(); }
     if (n === 'fill') { kept.fill = form.fill.value; const mine = ++asked; if (form.fill.value === 'guild') { go.disabled = true; members().then(() => { if (mine === asked) own ? people() : pick(); }); } else if (own) people(); else pick(); }
     if (n === 'who') { kept.slot = +form.who.value; kept.name = pull.raid[kept.slot].name; } if (n === 'mates' || n === 'aims') kept[n] = form[n].value; save();
   });

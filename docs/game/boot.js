@@ -13,7 +13,7 @@ globalThis.REPLAY = globalThis.REPLAY || {};
   const load = (src) => new Promise((ok, no) => { const e = document.createElement('script'); e.src = `${src}?${v}`; e.onload = ok; e.onerror = () => no(new Error('could not load ' + src)); document.body.append(e); });
   // Scripts of the replays that the opening screen has already needed aren't read twice (stage.js); the bosses' models are.
   const once = new Map(), need = (src) => { if (!once.has(src)) once.set(src, load(src)); return once.get(src); };
-  for (const f of ['../classes.js', '../bosses.js', '../spells.js', '../abilities.js', '../replays.js', '../replay/fights.js', '../replay/util.js', '../replay/deaths.js', 'pull.js', 'specs.js']) await load(f); for (const f of [...G.SPECFILES, 'sonya.js', 'chillhowl.js', 'tangleclaw.js', 'onyxia.js', 'stage.js', 'menu.js']) await load(f);
+  for (const f of ['../classes.js', '../bosses.js', '../spells.js', '../abilities.js', '../replays.js', '../replay/fights.js', '../replay/util.js', '../replay/deaths.js', 'pull.js', 'specs.js']) await load(f); for (const f of [...G.SPECFILES, 'sonya.js', 'chillhowl.js', 'tangleclaw.js', 'dellynar.js', 'onyxia.js', 'stage.js', 'menu.js']) await load(f);
   form.addEventListener('submit', () => { if (likes()) fill(); });
   const { pull, me, how } = await G.menu(need), B = G.boss; await new Promise((ok) => setTimeout(ok, 30));
 
