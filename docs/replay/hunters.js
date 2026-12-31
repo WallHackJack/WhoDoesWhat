@@ -1,7 +1,7 @@
 // Hunters in the replays: a feathered hat, hair, a bow they draw and arrows that fly, in 3D and on their discs in 2D.
 // Everything is a function of the time: every shot that landed was let go a moment before, and the bow is drawn before that.
 (function (R) {
-const BADGE_2D = true; // false takes the hat and bow off the hunters' 2D badges; the arrows and the 3D look stay
+const BADGE_2D = false; // false takes the hat and bow off the hunters' 2D badges; the arrows and the 3D look stay
 'use strict';
 const { cl, ease, lerp } = R, F = R.fight, { D, raid, units, hash } = F, PI = Math.PI;
 // What leaves the bow, and the color it trails. Volley comes down from above.
