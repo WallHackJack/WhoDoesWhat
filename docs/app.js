@@ -690,7 +690,7 @@ async function readFiles(files) {
 }
 
 // For many logs at once (mass.js).
-WDW.reading = { run, say, importMany, fill: fillMissing, progress, sameFile, isLog, workOut: (raid, range) => workOut([{ raid, range }], undefined, JUJU_NOTE).then(([one]) => one), keep: (one) => keepWorked([one]) };
+WDW.reading = { run, say, importMany, fill: fillMissing, again: readAgain, progress, sameFile, isLog, workOut: (raid, range) => workOut([{ raid, range }], undefined, JUJU_NOTE).then(([one]) => one), keep: (one) => keepWorked([one]) };
 
 const alreadyIn = (names) => `${names.join(' and ')} added nothing: the other logs already cover that time.`;
 
@@ -853,6 +853,10 @@ $('read-again').addEventListener('click', async () => {
   if (busy || !current) return;
   if (!WDW.fromReport(current.result)) return $('many').click();
   const named = current.text ? /^R\t.*source=wcl:(\S+)$/m.exec(await WDW.decodeLines(current.text)) : null, codes = named ? named[1].split(',') : current.result.codes || [];
+  await readAgain(codes);
+});
+async function readAgain(codes) {
+  if (busy) return;
   const report = { host: 'forever', codes, again: true };
   $('link').value = codes.map((code) => linkTo(report.host, code)).join('\n');
   if (!codes.length) { importing(true); scrollTo(0, 0); return say('Paste the link of its report to read it again.'); }
@@ -860,7 +864,7 @@ $('read-again').addEventListener('click', async () => {
   if (WDW.signedIn(report.host)) return readReport(report, true);
   say('Taking you to Warcraft Logs to sign in…');
   await WDW.signIn(report);
-});
+}
 const linkTo = (host, code) => `https://${host}.warcraftlogs.com/reports/${code}`;
 $('link').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('report').requestSubmit(); } });
 

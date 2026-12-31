@@ -85,31 +85,18 @@ body:not(.whole) #whole-tabs, .whole #tabs, .whole #switch, .whole #counts, .who
 .columns > :first-child, .columns > :last-child { color: var(--soft); font-weight: 500; }
 .columns .tally span { text-align: center; color: var(--shade); }
 .hint { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
-.columns.of-raids { grid-template-columns: minmax(0, 1fr) 176px 132px; }
-.columns.of-raids > :first-child { text-align: left; }
-.columns.of-raids > :last-child { text-align: right; }
-.of-raids .tally, .counted .tally { grid-template-columns: repeat(3, 52px); }
 .average { color: var(--soft); }
 .average > :last-child { align-self: center; }
 
-/* A raid that counts, which opens it. */
-.counted { display: grid; grid-template-columns: 48px minmax(0, 1fr) 176px 132px; gap: 12px; align-items: center; width: 100%; margin-bottom: 4px; padding: 0 10px 0 0; text-align: left; font: 17px/1.2 system-ui, sans-serif; color: var(--text); background: var(--panel); border: 0; border-radius: 0; box-shadow: none; text-shadow: none; }
-.counted:hover:enabled { background: #1c1f25; }
-.counted .face { width: 48px; height: 48px; margin: 0; }
-.counted b { display: block; font-weight: 400; }
-.counted > span b { overflow: hidden; text-overflow: ellipsis; }
-.counted small { display: block; margin-top: 2px; font-size: 13px; color: var(--soft); }
-.counted .money { text-align: right; }
-.needed { cursor: default; }
-.needed > .face, .needed > .what { opacity: .6; }
-.lacks { grid-column: -3 / -1; text-align: right; font-size: 15px; color: #ffb74d; }
 .on-wcl { color: var(--gold); }
-.lacks .on-wcl, .status .on-wcl { display: block; font-size: 14px; }
+.status .on-wcl { display: block; font-size: 14px; }
 
 /* Asking for the logs that are missing: on the totals, and the page the link opens (request.js). */
 .asking { display: flex; gap: 8px 20px; align-items: center; margin-top: 16px; padding: 9px 14px; font-size: 14px; color: var(--soft); background: #ffb74d14; border: 1px solid #ffb74d66; border-left-width: 3px; border-radius: 4px; }
 .asking b { color: #ffb74d; }
-.asking p { flex: 1; }
+.asking p { flex: 1; margin: 0; }
+#guild-raids .kept .asking { margin-top: 8px; }
+#guild-raids .kept-top { margin: 14px 0 0; padding: 0; }
 .asking button { flex: none; margin: 0; }
 #wanted-ask { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-top: 12px; }
 #wanted-ask[hidden] { display: none; }
@@ -179,10 +166,9 @@ body:not(.whole) #whole-tabs, .whole #tabs, .whole #switch, .whole #counts, .who
   .hourly::after { content: "/h"; margin-left: 2px; }
   .tallied .tally { grid-column: 1 / -1; grid-template-columns: repeat(4, 1fr); margin: 4px 0 2px; }
   .columns { display: none; }
-  .tallied .stat::after, .counted .stat::after { content: attr(data-of); font-size: 12px; color: var(--soft); }
+  .tallied .stat::after { content: attr(data-of); font-size: 12px; color: var(--soft); }
 }
 @media (max-width: 640px) {
-  .counted { grid-template-columns: 48px minmax(0, 1fr) auto; row-gap: 2px; padding-bottom: 6px; }
   .boss-row { grid-template-columns: 48px minmax(0, 1fr) 40px 40px; gap: 4px 10px; }
   .boss-row .face { grid-row: 1 / 3; }
   .columns.of-bosses { display: none; }
@@ -195,8 +181,6 @@ body:not(.whole) #whole-tabs, .whole #tabs, .whole #switch, .whole #counts, .who
   .boss-row .icons { grid-column: 1 / -1; padding: 0 0 6px 8px; }
   .whose h2 { font-size: 27px; }
   .whole #whole-tabs { margin-left: -2px; }
-  .lacks { grid-column: 3; }
-  .counted .tally { grid-column: 1 / -1; grid-row: 2; margin-left: 12px; grid-template-columns: repeat(3, 1fr); }
   #guild .totals { padding: 14px 16px 12px; }
   #guild .total { font-size: 30px; }
   .figures { width: 100%; justify-content: space-between; gap: 12px; }

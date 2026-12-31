@@ -92,7 +92,7 @@ const gist = (raid) => ({ zone: raid.zone, pulls: raid.pulls.map((p) => [p.enc, 
 WDW.readMany = async function (files) {
   const bad = new Set(), found = [], onBad = (log) => { bad.add(log.file.name); log.bad = true; };
   // The raid on the page, to go back to if nothing is added.
-  const open = (/^#raid=(.+)/.exec(location.hash) || [])[1];
+  const open = (/^#raid=(.+)/.exec(location.hash) || [])[1], fromGuild = WDW.totalsOpen();
   let dungeons = 0;
 
   // `found` gets { zone, pulls, people, logs, copies, had, worked, roster }: `had` if the list has it in
@@ -135,12 +135,12 @@ WDW.readMany = async function (files) {
   });
   if (!found.length) return bad.size && !$('status').classList.contains('bad') ? tellHow({ bad }) : undefined;
   const picked = await choose(found, dungeons);
-  if (!picked) return open && await WDW.openKept(open) ? undefined : reading.say('Nothing was added.');
-  await keep(picked, bad, onBad);
+  if (!picked) return open && await WDW.openKept(open) ? undefined : (fromGuild && await WDW.openTotals('raids'), reading.say('Nothing was added.'));
+  await keep(picked, bad, onBad, fromGuild);
 };
 
 // Puts those in the list. The ones it had already are read again now.
-async function keep(picked, bad, onBad) {
+async function keep(picked, bad, onBad, fromGuild) {
   const count = { filled: 0, added: 0, again: 0 };
   let back = null;
   await reading.run(`Adding ${picked.length} raid${picked.length > 1 ? 's' : ''}…`, async () => {
@@ -170,7 +170,7 @@ async function keep(picked, bad, onBad) {
   WDW.askedFrom = null;
   if (back && !WDW.requestHash() && await WDW.openKept(back)) return WDW.openTab('replay');
   // To the list with them in it, but not off the page of who asked for them.
-  if (!WDW.requestHash() && Object.values(count).some(Boolean)) WDW.toRaids();
+  if (!WDW.requestHash() && Object.values(count).some(Boolean)) await (fromGuild ? WDW.openTotals('raids') : WDW.toRaids());
   tellHow({ count, bad });
 }
 

@@ -288,10 +288,13 @@ WDW.takeRaid = async function (id) {
 };
 
 // ---------------------------------------------------------------------------
-// The list, under the raid's name and on the start page
+// The list: every raid's on a page of its own, and a guild's on its Raids tab (totals.js)
 // ---------------------------------------------------------------------------
 
-const places = [document.getElementById('kept-here')];
+const ofGuild = el('div', 'kept'), places = [document.getElementById('kept-here'), ofGuild];
+// The same list for the guild's page: only its raids, or everybody's without one. No dungeons, as they don't count there.
+let itsGuild = '';
+WDW.guildList = (guild) => { if (itsGuild !== guild) its.text = ''; itsGuild = guild; draw(); return ofGuild; };
 let current = null, removed = null;
 WDW.markRaid = (id) => { current = id; draw(); };
 
@@ -409,12 +412,12 @@ WDW.markGuild = async function (ids, guild) {
 
 // What both lists are narrowed to: words, a guild ("=Name", "pug", "unset" or "" for all), and
 // whether dungeons are in (`WDW.isDungeon` in bosses.js).
-const want = { text: '', guild: '', dungeons: false };
+const want = { text: '', guild: '', dungeons: false }, its = { text: '', dungeons: false };
 // For what leads to the list from elsewhere.
 WDW.narrowList = (guild) => { Object.assign(want, { guild, text: '' }); draw(); };
 // The raids without a guild.
 WDW.listUnset = () => WDW.toRaids('unset');
-function wanted([top], anywhere) {
+function wanted([top], anywhere, want) {
   if (!want.dungeons && WDW.isDungeon(top) && !anywhere) return false;
   if (want.guild && (want.guild === 'pug' ? top.guild !== '' : want.guild === 'unset' ? top.guild !== undefined : '=' + top.guild !== want.guild)) return false;
   const all = [nameOf(top), top.zone, day(top), guildText(top.guild)].join('\n').toLowerCase();
@@ -423,10 +426,11 @@ function wanted([top], anywhere) {
 
 // Drawn once, so that typing in the search isn't cut off by the list changing.
 function build(place) {
+  const mine = place === ofGuild ? its : want;
   const search = el('input'), guild = el('select'), dungeons = el('input');
-  Object.assign(search, { type: 'text', placeholder: 'Search name, zone or guild', autocomplete: 'off', spellcheck: false });
+  Object.assign(search, { type: 'text', placeholder: place === ofGuild ? 'Search name or zone' : 'Search name, zone or guild', autocomplete: 'off', spellcheck: false });
   search.setAttribute('aria-label', 'Search your raids');
-  search.addEventListener('input', () => { want.text = search.value.trim(); draw(); });
+  search.addEventListener('input', () => { mine.text = search.value.trim(); draw(); });
   guild.setAttribute('aria-label', 'Guild');
   guild.addEventListener('change', () => { want.guild = guild.value; draw(); });
   dungeons.type = 'checkbox';
@@ -434,29 +438,52 @@ function build(place) {
   const box = el('label', 'kept-dungeons', dungeons, 'Dungeons');
   box.title = "Also show everything that isn't the Barrow Deeps, Hyjal Summit or Onyxia's Lair";
   const head = el('div', 'kept-head', ...['', 'Date', 'Raid', 'Guild', 'Kills', 'Wipes', 'Raiders', 'Total', ''].map((text) => el('span', '', text)));
-  const parts = { count: el('p', 'note'), search, guild, dungeons, box, head, list: el('ul'), rest: el('div', 'kept-rest') };
-  place.replaceChildren(el('div', 'kept-top', el('h2', '', 'Your raids'), parts.count, box, guild, search), head, parts.list, parts.rest);
+  const parts = { count: el('p', 'note'), search, guild, dungeons, box, head, old: el('div'), list: el('ul'), rest: el('div', 'kept-rest') };
+  const top = el('div', 'kept-top', ...(place === ofGuild ? [] : [el('h2', '', 'Your raids')]), parts.count, box, guild, search);
+  // The guild's page has its name and how many raids above already.
+  place.replaceChildren(...(place === ofGuild ? [parts.old, top] : [top, parts.old]), head, parts.list, parts.rest);
   return parts;
 }
 const built = new Map();
 
+// Those an older version of the page read, with a way to read them all again: their logs, or their reports.
+function outdated(groups) {
+  const old = groups.map(([top]) => top).filter(isOld), logs = old.filter(surely), n = old.length;
+  if (!n) return [];
+  const press = (text, title, act) => { const b = button('', act, text); b.title = title; return b; };
+  const say = el('p', '', el('b', '', `${n} ${n > 1 ? 'raids need' : 'raid needs'} reimport.`), ` An older version of this site read ${n > 1 ? 'them' : 'it'}, so parts are crossed out.`);
+  return [el('div', 'asking', say,
+    ...(logs.length ? [press('Mass reimport', 'Choose your combat logs, all at once. You see which of these raids are in them, and pick what to read again.', () => document.getElementById('many').click())] : []),
+    ...(logs.length < n ? [press('Read reports again', 'Reads the ones from Warcraft Logs from their reports again.', async (e) => {
+      e.target.disabled = true;
+      const codes = [];
+      for (const raid of old) if (!surely(raid)) codes.push(...(await WDW.factsOf(raid.id)).codes);
+      e.target.disabled = false;
+      WDW.reading.again([...new Set(codes)]);
+    })] : []))];
+}
+
 function draw() {
-  const groups = grouped(), names = guilds(), ours = (WDW.myGuild && WDW.myGuild()) || names[0], anyDungeon = groups.some(([top]) => WDW.isDungeon(top));
+  const every = grouped(), names = guilds(), ours = (WDW.myGuild && WDW.myGuild()) || names[0];
   if (want.guild.startsWith('=') && !names.includes(want.guild.slice(1))) want.guild = '';
-  // Nothing but dungeons: hiding them would only puzzle.
-  const only = groups.every(([top]) => WDW.isDungeon(top)), rows = groups.filter((g) => wanted(g, only));
   for (const place of places) {
+    const here = place === ofGuild, groups = here ? every.filter(([top]) => !WDW.isDungeon(top) && (!itsGuild || top.guild === itsGuild)) : every;
+    // Nothing but dungeons: hiding them would only puzzle.
+    const anyDungeon = groups.some(([top]) => WDW.isDungeon(top)), only = groups.every(([top]) => WDW.isDungeon(top));
+    const mine = here ? its : want, rows = groups.filter((g) => wanted(g, only, mine));
     if (!built.has(place)) built.set(place, build(place));
-    const { count, search, guild, dungeons, box, head, list, rest } = built.get(place);
+    const { count, search, guild, dungeons, box, old, head, list, rest } = built.get(place);
     place.hidden = false;
-    count.textContent = rows.length ? some(rows.length, 'raid', 'raids').join('') : '';
-    guild.hidden = search.hidden = !groups.length;
-    if (search !== document.activeElement) search.value = want.text;
+    count.textContent = rows.length && !(here && rows.length === groups.length) ? some(rows.length, 'raid', 'raids').join('') : '';
+    search.hidden = !groups.length;
+    guild.hidden = here || !groups.length;
+    if (search !== document.activeElement) search.value = mine.text;
     guild.replaceChildren(new Option('Every guild', ''), ...names.map((n) => new Option(guildText(n), '=' + n)), new Option('Pugs', 'pug'), new Option('No guild set', 'unset'));
     guild.value = want.guild;
     dungeons.checked = want.dungeons;
     box.hidden = !anyDungeon || only;
     head.hidden = !rows.length;
+    old.replaceChildren(...outdated(rows));
     list.replaceChildren(...rows.map((g) => groupBox(g, ours)));
     rest.replaceChildren(...(groups.length && !rows.length ? [el('p', 'note', 'No raid matches that.')] : groups.length || removed ? [] : [el('p', '', 'No raids here yet. Press New import at the top to read a combat log or a report.')]));
     if (removed) rest.append(el('p', 'note kept-undo', `Removed ${removed.name}. `, button('', async () => {

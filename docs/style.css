@@ -210,8 +210,8 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 /* The raids kept in this browser, in the columns the addon's list has. */
 #kept-here { margin-top: 26px; }
 #kept-here h2 { margin: 0; font: 400 32px/1.15 Philosopher, system-ui, sans-serif; }
-#kept-here .kept-top { align-items: center; margin-bottom: 14px; }
-#kept-here .kept-top > .note { margin-right: auto; font-size: 16px; }
+.kept .kept-top { margin-bottom: 14px; }
+.kept .kept-top > .note { margin-right: auto; font-size: 16px; }
 #back { flex: none; color: var(--soft); font: 15px/1.2 system-ui, sans-serif; text-decoration: none; }
 #back::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 2px; border: solid; border-width: 0 0 2px 2px; transform: rotate(45deg); }
 #back:hover:enabled { color: var(--gold); }
