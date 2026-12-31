@@ -1,0 +1,107 @@
+// One pull, worked out from the log: where everybody is and what the enemies do.
+// Everything is a plain function of the time, so playing, dragging and jumping back always show the same moment the same way.
+// R.fight holds it all; fights/<id>/fight.js adds what is special about one boss (see ENGINE.md).
+(function (R) {
+'use strict';
+const { cl, ease, lerp, turn, hash } = R, D = R.pull, LEN = D.len, A = -1, B = LEN + 5, HZ = 20, N = Math.ceil((B - A) * HZ) + 1, PI = Math.PI, C = { x: D.c[0], y: D.c[1] };
+const S = (n) => D.spells.indexOf(n);
+for (const k of ['hits', 'heals', 'hurt']) D[k].sort((a, b) => a[0] - b[0]);
+R.edge = (a) => { const f = R.fight.room.edge, r = D.room; if (typeof f === 'function') return f(a); const n = r.length, q = ((a / (2 * PI)) % 1 + 1) % 1 * n, i = Math.floor(q); return lerp(r[i % n], r[(i + 1) % n], q - i) + (f === undefined ? 11 : f); };
+
+// ---- where everybody is, twenty times a second ----
+function grid(rows, w) {
+  const x = new Float32Array(N), z = new Float32Array(N), f = new Float32Array(N), h = new Float32Array(N), d = new Float32Array(N), v = new Float32Array(N), px = new Float32Array(N), pz = new Float32Array(N); let i = 0;
+  for (let n = 0; n < N; n++) { const t = A + n / HZ; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; const a = rows[i], b = rows[Math.min(i + 1, rows.length - 1)], far = Math.hypot(a[1] - b[1], a[2] - b[2]) > 13 && b[0] - a[0] > .1 && Math.hypot(a[1] - b[1], a[2] - b[2]) / (b[0] - a[0]) > 22, k0 = b[0] > a[0] ? cl((t - a[0]) / (b[0] - a[0])) : 0, k = far ? cl((t - b[0] + .15) / .15) : k0; px[n] = lerp(a[1], b[1], k) - C.x; pz[n] = C.y - lerp(a[2], b[2], k); f[n] = turn(a[3], b[3], k0); h[n] = a[4]; }
+  for (let n = 0; n < N; n++) { let c = 0; for (let j = -w; j <= w; j++) { const q = cl(n + j, 0, N - 1); x[n] += px[q]; z[n] += pz[q]; c++; } x[n] /= c; z[n] /= c; }
+  for (let n = 1; n < N; n++) { const s = Math.hypot(x[n] - x[n - 1], z[n] - z[n - 1]); d[n] = d[n - 1] + s; v[n] = s * HZ; }
+  return { x, z, f, h, d, v };
+}
+const at = (g, t) => { const u = cl((t - A) * HZ, 0, N - 1), i = Math.min(N - 2, u | 0), k = u - i; return { x: lerp(g.x[i], g.x[i + 1], k), z: lerp(g.z[i], g.z[i + 1], k), f: turn(g.f[i], g.f[i + 1], k), h: g.h[k > .5 ? i + 1 : i], d: lerp(g.d[i], g.d[i + 1], k), v: lerp(g.v[i], g.v[i + 1], k) }; };
+const smooth = (f, w) => { for (let p = 0; p < 2; p++) { const o = Float32Array.from(f); for (let n = 1; n < N; n++) f[n] = turn(f[n - 1], o[n], w); } };
+const raid = D.raid.map((r) => Object.assign({}, r, { g: grid(r.at, 3), dead: r.dead || [] })), units = D.units.map((u, i) => Object.assign({}, u, { i, g: grid(u.at, 2), show: [u.from, u.died ? u.to : u.to + 1.5], dies: u.died ? u.to : 1e9 }));
+for (const r of raid) { for (let n = 0; n < N; n++) { const q = Math.min(N - 1, n + 2), p = Math.max(0, n - 2); if (r.g.v[n] > 3.5) r.g.f[n] = Math.atan2(-(r.g.z[q] - r.g.z[p]), r.g.x[q] - r.g.x[p]); } smooth(r.g.f, .3); }
+const down = (i, t) => raid[i].dead.some((d) => t >= d[0] && t < d[1]);
+
+// Seconds since somebody dropped, for as long as the body still lies there; otherwise -1.
+const fell = (i, t) => { const d = raid[i].dead.find((d) => t >= d[0] && t < Math.min(d[1], d[0] + 4)); return d ? t - d[0] : -1; };
+
+// ---- lookups ----
+const last = (list, t) => { let lo = 0, hi = list.length; while (lo < hi) { const m = (lo + hi) >> 1; if (list[m] <= t) lo = m + 1; else hi = m; } return lo ? list[lo - 1] : -99; };
+const slice = (list, a, b) => { let lo = 0, hi = list.length; while (lo < hi) { const m = (lo + hi) >> 1; if (list[m][0] < a) lo = m + 1; else hi = m; } const o = []; for (; lo < list.length && list[lo][0] <= b; lo++) o.push(list[lo]); return o; };
+const spot = (i, t) => i >= 0 ? at(raid[i].g, t) : at(units[-1 - i].g, t);
+const done = (name, u) => D.casts.filter((c) => c[2] === name && c[1] === 'done' && (u === undefined || c[3] === u)).map((c) => c[0]), starts = (name, u) => D.casts.filter((c) => c[2] === name && c[1] === 'start' && (u === undefined || c[3] === u)).map((c) => c[0]);
+// When the cast that ended at t began: the last start before it. (Interrupted ones start and never end, so counting along goes wrong.)
+const begun = (name, t, u) => { const s = starts(name, u).findLast((q) => q < t); return s !== undefined && t - s < 12 ? s : t - .5; };
+const hurtBy = (name, u) => { const s = S(name); return D.hurt.filter((h) => h[3] === s && (u === undefined || h[5] === u)); };
+const mean = (hs) => { const p = hs.map((h) => spot(h[1], h[0])); return { x: p.reduce((a, q) => a + q.x, 0) / p.length, z: p.reduce((a, q) => a + q.z, 0) / p.length }; };
+// Hits of one ability that landed together: [{ t, hits, x, z }], split when they are more than `gap` seconds or `yards` apart.
+const volleys = (name, gap = .4, yards = 1e9, u) => { const o = []; for (const h of hurtBy(name, u)) { const p = spot(h[1], h[0]), q = o.findLast((v) => h[0] - v.t < gap && Math.hypot(v.x - p.x, v.z - p.z) < yards); if (q) { q.hits.push(h); Object.assign(q, mean(q.hits)); } else o.push({ t: h[0], hits: [h], x: p.x, z: p.z }); } return o; };
+// Who has a buff or debuff: [{ who, from, to, stacks }]; who >= 0 is a raider, -1 the first enemy, -2 the second.
+const auras = (name) => D.auras.filter((a) => a[1] === name).map((a) => ({ who: a[0], from: a[2], to: a[3], stacks: a[6] }));
+
+// ---- where enemies look: at whoever they swing at, and for a moment at whoever they cast on ----
+function faceUnits() {
+  for (const u of units) {
+    const swings = D.hurt.filter((h) => h[5] === u.i && h[3] === S('Melee')), aimed = D.casts.filter((c) => c[3] === u.i && c[4] !== null && c[4] >= 0), own = R.fight.facing; let j = 0;
+    for (let n = 0; n < N; n++) { const t = A + n / HZ, x = u.g.x[n], z = u.g.z[n], to = (p) => Math.atan2(-(p.z - z), p.x - x); let f = u.g.f[n];
+      while (j < swings.length - 1 && swings[j + 1][0] < t + .4) j++;
+      const w = swings[j]; if (w && Math.abs(w[0] - t) < 6) f = to(at(raid[w[1]].g, t)); else if (u.g.v[n] > 3) { const q = Math.min(N - 1, n + 2), p = Math.max(0, n - 2); f = Math.atan2(-(u.g.z[q] - u.g.z[p]), u.g.x[q] - u.g.x[p]); }
+      const c = aimed.find((q) => t > q[0] - .5 && t < q[0] + .5); if (c) f = turn(f, to(at(raid[c[4]].g, t)), R.env(t, c[0] - .5, c[0] - .15, c[0] + .2, c[0] + .5));
+      const v = own && own(u.i, t, { x, z, f, v: u.g.v[n] }); u.g.f[n] = v === undefined || v === null ? f : v; }
+    smooth(u.g.f, .25);
+  }
+}
+// ---- cast bars: everything the enemies start and finish, unless the fight lists its own ----
+function castBars() { const o = [], open = {}; for (const c of D.casts) { const k = c[3] + c[2]; if (c[1] === 'start') open[k] = c; else if (open[k] && c[0] - open[k][0] > .25) { o.push({ unit: c[3], name: c[2], from: open[k][0], to: c[0] }); delete open[k]; } } for (const p of D.press) if (p[0] < 0 && p[6] === 1) o.push({ unit: -1 - p[0], name: p[3], from: p[1], to: p[2], channel: true }); return o; }
+
+raid.forEach((r, i) => { let w = 1e9; for (const p of D.press) if (p[0] === i) w = Math.min(w, p[1]); for (const h of D.hits) if (h[1] === i) { w = Math.min(w, h[0]); break; } for (const h of D.heals) if (h[1] === i) { w = Math.min(w, h[0]); break; } r.wake = w; });
+const own = raid.map((_, i) => D.hits.filter((h) => h[1] === i && !(h[4] & 2) && h[4] < 4).map((h) => h[0])), healed = raid.map((_, i) => D.heals.filter((h) => h[1] === i).map((h) => h[0]));
+
+// `outposts` in a fight names enemies that stand off to the side (statues on the walls). The camera leaves out raiders who went over to one, as long as most of the raid is elsewhere.
+let outposts = []; const mid3 = (a) => a.sort((p, q) => p - q)[a.length >> 1], strays = (l, n) => { const x = mid3(l.map((r) => r.g.x[n])), z = mid3(l.map((r) => r.g.z[n])), o = l.filter((r) => Math.hypot(r.g.x[n] - x, r.g.z[n] - z) > 22 && outposts.some((u) => Math.hypot(r.g.x[n] - u.g.x[n], r.g.z[n] - u.g.z[n]) < 22)); return o.length * 2 < l.length ? o : []; };
+// The ground everybody covers, seen turned by `yaw` (the way the camera looks from): over the whole pull, and closing in on where people are now.
+function boxes(yaw) {
+  const DX = Math.cos(yaw), DZ = -Math.sin(yaw), end = Math.round((LEN - A) * HZ), main = R.fight.bars.map((i) => units[i]);
+  const box = (a, b) => { const o = [1e9, -1e9, 1e9, -1e9], put = (g, n, m) => { const u = g.x[n] * DZ - g.z[n] * DX, v = g.x[n] * DX + g.z[n] * DZ; o[0] = Math.min(o[0], u - m); o[1] = Math.max(o[1], u + m); o[2] = Math.min(o[2], v - m); o[3] = Math.max(o[3], v + m); }; for (let n = a; n <= b; n += 4) { const t = A + n / HZ; const l = raid.filter((r, i) => !down(i, t) && Math.hypot(r.g.x[n], r.g.z[n]) < 95), off = outposts.length && l.length ? strays(l, n) : []; for (const r of l) if (!off.includes(r)) put(r.g, n, 1); for (const u of main) if (t >= u.show[0] - 1 && t <= u.show[1] + 2) put(u.g, n, 5); } if (o[0] > o[1]) return [-20, 20, -20, 20]; return o; };
+  const whole = box(3 * HZ, end), tight = []; for (let n = 0; n < N; n += 5) tight.push(box(Math.min(n, end), Math.min(n, end)));
+  for (let p = 0; p < 3; p++) { const o = tight.map((q) => q.slice()); tight.forEach((q, i) => { for (let k = 0; k < 4; k++) { let s = 0; for (let j = -4; j <= 4; j++) s += o[cl(i + j, 0, o.length - 1)][k]; q[k] = s / 9; } }); }
+  return { DX, DZ, at(t, fit) { const u = cl((t - A) * HZ / 5, 0, tight.length - 1), i = u | 0, a = tight[i], b = tight[Math.min(i + 1, tight.length - 1)]; return whole.map((w, k) => lerp(w, lerp(a[k], b[k], u - i), fit)); } };
+}
+
+// ---- poses: a model's own acts, played at the times the fight lists for each enemy ----
+// R.models[name] = { reach, tall, rest(t, b) -> pose, acts: { act: { times, loop, pose(p, s, len) } }, build(T, K) -> { root, pose(p) } }
+const mix = (p, q, k) => { if (k > 0) for (const n in q) p[n] = lerp(p[n] || 0, q[n], k); };
+const span = (m, a) => { const x = m.acts[a.act]; return x.loop ? [0, a.to - a.t] : [x.times[0] - .1, x.times[x.times.length - 1] + .4]; };
+const actsAt = (u, t) => { const m = R.models[u.model]; return u.acts.filter((a) => { const w = a.w || (a.w = span(m, a)); return t >= a.t + w[0] - .4 && t <= a.t + w[1] + .4; }); };
+const pose = (u, t, b) => { const m = R.models[u.model], p = m.rest(t + u.i * .7, b); for (const a of actsAt(u, t)) m.acts[a.act].pose(p, t - a.t, a.to ? a.to - a.t : 0, mix); return p; };
+// The same for the flat pictures: which one fits this moment.
+const picture = (u, t, b) => { const sp = R.sprites[u.model], m = R.models[u.model]; let best = null; for (const a of actsAt(u, t)) { const x = m.acts[a.act], s = t - a.t, w = a.w; if (s < w[0] || s > w[1] || !sp.sets[a.act]) continue; if (!best || (x.rank || 0) >= (best.x.rank || 0)) best = { x, s, set: sp.sets[a.act] }; }
+  if (best) { const q = best.set.times, n = q.length; if (best.x.loop) return best.set.from + Math.floor(((best.s / best.x.loop) % 1 + 1) % 1 * n); let k = 0; for (let i = 1; i < n; i++) if (Math.abs(q[i] - best.s) < Math.abs(q[k] - best.s)) k = i; return best.set.from + k; }
+  const w = sp.sets.walk, i = sp.sets.idle, ph = (v, q) => q.from + Math.floor(((v % 1) + 1) % 1 * q.times.length); return b.v > 1.2 && w ? ph(b.d / (m.stride || 10), w) : ph(t / (m.idle || 3.3), i); };
+
+// Nobody can swing, shoot or cast at something behind them. Somebody running away who still attacks turned round for a moment, so they do here:
+// to where the log says they looked, and never further off the target than the game allows.
+const ROUND = new Set(['Consecration', 'Fan of Knives', 'Thunder Clap', 'Whirlwind', 'Blade Flurry', 'Sweeping Strikes', 'Hurricane', 'Blizzard', 'Volley', 'Explosive Trap', 'Immolation Trap', 'Fire Nova', 'Magma Totem', 'Searing Totem', 'Retribution Aura', 'Thorns', 'Arcane Explosion', 'Holy Nova', 'Swipe', 'Starfall', 'Lightning Shield', 'Rain of Fire', 'Hellfire']), REACH = 1.35; // 77 degrees either way: the game takes up to 90
+function faceTargets() {
+  const cast = raid.map(() => new Map()); for (const p of D.press) if (p[0] >= 0 && p[4] !== 4) { const m = cast[p[0]]; if (!m.has(p[3])) m.set(p[3], []); m.get(p[3]).push(p[2]); }
+  raid.forEach((r, i) => { const turns = []; for (const h of D.hits) { if (h[1] !== i || h[4] & 2 || h[4] > 3 || ROUND.has(D.spells[h[6]])) continue; const c = cast[i].get(D.spells[h[6]]), at0 = c ? last(c, h[0] + .05) : h[0], t = c && h[0] - at0 < 3 ? at0 : h[0], p = at(r.g, t), e = at(units[h[7]].g, t); if (Math.hypot(e.x - p.x, e.z - p.z) < .7) continue; const row = r.at.reduce((a, q) => Math.abs(q[0] - t) < Math.abs(a[0] - t) ? q : a), to = Math.atan2(p.z - e.z, e.x - p.x), off = (a) => Math.atan2(Math.sin(a - to), Math.cos(a - to)), said = Math.abs(row[0] - t) < .12 ? row[3] : p.f; turns.push([t, to + cl(off(said), -REACH, REACH), to]); }
+    const f0 = Float32Array.from(r.g.f); for (const [t, f, to] of turns) for (let n = Math.max(0, Math.floor((t - .22 - A) * HZ)); n <= Math.min(N - 1, Math.ceil((t + .24 - A) * HZ)); n++) { const k = R.env(A + n / HZ, t - .2, t - .06, t + .08, t + .24), now = r.g.f[n], o = Math.atan2(Math.sin(f0[n] - to), Math.cos(f0[n] - to)); if (Math.abs(o) > REACH) r.g.f[n] = turn(now, f, k); }
+  });
+}
+
+// Druids and shamans change shape. What somebody is now, unless it is what their spec looks like anyway: [the form's name, its body, since when].
+const SHAPES = { 'Cat Form': 'cat', 'Bear Form': 'bear', 'Dire Bear Form': 'bear', 'Moonkin Form': 'owl', 'Ghost Wolf': 'wolf' }, shapes = raid.map((r, i) => D.auras.filter((a) => a[0] === i && SHAPES[a[1]] && SHAPES[a[1]] !== r.body && a[3] - a[2] > .3).sort((a, b) => a[2] - b[2]));
+const shape = (i, t) => { const a = shapes[i].findLast((q) => t >= q[2] && t < q[3]); return a ? [a[1], SHAPES[a[1]], a[2], a[3]] : null; };
+const F = R.fight = { shape, D, LEN, A, B, C, S, raid, units, at, spot, down, fell, last, slice, done, starts, begun, hurtBy, volleys, auras, mean, boxes, own, healed, pose, picture, hash,
+  bars: [0], room: {}, hue: {}, casts: null, marks: [], shakes: [], lift: () => 0, tint: () => null, effects: () => {} };
+F.start = () => { // after fights/<id>/fight.js has been read
+  const f = R.setup(F) || {}; Object.assign(F, f); F.bars = F.bars.filter((i) => units[i]); outposts = units.filter((u) => (f.outposts || []).includes(u.name)); if (!F.casts) F.casts = castBars();
+  // A pull that ended early never saw some of it: a fight gives those things the time 1e9, and they are dropped here.
+  const came = (t) => t > -1e3 && t < LEN + 60; F.marks = F.marks.filter((q) => came(q.from) && q.from < LEN).map((q) => ({ ...q, to: q.to < LEN ? q.to : LEN })); F.shakes = F.shakes.filter((q) => came(q.t)); F.casts = F.casts.filter((q) => came(q.from) && q.to > q.from).map((q) => ({ ...q, to: Math.min(q.to, LEN + 5) }));
+  for (const u of units) { const q = (F.unit && F.unit(u)) || (u.i ? null : {}); u.hide = !q || u.idle && !(q.model); if (q && q.acts) q.acts = q.acts.filter((a) => came(a.t)); Object.assign(u, { model: Object.keys(R.models)[0], scale: 1, acts: [] }, q || {}); if (!u.hide && R.models[u.model] && R.models[u.model].acts.die && u.dies < 1e8 && !u.acts.some((a) => a.act === 'die')) u.acts = [...u.acts, { act: 'die', t: u.dies, w: [0, 99] }]; const m = R.models[u.model]; u.tall = (m ? m.tall : 6) * u.scale; u.reach = (m ? m.reach : 6) * u.scale; u.main = F.bars.includes(u.i); if (u.dies < 1e8) u.show[1] = u.dies + (u.main ? 99 : 1.6); }
+  for (const i of F.bars) if (!D.kill && units[i].dies > 1e8) units[i].show[1] = 1e9; else if (units[i].dies > 1e8 && units[i].to > LEN - 12) units[i].show[1] = 1e9;
+  for (const i of F.bars) if (units[i].from < 8) units[i].show[0] = -99;
+  faceUnits(); faceTargets();
+};
+F.here = (u, t) => !u.hide && t >= u.show[0] && t <= u.show[1];
+})(globalThis.REPLAY);

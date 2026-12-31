@@ -42,7 +42,7 @@ function show(raid) {
   WDW.showReport(shown);
   // Whatever a log throws at the others, the consumes still show. One kept from an older page
   // may lack what a tab wants by now, and must not leave another raid's there.
-  for (const [id, tab] of [['tempo', WDW.showTempo], ['stats', WDW.showStats], ['enchants', WDW.showEnchants]]) {
+  for (const [id, tab] of [['tempo', WDW.showTempo], ['stats', WDW.showStats], ['enchants', WDW.showEnchants], ['replay', (result) => WDW.showReplay(result, raid)]]) {
     try { tab(shown); } catch (e) {
       console.error(e);
       $(id).replaceChildren(el('p', 'note', "This can't be shown. If the raid was opened a while ago, read its log again."));
@@ -78,8 +78,9 @@ document.addEventListener('wdw-kept', () => {
 
 // What was on the screen, for this tab to come back to when it is loaded again.
 const LAST = 'wdw.place';
-const placeNow = () => ({ tab: TABS.find((tab) => !$(tab).hidden), tempo: WDW.tempoPlace(), stats: WDW.statsPlace() });
+const placeNow = () => ({ tab: TABS.find((tab) => !$(tab).hidden), tempo: WDW.tempoPlace(), stats: WDW.statsPlace(), replay: WDW.replayPlace() });
 function goTo(place) {
+  WDW.replayPlace(place.replay);
   WDW.openTab(place.tab);
   WDW.tempoPlace(place.tempo);
   WDW.statsPlace(place.stats);
@@ -247,7 +248,7 @@ function toRaids(guild = '') {
 WDW.toRaids = toRaids;
 
 // The tabs over a raid. One from an old link has only its consumes.
-const TABS = ['tempo', 'consumes', 'stats', 'enchants'];
+const TABS = ['tempo', 'replay', 'consumes', 'stats', 'enchants'];
 WDW.openTab = function (name) {
   for (const tab of TABS) {
     const on = tab === name, button = $('tab-' + tab);
@@ -255,6 +256,7 @@ WDW.openTab = function (name) {
     button.setAttribute('aria-selected', on);
     button.tabIndex = on ? 0 : -1;
   }
+  WDW.replayTab(name === 'replay');
   $('switch').hidden = name !== 'tempo' || !$('fight-picks').children.length;
 };
 $('tabs').addEventListener('click', (e) => { if (e.target.id.startsWith('tab-')) { WDW.openTab(e.target.id.slice(4)); WDW.toTop(); } });
@@ -348,7 +350,7 @@ async function workOut(parts, wcl, gaps) {
       // The addon finds its raid by the pulls.
       text: p.pulls.length ? await WDW.encode([p]) : '' };
     // A stretch of trash alone isn't a raid to come back to.
-    if (result.pulls.length) raid.bytes = await WDW.packRaid(result, raid.note, null, raid.text);
+    if (result.pulls.length) [raid.bytes, raid.replays] = await Promise.all([WDW.packRaid(result, raid.note, null, raid.text), WDW.packReplays(p.pulls)]);
     out.push(raid);
   }
   return out;
@@ -357,8 +359,9 @@ async function keepWorked(worked) {
   const results = worked.map((raid) => raid.result);
   safely(() => WDW.keepGrades(results));
   for (const raid of worked) if (raid.bytes) {
-    try { raid.id = await WDW.keepRaid(raid.kind, raid.result, raid.bytes, raid.range); } catch (e) { console.error(e); }
+    try { raid.id = await WDW.keepRaid(raid.kind, raid.result, raid.bytes, raid.range, raid.replays); } catch (e) { console.error(e); }
     delete raid.bytes;
+    delete raid.replays;
   }
   WDW.countReports(results);
   return worked;
@@ -654,7 +657,7 @@ const adding = (i, all) => { if (all > 1) say(`Adding raid ${i + 1} of ${all} fr
 async function takeData(text) {
   const { guild, raid } = await WDW.openData(text);
   if (guild) return { came: await WDW.takeGuildFile(guild, adding) };
-  return { id: await WDW.keepRaid('file', raid.result, raid.bytes), place: raid.place };
+  return { id: await WDW.keepRaid('file', raid.result, raid.bytes, '', raid.replays), place: raid.place };
 }
 async function showCame({ added }) {
   await WDW.openTotals();
@@ -936,15 +939,15 @@ $('copy').addEventListener('click', () => {
 const tooEarly = () => say('The totals are still being added up. Try again in a moment.');
 $('save').addEventListener('click', () => {
   $('exports').hidePopover();
-  if (!totalsOpen()) return WDW.askPack({ name: () => WDW.raidName(shown), save: (name) => WDW.saveFile(shown, current.note, placeNow(), current.text, name).then((size) => ({ size })) });
+  if (!totalsOpen()) return WDW.askPack({ name: () => WDW.raidName(shown), save: async (name) => ({ size: await WDW.saveFile(shown, current.note, placeNow(), current.text, name, current.id && await WDW.keptReplays(current.id).catch(() => undefined)) }) });
   const guild = WDW.totalsGuild(), raids = WDW.inTotals();
   if (!raids) return tooEarly();
-  WDW.askPack({ raids, name: (period) => WDW.totalsName(guild, false, period), sizeOf: (raid) => WDW.sizeInFile(raid), save: (name, ids, tell) => WDW.saveGuild(tell, name, ids) });
+  WDW.askPack({ raids, name: (period) => WDW.totalsName(guild, false, period), sizeOf: (raid, replays) => WDW.sizeInFile(raid, false, replays), save: (name, ids, tell, replays) => WDW.saveGuild(tell, name, ids, replays) });
 });
 $('save-own').addEventListener('click', () => {
   $('exports').hidePopover();
   const guild = WDW.totalsGuild(), raids = WDW.ownRaids(guild);
-  WDW.askPack({ raids, name: (period) => WDW.totalsName(guild, true, period), sizeOf: (raid) => WDW.sizeInFile(raid, true), save: (name, ids, tell) => WDW.saveOwn(guild, raids.filter((raid) => ids.includes(raid.id)), tell, name) });
+  WDW.askPack({ raids, name: (period) => WDW.totalsName(guild, true, period), sizeOf: (raid, replays) => WDW.sizeInFile(raid, true, replays), save: (name, ids, tell, replays) => WDW.saveOwn(guild, raids.filter((raid) => ids.includes(raid.id)), tell, name, replays) });
 });
 
 // Somebody's shared raid: only the results, with nothing to read or import.

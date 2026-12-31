@@ -95,12 +95,16 @@ WDW.logReader = function () {
   const timeOf = (line) => logTime(line.slice(0, line.indexOf('  ')));
   // What happened inside the fights, for the Tempo and Stats tabs (fights.js).
   const fights = WDW.fightReader && WDW.fightReader();
+  // And for the Replay tab (replays.js).
+  const replays = WDW.replayReader && WDW.replayReader(timeOf);
   let raid = null;
   reader.next = function () {
     reader.readable = reader.fresh = false;
     joining = before !== '';
     skip = joining ? timeOf(before) : null;
   };
+  // No more to come for now, so that the last pull has its replay too.
+  reader.done = () => { if (replays) replays.done(); };
   // When the last line so far was written.
   reader.until = () => timeOf(before);
   // The log started again, in this file or the next.
@@ -137,6 +141,7 @@ WDW.logReader = function () {
       const at = logTime(line.slice(0, gap));
       if (at !== null) fights.line(line, start, at);
     }
+    if (raid && replays) replays.line(line, start);
     const kind = WANTED.findIndex((w) => line.startsWith(w, start));
     const proc = kind < 0 && line.includes(PROC) && PROC_LINE.exec(line.slice(start));
     if (kind < 0 && !proc) return;
@@ -173,6 +178,7 @@ WDW.logReader = function () {
       raid.pulls.push({ enc: +f[1], boss: f[2], at: t, end: null, kill: false,
         worn: new Map(), enchants: new Map() });
       if (fights) fights.begin(raid.pulls.at(-1), t);
+      if (replays) replays.begin(raid.pulls.at(-1));
     } else if (kind === 3) {
       // One pull can start in a stretch the log lacks, and another end in one.
       if (!pull || pull.enc !== +f[1]) return;
@@ -220,6 +226,7 @@ WDW.readLogFile = async function (file, reader, onProgress) {
     onProgress(done / file.size);
   }
   reader.line(rest);
+  reader.done();
 };
 
 // ---------------------------------------------------------------------------
@@ -438,7 +445,7 @@ WDW.pile = function (raid, from = -Infinity, to = Infinity) {
   // Talents can be swapped between pulls.
   for (const p of pulls) if (p.detail) p.detail.spec = Object.fromEntries([...p.specs || []].filter(([guid, spec]) => names[guid] && spec).map(([guid, spec]) => [names[guid], spec]));
   WDW.findLacks(pulls);
-  const kept = pulls.map((p) => within(p.at) && { enc: p.enc, boss: p.boss, at: Math.floor(p.at), kill: p.kill, seconds: p.end === undefined ? null : p.end - p.at, uses: {}, lost: {}, detail: p.detail });
+  const kept = pulls.map((p) => within(p.at) && { enc: p.enc, boss: p.boss, at: Math.floor(p.at), kill: p.kill, seconds: p.end === undefined ? null : p.end - p.at, uses: {}, lost: {}, detail: p.detail, replay: p.replay });
   out.pulls = kept.filter(Boolean);
   const specs = specsOf(raid);
   for (const guid of group) {

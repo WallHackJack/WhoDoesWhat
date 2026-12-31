@@ -1,0 +1,88 @@
+// Sonya Darkhallow, the Iron Raven: a fallen warden in dark plum plate edged with steel. A helm with two long horns over burning eyes,
+// great shoulder plates, a magenta cape lined with fur, and an umbra crescent.
+// Her Avatar and the Spirits are the same woman in violet light; the Effigies are the stone owls on the walls.
+(function (R) {
+'use strict';
+const { cl, ease, env } = R, PI = Math.PI;
+const LOOKS = {
+  sonya: { steel: '#b4c4d6', dark: '#574b63', black: '#2b2534', cloth: '#8c1c62', fur: '#a5936d', face: '#0d0912', eye: '#ff4a1c', blade: '#cfdcea' },
+  avatar: { steel: '#ff9bff', dark: '#9a2be0', black: '#5a12a0', cloth: '#7a18c8', fur: '#e0a0ff', face: '#2a0050', eye: '#ffe0ff', blade: '#f0a8ff', ghost: .55 },
+  spirit: { steel: '#c890ff', dark: '#6a24c0', black: '#3c0f86', cloth: '#5a14a8', fur: '#b890f0', face: '#1c0038', eye: '#ffb8ff', blade: '#c890ff', ghost: .35 },
+};
+const warden = (look) => function (TH, K) {
+  const { T, V, ball, mesh, spike, group, put, plate, cyl, cone, ring } = K, L = LOOKS[look], g = L.ghost;
+  const m = (c, o = {}) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: .5 }, g ? { emissive: c, emissiveIntensity: g, transparent: true, opacity: .88 } : {}, o));
+  const steel = m(L.steel, { roughness: .3, metalness: g ? 0 : .3 }), dark = m(L.dark, { roughness: .42 }), black = m(L.black, { roughness: .7 }), cloth = m(L.cloth, { roughness: .9 }), fur = m(L.fur, { roughness: 1 }), face = new T.MeshBasicMaterial({ color: L.face }), eye = new T.MeshBasicMaterial({ color: L.eye }), blade = m(L.blade, { roughness: .22, metalness: g ? 0 : .3 });
+  const root = group(null), spin = group(root), body = group(spin, 0, 3.05, 0);
+  // a plate of dark armor with a steel edge: the steel shape a little larger and thinner behind the dark one
+  const edged = (at, pts, k = .74, inner = dark, th = .06, cx = 0, cy = 0) => { put(at, plate(pts, th), steel, 0, 0, 0); put(at, plate(pts.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]), th * 2.6), inner, 0, 0, -th * .8); };
+  // hips: belt with a point, the long magenta tabard, a curved blade of armor on each side
+  put(body, ball(.46, .42, .56), black); put(body, cyl(.5, .56, .34, 12), dark, 0, .2, 0); const belt = group(body, .5, .3, 0); belt.rotation.y = PI / 2; put(belt, plate([[-.52, .22], [0, -.02], [.52, .22], [.5, .06], [0, -.34], [-.5, .06]], .07), steel);
+  const skirt = group(body, .46, .02, 0), front = group(skirt); front.rotation.y = PI / 2; edged(front, [[-.42, .05], [.42, .05], [.5, -1.3], [.3, -1.75], [0, -2.25], [-.3, -1.75], [-.5, -1.3]], .84, cloth, .04, 0, -.8); put(front, plate([[-.36, .02], [-.24, .02], [0, -.62], [.24, .02], [.36, .02], [0, -.92]], .05), steel, 0, 0, .08); put(front, plate([[-.12, -1.72], [0, -1.5], [.12, -1.72], [0, -2.0]], .05), steel, 0, 0, .08);
+  for (const s of [1, -1]) { const q = group(body, .1, .42, s * .62); q.rotation.set(s * -.28, 0, 0); edged(q, [[-.3, .5], [.05, .1], [.42, -.1], [.3, -.8], [-.05, -1.45], [-.1, -.8], [-.36, -.2]], .6, black, .06, .02, -.3); }
+  // chest: dark plate, steel ribs and a steel line down the middle
+  put(body, cyl(.44, .4, .6, 12), black, 0, .6, 0); const chest = group(body, 0, .75, 0); put(chest, ball(.5, .62, .66), dark, .02, .35, 0); for (const s of [1, -1]) put(chest, ball(.3, .27, .29), dark, .28, .45, s * .25);
+  const rib = group(chest, .52, .2, 0); rib.rotation.y = PI / 2; put(rib, plate([[-.05, .5], [.05, .5], [.09, 0], [0, -.75], [-.09, 0]], .07), steel); for (const s of [1, -1]) { const q = group(rib, 0, 0, -.06); q.rotation.y = s * .5; put(q, plate([[0, .02], [s * .5, .3], [s * .56, .2], [0, -.12]], .05), steel); put(q, plate([[0, -.3], [s * .48, .02], [s * .52, -.08], [0, -.42]], .05), steel); }
+  // the cape: seven wide panels on hinges, magenta outside, fur along both edges, steel talons low on one side
+  const col = group(chest, -.05, .88, 0), cloak = [];
+  for (let i = -3; i <= 3; i++) { const a = PI + i * .33, h = group(col, Math.cos(a) * .5, .02, -Math.sin(a) * .62); h.rotation.y = a + PI / 2; const f = group(h), z = i % 2 ? .035 : 0, n = 3.62 - Math.abs(i) * .07; put(f, plate([[-.27, .08], [.27, .08], [.58, -n], [0, -n - .22], [-.58, -n]], .035), cloth, 0, 0, z);
+    put(f, plate([[-.58, -n + .02], [0, -n - .2], [.58, -n + .02], [.6, -n - .13], [0, -n - .38], [-.6, -n - .13]], .06), fur, 0, 0, z - .01); if (i % 2 === 0) put(f, plate([[-.03, -1.5], [.03, -1.5], [.1, -n + .55], [0, -n + .1], [-.1, -n + .55]], .03), steel, 0, 0, z + .04);
+    if (Math.abs(i) === 3) { const s = Math.sign(i); put(f, plate([[s * .2, .1], [s * .36, .1], [s * .8, -n - .1], [s * .52, -n - .1]], .1), fur, 0, 0, -.03); if (s > 0) for (const y of [-1.7, -2.35, -3]) put(f, plate([[.5, y + .2], [.95, y], [1.12, y - .65], [.8, y - .28], [.52, y - .1]], .06), steel, 0, 0, .02); } cloak.push([f, i, h]); }
+  // the high collar
+  const cup = put(col, new T.CylinderGeometry(.47, .4, .5, 12, 1, true), dark, .06, .18, 0); cup.material = m(L.dark, { side: T.DoubleSide }); put(col, ring(.47, .05), steel, .06, .43, 0, PI / 2); const lip = group(col, .5, .3, 0); lip.rotation.y = PI / 2; put(lip, plate([[-.34, .2], [0, .06], [.34, .2], [0, -.26]], .06), steel);
+  // head: burning eyes in the dark under a steel brow that runs out into two long horns, a crest over the skull
+  const head = group(chest, .08, 1.38, 0), hood = group(head); put(hood, ball(.4, .46, .39), face, .03, 0, 0); put(hood, ball(.47, .44, .46), dark, -.06, .16, 0); put(hood, ball(.36, .3, .33), black, .06, -.3, 0);
+  put(hood, plate([[.44, .16], [.5, .34], [.3, .66], [-.08, .78], [-.5, .56], [-.62, .2], [-.44, .44], [-.08, .6], [.26, .5]], .09), steel, 0, 0, -.045);
+  for (const s of [1, -1]) {
+    const b = group(hood, .53, .2, 0); b.rotation.y = Math.atan2(-s * .86, -.51); put(b, plate([[-.02, -.4], [-.02, .16], [.34, .2], [.62, .34], [.6, .06], [.36, -.06], [.16, -.12]], .08), steel, 0, 0, -.04);
+    hood.add(mesh(spike([V(.2, .3, s * .4), V(.02, .36, s * .72), V(-.12, .5, s * 1.15), V(-.28, .7, s * 1.72)], .155), steel));
+    const e = put(hood, ball(.08, .085, .17, 10), eye, .43, -.03, s * .2); e.rotation.set(s * -.5, s * -.55, 0);
+  }
+  // arms: great shoulder plates swept down and out, dark sleeves, flared gauntlets with claws
+  const arm = (s) => { const a = group(chest, 0, .62, s * .78), pad = group(a, 0, .16, s * .1); pad.rotation.x = s * .5; put(pad, ball(.56, .34, .72), dark, 0, .06, s * .3); put(pad, ring(1, .11, 26), steel, 0, 0, s * .3, PI / 2).scale.set(.58, .76, .7); put(pad, plate([[-.05, -.1], [.08, .55], [.2, -.1]], .08), steel, -.06, .3, s * -.22); pad.add(mesh(spike([V(0, .3, s * -.1), V(0, .42, s * .35), V(0, .24, s * .85), V(0, -.12, s * 1.35)], .13), steel)); put(pad, ball(.46, .2, .62), cloth, 0, -.16, s * .34);
+    put(a, cyl(.18, .15, .95, 8), black, 0, -.45, 0); const e = group(a, 0, -.92, 0); put(e, cyl(.27, .17, .85, 9), dark, 0, -.38, 0); put(e, ring(.27, .05), steel, 0, .04, 0, PI / 2); put(e, ring(.19, .05), steel, 0, -.76, 0, PI / 2); put(e, plate([[-.1, -.1], [.12, .1], [-.2, .5]], .06), steel, -.18, 0, -.03);
+    const h = group(e, 0, -.95, 0); put(h, ball(.17, .19, .17, 10), black); for (let i = -1; i <= 1; i++) put(h, cone(.05, .32, 5), steel, .1, -.24, i * .1, PI, 0, .25); return { a, e, h }; };
+  const A = arm(1), B = arm(-1);
+  // the umbra crescent: a ring with three hooked blades
+  const um = group(A.h, .1, -.1, 0); um.rotation.set(PI / 2 - .25, 0, 0); um.scale.setScalar(.72); put(um, ring(.62, .1), black); for (let i = 0; i < 3; i++) { const q = group(um); q.rotation.z = i * PI * 2 / 3; put(q, plate([[.55, -.3], [1.05, -.22], [1.6, .25], [1.8, 1], [1.3, .62], [.85, .5], [.55, .4]], .07), blade, 0, 0, -.03); put(q, plate([[.6, -.18], [1, -.1], [1.3, .25], [.9, .32], [.6, .25]], .12), dark, 0, 0, -.06); }
+  // a dagger in the other hand
+  const dg = group(B.h, .05, -.05, 0); put(dg, plate([[0, -.12], [.95, -.05], [1.2, .05], [.9, .12], [0, .12]], .05), blade, .1, 0, -.02);
+  const leg = (s) => { const l = group(body, 0, -.15, s * .28); put(l, cyl(.26, .19, 1.4, 9), black, 0, -.65, 0); const k = group(l, 0, -1.35, 0); put(k, ball(.2, .22, .2, 10), dark, .04, 0, 0); put(k, plate([[.02, .3], [.2, -.05], [.14, -1.2], [.04, -.2]], .08), steel, .1, 0, -.04); put(k, cyl(.21, .15, 1.35, 9), dark, 0, -.7, 0); put(k, ball(.34, .14, .17, 10), dark, .15, -1.42, 0); put(k, cone(.09, .4, 6), steel, .42, -1.36, 0, 0, 0, -1.4); return { l, k }; };
+  const LR = leg(1), LL = leg(-1);
+  return { root, pose(p) {
+    spin.rotation.y = p.spin || 0; spin.scale.setScalar(Math.max(.01, 1 - (p.gone || 0))); body.position.y = 3.05 + (p.y || 0); body.rotation.z = -(p.lean || 0); body.rotation.x = p.sway || 0; chest.rotation.set(0, p.twist || 0, -(p.bow || 0)); head.rotation.set(p.tilt || 0, p.look || 0, p.up || 0);
+    A.a.rotation.set(-(p.ro || 0), 0, p.r || 0); A.e.rotation.z = p.re || 0; B.a.rotation.set(p.lo || 0, 0, p.l || 0); B.e.rotation.z = p.le || 0; um.rotation.z = p.whirl || 0;
+    const le = p.lean || 0; LR.l.rotation.z = (p.step || 0) + (p.kick || 0) + le + (p.kneel || 0) * .3; LL.l.rotation.z = -(p.step || 0) + le + (p.kneel || 0) * 1.4; LR.k.rotation.z = -Math.max(0, -(p.step || 0)) * .9 - (p.kneel || 0) * 1.9; LL.k.rotation.z = -Math.max(0, p.step || 0) * .9 - (p.kneel || 0) * 1.5;
+    for (const [f, i, h] of cloak) h.rotation.y = PI * 1.5 + i * .33 * (1 - (p.close || 0)), f.rotation.x = -((p.flare || 0) + Math.abs(i) * .02 + Math.sin((p.wave || 0) + i * .8) * .04 * (1 + 2 * (p.wind || 0)));
+    skirt.rotation.z = .06 + Math.max(0, p.kick || 0) * .8 + (p.kneel || 0) * .9 + (p.flare || 0) * .25; head.scale.setScalar(p.big || 1); hood.rotation.z = p.hood || 0;
+  } };
+};
+const rest = (t, b) => { const w = cl(b.v / 5), ph = b.d * .8, br = Math.sin(t * 1.9); return { y: Math.abs(Math.sin(ph)) * .14 * w - .05, lean: .04 + .2 * w, bow: .04, twist: .12 + Math.sin(ph) * .16 * w, look: -.1, up: br * .02 - .03, r: .3 - Math.sin(ph) * .5 * w, l: .35 + Math.sin(ph) * .5 * w, re: .6, le: .9, ro: .42, lo: .32, step: Math.sin(ph) * .75 * w + .12 * (1 - w), flare: .2 + br * .015 + .42 * w, wave: t * 1.9 + ph, wind: w, sway: 0 }; };
+const acts = {
+  slashR: { times: [-.35, -.18, -.05, .04, .14, .35], pose(p, s, len, mix) { mix(p, { r: 1.3, ro: 1.5, re: .5, twist: -.95, flare: .45 }, env(s, -.42, -.18, -.12, .02)); mix(p, { r: 1.5, ro: -.45, re: .1, twist: 1, lean: .28, flare: .7, whirl: 2.4, step: .5 }, env(s, -.1, .05, .12, .5)); } },
+  slashL: { times: [-.3, -.1, .04, .2], pose(p, s, len, mix) { mix(p, { l: 1.2, lo: 1.1, le: 1.5, twist: .8 }, env(s, -.42, -.18, -.12, .02)); mix(p, { l: 1.6, lo: -.2, le: 0, twist: -.8, lean: .32, step: -.5, flare: .55 }, env(s, -.1, .04, .12, .45)); } },
+  kick: { rank: 3, times: [-.4, -.15, 0, .1, .35], pose(p, s, len, mix) { mix(p, { y: -.35, lean: .15, kneel: .35, twist: -.3 }, env(s, -.5, -.25, -.15, 0)); mix(p, { lean: -.55, kick: 1.95, step: 0, ro: 1.1, lo: 1.1, r: -.3, l: -.3, flare: .85, y: .1 }, env(s, -.12, .02, .16, .5)); } },
+  strike: { rank: 3, times: [-.4, -.2, 0, .08, .3], pose(p, s, len, mix) { mix(p, { l: 2.6, le: 1.2, lo: .4, twist: .8, lean: -.18, up: .15 }, env(s, -.5, -.2, -.08, .03)); mix(p, { l: 1.45, le: 0, twist: -.7, lean: .35, flare: .5, step: -.4 }, env(s, -.05, .06, .18, .5)); } },
+  fan: { rank: 4, times: [-.42, -.2, -.02, .06, .14, .22, .3, .45], pose(p, s, len, mix) { mix(p, { y: -.7, kneel: .55, lean: .35, ro: -.2, lo: -.2, r: 1.2, l: 1.2, re: 1.6, le: 1.6, flare: .08 }, env(s, -.5, -.2, -.1, 0)); mix(p, { ro: 1.5, lo: 1.5, re: 0, le: 0, r: 0, l: 0, flare: 1.35, y: .5, lean: 0, up: .2 }, env(s, -.08, .04, .32, .65)); p.spin = (p.spin || 0) + ease((s + .08) / .5) * PI * 2; } },
+  veil: { rank: 4, loop: 2, times: [0, 1, 2, 3], pose(p, s, len, mix) { mix(p, { ro: 1.9, lo: 1.9, r: .5, l: .5, re: .5, le: .5, up: .35, flare: .85 + Math.sin(s * PI) * .08, lean: -.12, y: .35, wind: 1, wave: s * PI * 2, twist: 0 }, env(s, 0, .5, len - .1, len + .3)); } },
+  barrage: { rank: 5, loop: .5, times: [0, 1, 2, 3, 4, 5], pose(p, s, len, mix) { const k = env(s, -.15, .35, len, len + .35); mix(p, { ro: 1.45, lo: 1.45, r: .1, l: .1, re: .15, le: .15, flare: 1.15, y: .55, lean: 0, up: .1, step: .15, twist: 0 }, k); p.spin = (p.spin || 0) - s / .5 * PI * 2 * (s < len + .35 ? 1 : 0); } },
+  stunned: { rank: 6, loop: 3, times: [0, 1, 2, 3], pose(p, s, len, mix) { const w = Math.sin(s / 3 * PI * 2); mix(p, { y: -1.35, kneel: 1, step: 0, lean: .25 + w * .04, bow: .45, up: -.5 + w * .08, tilt: w * .15, r: .1, l: .1, re: .15, le: .15, ro: .25, lo: .25, flare: .3, twist: w * .06, wind: 0 }, env(s, -.1, .45, len - .3, len + .3)); } },
+  die: { rank: 9, times: [.1, .35, .6, .85, 1.1, 1.4], pose(p, s, len, mix) { mix(p, { y: -1.35, kneel: 1, step: 0, lean: .2, bow: .3, up: .3, r: .2, l: .2, ro: .7, lo: .7, flare: .5, wind: 0 }, ease(s / .5)); mix(p, { y: -2.75, kneel: .1, lean: 1.5, bow: .05, up: .4, r: 2.3, l: 1.2, ro: .5, lo: .7, re: .3, flare: .12, wave: 0, twist: .1 }, ease((s - .5) / .7)); } },
+};
+const pick = (...n) => Object.fromEntries([...n].map((k) => [k, acts[k]]));
+// From above she lifts her face to us, a size larger, so her horned helm and burning eyes can be seen; the cape hangs closer than in 3D.
+const above = { pose(p) { p.flare = .16 + Math.max(0, p.flare) * .62; p.close = Math.max(0, Math.min(.62, 1.5 - p.flare * 1.6)); p.hood = 1.38 + Math.min(.75, p.lean + p.bow) - (p.up || 0) * .6; p.big = 1.62; }, model(b, T) { b.root.traverse((q) => { if (q.isMesh && q.material.color && q.material.color.getHexString() === '8c1c62') q.material.color.set('#741650'); }); } };
+R.models.sonya = { reach: 4.9, tall: 10, scale3d: 1.72, stride: 7.85, idle: 3.307, px: 272, grow: 1.42, show2d: 1.85, rest, acts, above, build: warden('sonya') };
+R.models.avatar = { reach: 5.2, tall: 11, scale3d: 1.85, stride: 7.85, idle: 3.307, px: 180, grow: 1.25, show2d: 1.25, still: true, rest, above, build: warden('avatar'), acts: { ...pick('slashR', 'slashL'), rise: { rank: 4, times: [.05, .3, .6, .9, 1.2], pose(p, s, len, mix) { mix(p, { y: -1.5, kneel: 1, lean: .4, bow: .5, up: -.4, flare: .1 }, 1 - ease((s - .3) / .7)); mix(p, { ro: 1.4, lo: 1.4, flare: 1.1, up: .4 }, env(s, .5, .9, 1.1, 1.7)); } }, die: { rank: 9, times: [.1, .4, .8, 1.2], pose(p, s, len, mix) { mix(p, { y: .8, ro: 1.6, lo: 1.6, up: .8, bow: -.4, flare: .8, gone: .95 }, ease(s / 1.2)); } } } };
+R.models.spirit = { reach: 3.5, tall: 7.4, scale3d: 1.2, idle: 3.307, px: 118, still: true, above, build: warden('spirit'), rest: (t, b) => Object.assign(rest(t, b), { y: .55 + Math.sin(t * 1.7) * .15, step: .2, kneel: .25, lean: .12 }), acts: { cast: { rank: 2, times: [-.35, -.12, .04, .22], pose(p, s, len, mix) { mix(p, { l: 2.2, r: 2.2, le: .9, re: .9, lean: -.15 }, env(s, -.45, -.18, -.08, .02)); mix(p, { l: 1.5, r: 1.5, le: 0, re: 0, lo: .1, ro: .1, lean: .35, flare: .7 }, env(s, -.05, .05, .15, .5)); } }, die: { rank: 9, times: [.1, .5, 1], pose(p, s, len, mix) { mix(p, { y: 1.4, ro: 1.4, lo: 1.4, up: .7, flare: .7, gone: .95 }, ease(s / 1.1)); } } } };
+
+// the stone owl on its shrine: a hooked arch of claws over a basin of moonwater, with an owl spreading its wings on top
+R.models.effigy = { reach: 4.4, tall: 12, idle: 3.307, px: 180, still: true, rest: (t) => ({ hum: Math.sin(t * 1.9), lit: 0 }), above: { pose(p) { p.top = 1; } },
+  acts: { mark: { loop: 1, times: [0, 1], pose(p, s, len, mix) { mix(p, { lit: 1 }, env(s, 0, 1.2, len - .1, len + .5)); } } },
+  build(TH, K) { const { T, V, ball, mesh, spike, group, put, plate, cyl, cone, rough, ring } = K, stone = K.mat('#b3a58c', { roughness: .95 }), old = K.mat('#7c6f62', { roughness: 1 }), claw = K.mat('#4e4754'), water = new T.MeshStandardMaterial({ color: '#3fa8ff', emissive: '#2f8cff', emissiveIntensity: 1, roughness: .2 }), eye = new T.MeshStandardMaterial({ color: '#7fd4ff', emissive: '#4fb8ff', emissiveIntensity: 1.5 });
+    const root = group(null); put(root, cyl(2.6, 3, .7, 8), old, 0, .35, 0); put(root, cyl(1.5, 2.1, 1.2, 8), stone, 0, 1.2, 0); put(root, cyl(2.5, 1.7, .7, 8), stone, 0, 2.1, 0); put(root, cyl(2.05, 2.05, .1, 8), water, 0, 2.46, 0);
+    for (const s of [1, -1]) { root.add(mesh(spike([V(-.6, 9.2, s * .3), V(-.7, 8.2, s * 1.9), V(-.5, 5.6, s * 2.45), V(.1, 3.4, s * 1.8), V(.2, 2.5, s * 1.2)], .62), stone)); for (let i = 0; i < 3; i++) root.add(mesh(spike([V(-.6, 8.4 - i * 1.5, s * (1.9 + i * .22)), V(0, 7.9 - i * 1.5, s * (1.5 + i * .2)), V(.2, 7.2 - i * 1.5, s * (1.15 + i * .2))], .16), claw)); }
+    const owl = group(root, -.5, 9, 0); put(owl, rough(ball(1, 1.5, 1.05), .06, 4), stone, 0, .7, 0); for (let r = 0; r < 4; r++) for (let i = -2; i <= 2; i++) put(owl, cone(.24, .5, 5), old, .85 - Math.abs(i) * .13, .1 + r * .42, i * .33, 0, 0, PI - .35); const h = group(owl, .2, 2.1, 0); put(h, ball(.85, .75, .95), stone); put(h, cone(.2, .6, 6), claw, .95, -.12, 0, 0, 0, -2.2);
+    for (const s of [1, -1]) { put(h, ring(.32, .09, 16), old, .74, .12, s * .38, 0, PI / 2 + s * -.35); put(h, ball(.2, .27, .27, 12), eye, .68, .12, s * .38); h.add(mesh(spike([V(.2, .5, s * .4), V(0, 1, s * .75), V(-.35, 1.5, s * .95)], .22), old)); for (let i = 0; i < 5; i++) put(owl, plate([[-.32, 0], [.32, 0], [.3, -2.0 + i * .2], [0, -2.7 + i * .2], [-.3, -2.0 + i * .2]], .1), i % 2 ? old : stone, -.25 - i * .08, 1.35, s * (1 + i * .42), s * (.35 + i * .33), PI / 2, 0, 'YXZ'); }
+    return { root, eye, pose(p) { h.rotation.z = p.top ? .7 : -.12; h.rotation.y = (p.hum || 0) * .03; eye.emissiveIntensity = 1.2 + 2.5 * p.lit; water.emissiveIntensity = .8 + .15 * p.hum + 1.2 * p.lit; } }; } };
+})(globalThis.REPLAY);

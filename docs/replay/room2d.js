@@ -1,0 +1,46 @@
+// The room as an illustrated map, painted once: walls in inked steps (or trees), a floor in a few flat tones, pools, crystals and stones.
+// Its outline is where people really walked, a little wider. When there is a picture of the raid's own map, it goes in here.
+(function (R) {
+'use strict';
+const { rnd, cl, noise } = R, rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+// The defaults are Chillhowl's snowy den; a fight changes what it wants in F.room.
+R.room = () => Object.assign({
+  door: null, doorLight: '#ff9a45', seed: 11, rim: 'rock', // rim: rock, trees or none
+  floor: ['#86a4cb', '#7897c1', '#6a89b6', '#5d7caa'], // light to dark
+  pool: ['#1e467c', '#26548e', '#3266a2'], poolLevel: .385, poolRim: '#b0c8e6', poolEdge: '#142e56', crack: '#80b8e2', // pool: null for none
+  walls: ['#131f36', '#1b2b49', '#263b61', '#35517f', '#4c6d9f'], ink: '#070d1a', outside: ['#0c1424', '#111c31', '#09101d'],
+  leaves: ['#1d3a22', '#28502c', '#356a38'], trunk: '#4a3526',
+  stones: true, stone: ['#4e6b98', '#e9f3ff'], tracks: '#4a6c9c', shade: '#0c1c3d',
+  crystals: [.95, 1.75, 2.65, 3.55, 4.5, 5.4], crystal: ['#8fe6ff', '#1b9fe0'], // where they stand (angles, [] for none); light and glow
+  rock: ['#3a4259', '#94a9c2'], rise: 11, dim3d: .87, sky: ['#a9cdf5', '#26334f', .95], sun: ['#dcebff', 2.3], fog: '#0f1c31', back: '#0b1424',
+  snow: false, paint: null, dress: null }, R.fight.room);
+R.room2d = function () {
+  const Q = R.room(), DOOR = Q.door === null ? 99 : Q.door, INK = Q.ink; R.reseed(Q.seed); let far = 0; for (let i = 0; i < 90; i++) far = Math.max(far, R.edge(i / 90 * 6.28318)); const X0 = -far - 26, Z0 = X0, WX = far * 2 + 52, WZ = WX, PX = Math.min(11.5, 2300 / WX);
+  const k = document.createElement('canvas'); k.width = WX * PX; k.height = WZ * PX; const c = k.getContext('2d');
+  c.scale(PX, PX); c.translate(-X0, -Z0); c.lineJoin = 'round';
+  const shape = (off, rough, salt, bare) => { let cut = false; const p = new Path2D(); for (let i = 0; i <= 220; i++) { const a = i / 220 * 6.28318, w = (Math.sin(a * 23 + salt) + Math.sin(a * 41 + salt * 2.3) * .7 + Math.sin(a * 67 + salt * 5) * .5) * rough, d = R.edge(a) + off + w; if (bare && Math.abs(a - DOOR) < .13) { cut = true; continue; } p[cut ? 'moveTo' : 'lineTo'](Math.cos(a) * d, -Math.sin(a) * d); cut = false; } if (bare) return p; p.closePath(); const e = R.edge(DOOR) - 6, q = 4.5 + off, ca = Math.cos(DOOR), sa = -Math.sin(DOOR), y = new Path2D(); for (const [l, w] of [[e, -q], [e, q], [e + 60, q], [e + 60, -q]]) y.lineTo(ca * l - sa * w, sa * l + ca * w); y.closePath(); if (Q.door !== null) p.addPath(y); return p; };
+  c.fillStyle = Q.outside[0]; c.fillRect(X0, Z0, WX, WZ);
+  for (let i = 0; i < 900; i++) { const x = X0 + rnd() * WX, z = Z0 + rnd() * WZ, s = 1 + rnd() * 3.4; c.fillStyle = rnd() > .5 ? Q.outside[1] : Q.outside[2]; c.beginPath(); for (let j = 0; j < 6; j++) c.lineTo(x + Math.cos(j * 1.05) * s * (.6 + rnd() * .5), z + Math.sin(j * 1.05) * s * (.6 + rnd() * .5)); c.fill(); }
+  // the walls: each step down is lighter and has an inked edge
+  if (Q.rim === 'rock') [[13, 1.1], [9.6, 1], [6.6, .85], [3.9, .7], [1.6, .5]].map((q, i) => [...q, Q.walls[i]]).forEach(([off, rough, col], n) => { const p = shape(off, rough, n * 1.7 + 1); c.fillStyle = INK; c.save(); c.translate(.35, .7); c.fill(p, 'nonzero'); c.restore(); c.lineWidth = .56; c.strokeStyle = INK; c.stroke(p); c.fillStyle = col; c.fill(p); });
+  if (Q.rim === 'rock') for (let i = 0; i < 170; i++) { const a = rnd() * 6.283, d = R.edge(a) + 2 + rnd() * 11, x = Math.cos(a) * d, z = -Math.sin(a) * d, s = .5 + rnd() * 1.6; if (Math.abs(a - DOOR) < .2) continue; c.fillStyle = Q.stone[1] + (rnd() > .5 ? '3a' : '22'); c.beginPath(); c.ellipse(x, z, s * 1.7, s * .4, Math.PI / 2 - a, 0, 7); c.fill(); c.strokeStyle = INK + '88'; c.lineWidth = .14; c.beginPath(); c.moveTo(x, z); c.lineTo(x + Math.cos(a) * s * 1.6, z - Math.sin(a) * s * 1.6); c.stroke(); }
+  // the floor: noise cut into a few flat tones, so it reads as painted
+  const n = 640, f = document.createElement('canvas'); f.width = f.height = n; const q = f.getContext('2d'), im = q.createImageData(n, n), A = noise(n, 6), B = noise(n, 17), C = noise(n, 50), E = noise(n, 11), tone = Q.floor.map(rgb), POOL = (Q.pool || Q.floor).map(rgb), CR = rgb(Q.crack), RIM = rgb(Q.poolRim), EDGE = rgb(Q.poolEdge), PL = Q.poolLevel, wet = !!Q.pool;
+  for (let i = 0; i < n * n; i++) { const v = A[i] * .55 + B[i] * .33 + C[i] * .12, ice = wet && v < PL, edge = wet && Math.abs(v - PL) < .006, rim = wet && !ice && v < PL + .015, crack = ice && Math.abs(E[i] * .6 + B[i] * .4 - .5) < .012; let t = tone[Math.min(3, Math.max(0, Math.floor((1 - v - .32) * 9)))]; if (ice) t = v < PL - .085 ? POOL[0] : v < PL - .04 ? POOL[1] : POOL[2]; if (crack) t = CR; if (rim) t = RIM; if (edge) t = EDGE; const g = 1 + (C[i] - .5) * .07; im.data.set([t[0] * g, t[1] * g, t[2] * g, 255], i * 4); }
+  q.putImageData(im, 0, 0); const floor = shape(0, .35, 9); c.lineWidth = .9; c.strokeStyle = INK; c.stroke(floor); c.save(); c.clip(floor); c.imageSmoothingQuality = 'high'; for (let x = X0; x < X0 + WX; x += 104) for (let z = Z0; z < Z0 + WZ; z += 104) c.drawImage(f, x, z, 104.1, 104.1);
+  // tracks and scratches
+  if (Q.tracks) c.fillStyle = Q.tracks + '66'; if (Q.tracks) for (let j = 0; j < 7; j++) { let a = rnd() * 6.3, x = (rnd() - .5) * 60, z = (rnd() - .5) * 44; for (let i = 0; i < 9; i++) { x += Math.cos(a) * 2.7; z += Math.sin(a) * 2.7; a += (rnd() - .5) * .5; const o = i % 2 ? .75 : -.75; c.save(); c.translate(x - Math.sin(a) * o, z + Math.cos(a) * o); c.rotate(a); c.beginPath(); c.ellipse(0, 0, .75, .5, 0, 0, 7); c.fill(); for (let t = -1; t < 2; t++) { c.beginPath(); c.ellipse(.95, t * .38, .24, .15, 0, 0, 7); c.fill(); } c.restore(); } }
+  // shade at the foot of the wall, and the warm light from the tunnel
+  c.filter = `blur(${PX * .9}px)`; c.lineWidth = 5; c.strokeStyle = Q.shade + 'cc'; c.stroke(shape(0, .35, 9, true)); c.filter = 'none'; const e = R.edge(DOOR) + 7, wx = Math.cos(DOOR) * e, wz = -Math.sin(DOOR) * e; let g; if (Q.door !== null) { g = c.createRadialGradient(wx, wz, 0, wx, wz, 27); g.addColorStop(0, Q.doorLight + 'cc'); g.addColorStop(.45, Q.doorLight + '50'); g.addColorStop(1, Q.doorLight + '00'); c.fillStyle = g; c.fillRect(X0, Z0, WX, WZ); }
+  if (Q.paintFloor) Q.paintFloor(c, { edge: R.edge, rnd, shape }); // still cut to the floor
+  c.restore();
+  // stalagmites and boulders by the wall
+  if (Q.stones) for (let i = 0; i < 62; i++) { const a = rnd() * 6.283; if (Math.abs(a - DOOR) < .22) continue; const d = R.edge(a) - .4 - rnd() * 1.8, x = Math.cos(a) * d, z = -Math.sin(a) * d, s = .7 + rnd() * 1.3; c.fillStyle = '#0a162f66'; c.beginPath(); c.ellipse(x + s * .35, z + s * .4, s * 1.15, s * .95, 0, 0, 7); c.fill(); c.fillStyle = Q.stone[0]; c.strokeStyle = INK; c.lineWidth = .2; c.beginPath(); const pts = []; for (let j = 0; j < 7; j++) pts.push([x + Math.cos(j * .9 + i) * s * (.8 + rnd() * .3), z + Math.sin(j * .9 + i) * s * (.8 + rnd() * .3)]); pts.forEach((p) => c.lineTo(...p)); c.closePath(); c.fill(); c.stroke(); c.fillStyle = Q.stone[1]; c.beginPath(); pts.slice(3, 7).forEach((p) => c.lineTo(x + (p[0] - x) * .8, z + (p[1] - z) * .8)); c.lineTo(x + s * .1, z + s * .1); c.fill(); }
+  // trees all round
+  if (Q.rim === 'trees') for (let row = 4; row >= 0; row--) for (let i = 0; i < 64; i++) { const a = (i + rnd() * .8) / 64 * 6.283; if (Math.abs(a - DOOR) < .12) continue; const d = R.edge(a) + 1.5 + row * 4.6 + rnd() * 2.5, x = Math.cos(a) * d, z = -Math.sin(a) * d, s = 2.6 + rnd() * 2; c.fillStyle = INK + '88'; c.beginPath(); c.ellipse(x + .7, z + .9, s * 1.05, s, 0, 0, 7); c.fill(); for (let q = 0; q < 3; q++) { c.fillStyle = Q.leaves[q]; c.strokeStyle = INK; c.lineWidth = .3; c.beginPath(); const m = 9, rr = s * (1 - q * .3), ox = x - q * s * .12, oz = z - q * s * .14; for (let j = 0; j <= m * 4; j++) { const b = j / (m * 4) * 6.283, k2 = rr * (.9 + .12 * Math.abs(Math.sin(b * m / 2 + i))); c.lineTo(ox + Math.cos(b) * k2, oz + Math.sin(b) * k2); } c.closePath(); c.fill(); if (!q) c.stroke(); } }
+  // crystals
+  R.crystals = []; for (const a of Q.crystals) { const d = R.edge(a) - .2, x = Math.cos(a) * d, z = -Math.sin(a) * d; R.crystals.push([x, z]); g = c.createRadialGradient(x, z, 0, x, z, 11); g.addColorStop(0, Q.crystal[1] + '88'); g.addColorStop(1, Q.crystal[1] + '00'); c.fillStyle = g; c.beginPath(); c.arc(x, z, 11, 0, 7); c.fill(); for (let i = 0; i < 7; i++) { const b = a + Math.PI + (i - 3) * .42 + rnd() * .2, l = 2 + rnd() * 2.6, w = .5 + rnd() * .3, ux = Math.cos(b), uz = -Math.sin(b), ox = x + (rnd() - .5) * 1.6, oz = z + (rnd() - .5) * 1.6; const poly = (m, col) => { c.fillStyle = col; c.beginPath(); m.forEach(([p, r]) => c.lineTo(ox + ux * p * l - uz * r * w, oz + uz * p * l + ux * r * w)); c.closePath(); c.fill(); }; const all = [[0, -1], [.72, -1], [1, 0], [.72, 1], [0, 1]]; poly(all, Q.crystal[1]); c.strokeStyle = INK; c.lineWidth = .18; c.stroke(); poly([[0, -1], [.72, -1], [1, 0], [0, 0]], Q.crystal[0]); } }
+  if (Q.paint) Q.paint(c, { edge: R.edge, rnd, shape }); // on top of everything, in yards from the middle: x is north, z is east
+  return { k, Q, x: X0, z: Z0, w: WX, h: WZ };
+};
+})(globalThis.REPLAY);

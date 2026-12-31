@@ -6,7 +6,7 @@
 // one of the same kind if it has every pull that one had; any other stays, listed under the
 // one opened last. Kept: { id, kind: log | wcl | file | link, zone, at, pulls: [[encounter,
 // time, kill]], who: [names], range, opened, wcl, copper, name, guild, icon }, and the packed
-// raid by the same id. The last three are what the visitor gave it, on every copy of the raid:
+// raid by the same id, with what its boss replays need, if any, beside it (`besides`; replay-tab.js). The last three are what the visitor gave it, on every copy of the raid:
 // `guild` is "" for a pug, and `icon` is as in game, "mark:8", "boss:3484" or
 // "icon:inv_drink_05" (RaidBrowserView.lua). Missing where not set, and `copper`, the raid's
 // cost, on those not opened since the page first kept it.
@@ -62,21 +62,26 @@ async function refresh() {
   document.dispatchEvent(new CustomEvent('wdw-kept'));
 }
 
-async function store(raid, bytes) {
+// By itself, so that opening a raid needn't wait for it.
+const besides = (id) => 'replays:' + id;
+async function store(raid, bytes, replays) {
   try {
-    await change((lists, packs) => { lists.put(raid); packs.put(bytes, raid.id); });
+    await change((lists, packs) => { lists.put(raid); packs.put(bytes, raid.id); if (replays) packs.put(replays, besides(raid.id)); });
     loose.delete(raid.id);
   } catch (e) {
     console.warn(e);
-    loose.set(raid.id, { raid, bytes });
+    loose.set(raid.id, { raid, bytes, replays });
   }
 }
 async function drop(ids) {
   for (const id of ids) loose.delete(id);
-  try { await change((lists, packs) => { for (const id of ids) { lists.delete(id); packs.delete(id); } }); } catch (e) { console.warn(e); }
+  try { await change((lists, packs) => { for (const id of ids) { lists.delete(id); packs.delete(id); packs.delete(besides(id)); } }); } catch (e) { console.warn(e); }
 }
 const bytesOf = async (id) => (loose.has(id) ? loose.get(id).bytes
   : answer((await open()).transaction(PACKS).objectStore(PACKS).get(id)));
+// Its replays, packed (replay-tab.js), or undefined.
+WDW.keptReplays = async (id) => (loose.has(id) ? loose.get(id).replays
+  : answer((await open()).transaction(PACKS).objectStore(PACKS).get(besides(id))));
 
 // ---------------------------------------------------------------------------
 // Which are the same raid
@@ -163,7 +168,7 @@ WDW.lesserRaids = () => grouped().filter((g) => !WDW.isDungeon(g[0]) && g.every(
 
 // Read by an older page, so that it lacks what this one shows (READINGS in fights.js). Those that
 // came without their fights aren't asked.
-const isOld = (raid) => raid.kind !== 'need' && raid.kind !== 'link' && !raid.brief && raid.reading !== undefined && raid.reading < WDW.READING;
+const isOld = (raid) => raid.kind !== 'need' && raid.kind !== 'link' && !raid.brief && raid.reading !== undefined && WDW.isBehind(raid.reading, lesser(raid), raid.pulls.map((p) => p[0]));
 WDW.isOldRaid = isOld;
 // Raids kept before they said which reading made them. The first was live from this time, so the ones
 // opened since have to be looked into, one by one.
@@ -180,8 +185,9 @@ async function settleReadings() {
   if (changed) await refresh();
 }
 
-// Keeps a raid and returns its id. `range` says which part of a log it is.
-WDW.keepRaid = async function (kind, result, bytes, range = '') {
+// Keeps a raid and returns its id. `range` says which part of a log it is, and `replays` are its
+// packed replays, if it has any.
+WDW.keepRaid = async function (kind, result, bytes, range = '', replays = undefined) {
   // A link doesn't say when its later pulls were.
   const raid = { id: crypto.randomUUID(), kind, range, zone: result.zone, at: result.at, opened: Date.now(), wcl: WDW.fromReport(result),
     pulls: result.pulls.map((p, i) => [p.enc, p.at ?? (i ? null : result.at), p.kill]).filter((p) => p[1] !== null),
@@ -197,7 +203,7 @@ WDW.keepRaid = async function (kind, result, bytes, range = '') {
   for (const r of kin) if (LABEL.some((key) => r[key] !== raid[key])) await amend(r, labelIn(raid));
   const over = (r) => r.pulls.every((p) => raid.pulls.some(samePull(p)));
   const old = kin.filter((r) => r.kind === 'need' || (over(r) && (raid.brief ? r.kind === kind && r.brief : r.kind === kind || ((r.brief || (isOld(r) && surely(raid) >= surely(r))) && (surely(raid) || !r.brief))) && !(r.reading > (raid.reading || 0))));
-  await store(raid, bytes);
+  await store(raid, bytes, replays);
   await drop(old.map((r) => r.id));
   await refresh();
   // Asks the browser not to throw them out when space runs low. Firefox would put a question.
@@ -322,7 +328,7 @@ function button(className, act, ...inside) {
 }
 function removing(list, name) {
   const b = button('kept-drop', async () => {
-    const packs = await Promise.all(list.map(async (raid) => [raid, await bytesOf(raid.id).catch(() => null)]));
+    const packs = await Promise.all(list.map(async (raid) => [raid, await bytesOf(raid.id).catch(() => null), await WDW.keptReplays(raid.id).catch(() => undefined)]));
     removed = { name, packs };
     await drop(list.map((raid) => raid.id));
     await refresh();
@@ -456,7 +462,7 @@ function draw() {
     if (removed) rest.append(el('p', 'note kept-undo', `Removed ${removed.name}. `, button('', async () => {
       const { packs } = removed;
       removed = null;
-      for (const [raid, bytes] of packs) if (bytes) await store(raid, bytes);
+      for (const [raid, bytes, replays] of packs) if (bytes) await store(raid, bytes, replays);
       await refresh();
     }, 'Undo')));
     rest.append(el('p', 'note', loose.size ? "This browser won't let the page keep raids, so these go when you close it."

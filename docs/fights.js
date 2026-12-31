@@ -126,8 +126,13 @@ function mend(tally, guid, name, spell, healed, over, held) {
 WDW.READINGS = [
   { v: 1, what: 'how many enemies traps, Cone of Cold, Frost Nova, Cleave, Whirlwind and the like hit', spells: ['Explosive Trap', 'Cone of Cold', 'Blast Wave', 'Frost Nova', 'Holy Wrath', 'Holy Nova', 'Cloud of Chained Essence', 'Whirlwind', 'Cleave', 'Swipe', 'Fire Nova', 'Chain Lightning', 'Thunder Clap', "Smokey's Lighter", 'Greater Cryoblast'] },
   { v: 2, what: 'healing by target' },
+  // Only a log file can give those, and only for the bosses there is one for.
+  { v: 3, what: 'boss replays', replays: true },
 ];
 WDW.READING = WDW.READINGS.at(-1).v;
+// Whether a raid read as `v` lacks a line of it. `bosses` are the encounters in it.
+const isLacking = (line, v, fromReport, bosses) => line.v > v && !(line.replays && (fromReport || !bosses.some(WDW.hasReplay)));
+WDW.isBehind = (v, fromReport, bosses) => WDW.READINGS.some((line) => isLacking(line, v, fromReport, bosses));
 // The reading a raid was made by. Those of the first two hours didn't say so.
 WDW.readingOf = function (result) {
   if (result.reading !== undefined) return +result.reading || 0;
@@ -136,7 +141,7 @@ WDW.readingOf = function (result) {
   return details.some((d) => d.casts.some((c) => c.foes)) ? 1 : 0;
 };
 // The lines of READINGS it lacks. One with no fights at all, as from an old link, isn't asked.
-WDW.lacking = (result) => { const v = WDW.readingOf(result); return result.pulls.some((p) => p.detail) ? WDW.READINGS.filter((r) => r.v > v) : []; };
+WDW.lacking = (result) => { const v = WDW.readingOf(result); return result.pulls.some((p) => p.detail) ? WDW.READINGS.filter((r) => isLacking(r, v, WDW.fromReport(result), result.pulls.map((p) => p.enc))) : []; };
 const emptyDetail = () => ({ seconds: 0, units: new Map(), auras: [], casts: [], hits: [], blows: {}, breaths: {}, taps: {}, gusts: [], still: [], gains: [], drank: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, health: {}, dropped: [], form: {}, aspect: {}, pact: {}, dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, foes: new Map(), soaks: [], totems: [], doings: [] });
 // One kept from an older page, with whatever it lacks there but empty. A new part of a detail
 // belongs in emptyDetail, or raids kept before it can't be shown.

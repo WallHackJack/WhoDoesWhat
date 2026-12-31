@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://*.warcraftlogs.com https://abacus.jasoncameron.dev; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://*.warcraftlogs.com https://abacus.jasoncameron.dev; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="tempo.css?v=214">
 <link rel="stylesheet" href="mechanics.css?v=214">
 <link rel="stylesheet" href="ready.css?v=214">
+<link rel="stylesheet" href="replay.css?v=214">
 <link rel="stylesheet" href="enchants.css?v=214">
 <link rel="stylesheet" href="totals.css?v=214">
 <link rel="stylesheet" href="characters.css?v=214">
@@ -42,6 +43,7 @@
     </div>
     <div id="tabs" role="tablist" aria-label="What to show">
       <button id="tab-tempo" role="tab" type="button" aria-controls="tempo" aria-selected="false" tabindex="-1">Tempo</button>
+      <button id="tab-replay" role="tab" type="button" aria-controls="replay" aria-selected="false" tabindex="-1">Replay</button>
       <button id="tab-consumes" role="tab" type="button" aria-controls="consumes" aria-selected="true">Consumes</button>
       <button id="tab-stats" role="tab" type="button" aria-controls="stats" aria-selected="false" tabindex="-1">Stats</button>
       <button id="tab-enchants" role="tab" type="button" aria-controls="enchants" aria-selected="false" tabindex="-1">Enchants</button>
@@ -157,6 +159,7 @@
       <ul id="pack-holds">
         <li id="pack-full"></li>
         <li id="pack-named"></li>
+        <li id="pack-extra" hidden><label><input id="pack-replays" type="checkbox" checked> Boss replays<span></span></label></li>
         <li id="pack-size"><span id="pack-weighs"></span><i id="pack-room"><i></i></i><span id="pack-fits"></span></li>
       </ul>
       <p id="pack-note" role="status"></p>
@@ -276,6 +279,7 @@
     <p id="too-old" hidden><b class="warns">Needs reimport.</b> This site has learned to read more since this raid was read. What it lacks is crossed out: <span id="lacks"></span>. <button id="read-again" type="button">Choose its log</button></p>
     <p id="better" hidden>You have this raid from its combat log too. <button id="open-better" type="button">Open that one</button></p>
     <div id="tempo" role="tabpanel" aria-labelledby="tab-tempo" hidden></div>
+    <div id="replay" role="tabpanel" aria-labelledby="tab-replay" hidden></div>
     <div id="stats" role="tabpanel" aria-labelledby="tab-stats" hidden></div>
     <div id="enchants" role="tabpanel" aria-labelledby="tab-enchants" hidden></div>
     <div id="consumes" role="tabpanel" aria-labelledby="tab-consumes">
@@ -301,6 +305,8 @@
 <script src="prices.js?v=214"></script>
 <script src="bosses.js?v=214"></script>
 <script src="classes.js?v=214"></script>
+<script src="replay/fights.js?v=214"></script>
+<script src="replays.js?v=214"></script>
 <script src="fights.js?v=214"></script>
 <script src="lanes.js?v=214"></script>
 <script src="spells.js?v=214"></script>
@@ -318,6 +324,7 @@
 <script src="report.js?v=214"></script>
 <script src="kept.js?v=214"></script>
 <script src="mechanics.js?v=214"></script>
+<script src="replay-tab.js?v=214"></script>
 <script src="ready.js?v=214"></script>
 <script src="tempo.js?v=214"></script>
 <script src="gear.js?v=214"></script>

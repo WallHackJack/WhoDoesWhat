@@ -1,0 +1,114 @@
+// The Replay tab: a raid's boss fights played back from above, in 2D or 3D. The player is a page of
+// its own (replay/), put in a frame when the tab is opened and gone again with the raid, so whoever
+// never opens the tab loads nothing of it. What it plays was read from the combat log with the raid
+// (replays.js) and is kept beside it (kept.js).
+(function (WDW) {
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+const { el } = WDW, VERSION = new URL(document.currentScript.src).searchParams.get('v') || '';
+// The raid shown: { result, id, kind, all: its replays, once asked for }, which pull, and whether the tab is open.
+let shown = null, at = -1, isOpen = false, frame = null, playing = null;
+
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const playable = () => shown.result.pulls.map((p, i) => [p, i]).filter(([p]) => shown.all[WDW.pullKey(p)] && WDW.hasReplay(p.enc));
+
+WDW.showReplay = function (result, raid) {
+  clear();
+  shown = { result, id: raid && raid.id, all: null };
+  at = -1;
+  $('replay').replaceChildren();
+  if (isOpen) draw();
+};
+function clear() {
+  if (frame) frame.remove();
+  frame = playing = null;
+}
+// The tab was opened or left. Left, the fight waits where it was.
+WDW.replayTab = function (on) {
+  if (on === isOpen) return;
+  isOpen = on;
+  document.body.classList.toggle('replaying', on);
+  if (!shown) return;
+  if (on && !frame) draw();
+  else if (!on) { try { frame.contentWindow.REPLAY.debug.play(false); } catch { /* Not there yet. */ } }
+};
+// Which pull is on, for a saved file or a reload to come back to.
+WDW.replayPlace = function (place) {
+  if (place === undefined) return at;
+  if (Number.isInteger(place) && place !== at) { at = place; if (isOpen) draw(); }
+};
+
+async function draw() {
+  const mine = shown;
+  if (!mine.all) {
+    try {
+      const bytes = mine.id && await WDW.keptReplays(mine.id);
+      mine.all = bytes ? await WDW.unpackReplays(bytes) : {};
+    } catch (e) { console.error(e); mine.all = {}; }
+    if (mine !== shown) return;
+  }
+  const list = playable();
+  if (!list.length) { clear(); return $('replay').replaceChildren(missing()); }
+  if (!list.some(([, i]) => i === at)) at = list[0][1];
+  if (isOpen) play();
+}
+
+// Why there is nothing to play, and what to do about it.
+function missing() {
+  const { result } = shown, box = (title, text, button, act) => {
+    const b = button && el('button', '', button);
+    if (b) { b.type = 'button'; b.addEventListener('click', act); }
+    return el('div', 'no-replay', el('h3', '', title), el('p', '', text), ...(b ? [b] : []));
+  };
+  const read = () => $('many').click();
+  if (!result.pulls.some((p) => WDW.hasReplay(p.enc))) return box('No replays here', "There are replays for the bosses of the Barrow Deeps, Hyjal Summit and Onyxia's Lair.");
+  if (WDW.fromReport(result)) return box('Needs a combat log', "Replays are made from the raid's combat log file. This raid came from Warcraft Logs.", 'Choose its log', read);
+  if (WDW.lacking(result).some((r) => r.replays)) return box('Needs reimport', 'This raid was read before the site had boss replays. Read its combat log again to watch them.', 'Choose its log', read);
+  return box('No replays in this copy', "This raid came without its boss replays. They're there once you read its combat log.", 'Choose its log', read);
+}
+
+function strip(list) {
+  return el('div', 'strip', ...list.map(([p, i]) => {
+    const b = el('button', `fight-pick ${p.kill ? 'kill' : 'wipe'}`, WDW.faceOf(p.enc), ...(p.kill ? [] : [el('span', '', 'Wipe')]));
+    b.type = 'button';
+    b.setAttribute('aria-pressed', i === at);
+    b.title = `${p.boss}, ${p.kill ? 'kill' : 'wipe'} in ${clock(shown.all[WDW.pullKey(p)].len)}`;
+    b.setAttribute('aria-label', b.title);
+    b.addEventListener('click', () => { if (i === at) return; at = i; play(); $('replay').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); });
+    return b;
+  }));
+}
+function play() {
+  clear();
+  const pull = shown.result.pulls[at], { id } = WDW.REPLAYS[pull.enc], bar = strip(playable());
+  playing = { pull, shown };
+  frame = el('iframe');
+  frame.title = `${pull.boss}, replay`;
+  frame.allow = 'fullscreen';
+  frame.src = `replay/index.html?v=${VERSION}&fight=${id}`;
+  $('replay').replaceChildren(bar, frame);
+  const picked = bar.querySelector('[aria-pressed=true]');
+  bar.scrollLeft = picked.offsetLeft - bar.clientWidth / 2;
+  // Space and the arrows work without a click into it first.
+  frame.addEventListener('load', () => { if (frame && !bar.contains(document.activeElement)) frame.focus({ preventScroll: true }); }, { once: true });
+}
+
+// Asked by the player (replay/boot.js) for what it plays: { pull, pictures: the ability icons in
+// order, face, faces: { [spec icon] = its address } }. Addresses are from the root of the site's folder.
+const DRINKS = { 'Thistle Tea': 'inv_drink_milk_05', 'Major Mana Potion': 'inv_potion_76', 'Superior Mana Potion': 'inv_potion_74', 'Greater Mana Potion': 'inv_potion_73', 'Mana Potion': 'inv_potion_72' };
+WDW.replayPull = function (from) {
+  if (!frame || from !== frame.contentWindow) throw new Error('not the one on the page');
+  const { pull, shown: { all, result } } = playing, { id, c, room } = WDW.REPLAYS[pull.enc], root = new URL('.', document.baseURI).href;
+  const got = WDW.wholeReplay(all[WDW.pullKey(pull)], { id, name: pull.boss, kill: pull.kill, c, room, where: `${WDW.raidName({ zone: result.zone })}, ${new Date(pull.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })}` }, pull.detail ? pull.detail.spells : {});
+  const icons = {}, files = [], fileAt = new Map();
+  for (const name of new Set([...got.auras.map((a) => a[1]), ...got.casts.map((a) => a[2]), ...got.press.map((p) => p[3]), ...got.spells])) {
+    const number = DRINKS[name] ? 0 : WDW.spellNumber(name), file = DRINKS[name] ? `art/icons/${DRINKS[name]}.webp` : number ? `art/spells/${number}.webp` : '';
+    if (!file) continue;
+    if (!fileAt.has(file)) { fileAt.set(file, files.length); files.push(root + file); }
+    icons[name] = [fileAt.get(file), name === 'Thistle Tea' ? '#ffe23d' : DRINKS[name] ? '#3f8cff' : WDW.spellHue(name) || '#8b95a6'];
+  }
+  return { pull: { ...got, icons, rows: Math.max(1, Math.ceil(files.length / 16)) }, pictures: files, face: root + WDW.bossFace(pull.enc),
+    faces: Object.fromEntries(got.raid.map((r) => [r.icon, `${root}art/icons/${r.icon}.webp`])) };
+};
+})(globalThis.WDW = globalThis.WDW || {});

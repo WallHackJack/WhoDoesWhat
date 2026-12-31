@@ -102,14 +102,18 @@ async function digestOf(id) {
 // Those of raids no longer kept go. `kept`: the ids of every copy that is.
 async function forget(kept) {
   for (const id of digests.keys()) if (!kept.has(id)) digests.delete(id);
-  for (const name of [STORE, TIGHT]) for (const id of await stored('readonly', (store) => store.getAllKeys(), name) || []) if (!kept.has(id)) await stored('readwrite', (store) => store.delete(id), name);
+  for (const name of [STORE, TIGHT]) for (const id of await stored('readonly', (store) => store.getAllKeys(), name) || []) if (!kept.has(id.replace(REPLAYS, ''))) await stored('readwrite', (store) => store.delete(id), name);
 }
-// A kept raid's bytes as they go in a file, which takes a few seconds the first time.
-async function tightOf(id) {
-  let bytes = await stored('readonly', (store) => store.get(id), TIGHT);
+// A kept raid's bytes as they go in a file, which takes a few seconds the first time. With `before`
+// REPLAYS its boss replays instead, null if it has none.
+const REPLAYS = 'replays:';
+async function tightOf(id, before = '') {
+  let bytes = await stored('readonly', (store) => store.get(before + id), TIGHT);
   if (!bytes) {
-    bytes = await WDW.squeezing('squeeze', await WDW.keptBytes(id));
-    await stored('readwrite', (store) => store.put(bytes, id), TIGHT);
+    const loose = await (before ? WDW.keptReplays(id) : WDW.keptBytes(id));
+    if (!loose) return null;
+    bytes = await WDW.squeezing('squeeze', loose);
+    await stored('readwrite', (store) => store.put(bytes, before + id), TIGHT);
   }
   return bytes;
 }
@@ -379,10 +383,12 @@ async function fileOf(guild, ofGuild) {
 }
 const labelOf = (raid) => ({ ...WDW.labelIn(raid), zone: raid.zone, at: raid.at });
 
-// Saves such a file. `tell(i, all)` comes as each raid is packed. Returns how big it is.
-async function saveThese({ data, ids }, facts, fileName, tell) {
+// Saves such a file, with the raids' boss replays unless `replays` is false. `tell(i, all)` comes as
+// each raid is packed. Returns how big it is.
+async function saveThese({ data, ids }, facts, fileName, tell, replays = true) {
   let ready = 0;
   const count = ids.filter(Boolean).length, parts = await Promise.all(ids.map((id) => id && tightOf(id).then((bytes) => { tell(++ready, count); return bytes; })));
+  if (replays) parts.push(...await Promise.all(ids.map((id) => id && tightOf(id, REPLAYS))));
   return WDW.saveGuildFile(facts, fileName, data, parts);
 }
 const listed = (raid, value) => [nameOf(raid), day(raid), value];
@@ -576,7 +582,7 @@ WDW.takeGuildFile = async function (file, onRaid = () => {}) {
   const out = { added: 0, had: 0, needed: 0 };
   if (!file || !Array.isArray(file.raids) || !Array.isArray(file.husks)) throw new Error('not totals');
   // Older files have only the sums, which say the same.
-  const all = [...file.raids, ...(file.extras || [])].map(({ raid, sums, pulls, people, reading }, i) => ({ raid, sums, reading, packed: file.packs[i], isExtra: i >= file.raids.length,
+  const all = [...file.raids, ...(file.extras || [])].map(({ raid, sums, pulls, people, reading }, i) => ({ raid, sums, reading, packed: file.packs[i], replays: (file.replays || [])[i], isExtra: i >= file.raids.length,
     pulls: pulls || sums.pulls.map((p) => [p.enc, p.at, p.kill]), people: people || Object.keys(sums.classes) }));
   // Looked through before any is kept, so that a damaged file adds nothing.
   for (const { raid, pulls, sums, packed } of all) {
@@ -597,11 +603,11 @@ WDW.takeGuildFile = async function (file, onRaid = () => {}) {
   for (const [i, one] of taken.entries()) {
     for (let k = i; k < Math.min(i + AHEAD, taken.length); k++) if (!ready[k] && taken[k].packed) (ready[k] = taken[k].packed()).catch(() => {});
     onRaid(i, taken.length);
-    const { raid, sums } = one, bytes = await ready[i], { text, ...rest } = sums || {};
+    const { raid, sums } = one, bytes = await ready[i], replays = one.replays ? await one.replays() : undefined, { text, ...rest } = sums || {};
     ready[i] = null;
     const result = bytes ? (await WDW.unpackRaid(bytes)).result : { ...rest, zone: raid.zone, at: raid.at, prices: file.prices };
     result.label = WDW.labelIn(raid);
-    await WDW.keepRaid('file', result, bytes || await WDW.packRaid(result, '', null, typeof text === 'string' ? text : ''));
+    await WDW.keepRaid('file', result, bytes || await WDW.packRaid(result, '', null, typeof text === 'string' ? text : ''), '', replays);
     if (!one.isExtra) out.added++;
   }
   remember(GIVEN, JSON.stringify([...given(), ...all.filter((one) => one.packed).map(({ raid, pulls }) => [raid.zone, pulls.map((p) => [p[0], p[1]])])].slice(-MOST_GIVEN)));
@@ -624,14 +630,16 @@ WDW.isNamed = (raid) => raid.kind === 'need' || lesser(raid);
 WDW.totalsName = (guild, own, period = '') => [guild || (own ? 'Guild' : 'Raid'), period ?? '', !own && period === '' && 'Lifetime', own ? 'Logs' : 'Reports'].filter(Boolean).join(' ');
 // About how many bytes a raid takes in a file, with its other logs that go along: as it was squeezed
 // the last time, else going by what others came down to.
-const SQUEEZED_TO = 0.28, sizes = new Map();
-WDW.sizeInFile = async function (raid, alone) {
-  if (WDW.isNamed(raid)) return 100;
+const SQUEEZED_TO = 0.28, REPLAYS_TO = 0.76, sizes = new Map();
+// `replays`: how much its boss replays take, instead.
+WDW.sizeInFile = async function (raid, alone, replays) {
+  if (WDW.isNamed(raid)) return replays ? 0 : 100;
   let sum = 0;
-  for (const { id } of [raid, ...(alone ? [] : extrasOf(raid))]) {
+  for (const { id: own } of [raid, ...(alone ? [] : extrasOf(raid))]) {
+    const id = (replays ? REPLAYS : '') + own;
     if (!sizes.has(id)) {
       const tight = await stored('readonly', (store) => store.get(id), TIGHT).catch(() => null);
-      sizes.set(id, tight ? tight.length : ((await WDW.keptBytes(id).catch(() => null)) || []).length * SQUEEZED_TO);
+      sizes.set(id, tight ? tight.length : ((await (replays ? WDW.keptReplays(own) : WDW.keptBytes(own)).catch(() => null)) || []).length * (replays ? REPLAYS_TO : SQUEEZED_TO));
       if (!tight) setTimeout(() => sizes.delete(id), 60000);
     }
     sum += sizes.get(id) || 0;
@@ -639,7 +647,7 @@ WDW.sizeInFile = async function (raid, alone) {
   return sum;
 };
 // Saves `ids` of them as a file, or all. Returns { size }, or { problem }: why not.
-WDW.saveGuild = async function (tell, name, ids) {
+WDW.saveGuild = async function (tell, name, ids, replays) {
   const made = forFile && await forFile(ids), data = made && made.data;
   if (!data) return { problem: 'Still adding up. Try again' };
   if (!data.raids.length) return { problem: 'Needs a raid from a combat log' };
@@ -654,7 +662,7 @@ WDW.saveGuild = async function (tell, name, ids) {
     listed: `See the ${some(n + h, 'raid')}`,
     list: [...raids.map(({ raid, sums }) => [raid.at, listed(raid, some(sums.pulls.filter((p) => p.kill).length, 'kill'))]),
       ...data.husks.map(({ raid }) => [raid.at, listed(raid, 'Needs a combat log')])].sort((a, b) => b[0] - a[0]).map(([, row]) => row),
-  }, WDW.fileName(title, WDW.totalsName(data.guild)), tell) };
+  }, WDW.fileName(title, WDW.totalsName(data.guild)), tell, replays) };
 };
 
 // The visitor's own raids of `guild` that no guild file they were given has: what to send back.
@@ -669,7 +677,7 @@ WDW.ownRaids = function (guild, wanted) {
 };
 WDW.wasGiven = () => given().length > 0 || WDW.keptGroups().flat().some((raid) => raid.kind === 'file' && !raid.brief);
 // Saves those in a file of their own, for whoever puts the guild's raids together. Returns { size }.
-WDW.saveOwn = async function (guild, raids, tell, name) {
+WDW.saveOwn = async function (guild, raids, tell, name, replays) {
   const made = await fileOf(guild, raids);
   // Each stands for itself here, so none needs to go along with another.
   const n = raids.length, title = name || WDW.totalsName(guild, true), kills = raids.reduce((sum, r) => sum + r.kills, 0);
@@ -681,7 +689,7 @@ WDW.saveOwn = async function (guild, raids, tell, name) {
     what: `This file holds ${some(n, 'raid')} to import into the WhoDoesWhat website, from ${n === 1 ? 'a combat log' : 'combat logs'} that the guild's totals lacked.`,
     button: `Import ${some(n, 'raid')}`, says: `${n === 1 ? 'It opens' : 'They open'} in a new tab, with nothing to upload, in place of what needed a combat log in your list. Everything is kept in your own browser and nowhere else.`,
     listed: `See the ${some(n, 'raid')}`, list: [...raids].reverse().map((raid) => listed(raid, some(raid.kills, 'kill'))),
-  }, WDW.fileName(title, WDW.totalsName(guild, true)), tell) };
+  }, WDW.fileName(title, WDW.totalsName(guild, true)), tell, replays) };
 };
 document.addEventListener('wdw-kept', () => { nameTab(); if (WDW.totalsOpen()) draw(); });
 })(globalThis.WDW = globalThis.WDW || {});

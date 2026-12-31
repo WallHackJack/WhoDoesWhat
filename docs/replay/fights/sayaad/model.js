@@ -1,0 +1,59 @@
+// The Sayaad, two demons: Darlissa (rose skin, black hair, great dark-blue horns, cyan eyes, a gold collar) and Ravus (broad, violet, white mane, amber eyes).
+(function (R) {
+'use strict';
+const { ease, cl, env } = R, PI = Math.PI;
+const demon = (he) => ({
+  reach: 5.4, tall: he ? 9.6 : 9.2, scale3d: he ? 1.62 : 1.55, stride: 7, idle: 3.307, px: 212, grow: 1.06, show2d: 1.2,
+  rest(t, b) {
+    const w = cl(b.v / 4), ph = b.d * .9, br = Math.sin(t * 1.9);
+    return { y: br * .03 + Math.abs(Math.sin(ph)) * .15 * w, lean: .06 + .2 * w, hip: Math.sin(t * .95) * (he ? .03 : .09), twist: Math.sin(ph) * .12 * w + Math.sin(t * .95) * .05, look: Math.sin(t * .95 + 1) * .14, up: .02, r: .35 - Math.sin(ph) * .6 * w, re: .8, ro: he ? .4 : .32, l: (he ? .3 : -.1) + Math.sin(ph) * .6 * w, le: he ? .8 : 1.2, lo: he ? .4 : .7, step: Math.sin(ph) * .75 * w, sweep: .45 + br * .1, flap: br * .1, tilt: .3, tail: t * 1.9, orb: 0, fold: 0 };
+  },
+  acts: {
+    clawR: { times: [-.3, -.15, -.05, .04, .2], pose(p, s, len, mix) { mix(p, { r: 2.3, re: 1, ro: .9, twist: -.6, sweep: .8 }, env(s, -.4, -.14, -.1, .01)); mix(p, { r: 1.35, re: .1, ro: -.35, twist: .6, lean: .32, sweep: .15 }, env(s, -.09, .02, .1, .42)); } },
+    clawL: { times: [-.3, -.15, -.05, .04, .2], pose(p, s, len, mix) { mix(p, { l: 2.3, le: 1, lo: .9, twist: .6, sweep: .8 }, env(s, -.4, -.14, -.1, .01)); mix(p, { l: 1.35, le: .1, lo: -.35, twist: -.6, lean: .32, sweep: .15 }, env(s, -.09, .02, .1, .42)); } },
+    // Ravish: rears up with the wings high, then both hands tear down
+    ravish: { rank: 3, times: [-.55, -.35, -.15, 0, .1, .3, .55], pose(p, s, len, mix) { mix(p, { r: 2.8, re: .7, ro: .5, l: 2.8, le: .7, lo: .5, lean: -.22, up: .3, y: .9, sweep: -.1, flap: .7, orb: .8 }, env(s, -.7, -.28, -.1, 0)); mix(p, { r: 1.1, re: 0, ro: -.2, l: 1.1, le: 0, lo: -.2, lean: .62, up: .3, y: .1, sweep: 1.1, flap: -.35, orb: 1 }, env(s, -.08, .02, .22, .65)); } },
+    // Passion Nova: two seconds wrapped in the wings, then flung open
+    wrap: { rank: 4, loop: 1, times: [0, 1, 2], pose(p, s, len, mix) { mix(p, { r: 1.5, re: 2, ro: -.25, l: 1.5, le: 2, lo: -.25, lean: .22, up: -.2, y: .55 + Math.sin(s * 6.283) * .1, sweep: -1.05, flap: .1, fold: 1, orb: 1 + Math.sin(s * 6.283) * .2 }, env(s, -.1, .5, len - .08, len)); } },
+    nova: { rank: 5, times: [.03, .15, .35, .6], pose(p, s, len, mix) { mix(p, { r: 1.7, re: .1, ro: 1.4, l: 1.7, le: .1, lo: 1.4, lean: -.28, up: .55, y: 1, sweep: .05, flap: .5, orb: 1.5 }, env(s, -.08, .04, .35, .8)); } },
+    // Out With a Bang: a kiss blown at somebody. Primal Attraction: beckoning with both hands, held longer
+    kiss: { rank: 2, times: [-.35, -.1, .1, .3, .5], pose(p, s, len, mix) { mix(p, { r: 1.6, re: 1.9, ro: -.35, up: .1, lean: -.05 }, env(s, -.6, -.25, -.05, .1)); mix(p, { r: 1.65, re: .1, ro: 0, lean: .2, up: .15, orb: 1.2 }, env(s, -.05, .1, .35, .8)); } },
+    lure: { rank: 3, times: [-.4, -.1, .15, .5, .9], pose(p, s, len, mix) { mix(p, { r: 1.75, re: .2 + Math.sin(s * 9) * .15, ro: .3, l: 1.75, le: .2 - Math.sin(s * 9) * .15, lo: .3, up: .25, y: .5, sweep: .1, flap: .4, orb: 1.3 }, env(s, -.6, -.1, .8, 1.3)); } },
+    die: { rank: 9, times: [.1, .3, .5, .7, .9, 1.1, 1.35], pose(p, s, len, mix) { const k = ease(s / 1.3); mix(p, { y: -2.1, lean: 1.4, r: 2.4, re: .2, ro: .5, l: 1.9, le: .5, lo: .8, up: .4, sweep: 1, flap: -.5, tilt: .7, step: .15, orb: 0, twist: 0, hip: 0 }, k * k); } },
+  },
+  above: { pose(p) { p.tilt = p.fold ? .5 : 1.12; p.up = Math.min(.9, (p.up || 0) + .42 + p.lean * .6); } },
+  build(TH, K) {
+    const { T, V, ball, put, spike, mat, glowing, group, tube, cone, cyl, plate, ico, ring, fur } = K;
+    const C = he ? { skin: '#8a5fd0', deep: '#4a2c86', hair: '#efe6ff', horn: '#3a1f3c', eye: '#ffb52e', cloth: '#5a1630', wing: '#7a2350', bone: '#4a1636', glow: '#b06bff' } : { skin: '#f0767f', deep: '#a83a52', hair: '#1f1a2a', horn: '#39457f', eye: '#5ff0ff', cloth: '#352a5e', wing: '#5c3a94', bone: '#2c2656', glow: '#ff5fa8' };
+    const skin = mat(C.skin, { roughness: .5 }), deep = mat(C.deep, { roughness: .6 }), hair = mat(C.hair, { roughness: .5 }), horn = mat(C.horn, { roughness: .4 }), gold = mat('#e6b54a', { metalness: .45, roughness: .3 }), cloth = mat(C.cloth, { roughness: .5, side: 2 }), wing = mat(C.wing, { roughness: .7, side: 2 }), bone = mat(C.bone, { roughness: .5 }), hoof = mat('#241c2c', { roughness: .4 }), eye = glowing(C.eye, 3), orbM = glowing(C.glow, 2.6), m = he ? 1.2 : 1;
+    const root = new T.Group(), body = group(root, 0, 2.25, 0);
+    // hips, a skirt of straps, digitigrade legs on hooves
+    put(body, ball(.52 * m, .5, .62 * (he ? 1.05 : 1), 16), cloth); put(body, ring(.6 * m, .1, 24), gold, 0, .22, 0, PI / 2, 0, 0); put(body, ico(.2, 0), orbM, .64 * m, .2, 0);
+    for (let i = 0; i < 9; i++) { const a = i * .698, q = put(body, plate([[-.2, 0], [.2, 0], [.13, -1.05], [0, -1.3], [-.13, -1.05]], .05), i % 2 ? cloth : bone, Math.cos(a) * .58 * m, .12, Math.sin(a) * .62 * m); q.rotation.y = -a + PI / 2; q.rotateX(-.2); }
+    const leg = (s) => { const l = group(body, 0, -.15, s * .34 * m); put(l, tube([[0, 0, 0], [.24, -.6, s * .06], [.16, -1.05, s * .06]], [.33 * m, .3 * m, .19 * m], 10), skin); put(l, tube([[.16, -1, s * .06], [-.2, -1.45, s * .06], [.02, -1.95, s * .06]], [.2 * m, .15 * m, .14 * m], 9), deep); put(l, cyl(.17 * m, .26 * m, .3, 9), hoof, .1, -1.98, s * .06); put(l, ring(.2 * m, .05, 14), gold, -.02, -1.66, s * .06, PI / 2, 0, 0); return l; }, LR = leg(1), LL = leg(-1);
+    const chest = group(body, 0, .45, 0); put(chest, tube([[0, -.3, 0], [.02, .3, 0], [0, .85, 0]], he ? [.5, .52, .7] : [.4, .34, .46], 14), skin).scale.z = 1.12;
+    if (he) { put(chest, ball(.62, .62, .92, 18), skin, .02, .95, 0); for (const s of [1, -1]) { put(chest, ball(.3, .28, .4, 14), skin, .42, 1.05, s * .34); put(chest, tube([[.66, 1.35, s * .1], [.72, .8, s * .36], [.35, .1, s * .62]], [.07, .08, .07], 6), cloth); for (let i = 0; i < 2; i++) put(chest, ball(.16, .12, .19, 8), skin, .43, .5 - i * .28, s * .17); } put(chest, ico(.2, 0), gold, .74, 1.02, 0); }
+    else { put(chest, ball(.5, .5, .62, 16), skin, 0, .95, 0); put(chest, tube([[.02, -.2, 0], [.04, .3, 0], [.08, .72, 0]], [.45, .4, .5], 14), cloth).scale.z = 1.16; for (const s of [1, -1]) { put(chest, ball(.27, .27, .29, 14), cloth, .34, .85, s * .27); put(chest, tube([[.3, 1.06, s * .32], [.1, 1.32, s * .38], [-.3, 1.05, s * .3]], [.045, .05, .045], 5), gold); } put(chest, ring(.44, .05, 20), gold, .04, .02, 0, PI / 2, 0, 0); put(chest, ico(.13, 0), orbM, .62, .8, 0); }
+    for (const s of [1, -1]) { put(chest, ball(.34 * m, .26, .34 * m, 12), he ? bone : skin, 0, 1.3, s * .72 * m); if (he) for (const x of [-.18, .12]) put(chest, spike([V(x, 1.42, s * .85), V(x - .05, 1.75, s * 1.15), V(x - .12, 2.15, s * 1.2)], .12), gold); }
+    // head and horns
+    const head = group(chest, .05, 1.62, 0); put(head, cyl(.17 * m, .24 * m, .4, 10), skin, 0, -.1, 0); put(head, ring(.24 * m, .085, 20), gold, 0, -.16, 0, PI / 2, 0, 0); put(head, ball(.36, .43, .34, 18), skin, .06, .32, 0); put(head, ball(.2, .17, .18, 12), skin, .2, .08, 0); put(head, cone(.055, .2, 6), skin, .43, .28, 0, 0, 0, -.35); put(head, ball(.05, .035, .1, 8), deep, .395, .1, 0);
+    put(head, ball(.41, .4, .41, 18), hair, -.09, .44, 0); put(head, cone(.13, .3, 4), hair, .34, .58, 0, 0, 0, -2.6); for (let i = 0; i < 7; i++) { const a = PI + (i - 3) * .38, x = Math.cos(a), z = Math.sin(a), n = he ? .75 : 1.55; put(head, tube([[x * .25, .6, z * .28], [x * .5, .15, z * .48], [x * .62, -.35 * n, z * .55], [x * .5 - .2, -n, z * .42]], [.12, .19, .16, .02], 7), hair); }
+    for (const s of [1, -1]) { put(head, ball(.075, .055, .1, 10), eye, .37, .34, s * .15); const b = put(head, tube([[.41, .42, s * .06], [.42, .47, s * .18], [.32, .52, s * .3]], [.025, .035, .01], 5), hair); b.castShadow = false; put(head, spike([V(.02, .28, s * .32), V(-.1, .4, s * .62), V(-.3, .6, s * .98)], .12), skin); put(head, ring(.07, .02, 10), gold, -.06, .22, s * .42);
+      const pts = he ? [V(.12, .62, s * .22), V(.2, 1, s * .75), V(-.1, 1.1, s * 1.25), V(.15, 1.55, s * 1.5), V(.55, 1.95, s * 1.3)] : [V(.02, .62, s * .2), V(-.1, 1.15, s * .55), V(-.5, 1.6, s * .8), V(-1, 1.65, s * .85), V(-1.35, 1.3, s * .7)]; put(head, spike(pts, he ? .24 : .27), horn); const c = new T.CatmullRomCurve3(pts); for (const u of [.18, .36]) { const p = c.getPointAt(u), q = put(head, ring(.24 - u * .2, .045, 14), gold, p.x, p.y, p.z); q.lookAt(p.clone().add(c.getTangentAt(u))); q.position.copy(p); } }
+    if (he) { const g = put(head, spike([V(.2, .02, 0), V(.34, -.25, 0), V(.42, -.5, 0)], .13), hair); g.scale.z = 1.3; }
+    // wings: skin between four fingers, scalloped at the edge
+    const wings = [1, -1].map((s) => { const o = group(chest, -.38, 1.05, s * .22), g = group(o), f = group(g); f.rotation.y = -s * PI / 2; const tips = [[2.25, 2.35], [3.05, .85], [2.75, -.75], [1.55, -1.6]], el = [.95, 1.25], out = [[0, .1], el, tips[0]]; for (let i = 0; i < 3; i++) { const [a, b] = [tips[i], tips[i + 1]]; for (const u of [.3, .5, .7]) { const d = 1 - .17 * Math.sin(u * PI); out.push([(a[0] + (b[0] - a[0]) * u) * d, (a[1] + (b[1] - a[1]) * u) * d]); } out.push(b); } out.push([.75, -.75], [0, -.55]);
+      put(f, plate(out, .03), wing); put(f, tube([[0, 0, 0], [...el, .03], [...tips[0], 0]], [.16, .12, .03], 7), bone); for (const q of tips.slice(1)) put(f, tube([[...el, .03], [(el[0] + q[0]) * .53, (el[1] + q[1]) * .56, .05], [...q, 0]], [.08, .06, .02], 6), bone); put(f, spike([V(...el, 0), V(el[0] - .08, el[1] + .3, 0), V(el[0] + .05, el[1] + .65, 0)], .1), gold); return { o, g, s }; });
+    const arm = (s) => { const a = group(chest, .02, 1.22, s * .72 * m), k = he ? 1.45 : 1; put(a, tube([[0, 0, 0], [0, -.45, 0], [0, -.85, 0]], [.17 * k, .17 * k, .12 * k], 9), skin); const e = group(a, 0, -.82, 0); put(e, tube([[0, 0, 0], [0, -.4, 0], [0, -.8, 0]], [.13 * k, .14 * k, .09 * k], 9), skin); put(e, cyl(.16 * k, .13 * k, .5, 10), he ? bone : cloth, 0, -.45, 0); for (const y of [-.2, -.7]) put(e, ring(.15 * k, .035, 14), gold, 0, y, 0, PI / 2, 0, 0); const h = group(e, 0, -.9, 0); put(h, ball(.13 * k, .16 * k, .14 * k, 10), skin); for (let i = -1; i < 3; i++) put(h, spike([V(.02, -.08, i * .075 - .03), V(.1, -.3, i * .1 - .03), V(.24, -.5 * m, i * .1 - .03)], .05 * m), i === 2 ? deep : hoof); const o = put(h, ico(.28, 1), orbM, .2, -.35, 0); o.castShadow = false; return { a, e, o }; }, AR = arm(1), AL = arm(-1);
+    // the tail, in links so it can sway
+    const tail = []; let at = group(body, -.45, -.05, 0); at.rotation.z = .35; for (let i = 0; i < 6; i++) { put(at, tube([[0, 0, 0], [-.22, 0, 0], [-.44, 0, 0]], [.13 - i * .016, .12 - i * .016, .115 - i * .016], 7), i % 2 ? deep : skin); tail.push(at); at = group(at, -.42, 0, 0); } const sp = put(at, plate([[.05, 0], [-.18, .3], [-.65, 0], [-.18, -.3]], .06), deep); sp.rotation.x = PI / 2;
+    return { root, pose(p) {
+      body.position.y = 2.25 + (p.y || 0); body.rotation.set(p.hip || 0, 0, -(p.lean || 0) * .6); chest.rotation.set(-(p.hip || 0) * 1.4, p.twist || 0, -(p.lean || 0) * .4); head.rotation.set(0, p.look || 0, p.up || 0);
+      AR.a.rotation.set(-(p.ro || 0), 0, p.r || 0); AR.e.rotation.z = p.re || 0; AL.a.rotation.set(p.lo || 0, 0, p.l || 0); AL.e.rotation.z = p.le || 0; for (const q of [AR.o, AL.o]) { q.visible = p.orb > .05; q.scale.setScalar(Math.max(.01, p.orb || 0)); }
+      LR.rotation.z = (p.step || 0) + (p.lean || 0) * .6; LL.rotation.z = -(p.step || 0) + (p.lean || 0) * .6; for (const w of wings) { w.o.rotation.y = -w.s * (p.sweep || 0); w.g.rotation.set(-w.s * (p.flap || 0), 0, p.tilt || 0); }
+      tail.forEach((q, i) => { q.rotation.y = Math.sin((p.tail || 0) - i * .7) * .22; if (i) q.rotation.z = i < 3 ? .1 : -.32; });
+    } };
+  },
+});
+R.models.darlissa = demon(false); R.models.ravus = demon(true);
+})(globalThis.REPLAY);

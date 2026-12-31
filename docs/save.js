@@ -39,6 +39,13 @@ WDW.packRaid = async function (result, note, place, importText) {
   const pulls = result.pulls.map((p) => (p.detail ? { ...p, detail: { ...p.detail, spells: undefined } } : p));
   return pack({ note, place, importText, made: Date.now(), spells, result: { ...result, prices, pulls } });
 };
+// Its boss replays (replays.js), if the pulls it was made from have any: { [encounter:time] = one }.
+WDW.packReplays = async (pulls) => {
+  const there = pulls.filter((p) => p.replay);
+  return there.length ? pack(Object.fromEntries(there.map((p) => [WDW.pullKey(p), p.replay]))) : undefined;
+};
+WDW.pullKey = (pull) => `${pull.enc}:${pull.at}`;
+WDW.unpackReplays = unpack;
 WDW.unpackRaid = async function (bytes) {
   const { note, place, importText, made, spells, result } = await unpack(bytes);
   if (!result || !Array.isArray(result.pulls) || !result.all || !result.classes || !Number.isFinite(result.at)) throw new Error('not a raid');
@@ -116,17 +123,21 @@ WDW.dataIn = async function (file) {
   return null;
 };
 
-// What is in there: { raid: { bytes, result, note, place } } or { guild }, which is { guild, raids,
-// extras, husks, prices, packs } as totals.js makes it. `packs` are functions that give a raid's
-// bytes, null for one without its fights.
+// What is in there: { raid: { bytes, replays, result, note, place } } or { guild }, which is { guild, raids,
+// extras, husks, prices, packs, replays } as totals.js makes it. `packs` are functions that give a raid's
+// bytes, null for one without its fights, and `replays` the same for its replays. Those come after all
+// the raids, and files made before there were any don't have them.
 WDW.openData = async function (text) {
   if (!text.startsWith(NEW)) return openOld(fromBase64(text));
   const bytes = fromPage(text.slice(NEW.length));
   if (!marked(bytes, MARK)) throw new Error('from a newer site');
   const { head, parts } = apart(bytes);
-  if (head.kind === 'guild') return { guild: { ...head, packs: parts.map((part) => part && (() => WDW.squeezing('unsqueeze', part))) } };
-  const raid = await WDW.squeezing('unsqueeze', parts[0]);
-  return { raid: { ...await WDW.unpackRaid(raid), place: head.place, bytes: raid } };
+  if (head.kind === 'guild') {
+    const gives = parts.map((part) => part && (() => WDW.squeezing('unsqueeze', part))), raids = head.raids.length + (head.extras || []).length;
+    return { guild: { ...head, packs: gives.slice(0, raids), replays: gives.slice(raids) } };
+  }
+  const [raid, replays] = await Promise.all(parts.map((part) => (part ? WDW.squeezing('unsqueeze', part) : undefined)));
+  return { raid: { ...await WDW.unpackRaid(raid), place: head.place, bytes: raid, replays } };
 };
 // Older ones: the packed raid, or the packed totals with "WDWG", their length and the raids around
 // them, or without in the first few.
@@ -254,8 +265,8 @@ WDW.fileName = (name, own, at = Date.now()) => (name === own ? `${name} ${new Da
 
 const some = (n, one) => `${n.toLocaleString()} ${n === 1 ? one : one + 's'}`;
 // One raid. `place`: what was on the screen, for it to open on. `named`: the page's title, if not the
-// raid's own.
-WDW.saveFile = async function (result, note, place, importText, named) {
+// raid's own. `replays`: its packed ones, if it has any.
+WDW.saveFile = async function (result, note, place, importText, named, replays) {
   const kills = result.pulls.filter((p) => p.kill).length, bosses = new Map();
   for (const p of result.pulls) {
     const boss = bosses.get(p.boss) || { kills: 0, wipes: 0 };
@@ -270,8 +281,8 @@ WDW.saveFile = async function (result, note, place, importText, named) {
     button: 'Import this raid', says: 'It opens in a new tab, with nothing to upload. The raid is kept in your own browser and nowhere else.',
     listed: `See the ${some(bosses.size, 'boss').replace('bosss', 'bosses')}`, list: [...bosses].map(([name, b]) => [name, '', [b.kills && (b.kills > 1 ? `Killed ${b.kills} times` : 'Killed'), b.wipes && some(b.wipes, 'wipe')].filter(Boolean).join(', ')]),
   };
-  const raid = await WDW.squeezing('squeeze', await WDW.packRaid(result, note, null, importText));
-  return savePage(facts, WDW.fileName(title, own, day), together({ kind: 'raid', place }, [raid]));
+  const parts = await Promise.all([await WDW.packRaid(result, note, null, importText), replays].filter(Boolean).map((bytes) => WDW.squeezing('squeeze', bytes)));
+  return savePage(facts, WDW.fileName(title, own, day), together({ kind: 'raid', place }, parts));
 };
 // Several, as totals.js puts them together. `parts` are squeezed.
 WDW.saveGuildFile = (facts, fileName, data, parts) => savePage(facts, fileName, together({ kind: 'guild', ...data }, parts));

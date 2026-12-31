@@ -11,9 +11,9 @@ const shortDay = (day) => new Date(day + 'T12:00').toLocaleDateString([], { mont
 const monthOf = (month) => new Date(month + '-15T12:00').toLocaleDateString([], { month: 'long', year: 'numeric' });
 const DAYS = 'days';
 
-// What is asked about: { raids (or none), name(period), save(name, ids, tell) }, and the ticks.
+// What is asked about: { raids (or none), name(period), sizeOf(raid, replays), save(name, ids, tell, replays) }, and the ticks.
 const PAGE = 25000;
-let sizeOf = new Map();
+let sizeOf = new Map(), replaysOf = new Map();
 let asked = null, ticks = [], typed = false, busy = false;
 const picked = () => ticks.filter(([tick]) => tick.checked).map(([, raid]) => raid);
 
@@ -35,13 +35,15 @@ function show() {
   $('pack-full').replaceChildren(...(full ? [el('b', '', some(full, 'raid')), ` ${full === 1 ? 'goes' : 'go'} in with everything: fights, grades and consumables.`] : ['Tick at least one raid that has a combat log.']));
   $('pack-named').hidden = !named;
   $('pack-named').replaceChildren(el('b', '', some(named, 'raid')), ` ${named === 1 ? 'needs a log. Only its name and' : 'need a log. Only their names and'} Warcraft Logs ${named === 1 ? 'link goes' : 'links go'} in.`);
-  const sizes = list.map((raid) => sizeOf.get(raid.id)), size = PAGE + sizes.reduce((sum, n) => sum + (n || 0), 0) * 1.012, over = WDW.tooBig(size), known = !sizes.includes(undefined);
+  const sizes = list.map((raid) => sizeOf.get(raid.id)), added = list.reduce((sum, raid) => sum + (replaysOf.get(raid.id) || 0), 0), bare = PAGE + sizes.reduce((sum, n) => sum + (n || 0), 0) * 1.012, size = bare + ($('pack-replays').checked ? added * 1.012 : 0), over = WDW.tooBig(size), known = !sizes.includes(undefined);
+  $('pack-extra').hidden = !added;
+  $('pack-extra').querySelector('span').textContent = known ? ` (${WDW.sizeSaid(added)})` : '';
   $('pack-size').hidden = !full;
   $('pack-size').className = !known ? 'wait' : over ? 'no' : 'yes';
   $('pack-weighs').replaceChildren(...(known ? ['About ', el('b', '', WDW.sizeSaid(size))] : ['Working out the size…']));
   // How much of a Discord message it takes up.
   $('pack-room').firstElementChild.style.width = Math.min(100, size / WDW.DISCORD_TAKES * 100) + '%';
-  $('pack-fits').textContent = !known ? '' : over ? "Over Discord's 20 MB limit without Nitro. Take fewer raids, or send it another way, like Google Drive." : "Fits in a Discord message, which takes 20 MB.";
+  $('pack-fits').textContent = !known ? '' : over ? `Over Discord's 20 MB limit without Nitro. ${$('pack-replays').checked && added && !WDW.tooBig(bare) ? 'Leave out the boss replays' : 'Take fewer raids'}, or send it another way, like Google Drive.` : "Fits in a Discord message, which takes 20 MB.";
   if (!busy) $('pack-save').disabled = !!asked.raids && !full;
 }
 function pickPeriod() {
@@ -83,12 +85,13 @@ WDW.askPack = function (what) {
   $('pack-list').scrollTop = 0;
   $('pack-name').select();
   // Counted one by one, the newest first.
-  const mine = sizeOf = new Map();
-  (async () => { for (const raid of raids) { mine.set(raid.id, await asked.sizeOf(raid)); if (mine !== sizeOf) return; } show(); })();
+  const mine = sizeOf = new Map(), more = replaysOf = new Map();
+  (async () => { for (const raid of raids) { more.set(raid.id, await asked.sizeOf(raid, true)); mine.set(raid.id, await asked.sizeOf(raid)); if (mine !== sizeOf) return; } show(); })();
 };
 $('pack-name').addEventListener('input', () => { typed = !!$('pack-name').value.trim(); });
 $('pack-period').addEventListener('change', pickPeriod);
 for (const id of ['pack-from', 'pack-to']) $(id).addEventListener('change', pickPeriod);
+$('pack-replays').addEventListener('change', () => { note(''); show(); });
 $('pack-close').addEventListener('click', () => $('pack').close());
 $('pack-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -97,7 +100,7 @@ $('pack-form').addEventListener('submit', async (e) => {
   busy = button.disabled = true;
   button.textContent = 'Packing…';
   try {
-    const { size, problem } = await asked.save(name, picked().map((raid) => raid.id), (i, all) => { button.textContent = `Packing raid ${i} of ${all}…`; });
+    const { size, problem } = await asked.save(name, picked().map((raid) => raid.id), (i, all) => { button.textContent = `Packing raid ${i} of ${all}…`; }, $('pack-replays').checked);
     note(problem ? `${problem}.` : `Saved, ${WDW.sizeSaid(size)}. It's in your downloads.${WDW.tooBig(size) ? ` ${WDW.BIG}` : ''}`, problem || WDW.tooBig(size));
   } catch (error) {
     console.error(error);
