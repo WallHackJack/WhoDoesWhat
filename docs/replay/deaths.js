@@ -62,7 +62,7 @@ style.textContent = `#deaths{position:absolute;right:10px;z-index:3;width:330px;
 #deaths li>*{position:relative}#deaths li i{width:21px;height:21px}#deaths li u{position:absolute;inset:0 auto 0 0;background:#3c4a63;opacity:.62}#deaths li.dmg u{background:#74302c}#deaths li.heal u{background:#2b5e34}
 #deaths li time{text-align:right;color:#c6d0e0;font-weight:500}#deaths li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#deaths small{font:500 12px system-ui,sans-serif;color:#b9c5d8}#deaths li b{font-size:14px}
 #deaths header,#deaths li{opacity:0;transform:translateX(60px)}#deaths .in{opacity:1;transform:none;transition:transform .16s cubic-bezier(.2,1.5,.4,1),opacity .1s}
-@media(min-width:641px){#wasted:has(~#deaths.on) b{padding-right:345px;font-size:min(clamp(64px,15vw,190px),calc((100vw - 355px)*.22))}}@media(max-width:640px){#deaths{right:8px;left:8px;width:auto}}@media(prefers-reduced-motion:reduce){#deaths .in{transition:none}}`;
+@media(min-width:761px){#wasted:has(~#deaths.on) b{padding-right:345px;font-size:min(clamp(64px,15vw,190px),calc((100vw - 355px)*.22))}}@media(max-width:760px){#deaths{right:8px;left:8px;width:auto}}@media(prefers-reduced-motion:reduce){#deaths .in{transition:none}}`;
 box.id = 'deaths';
 document.head.append(style);
 document.getElementById('foot').before(box);
@@ -94,7 +94,7 @@ R.deaths = (pick, t, bottom) => {
   if (id !== nth) { nth = id; closed = ''; }
   if (!d || closed === id) { box.classList.remove('on'); return; }
   // Between the boss's frame, where that reaches this far, and the beat bar. On a phone it lies over the beat bar, which has nothing to say about the dead, so that the body can be seen.
-  const W = stage.clientWidth, small = W <= 640, high = small ? R.beat.height(W - 16) : 0, top = document.getElementById('top').getBoundingClientRect(), over = Math.max(R.above || 0, top.right > W - 350 ? top.top - stage.getBoundingClientRect().top + 64 : 76), most = cl(Math.floor(((small ? high : bottom - 8 - over) - HEAD) / ROW), 2, 15), now = id + '|' + most;
+  const W = stage.clientWidth, small = W <= 760, high = small ? R.beat.height(W - 16) : 0, top = document.getElementById('top').getBoundingClientRect(), over = Math.max(R.above || 0, top.right > W - 350 ? top.top - stage.getBoundingClientRect().top + 64 : 76), most = cl(Math.floor(((small ? high : bottom - 8 - over) - HEAD) / ROW), 2, 15), now = id + '|' + most;
   if (now !== key) { key = now; build(pick, d[0], most); }
   box.style.bottom = stage.clientHeight - bottom - high + 4 + 'px';
   box.classList.add('on');

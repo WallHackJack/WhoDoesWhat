@@ -35,11 +35,11 @@ h1 small{font:600 13px system-ui,sans-serif;color:#dfe7f2}
 #lane{position:absolute;inset:2px 2px auto;height:28px;z-index:1}#lane[hidden]{display:none}
 .skull{position:absolute;top:8px;width:18px;height:19px;min-width:0;min-height:0;margin-left:-9.5px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(0 1px 1px #000)}.skull svg{width:100%;height:100%;fill:currentColor;stroke:#05080f;stroke-width:1}.skull circle,.skull .n{fill:#05080f}.skull:hover{z-index:2;transform:scale(1.35)}
 .mark{pointer-events:none}.mark i{position:absolute;left:2px;top:3px;width:18px;height:18px;border-radius:2px;box-shadow:0 0 2px #000}
-#wasted{position:absolute;inset:0;pointer-events:none;visibility:hidden;display:grid;place-items:start center;padding-top:7vh;background:radial-gradient(#0000 35%,#000b)}#wasted.on{visibility:visible;animation:dim .5s both}
-#wasted b{font:700 clamp(64px,15vw,190px)/1.25 Philosopher,Georgia,serif;letter-spacing:.03em;color:#c4161c;-webkit-text-stroke:3px #000;paint-order:stroke fill;text-shadow:0 5px 0 #000,0 0 26px #000;width:100%;text-align:center;background:linear-gradient(90deg,#0000,#000a 25%,#000a 75%,#0000);opacity:0}#wasted.on b{animation:wasted 2.9s .3s cubic-bezier(.2,.9,.3,1) both}
+#wasted{position:absolute;inset:0;pointer-events:none;visibility:hidden;display:grid;place-items:start center;padding-top:7vh;background:radial-gradient(#0000 50%,#0008)}#wasted.on{visibility:visible;animation:dim .5s both}
+#wasted b{font:700 clamp(64px,15vw,190px)/1.25 Philosopher,Georgia,serif;letter-spacing:.03em;color:#c4161c;-webkit-text-stroke:3px #000;paint-order:stroke fill;text-shadow:0 5px 0 #000,0 0 26px #000;width:100%;text-align:center;background:linear-gradient(90deg,#0000,#0006 25%,#0006 75%,#0000);opacity:0}#wasted.on b{animation:wasted 2.9s .3s cubic-bezier(.2,.9,.3,1) both}
 #wasted.hold,#wasted.hold b{animation-play-state:paused!important}
 @keyframes dim{from{opacity:0}}@keyframes wasted{0%{opacity:0;transform:scale(1.9)}9%{opacity:1;transform:scale(1)}88%{opacity:1;transform:scale(1.07)}100%{opacity:0;transform:scale(1.1)}}
-#map2d,#map3d{transition:filter .5s}.grey #map2d,.grey #map3d{filter:grayscale(.92) contrast(1.25) brightness(.85)}.grey #top{opacity:0}.grey #top,.grey #foot{transition:opacity .4s}.grey #foot{opacity:.25;transition:opacity .4s}
+#map2d,#map3d{transition:filter .5s}.grey #map2d,.grey #map3d{filter:grayscale(.55) contrast(1.08) brightness(.93)}.grey #top{opacity:0}.grey #top,.grey #foot{transition:opacity .4s}.grey #foot{opacity:.25;transition:opacity .4s}
 select{font:700 16px Philosopher,Georgia,serif;color:var(--gold);min-height:40px;padding:4px 10px;border-radius:4px;border:1px solid #4a5b7a;background:#16223a;cursor:pointer;margin-left:auto;max-width:100%}
 @media(prefers-reduced-motion:reduce){#wasted.on b{animation-timing-function:step-start}}
 #raid{position:absolute;left:0;z-index:2;transform:translateX(-100%);transition:transform .25s ease-out;padding:0 0 0 4px;--rh:24px}#raid.in{transform:none}
@@ -77,8 +77,7 @@ label{display:flex;gap:8px;align-items:center;min-height:40px;cursor:pointer}lab
 @media(max-width:480px){.row button{min-width:32px}#again,#play{width:34px}#whole{width:38px}#clock,label{order:1}#clock{font-size:13px}}
 </style></head><body>
 <div id="stage">
-<canvas id="map2d"></canvas><canvas id="map3d" hidden></canvas><canvas id="over" role="img" aria-label="The fight, seen from above"></canvas>
-<div id="wasted" aria-hidden="true"><b>WASTED</b></div>
+<canvas id="map2d"></canvas><canvas id="map3d" hidden></canvas><div id="wasted" aria-hidden="true"><b>WASTED</b></div><canvas id="over" role="img" aria-label="The fight, seen from above"></canvas>
 <div id="raid"><div id="groups"></div><button id="raidtab" aria-expanded="false"></button></div>
 <div id="top"><div class="frame"><img class="face" id="face" alt=""><div><h1><span id="title"></span> <small id="where"></small></h1><div id="bars"></div></div></div><div id="debuffs"></div>
 <div id="cast"><span id="casticon"></span><div><div id="castfill"></div><p><span id="castname"></span><span id="casttime"></span></p></div></div></div>

@@ -20,7 +20,7 @@ const sculpt = (o) => {
 // ---- strands: a tapered lock that lies flat on the head, w = half its width (a list from root to tip), t = thickness against width, with a soft ridge along the middle ----
 const spline = (pts, u) => { const n = pts.length - 1, f = Math.min(n - 1e-6, u * n), i = f | 0, k = f - i, P = (j) => pts[Math.max(0, Math.min(n, j))], a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2); return [0, 1, 2].map((m) => .5 * (2 * b[m] + (c[m] - a[m]) * k + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * k * k + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * k * k * k)); };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
-const tress = (pts, w, t = .5, steps = 5, n = 4, out = null) => {
+const tress = (pts, w, t = .5, steps = 5, n = 4, out = null) => { if (K.low) { steps = Math.min(steps, 3); n = Math.min(n, 3); }
   const pos = [], idx = [], W = Array.isArray(w) ? w : [w, w];
   for (let i = 0; i <= steps; i++) { const u = i / steps, p = spline(pts, u), a = spline(pts, Math.max(0, u - .02)), b = spline(pts, Math.min(1, u + .02)), dir = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), o = out || [p[0] + .02, Math.max(0, p[1]), p[2]], side = unit(cross(dir, o)), up = cross(side, dir), f = u * (W.length - 1), j = Math.min(W.length - 1, f | 0), k = f - j, r = mixN(W[j], W[Math.min(W.length - 1, j + 1)], smooth(k) * .5 + k * .5);
     for (let m = 0; m < n; m++) { const h = (m / n) * Math.PI * 2 + Math.PI / 2, c = Math.cos(h) * r, s = Math.sin(h) * r * t; pos.push(p[0] + side[0] * c + up[0] * s, p[1] + side[1] * c + up[1] * s, p[2] + side[2] * c + up[2] * s); } }
@@ -32,7 +32,7 @@ const tress = (pts, w, t = .5, steps = 5, n = 4, out = null) => {
 const LINE = [[0, 42], [30, 40], [50, 28], [66, 4], [80, -6], [92, 6], [104, -8], [130, -32], [180, -40]];
 const PEAK = [[0, 38], [14, 44], [34, 47], [50, 30], [64, 6], [76, -10], [88, 2], [104, -8], [130, -32], [180, -40]]; // a widow's peak and sideburns
 const lineAt = (L, az) => { az = Math.abs(az); for (let i = 1; i < L.length; i++) if (az <= L[i][0]) { const [a, e] = L[i - 1], [b, f] = L[i]; return mixN(e, f, (az - a) / (b - a)); } return L[L.length - 1][1]; };
-const capGeo = (F, o, cover) => { const { line = LINE, r = 1.08, vol = null, cols = 22 } = o, ROW = [[0, .94], [.02, .75], [.14, 1], [.42, 1], [.74, 1], [1, 1]], pos = [], idx = [];
+const capGeo = (F, o, cover) => { const { line = LINE, r = 1.08, vol = null, cols = K.low ? 10 : 22 } = o, ROW = [[0, .94], [.02, .75], [.14, 1], [.42, 1], [.74, 1], [1, 1]], pos = [], idx = [];
   for (let i = 0; i <= cols; i++) { const az = -180 + 360 * i / cols, e0 = lineAt(line, az); ROW.forEach(([u, k], j) => { const el = mixN(e0, 90, u); let m = j ? 1 + (r - 1) * k + (vol && j > 1 ? vol(az, el) : 0) : .95; if (cover === 'hood') m = Math.min(m, 1.04); if (cover === 'hat' && el > 10) m = Math.min(m, 1.035); pos.push(...F.S(az, el, m)); }); }
   const n = ROW.length; for (let i = 0; i < cols; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j, b = a + n; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
@@ -46,7 +46,7 @@ const neck = (c, g, r = .13) => K.put(g, K.cyl(r * .95, r * 1.25, .36, 10), K.ma
 // eyes: glow = no iris, just light. mood = how low the inner lid is
 const dome = (r, n = 10) => { const pos = [r, 0, 0], idx = []; [[.62, .78], [.12, 1]].forEach(([x, q]) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; pos.push(x * r, Math.cos(a) * q * r, Math.sin(a) * q * r); } }); for (let i = 0; i < n; i++) { const j = (i + 1) % n; idx.push(0, 1 + i, 1 + j, 1 + i, 1 + n + i, 1 + j, 1 + j, 1 + n + i, 1 + n + j); } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setIndex(idx); G.computeVertexNormals(); return G; };
 const domed = (r, n, x, y, z) => dome(r, n).scale(x, y, z);
-const eyes = (F, c, g, o) => { const e = Object.assign({ y: .035, z: .118, r: .078, tall: .74, tilt: .12, iris: '#4a7fc0', glow: null, lid: K.shade(c.skin, .68), lash: '#2a1c18', mood: .5, lidW: .02 }, o);
+const eyes = (F, c, g, o) => { const e = Object.assign({ y: .035, z: .118, r: .078, tall: .74, tilt: .12, iris: '#4a7fc0', glow: null, lid: K.shade(c.skin, .68), lash: '#2a1c18', mood: .5, lidW: .02 }, o); if (K.low) { K.both((s) => { K.put(g, K.ball(e.r, .5, e.tall, 1.2), e.glow ? K.glow(e.glow) : K.matte('#2a2220'), F.at(e.y, e.z * s, -.006)).userData.keep = true; }); return; }
   K.both((s) => { const t = F.turnAt(e.y, e.z * s), q = K.group(K.group(g, F.at(e.y, e.z * s, -.012), [0, t[1] * .8, 0]), null, [-s * e.tilt, 0, 0]), r = e.r;
     K.put(q, domed(r, 12, .4, e.tall * (e.glow ? 1.3 : 1.16), e.glow ? 1.28 : 1.2), K.matte(e.lash), [-.006, 0, 0]);
     if (e.glow) { K.put(q, domed(r, 12, .5, e.tall, 1.06), K.glow(K.mix(e.glow, e.deep || '#000000', .45), e.glow)); K.put(q, domed(r * .46, 9, .5, .85, 1.15), K.glow(e.core || K.mix(e.glow, '#ffffff', .55)), [r * .33, .004, 0]); }
