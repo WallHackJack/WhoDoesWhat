@@ -83,6 +83,7 @@ WDW.withReport = async function (text, all) {
   const result = WDW.fightsOnly(all);
   if (!text || !result.pulls.some((p) => p.detail)) return text;
   WDW.markCuts(result.pulls);
+  WDW.ownWindfury(result);
   const lines = (await WDW.decodeLines(text)).split('\n'), at = lines.findIndex((l) => l.startsWith('N\t')), names = lines[at].split('\t').slice(1);
   if (lines.pop() !== 'END' || lines.filter((l) => l.startsWith('R\t')).length !== 1) return text;
   const number = (who) => { if (!names.includes(who)) names.push(who); return names.indexOf(who) + 1; };

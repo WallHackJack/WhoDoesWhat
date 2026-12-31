@@ -129,7 +129,7 @@ async function factsOf(raid, name) {
   const kept = await stored('readonly', (store) => store.get(key(name)));
   if (kept && kept.version === VERSION) { known.set(key(name), kept.facts); return kept.facts; }
   let result = null;
-  try { ({ result } = await WDW.unpackRaid(await WDW.keptBytes(raid.id))); WDW.markCuts(WDW.fightsOnly(result).pulls); } catch (e) { console.error(e); return null; }
+  try { ({ result } = await WDW.unpackRaid(await WDW.keptBytes(raid.id))); WDW.markCuts(WDW.fightsOnly(result).pulls); WDW.ownWindfury(result); } catch (e) { console.error(e); return null; }
   // Their other characters as well, now that the raid is open.
   for (const who of new Set([name, ...mine()])) if (raid.who.includes(who)) {
     let facts = null;
