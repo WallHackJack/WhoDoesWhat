@@ -26,7 +26,7 @@ const deeds = () => { const F = R.fight, D = F.D; if (known && known.F === F) re
 R.deeds = (i) => deeds().per[i];
 R.airtime = (h) => deeds().air.get(h); // seconds in the air before it lands; 0: nothing flies
 // where a spell leaves: the tip of the staff if there is one, else the chest
-const airOf = (h, old) => { const a = R.airtime && R.airtime(h); return a === undefined ? old : a; }, leaves = (i, p, x, z) => { const m = R.muzzle && R.muzzle(i); if (!m) return [p.x, 3.2, p.z]; const d = Math.hypot(x - p.x, z - p.z) || 1, k = Math.min(m[0], d * .5) / d; return [p.x + (x - p.x) * k, m[1], p.z + (z - p.z) * k]; };
+const airOf = (h, old) => { const a = R.airtime && R.airtime(h); return a === undefined ? old : a; }, leaves = (i, p, x, z) => { const m = R.muzzle && R.muzzle(i); if (!m) return [p.x, 2.6, p.z]; const d = Math.hypot(x - p.x, z - p.z) || 1, k = Math.min(m[0], d * .5) / d; return [p.x + (x - p.x) * k, m[1], p.z + (z - p.z) * k]; };
 R.raidFx = function (t, ctx, pick, { marks, glow, ...more }) {
   const ps = ctx.p;
   // the raid's own spells
@@ -47,7 +47,7 @@ R.raidFx = function (t, ctx, pick, { marks, glow, ...more }) {
   if (R.hunter) R.hunter.arrows(t, ctx, pick, { marks, glow, ...more });
   if (R.slashes) R.slashes.run(t, ctx, pick, { marks, glow, ...more });
   for (const h of slice(D.heals, t - .8, t + .7)) { if (h[3] < 90) continue; const p = ps[h[2]], o = ps[h[1]], s = t - h[0], sel = pick < 0 || pick === h[1] || pick === h[2] ? 1 : .35;
-    const air = airOf(h, .55), a = h[1] !== h[2] && s < 0 && s > -air && leaves(h[1], o, p.x, p.z); if (a) for (let i = 0; i < 7; i++) { const u = (s + air) / air - i * .03; if (u > 0) glow.put(lerp(a[0], p.x, u), lerp(a[1], 3, u) + Math.sin(u * PI) * 2.4, lerp(a[2], p.z, u), 1.1 - i * .1, '#c8ff9a', .7 * sel); }
+    const air = airOf(h, .55), a = h[1] !== h[2] && s < 0 && s > -air && leaves(h[1], o, p.x, p.z); if (a) for (let i = 0; i < 7; i++) { const u = (s + air) / air - i * .03; if (u > 0) glow.put(lerp(a[0], p.x, u), lerp(a[1], 2.4, u) + Math.sin(u * PI) * 2.4, lerp(a[2], p.z, u), 1.1 - i * .1, '#c8ff9a', .7 * sel); }
     if (s >= 0 && s < .8) for (let i = 0; i < 9; i++) { const a = hash(i + h[0]) * 6.283; glow.put(p.x + Math.cos(a) * 1.1, .4 + s * 4 + hash(i) * 1.4, p.z + Math.sin(a) * 1.1, .55, '#d6ff8a', .8 * sel * (1 - s / .8)); } }
   // a puff of light when somebody changes shape
   raid.forEach((r, i) => { const q = F.shape(i, t), back = q ? null : F.shape(i, t - .6), s = q ? t - q[2] : back ? t - back[3] : 9; if (s < 0 || s > .6 || t < 1) return; const p = ps[i]; for (let j = 0; j < 18; j++) { const a = j / 18 * 6.283, k = ease(s / .6); glow.put(p.x + Math.cos(a) * (1 + k * 2.6), .8 + hash(j) * 3 * (1 - k * .4), p.z + Math.sin(a) * (1 + k * 2.6), 1.5 * (1 - k * .5), r.color, .8 * (1 - k)); } });
