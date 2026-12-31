@@ -74,7 +74,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
     }
 
     // ---- the rocks ----
-    function rise(totem, j) { const u = rocks.find((q) => !g.up(q) && (q.from > 1e8 || g.t > q.dies + 1.7)); if (!u) return; const a = Math.random() * TAU + j * 1.6, r = 2.5 + Math.random() * 3, [x, z] = keep(totem.spot.x + Math.cos(a) * r, totem.spot.z + Math.sin(a) * r, 1), l = living(), t = tanks(); g.spawn(u, { x, z, f: a }); const luck = Math.random(); u.who = luck < YOU && l.includes(me) && !g.P.stealth ? me : luck < .7 && t.length ? any(t) : l.length ? any(l) : me; u.since = g.t; u.mad = 0; u.next = g.t + 1.6 + Math.random(); }
+    function rise(totem, j) { const u = rocks.find((q) => !g.up(q) && (q.from > 1e8 || g.t > q.dies + 1.7)); if (!u) return; const a = Math.random() * TAU + j * 1.6, r = 2.5 + Math.random() * 3, [x, z] = keep(totem.spot.x + Math.cos(a) * r, totem.spot.z + Math.sin(a) * r, 1), l = living(), t = tanks(); g.spawn(u, { x, z, f: a }); const luck = Math.random(); u.who = luck < YOU && l.includes(me) && !g.P.stealth ? me : luck < .7 && t.length ? any(t) : l.length ? any(l) : me; u.since = g.t; u.mad = 0; u.next = g.t + 1.6 + Math.random(); if (u.who === me) g.asked('Raging Rumbler', { to: g.t + 8, one: true }); }
     function roll(t) {
       const dt = g.dt || 0, l = up(rocks); l.forEach((u, n) => {
         const s = u.spot, all = living(); s.v = 0; if (!all.length || t < u.from + .9) return; const gone = u.who === undefined || !all.includes(u.who) || u.who === me && g.P.stealth, T = tanks();
@@ -97,7 +97,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
     // ---- Chain Lightning ----
     function chain(t) {
       for (const q of g.chains) {
-        if (!q.set && t >= q.s) { q.set = true; const l = living(); if (random || !l.includes(q.who)) q.who = l.length ? any(l) : me; if (g.loose || g.call && g.call.t < q.t) { q.hit = q.off = true; continue; } boss.acts.push({ act: 'gather', t: q.s, to: q.t }, { act: 'bolt', t: q.t }); }
+        if (!q.set && t >= q.s) { q.set = true; const l = living(); if (random || !l.includes(q.who)) q.who = l.length ? any(l) : me; if (g.loose || g.call && g.call.t < q.t) { q.hit = q.off = true; continue; } if (q.who === me) g.asked('Chain Lightning', { to: q.t + .05, by: [], ok: () => (!q.path || q.path[0] !== me ? null : q.path.length < 2) }); /* it always hits; standing apart keeps it from the others */ boss.acts.push({ act: 'gather', t: q.s, to: q.t }, { act: 'bolt', t: q.t }); }
         if (q.set && !q.hit && t >= q.t) { q.hit = true; const l = living(); if (!l.includes(q.who)) q.who = any(l); q.path = [q.who];
           // Flawless teammates stand far enough from each other, though not from a player who comes to them.
           for (;;) { const i = q.path.at(-1), p = pos(i), next = l.filter((k) => !q.path.includes(k) && dist(pos(k), p) < JUMP && (!flawless || k === me || i === me)).sort((a, b) => dist(pos(a), p) - dist(pos(b), p))[0]; if (next === undefined) break; q.path.push(next); }
