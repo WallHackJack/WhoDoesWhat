@@ -6,7 +6,7 @@ const R = REPLAY, { cl, ease, lerp } = R, PI = Math.PI, TAU = PI * 2, any = (l) 
 const MX = -10, MZ = 12, RIM = 51.5, SEAM = 1.832, FLAT = PI - .2, RI = 35.8, IX = MX - 2; // the platform and its two ramps, as in replay/fights/sonya/fight.js
 const ramp = (x, z) => Math.hypot(x - IX, z - MZ) > RI && Math.abs(Math.atan2(z - MZ, x - MX)) > SEAM;
 G.ground = (x, z) => (ramp(x, z) ? -8 * cl((Math.abs(Math.atan2(z - MZ, x - MX)) - SEAM) / (FLAT - SEAM)) : 0);
-const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, REACH = 6.5, RUN = 7, LEAD = 3, NEAR = 6, TRAP = 4, HOP = 10;
+const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, REACH = 6.5, RUN = 7, LEAD = 3, NEAR = 6, TRAP = 4, HOP = 10, YOU = .4; // YOU: how often her Barrages in the dark come for the player, whatever the log says
 // What each thing did to a raider in leather in three nights of logs, after armor: a Barrage 3,540 and thrown about 38 yards unless rooted, its pool 515 a second, a Fan 1,850
 // and five bleeds of 1,230, a beam 1,700 a second, a kick 970, the dark 142 a second, a Spirit's Sphere 475. A trap itself does nothing but root everybody within 4 yards for 6 seconds.
 // Healers gave whoever had been hit some 100 to 350 health a second.
@@ -116,7 +116,7 @@ G.sim = (plan, how) => {
   function mechanics(t) {
     const P = g.P;
     for (const q of g.barrages) {
-      if (!q.set && t >= q.s - .05) { q.set = true; if (random) { const p = pos(any(living())); q.x = p.x; q.z = p.z; } q.bad = flawless ? [] : clumsy(q, q.bad.length); boss.acts.push({ act: 'barrage', t: q.s, to: q.t + .15 }); }
+      if (!q.set && t >= q.s - .05) { q.set = true; const h = bossAt(q.s - .35), l = living().filter((i) => !near(pos(i), h, HOP)), you = l.includes(me) && Math.random() < YOU, p = you ? P : random ? pos(any(l.length ? l : living())) : null; if (p) { q.x = p.x; q.z = p.z; } q.bad = flawless || you && !random ? [] : clumsy(q, q.bad.length); boss.acts.push({ act: 'barrage', t: q.s, to: q.t + .15 }); }
       if (!q.hit && t >= q.t) { q.hit = true; if (near(P, q, BLAST)) { wound(3540 * roll(), 'Shadow Barrage', true); thrown(q, 38, 1.25); } for (const i of living()) if (i !== me && !q.bad.includes(i) && g.mates[i].root > t && near(g.mates[i], q, BLAST)) wrong(i, .5, 'Shadow Barrage', true); for (const i of q.bad) { wrong(i, .55, 'Shadow Barrage'); const m = g.mates[i]; if (random && !flawless && m.root < t) { const d = Math.hypot(m.x - q.x, m.z - q.z) || 1; m.fly = { t, x: (m.x - q.x) / d * 30, z: (m.z - q.z) / d * 30 }; } } g.shake = { at: g.now, k: .55 }; }
     }
     // the puddles her Barrages leave stay for the whole fight
