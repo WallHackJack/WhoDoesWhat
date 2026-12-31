@@ -8,14 +8,14 @@ const SHARE = [0, .28, .46, .64, .82, 1], RUP = [0, .72, .79, .86, .93, 1];
 // art: a spell's picture by number, or an icon by name. cost: energy. cd: seconds. gcd: false = off the global cooldown.
 // open: needs stealth. back: from behind. ends: a finishing move. foe: needs a target within `far` yards (5, melee, if not said).
 const A = {
-  'Hemorrhage': { art: 16511, cost: 30, foe: 1, points: 1, use: (g) => { if (g.strike('Hemorrhage', 430)) { g.gain(1); g.mark('hemo', 15); } } },
+  'Hemorrhage': { art: 16511, cost: 30, foe: 1, points: 1, use: (g) => { if (g.strike('Hemorrhage', 402)) { g.gain(1); g.mark('hemo', 15); } } },
   'Shank': { art: 1329549, cost: 5, cd: 10, foe: 1, use: (g) => { g.strike('Shank', 45, { sure: true, off: true }); g.gain(2); g.energy(25); g.P.knife = true; } },
   'Death Mark': { art: 1325758, cost: 25, cd: 10, foe: 1, far: 20, ends: 1, use: (g, n) => { g.deathMark(n, 3950 * SHARE[n]); g.spent(); } },
-  'Rupture': { art: 11275, cost: 25, foe: 1, ends: 1, use: (g, n) => { if (g.land('Rupture')) { g.bleed('rupture', 'Rupture', 10 + n * 2, 2, 151 * RUP[n]); g.spent(); } } },
-  'Garrote': { art: 11290, cost: 30, foe: 1, open: 1, use: (g) => { if (g.land('Garrote')) { g.bleed('garrote', 'Garrote', 27, 3, 188); g.gain(Math.random() < .85 ? 2 : 1); } } },
+  'Rupture': { art: 11275, cost: 25, foe: 1, ends: 1, use: (g, n) => { if (g.land('Rupture')) { g.bleed('rupture', 'Rupture', 10 + n * 2, 2, 150 * RUP[n]); g.spent(); } } },
+  'Garrote': { art: 11290, cost: 30, foe: 1, open: 1, use: (g) => { if (g.land('Garrote')) { g.bleed('garrote', 'Garrote', 27, 3, 178); g.gain(Math.random() < .85 ? 2 : 1); } } },
   'Eviscerate': { art: 11300, cost: 35, foe: 1, ends: 1, use: (g, n) => { if (g.strike('Eviscerate', [0, 331, 532, 734, 936, 1137][n] * .9)) g.spent(); } },
   'Slice and Dice': { art: 6774, cost: 25, foe: 1, far: 100, ends: 1, use: (g, n) => { g.buff('Slice and Dice', [0, 14, 18, 22, 26, 30][n]); g.spent(); } },
-  'Ghostly Strike': { art: 14278, cost: 40, cd: 20, foe: 1, use: (g) => { if (g.strike('Ghostly Strike', 357)) { g.gain(1); g.buff('Ghostly Strike', 7); } } },
+  'Ghostly Strike': { art: 14278, cost: 40, cd: 20, foe: 1, use: (g) => { if (g.strike('Ghostly Strike', 311)) { g.gain(1); g.buff('Ghostly Strike', 7); } } },
   'Premeditation': { art: 6215, cd: 120, foe: 1, far: 20, gcd: false, use: (g) => g.gain(2), hush: 1 },
   'Preparation': { art: 11740, cd: 600, use: (g) => g.refresh('Preparation'), hush: 1 },
   'Vanish': { art: 1857, cd: 210, gcd: false, use: (g) => g.hide('Vanish', 10), hush: 1 },

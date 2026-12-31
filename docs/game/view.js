@@ -6,7 +6,7 @@ G.view = (cv, g) => {
   const F = R.fight, { units, raid } = F, me = g.me;
   const gl = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.toneMapping = T.ACESFilmicToneMapping;
   const SC = T.ShaderChunk; if (!SC.fog_vertex.includes('vOut')) { SC.fog_pars_vertex = SC.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;varying vec2 vOut;'); SC.fog_pars_fragment = SC.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;varying vec2 vOut;'); SC.fog_vertex = SC.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z;vOut = (transpose(mat3(viewMatrix)) * mvPosition.xyz + cameraPosition).xz;'); SC.fog_fragment = SC.fog_fragment.replace('gl_FragColor.rgb = mix', 'fogFactor = max(fogFactor, smoothstep(98., 127., length(vOut)));gl_FragColor.rgb = mix'); }
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(50, 1, .5, 400), arena = R.arena(scene, gl), Q = arena.Q; scene.background = new T.Color(Q.fog); scene.fog = new T.Fog(Q.fog, 60, 170); gl.toneMappingExposure = Q.exposure || 1.05;
+  G.fogReady(); const scene = new T.Scene(), cam = new T.PerspectiveCamera(50, 1, .5, 400), arena = R.arena(scene, gl), Q = arena.Q; scene.background = new T.Color(Q.fog); scene.fog = new T.Fog(Q.fog, 60, 170); gl.toneMappingExposure = Q.exposure || 1.05;
   const marks = R.marks(scene, 90), glow = R.motes(scene, 7000, true), dust = R.motes(scene, 6000, false), SIZE = 1.05, v3 = new T.Vector3();
   const bodies = {}, bodyOf = (u) => { if (bodies[u.i]) return bodies[u.i]; const m = R.models[u.model]; R.fewFur = 6; const o = m.build(T, R.K, u); R.fewFur = 0; o.root.scale.setScalar((m.scale3d || 1) * u.scale * (u.name === 'Spirit of Vengeance' ? .6 : 1)); scene.add(o.root); if (!u.i) { o.skins = new Map(); o.root.traverse((m) => { if (m.isMesh) for (const q of [].concat(m.material)) if (!o.skins.has(q)) { o.skins.set(q, q.opacity); q.transparent = true; } }); } return bodies[u.i] = o; };
   const figs = raid.map((r) => { const f = R.figure(r); f.body = r.body; f.g.scale.setScalar(r.body === 'bear' ? SIZE * 1.23 : SIZE); scene.add(f.g); return f; });
@@ -14,6 +14,7 @@ G.view = (cv, g) => {
   const skins = new Map(); figs[me].g.traverse((m) => { if (!m.isMesh) return; const own = (q) => { if (!skins.has(q)) skins.set(q, q.clone()); return skins.get(q); }; m.material = Array.isArray(m.material) ? m.material.map(own) : own(m.material); });
   const spare = () => 0, kit = { marks, glow, dust, much: .6, label: spare, flat: null, three: scene, T, proj: null, ball: spare, chunk: spare, spike: spare }, V = '#a04dff', KN = '#efe4ff';
   const knife = (x, y, z, dx, dz, a, size = 1) => { for (let j = 0; j < 5; j++) glow.put(x - dx * j * .32, y, z - dz * j * .32, (.75 - j * .11) * size, j ? '#b46bff' : KN, a * (1 - j * .17)); };
+  const fog = G.fog(scene, arena); // hides what is far off in the shadow phase (fog.js)
   const flash = new T.PointLight('#8fd8ff', 0, 60, 1.6); scene.add(flash);
   let W = 1, H = 1; const look = { yaw: 0, pitch: .34, dist: 17, x: 0, y: 0, z: 0, d: 17 };
 
@@ -57,7 +58,7 @@ G.view = (cv, g) => {
     const near = 1 - Math.exp(-dt * 18); look.x = lerp(look.x, P.x, near); look.z = lerp(look.z, P.z, near); look.y = lerp(look.y, P.y, 1 - Math.exp(-dt * 10)); look.d = lerp(look.d, look.dist, 1 - Math.exp(-dt * 12)); const c = Math.cos(look.yaw), s = -Math.sin(look.yaw), h = 2.7; let d = look.d; if (look.pitch < 0) d = Math.min(d, (h - .5) / Math.sin(-look.pitch));
     let sx = 0, sy = 0; for (const e of [g.shake && { t: g.shake.at, k: g.shake.k, now: g.now }, ...F.shakes.map((e) => ({ t: e.t, k: e.k || 1, now: t }))]) if (e) { const q = e.now - e.t; if (q >= 0 && q < .6) { sx += Math.sin(q * 70) * .3 * e.k * (1 - q / .6); sy += Math.cos(q * 83) * .3 * e.k * (1 - q / .6); } }
     cam.position.set(look.x - c * Math.cos(look.pitch) * d + sx, look.y + h + Math.sin(look.pitch) * d + sy, look.z - s * Math.cos(look.pitch) * d); cam.lookAt(look.x + sx * .6, look.y + h + .6, look.z); cam.updateMatrixWorld();
-    arena.view(cam); gl.render(scene, cam); G.ctx = ctx;
+    fog(g, look, cam, H * gl.getPixelRatio()); arena.view(cam); gl.render(scene, cam); G.ctx = ctx;
   }
   return { draw, look, gl, proj(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, v3.z < 1]; }, tall: (u) => u.tall * (u.name === 'Spirit of Vengeance' ? .6 : 1),
     size(w, h) { W = w; H = h; gl.setPixelRatio(Math.min(devicePixelRatio, 1.5)); gl.setSize(w, h, false); cam.aspect = w / h; cam.setViewOffset(w, h, 0, h * .13, w, h); for (const s of [glow, dust]) s.m.uniforms.h.value = h * gl.getPixelRatio(); } };

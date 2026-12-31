@@ -48,14 +48,15 @@ G.sim = (plan, how) => {
   g.life = (u) => (u.i === avatar?.i ? cl(1 - g.dealt[u.i] / (plan.pool[u.i] || 1), .01, 1) : cl(1 - g.dealt[u.i] / (plan.pool[u.i] || 1), u.i ? .01 : 0, 1));
 
   // ---- damage by the player ----
-  const crit = () => .35 + (g.P.buffs["Elune's Light"] ? .1 : 0) + (g.P.buffs["Blackhand's Breadth"] ? .05 : 0), might = () => 1 + (g.P.buffs['Major Frenzy Potion'] ? .05 : 0), roll = () => .9 + Math.random() * .2;
+  // Sizes, crits and how often things go off: his own pulls of her on Dec 28 (Hemorrhage 402 and 26% crits, a Rupture tick 194, a Garrote tick 249, both 27%, Death Mark 3,200).
+  const crit = () => .255 + (g.P.buffs["Elune's Light"] ? .1 : 0) + (g.P.buffs["Blackhand's Breadth"] ? .05 : 0), might = () => 1 + (g.P.buffs['Major Frenzy Potion'] ? .05 : 0), roll = () => .9 + Math.random() * .2;
   const deal = (u, n, name, { big = false, tick = false, extra = false } = {}) => {
     if (u === 0 && avatar && g.t > avatar.from && g.t < gone) n *= .01; n = Math.round(n); if (n < 1) return;
     g.dealt[u] += n; g.done[me] += n; const w = g.wounds[u], m = w.mark; if (m && !extra) m.sum = Math.min(m.cap, m.sum + n * .12 * 1.2 * m.n * (name === 'Rupture' || name === 'Garrote' ? 2 : 1));
     tell({ u, n, name, big, tick, mine: true });
   };
   const miss = (u, name, how) => tell({ u, word: how, name, mine: true });
-  const poison = (u) => { if (Math.random() < .2) { const big = Math.random() < .3; deal(u, 134 * roll() * (big ? 1.5 : 1), 'Instant Poison VI', { big, extra: true }); } if (Math.random() < .3) { const w = g.wounds[u]; w.deadly = { n: Math.min(5, (w.deadly ? w.deadly.n : 0) + 1), to: g.t + 12, next: w.deadly ? w.deadly.next : g.t + 3, from: g.t }; } };
+  const poison = (u) => { if (Math.random() < .11) { const big = Math.random() < .13; deal(u, 124 * roll() * (big ? 1.5 : 1), 'Instant Poison VI', { big, extra: true }); } if (Math.random() < .3) { const w = g.wounds[u]; w.deadly = { n: Math.min(5, (w.deadly ? w.deadly.n : 0) + 1), to: g.t + 12, next: w.deadly ? w.deadly.next : g.t + 3, from: g.t }; } };
   const behind = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(g.P.z - b.z), g.P.x - b.x), b.f) > PI / 2; }, facing = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(b.z - g.P.z), b.x - g.P.x), g.P.f) < PI / 2; };
   const far = (u) => { const b = g.state(units[u], g.t); return Math.hypot(b.x - g.P.x, b.z - g.P.z); };
   g.reach = (a) => (a.far && a.far > 5 ? a.far + REACH - 5 : REACH); g.far = far;
@@ -188,13 +189,13 @@ G.sim = (plan, how) => {
     if (P.foe >= 0 && !g.up(units[P.foe])) { const away = P.foe; if (away !== 0 || g.over) { P.foe = 0; } } if (g.queued && P.gcd <= t) { const q = g.queued; g.queued = null; if (t - q.t < .5) g.press(q.name); }
     // auto attack, both hands
     const quick = P.buffs['Slice and Dice'] ? 1.3 : 1, can = P.auto && t >= 0 && !(P.stealth && t < P.safe) && P.foe >= 0 && g.up(units[P.foe]) && far(P.foe) <= REACH && facing(P.foe);
-    if (can) P.stealth = false; if (can) for (const [k, every, n] of [['mh', 2.6, 210], ['oh', 1.5, 57]]) if (t >= P[k]) { P[k] = t + every / quick; act(); const q = Math.random(), front = !behind(P.foe); if (q < (k === 'oh' ? .13 : .08)) miss(P.foe, 'Melee', 'Miss'); else if (q < (front ? .22 : .1)) miss(P.foe, 'Melee', front && Math.random() < .6 ? 'Parry' : 'Dodge'); else { const big = Math.random() < crit(); deal(P.foe, n * might() * roll() * (big ? 2 : 1), 'Melee', { big }); poison(P.foe); if (Math.random() < .025) g.energy(20); /* his armor's set bonus */ if (k === 'mh' && shaman && Math.random() < .2) deal(P.foe, 330 * roll(), 'Melee', { extra: true }); } }
+    if (can) P.stealth = false; if (can) for (const [k, every, n] of [['mh', 2.6, 236], ['oh', 1.5, 65]]) if (t >= P[k]) { P[k] = t + every / quick; act(); const q = Math.random(), front = !behind(P.foe); if (q < (k === 'oh' ? .13 : .08)) miss(P.foe, 'Melee', 'Miss'); else if (q < (front ? .22 : .1)) miss(P.foe, 'Melee', front && Math.random() < .6 ? 'Parry' : 'Dodge'); else { const big = Math.random() < crit(); deal(P.foe, n * might() * roll() * (big ? 2 : 1), 'Melee', { big }); poison(P.foe); if (Math.random() < .025) g.energy(20); /* his armor's set bonus */ if (k === 'mh' && shaman && Math.random() < .2) { const big = Math.random() < .4; deal(P.foe, 326 * roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } } }
     P.next = can ? Math.min(P.mh, P.oh) - t : 9;
   }
   const shaman = raid.some((r, i) => i !== me && r.cls === 'Shaman' && r.role !== 'ranged');
   function wounds(t) {
-    g.wounds.forEach((w, u) => { const up = units[u] && (u === 0 ? !g.over : F.here(units[u], t)); for (const k of ['rupture', 'garrote']) { const q = w[k]; if (!q) continue; if (t >= q.next && t <= q.to) { q.next += q.every; if (up) deal(u, q.n * (w.hemo ? 1.4 : 1) * (.96 + Math.random() * .08), q.name, { tick: true }); } if (t > q.to) delete w[k]; }
-      if (w.deadly) { if (t >= w.deadly.next) { w.deadly.next += 3; if (up) deal(u, 43 * w.deadly.n * roll(), 'Deadly Poison IV', { tick: true, extra: true }); } if (t > w.deadly.to) delete w.deadly; } if (w.hemo && t > w.hemo.to) delete w.hemo;
+    g.wounds.forEach((w, u) => { const up = units[u] && (u === 0 ? !g.over : F.here(units[u], t)); for (const k of ['rupture', 'garrote']) { const q = w[k]; if (!q) continue; if (t >= q.next && t <= q.to) { q.next += q.every; if (up) { const big = Math.random() < crit() + .01; deal(u, q.n * (w.hemo ? 1.4 : 1) * (.96 + Math.random() * .08) * (big ? 2 : 1), q.name, { tick: true, big }); } } if (t > q.to) delete w[k]; }
+      if (w.deadly) { if (t >= w.deadly.next) { w.deadly.next += 3; if (up) deal(u, 29 * w.deadly.n * roll(), 'Deadly Poison IV', { tick: true, extra: true }); } if (t > w.deadly.to) delete w.deadly; } if (w.hemo && t > w.hemo.to) delete w.hemo;
       if (w.mark && t >= w.mark.to) { const m = w.mark; delete w.mark; if (up && m.sum) deal(u, m.sum, 'Death Mark', { extra: true, big: m.sum > m.cap * .8 }); } });
   }
 
