@@ -116,7 +116,7 @@ const hit = (q, p, more = 0) => { const d = near2(q, p); return d < LONG + more 
         if (!q.o && t >= q.s) { q.o = here(); if (q.f !== undefined) q.o.f = q.f; const w = same(L.breaks, q.t); if (w) w.o = q.o; q.who = target(q); if (q.who !== me && hit(q.o, P, 1)) g.asked('Crystal Breaker', { to: q.t + .05 }); }
         if (!q.hit && t >= q.t) { q.hit = true; const mark = (i) => { g.jagged[i] = { n: Math.min(3, jag(i, t) + 1), to: t + 15 }; }; q.who = target(q); g.shake = { at: g.now, k: near2(P, b) < 40 ? .5 : .2 };
           if (hit(q.o, P) || q.who === me) { const n = BREAK * (1 + jag(me, t) / 3); wound(n * (tanks.includes(me) ? 1 : .91 + Math.random() * .04), 'Crystal Breaker', true); if (!P.dead) { mark(me); P.ills['Jagged Wounds'] = { from: t, to: t + 15, art: JAG, stacks: g.jagged[me].n }; } thrown(q.o, THROW, 1.1); }
-          if (g.tank) for (const i of others()) if (hit(q.o, g.mates[i])) { g.tank.burn(i, .96, 'Crystal Breaker'); mark(i); }
+          if (g.tank) g.tank.lose(0); if (g.tank) for (const i of others()) if (hit(q.o, g.mates[i])) { g.tank.burn(i, .96, 'Crystal Breaker'); mark(i); }
           const w = q.who; if (w >= 0 && w !== me && !g.mates[w].dead) { mark(w); if (g.H) g.H.hurt(w, q.n, 'Crystal Breaker'); else tell({ mate: w, n: q.n, name: 'Crystal Breaker', big: true }); }
           if (!flawless) for (const i of random ? others().filter((i) => hit(q.o, g.mates[i])) : q.bad) { wrong(i, .96, 'Crystal Breaker'); const m = g.mates[i]; mark(i); if (random && !m.dead) m.fly = { t, x: Math.cos(to(q.o, m)) * 40, z: -Math.sin(to(q.o, m)) * 40 }; } }
       }

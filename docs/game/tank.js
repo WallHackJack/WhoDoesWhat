@@ -4,14 +4,14 @@
 //
 // What a boss's file says about it: tank: {
 //   blows: { 'Khalith': { every: 2, n: 3000 } }  = who hits the tank, by name: how often, how hard before armor. Whoever is in it is led by threat, unless own: true (adds with a will of their own) or led: false.
-//   slams: { 'Rime Slam': { by: 'Chillhowl', every: 10, n: 2605, magic: true, first: 6 } } = what else falls on whoever has him, every so many seconds.
+//   slams: { 'Rime Slam': { by: 'Chillhowl', every: 10, n: 2605, magic: true, first: 6 } } (name: if two do the same) = what else falls on whoever has him, every so many seconds.
 //   magic: /Rime Slam/ = names armor does nothing against. raw: /Crystal Breaker/ = g's wound() gets these before the tank's armor; all else it gets is what a raider in leather took.
 //   In sim(): caught(i) = raider i can't be hit or followed just now (in a web). fast(u) = he swings that much faster. grab(u) = the player taunted an add.
 //   flank: [1.3, 1.85] = the raid stands this far off his nose, in radians, for one whose tail hits too.
 //   heal: 1 = how much of the healing the tank gets here. front: 40 = his cone in front reaches this far, so the others stay out of it.
 // } and in sim(): led(t) = false while he goes the log's way though he is up. holds(u, t) = true while he stands and stares (casts() do that by themselves).
 // What a boss's file calls: g.base(t) instead of F.at(boss.g, t) = where he stands without his own moves. g.holder(u) = who has enemy u. g.tanks() = the living tanks, the player too. g.tank = null, or
-//   hit(u, n, name, { magic, sure }) = a hit on the tank before armor that can be dodged, parried and blocked, free(i, n) = a hit on a raider who shouldn't have him, sweep(name, angle, yards, share) = what his cone in front takes off everybody else in it, burn(i, share, name) = the same for one, taunted(u, t) = the last taunt of the player on u.
+//   hit(u, n, name, { magic, sure }) = a hit on the tank before armor that can be dodged, parried and blocked, free(i, n) = a hit on a raider who shouldn't have him, sweep(name, angle, yards, share) = what his cone in front takes off everybody else in it, burn(i, share, name) = the same for one, lose(u) = whoever has him loses all threat, taunted(u, t) = the last taunt of the player on u.
 // What the spec gives back in sim() for it: table() = { miss, dodge, parry, block, crit, crush }, met(how, u) = what became of a swing, armor = what is left of a hit after it, value = what a block takes off, threat() = what all threat is multiplied by.
 (function (G) {
 'use strict';
@@ -23,9 +23,9 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
     L = [], T = { lost: 0, had: 0, all: 0, spoilt: 0, fell: 0 }, mates = raid.map((_, i) => i).filter((i) => i !== me), any = Math.random;
   const says = (u) => (X.blows || {})[u.name], led = (u) => { const q = says(u); return q && !q.own && q.led !== false && !u.live; };
   const pos = (i) => (i === me ? g.P : g.mates[i]), alive = (i) => (i === me ? !g.P.dead : !g.mates[i].dead) && !(b.caught && b.caught(i)), on = (u, k) => { const w = g.wounds[u] && g.wounds[u][k]; return w && w.to > g.t; };
-  let born, th, who, forced, due, busy, shift, pool, casts, slams;
+  let wiped, born, th, who, forced, due, busy, shift, pool, casts, slams;
   const there = (u, t) => (u.i ? F.here(u, t) && t >= u.from && b.up(u, t) : !b.away(t) && !(b.high && b.high(u, t)) && !(b.led && !b.led(t)));
-  T.reset = () => { th = units.map(() => raid.map(() => 0)); who = units.map(() => me); born = units.map(() => null); forced = units.map(() => null); due = units.map(() => 0); slams = Object.entries(X.slams || {}).map(([name, q]) => ({ ...q, name, next: q.first ?? q.every * .7 })); L.length = 0; T.taunts = units.map(() => -99); T.lost = T.had = T.all = T.spoilt = T.fell = 0; T.alert = null; busy = -99; pool = 0; T.soak = 0; T.raw = false; shift = raid.map(() => ({ x: 0, z: 0, a: 0, side: 0 })); casts = raid.map(() => 0); for (const u of units) if (u.i && led(u)) u.spot = null;
+  T.reset = () => { wiped = units.map(() => -99); th = units.map(() => raid.map(() => 0)); who = units.map(() => me); born = units.map(() => null); forced = units.map(() => null); due = units.map(() => 0); slams = Object.entries(X.slams || {}).map(([name, q]) => ({ ...q, name: q.name || name, next: q.first ?? q.every * .7 })); L.length = 0; T.taunts = units.map(() => -99); T.lost = T.had = T.all = T.spoilt = T.fell = 0; T.alert = null; busy = -99; pool = 0; T.soak = 0; T.raw = false; shift = raid.map(() => ({ x: 0, z: 0, a: 0, side: 0 })); casts = raid.map(() => 0); for (const u of units) if (u.i && led(u)) u.spot = null;
     // with a second tank, that one has whoever else is led
     const other = mates.find((i) => raid[i].role === 'tank'); for (const u of units) if (u.i && other !== undefined) who[u.i] = other; };
   T.holder = (u = M) => who[u]; T.threat = (u, i) => th[u][i]; T.top = (u = M) => Math.max(...th[u]); T.taunted = (u) => T.taunts[u];
@@ -36,19 +36,21 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
   T.theirs = (i, u, n) => {
     const r = raid[i].role; if (born[u] === null) born[u] = g.t; if (r === 'healer' || g.t < Math.max(0, born[u]) + (calm ? 4 : 2)) return; add(u, i, n * (r === 'tank' ? TANKS : THEIRS));
     // who knows better holds back while the tank is at it, and a second tank doesn't take him away
-    const most = r === 'tank' ? .85 : calm ? 1 : 0; const has = who[u]; if (most && has !== i && (has === me ? g.t - busy < 6 : raid[has].role === 'tank' && calm)) th[u][i] = Math.min(th[u][i], Math.max(600, th[u][has] * most));
+    const most = r === 'tank' ? .85 : calm ? 1 : 0; const has = who[u]; if (most && has !== i && (has === me ? g.t - busy < 6 : raid[has].role === 'tank' && calm)) th[u][i] = Math.min(th[u][i], Math.max(has === me ? 600 : 380, th[u][has] * most));
   };
   // Taunt: as much threat as the most hated has, and he comes over for a while at least
   T.taunt = (u, len = 3, equal = true) => { if (equal) th[u][me] = Math.max(th[u][me], T.top(u)); who[u] = me; forced[u] = { i: me, to: g.t + len }; T.taunts[u] = busy = g.t; if (b.grab) b.grab(units[u]); };
   T.give = (u, i, len = 3) => { th[u][i] = Math.max(th[u][i], T.top(u) * 1.02); who[u] = i; forced[u] = { i, to: g.t + len }; };
+  // His threat is wiped (a boss's own move): he turns to the most hated of the others until somebody taunts. Another tank does after two seconds, and until the player had time to come back it costs no grade.
+  T.lose = (u = M) => { const t = g.t; if (t - wiped[u] < 1) return; wiped[u] = t; const w = who[u], l = mates.filter((i) => alive(i) && i !== w && raid[i].role !== 'tank').sort((a, c) => th[u][c] - th[u][a]); th[u][w] = 0; for (const i of mates) if (raid[i].role === 'tank') th[u][i] = 0; forced[u] = null; if (l.length) { who[u] = l[0]; th[u][l[0]] = Math.max(th[u][l[0]], 1500); } hear('wiped', { u, i: who[u] }); };
   const choose = (u, t) => {
     const f = forced[u], l = living().filter(alive); if (f && t < f.to && alive(f.i)) { who[u] = f.i; return; } forced[u] = null;
     if (!alive(who[u])) who[u] = l.slice().sort((a, c) => th[u][c] - th[u][a])[0] ?? me;
     for (const i of l) if (i !== who[u] && th[u][i] > th[u][who[u]] * PULL[raid[i].role] + 400) who[u] = i;
   };
   const mind = (t, dt) => {
-    let off = null; for (const u of units) { if (!says(u) || u.live || !g.up(u) || !there(u, t)) continue; choose(u.i, t); const w = who[u.i]; if (raid[w].role !== 'tank') off = off || u; if (u.i === M && t > 2) { T.all += dt; if (w === me) T.had += dt; } }
-    if (off) { T.lost += dt; T.alert = { u: off.i, i: who[off.i] }; const o = mates.find((i) => raid[i].role === 'tank' && alive(i)); if (T.lost > 5 && o !== undefined) T.give(off.i, o); } else { T.lost = 0; T.alert = null; }
+    let off = null; for (const u of units) { if (!says(u) || u.live || !g.up(u) || !there(u, t)) continue; choose(u.i, t); const w = who[u.i]; if (raid[w].role !== 'tank') off = off || u; if (u.i === M && t > 2 && !(who[M] !== me && t - wiped[M] < 12)) { T.all += dt; if (w === me) T.had += dt; } }
+    if (off) { T.lost += dt; T.alert = { u: off.i, i: who[off.i] }; const o = mates.find((i) => raid[i].role === 'tank' && alive(i)); if (T.lost > (t - wiped[off.i] < 12 ? 2 : 5) && o !== undefined) T.give(off.i, o); } else { T.lost = 0; T.alert = null; }
   };
 
   // ---- where he goes ----
@@ -67,8 +69,9 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
   T.settle = (p) => { const q = L[0]; if (q && q.on) { q.x = p.x; q.z = p.z; q.f = p.f; } return p; };
 
   // ---- the others: where the log has them, moved along with him ----
+  const near1 = (l, t) => units.filter((u) => led(u) && L[u.i] && L[u.i].on).map((u) => { const p = F.at(u.g, t); return { i: u.i, d: Math.hypot(p.x - l.x, p.z - l.z) }; }).sort((a, c) => a.d - c.d).map((q) => q.i)[0] ?? M; // of two bosses, the one they stand by
   T.place = (i, l, t, dt) => {
-    const r = raid[i].role, m = shift[i], q = L[M], o = F.at(units[M].g, t), holds = units.find((u) => says(u) && !u.live && who[u.i] === i && L[u.i] && L[u.i].on); if (t < 0) return l;
+    const r = raid[i].role, m = shift[i], by = B.pair ? near1(l, t) : M, q = L[by], o = F.at(units[by].g, t), holds = units.find((u) => says(u) && !u.live && who[u.i] === i && L[u.i] && L[u.i].on); if (t < 0) return l;
     // another tank who has someone stands where they took him
     if (holds && r === 'tank') { m.at = m.at || { x: g.mates[i].x - g.mates[i].ox, z: g.mates[i].z - g.mates[i].oz }; m.x = m.at.x - l.x; m.z = m.at.z - l.z; const e = L[holds.i]; return { ...l, x: m.at.x, z: m.at.z, f: Math.atan2(-(e.z - m.at.z), e.x - m.at.x) }; } m.at = null;
     let x = l.x, z = l.z, f = l.f; const near = r === 'melee' || r === 'tank', on = q && q.on && g.over !== 'won';
