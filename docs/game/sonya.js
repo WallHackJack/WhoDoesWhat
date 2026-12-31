@@ -6,6 +6,8 @@
 //   What sim() can give back for them: aims(i, u, t) = the number of the enemy that raider i's hit on u in the log goes to now, -1 = nobody (without it: u, or the boss if u isn't up); immune(u, key, wound) = that bleed, poison or curse (as in g.wounds) doesn't hold on it.
 // Also: size(u) = how near is melee for that enemy, reach if left out; high(u, t) = true while it hangs in the air, where no weapon gets to it. g.fear(seconds, name, picture) makes the player run in fear.
 // More that it can have: first = the enemy they start beside and target (0), pair: true = more than one boss, each with its own casts (unit: in casts()). sim() can give back beaten() = the fight is won, next(u) = the target after u is gone,
+//   lead = seconds before the fight starts (3 if left out). trim(P) = the pull with its first seconds cut off, for a boss whose fight begins later than the log.
+//   In sim(): march(t) = { x, z, f } while t < 0: the game runs the player in, their keys work from 0 on. whence(i, t) = where raider i is while t < 0 (the replay knows places from -1 on only). onyxia.js has all of these.
 //   finale: true = view().draw goes on after the win instead of fading out, for a boss with an ending of its own.
 //   pace() = what the player's running is multiplied by, hang(i) = { y, inside } for a raider who hangs in the air, unseen if inside something. In dangers(), only: i = it is after raider i alone.
 // Holding the player: g.P.held = { to, why, y } = until then no running, no presses, no white hits; why = the red text (there is one without it), y = how high they hang. Deleting it lets them go, and they fall. A teammate: m.root = to.
