@@ -15,7 +15,7 @@ globalThis.REPLAY = globalThis.REPLAY || {};
   const loadAll = (list, one = load) => Promise.all(list.map((f) => one(f)));
   // Scripts of the replays that the opening screen has already needed aren't read twice (stage.js); the bosses' models are.
   const once = new Map(), need = (src) => { if (!once.has(src)) once.set(src, load(src)); return once.get(src); };
-  await loadAll(['../classes.js', '../bosses.js', '../spells.js', '../abilities.js', '../replays.js', '../replay/fights.js', '../replay/util.js', '../replay/deaths.js', 'pull.js', 'level.js', 'specs.js']); await loadAll([...G.SPECFILES, 'sonya.js', 'chillhowl.js', 'tangleclaw.js', 'dellynar.js', 'onyxia.js', 'khalith.js', 'stage.js', 'menu.js']);
+  await loadAll(['../classes.js', '../bosses.js', '../spells.js', '../abilities.js', '../replays.js', '../replay/fights.js', '../replay/util.js', '../replay/deaths.js', 'pull.js', 'level.js', 'crew.js', 'specs.js']); await loadAll([...G.SPECFILES, 'sonya.js', 'chillhowl.js', 'tangleclaw.js', 'dellynar.js', 'onyxia.js', 'khalith.js', 'stage.js', 'menu.js']);
   form.addEventListener('submit', () => { if (likes()) fill(); });
   const { pull, me, how } = await G.menu(need), B = G.boss; await new Promise((ok) => setTimeout(ok, 30));
 

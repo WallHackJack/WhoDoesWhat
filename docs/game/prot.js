@@ -61,6 +61,6 @@ G.SPECS.prot = {
     });
   },
   hud: (g, { view }) => ({ update: G.blows(g, view).draw }),
-  meter: { title: 'Threat', word: 'threat', rows: (g) => g.F.raid.map((_, i) => [g.tank.threat(g.P.foe >= 0 ? g.P.foe : 0, i), i]), mine: (g) => g.done[g.me] },
+  meter: { title: 'Threat', word: 'damage', rows: (g) => g.F.raid.map((_, i) => [g.tank.threat(g.P.foe >= 0 ? g.P.foe : 0, i), i]), mine: (g) => g.done[g.me] },
 };
 })(globalThis.GAME);

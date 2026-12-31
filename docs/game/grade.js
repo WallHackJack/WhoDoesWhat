@@ -69,7 +69,7 @@ G.grade = (g) => {
   WDW.readyAt = WDW.readyAt || (() => null); // flasks, food and enchants aren't part of the game, so its points for them are left out
   const awards = G.awards(g); if (!G.spec.grade) return { update() { awards.update(); }, follow: () => awards.update(), verdict: () => null, awards: () => awards.list(), score: () => null, last: () => null, heat: () => 0 };
   // What the player did right when a mechanic was on them comes on top of the site's grade (awards.js).
-  const graded = () => { const l = G.graded(book.detail()); if (!l) return l; const score = Math.min(100, l.score + awards.lift()); return { ...l, plain: l.score, score, letter: WDW.letter(score) }; };
+  const graded = () => { const l = G.graded(book.detail()); if (!l) return l; const own = g.tank ? g.tank.grade() : null /* a tank's own part: who had the boss and what his cones did to the raid */, score = Math.min(100, (own === null ? l.score : l.score * .65 + own * 35) + awards.lift()); return { ...l, plain: l.score, score, letter: WDW.letter(score) }; };
   const { raid, me } = { raid: g.F.raid, me: g.me }, book = G.record(g), stage = document.getElementById('hud'), el = (tag, into, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; into.append(e); return e; };
   const fire = el('canvas', stage), box = el('div', stage), coin = el('div', box, 'badge'), letter = el('b', coin), points = el('span', coin); fire.id = 'gradefire'; box.id = 'grade'; box.setAttribute('role', 'img'); const c = fire.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
   let next = 0, want = null, score = null, on = '', heat = 0, last = null, turned = 0; const X = {};
@@ -103,7 +103,7 @@ G.grade = (g) => {
     if (!still.matches) { c.fillStyle = '#ffe9a0'; for (let j = 0; j < 12; j++) { const life = .8 + hash(j) * .7, q = t / life + hash(j + .4), n = Math.floor(q), u = q - n, s = (1.4 + 2 * hash(j + n)) * (1 - u); c.globalAlpha = heat * (1 - u); c.fillRect(x0 + (hash(j * 7 + n) - .5) * r * 1.8 + Math.sin(u * 7 + j) * 6, y0 - r * .7 - u * r * (.6 + .5 * hash(j + 2)) - high * .3, s, s); } } c.globalAlpha = 1;
   }
   // For the end of a fight: the grade and what cost it the most, in the site's own words.
-  X.verdict = () => (last && !last.short ? { letter: last.letter, score: Math.round(last.score), tips: last.marks.filter((m) => m.lost >= 2 && m.fix).sort((a, b) => b.lost - a.lost).slice(0, 2).map((m) => m.fix(m)) } : null);
+  X.verdict = () => (last && !last.short ? { letter: last.letter, score: Math.round(last.score), tips: [...(g.tank ? g.tank.tips() : []), ...last.marks.filter((m) => m.lost >= 2 && m.fix).sort((a, b) => b.lost - a.lost).slice(0, 2).map((m) => m.fix(m))].slice(0, 3) } : null);
   X.follow = () => { book.watch(); awards.update(); }; // only writes down, for rewind.js
   X.awards = () => awards.list(); addEventListener('resize', () => { X.k = 0; }); X.book = book; return X;
 };

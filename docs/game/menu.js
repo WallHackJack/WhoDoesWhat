@@ -31,11 +31,13 @@ G.menu = async (load) => {
   const rank = (r) => { const s = G.spec, role = r.role === s.role; return role && r.cls === s.cls ? (r.spec === s.spec ? 0 : 1) : role ? 2 : r.role === 'healer' || s.role === 'healer' ? 4 : 3; };
   // The raiders as they will be, with the one whose place it is in gold
   const people = () => {
-    const mixed = form.fill.value === 'guild' && guild && guild.people.length, free = own.raid.map((r, i) => i).filter((i) => own.raid[i].role !== 'tank'), first = free.slice().sort((a, b) => rank(own.raid[a]) - rank(own.raid[b]))[0];
-    pull = mixed ? G.fillWith(own, guild.people, kept.seed, first) : own; // the raid of guild members is made around the player in that place, so it is offered first there
-    const l = pull.raid, named = free.find((i) => l[i].name === kept.name && (!mixed || i === kept.slot)), at = named ?? (kept.name && !mixed && free.includes(kept.slot) ? kept.slot : first);
+    // Whose place it is comes first, as the others make up for it: with the log's names, which stay whoever fills the raid
+    const TANK = G.spec.role === 'tank', o = own.raid, want = { healers: +form.healers.value, tanks: +form.tanks.value }, free = want.tanks && o.filter((r) => r.role === 'tank').length > want.tanks, open = o.map((r, i) => i).filter((i) => (TANK ? o[i].role === 'tank' : o[i].role !== 'tank' || free && i === kept.slot)); // who plays a tank takes a tank's place; a tank who isn't needed any more can be replaced by the others too
+    const first = o.map((r, i) => i).filter((i) => (o[i].role === 'tank') === TANK).sort((a, b) => rank(o[a]) - rank(o[b]))[0], named = open.find((i) => o[i].name === kept.name), at = named ?? (kept.name && open.includes(kept.slot) ? kept.slot : first);
+    const crew = G.muster(own, want, at, G.spec.role); pull = form.fill.value === 'guild' && guild && guild.people.length ? G.fillWith(crew, guild.people, kept.seed, first) : crew; const l = pull.raid; // the raid of guild members is made around the player in the place offered first
+    for (const k of ['healers', 'tanks']) form[k][0].nextSibling.textContent = `As is (${o.filter((r) => r.role === k.slice(0, -1)).length})`;
     const box = $('raiders'); box.textContent = ''; box.classList.toggle('many', l.length > 10);
-    l.forEach((r, i) => { const tank = r.role === 'tank', t = el(tank ? 'span' : 'label', tank ? 'tank' : ''); t.style.setProperty('--c', r.color); t.title = tank ? `${r.name}, ${WDW.specName(r.cls, r.spec)}: a tank stays` : `${r.name}, ${WDW.specName(r.cls, r.spec)}`; if (!tank) { const q = Object.assign(el('input'), { type: 'radio', name: 'who', value: i, checked: i === at }); q.setAttribute('aria-label', `Replace ${t.title}`); t.append(q); } t.append(img(WDW.CLASSES[r.cls].specs[r.spec] ? icon(r.cls, r.spec) : `../art/icons/${WDW.specIcon(r.cls, Object.keys(WDW.CLASSES[r.cls].specs)[0])}.webp`), el('b', '', r.name)); if (tank) t.append(img('../art/ui/tank.webp')); box.append(t); });
+    l.forEach((r, i) => { const tank = r.role === 'tank' && i !== at, stays = TANK ? !open.includes(i) : tank, t = el(stays ? 'span' : 'label', stays ? 'tank' : ''); t.style.setProperty('--c', r.color); t.title = stays ? `${r.name}, ${WDW.specName(r.cls, r.spec)}: ${tank ? 'a tank stays' : 'you play a tank'}` : `${r.name}, ${WDW.specName(r.cls, r.spec)}`; if (!stays) { const q = Object.assign(el('input'), { type: 'radio', name: 'who', value: i, checked: i === at }); q.setAttribute('aria-label', `Replace ${t.title}`); t.append(q); } t.append(img(WDW.CLASSES[r.cls].specs[r.spec] ? icon(r.cls, r.spec) : `../art/icons/${WDW.specIcon(r.cls, Object.keys(WDW.CLASSES[r.cls].specs)[0])}.webp`), el('b', '', r.name)); if (tank) t.append(img('../art/ui/tank.webp')); box.append(t); });
     $('again').hidden = form.fill.value !== 'guild'; go.disabled = false;
   };
   const pick = async () => {
@@ -48,17 +50,18 @@ G.menu = async (load) => {
     kills = l; form.pull.textContent = ''; kills.forEach((k, i) => form.pull.add(new Option(day(k.at), i))); form.pull.add(new Option('Practice pull', 'none')); const last = kept.pulls && kept.pulls[B.id], i = kills.findIndex((k) => k.key === last); if (last === 'none') form.pull.value = 'none'; else if (i >= 0) form.pull.value = i; await pick();
   };
 
-  form.mates.value = kept.mates || 'flawless'; form.aims.value = kept.aims || 'log'; form.fill.value = kept.fill || 'log'; form.boss.value = G.BOSSES[kept.boss] ? kept.boss : 'sonya'; kept.seed = kept.seed || 1;
+  form.mates.value = kept.mates || 'flawless'; form.aims.value = kept.aims || 'log'; form.fill.value = kept.fill || 'log'; for (const k of ['healers', 'tanks']) form[k].value = [1, 2].includes(kept[k]) ? kept[k] : 0; form.boss.value = G.BOSSES[kept.boss] ? kept.boss : 'sonya'; kept.seed = kept.seed || 1;
   form.pull.addEventListener('change', () => { kept.pulls = { ...kept.pulls, [G.boss.id]: kills[form.pull.value] ? kills[form.pull.value].key : 'none' }; save(); pick(); });
   form.addEventListener('change', (e) => {
     const n = e.target.name; if (n === 'boss') { kept.boss = form.boss.value; face(); }
     if (n === 'spec') { kept.spec = G.use(form.spec.value).id; named(); delete kept.name; delete kept.slot; if (own && !go.disabled) people(); }
     if (n === 'fill') { kept.fill = form.fill.value; const mine = ++asked; if (form.fill.value === 'guild') { go.disabled = true; members().then(() => { if (mine === asked) own ? people() : pick(); }); } else if (own) people(); else pick(); }
-    if (n === 'who') { kept.slot = +form.who.value; kept.name = pull.raid[kept.slot].name; } if (n === 'mates' || n === 'aims') kept[n] = form[n].value; save();
+    if (n === 'who') { kept.slot = +form.who.value; kept.name = own.raid[kept.slot].name; people(); $('raiders').querySelector(':checked').focus(); }
+    if (n === 'healers' || n === 'tanks') { kept[n] = +form[n].value; if (own && !go.disabled) people(); } if (n === 'mates' || n === 'aims') kept[n] = form[n].value; save();
   });
-  $('again').addEventListener('click', () => { kept.seed = 1 + Math.floor(Math.random() * 1e6); if (pull) people(); save(); });
+  $('again').addEventListener('click', () => { kept.seed = 1 + Math.floor(Math.random() * 1e6); delete kept.name; delete kept.slot; if (pull) people(); save(); });
   await face(); go.focus({ preventScroll: true }); stage.begin();
   await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (pull && !go.disabled) ok(); })); save(); go.disabled = true; go.textContent = 'Loading…'; const me = +form.who.value; stage.end(); G.closePacks();
-  return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, mates: form.mates.value === 'log' ? 'log' : 'flawless', best: form.mates.value === 'best', aims: form.aims.value } };
+  return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, mates: form.mates.value === 'log' ? 'log' : 'flawless', best: form.mates.value === 'best', aims: form.aims.value, healers: +form.healers.value, tanks: +form.tanks.value } };
 };
 })(globalThis.GAME = globalThis.GAME || {});
