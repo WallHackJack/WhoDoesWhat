@@ -69,7 +69,7 @@ G.view = (cv, g) => {
     if (!api.portrait && ++drawn > 2) api.portrait = shoot();
     fog(g, look, cam, H * gl.getPixelRatio()); arena.view(cam); gl.render(scene, cam); G.ctx = ctx;
   }
-  const api = { draw, look, gl, portrait: null, proj(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, v3.z < 1]; }, tall: (u) => u.tall * (u.name === 'Spirit of Vengeance' ? .6 : 1),
+  const api = { draw, look, gl, scene, portrait: null, proj(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, v3.z < 1]; }, tall: (u) => u.tall * (u.name === 'Spirit of Vengeance' ? .6 : 1),
     size(w, h) { W = w; H = h; gl.setPixelRatio(Math.min(devicePixelRatio, 1.5)); gl.setSize(w, h, false); cam.aspect = w / h; cam.setViewOffset(w, h, 0, h * .13, w, h); for (const s of [glow, dust]) s.m.uniforms.h.value = h * gl.getPixelRatio(); } };
   return api;
 };

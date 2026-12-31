@@ -1,0 +1,19 @@
+/* The player's death, as in the replays (../replay/index.html and deaths.js). */
+#world{transition:filter .5s}#stage.dead #world{filter:grayscale(.55) contrast(1.08) brightness(.93)}
+#stage.dead #hud>:not(#raid):not(#meter){visibility:hidden}#stage.dead #raid,#stage.dead #meter{opacity:.45;transition:opacity .4s}
+#wasted{position:absolute;inset:0;pointer-events:none;visibility:hidden;display:grid;place-items:start center;padding-top:6vh;background:radial-gradient(#0000 50%,#0008)}#wasted.on{visibility:visible;animation:dim .5s both}
+#wasted b{font:700 clamp(64px,15vw,190px)/1.25 Philosopher,Georgia,serif;letter-spacing:.03em;color:#c4161c;-webkit-text-stroke:3px #000;paint-order:stroke fill;text-shadow:0 5px 0 #000,0 0 26px #000;width:100%;text-align:center;opacity:0}#wasted.on b{animation:wasted 2.9s .22s cubic-bezier(.2,.9,.3,1) both}
+@keyframes dim{from{opacity:0}}@keyframes wasted{0%{opacity:0;transform:scale(1.9)}9%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(1.07)}}
+#deaths{position:absolute;right:10px;z-index:3;width:330px;visibility:hidden;pointer-events:none;font:600 13px/23px system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#eef3fa;overflow:hidden}#deaths.on{visibility:visible}
+#deaths header{position:relative;height:96px;padding:7px 12px 0 72px;background:linear-gradient(100deg,#6d0f0d,#2a0807 70%)}#deaths i{display:block;background:#333 center/cover}#deaths i.none{text-align:center;font:700 15px/21px Philosopher,serif}
+#deaths header>i{position:absolute;left:10px;top:12px;width:50px;height:50px;border:2px solid #000;outline:1px solid #e0352b}#deaths header i.none{font-size:32px;line-height:46px}
+#deaths p{margin:0;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#deaths h2{margin:0 0 1px;font:700 23px/27px Philosopher,Georgia,serif;color:#fff;text-align:left;text-shadow:0 2px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#deaths .sum{position:absolute;left:10px;right:12px;bottom:3px;display:flex;justify-content:space-between}#deaths .bad{color:#ff8a7c}#deaths .good{color:#8df06c}
+#deaths ol{list-style:none;margin:0;padding:0 0 1px}#deaths li{position:relative;box-shadow:0 0 0 1px #000;display:grid;grid-template-columns:36px 21px 1fr auto;gap:0 7px;height:24px;margin-top:1px;padding:0 12px 0 6px;align-items:center;background:#121a2a}
+#deaths li>*{position:relative}#deaths li i{width:21px;height:21px}#deaths li u{position:absolute;inset:0 auto 0 0;background:#3c4a63;opacity:.62}#deaths li.dmg u{background:#74302c}#deaths li.heal u{background:#2b5e34}
+#deaths li time{text-align:right;color:#c6d0e0;font-weight:500}#deaths li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#deaths small{font:500 12px system-ui,sans-serif;color:#b9c5d8}#deaths li b{font-size:14px}
+#deaths header,#deaths li{opacity:0;transform:translateX(60px)}#deaths .in{opacity:1;transform:none;transition:transform .16s cubic-bezier(.2,1.5,.4,1),opacity .1s}
+/* what boot.js shows then: the numbers of the try and the buttons, at the bottom */
+#stage.dead #shade{background:none;place-items:end center;pointer-events:none}#stage.dead #card{padding:0 12px max(20px,5vh);gap:8px;pointer-events:auto}#stage.dead #card h2{display:none}#stage.dead #card p{margin:0}#stage.dead #card p:not(.tips){font-size:26px;-webkit-text-stroke:4px #000;paint-order:stroke fill}#stage.dead #card button{min-width:150px;min-height:52px;font-size:22px}
+@media(min-width:761px){#wasted b{padding-right:345px;padding-left:calc(2*var(--rw));font-size:clamp(64px,calc((100vw - 345px - 2*var(--rw))*.2),190px)}}@media(max-width:760px){#deaths{right:8px;left:8px;width:auto}}
+@media(prefers-reduced-motion:reduce){#deaths .in{transition:none}#wasted.on b{animation-timing-function:step-start}}

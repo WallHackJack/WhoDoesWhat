@@ -68,7 +68,7 @@ G.sim = (plan, how) => {
     mark(key, len) { g.wounds[g.P.foe][key] = { from: g.t, to: g.t + len }; },
     deathMark(n, cap) { act(); g.wounds[g.P.foe].mark = { from: g.t, to: g.t + 6, n, sum: 0, cap: cap * (g.P.buffs["Elune's Light"] ? 1.08 : 1) * might() }; },
     gain(n) { g.P.points = Math.min(5, g.P.points + n); }, spent() { g.P.points = Math.random() < .6 ? 1 : 0; }, energy(n) { hear('energy', { n, over: Math.max(0, g.P.energy + n - 100) }); g.P.energy = cl(g.P.energy + n, 0, 100); },
-    buff(name, len) { g.P.buffs[name] = { from: g.t, to: g.t + len }; }, heal(n) { g.P.hp = Math.min(g.P.max, g.P.hp + n); tell({ me: true, n: Math.round(n), heal: true }); },
+    buff(name, len) { g.P.buffs[name] = { from: g.t, to: g.t + len }; }, heal(n, name = '', by = '') { const was = g.P.hp; g.P.hp = Math.min(g.P.max, g.P.hp + n); tell({ me: true, n: Math.round(n), heal: true }); if (g.P.hp > was) hear('heal', { n: g.P.hp - was, name, by }); },
     hide(name, len) { g.queued = null; /* a press that was still waiting must not break it */ if (name === 'Vanish') { g.P.safe = g.t + 1; /* in his logs hits in the first second leave stealth alone */ g.P.root = -99; delete g.P.ills['Trap of Night']; } g.P.stealth = name; g.P.hidden = g.t + len; g.P.auto = false; }, show() { g.P.stealth = false; },
     refresh(but) { for (const n in g.P.cds) if (n !== but && G.ABILITIES[n] && G.ABILITIES[n].art && !/Shadowmeld|Elune|Breadth|Potion|Charge|Dynamite/.test(n)) delete g.P.cds[n]; },
   });
@@ -101,9 +101,10 @@ G.sim = (plan, how) => {
   g.tab = () => { const l = g.foes().sort((a, b) => far(a.i) - far(b.i)); if (!l.length) return; g.P.foe = l[(l.findIndex((u) => u.i === g.P.foe) + 1) % l.length].i; };
 
   // ---- damage to the player and the others ----
+  const FROM = { 'Shadow Sphere': 'Spirit of Vengeance', 'Mark of the Raven': 'Guardian Effigy' }, HEALS = { Priest: 'Flash Heal', Paladin: 'Flash of Light', Druid: 'Regrowth', Shaman: 'Healing Wave' }; // whose it is when not the boss's, and what a healer heals with, for death.js
   const DARK = /^(Shadow|Mark of the Raven|Deepening)/, wound = (n, by, crush) => { const P = g.P, guard = 'Greater Shadow Protection Potion'; if (P.dead || g.over === 'won') return;
     if (P.buffs[guard] && DARK.test(by)) { const q = Math.min(n, P.shield); P.shield -= q; n -= q; if (P.shield < 1) delete P.buffs[guard]; if (n < 1) { tell({ me: true, word: 'Absorb', name: by }); return; } }
-    P.hp -= n; if (g.t >= P.safe) P.stealth = false; tell({ me: true, n: Math.round(n), name: by, big: crush }); if (P.hp <= 0) { P.hp = 0; P.dead = { t: g.t, by }; P.auto = false; g.over = 'lost'; g.ended = g.now; } };
+    P.hp = Math.max(0, P.hp - n); if (g.t >= P.safe) P.stealth = false; hear('hurt', { n, name: by, by: FROM[by] }); if (P.hp > 0) tell({ me: true, n: Math.round(n), name: by, big: crush }); /* death.js draws the blow that kills */ else { P.dead = { t: g.t, by }; P.auto = false; g.over = 'lost'; g.ended = g.now; } };
   const wrong = (i, share, by, mine) => { const m = g.mates[i]; if (m.dead || flawless && !mine) return; tell({ mate: i, n: Math.round(share * raid[i].max), name: by, big: true }); if (!random && !mine) return; m.hurt += share; if (m.hurt >= 1) { if (random) m.dead = { t: g.t }; else m.hurt = .95; } };
   // Thrown away from a place: `far` yards in `time` seconds, through the air
   const thrown = (q, far, time, a = Math.atan2(-(g.P.z - q.z), g.P.x - q.x)) => { const P = g.P; if (P.dead || P.root > g.t) return; P.pushed = { a, t: g.t, time, v: far / time / .8 }; P.vy = 12 * time; P.air = true; };
@@ -135,7 +136,7 @@ G.sim = (plan, how) => {
     const w = traps.find((q) => t >= q.from + .8 && t < q.to - .6); if (w && !P.air && P.root < t) for (const q of w.traps) if (q.late < 9 && near(P, q, 1.3)) { q.late = 1e9; P.root = t + 6; P.pushed = null; if (t >= P.safe) P.stealth = false; P.ills['Trap of Night'] = { from: t, to: t + 6, art: 1305350 }; tell({ me: true, word: 'Rooted', name: 'Trap of Night', big: true }); for (const m of g.mates) if (m.i !== me && !m.dead && near(m, P, TRAP)) { m.root = t + 6; tell({ mate: m.i, word: 'Rooted', name: 'Trap of Night' }); } break; }
     for (const k in P.ills) { const q = P.ills[k]; if (t >= q.to) delete P.ills[k]; else if (q.next && t >= q.next) { q.next += 3; wound(1230 * roll(), k); } }
     // the healers
-    if (!P.dead && P.hp < P.max) { if (P.hp < P.max * .85 && !g.nextHeal) g.nextHeal = t + (P.hp < P.max * .4 ? 2 : 3) + Math.random() * 2; if (g.nextHeal && t >= g.nextHeal) { g.nextHeal = 0; if (living().some((i) => i !== me && raid[i].role === 'healer')) g.heal(950 * roll()); } }
+    if (!P.dead && P.hp < P.max) { if (P.hp < P.max * .85 && !g.nextHeal) g.nextHeal = t + (P.hp < P.max * .4 ? 2 : 3) + Math.random() * 2; if (g.nextHeal && t >= g.nextHeal) { g.nextHeal = 0; const h = any(living().filter((i) => i !== me && raid[i].role === 'healer')); if (h !== undefined) g.heal(950 * roll(), HEALS[raid[h].cls], raid[h].name); } }
     ghosts(t);
   }
 

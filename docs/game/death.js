@@ -1,0 +1,52 @@
+// The player's death, as in the replays: a held blow, slow motion, WASTED, the skull on the killing hit, blood,
+// and the report of the last 10 seconds (R.deathRows and R.doom of ../replay/deaths.js). The buttons are boot.js's and are there at once.
+(function (G) {
+'use strict';
+const R = REPLAY, { cl, ease, lerp, hash } = R, BACK = 10, ROW = 25, HEAD = 100, stage = document.getElementById('stage'), fmt = (n) => Math.round(n).toLocaleString('en-US');
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+G.death = (g, view, hud) => {
+  const { units } = g.F, still = matchMedia('(prefers-reduced-motion:reduce)').matches, waste = el('div', '', el('b', '', 'WASTED')), box = el('section'), c = document.getElementById('over').getContext('2d'); waste.id = 'wasted'; waste.setAttribute('aria-hidden', 'true'); box.id = 'deaths'; box.setAttribute('aria-label', 'Death report');
+  document.getElementById('shade').before(waste, box);
+  // everything that hurt or healed the player, newest last: { t, name, by, n: below 0 for a hit, x: 1, h: the health it left }
+  let rows = [], d = null, parts = [], shown = 0, blood = null;
+  g.hears.push((kind, o) => { if (kind === 'reset') return clear(); if (kind !== 'hurt' && kind !== 'heal') return; rows.push({ t: g.t, name: o.name, by: o.by || (kind === 'hurt' ? units[0].name : ''), n: kind === 'hurt' ? -Math.round(o.n) : Math.round(o.n), x: 1, h: g.P.hp / g.P.max }); while (rows.length && rows[0].t < g.t - BACK - 1) rows.shift(); });
+  function clear() { rows = []; if (!d) return; view.look.dist = view.look.d = d.dist; d = null; stage.classList.remove('dead'); waste.className = ''; box.classList.remove('on'); if (blood) for (const m of blood) m.visible = false; }
+
+  const icon = (name) => { const e = el('i'), u = hud.picture(name); if (u) e.style.backgroundImage = `url(${u})`; else { e.className = 'none'; e.textContent = '?'; } return e; }, minus = (n) => el('b', 'bad', '−' + fmt(n)), plus = (n) => el('b', 'good', '+' + fmt(n));
+  function build() {
+    const { kill, before } = d, took = before.reduce((s, r) => s + Math.max(0, -r.n), -kill.n), got = before.reduce((s, r) => s + Math.max(0, r.n), 0);
+    const top = 58, meter = document.getElementById('meter').getBoundingClientRect(), low = innerWidth <= 760 ? innerHeight * .62 : meter.top - 10, most = cl(Math.floor((low - top - HEAD) / ROW), 2, 15);
+    const head = el('header', '', icon(kill.name), el('p', '', 'Killed by'), el('h2', '', kill.name), el('p', '', minus(-kill.n), '  ' + kill.by), el('div', 'sum', el('span', '', `Last ${BACK} seconds`), el('span', '', minus(took), '  ', ...(got ? [plus(got)] : []))));
+    const list = el('ol', '', ...R.deathRows(before, most).map((q) => {
+      if (q.rest) return el('li', '', el('time'), el('span'), el('span', '', `${q.rest} smaller`), el('span', '', ...(q.took ? [minus(q.took)] : []), ' ', ...(q.got ? [plus(q.got)] : [])));
+      const bar = el('u'); bar.style.width = cl(q.h * 100, 0, 100) + '%'; return el('li', q.n < 0 ? 'dmg' : 'heal', bar, el('time', '', d.t - q.t < .05 ? '0.0' : '−' + (d.t - q.t).toFixed(1)), icon(q.name), el('span', '', q.name + (q.x > 1 ? ` ×${q.x}` : ''), ' ', el('small', '', q.by === kill.by ? '' : q.by)), q.n < 0 ? minus(-q.n) : plus(q.n)); }));
+    box.replaceChildren(head, list); box.style.top = top + 'px'; parts = [head, ...list.children]; shown = 0;
+  }
+  function gore() {
+    if (!blood) { const T = THREE; blood = []; for (let j = 0; j < 8; j++) { const map = new T.CanvasTexture(g.F.splat(j % 5, '#c4141c')); map.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.renderOrder = 2; view.scene.add(m); blood.push(m); } }
+    const P = g.P; blood.forEach((m, j) => { const a = j * .9 + hash(j + d.t) * .8, far = j ? 2.6 + hash(j * 3 + d.t) * 2 : 0, x = P.x + Math.cos(a) * far, z = P.z + Math.sin(a) * far; m.position.set(x, G.ground(x, z) + .06 + j * .004, z); m.rotation.y = a * 7; m.size = j ? .4 + hash(j + d.t * 1.7) * .7 : 3; m.visible = true; });
+  }
+  return {
+    get on() { return !!d; },
+    begin() {
+      const kill = rows.pop(), P = g.P, b = g.state(units[0], g.t), seen = g.up(units[0]); d = { s: 0, t: g.t, kill, before: rows.slice().reverse().filter((r) => r.t >= g.t - BACK), dist: view.look.dist, yaw: view.look.yaw, pitch: view.look.pitch, d: view.look.d, to: seen ? Math.atan2(-(b.z - P.z), b.x - P.x) : view.look.yaw };
+      g.went.length = 0; stage.classList.add('dead'); waste.className = 'on'; build(); box.classList.add('on'); try { gore(); } catch (e) { console.error(e); }
+    },
+    // How fast the fight goes on around the body: nearly still for the blow, slow, then on as before.
+    pace() { if (!d) return 1; const s = d.s; return s < .22 ? .06 : s < 2.6 ? lerp(.06, .42, ease((s - .22) / .4)) : lerp(.42, 1, ease((s - 2.6) / .7)); },
+    // `dt` is real time. The camera comes down from the side that has whoever did it behind the body.
+    update(dt) {
+      if (!d) return; d.s += dt; const s = d.s, L = view.look, k = ease((s - .15) / 1.3);
+      if (!still) { L.yaw = R.turn(d.yaw, d.to, k) + (Math.sin(s * .6) * .1 + s * .012) * k; L.pitch = lerp(d.pitch, .5, k); L.dist = L.d = lerp(d.d, 13 - 2 * ease(s / 4), k); }
+      if (blood) for (const m of blood) { const w = s >= .3 ? 1 : ease(s / .16) * (1 + .22 * Math.sin(cl((s - .1) / .2) * Math.PI)); m.scale.setScalar(Math.max(.01, m.size * w)); }
+      const n = Math.floor((s - .25) / .05) + 1; if (n > shown) { shown = n; parts.forEach((p, j) => p.classList.toggle('in', j < n)); }
+    },
+    // The blow itself, over the body: skull, picture and number, drawn after the other numbers.
+    draw() {
+      if (!d || d.s > 4) return; const s = d.s, P = g.P, z = cl(innerHeight * .075, 38, 74), [x0, y0] = view.proj(P.x, P.y + 2.2, P.z), y = Math.max(y0 - 24 - Math.min(s, 1.5) * 22, z * 2), tx = '−' + fmt(-d.kill.n), big = z * (still ? 1 : 1 + .95 * (1 - ease(s / .16))), x = x0 + z * .9 + (still || s > .5 ? 0 : Math.sin(s * 75) * 9 * (1 - s / .5)), w = tx.length * z * .27, pic = hud.image(d.kill.name);
+      c.save(); c.globalAlpha = cl((4 - s) * 2.2); if (pic) { c.fillStyle = '#04070d'; c.fillRect(x - w - z - 2, y - z * .8 - 2, z * .85 + 4, z * .85 + 4); c.drawImage(pic, x - w - z, y - z * .8, z * .85, z * .85); } R.doom(c, x - w - z * 2.05, y - z * .36, z, still ? 9 : s);
+      c.font = `700 ${big}px Philosopher,Georgia,serif`; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 8; c.strokeStyle = '#04070ddd'; c.strokeText(tx, x, y); c.fillStyle = s < .1 && !still ? '#fff' : '#ff3b2a'; c.fillText(tx, x, y); c.restore();
+    },
+  };
+};
+})(globalThis.GAME);
