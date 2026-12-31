@@ -1,6 +1,7 @@
 // The training yard: no boss but eleven dummies that never die and never hit back, in four groups too far apart to mix: one, two, five weak ones, and a boss with three adds that a Cleave or a Whirlwind always reaches.
 // Here one fight comes after another. After REST seconds in which the player does nothing (a bleed that goes on doesn't count, a heal does), or IDLE in which they only swing, the fight is over:
 // its grade and its meter stand still, energy and mana are full, rage and combo points gone, every cooldown back, and all of that stays so until the next hit, which starts a new fight with a new clock, log and grade.
+// When a fight ends it first stands still (g.shut) with the report of it on the screen (ending.js), and from there one can go back into it; g.renew() runs when the player goes on.
 // How: each rest is a real g.reset() with what must stay (where the player stands, form, stance, stealth, target) carried over in g.carry. The rewind key can't go back past one.
 // The clock isn't a boss's: g.zero = when this fight began on it, g.fighting() and g.time() say the rest (sim.js), and the listeners hear 'rest' (it is over), 'again' (the clock starts over, what is on show stays) and 'reset' (a new one begins).
 // The raid's own debuffs are always up on every dummy (GIVEN): seen on the target's frame, known to the grade, and Judgement of Wisdom gives its mana. They add no damage by themselves:
@@ -37,24 +38,25 @@ const heals = () => G.spec.role === 'healer';
   prepare({ P, D, plan }) { D.units = P.units.map((u) => ({ ...u })); D.auras = []; plan.pool = P.units.map(() => POOL); return /./; },
 
   sim(g, { living, any, roll }) {
-    const { F, me } = g, { units, raid } = F, group = (i) => SPOTS[i][0], wide = (l) => Math.min(...l.map((u) => g.far(u.i))); let on = false, loose = false, acted = 0, pressed = 0, snap = null, ouch = null, sore = false;
+    const { F, me } = g, { units, raid } = F, group = (i) => SPOTS[i][0], wide = (l) => Math.min(...l.map((u) => g.far(u.i))); let on = false, shut = 0, loose = false, acted = 0, pressed = 0, snap = null, ouch = null, sore = false;
     g.low = !!g.how.low; g.given.whole = true;
     g.choices = [{ says: () => (g.low ? 'Dummies at full health' : 'Dummies under 20%'), turn() { g.low = !g.low; } }];
     const hear = (kind) => { for (const f of g.hears) f(kind); }, count = () => { snap = { done: g.done.slice(), mended: g.mended && g.mended.slice() }; };
-    g.fighting = () => on; g.time = () => (on ? g.t - g.zero : g.carry ? g.carry.time : 0);
+    g.fighting = () => on; g.time = () => (on ? shut || g.t - g.zero : g.carry ? g.carry.time : 0);
+    // The fight has ended with the last thing the player did: rewind.js asks after a step that set g.turn (false: there was no fight to end), and g.open() takes it back.
+    g.shut = () => { if (!on) return false; shut = Math.max(.1, acted - g.zero); hear('rest'); return true; }; g.open = () => { shut = 0; g.turn = false; };
     g.begin = () => { if (on) return; on = true; g.zero = acted = pressed = g.t; g.done.fill(0); g.dealt.fill(0); if (g.mended) { g.mended.fill(0); g.lost = []; } ouch = { tank: g.t + 1.5, all: g.t + 6, one: g.t + 3 }; hear('reset'); };
-    g.healed = {}; g.hears.push((kind, o) => { if (kind === 'reset') g.healed = {}; if (kind === 'healed' && o.n > 0) g.healed[o.name] = (g.healed[o.name] || 0) + o.n; }); // what healed how much, for the sum of a fight
     g.hears.push((kind, o) => {
       if (kind === 'pressed') { acted = pressed = g.t; if (!on) loose = true; } else if (kind === 'hit' && !o.tick || kind === 'miss' || kind === 'healed' && !o.tick) acted = g.t; else return; sore = true;
     });
-    // The fight is over, or what was done between two of them is: everything as at the start, but the player stays where they are. rewind.js calls it, right after the step that set g.turn.
+    // The fight is over, or what was done between two of them is: everything as at the start, but the player stays where they are. rewind.js calls it.
     g.renew = () => {
-      const P = g.P, was = g.carry, end = Math.max(.1, acted - g.zero), time = on ? end : was ? was.time : 0; if (on) { g.time = ((f) => () => end)(); hear('rest'); }
-      const kept = on ? snap : was; g.time = () => (on ? g.t - g.zero : g.carry ? g.carry.time : 0);
+      const P = g.P, was = g.carry, time = on ? shut || g.shut() && shut : was ? was.time : 0;
+      const kept = on ? snap : was;
       g.carry = { x: P.x, z: P.z, y: P.y, vy: P.vy, air: P.air, leap: P.leap, run: P.run, f: P.f, d: P.d, v: P.v, foe: P.foe, stealth: P.stealth, friend: P.friend, was: { form: P.form, stance: P.stance }, now: g.now, time, done: kept && kept.done, mended: kept && kept.mended }; g.reset();
     };
     function reset() {
-      const c = g.carry, P = g.P; on = loose = sore = false; acted = pressed = 0; snap = null; g.turn = false; g.zero = 0; if (!c) return;
+      const c = g.carry, P = g.P; on = loose = sore = false; shut = 0; acted = pressed = 0; snap = null; g.turn = false; g.zero = 0; if (!c) return;
       for (const k of ['x', 'z', 'y', 'vy', 'air', 'leap', 'run', 'f', 'd', 'v', 'foe', 'stealth', 'friend']) P[k] = c[k]; if (P.stealth) P.hidden = 1e9; g.now = c.now; if (c.done) g.done = c.done.slice(); if (c.mended && g.mended) g.mended = c.mended.slice();
     }
     // Whose turn it is to be hurt while a healer practises: a tank all the time, somebody now and then, everybody every eight seconds. It can't kill the player: there is no death to learn from here.
@@ -65,7 +67,7 @@ const heals = () => G.spec.role === 'healer';
     }
     function tick(t) {
       const P = g.P; if (P.casting) acted = pressed = t; if (on && sore) { sore = false; count(); }
-      if (on) { if (g.H) hurts(t); if (t - acted >= REST || t - pressed >= IDLE) g.turn = true; return; }
+      if (on) { if (g.H) hurts(t); g.turn = t - acted >= REST || t - pressed >= IDLE; return; }
       if (loose) { if (t - acted >= REST) g.turn = true; return; }
       // At rest: all there, all the time
       for (const k in G.spec.powers) P[k] = k === 'rage' ? 0 : g.most(k); P.points = 0; P.hp = P.max; P.cds = {}; P.used = {}; if (t > FRESH) g.turn = true; // what lasts a while doesn't run out before the next fight either
@@ -81,19 +83,13 @@ const heals = () => G.spec.role === 'healer';
       where: (t, p) => p, dangers: () => [], drag: () => null, away: () => false, up: () => true, minor: () => false, busy: () => false, takes: () => 1, won() {}, lit: () => new Set(), edge: () => null, ill: () => [], casts: () => [] };
   },
 
-  // The dummies rock when they are hit; between fights a line says so and the last fight is summed up.
+  // The dummies rock when they are hit; between fights a line says so.
   view(g, { units }) {
     const { cl } = REPLAY; g.hears.push((kind, o) => { if (kind !== 'hit') return; const u = units[o.u], p = g.state(u, g.t), a = Math.atan2(p.z - g.P.z, p.x - g.P.x); u.knock = { at: g.now, k: o.tick ? .25 : cl(.45 + o.n / 3000), a: -a - p.f }; });
-    const box = document.createElement('div'), note = document.createElement('p'), card = document.createElement('section'); box.id = 'yard'; note.setAttribute('role', 'status'); card.hidden = true; card.setAttribute('aria-label', 'Last fight'); box.append(note, card); document.getElementById('hud').append(box);
-    let shown = null; const add = (tag, text, into = card, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; into.append(e); return e; }, num = (n) => Math.round(n).toLocaleString('en-US');
-    function sum() {
-      const c = g.carry, M = G.spec.meter, all = (M && M.mine ? (c.mended || []) : c.done)[g.me] || 0, v = G.live && G.live.verdict(), q = v || G.live && G.live.shown && G.live.shown(), l = M && M.mine ? Object.entries(g.healed).sort((a, b) => b[1] - a[1]) : G.live && G.live.shares ? G.live.shares() : [], top = l.reduce((s, q) => s + q[1], 0) || 1; card.textContent = '';
-      add('h3', `Last fight, ${Math.floor(c.time / 60)}:${String(Math.floor(c.time % 60)).padStart(2, '0')}`); add('p', `${num(all / Math.max(1, c.time))} ${M && M.word || 'damage'} a second${q ? `. Grade ${q.letter}, ${q.score}` : ''}`, card, 'big'); if (v) for (const s of v.tips) add('p', s, card, 'tips'); else add('p', q ? 'Fight longer for a surer grade and what to do better.' : 'Too short for a grade.', card, 'tips');
-      const list = add('ul', ''); for (const [name, n] of l.slice(0, 5)) { const e = add('li', '', list), bar = add('i', '', e); bar.style.width = n / l[0][1] * 100 + '%'; add('span', name, e); add('b', `${num(n)} (${Math.round(n / top * 100)}%)`, e); }
-    }
+    const box = document.createElement('div'), note = document.createElement('p'); box.id = 'yard'; note.setAttribute('role', 'status'); box.append(note); document.getElementById('hud').append(box);
     function draw() {
       for (const u of units) { const q = u.knock, s = q ? g.now - q.at : 9; u.sway = s < 1.1 && s >= 0 ? { k: q.k * Math.exp(-s * 4) * Math.cos(s * 17), a: q.a } : null; }
-      const calm = !g.fighting(), time = calm && g.carry ? g.carry.time : 0; note.textContent = calm && !g.over ? heals() ? 'Ready. Your next heal or hit starts a new fight.' : 'Ready. The next hit starts a new fight.' : ''; card.hidden = !time; if (time !== shown) { shown = time; if (time) sum(); }
+      note.textContent = !g.fighting() && !g.over ? heals() ? 'Ready. Your next heal or hit starts a new fight.' : 'Ready. The next hit starts a new fight.' : '';
     }
     const reach = (look, c, s, d) => { const h = Math.cos(look.pitch); for (let k = 1; k <= 12; k++) { const w = d * k / 12, x = look.x - c * h * w, z = look.z - s * h * w; if (Math.hypot(x, z) > YARD.edge(Math.atan2(-z, x)) + 1) return Math.max(2.5, d * (k - 1) / 12); } return d; };
     return { draw, reach };

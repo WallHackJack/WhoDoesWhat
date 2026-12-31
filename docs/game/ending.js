@@ -4,8 +4,7 @@
 //   the rows of the rotation under it. So a row or a rule changed on the site is changed here too. grade.js says what happened (X.report).
 (function (G) {
 'use strict';
-const FILES = ['items.js', 'bosses.js', 'classes.js', 'fights.js', 'lanes.js', 'spells.js', 'abilities.js', 'marks.js', 'sheets.js', 'specs.js', 'tips.js', 'tooltip.js', 'report.js', 'mechanics.js', 'tempo.js'];
-const LOOKS = ['style.css', 'tempo.css', 'mechanics.css', 'game/ending.css'], WHO = 'You', LEFT = 262; // LEFT: what stands before and after the bars, as in ending.css
+const FILES = G.REPORT.files, LOOKS = [...G.REPORT.looks, 'game/ending.css'], WHO = 'You', LEFT = 262; // LEFT: what stands before and after the bars, as in ending.css
 const EDGES = [0, 40, 55, 70, 85, 95, 100], ROWS = 3;
 
 G.ending = (g, grade) => {
@@ -24,10 +23,21 @@ G.ending = (g, grade) => {
     box.append(frame);
   });
 
+  // All a report needs, to draw it here or in a page of its own (report.js)
+  function facts() {
+    const said = grade.report(), raid = g.F.raid, classes = { [WHO]: G.spec.cls }, specs = { [WHO]: G.spec.spec }, last = grade.last(), long = said.detail.seconds >= 45, rough = grade.shown(); raid.forEach((r, i) => { if (i !== g.me) { classes[r.name] = r.cls; specs[r.name] = r.spec; } });
+    return { ...said, who: WHO, boss: G.boss.name, art: G.boss.home ? '' : G.boss.enc, drill: !!G.boss.endless, classes, specs, kit: G.spec.grade.kit || new Set(), score: last && (!last.short || long) ? last.score : rough ? rough.score : null, rough: !long, cut: !!last && !!last.short };
+  }
+  const report = (W, q, wide) => W.raiderReport({ pulls: [{ boss: q.boss, kill: q.detail.kill, seconds: q.detail.seconds, detail: q.detail }], classes: q.classes, specs: q.specs }, WHO, q.kit, wide);
+  // The link to the whole of it. The fight is only kept in this browser, apart from the raids, and only the newest few.
+  function keep() {
+    if (!grade.report || !G.keepFight) return null; const a = document.createElement('a'), id = Date.now().toString(36); a.textContent = 'Full report'; a.target = '_blank'; a.href = `report.html?${v}#${id}`; a.className = 'full';
+    a.addEventListener('click', () => a.blur()); G.keepFight({ id, at: Date.now(), ...facts() }).catch((e) => { console.warn(e); a.remove(); }); return a;
+  }
+
   function draw(W, wide) {
-    const said = grade.report(), { detail } = said, B = G.boss, raid = g.F.raid, { el, clock } = W, { piece, timed } = W.pieces, { seconds } = detail, M = G.spec.meter;
-    const classes = { [WHO]: G.spec.cls }, specs = { [WHO]: G.spec.spec }; raid.forEach((r, i) => { if (i !== g.me) { classes[r.name] = r.cls; specs[r.name] = r.spec; } });
-    const rep = W.raiderReport({ pulls: [{ boss: B.name, kill: detail.kill, seconds, detail }], classes, specs }, WHO, G.spec.grade.kit || new Set(), wide); if (!rep.parts.length) return null;
+    const said = facts(), { detail } = said, { el, clock } = W, { piece, timed } = W.pieces, { seconds } = detail, M = G.spec.meter;
+    const rep = report(W, said, wide); if (!rep.parts.length) return null;
     const [head, ...boxes] = rep.parts, lanes = (name) => { const h = boxes.flatMap((b) => [...b.querySelectorAll('h5.part')]).find((h) => name.test(h.firstChild.textContent)), out = []; if (h) for (let e = (h.closest('.lane') || h).nextElementSibling; e && e.matches('.lane'); e = e.nextElementSibling) out.push(e); return out; };
     const row = (cls, label, cost, ...tracks) => el('div', `row lane ${cls}`, el('div', 'label', ...label), el('div', 'cost', ...cost), tracks.length === 1 ? tracks[0] : el('div', 'stack', ...tracks)), whole = (n) => Math.round(n).toLocaleString('en-US'), px = wide / seconds;
 
@@ -40,8 +50,8 @@ G.ending = (g, grade) => {
     chart.append(svg('svg', { viewBox: '0 0 1000 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, ...lines.map(({ l, p }) => svg('path', { class: `line q-${l}`, d: 'M' + p.join(' L') }))));
     for (const t of said.went) chart.append(piece('went', t, undefined, seconds, 'Rewind', `Back to ${clock(t)}`));
     for (const q of said.events.filter((q) => q.t <= seconds + .5)) { const e = piece(`pin ${q.kind}`, Math.max(0, Math.min(seconds, q.t)), undefined, seconds, q.name, `${q.line}, ${clock(Math.max(0, q.t))}`); e.style.top = `${high(at(q.t)) * 100}%`; chart.append(e); }
-    const last = grade.last(), score = last && (!last.short || seconds >= 45) ? last.score : null, coin = score === null ? el('div', 'badge big none', el('b', '', '?')) : W.badge(W.letter(score), score, true);
-    if (score === null) W.tip(coin, { name: 'No grade', line: 'The fight was too short for one' }); else if (said.lift) W.tip(coin, { name: `Grade ${W.letter(score)}, ${Math.round(score)}`, line: `${said.lift} of it for mechanics you handled` });
+    const { score } = said, coin = score === null ? el('div', 'badge big none', el('b', '', '?')) : W.badge(W.letter(score), score, true);
+    if (score === null) W.tip(coin, { name: 'No grade', line: 'The fight was too short for one' }); else if (said.rough) W.tip(coin, { name: `Grade ${W.letter(score)}, ${Math.round(score)}`, line: 'A rough one: a sure grade and what to do better need 45 seconds' }); else if (said.lift) W.tip(coin, { name: `Grade ${W.letter(score)}, ${Math.round(score)}`, line: `${said.lift} of it for mechanics you handled` });
 
     // ---- every big cooldown in one strip ----
     const strips = Array.from({ length: ROWS }, () => ({ to: [], e: el('div', 'track') })), left = [];
@@ -73,7 +83,7 @@ G.ending = (g, grade) => {
     const pills = el('ul', 'pills', ...[...head.querySelectorAll('.medals li')].map((m) => pill('medal', m.firstChild.textContent, m.lastChild.textContent)), ...said.named.map((q) => pill(q.kind, q.title, q.line)));
     const top = el('header', '', el('b', '', clock(seconds)), el('span', '', el('b', '', whole(n / Math.max(1, seconds))), ` ${M && M.word || 'damage'} a second`), ...(said.went.length ? [el('span', '', el('b', '', String(said.went.length)), said.went.length > 1 ? ' rewinds' : ' rewind')] : []), pills);
     const fixes = [...said.tips.map((s) => el('li', '', s)), ...head.querySelectorAll('.fixes li')].slice(0, said.tips.length ? 3 : 2), list = head.querySelector('.marks'), heals = boxes.find((b) => b.matches('.heals')); if (heals) { heals.classList.remove('wide'); for (const e of [...heals.children].slice([...heals.children].findIndex((e, i) => i && e.matches('h5')))) e.remove(); }
-    return el('article', 'mini', top, timed(rep.look, row('grade', [coin], [], chart), big, moments, ...turns), ...(heals ? [heals] : []), ...(fixes.length ? [el('ol', 'first', ...fixes)] : []), ...(list ? [list] : []));
+    return el('article', 'mini', top, timed(rep.look, ...(past.length ? [row('grade', [coin], [], chart)] : []), big, moments, ...turns), ...(heals ? [heals] : []), ...(fixes.length ? [el('ol', 'first', ...fixes)] : []), ...(list ? [list] : []));
   }
 
   async function show() {
@@ -88,6 +98,6 @@ G.ending = (g, grade) => {
   }
   let again = null, late = 0; addEventListener('resize', () => { clearTimeout(late); late = setTimeout(() => { if (!box.hidden && again) again(); }, 200); });
   function hide() { turn++; again = null; box.hidden = true; stage.classList.remove('reported'); if (frame && frame.contentWindow.WDW && frame.contentWindow.WDW.hideTip) frame.contentWindow.WDW.hideTip(); }
-  return { warm, load: () => { if (grade.report) load().catch(() => {}); }, show, hide, get on() { return !box.hidden; } };
+  return { warm, keep, load: () => { if (grade.report) load().catch(() => {}); }, show, hide, get on() { return !box.hidden; } };
 };
 })(globalThis.GAME);
