@@ -24,6 +24,8 @@ const helper = (i) => { const r = R.fight.raid[i], S = D.spells, LEN = R.fight.L
       return { ...q, name, color, by: p || null, mark: mark && !!p, lasts, wasted: !p && lasts > 0 && q.to < LEN && q.to - q.from > lasts - .6 && !dies.some((d) => Math.abs(d - q.to) < .6) }; }) };
   return me; };
 R.extras = (i) => { if (i < 0) return NONE; if (mean[i]) return mean[i]; mean[i] = NONE; const make = makers[D.raid[i].cls]; if (make) try { const x = make(helper(i)) || {}, marks = x.marks instanceof Map ? x.marks : new Map(x.marks || []); for (const p of x.procs || []) if (p.by && p.mark) { const m = marks.get(p.by) || {}; marks.set(p.by, { color: p.color, icon: p.name, ...m }); } mean[i] = { ...NONE, ...x, marks }; } catch (e) { console.warn('extras', e); } return mean[i]; };
+// Where lit procs start when a class wants them near: over the press spot, or after the cooldown squares (sizes as in squares()), always with room for all kinds of them.
+const besideSpot = (kit, left, right, mid, procs) => { const l = kit ? kit.list : [], a = l.filter((q) => q.side < 0).length, n = a + l.filter((q) => q.side > 0 && !q.big).length, z = Math.min(40, (right - left - 16) / Math.max(1, n) - 5), end = n ? left + n * (z + 5) + (a && n > a ? 16 : 0) + 11 : 0; return Math.min(Math.max(mid - 20, end), right - 45 * Math.min(4, new Set(procs.map((p) => p.name)).size)); };
 // Procs that are up now, as lit squares: they pop in, run down, burst when used and drop when they ran out.
 function lit(c, t, list, X, Y, z, max, { still, icon, say }) {
   const up = []; for (const p of list) if (t >= p.from && t < p.to + (p.by || p.wasted ? .6 : .2) && !(t >= p.to && list.some((q) => q !== p && q.name === p.name && t >= q.from && t < q.to))) { const k = up.findIndex((q) => q.name === p.name); if (k < 0) up.push(p); else if (p.from > up[k].from) up[k] = p; }
@@ -96,7 +98,7 @@ R.beat = { height: (w) => (wideAt(w) ? 88 : 158) + TOP, draw(c, t, who, box, { r
     { const txt = n.res === 3 ? '' : n.amt ? fmt(n.amt) + (big ? '!' : '') : ''; const note = (more.marks.get(n) || {}).note; if (note) { c.globalAlpha = cl((.9 - s) * 3) * .9; say(c, String(note.text || note), mid + (n.up ? 40 : 0), Y + 13 - (still ? 6 : k * 14), note.color || '#c9d3e2', 13, 'center', 4); } if (txt) { c.globalAlpha = cl((.9 - s) * 3); say(c, txt, mid + (n.up ? 40 : 0), Y + (n.up ? -6 : -10) - (still ? 6 : k * 14), n.res === 3 ? '#c3cede' : big ? '#ffd23c' : '#fff', big ? 26 : 20, 'center', 5); } } }
   c.restore(); c.globalAlpha = 1; const live = held || list.findLast((n) => t >= n.s && t - n.e < 1.1); if (live) say(c, live.name, x + w - 10, ly + 17, '#eef3fa', 15, 'right', 4);
   c.restore(); if (kit) squares(c, t, kit, { x, y: box.y, right: x + w, left: wide ? lx : x, still, icon, say });
-  if (more.procs.length) lit(c, t, more.procs, wide ? x : x + 11, wide ? box.y : y + 34, wide ? 40 : 24, 4, { still, icon, say });
+  if (more.procs.length) lit(c, t, more.procs, wide ? more.near ? besideSpot(kit, lx, x + w, mid, more.procs) : x : x + 11, wide ? box.y : y + 34, wide ? 40 : 24, 4, { still, icon, say });
   // who it is: name, health, energy and combo points
   const bx = x + 10, z = 22, tx = face ? bx + z + 6 : bx, cps = who >= 0 && D.power[who] && D.power[who].cp, p = power, bw = wide ? side - 20 : (w - 22) * (p ? .3 : .55), hx = wide ? bx : x + w - 11 - bw * (p ? 2 : 1) - (p ? 8 : 0), hy = wide ? y + 32 : y + 9;
   if (face && face.complete && face.width) c.drawImage(face, bx, y + 6, z, z); fitted(name, tx, y + 23, color, 18, wide ? bw - (tx - bx) : hx - tx - 8);

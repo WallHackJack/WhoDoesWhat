@@ -86,17 +86,41 @@ function goTo(place) {
   WDW.statsPlace(place.stats);
 }
 addEventListener('pagehide', () => safely(() => {
-  if (current && current.id && !document.body.classList.contains('whole') && !document.body.classList.contains('shared')) sessionStorage.setItem(LAST, JSON.stringify({ id: current.id, place: placeNow() }));
+  if (current && current.id && !document.body.classList.contains('whole') && !document.body.classList.contains('shared')) sessionStorage.setItem(LAST, JSON.stringify({ id: current.id, hash: location.hash, place: placeNow() }));
 }));
 
-// The address says which kept raid is on the page, so that loading it again, Back and Forward go
-// where they should: #raid=id, #totals for the guild (#totals=raids and #totals=bosses are its other
+// The address says which raid is on the page and what is open of it (address.js), so that loading it
+// again, Back and Forward go where they should, and others who have the raid can be sent it: #raid=, #totals for the guild (#totals=raids and #totals=bosses are its other
 // tabs), #characters or #characters=name (characters.js), #raids for the list of them all, or nothing for the start page.
-const TOTALS = '#totals', PEOPLE = '#characters', RAIDS = '#raids', inAddress = () => (/^#raid=([\w-]+)$/.exec(location.hash) || [])[1];
-function address(id, hash = id ? '#raid=' + id : WDW.requestHash()) {
-  if (document.body.classList.contains('shared') || location.hash === hash) return;
-  history.pushState(null, '', location.pathname + hash);
+const TOTALS = '#totals', PEOPLE = '#characters', RAIDS = '#raids', inAddress = () => WDW.readAddress(location.hash);
+// `arrived`: the raid that the address has already. `written`: the last address this page gave itself.
+let arrived = '', written = '';
+function address(id, hash = id ? WDW.raidAddress(shown) || '#raid=' + id : WDW.requestHash()) {
+  if (document.body.classList.contains('shared')) return;
+  if (id && arrived !== id && !location.hash.startsWith(hash + '&') || !id) {
+    if (location.hash !== hash) history.pushState(null, '', location.pathname + hash);
+  }
+  arrived = '';
+  written = location.hash;
 }
+// What is open goes into the address as it changes, without a step for Back.
+function follow() {
+  if (busy || !current || !current.id || location.hash !== written || totalsOpen() || $('results').hidden || document.body.classList.contains('shared')) return;
+  const tab = TABS.find((name) => !$(name).hidden), at = tab === 'tempo' ? WDW.tempoHere() : tab === 'replay' ? WDW.replayHere() : {};
+  const hash = WDW.raidAddress(shown, { tab: tab === 'tempo' && !at.pull && !at.who ? '' : tab, ...at });
+  if (!hash || hash === written) return;
+  history.replaceState(null, '', location.pathname + hash);
+  written = hash;
+}
+setInterval(() => safely(follow), 1000);
+function goThere({ tab, boss, who, t }) {
+  if (!TABS.includes(tab)) return;
+  if (tab === 'replay') WDW.replayGo(boss, who, t);
+  WDW.openTab(tab);
+  if (tab === 'tempo') WDW.tempoGo(boss, who);
+}
+// The raid on the page, if it is one kept here.
+WDW.raidOpen = () => (location.hash.startsWith('#raid=') && current && current.id) || '';
 function goHome(stay) {
   WDW.closeRequest();
   current = shown = null;
@@ -117,17 +141,26 @@ async function openRequest() {
 }
 const isTotals = () => /^#totals(=\w+)?$/.test(location.hash), isPeople = () => !!WDW.showCharacters && /^#characters(=.+)?$/.test(location.hash);
 async function route() {
-  const id = inAddress(), last = JSON.parse(sessionStorage.getItem(LAST) || 'null');
+  const wanted = inAddress(), last = JSON.parse(sessionStorage.getItem(LAST) || 'null');
   if (busy) return;
   if (WDW.isRequest(location.hash)) return WDW.requestHash() === location.hash ? undefined : openRequest();
   if (isTotals()) return WDW.keptReady().then(() => WDW.openTotals(location.hash.slice(TOTALS.length + 1)));
   if (isPeople()) return WDW.keptReady().then(() => WDW.openCharacters(decodeURIComponent(location.hash.slice(PEOPLE.length + 1))));
   if (location.hash === RAIDS) return document.body.classList.contains('listing') ? undefined : toRaids();
-  if (!id) return goHome();
-  if (current && current.id === id && !totalsOpen() && !$('results').hidden) return;
-  if (await WDW.openKept(id, last && last.id === id ? last.place : null)) return;
+  if (!wanted) return goHome();
+  // Loaded again, it is the very copy that was open, just as it was.
+  const again = last && last.hash === location.hash && !current, id = wanted.id || (again && await WDW.keptReady().then(() => WDW.isKept(last.id)) ? last.id : await WDW.findRaid(wanted));
+  if (id && current && current.id === id && !totalsOpen() && !$('results').hidden) {
+    if (location.hash !== written) safely(() => goThere(wanted));
+    written = location.hash;
+    return;
+  }
+  arrived = id;
+  if (id && await WDW.openKept(id, again ? last.place : null)) return again ? undefined : safely(() => goThere(wanted));
+  arrived = '';
   goHome();
-  say("That raid isn't kept in this browser any more. Read its log or report again.", true);
+  say(wanted.id ? "That raid isn't kept in this browser any more. Read its log or report again."
+    : `This link is to ${wanted.zone} on ${new Date(wanted.at * 1000).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. Read its combat log here to open it.`, true);
 }
 for (const [link, open] of [['home', () => goHome()], ['to-guild', () => WDW.openTotals()], ['to-raids', () => toRaids()], ['to-characters', () => WDW.openCharacters()]]) $(link).addEventListener('click', (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey || document.body.classList.contains('shared')) return;

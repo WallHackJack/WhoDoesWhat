@@ -8,7 +8,7 @@ R.spec('Druid', (me) => {
   // free on a cat's cheaper abilities is a waste: it belongs on Shred, Ferocious Bite or Hurricane
   for (const q of clear) if (q.by && CAT.includes(q.by.name)) d.mark(q.by, { bad: true });
   out.procs = [...clear, ...me.procs("Nature's Swiftness", { by: ['Healing Touch', 'Regrowth', 'Rebirth', 'Wrath', 'Entangling Roots', 'Hurricane'], color: '#69d08a' })];
-  if (me.spec === 'Balance') {
+  if (me.spec === 'Balance') { out.near = true;
     // each Wrath gives two charges, each Starfire takes one
     const lit = me.procs('Eclipse', { lasts: 0, color: '#f0c04a' }).map((q) => ({ ...q, n: [[q.from, 2], ...q.n] })); out.procs.push(...lit, ...me.procs("Nature's Grace", { lasts: 0, color: '#7be08b' }));
     if (lit.length) for (const p of me.pressed('Starfire')) if (me.during(lit, p.s)) d.mark(p, { color: '#f0c04a' }); else if (p.s > 0) d.mark(p, { bad: true });

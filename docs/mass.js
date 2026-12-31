@@ -92,7 +92,7 @@ const gist = (raid) => ({ zone: raid.zone, pulls: raid.pulls.map((p) => [p.enc, 
 WDW.readMany = async function (files) {
   const bad = new Set(), found = [], onBad = (log) => { bad.add(log.file.name); log.bad = true; };
   // The raid on the page, to go back to if nothing is added.
-  const open = (/^#raid=(.+)/.exec(location.hash) || [])[1], fromGuild = WDW.totalsOpen();
+  const open = WDW.raidOpen(), fromGuild = WDW.totalsOpen();
   let dungeons = 0;
 
   // `found` gets { zone, pulls, people, logs, copies, had, worked, roster }: `had` if the list has it in

@@ -135,6 +135,23 @@ WDW.haveRaid = async function (pulls, people) {
   return have.length ? have.sort((a, b) => surely(b) - surely(a) || b.opened - a.opened)[0].id : null;
 };
 
+// The id of the copy an address means ({ zone, at, boss, who }, address.js), or null. Somebody else's
+// log can begin later or end earlier: any pull that is told will do, or else the only raid there that
+// night. Of several, one with that raider in it comes first, then a full one from a combat log.
+const SAME_NIGHT = 3 * 3600;
+WDW.findRaid = async function ({ zone, at, boss, who }) {
+  await refresh();
+  const real = raids.filter((r) => r.kind !== 'need'), there = real.filter((r) => plainName(r.zone).replace(/-/g, ' ') === zone), name = who.replace(/\.\w+$/, '');
+  let found = boss ? real.filter((r) => r.pulls.some(samePull([boss.enc, boss.at]))) : [];
+  if (!found.length) found = there.filter((r) => Math.abs(r.at - at) <= SAME_PULL_SECONDS || r.pulls.some((p) => Math.abs(p[1] - at) <= SAME_PULL_SECONDS));
+  if (!found.length) {
+    found = there.filter((r) => Math.abs(r.at - at) <= SAME_NIGHT);
+    if (found.some((r) => !sameRaid(r, found[0]))) return null;
+  }
+  const has = (r) => r.who.some((n) => n === name || n.split(' ')[0] === name), full = (r) => (surely(r) && !r.brief ? 2 : r.brief || r.kind === 'link' ? 0 : 1);
+  return found.length ? found.sort((a, b) => has(b) - has(a) || full(b) - full(a) || b.opened - a.opened)[0].id : null;
+};
+
 // The copies in the list of a raid { zone, pulls: [[encounter, time]], people }, best first:
 // { id, raid, wcl, sure, all, more }. `sure` is a full one from a combat log, `all` one with every
 // one of its pulls, `more` one with others too.

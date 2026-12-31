@@ -77,7 +77,7 @@ function draw(t, ctx, { pick, fit, still, left = 0, low = 0, focus, zoom = 1, ou
     if (f.pose) f.pose(t, { i, walk, step: ph, act, over, fell: -1, wait: next - t, gone: s }); if (f.near) f.near(cam, H * gl.getPixelRatio());
     if (f.light) { const q = f.light(v3); glow.put(q.x, q.y, q.z, 1 + act * 2.2, f.glow, .4 + act * .55); }
     if (f.orb) { const [x, z] = [p.x + Math.cos(p.f) * 1 + Math.sin(p.f) * .8, p.z - Math.sin(p.f) * 1 + Math.cos(p.f) * .8]; glow.put(x, 4.6, z, 1.2 + act * 2.2, f.glow, .45 + act * .5); }
-    const sel = i === pick; marks.put(p.x, p.z, sel ? 2.4 : 1.55, 1, r.color, sel ? 1 : .8, sel ? .3 : .17); if (sel) marks.put(p.x, p.z, 4.5, 3, r.color, .55 + Math.sin(t * 4) * .1);
+    const sel = i === pick, foe = !!(F.turned && F.turned(i, t)), tone = foe ? '#ff3b30' : r.color; marks.put(p.x, p.z, sel ? 2.4 : foe ? 2.1 : 1.55, 1, tone, sel || foe ? 1 : .8, sel ? .3 : foe ? .26 : .17); if (sel) marks.put(p.x, p.z, 4.5, 3, tone, .55 + Math.sin(t * 4) * .1);
   });
   effects(t, ctx, pick); marks.end(); glow.end(); dust.end(); if (arena.more) arena.more(t, ctx);
   const tint = F.tint(t), dark = tint ? tint[1] : 0; arena.hemi.intensity = Q.sky[2] * (1 - dark * .8); arena.sun.intensity = Q.sun[1] * (1 - dark * 1.2); arena.cm.emissiveIntensity = 1.4 + Math.sin(t * 1.3) * .2 + dark * 3; let fl = 0, fx = 0, fz = 0; for (const e of F.shakes) { const s = t - e.t; if (s >= 0 && s < .5) { fl += 1600 * (e.k || 1) * .45 * (1 - s * 2); const b = e.x === undefined ? ctx.u[0] : e; fx = b.x; fz = b.z; } } flash.intensity = fl; flash.position.set(fx, 5, fz);

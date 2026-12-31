@@ -50,14 +50,34 @@ WDW.replayPlace = function (place) {
   if (isOpen) draw();
 };
 
+// The same for an address: { pull, who, t }.
+WDW.replayHere = function () {
+  if (!shown || !playing) return {};
+  const { at: i, keep } = WDW.replayPlace();
+  let on = false;
+  try { on = frame.contentDocument.getElementById('play').dataset.on === 'true'; } catch { /* Not there yet. */ }
+  // While it plays, the address needn't change every second.
+  return { pull: shown.result.pulls[i], who: keep && keep.who ? keep.who[0] : '', t: keep && keep.t ? (on ? Math.floor(keep.t / 5) * 5 : keep.t) : 0 };
+};
+WDW.replayGo = function (boss, who, t) {
+  const i = shown ? WDW.pullAt(shown.result.pulls, boss) : -1;
+  if (i < 0) return;
+  const name = who.replace(/\.\w+$/, '').split(' ')[0], one = Object.keys(shown.result.classes).find((w) => WDW.displayName(w).split(' ')[0] === name);
+  const keep = { who: one ? [name, shown.result.classes[one]] : null, ...(t ? { t } : { play: true }) };
+  if (i === at && frame) clear();
+  WDW.replayPlace({ at: i, keep });
+};
+
+// Asked for twice before it is there, the last one counts.
+let asked = 0;
 async function draw() {
-  const mine = shown;
+  const mine = shown, turn = ++asked;
   if (!mine.all) {
     try {
       const bytes = mine.id && await WDW.keptReplays(mine.id);
       mine.all = bytes ? await WDW.unpackReplays(bytes) : {};
     } catch (e) { console.error(e); mine.all = {}; }
-    if (mine !== shown) return;
+    if (mine !== shown || turn !== asked) return;
   }
   const list = playable();
   if (!list.length) { clear(); return $('replay').replaceChildren(missing()); }
@@ -134,8 +154,21 @@ function play() {
   watch.observe($('bar'));
 }
 
+// Each raider's letter for the pull, and the address of their report on it: null without one.
+function gradesIn(pull, raid) {
+  try {
+    const all = WDW.pullGrades(pull), { result } = shown;
+    if (!all.length) return null;
+    const hue = (letter) => { const e = el('i', `q-${letter}`); document.body.append(e); const c = getComputedStyle(e).getPropertyValue('--q'); e.remove(); return c; };
+    return raid.map((r) => {
+      const g = all.find((o) => o.name.split(' ')[0] === r.name && o.className === r.cls);
+      return g ? { letter: g.letter, color: hue(g.letter), href: new URL(WDW.raidAddress(result, { tab: 'tempo', pull, who: g.who }), location.href).href } : null;
+    });
+  } catch (e) { console.error('No grades for the replay', e); return null; }
+}
+
 // Asked by the player (replay/boot.js) for what it plays: { pull, pictures: the ability icons in
-// order, face, keep: how the fight before was watched, faces: { [spec icon] = its address } }. Addresses are from the root of the site's folder.
+// order, face, keep: how the fight before was watched, grades, faces: { [spec icon] = its address } }. Addresses are from the root of the site's folder.
 const DRINKS = { 'Healing Potion': 'inv_potion_54', 'Thistle Tea': 'inv_drink_milk_05', 'Major Mana Potion': 'inv_potion_76', 'Superior Mana Potion': 'inv_potion_74', 'Greater Mana Potion': 'inv_potion_73', 'Mana Potion': 'inv_potion_72' };
 WDW.replayPull = function (from) {
   if (!frame || from !== frame.contentWindow) throw new Error('not the one on the page');
@@ -153,6 +186,6 @@ WDW.replayPull = function (from) {
     icons[name] = [fileAt.get(file), name === 'Thistle Tea' ? '#ffe23d' : name === 'Healing Potion' ? '#ff5a4d' : DRINKS[name] ? '#3f8cff' : WDW.spellHue(name) || '#8b95a6'];
   }
   return { pull: { ...got, icons, rows: Math.max(1, Math.ceil(files.length / 16)) }, pictures: files, face: root + WDW.bossFace(pull.enc),
-    keep, faces: Object.fromEntries(got.raid.map((r) => [r.icon, `${root}art/icons/${r.icon}.webp`])) };
+    keep, grades: gradesIn(pull, got.raid), faces: Object.fromEntries(got.raid.map((r) => [r.icon, `${root}art/icons/${r.icon}.webp`])) };
 };
 })(globalThis.WDW = globalThis.WDW || {});
