@@ -1,0 +1,57 @@
+// A boss of the site's replays to play against: the menu, then the engine, then the game.
+globalThis.REPLAY = globalThis.REPLAY || {};
+(async () => {
+  'use strict';
+  const G = globalThis.GAME = globalThis.GAME || {}, R = globalThis.REPLAY, v = document.currentScript.src.split('?')[1] || '', $ = (id) => document.getElementById(id), KEEP = 'wdw.game', form = $('setup'), go = $('go');
+  const load = (src) => new Promise((ok, no) => { const e = document.createElement('script'); e.src = `${src}?${v}`; e.onload = ok; e.onerror = () => no(new Error('could not load ' + src)); document.body.append(e); });
+  let kept = {}; try { kept = JSON.parse(localStorage.getItem(KEEP)) || {}; } catch (_) { }
+  form.mates.value = kept.mates || 'flawless'; form.aims.value = kept.aims || 'log';
+  for (const f of ['../classes.js', '../spells.js', '../abilities.js', '../replays.js', '../replay/fights.js', '../replay/util.js', 'pull.js', 'rogue.js']) await load(f);
+
+  // ---- the menu ----
+  let kills = [], pull = null, asked = 0; try { kills = await G.kills(); } catch (e) { console.error(e); }
+  const day = (at) => new Date(at * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  kills.forEach((k, i) => form.pull.add(new Option(`Barrow Deeps, ${day(k.at)}`, i))); form.pull.add(new Option('Practice pull', 'none'));
+  const pick = async () => {
+    const mine = ++asked, k = kills[form.pull.value]; go.disabled = true; let got; try { got = k ? await G.keptPull(k) : G.practice(); } catch (e) { console.error(e); if (mine === asked && k) { form.pull.value = 'none'; return pick(); } return null; } if (mine !== asked) return null; pull = got;
+    form.who.textContent = ''; const l = pull.raid.map((r, i) => ({ r, i })).filter((q) => q.r.role !== 'tank'), rank = ({ r }) => (r.cls === 'Rogue' ? r.spec === 'Subtlety' ? 0 : 1 : r.role === 'melee' ? 2 : r.role === 'ranged' ? 3 : 4); l.sort((a, b) => rank(a) - rank(b)); for (const { r, i } of l) { const s = `${r.spec} ${r.cls}`; form.who.add(new Option(r.name.includes(r.cls) ? r.name : `${r.name}, ${s}`, i)); } go.disabled = false; return pull;
+  };
+  form.pull.addEventListener('change', pick); await pick();
+  await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (pull) ok(); }));
+  const how = { mates: form.mates.value, aims: form.aims.value }, me = +form.who.value; try { localStorage.setItem(KEEP, JSON.stringify(how)); } catch (_) { }
+  go.disabled = true; go.textContent = 'Loading…'; await new Promise((ok) => setTimeout(ok, 30));
+
+  // ---- the engine, as the replays load it ----
+  try {
+    const { D, plan } = G.prepare(pull, me); R.pull = D; R.file = (p) => `../replay/${p}?${v}`; const E = '../replay/';
+    await load(E + 'core.js'); for (const f of ['model.js', 'sprites.js', 'fight.js']) await load(`${E}fights/sonya/${f}`); R.fight.start(); await load(E + 'room2d.js');
+    for (const f of ['three.min.js', 'kit3d.js', 'scene.js', 'raiders.js', 'fig-kit.js', 'fig-alliance.js', 'fig-horde.js', 'fig-weapons.js', 'fig-plate.js', 'fig-cloth.js', 'fig-forms.js', 'fig-priest.js', 'figures.js']) await load(E + f);
+    for (const f of ['sim.js', 'view.js', 'hud.js']) await load(f); $('hud').hidden = false; $('menu').remove(); play(plan, how);
+  } catch (e) { console.error(e); go.textContent = 'This pull could not start.'; }
+
+  function play(plan, how) {
+    const g = G.sim(plan, how), world = $('world'), view = G.view(world, g), hud = G.hud(g, view), keys = {}, held = new Set(), mouse = { l: false, r: false, x: 0, y: 0, far: 0 }, shade = $('shade'), card = $('card'); let paused = false, ended = false; G.game = g; G.see = view;
+    const size = () => view.size(innerWidth, innerHeight); size(); addEventListener('resize', size);
+    const fresh = () => { g.reset(); view.look.yaw = g.P.f; view.look.pitch = .34; Object.assign(view.look, { x: g.P.x, y: 0, z: g.P.z }); shade.hidden = true; paused = ended = false; }; fresh();
+    const steer = () => { const h = (k) => +held.has(k); keys.fwd = Math.max(h('KeyW'), h('ArrowUp'), +(mouse.l && mouse.r)); keys.back = Math.max(h('KeyS'), h('ArrowDown')); keys.left = h('KeyA'); keys.right = h('KeyD'); };
+    const show = (title, cls, line, list) => { card.textContent = ''; const add = (t, s, c) => { const e = document.createElement(t); if (s) e.textContent = s; if (c) e.className = c; card.append(e); return e; }; add('h2', title, cls); if (line) add('p', line); const row = add('div'); list.forEach(([s, f], i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s; if (!i) b.className = 'main'; b.addEventListener('click', f); row.append(b); }); shade.hidden = false; if (document.pointerLockElement) document.exitPointerLock(); };
+    const leave = () => location.reload(), pause = () => { if (ended) return; paused = true; held.clear(); hud.bind(false); show('Paused', 'won', '', [['Go on', () => { paused = false; shade.hidden = true; }], ['Change keys', change], ['Restart', fresh], ['Menu', leave]]); };
+    function change() { hud.bind(true); show('Keys', 'won', 'Point at a button and press a key or a mouse button', [['Done', pause], ['Back to the first layout', () => hud.unset()]]); shade.style.pointerEvents = 'none'; card.style.pointerEvents = 'auto'; }
+    addEventListener('keydown', (e) => { if (e.code === 'Escape') { e.preventDefault(); if (hud.binding) pause(); else if (paused) { paused = false; shade.hidden = true; } else pause(); return; } if (e.ctrlKey || e.altKey || e.metaKey) return; if (e.code === 'Tab') { if (shade.hidden) { e.preventDefault(); if (!e.repeat) g.tab(); } return; }
+      if (hud.binding) { if (hud.key(e.code, e.shiftKey)) e.preventDefault(); return; } if (paused || ended) return; if (/^(Key|Digit|Arrow|Space)/.test(e.code)) e.preventDefault(); if (e.code === 'Space') { keys.jump = !e.repeat; return; } held.add(e.code); if (!e.repeat) hud.key(e.code, e.shiftKey); });
+    addEventListener('keyup', (e) => held.delete(e.code)); addEventListener('blur', () => { held.clear(); mouse.l = mouse.r = false; });
+    // The mouse: left looks round, right turns the player along, both run. The side buttons never leave the page.
+    const side = (e) => { if (e.button === 1 || e.button > 2) e.preventDefault(); }; for (const k of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'auxclick']) addEventListener(k, side, true); addEventListener('contextmenu', (e) => e.preventDefault());
+    addEventListener('mousedown', (e) => { if (e.button === 1 || e.button > 2) { if (!paused && !ended || hud.binding) hud.key('M' + (e.button === 1 ? 3 : e.button + 1), e.shiftKey); return; } if (paused || ended || e.target !== world) return; if (e.button === 0) mouse.l = true; else { mouse.r = true; if (!g.P.dead) g.P.f = view.look.yaw; } mouse.far = 0; mouse.x = e.clientX; mouse.y = e.clientY; });
+    addEventListener('mouseup', (e) => { if (e.button === 0 && mouse.l || e.button === 2 && mouse.r) { if (mouse.far < 6 && !paused && !ended) { const u = at(mouse.x, mouse.y); if (u) { g.P.foe = u.i; if (e.button === 2) g.P.auto = true; } } } if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; if (!mouse.l && !mouse.r && document.pointerLockElement) document.exitPointerLock(); });
+    addEventListener('mousemove', (e) => { if (!mouse.l && !mouse.r) return; mouse.far += Math.abs(e.movementX) + Math.abs(e.movementY); if (mouse.far > 6 && !document.pointerLockElement && world.requestPointerLock) { try { const q = world.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch (_) { } } view.look.yaw -= e.movementX * .005; view.look.pitch = R.cl(view.look.pitch + e.movementY * .004, -.25, 1.35); if (mouse.r && !g.P.dead) g.P.f = view.look.yaw; });
+    addEventListener('wheel', (e) => { if (e.target.closest && e.target.closest('#shade')) return; const k = e.deltaY < 0 || e.deltaX < 0 ? 'WU' : 'WD'; if ((e.shiftKey || hud.binding) && hud.key(k, e.shiftKey)) return; view.look.dist = R.cl(view.look.dist * (e.deltaY > 0 ? 1.12 : .89), 4, 40); }, { passive: true });
+    const at = (x, y) => { let best = null, d = 90; for (const u of g.foes()) { const p = g.state(u, g.t), [a, b, ok] = view.proj(p.x, view.tall(u) * .5, p.z); if (!ok) continue; const [, top] = view.proj(p.x, view.tall(u), p.z), q = Math.hypot(a - x, (b - y) * .6) - Math.abs(b - top) * .5; if (q < d) { d = q; best = u; } } return best && d < 40 ? best : null; };
+    const end = () => { ended = true; held.clear(); mouse.l = mouse.r = false; const won = g.over === 'won', time = Math.max(1, won ? g.won : g.t), n = g.done[g.me], again = ['Again', fresh]; show(won ? 'Victory' : 'Wasted', won ? 'won' : 'lost', `${won ? '' : g.P.dead ? `${g.P.dead.by}, ` : ''}${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}. ${Math.round(n / time).toLocaleString('en-US')} damage a second`, [again, ['Menu', leave]]); };
+    let was = performance.now(); const frame = (now) => { requestAnimationFrame(frame);
+      const dt = Math.min(.05, Math.max(0, now - was) / 1000); was = now; shade.style.pointerEvents = hud.binding ? 'none' : '';
+      if (!paused) { steer(); const turn = (held.has('ArrowLeft') ? 1 : 0) - (held.has('ArrowRight') ? 1 : 0); if (turn && !g.P.dead) { g.P.f += turn * 3 * dt; view.look.yaw += turn * 3 * dt; } else if ((keys.fwd || keys.left || keys.right) && !mouse.l && !mouse.r) view.look.yaw = R.turn(view.look.yaw, g.P.f, 1 - Math.exp(-dt * 3)); g.step(dt, keys); if (g.over && !ended && g.now - g.ended > (g.over === 'won' ? 3.2 : 1.4)) end(); }
+      view.draw(dt); hud.update(); hud.numbers(G.ctx);
+    }; requestAnimationFrame(frame);
+  }
+})().catch((e) => { console.error(e); const b = document.getElementById('go'); if (b) b.textContent = 'This could not start.'; });
