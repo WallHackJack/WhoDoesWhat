@@ -54,10 +54,12 @@ return {
   unit: (u) => u.i === 0 ? { model: 'khalith', acts: [...said.map((t) => ({ act: 'hiss', t })), ...cages.map((q) => ({ act: 'spin', t: q.began, to: q.spun })), end(u)] } : u.i === 1 ? { model: 'arrax', acts: [...bites.map((t, i) => ({ act: i % 2 ? 'biteR' : 'biteL', t })), ...pierce.map((q) => ({ act: 'pierce', t: q.t })), ...blight.map((q) => ({ act: 'blight', t: q.t })), end(u)] } : cages.some((q) => q.G === u) ? { model: 'gallows', acts: [] } : null,
   // Khalith looks at whoever it is after; while it spins, at the one it spins in
   facing: (u, t, { x, z }) => { if (u) return undefined; const n = said.find((s) => t > s - 1 && t < s + .1), a = hunted(t) || (n !== undefined && hunted(n + .2)), web = cages.find((q) => t > q.began - .3 && t < q.spun + .6), who = web ? web.caught : a ? a.who : -1; if (who < 0) return undefined; const p = spot(who, t); return Math.atan2(-(p.z - z), p.x - x); },
-  raised: (i, t) => { const p = spot(i, t); return high(p.x, p.z) + upAt(i, t); },
+  raised: (i, t) => { const p = spot(i, t); return high(p.x, p.z) + upAt(i, t); }, aloft: (i, t) => upAt(i, t), inside: (i, t) => cages.some((q) => q.caught === i && t > q.spun + .25 && t < q.dies),
+  // the web is about six yards tall; whoever dies in it: the camera stays until the bones are down
+  sight: (i, t) => cages.reduce((m, q) => { if (q.caught !== i || t < q.spun) return m; const f = falls.find((a) => a.spun === q.spun && a.caught === i), h = 6 * ease((t - q.spun) / .8) + hung(q, Math.min(t, q.dies)), end = f ? f.land + .5 : q.dies; return Math.max(m, h * (1 - ease((t - end) / .8))); }, 0),
   lift: (u, t) => { const q = cages.find((q) => q.G.i === u); return q ? hung(q, Math.min(t, q.dies)) : 0; },
   // the big shout in the middle of the screen (warn.js)
-  warns: fix.map((a) => ({ t: a.from, who: a.who, text: 'Fixate', color: FIX })),
+  warns: [...fix.map((a) => ({ t: a.from, who: a.who, text: 'Fixate', color: FIX, small: true })), ...cages.map((q) => ({ t: q.spun, who: q.caught, text: 'Coiled', color: '#f2e2c4' }))],
   tint: (t) => ['#2f5a10', blight.reduce((a, q) => Math.max(a, env(t, q.t - .1, q.t + .15, q.t + .4, q.t + 1.6)), 0) * .16],
   room: {
     seed: 37, edge, yaw: -.75, door: null, rim: 'none', stones: false, floor: ['#745a42', '#6b523b', '#614a35', '#57422f'], pool: null, poolLevel: .33, poolRim: '#a08a98', poolEdge: '#120a18', crack: '#7a4d9a',

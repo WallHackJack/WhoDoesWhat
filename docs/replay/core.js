@@ -160,7 +160,7 @@ function faceTargets() {
 const SHAPES = { 'Cat Form': 'cat', 'Bear Form': 'bear', 'Dire Bear Form': 'bear', 'Moonkin Form': 'owl', 'Ghost Wolf': 'wolf' }, shapes = raid.map((r, i) => D.auras.filter((a) => a[0] === i && SHAPES[a[1]] && SHAPES[a[1]] !== r.body && a[3] - a[2] > .3).sort((a, b) => a[2] - b[2]));
 const shape = (i, t) => { const a = shapes[i].findLast((q) => t >= q[2] && t < q[3]); return a ? [a[1], SHAPES[a[1]], a[2], a[3]] : null; };
 const F = R.fight = { shape, D, LEN, A, B, C, S, raid, units, at, spot, down, spirit, shadow, fell, last, slice, done, starts, begun, hurtBy, volleys, auras, mean, boxes, own, healed, pose, picture, hash,
-  bars: [0], room: {}, hue: {}, casts: null, marks: [], shakes: [], lift: () => 0, seen: () => 1 /* how much of an enemy can be seen (unit, t): 0 = gone for now, with its plate and ring */, fades: [], tint: () => null, effects: () => {} };
+  bars: [0], room: {}, hue: {}, casts: null, marks: [], shakes: [], lift: () => 0, aloft: () => 0 /* yards a raider hangs in the air (raider, t) */, inside: () => false /* hidden in something, in 3D */, sight: () => 0 /* how high up the camera has to see over them */, seen: () => 1 /* how much of an enemy can be seen (unit, t): 0 = gone for now, with its plate and ring */, fades: [], tint: () => null, effects: () => {} };
 // Every cast of a boss gets a bar, whether its fight lists it or not. One that never went off ends where a raider's kick, shock or the like fell into it (`cut`),
 // or else with the boss's next cast (`end`), at most after its usual time.
 const STOPS = /^(Kick|Pummel|Shield Bash|Skull Bash|Counterspell|Earth Shock|Wind Shear|Silence|Spell Lock|Rebuke)$/;
