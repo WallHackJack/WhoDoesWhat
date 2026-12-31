@@ -4,6 +4,9 @@
 // Adds one can kill: prepare() puts them in D.units with { live: true, name, max }, as many as can be up at once; replay/fights/<id>/fight.js gives them a model by their name. They come and go by the game alone:
 //   g.spawn(u, { x, z, f }) = here now, whole, nothing on it (the same one can come again), u.spot = its place, moved by tick() (v and d make it walk), g.slay(u) = gone. Without health it dies by itself, then fell(u, t).
 //   What sim() can give back for them: aims(i, u, t) = the number of the enemy that raider i's hit on u in the log goes to now, -1 = nobody (without it: u, or the boss if u isn't up); immune(u, key, wound) = that bleed, poison or curse (as in g.wounds) doesn't hold on it.
+// What it can have: first = the enemy they start beside and target (0), pair: true = more than one boss, each with its own casts (unit: in casts()), reaches(u) = how near is melee to enemy u. sim() can give back beaten() = the fight is won, next(u) = the target after u is gone,
+//   pace() = what the player's running is multiplied by, hang(i) = { y, inside } for a raider who hangs in the air, unseen if inside something. In dangers(), only: i = it is after raider i alone.
+// Holding the player: g.P.held = { to, why, y } = until then no running, no presses, no white hits; why = the red text (there is one without it), y = how high they hang. Deleting it lets them go, and they fall. A teammate: m.root = to.
 (function (G) {
 'use strict';
 const PI = Math.PI, TAU = PI * 2, V = '#a04dff', KN = '#efe4ff';
