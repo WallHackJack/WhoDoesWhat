@@ -6,7 +6,7 @@
 // imports goes in too, ready made.
 //
 // The guild totals go in a file the same way (`saveTotals`), with totals.js's own data in place
-// of a raid.
+// of a raid, and every raid of it in full behind that (`packGuild`).
 //
 // Every script and style index.html loads goes in by itself. A new picture needs nothing
 // either: addresses in the file start from the site (its <base>).
@@ -41,6 +41,26 @@ const lively = (key, value) => (value && value.$map ? new Map(value.$map) : valu
 const pack = (what) => WDW.through(new TextEncoder().encode(JSON.stringify(what, plain)), new CompressionStream('deflate-raw'));
 const unpack = async (bytes) => JSON.parse(new TextDecoder().decode(await WDW.through(bytes, new DecompressionStream('deflate-raw'))), lively);
 
+// The guild totals as bytes: MARK, how long the packed totals are, those, and then each raid as
+// `packRaid` made it. `sizes` in the totals says how long each of `packs` is; 0 has none. Files from
+// before Dec 31, 2026 are the packed totals alone, and no packed data starts like MARK.
+const MARK = [...'WDWG'].map((c) => c.charCodeAt(0));
+async function packGuild(data, packs) {
+  const head = await pack({ ...data, made: Date.now(), sizes: packs.map((p) => (p ? p.length : 0)) });
+  const long = new Uint8Array(4);
+  new DataView(long.buffer).setUint32(0, head.length);
+  return new Blob([new Uint8Array(MARK), long, head, ...packs.filter(Boolean)]);
+}
+// `packs` comes back beside the rest, null for a raid that is there in short.
+WDW.unpackGuild = async function (bytes) {
+  if (!MARK.every((c, i) => bytes[i] === c)) return { ...await unpack(bytes), packs: [] };
+  let at = 8 + new DataView(bytes.buffer, bytes.byteOffset).getUint32(4);
+  const { sizes, ...data } = await unpack(bytes.subarray(8, at));
+  const packs = sizes.map((size) => (size ? bytes.subarray(at, at += size) : null));
+  if (at !== bytes.length) throw new Error('cut short');
+  return { ...data, packs };
+};
+
 // A raid as bytes: what a saved file holds, and what the browser keeps (kept.js).
 WDW.packRaid = async function (result, note, place, importText) {
   const prices = {}, used = [result.all, result.trashLost, ...result.pulls.map((p) => p.lost)];
@@ -58,18 +78,20 @@ WDW.packRaid = async function (result, note, place, importText) {
 // What a saved file holds: { note, result, importText, made: when it was saved, place: what was on the screen }.
 WDW.saved = !!(box || totals);
 WDW.savedTotals = totals ? () => totals.textContent.trim() : null;
-WDW.unpackTotals = unpack;
 WDW.savedText = () => box.textContent.trim();
-WDW.bytesOfText = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+WDW.bytesOfText = (text) => {
+  const raw = atob(text), bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+};
 // The same out of a saved file somebody gives the page, or null if it isn't one.
-WDW.textInFile = async function (file) {
-  const found = /<script type="text\/plain" id="saved-raid">([A-Za-z0-9+/=]+)<\/script>/.exec(await file.text());
-  return found && found[1];
-};
-WDW.totalsInFile = async function (file) {
-  const found = /<script type="text\/plain" id="saved-totals">([A-Za-z0-9+/=]+)<\/script>/.exec(await file.text());
-  return found && found[1];
-};
+async function dataIn(file, id) {
+  const page = await file.text(), opening = `<script type="text/plain" id="${id}">`, from = page.indexOf(opening) + opening.length;
+  const to = page.indexOf('<', from);
+  return from < opening.length || to <= from ? null : page.slice(from, to);
+}
+WDW.textInFile = (file) => dataIn(file, 'saved-raid');
+WDW.totalsInFile = (file) => dataIn(file, 'saved-totals');
 WDW.unpackRaid = async function (bytes) {
   const { note, place, importText, made, spells, result } = await unpack(bytes);
   if (!result || !Array.isArray(result.pulls) || !result.all || !result.classes || !Number.isFinite(result.at)) throw new Error('not a raid');
@@ -79,7 +101,7 @@ WDW.unpackRaid = async function (bytes) {
 
 WDW.saveFile = async (result, note, place, importText) => savePage(`${WDW.raidName(result)}, ${new Date(result.at * 1000).toLocaleDateString([], { dateStyle: 'medium' })}`,
   `${WDW.raidName(result)} ${new Date(result.at * 1000).toLocaleDateString('en-CA')}`, 'saved-raid', await WDW.packRaid(result, note, place, importText), LEFT_OUT);
-WDW.saveTotals = async (name, data) => savePage(name, `${name} ${new Date().toLocaleDateString('en-CA')}`, 'saved-totals', await pack({ ...data, made: Date.now() }), NOT_IN_TOTALS);
+WDW.saveTotals = async (name, data, packs) => savePage(name, `${name} ${new Date().toLocaleDateString('en-CA')}`, 'saved-totals', await packGuild(data, packs), NOT_IN_TOTALS);
 
 // Downloads a page with `bytes` inside, under `id`.
 async function savePage(heading, fileName, id, bytes, leftOut) {

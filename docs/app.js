@@ -177,13 +177,28 @@ WDW.openTotals = async function () {
   scrollTo(0, 0);
   await WDW.drawTotals(true);
 };
-$('to-totals').addEventListener('click', () => WDW.openTotals());
-// One of the raids in a file of the guild totals: only its consumes.
-WDW.openInFile = function (result) {
-  show({ id: null, kind: '', result, note: '', text: '' });
-  WDW.openTab('consumes');
-  scrollTo(0, 0);
+// Raid number `n` in a file of the guild totals. A file can't have addresses of its own, but Back
+// and Forward still go between its raids and the totals.
+WDW.openInFile = async function (n, again) {
+  if (busy) return;
+  busy = true;
+  try {
+    const raid = await WDW.raidInFile(n);
+    show({ id: null, kind: '', ...raid });
+    fresh = true;
+    reveal();
+    if (!again) history.pushState({ raid: n }, '');
+  } catch (e) {
+    console.error(e);
+    say("That raid couldn't be opened. The file may be damaged. Ask for it again.", true);
+  }
+  busy = false;
 };
+$('to-totals').addEventListener('click', () => (history.state && 'raid' in history.state ? history.back() : WDW.openTotals()));
+addEventListener('popstate', (e) => {
+  if (!WDW.fileTotals) return;
+  if (e.state && 'raid' in e.state) WDW.openInFile(e.state.raid, true); else WDW.openTotals();
+});
 
 // Keeps a raid that isn't the visitor's own, from a saved file's text.
 async function keepFile(text) {
@@ -221,7 +236,7 @@ WDW.toTop = function () {
   if (past < 0) scrollBy(0, past);
 };
 const SAVES_RAID = $('save').querySelector('small').textContent;
-const SAVES_TOTALS = "The guild's totals and what each raid used as one page, to send or upload to Discord. Raids you only have from Warcraft Logs go in as a name and a link.";
+const SAVES_TOTALS = "The guild's totals and every raid's full report as one page, to send or upload to Discord. Each raid adds 1 to 3 MB. Raids you only have from Warcraft Logs go in as a name and a link.";
 for (const list of document.querySelectorAll('.drop')) {
   const button = document.querySelector(`[popovertarget=${list.id}]`);
   // Under its button, but never past the edge of the window.
@@ -522,6 +537,7 @@ const isLog = (file) => /\.txt$/i.test(file.name), isPage = (file) => /\.html?$/
 
 // What came in with files of guild totals: { added, had, needed }.
 const addUp = (a, b) => (a ? { added: a.added + b.added, had: a.had + b.had, needed: a.needed + b.needed } : b);
+const adding = (i, all) => { if (all > 1) say(`Adding raid ${i + 1} of ${all} from the file…`); };
 async function showCame({ added, had, needed }) {
   await WDW.openTotals();
   const raids = (n) => `${n} ${n === 1 ? 'raid' : 'raids'}`;
@@ -539,7 +555,7 @@ async function readFiles(files) {
     for (const page of pages) {
       const text = await WDW.textInFile(page);
       const totals = !text && await WDW.totalsInFile(page);
-      if (totals) try { came = addUp(came, await WDW.takeGuildFile(WDW.bytesOfText(totals))); continue; } catch (e) {
+      if (totals) try { came = addUp(came, await WDW.takeGuildFile(await WDW.unpackGuild(WDW.bytesOfText(totals)), adding)); continue; } catch (e) {
         console.error(e);
         throw new Error(`${page.name} is damaged, or from before these files could be added. Ask for a new one.`);
       }
@@ -793,7 +809,7 @@ async function openFileTotals() {
   $('back').textContent = 'Return to live WhoDoesWhat Site';
   $('raid-name').disabled = true;
   try {
-    WDW.fileTotals = await WDW.unpackTotals(WDW.bytesOfText(WDW.savedTotals()));
+    WDW.fileTotals = await WDW.unpackGuild(WDW.bytesOfText(WDW.savedTotals()));
     $('keep').hidden = false;
     $('keep').querySelector('small').textContent = 'Opens the WhoDoesWhat site and adds all of these raids to your list there, so you can fill in the missing ones from your logs.';
     $('made').textContent = `Generated on ${new Date(WDW.fileTotals.made).toLocaleDateString([], { dateStyle: 'medium' })}`;
@@ -861,8 +877,9 @@ if (location.hash === '#keep') {
   say('Adding what is in your file…');
   return WDW.receiveRaid().then(async (text) => {
     if (!text) return say("The file didn't arrive. Drop it here instead.", true);
-    const bytes = WDW.bytesOfText(text);
-    if ((await WDW.unpackTotals(bytes)).husks) return showCame(await WDW.takeGuildFile(bytes));
+    let guild = null;
+    try { guild = await WDW.unpackGuild(WDW.bytesOfText(text)); } catch { /* It says so below. */ }
+    if (guild && guild.husks) return showCame(await WDW.takeGuildFile(guild, adding));
     await WDW.openKept(await keepFile(text));
   }).catch((e) => { console.error(e); say("That file is damaged or was cut short. Ask for it again.", true); });
 }
