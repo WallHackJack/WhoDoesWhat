@@ -103,7 +103,7 @@ R.models.banshee = {
   build(TH, K) { const { T, V, ball, mat, glowing, flat, group, put, plate, tube, cone, spike } = K, D2 = T.DoubleSide;
     const skin = mat('#b4e2e4', { roughness: .5, emissive: '#2a6672', emissiveIntensity: .4 }), shadeS = mat('#35606e'), hairA = mat('#9dbbe8', { emissive: '#30507e', emissiveIntensity: .4 }), hairB = mat('#cfe0ff', { emissive: '#5a7cc0', emissiveIntensity: .5 }), hairC = mat('#6c8fcc', { emissive: '#1c3560', emissiveIntensity: .5 }),
       white = mat('#eef6fb', { side: D2, emissive: '#6fa2b5', emissiveIntensity: .25 }), teal = mat('#5fa9ba', { side: D2, emissive: '#1b5968', emissiveIntensity: .4 }), deep = mat('#2c6a80', { side: D2, emissive: '#0d3440', emissiveIntensity: .5 }), wisp = new T.MeshStandardMaterial({ color: '#8fe6ff', emissive: '#2fa8dc', emissiveIntensity: .9, transparent: true, opacity: .45, side: D2, depthWrite: false }),
-      maw = mat('#2a0c14'), tooth = mat('#d9d3b8'), eye = flat('#25d4ff'), gem = glowing('#48e6ff', 1.6), nail = mat('#24404e');
+      maw = mat('#2a0c14'), eye = flat('#25d4ff'), gem = glowing('#48e6ff', 1.6), nail = mat('#24404e');
     const root = group(), body = group(root, 0, 3.1, 0);
     // the gown: a bell of long torn strips in three layers, thinning into mist
     const strips = [], hem = (n, r0, len, w, m, y, off) => { for (let i = 0; i < n; i++) { const a = (i + off) / n * 6.283, L = len * (.78 + R.hash(i * 3.1 + n) * .42), g = group(body, Math.cos(a) * r0, y, -Math.sin(a) * r0); g.rotation.y = a; const f = group(g); const q = plate([[-w, 0], [w, 0], [w * 1.75, -L * .55], [w * 1.2, -L * .72], [w * .9, -L * .93], [w * .25, -L * .74], [-w * .3, -L], [-w * .9, -L * .7], [-w * 1.75, -L * .58]], .05); put(f, q, m, 0, 0, 0, 0, Math.PI / 2, 0); strips.push({ f, i, a, k: n }); } };
@@ -114,24 +114,20 @@ R.models.banshee = {
     // the stiff white collar standing round her neck
     for (const s of [1, -1]) { put(chest, plate([[0, 0], [.75, .1], [1.25, 1.15], [.62, .95], [.1, .75]], .07), white, -.35, 1.6, s * .28, s * -.5, s * -.35 + (s > 0 ? 0 : 0), .12); put(chest, plate([[0, 0], [.9, .15], [.5, 1.25], [-.1, .9]], .07), white, -.62, 1.55, s * .1, s * .15, s * 1.15, 0); }
     put(chest, new T.CylinderGeometry(.21, .3, .7, 12), skin, .12, 2.02, 0, 0, 0, -.15);
+    // Her face is kept plain: one smooth oval, two glowing eyes, a small nose and a mouth that opens. No cheek bones, teeth or torn cheek (Jack found those too spooky).
     const head = group(chest, .22, 2.72, 0);
-    put(head, ball(.54, .74, .5), skin, 0, .06, 0); put(head, ball(.34, .38, .31), skin, .24, -.34, 0); put(head, spike([V(.47, .2, 0), V(.66, .02, 0), V(.72, -.17, 0), V(.5, -.2, 0)], .085), skin);
-    for (const s of [1, -1]) {
-      put(head, ball(.19, .15, .17, 14), shadeS, .4, .1, s * .22, 0, 0, s * 0); put(head, ball(.13, .085, .12, 12), eye, .49, .1, s * .225, s * -.3);
-      put(head, plate([[0, 0], [.4, .2], [.36, .25], [0, .06]], .04), shadeS, .52, .2, s * .08, 0, s > 0 ? -1.15 : 1.15, 0);
-      put(head, ball(.13, .1, .13, 10), skin, .36, -.13, s * .33); put(head, ball(.13, .17, .05, 10), maw, .24, -.4, s * .29);
-      put(head, cone(.13, .75, 7), skin, -.1, .06, s * .75, s * 1.25, 0, s * .1);
-    }
-    const jaw = group(head, .2, -.36, 0); put(jaw, ball(.32, .2, .25), skin, .13, -.17, 0); put(jaw, ball(.13, .16, .11), skin, .32, -.27, 0); put(jaw, ball(.24, .13, .16), maw, .24, -.01, 0); for (let i = 0; i < 6; i++) { put(jaw, cone(.03, .12, 5), tooth, .45 - Math.abs(i - 2.5) * .05, 0, (i - 2.5) * .05); put(head, cone(.03, .12, 5), tooth, .62 - Math.abs(i - 2.5) * .05, -.32, (i - 2.5) * .05, Math.PI); }
+    const oval = ball(.56, .74, .53, 40), q = oval.attributes.position; for (let i = 0; i < q.count; i++) { const k = 1 - Math.max(0, -q.getY(i)) * .42; q.setZ(i, q.getZ(i) * k); q.setX(i, q.getX(i) * (.5 + k / 2)); } oval.computeVertexNormals(); put(head, oval, skin, .02, 0, 0); put(head, ball(.05, .1, .045, 12), skin, .57, -.09, 0, 0, 0, .12);
+    for (const s of [1, -1]) { put(head, ball(.05, .075, .115, 20), eye, .525, .09, s * .2, s * -.22, s * -.38, 0); put(head, cone(.1, .42, 8), skin, -.08, .06, s * .6, s * 1.2, 0, s * .1); }
+    const lips = put(head, ball(.04, .05, .1, 20), maw, .5, -.36, 0, 0, 0, -.35);
     // hair: a great mane blown back and up, in locks that move by themselves
-    put(head, ball(.62, .55, .6), hairA, -.18, .25, 0); const locks = [];
+    put(head, ball(.58, .55, .6), hairA, -.22, .26, 0); const locks = [];
     for (let i = 0; i < 34; i++) { const u = i / 33, row = i % 3, a = (u - .5) * 3.5, g = group(head, -.18, .28, 0), L = 1.55 + R.hash(i + .4) * 1.05 - Math.abs(a) * .12, z = Math.sin(a), y = Math.cos(a); g.rotation.x = 0; put(g, spike([V(-.1, y * .3, z * .4), V(-.45 - row * .12, y * (.85 - row * .15) + .1, z * .95), V(-1.1 - row * .2, y * (1.1 - row * .32) + .15, z * 1.32), V(-.85 * L - row * .3, y * (1.5 - row * .5) * L * .55, z * L * .86)], .27 - row * .02), [hairA, hairB, hairC][(i + row) % 3]); locks.push({ g, i }); }
     const arm = (s) => { const a = group(chest, .02, 1.62, s * .72); put(a, ball(.34, .3, .36), white, 0, .02, s * .06); put(a, tube([[0, 0, 0], [0, -.55, 0], [0, -1.05, 0]], [.2, .17, .14]), skin); put(a, ball(.24, .42, .24), teal, 0, -.4, 0);
       const e = group(a, 0, -1.05, 0); put(e, tube([[0, 0, 0], [0, -.5, 0], [0, -.95, 0]], [.14, .13, .1]), skin); const sl = []; for (let i = 0; i < 6; i++) { const g = group(e, 0, -.1, 0); g.rotation.y = i / 6 * 6.283; put(g, plate([[-.13, 0], [.13, 0], [.34, -.95], [.08, -.75], [-.1, -1.25], [-.3, -.85]], .04), i % 2 ? white : teal, .13, 0, 0, 0, Math.PI / 2, 0); g.children[0].rotation.order = 'YXZ'; g.children[0].rotation.x = -.3; sl.push(g); }
       const h = group(e, 0, -1.02, 0), fs = []; put(h, ball(.15, .17, .17, 12), skin); for (let i = 0; i < 4; i++) { const f = group(h, i ? .05 : .1, -.08, (i - 1.5) * .1); put(f, tube([[0, 0, 0], [.05, -.25, 0], [.02, -.48, 0]], [.05, .045, .03], 6), skin); put(f, cone(.045, .32, 6), nail, .02, -.6, 0, Math.PI); f.rotation.x = -(i - 1.5) * .22; fs.push(f); } return { a, e, fs }; };
     const AR = arm(1), AL = arm(-1);
     return { root, pose(p) {
-      body.position.y = 3.1 + (p.y || 0); body.rotation.set(0, 0, -(p.lean || 0)); chest.rotation.set(0, p.turn || 0, -(p.bow || 0)); head.rotation.set(0, p.look || 0, p.up || 0); jaw.rotation.z = -(p.jaw || 0) * .75; jaw.position.y = -.4 - (p.jaw || 0) * .16;
+      body.position.y = 3.1 + (p.y || 0); body.rotation.set(0, 0, -(p.lean || 0)); chest.rotation.set(0, p.turn || 0, -(p.bow || 0)); head.rotation.set(0, p.look || 0, p.up || 0); lips.scale.y = .5 + (p.jaw || 0) * 2.2;
       for (const q of locks) q.g.rotation.set(Math.sin((p.wave || 0) + q.i) * .05, 0, -(p.hair || 0) * .55 + .1 + Math.sin((p.wave || 0) + q.i * 1.7) * .06);
       for (const q of strips) q.f.rotation.z = .3 + (p.flare || 0) * .34 + Math.sin((p.wave || 0) + q.i * 1.9 + q.k) * .08 - Math.cos(q.a) * (p.trail || 0);
       AR.a.rotation.set(-(p.ro || 0), 0, p.r || 0); AL.a.rotation.set(p.lo || 0, 0, p.l || 0); AR.e.rotation.z = p.re || 0; AL.e.rotation.z = p.le || 0; for (const A of [AR, AL]) for (const f of A.fs) f.rotation.z = (p.claw || 0);
