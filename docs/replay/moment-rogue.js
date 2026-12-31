@@ -34,7 +34,7 @@ moment('Rogue', 'Assassination', (me, K) => {
     over(c, t, b) { const m = now(t); if (!m) return; const { x, w, still } = b, s = t - m.end; if (s < 0) return;
       if (s < WAIT + .15 && !still) { const k = cl(s / .07); c.globalAlpha = 1 - cl((s - WAIT) / .15); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x - 6, b.ly + 22.5); c.lineTo(x - 6 + (w + 12) * k, b.ly + 22.5 - 53 * k); c.stroke(); }
       const e = s - WAIT; if (e < 0 && !still) return; K.rings(c, b, e, '#8fd0ff', 3, 30); if (!still) { K.bits(c, b.lx + b.lw * .4, b.ly, e / .9, 34, m.end, 200, '#cfeeff', 5, 60); K.bits(c, b.mid, b.ly, e / .7, 16, m.end + 9, 110, '#d8233a', 5, 60); }
-      const evis = m.p.name === 'Eviscerate', k = !evis || m.p.amt < 500 ? 3 : m.points ? [5, 5, 4, 2, 1, 0][m.points] : 1; K.stamp(c, b, Math.max(0, e), { icon: m.p.name, txt: b.fmt(m.p.amt), sub: evis && m.points ? `${m.points} point${m.points > 1 ? 's' : ''}` : undefined, k, word: k < 2 ? 'Cold blooded!' : k === 3 ? ' ' : undefined, hold: 1.8 }); },
+      const evis = m.p.name === 'Eviscerate', k = !evis || m.p.amt < 500 ? 3 : m.points ? [5, 5, 4, 2, 1, 0][m.points] : 1; K.stamp(c, b, Math.max(0, e), { icon: m.p.name, txt: b.fmt(m.p.amt) + (m.p.res === 2 ? '!' : ''), sub: evis && m.points ? `${m.points} point${m.points > 1 ? 's' : ''}` : undefined, k, word: k < 2 ? 'Cold blooded!' : k === 3 ? ' ' : undefined, hold: 1.8 }); },
   };
 });
 })(globalThis.REPLAY);

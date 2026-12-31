@@ -13,5 +13,9 @@ R.noise = function (n, cells) { // tiling value noise, n by n
   return o;
 };
 R.load = (src) => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => no(new Error('could not load ' + src)); document.body.append(e); });
+// The color of a number, by what did it, never by whether it was a crit (that is the "!"): like the game, abilities yellow and auto attacks white.
+const AUTO = /^(Melee|Auto Shot|Shoot)$/, POISON = /Poison|^(Serpent Sting|Envenom)$/, BLEED = /^(Rip|Rupture|Garrote|Rend|Deep Wounds?|Pounce Bleed)$/, OPENS = /^(Rake|Lacerate)$/; // these last two hit first and bleed after
+R.INK = { hit: '#ffd23c', auto: '#ffffff', poison: '#35d04f', bleed: '#ff5a5a', heal: '#a4f58a' };
+R.ink = (name, tick, heal) => R.INK[heal ? 'heal' : AUTO.test(name) ? 'auto' : POISON.test(name) ? 'poison' : BLEED.test(name) || tick && OPENS.test(name) ? 'bleed' : 'hit'];
 R.models = {}; R.fights = {}; R.file = (p) => (R.files || {})[p] || p; // the uploaded page carries each fight's pictures in the fight's own file
 })(globalThis.REPLAY = globalThis.REPLAY || {});

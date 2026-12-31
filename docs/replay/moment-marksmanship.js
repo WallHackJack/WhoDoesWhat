@@ -15,7 +15,7 @@ moment('Hunter', 'Marksmanship', (me, K) => {
       if (s >= 0) { const N = crit ? 14 : 7, far = (crit ? Math.max(w * .55, 180) : 62) * (still ? 1 : ease(cl(s / .1))); c.globalAlpha = cl((1.6 - s) * 2) * .95; for (const [lw, col] of [[3, '#04070daa'], [1.3, '#eaf6ff']]) { c.lineWidth = lw; c.strokeStyle = col; c.beginPath(); for (let j = 0; j < N; j++) { let q = j / N * TAU + hash(p.e + j) * .4, X1 = b.mid, Y1 = b.ly; c.moveTo(X1, Y1); const L = far * (.4 + .6 * hash(p.e + j * 3)); for (let k = 0; k < 5; k++) { q += (hash(p.e + j * 9 + k) - .5) * .5; X1 += Math.cos(q) * L / 5; Y1 += Math.sin(q) * L / 5 * .75; c.lineTo(X1, Y1); } } c.stroke(); } c.fillStyle = '#04070d'; c.beginPath(); c.arc(b.mid, b.ly, crit ? 7 : 5, 0, TAU); c.fill(); }
       c.restore(); if (s < 0) return;
       if (!still && s < .8) { c.save(); c.globalAlpha = 1 - s / .8; c.translate(b.mid + 30 + s * 190, b.ly - 14 - s * 130 + s * s * 300); c.rotate(s * 22); c.fillStyle = '#d9a23c'; c.fillRect(-7, -2.5, 14, 5); c.fillStyle = '#8a5f1a'; c.fillRect(-7, -2.5, 3, 5); c.restore(); }
-      if (crit) K.rings(c, b, s, '#ff5a4a', 3, 28); K.stamp(c, b, s, crit ? { icon: 'Sniper Shot', txt: b.fmt(p.amt), k: 1, word: 'Bullseye!', hold: 1.6 } : { icon: 'Sniper Shot', txt: b.fmt(p.amt), k: 3, small: true, hold: 1.2 }); },
+      if (crit) K.rings(c, b, s, '#ff5a4a', 3, 28); K.stamp(c, b, s, crit ? { icon: 'Sniper Shot', txt: b.fmt(p.amt) + '!', k: 1, word: 'Bullseye!', hold: 1.6 } : { icon: 'Sniper Shot', txt: b.fmt(p.amt), k: 3, small: true, hold: 1.2 }); },
   };
 });
 })(globalThis.REPLAY);
