@@ -66,9 +66,21 @@ WDW.replayGo = function (boss, who, t) {
   const i = shown ? WDW.pullAt(shown.result.pulls, boss) : -1;
   if (i < 0) return;
   const name = who.replace(/\.\w+$/, '').split(' ')[0], one = Object.keys(shown.result.classes).find((w) => WDW.displayName(w).split(' ')[0] === name);
-  const keep = { who: one ? [name, shown.result.classes[one]] : null, ...(t ? { t } : { play: true }) };
-  if (i === at && frame) clear();
+  // The speed stays; without a zoom of its own the player starts close on whoever is watched.
+  let set = {};
+  try { set = { speed: own(frame.contentWindow.REPLAY.state()).speed }; } catch { /* None open yet. */ }
+  const keep = { ...set, who: one ? [name, shown.result.classes[one]] : null, ...(t ? { t } : { play: true }) };
+  clear();
   WDW.replayPlace({ at: i, keep });
+};
+
+// The tab is pressed while one raider's report on one fight is open, `from` as WDW.tempoHere() has it: the same fight, watching them.
+// Was it on that fight already, it stays at the moment it was left at.
+WDW.replayFrom = function ({ pull, who }) {
+  if (!shown || !pull || !who || !WDW.hasReplay(pull.enc) || (shown.all && !shown.all[WDW.pullKey(pull)])) return;
+  const here = WDW.replayHere(), same = here.pull && WDW.pullKey(here.pull) === WDW.pullKey(pull);
+  if (same && here.who === who.replace(/\.\w+$/, '').split(' ')[0]) return;
+  WDW.replayGo(pull, who, same && here.t < shown.all[WDW.pullKey(pull)].len ? here.t : 0);
 };
 
 // Asked for twice before it is there, the last one counts.

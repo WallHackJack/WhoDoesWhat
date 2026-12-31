@@ -1785,6 +1785,8 @@ WDW.tempoHere = function () {
   const one = fight >= 0 ? chosen : wanted, i = fight >= 0 ? fight : first;
   return { pull: shown.pulls[i], who: one === RAID || !one ? one : one.replace(/ (\w+)$/, '.$1') };
 };
+// One raider's report on one fight, if that is what is open.
+WDW.tempoOne = () => (shown && !WDW.nothingIn(shown) && fight >= 0 && chosen && chosen !== RAID ? WDW.tempoHere() : {});
 WDW.tempoGo = function (boss, who) {
   if (!shown || WDW.nothingIn(shown)) return;
   const i = WDW.pullAt(shown.pulls, boss), one = who.replace(RAIDER, '$1 $2');

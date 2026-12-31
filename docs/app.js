@@ -292,13 +292,18 @@ WDW.openTab = function (name) {
   WDW.replayTab(name === 'replay');
   $('switch').hidden = name !== 'tempo' || !$('fight-picks').children.length;
 };
-$('tabs').addEventListener('click', (e) => { if (e.target.id.startsWith('tab-')) { WDW.openTab(e.target.id.slice(4)); WDW.toTop(); } });
+// Pressed by hand, Replay goes to the fight and the raider whose report is open.
+function press(tab) {
+  if (tab === 'replay' && !$('tempo').hidden) WDW.replayFrom(WDW.tempoOne());
+  WDW.openTab(tab);
+  WDW.toTop();
+}
+$('tabs').addEventListener('click', (e) => { if (e.target.id.startsWith('tab-')) press(e.target.id.slice(4)); });
 $('tabs').addEventListener('keydown', (e) => {
   const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key], at = TABS.indexOf(document.activeElement.id.slice(4));
   if (!step || at < 0) return;
   const next = TABS[(at + step + TABS.length) % TABS.length];
-  WDW.openTab(next);
-  WDW.toTop();
+  press(next);
   $('tab-' + next).focus();
 });
 
