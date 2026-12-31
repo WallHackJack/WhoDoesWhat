@@ -42,7 +42,7 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
   // Taunt: as much threat as the most hated has, and he comes over for a while at least
   T.taunt = (u, len = 3, equal = true) => { if (equal) th[u][me] = Math.max(th[u][me], T.top(u)); who[u] = me; forced[u] = { i: me, to: g.t + len }; T.taunts[u] = busy = g.t; if (b.grab) b.grab(units[u]); };
   T.give = (u, i, len = 3) => { th[u][i] = Math.max(th[u][i], T.top(u) * 1.02); who[u] = i; forced[u] = { i, to: g.t + len }; };
-  // His threat is wiped (a boss's own move): he turns to the most hated of the others until somebody taunts. Another tank does after two seconds, and until the player had time to come back it costs no grade.
+  // His threat is wiped (a boss's own move): he turns to the most hated of the others until somebody taunts. Another tank does after two seconds, and neither that nor the player's way back costs any grade.
   T.lose = (u = M) => { const t = g.t; if (t - wiped[u] < 1) return; wiped[u] = t; const w = who[u], l = mates.filter((i) => alive(i) && i !== w && raid[i].role !== 'tank').sort((a, c) => th[u][c] - th[u][a]); th[u][w] = 0; for (const i of mates) if (raid[i].role === 'tank') th[u][i] = 0; forced[u] = null; if (l.length) { who[u] = l[0]; th[u][l[0]] = Math.max(th[u][l[0]], 1500); } hear('wiped', { u, i: who[u] }); };
   const choose = (u, t) => {
     const f = forced[u], l = living().filter(alive); if (f && t < f.to && alive(f.i)) { who[u] = f.i; return; } forced[u] = null;
@@ -50,7 +50,7 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
     for (const i of l) if (i !== who[u] && th[u][i] > th[u][who[u]] * PULL[raid[i].role] + 400) who[u] = i;
   };
   const mind = (t, dt) => {
-    let off = null; for (const u of units) { if (!says(u) || u.live || !g.up(u) || !there(u, t)) continue; choose(u.i, t); const w = who[u.i]; if (raid[w].role !== 'tank') off = off || u; if (u.i === M && t > 2 && !(who[M] !== me && t - wiped[M] < 12)) { T.all += dt; if (w === me) T.had += dt; } }
+    let off = null; for (const u of units) { if (!says(u) || u.live || !g.up(u) || !there(u, t)) continue; choose(u.i, t); const w = who[u.i]; if (raid[w].role !== 'tank') off = off || u; if (u.i === M && t > 2 && !(who[M] !== me && (t - wiped[M] < 12 || wiped[M] > 0 && raid[who[M]].role === 'tank'))) { T.all += dt; if (w === me) T.had += dt; } }
     if (off) { T.lost += dt; T.alert = { u: off.i, i: who[off.i] }; const o = mates.find((i) => raid[i].role === 'tank' && alive(i)); if (T.lost > (t - wiped[off.i] < 12 ? 2 : 5) && o !== undefined) T.give(off.i, o); } else { T.lost = 0; T.alert = null; }
   };
 
