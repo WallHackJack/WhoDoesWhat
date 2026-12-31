@@ -64,7 +64,7 @@ G.crew = (rows) => G.CREW.map(([cls, spec, role, , body], i) => ({ name: G.CREW.
 
 // Makes the engine's pull and the game's plan out of one: { D, plan }. `me` = whose place the player takes. What belongs to the boss is added by its own prepare().
 G.prepare = (P, me) => {
-  const B = G.boss, S0 = G.spec, LEN = P.len, MORE = 100, D = { ...P, kill: false }, end = LEN - 1.5, at = (rows, t) => { let i = 0; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; return rows[i]; };
+  const B = G.boss, S0 = G.spec, LEN = B.ends ? B.ends(P) : P.len, MORE = 100, D = { ...P, kill: false }, end = LEN - 1.5, at = (rows, t) => { let i = 0; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; return rows[i]; };
   // A slow kill needs more of the fight than the log has: what comes after `from` comes again, `gap` seconds after the end. move(row, lap) puts a place somewhere else that time.
   const { from, gap, move } = B.lap(P, end, at), span = end - from + gap, laps = []; for (let s = span; from + s < LEN + MORE; s += span) laps.push(s);
   const again = (l, place) => { const head = l.filter((r) => r[0] <= end), part = head.filter((r) => r[0] >= from); return head.concat(...laps.map((s, k) => part.map((r) => { const q = place && move ? move(r, k) : r.slice(); q[0] = r[0] + s; return q; }))); };

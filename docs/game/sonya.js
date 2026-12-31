@@ -1,6 +1,6 @@
 // Sonya Darkhallow: everything only she does. Her times and who was hit come from the pull, the rest is worked out live.
 // What a boss's file has to have: enc, id, name, raid; files = scripts of its own; reach = how near is melee; art = pictures of what hurts, by number; colors = of its casts; plain, dark (names); from = who does it if not the boss;
-// practice(), lap(), prepare() for the pull (pull.js); sim(g, s) with reset, where, away, up, minor, takes, tick, dangers, round and stepped if there are traps, keep, edge, drag, busy (the healers can't heal just now), casts, ill, lit, won (sim.js); view(g, v) with draw (view.js).
+// practice(), lap(), prepare() for the pull (pull.js), ends(P) if the fight is over before the log is; sim(g, s) with reset, where, away, up, minor, takes, tick, dangers, round and stepped if there are traps, keep, edge, drag, busy (the healers can't heal just now), casts, ill, lit, won (sim.js); view(g, v) with draw (view.js).
 (function (G) {
 'use strict';
 const PI = Math.PI, TAU = PI * 2, V = '#a04dff', KN = '#efe4ff';
