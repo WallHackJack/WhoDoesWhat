@@ -105,6 +105,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
       const l = living(), stops = []; for (let t = c.t + 5; t < Math.min(c.to, c.t + 20); t += 2) stops.push(plan.home(t)); const block = (i) => stops.filter((p) => dist(p, pos(i)) < BURN + 4).length, order = l.map((i) => ({ i, k: block(i) * 10 + Math.random() })).sort((a, b) => a.k - b.k).map((q) => q.i);
       c.who = [null, null, null, null]; if (!random) for (const h of c.hurt) if (h.k >= 0 && h.k < 4 && c.who[h.k] === null && l.includes(h.who) && !c.who.includes(h.who)) c.who[h.k] = h.who;
       for (let k = 0; k < 4; k++) if (c.who[k] === null) c.who[k] = order.find((i) => !c.who.includes(i)) ?? any(l.length ? l : [me]);
+      if (c.who.includes(me)) g.asked('Arcane Cascade', { to: c.t + 2.1 });
       c.spots = c.who.map((i) => ({ x: pos(i).x, z: pos(i).z })); for (let n = 0; n < 20; n++) c.spots.forEach((p, a) => c.spots.forEach((q, b) => { if (b <= a) return; const dx = q.x - p.x || .1 * (b - a), dz = q.z - p.z || .1, d = Math.hypot(dx, dz), m = Math.max(0, 3.4 - d) / 2 / d; p.x -= dx * m; p.z -= dz * m; q.x += dx * m; q.z += dz * m; }));
       c.out = images.map((u, k) => (u.spot ? { x: u.spot.x, z: u.spot.z } : beside(k))); c.slow = flawless ? [] : random ? c.who.filter((i) => i !== me && raid[i].role !== 'tank').slice(0, new Set(c.hurt.map((h) => h.who)).size) : []; c.next = c.t + 2;
     }
@@ -140,7 +141,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
 
       for (const q of g.runs) {
         if (t < q.a || t > q.a + DRY + .5) { if (t >= q.a) q.over = true; continue; }
-        if (!q.set) { q.set = true; q.next = q.a + .5; if (random) { q.bad = flawless ? [] : l.filter((i) => i !== me && raid[i].role !== 'tank').sort(() => Math.random() - .5).slice(0, q.bad.length); flee(q); } }
+        if (!q.set) { q.set = true; q.next = q.a + .5; g.asked('Inexorable Advance', { to: q.a + BEATS[3] + .1 }); if (random) { q.bad = flawless ? [] : l.filter((i) => i !== me && raid[i].role !== 'tank').sort(() => Math.random() - .5).slice(0, q.bad.length); flee(q); } }
         for (let n = 1; n < 4; n++) if (q.n < n && t >= q.a + BEATS[n]) { q.n = n; g.shake = { at: g.now, k: .4 }; for (let k = 0; k < 5; k++) { const p = lane(q.d, k, n); if (near(P, p, BLAST)) wound(3275 * soak(), 'Inexorable Advance', true); if (random) for (const i of q.bad) if (near(g.mates[i], p, BLAST)) wrong(i, .45, 'Inexorable Advance'); } if (n === 3 && random) { q.bad = []; flee(q); } }
         if (t >= q.next && t < q.a + DRY) { q.next += .5; if (inPool(q, P, t)) wound(750 * soak(), 'Overflowing Mana'); if (random) for (const i of l) if (i !== me && t > q.a + 11.5 && inPool(q, g.mates[i], t)) wrong(i, .1, 'Overflowing Mana'); }
       }
