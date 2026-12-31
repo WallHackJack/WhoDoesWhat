@@ -1,7 +1,9 @@
 // How much damage the teammates do. In a pull out of a log they do what the log says; here is what that leaves open:
 //   someone who fills in for another (G.fillWith) hits as hard as their own spec would where the other one stood, and the made-up practice raids do what the middle raider of each spec does;
 //   someone the log has dead, but who lives in this game, fights on: like the one of their role who hit most just then, at their own strength;
-//   "At their best" (how.best) lifts everybody to what only 1 in 20 of their spec reach on that boss. Whoever did more in the log keeps that.
+//   Damage "Top parsers" (how.damage 'top') lifts everybody to what only 1 in 20 of their spec reach on that boss, "Player best performance" ('own') to the best they themselves did on it in any raid kept
+//   in the visitor's browser (how.bests, from G.bests in pull.js). Who has no other kill of it there goes by how they compare with the usual on the other bosses, on average, but no higher than the top; who isn't known at all
+//   stays as in the log. Whoever did more in the log keeps that, but for those who fill in: by their own best they do that and no more. It goes with any choice of mechanics (how.mates).
 // A boss has the health they had without any of the last two, so a raid that does better kills sooner. The player's own damage is not touched, it is their spec's file.
 //
 // Where the numbers come from: the statistics Warcraft Logs shows everybody for the last two weeks of December 2026, the middle and the 95th percentile of each spec on these six bosses,
@@ -26,6 +28,20 @@ const MOST = 8; // nobody's hits grow by more than this
 // { usual, best } a second, or null for healers and what isn't known
 G.expects = (cls, spec, role, enc) => { const n = (USUAL[cls] || {})[spec], q = (HERE[enc] || {})[role]; return n && q ? { usual: n * q[0], best: n * q[0] * q[1] } : null; };
 
+// What somebody is to do on this boss, or 0 = no more than in the log
+const aim = (r, enc, damage, bests) => {
+  const e = G.expects(r.cls, r.spec, r.role, enc); if (!e) return 0; if (damage === 'top') return e.best; if (damage !== 'own') return 0;
+  const l = (bests || {})[[r.name, r.cls, r.spec].join('|')]; if (!l) return 0; const here = l[enc]; if (here && here[2].length > 1) return here[0];
+  let k = 0, n = 0; for (const id in l) { const q = +id !== enc && l[id][0] && G.expects(r.cls, r.spec, r.role, +id); if (q) { k += l[id][0] / q.usual; n++; } } return Math.max(here ? here[0] : 0, n ? Math.min(e.best, e.usual * k / n) : 0);
+};
+// How many times as much as an even share the other healers heal, where somebody plays a healer (healing.js). There is no more to heal than what hits the raid, so it is never much: the top a fifth more,
+// and by their own best as much more as that was above this log, up to the same.
+const FIFTH = 1.2;
+G.mending = (P, enc, { damage, bests } = {}) => P.raid.map((r, i) => {
+  if (r.role !== 'healer' || r.made && damage !== 'top') return 1; if (damage === 'top') return FIFTH; if (damage !== 'own') return 1;
+  const q = ((bests || {})[[r.name, r.cls, r.spec].join('|')] || {})[enc]; let n = 0; for (const h of P.heals || []) if (h[1] === i && h[0] <= P.len) n += h[3]; return q && n ? Math.max(1, Math.min(FIFTH, q[1] * P.len / n)) : 1;
+});
+
 const times = (hits, by) => hits.map((h) => { const k = by[h[1]]; if (!k || k === 1) return h; const q = h.slice(); q[2] = Math.max(1, Math.round(h[2] * k)); return q; });
 const sums = (hits, n, len) => { const s = Array(n).fill(0); for (const h of hits) if (h[0] <= len) s[h[1]] += h[2]; return s; };
 
@@ -42,8 +58,8 @@ G.level = (P, enc) => {
   return old.length ? before.concat(after).sort((a, b) => a[0] - b[0]) : after;
 };
 
-// And with what this game changes about them: `lives` = the log's deaths don't count, `best` = everybody at their best.
-G.rally = (P, hits, enc, { me, lives, best, pool }) => {
+// And with what this game changes about them: `lives` = the log's deaths don't count, `damage` = everybody at the top or at their own best.
+G.rally = (P, hits, enc, { me, lives, damage, bests, pool }) => {
   const n = P.raid.length, len = P.len; let all = hits;
   if (lives) {
     const gone = P.raid.map((r) => (r.dead || []).map((d) => [d[0], Math.min(d[1], len)]).filter((d) => d[1] - d[0] > 1)), down = (i, t) => gone[i].some((d) => t >= d[0] && t < d[1]), did = sums(hits, n, len), up = gone.map((l) => len - l.reduce((s, d) => s + d[1] - d[0], 0)), more = [];
@@ -57,11 +73,11 @@ G.rally = (P, hits, enc, { me, lives, best, pool }) => {
     });
     if (more.length) all = hits.concat(more).sort((a, b) => a[0] - b[0]);
   }
-  if (!best) return all;
+  const to = P.raid.map((r, i) => (i === me ? 0 : aim(r, enc, damage, bests))); if (!to.some(Boolean)) return all;
   // A raid this good is done sooner, and what counts is what they do until then: so when that is and how much more each has to do are worked out in turns.
   const S = G.spec, mine = S.role !== 'healer' && G.expects(S.cls, S.spec, S.role, enc), you = mine ? mine.usual : 0; let T = len, by = [];
   for (let k = 0; k < 6; k++) {
-    const did = sums(all, n, T); by = P.raid.map((r, i) => { const own = i !== me && G.expects(r.cls, r.spec, r.role, enc); return own && did[i] ? Math.min(MOST, Math.max(1, own.best * (r.spare || 1) * T / did[i])) : 1; });
+    const did = sums(all, n, T); by = P.raid.map((r, i) => { return to[i] && did[i] ? Math.min(MOST, Math.max(damage === 'own' && r.was ? 0 : 1, to[i] * (r.spare || 1) * T / did[i])) : 1; });
     let sum = 0, end = len; for (const h of all) { if (h[1] !== me) sum += h[2] * by[h[1]]; if (sum + you * h[0] >= pool) { end = h[0]; break; } } T = (T + Math.max(60, Math.min(len, end))) / 2;
   }
   return times(all, by);

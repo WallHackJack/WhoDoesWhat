@@ -46,12 +46,14 @@ G.menu = async (load) => {
     if (mine !== asked) return; own = got; $('as-was').textContent = k ? 'Same as the log' : 'Practice raid'; if (form.fill.value === 'guild') await members(); if (mine === asked) people();
   };
   const members = async () => { if (guild) return; try { guild = await G.guildies(); } catch (e) { console.error(e); guild = { people: [] }; } if (!guild.people.length) { form.fill.value = 'log'; form.fill[1].disabled = true; form.fill[1].parentNode.title = 'No raids kept in this browser yet'; } };
+  // Everybody's best takes a second or more to read the first time, so it begins as soon as it is chosen, and Pull waits for it.
+  let bests = null; const ownBest = () => (bests = bests || G.bests().catch((e) => { console.error(e); return {}; }).then((all) => { if (!Object.keys(all).length) { const q = form.damage[1]; q.disabled = true; q.parentNode.title = 'No raids kept in this browser yet'; if (q.checked) form.damage.value = 'log'; } return all; }));
   const face = async () => {
     const mine = ++asked, B = G.boss = G.BOSSES[form.boss.value] || G.BOSSES.sonya; go.disabled = true; document.title = $('title').textContent = B.name; $('place').textContent = B.raid; go.textContent = B.go || 'Pull'; $('menu').dataset.boss = B.id; stage.show(B); let l = []; try { l = await G.kills(B); } catch (e) { console.error(e); } if (mine !== asked) return;
     kills = l; form.pull.textContent = ''; kills.forEach((k, i) => form.pull.add(new Option(day(k.at), i))); form.pull.add(new Option('Practice pull', 'none')); const last = kept.pulls && kept.pulls[B.id], i = kills.findIndex((k) => k.key === last); if (last === 'none') form.pull.value = 'none'; else if (i >= 0) form.pull.value = i; await pick();
   };
 
-  form.mates.value = kept.mates || 'flawless'; form.health.value = kept.health === 'low' ? 'low' : 'full'; form.aims.value = kept.aims || 'log'; form.fill.value = kept.fill || 'log'; for (const k of ['healers', 'tanks']) form[k].value = [1, 2].includes(kept[k]) ? kept[k] : 0; form.boss.value = G.BOSSES[kept.boss] ? kept.boss : 'sonya'; kept.seed = kept.seed || 1;
+  if (kept.mates === 'best') { kept.mates = 'flawless'; kept.damage = 'top'; } /* one choice until version 77 */ form.mates.value = kept.mates || 'flawless'; form.damage.value = kept.damage || 'log'; if (form.damage.value === 'own') ownBest(); form.health.value = kept.health === 'low' ? 'low' : 'full'; form.aims.value = kept.aims || 'log'; form.fill.value = kept.fill || 'log'; for (const k of ['healers', 'tanks']) form[k].value = [1, 2].includes(kept[k]) ? kept[k] : 0; form.boss.value = G.BOSSES[kept.boss] ? kept.boss : 'sonya'; kept.seed = kept.seed || 1;
   form.pull.addEventListener('change', () => { kept.pulls = { ...kept.pulls, [G.boss.id]: kills[form.pull.value] ? kills[form.pull.value].key : 'none' }; save(); pick(); });
   form.addEventListener('change', (e) => {
     const n = e.target.name; if (n === 'boss') { kept.boss = form.boss.value; face(); }
@@ -59,11 +61,11 @@ G.menu = async (load) => {
     if (n === 'health') kept.health = form.health.value;
     if (n === 'fill') { kept.fill = form.fill.value; const mine = ++asked; if (form.fill.value === 'guild') { go.disabled = true; members().then(() => { if (mine === asked) own ? people() : pick(); }); } else if (own) people(); else pick(); }
     if (n === 'who') { kept.slot = +form.who.value; kept.name = own.raid[kept.slot].name; people(); $('raiders').querySelector(':checked').focus(); }
-    if (n === 'healers' || n === 'tanks') { kept[n] = +form[n].value; if (own && !go.disabled) people(); } if (n === 'mates' || n === 'aims') kept[n] = form[n].value; save();
+    if (n === 'healers' || n === 'tanks') { kept[n] = +form[n].value; if (own && !go.disabled) people(); } if (n === 'mates' || n === 'aims' || n === 'damage') kept[n] = form[n].value; if (n === 'damage' && kept.damage === 'own') ownBest(); save();
   });
   $('again').addEventListener('click', () => { kept.seed = 1 + Math.floor(Math.random() * 1e6); delete kept.name; delete kept.slot; if (pull) people(); save(); });
   await face(); go.focus({ preventScroll: true }); stage.begin(); G.guide.asked();
-  await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (pull && !go.disabled) ok(); })); save(); go.disabled = true; go.textContent = 'Loading…'; const own1 = G.boss.seat, me = own1 ? own1() : +form.who.value; stage.end(); G.closePacks();
-  return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, ...(own1 ? { mates: 'log', aims: 'log', healers: 0, tanks: 0, low: form.health.value === 'low' } : { mates: form.mates.value === 'log' ? 'log' : 'flawless', best: form.mates.value === 'best', aims: form.aims.value, healers: +form.healers.value, tanks: +form.tanks.value }) } };
+  await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (pull && !go.disabled) ok(); })); save(); go.disabled = true; go.textContent = 'Loading…'; const own1 = G.boss.seat, me = own1 ? own1() : +form.who.value; stage.end(); const known = !own1 && form.damage.value === 'own' ? await ownBest() : null, damage = form.damage.value; G.closePacks();
+  return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, ...(own1 ? { mates: 'log', aims: 'log', healers: 0, tanks: 0, low: form.health.value === 'low' } : { mates: form.mates.value === 'log' ? 'log' : 'flawless', damage, bests: known, aims: form.aims.value, healers: +form.healers.value, tanks: +form.tanks.value }) } };
 };
 })(globalThis.GAME = globalThis.GAME || {});

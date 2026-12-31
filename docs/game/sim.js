@@ -148,7 +148,7 @@ G.sim = (plan, how) => {
       if (m.dead) { m.v = 0; continue; }
       if (m.root > t) { m.v = m.led || 0; /* the boss's file walks them */ m.ox = m.x - l.x; m.oz = m.z - l.z; m.hurt = Math.max(0, m.hurt - .07 / THIN * dt); m.hp = cl((flawless || random ? .55 + .45 * (F.down(i, t) ? 1 : l.h) : l.h) - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp); continue; }
       if (m.fly) { if (t < m.fly.t + 1.2) { m.ox += m.fly.x * dt; m.oz += m.fly.z * dt; } else m.fly = null; }
-      let x = l.x, z = l.z, wx = 0, wz = 0, run = false; const cx = l.x + m.ox, cz = l.z + m.oz; if (m.lure && (t > m.lure.to || m.lure.q.shut)) m.lure = null;
+      let x = l.x, z = l.z, wx = 0, wz = 0, run = false; if (m.lure && (t > m.lure.to || m.lure.q.shut)) m.lure = null; if (m.lure) { m.ox = m.x - l.x; m.oz = m.z - l.z; } /* on an errand they go from where they are: the log's place may be running the other way */ const cx = l.x + m.ox, cz = l.z + m.oz;
       if (m.lure) { wx = m.lure.q.x - cx; wz = m.lure.q.z - cz; run = true; }
       else for (const h of heed) { if (h.only !== undefined && h.only !== i) continue; const q = h.from ? h.from(cx, cz) : h.q; let dx = cx - q.x, dz = cz - q.z, d = Math.hypot(dx, dz); if (d < .1) { dx = Math.cos(i * 2.4); dz = Math.sin(i * 2.4); d = 1; } if (h.bad.includes(i)) { if (d > h.r * .45 && d < 40) { wx -= dx / d; wz -= dz / d; run = true; } } else if (d < h.r) { const e = b.edge(cx, cz); if (e) { dx -= e[0] * d * 1.2; dz -= e[1] * d * 1.2; d = Math.hypot(dx, dz) || 1; } wx += dx / d; wz += dz / d; run = true; } }
       if (run) { const n = Math.hypot(wx, wz) || 1; const v = m.lure && m.lure.v || 8; m.ox += wx / n * v * dt; m.oz += wz / n * v * dt; }
