@@ -81,7 +81,7 @@ G.sim = (plan, how) => {
   // The player is still being run into the room (b.march): no step of their own yet, nothing on an enemy yet.
   g.marching = () => !!b.march && g.t < 0 && !g.over;
   g.why = (a, on) => {
-    const P = g.P, t = g.t, w = P.foe >= 0 && units[P.foe]; if (P.dead) return 'You are dead'; if (a.foe && g.marching()) return 'Not yet'; if (P.held && t < P.held.to) return P.held.why || "Can't do that while incapacitated"; if (P.fled > t && !a.fearless) return 'You are fleeing'; if (a.dagger) return 'Must have a Dagger equipped in the main hand'; if (a.no) return a.no; if (a.count && (P.used[a.name] || 0) >= a.count) return 'No charges remain';
+    const P = g.P, t = g.t, w = P.foe >= 0 && units[P.foe]; if (P.dead) return 'You are dead'; if (a.foe && g.marching()) return 'Not yet'; if (P.held && t < P.held.to) return P.held.why || "Can't do that while incapacitated"; if (P.fled > t && !a.fearless) return 'You are fleeing'; if (a.dagger) return 'Must have a Dagger equipped in the main hand'; if (a.no) return a.no; if (b.mute && b.mute(a)) return "Can't do that while silenced"; if (a.count && (P.used[a.name] || 0) >= a.count) return 'No charges remain';
     if (g.left(a.name) > 0 && !(a.name === 'Stealth' && P.stealth)) return 'Ability is not ready yet'; if (a.gcd !== false && P.gcd > t) return ' '; if (a.calm && t >= 0 && !P.stealth) return "You can't do that while in combat"; if (s.why) { const no = s.why(a, on); if (no) return no; }
     if (a.foe) { if (!w || !g.up(w)) return 'You have no target'; if (a.open && !P.stealth && !(s.opens && s.opens(a))) return 'Must be in Stealth'; if (a.ends && !P.points) return 'That ability requires combo points'; }
     if (lacks(a)) return `Not enough ${g.kind(a)}`; if (a.foe) { if (far(P.foe) > g.reach(a)) return 'Out of range'; if (!facing(P.foe)) return 'Target needs to be in front of you'; if (a.back && !behind(P.foe)) return 'You must be behind your target'; }
@@ -89,7 +89,7 @@ G.sim = (plan, how) => {
   };
   // How its button looks: 'no' = can't be used at all now, 'far' = out of range, 'off' = wrong side or not facing, 'poor' = energy, '' = ready (or only waiting for its cooldown)
   g.look = (a) => {
-    const P = g.P, w = P.foe >= 0 && units[P.foe]; if (P.dead || P.held && g.t < P.held.to || g.over || P.fled > g.t && !a.fearless || a.dagger || a.no || a.count && (P.used[a.name] || 0) >= a.count || a.calm && g.t >= 0 && !P.stealth) return 'no';
+    const P = g.P, w = P.foe >= 0 && units[P.foe]; if (P.dead || P.held && g.t < P.held.to || g.over || b.mute && b.mute(a) || P.fled > g.t && !a.fearless || a.dagger || a.no || a.count && (P.used[a.name] || 0) >= a.count || a.calm && g.t >= 0 && !P.stealth) return 'no';
     if (a.foe && (!w || !g.up(w)) || a.open && !P.stealth && !(s.opens && s.opens(a)) || a.ends && !P.points) return 'no'; const own = s.look ? s.look(a) : ''; if (own) return own; if (a.foe && far(P.foe) > g.reach(a)) return 'far';
     return lacks(a) ? 'poor' : a.foe && (!facing(P.foe) || a.back && !behind(P.foe)) ? 'off' : '';
   };
@@ -138,7 +138,7 @@ G.sim = (plan, how) => {
     const won = g.over === 'won', bad = won ? [] : b.dangers(t); // [{ q: a place, or from(x, z) => the nearest point of something long, r: how near is bad, bad: who stays in it all the same, soft, anyhow: also out of it in a fight with the log's mistakes }]
     const calm = flawless || random, heed = calm ? bad : bad.filter((h) => h.anyhow), round = b.round && !won ? b.round(t) : []; // round: small things to walk round, [{ q, r, free: who walks over it }]
     for (const m of g.mates) {
-      const i = m.i; if (i === me) continue; const l = b.whence && t < 0 ? b.whence(i, t) : F.at(raid[i].g, t); if (s.health) { /* they live or die by their healers */ } else if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead && !m.dead.kept) m.dead = null; // kept: the boss's file says so, whatever the log does
+      const i = m.i; if (i === me) continue; const l = b.whence && t < 0 ? b.whence(i, t) : b.seat ? b.seat(i, t) : F.at(raid[i].g, t); if (s.health) { /* they live or die by their healers */ } else if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead && !m.dead.kept) m.dead = null; // kept: the boss's file says so, whatever the log does
       if (m.dead) { m.v = 0; continue; }
       if (m.root > t) { m.v = m.led || 0; /* the boss's file walks them */ m.ox = m.x - l.x; m.oz = m.z - l.z; m.hurt = Math.max(0, m.hurt - .07 / THIN * dt); m.hp = cl((flawless || random ? .55 + .45 * (F.down(i, t) ? 1 : l.h) : l.h) - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp); continue; }
       if (m.fly) { if (t < m.fly.t + 1.2) { m.ox += m.fly.x * dt; m.oz += m.fly.z * dt; } else m.fly = null; }
@@ -208,6 +208,7 @@ G.sim = (plan, how) => {
   b = B.sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, roll, any, off, alive, flawless, random });
   Object.assign(g, { deal, miss, roll, facing, behind, near, keep: (x, z, m = 0) => b.keep(x, z, m) });
   g.halt = (t) => !!(b.busy && b.busy(t)); // the healers can't heal just now
+  g.resting = (t) => !!(b.resting && b.resting(t)); // the boss isn't swinging just now
   s = S.sim(g, { wound, deal, miss, roll, tell, near, living, pos, any, clamp: cl, units, raid, me, plan, flawless, random });
   Object.assign(g, { hang: b.hang, ill: b.ill, lit: b.lit, minor: b.minor, spec: s }); g.reset(); return g;
 };

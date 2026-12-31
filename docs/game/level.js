@@ -16,6 +16,7 @@ const USUAL = {
 // [how much of that on this boss, how many times as much the 95th percentile is]
 const HERE = {
   3345: { tank: [1, 1.6], melee: [1, 1.45], ranged: [1, 1.4] }, // Gharalis and Kathris: no statistics looked up, so this is a guess
+  3346: { tank: [1.19, 1.58], melee: [1.34, 1.45], ranged: [1.04, 1.42] }, // three kills of one guild, the second numbers are a guess
   3486: { tank: [1.45, 1.57], melee: [1.11, 1.45], ranged: [1.05, 1.43] }, 3487: { tank: [.7, 1.58], melee: [.9, 1.4], ranged: [.85, 1.42] }, 3489: { tank: [1.2, 1.6], melee: [1.01, 1.53], ranged: [1.15, 1.42] },
   3488: { tank: [1.5, 1.2], melee: [1.9, 1.12], ranged: [1.9, 1.12] }, // a guess: what it takes to beat him before he goes berserk at 8:30, as raids that kill him do
   3485: { tank: [1, 1.6], melee: [.81, 1.45], ranged: [.9, 1.42] }, // as Amethrax below; how far the best go beyond that is a guess
