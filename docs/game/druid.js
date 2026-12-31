@@ -118,7 +118,7 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might }) => {
   const flows = () => { if (Math.random() < 1 / 15 * (g.P.form === 'bear' ? 2.5 : 1) / 2 && g.t >= g.P.omen) { g.P.omen = g.t + 10; g.buff('Clearcasting', 15); } };
   const free = (a) => a.clear && g.P.buffs.Clearcasting, poised = (a) => a.power === 'energy' && g.P.buffs.Poised, physical = (by) => !(G.boss.dark && G.boss.dark.test(by)) && !/Blizzard|Snowdrift|Geode Pulse|Unstable Amethyst/.test(by);
   return G.caster(g, s, {
-    crit, might, reset(P) { P.form = ''; P.kept = null; P.maul = false; P.omen = -99; P.turned = -99; g.hots = []; g.storm = null; P.buffs['Gift of the Wild'] = { from: g.t, to: g.t + 3600 }; if (start) g.shift(start); P.turned = -99; },
+    crit, might, reset(P) { P.form = ''; P.kept = null; P.maul = false; P.omen = -99; P.turned = -99; g.hots = []; g.storm = null; P.buffs['Gift of the Wild'] = { from: g.t, to: g.t + 3600 }; const form = g.carry ? g.carry.was.form : start; if (form) g.shift(form); P.turned = -99; },
     speed: () => (g.P.stealth === 'Prowl' ? .7 : 1) * (g.P.buffs.Dash ? 1.6 : g.P.form === 'cat' ? 1 + T.swift : 1),
     press(a) { if (a.human && g.P.form) g.shift(''); return false; },
     cost: (a, n) => (!n ? n : free(a) ? 0 : poised(a) ? Math.max(0, n - 10) : n), paid(a) { if (free(a)) delete g.P.buffs.Clearcasting; else if (poised(a) && a.cost) delete g.P.buffs.Poised; }, missed: (name, paid) => { if (g.P.form === 'cat') g.energy(paid * .8 | 0); },
@@ -130,7 +130,7 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might }) => {
     swing(k, u) { if (g.P.form !== 'bear' || !g.P.maul) return false; g.P.maul = false; g.strike('Maul', g.maul || 428, { times: 2.3 }); g.give('rage', 5); return true; },
     struck() { flows(); if (g.P.form === 'bear') g.give('rage', 12 + (g.critted && T.frenzy ? 5 : 0)); /* a guess, 12 a swing */ if (stormy && Math.random() < .13) { const big = Math.random() < .4; g.deal(g.P.foe, 182 * g.roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } },
     tick(t) {
-      const P = g.P; if (t < 0 && P.form === 'cat' && P.energy >= 100 && !P.buffs.Poised) g.buff('Poised', 1e9); for (const w of g.wounds) { for (const k of ['rip', 'rake']) if (w[k]) w[k].n = w[k].size() * might(w[k].name); for (const k of ['faerie', 'roar']) if (w[k] && t > w[k].to) delete w[k]; }
+      const P = g.P; if (!g.fighting() && P.form === 'cat' && P.energy >= 100 && !P.buffs.Poised) g.buff('Poised', 1e9); for (const w of g.wounds) { for (const k of ['rip', 'rake']) if (w[k]) w[k].n = w[k].size() * might(w[k].name); for (const k of ['faerie', 'roar']) if (w[k] && t > w[k].to) delete w[k]; }
       for (const q of g.hots) if (t >= q.next && t <= q.to) { q.next += q.every; to(g, q.i, q.n, q.name); } g.hots = g.hots.filter((q) => t <= q.to); if (g.storm && t > g.storm.to) g.storm = null;
       if (P.buffs['Frenzied Regeneration'] && t >= P.nextFrenzied) { P.nextFrenzied += 1; const n = Math.min(10, P.rage); P.rage -= n; if (n) g.heal(n * D.frenzied * .7, 'Frenzied Regeneration'); }
     },

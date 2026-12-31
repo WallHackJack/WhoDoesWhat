@@ -42,7 +42,7 @@ G.view = (cv, g) => {
   const lift = (i, t) => (g.over === 'won' ? F.lift(i, g.won) * (1 - ease((g.now - g.ended) / .35)) : F.lift(i, t));
 
   function draw(dt) {
-    const t = Math.min(g.t, F.LEN - .5), P = g.P, cam3 = look, dead = P.dead, sinceEnd = g.over === 'won' ? g.now - g.ended : -1;
+    const t = G.boss.endless ? g.t : Math.min(g.t, F.LEN - .5), P = g.P, cam3 = look, dead = P.dead, sinceEnd = g.over === 'won' ? g.now - g.ended : -1;
     const ctx = { u: units.map((u) => g.state(u, t)), p: raid.map((r, i) => (i === me ? { x: P.x, z: P.z, f: P.f, h: P.hp / P.max, d: P.d, v: P.v } : { x: g.mates[i].x, z: g.mates[i].z, f: g.mates[i].f, h: g.mates[i].hp, d: g.mates[i].d, v: g.mates[i].v })) };
     dress(P.body || raid[me].body); marks.start(); glow.start(); dust.start();
     for (const u of units) { const b = ctx.u[u.i], seen = u.i ? 1 : b.seen * (g.veil ?? 1), on = F.here(u, t) && seen > .01; if (!on) { if (bodies[u.i]) bodies[u.i].root.visible = false; continue; } const o = bodyOf(u); o.root.visible = true; if (o.skins && o.was !== seen) { o.was = seen; o.skins.forEach((a, q) => { q.opacity = a * seen; }); }
