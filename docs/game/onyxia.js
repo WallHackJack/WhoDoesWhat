@@ -37,8 +37,8 @@ const lane = (q, a, b0) => { const R = REPLAY, far = Math.hypot(b0.x - a.x, b0.z
   const flown = (t) => { const s = t - q.t - OFF; return s <= 0 ? 0 : s >= over ? L : s < .5 ? FAST * s * s : s > over - .5 ? L - FAST * (over - s) ** 2 : FAST * (s - .25); };
   return Object.assign(q, { x: a.x, z: a.z, ux: (b.x - a.x) / L, uz: (b.z - a.z) / L, L, e, broad: (d) => 24 - 6 * R.ease((d - 38) / 26), front: (t) => Math.min(L + 16, R.lerp(-28, 20, R.ease(t - q.t)) + flown(t)) }); };
 
-// The run in from the bottom of the ramp, along the left wall as the raid does in all three kept kills: [x, z]
-const LEAD = 6, WAY_IN = [[-90, 2], [-64, -1], [-44, -13], [-27, -20], [-12, -22]], FROM = 1, OWN = 7;
+// The run in from the ramp, along the left wall as the raid does in all three kept kills: [x, z]
+const LEAD = 3, WAY_IN = [[-90, 2], [-64, -1], [-44, -13], [-27, -20], [4, -20]], RUN_IN = 28 /* yards of it the player does */, OWN = 7;
 const legs = WAY_IN.slice(1).map(([x, z], i) => Math.hypot(x - WAY_IN[i][0], z - WAY_IN[i][1])), upTo = (n) => legs.slice(0, n).reduce((a, b) => a + b, 0), LONG = upTo(legs.length);
 const inside = (d) => { let i = 0; d = Math.max(0, d); while (i < legs.length - 1 && d > legs[i]) d -= legs[i++]; const k = d / legs[i], [a, b] = WAY_IN[i], [x, z] = WAY_IN[i + 1]; return [a + (x - a) * k, b + (z - b) * k]; };
 const round = (d) => { let x = 0, z = 0; for (let k = -4; k <= 4; k++) { const p = inside(d + k); x += p[0]; z += p[1]; } return [x / 9, z / 9]; }; // the same without corners
@@ -126,8 +126,8 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
     const across = (l, p, t) => { if (!l) return p; const a = on(l, t), k = R.ease((t + .9) / .9); return { ...p, x: lerp(a.x, p.x, k), z: lerp(a.z, p.z, k), f: R.turn(a.f, p.f, k), v: a.v, d: a.d }; };
     const whence = (i, t) => across(plan.runup.raid[i], F.at(raid[i].g, t), t), hers = F.at(boss.g, 0).d - on(plan.runup.her, 0).d;
     // The player: an even run that slows to their own speed by the end
-    const far = LONG - upTo(FROM), quick = (far - OWN * .5) / (LEAD - .5), gone = (t) => { const s = t + LEAD, e = s - (LEAD - 1); return e < 0 ? quick * s : quick * s - (quick - OWN) * e * e / 2; };
-    const march = (t) => { const d = upTo(FROM) + gone(t), [x, z] = round(d), [a, b] = round(d - .5), [u, w] = round(d + .5); return { x, z, f: Math.atan2(-(w - b), u - a) }; };
+    const quick = (RUN_IN - OWN * .5) / (LEAD - .5), gone = (t) => { const s = t + LEAD, e = s - (LEAD - 1); return e < 0 ? quick * s : quick * s - (quick - OWN) * e * e / 2; };
+    const march = (t) => { const d = LONG - RUN_IN + gone(t), [x, z] = round(d), [a, b] = round(d - .5), [u, w] = round(d + .5); return { x, z, f: Math.atan2(-(w - b), u - a) }; };
     function where(t, p) { if (t < 0) { const q = across(plan.runup.her, p, t); q.d += hers; return q; } for (const q of g.flames || []) if (t > q.t - 2.1 && t < q.t + .3) p.f = R.turn(p.f, F.at(boss.g, q.t).f, cl((t - q.t + 2.1) / .5) * cl((q.t + .3 - t) / .2)); /* she turns to where the Flame Breath will go as she draws it */ for (const q of g.balls || []) if (q.aim && t > q.s && t < q.t + .4) { const w = q.out ? q : pos(q.who); p.f = R.turn(p.f, Math.atan2(-(w.z - p.z), w.x - p.x), cl((t - q.s) / .8) * cl((q.t + .4 - t) / .3)); } return p; }
     // How far off her nose somebody stands, in radians, and how far away
     const seen = (p) => { const b = g.boss; return { a: off(Math.atan2(-(p.z - b.z), p.x - b.x), b.f), d: dist(p, b) }; };
