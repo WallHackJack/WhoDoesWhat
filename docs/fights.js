@@ -52,7 +52,9 @@ const AIR = /^(?:Windfury|Grace of Air|Grounding|Windwall|Nature Resistance|Tran
 // No class has both.
 const CURES = new RegExp(`^(?:${WDW.DISPELS.join('|')})$`);
 // What hits an area: how soon after the press its damage can come, and for how long.
-const GROUND = { Consecration: [0.6, 10.7], Hurricane: [0.6, 10.7], Volley: [0.6, 10.7], Blizzard: [0.6, 10.7], 'Rain of Fire': [0.6, 10.7], Hellfire: [0.6, 15.7], Flamestrike: [-0.1, 10], 'Arcane Explosion': [-0.1, 1.5] };
+const GROUND = { Consecration: [0.6, 10.7], Hurricane: [0.6, 10.7], Volley: [0.6, 10.7], Blizzard: [0.6, 10.7], 'Rain of Fire': [0.6, 10.7], Hellfire: [0.6, 15.7], Flamestrike: [-0.1, 10], 'Arcane Explosion': [-0.1, 1.5],
+  // It waits up to a minute for someone to step on it, then burns for twenty seconds.
+  'Explosive Trap': [0, 82] };
 // Its damage goes by another name.
 const areaOf = (name) => (name === 'Hellfire Effect' ? 'Hellfire' : name);
 const TOTEM_SECONDS = 300, CRUSADER = 15;
@@ -472,6 +474,7 @@ WDW.fightReader = function (gaps = false) {
     // Put down just before the pull.
     if (!one) { one = laid(t - Math.max(0, soon), spell); all.push(one); all.sort((a, b) => a.t - b.t); }
     one.hits++;
+    one.first = one.first ?? t;
     one.last = t;
     one.amount += amount;
     if (crit) one.crits++;

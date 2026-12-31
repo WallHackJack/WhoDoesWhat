@@ -298,7 +298,7 @@ const AIMED = strikes('Aimed Shot', 'Aimed Shots');
 const VOLLEYS = ['Aimed Shot', 'Multi-Shot'], VOLLEY = own('Aimed and Multi-Shot', 7, { spells: VOLLEYS, shared: ['Strider Kick'], volley: true });
 const VOLLEYED = (weight, full) => rate('aimed', 'Aimed and Multi-Shots', VOLLEYS, weight, 1.5, full, 'They share a cooldown: press one of the two whenever it is ready.', { only: afar });
 sheet('beastmastery', 'Hunter', 'BeastMastery', 'Beast Mastery Hunter', 'damage', {
-  strikes: AIMED,
+  within: casting, strikes: AIMED,
   bars: [VOLLEY, ...SHOTS, press('Summon Hawk', 6), STUNG, ...HAND_BARS, ...HUNTING, own('Bestial Wrath', 120, { window: 18 }), PACE, own('Intimidation', 60), ELUNE, BREADTH, FRENZY],
   marks: [
     rate('hawk', 'Summon Hawks', 'Summon Hawk', 20, 2.5, 7.4, 'Keep two hawks out: call one whenever it is ready.', { only: knows('Summon Hawk') }), STING(16),
@@ -308,7 +308,7 @@ sheet('beastmastery', 'Hunter', 'BeastMastery', 'Beast Mastery Hunter', 'damage'
   medals: [['Falconer', 'hawk', 7.4, 'A hawk nearly every time one was ready']],
 });
 sheet('marksmanship', 'Hunter', 'Marksmanship', 'Marksmanship Hunter', 'damage', {
-  strikes: AIMED,
+  within: casting, strikes: AIMED,
   bars: [VOLLEY, own('Sniper Shot', 18), press('Arcane Shot', 4.5), ...SHOTS, STUNG, ...HAND_BARS, ...HUNTING, PACE, ELUNE, BREADTH, FRENZY],
   marks: [
     rate('sniper', 'Sniper Shots', 'Sniper Shot', 16, 1, 2.9, ready('Sniper Shot'), { only: knows('Sniper Shot') }),
@@ -319,7 +319,7 @@ sheet('marksmanship', 'Hunter', 'Marksmanship', 'Marksmanship Hunter', 'damage',
   medals: [['One shot', 'sniper', 2.9, 'Sniper Shot nearly every time it was ready']],
 });
 sheet('survival', 'Hunter', 'Survival', 'Survival Hunter', 'damage', {
-  strikes: strikes('Raptor Strike', 'Raptor Strikes'),
+  within: casting, strikes: strikes('Raptor Strike', 'Raptor Strikes'),
   bars: [...HAND_BARS, VOLLEY, own('Summon Hawk', 6), ...SHOTS, STUNG, onBoss('Immolation Trap'), ...HUNTING, PACE, ELUNE, BREADTH, FRENZY],
   marks: [
     ...HAND, STING(16), ifKnown(kept('trap', 'Immolation Trap', 'Immolation Trap', 8, 0.05, 0.6), 'Immolation Trap'),
@@ -481,14 +481,14 @@ const tending = (weight, zero, full) => ({
   },
   fix: (m) => `You were casting ${percent(m.value)} of the time that somebody was under 80% health.` + (m.hole && m.hole[1] - m.hole[0] > 3 ? ` The longest wait was ${Math.round(m.hole[1] - m.hole[0])} seconds, at ${clock(m.hole[0])}.` : ''),
 });
-const GIVES_MANA = ['Potion', 'Mana Tide Totem'];
+const GIVES_MANA = ['Potion', 'Mana Tide Totem', 'Burst of Knowledge', 'Serenity'];
 const reserves = (weight, list) => ({
   ...big(weight, list), zero: 0,
   get(look, within, kit) {
     const mana = (look.detail.mana || {})[look.who], left = mana && mana.at.length > 4 ? mana.at.map(([t, now, cost]) => [t, (now - (cost || 0)) / mana.cap]) : null;
     const from = !left ? 0 : left.some(([, n]) => n < 0.5) ? left.find(([, n]) => n < 0.7)[0] : Infinity, end = within.length ? within.at(-1)[1] : 0, missed = [];
     let used = 0, possible = 0;
-    for (const { name, spells, cooldown, resets, shared, ifSeen } of list) {
+    for (const { name, spells, cooldown, resets, shared, ifSeen } of [...list, ...WDW.trinketsOn(look, list)]) {
       if (ifSeen && !(kit && spells.some((s) => kit.has(s)))) continue;
       const u = look.uses(spells, cooldown, resets, shared), room = GIVES_MANA.includes(name) ? Math.max(0, Math.ceil((end - 20 - from) / cooldown)) : Infinity, could = Math.max(u.used, Math.min(u.possible, room));
       used += u.used;
@@ -671,8 +671,9 @@ sheet('restoshaman', 'Shaman', 'Restoration', 'Restoration Shaman', 'healer', {
 
 WDW.SHEETS.push(...sheets);
 // Any druid may stop for one. Only shown where they did, and never graded.
-const AREAS = { Druid: ['Hurricane'], Hunter: ['Volley'], Mage: ['Blizzard', 'Flamestrike', 'Arcane Explosion'], Warlock: ['Rain of Fire', 'Hellfire'] };
+const AREAS = { Druid: ['Hurricane'], Hunter: ['Volley', 'Explosive Trap'], Mage: ['Blizzard', 'Flamestrike', 'Arcane Explosion'], Warlock: ['Rain of Fire', 'Hellfire'] };
 for (const s of WDW.SHEETS) for (const name of AREAS[s.className] || []) s.bars.push({ name, spells: [name], ground: true, optional: true });
+for (const s of WDW.SHEETS) if (s.className === 'Hunter') s.bars.push({ name: 'Frost Trap', spells: ['Frost Trap'], ground: true, optional: true, ice: true }, ...(s.key === 'survival' ? [] : [onBoss('Immolation Trap', { optional: true })]));
 // Area damage that did at least as much as their single target is good play (Jack), so nothing
 // else is asked for meanwhile. The cat has its own way of saying so (sheets.js).
 for (const s of WDW.SHEETS) if (AREAS[s.className] && s.role === 'damage' && s.key !== 'cat') {

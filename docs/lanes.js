@@ -429,6 +429,12 @@ const TALENTED = ['Swiftmend', 'Wild Growth', "Nature's Swiftness", 'Insect Swar
   'Bestial Wrath', 'Intimidation', 'Power Infusion', 'Inner Focus', 'Penance', 'Pain Suppression', 'Prayer of Mending', 'Mind Flay', 'Arcane Power', 'Presence of Mind', 'Combustion', 'Blast Wave', 'Ice Barrier', 'Cold Snap', 'Amplify Curse', 'Siphon Life', 'Conflagrate', 'Shadowburn'];
 // Every press of these in our logs was with that item on.
 const TRINKETS = { "Blackhand's Breadth": 13965, Serenity: 272439, 'Damage Sigmoid': 272437, 'Eye of the Beast': 13968, 'Analyzing Weaknesses': 272438, 'Burst of Knowledge': 11832 };
+// On-use trinkets worn in this pull and not in the list already: asked of whoever wore one,
+// pressed or not (Jack).
+WDW.trinketsOn = function (look, list) {
+  const worn = new Set((look.detail.gear[look.who] || []).map(([item]) => item));
+  return WDW.COOLDOWNS.filter((c) => worn.has(TRINKETS[c.name]) && !list.some((x) => x.name === c.name));
+};
 WDW.findLacks = function (pulls) {
   const pressed = {}, all = pulls.map((p) => p.detail).filter(Boolean);
   for (const d of all) for (const who in d.spec) {
@@ -451,6 +457,8 @@ WDW.unsaid = (look, spells, on) => !!look.detail.gaps && on === 'self' && spells
 // saw them use is one they may not have.
 WDW.kits = function (pulls) {
   const kits = {};
+  // A trinket they wore counts as theirs, even if it was never pressed all night (Jack).
+  for (const { detail } of pulls) if (detail) for (const who in detail.gear) for (const name in TRINKETS) if ((detail.gear[who] || []).some(([item]) => item === TRINKETS[name])) (kits[who] = kits[who] || new Set()).add(name);
   for (const { detail } of pulls) if (detail) {
     for (const c of detail.casts) (kits[c.who] = kits[c.who] || new Set()).add(detail.spells[c.spell]);
     // A Warcraft Logs report has no presses from between fights, only what they left.

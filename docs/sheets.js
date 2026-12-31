@@ -54,7 +54,7 @@ const big = (weight, list) => ({
   get(look, within, kit) {
     let used = 0, possible = 0;
     const missed = [];
-    for (const { name, spells, cooldown, resets, shared, ifSeen } of list) {
+    for (const { name, spells, cooldown, resets, shared, ifSeen } of [...list, ...WDW.trinketsOn(look, list)]) {
       if (ifSeen && !(kit && spells.some((s) => kit.has(s)))) continue;
       const u = look.uses(spells, cooldown, resets, shared);
       used += u.used;
@@ -316,23 +316,42 @@ WDW.hops = function (look) {
 // The same for those who need no other form for it: { from, to, rate, usual, worth } for every
 // stretch of nothing but area spells, from the first press to the next of anything else, with up
 // to three idle seconds on either side. It has to hit two enemies or more.
-const AREA = ['Hurricane', 'Volley', 'Blizzard', 'Rain of Fire', 'Hellfire', 'Flamestrike', 'Arcane Explosion'], IDLE = 3;
+const AREA = ['Hurricane', 'Volley', 'Blizzard', 'Rain of Fire', 'Hellfire', 'Flamestrike', 'Arcane Explosion', 'Explosive Trap', 'Frost Trap'], IDLE = 3;
+// Frost Traps by whom they slowed, in the same shape as what burns: the ice lasts half a minute
+// from the first to step on it. There is no damage to it.
+WDW.frosted = function (look) {
+  if (look.iced) return look.iced;
+  const all = look.casts(['Frost Trap']).map((c) => ({ t: c.t, spell: 'Frost Trap', last: c.t, hits: 0, crits: 0, amount: 0, foes: new Set() }));
+  for (const a of look.detail.auras) {
+    if (a.by !== look.who || look.name(a.spell) !== 'Frost Trap' || a.on === look.who) continue;
+    let one = all.findLast((g) => g.t <= a.from + 0.1 && a.from - g.t < 92);
+    if (!one) { one = { t: a.from - 1, spell: 'Frost Trap', last: 0, hits: 0, crits: 0, amount: 0, foes: new Set() }; all.push(one); all.sort((x, y) => x.t - y.t); }
+    one.foes.add(a.on);
+    one.hits = one.foes.size;
+    one.first = Math.min(one.first ?? a.from, a.from);
+    one.last = Math.max(one.last, a.to);
+  }
+  return look.iced = all;
+};
 WDW.sweeps = function (look) {
   if (look.swept) return look.swept;
-  const { seconds } = look.detail, all = look.mine.filter((c) => c.t >= 0 && !WDW.SPELLS[c.spell] && look.name(c.spell) !== 'Auto Shot').sort((a, b) => a.t - b.t), laid = look.detail.ground[look.who] || [], out = [];
+  const { seconds } = look.detail, all = look.mine.filter((c) => c.t >= 0 && !WDW.SPELLS[c.spell] && look.name(c.spell) !== 'Auto Shot').sort((a, b) => a.t - b.t), laid = [...look.detail.ground[look.who] || [], ...WDW.frosted(look)], out = [];
   let done = 0;
   all.forEach((c, i) => {
     const name = look.name(c.spell), began = Math.max(0, Math.min(c.begun, c.t)), next = all[i + 1] ? Math.max(c.t, Math.min(all[i + 1].begun, all[i + 1].t)) : seconds;
     const g = laid.find((x) => x.spell === name && Math.abs(x.t - c.t) < 0.3), held = WDW.CHANNELS.includes(name) && look.auras([name], 'self', 'me').find((a) => Math.abs(a.from - c.t) < 0.6);
     const ends = Math.min(next, Math.max(c.t + 1.5, held ? held.to : WDW.CHANNELS.includes(name) && g ? g.last : 0));
     if (AREA.includes(name)) {
-      const from = Math.max(began - IDLE, Math.min(began, done)), to = Math.min(next, ends + IDLE), last = out.at(-1), foes = g ? g.foes.size : 0;
-      if (last && from - last.to < 0.5) { last.to = to; last.foes = Math.max(last.foes, foes); } else out.push({ from, to, foes });
+      const from = Math.max(began - IDLE, Math.min(began, done)), to = Math.min(next, ends + IDLE), last = out.at(-1), foes = g ? g.foes.size : 0, trap = name === 'Explosive Trap' && g && g.hits ? [g] : [], iced = name === 'Frost Trap' && foes > 1;
+      if (last && from - last.to < 0.5) { last.to = to; last.foes = Math.max(last.foes, foes); last.traps.push(...trap); last.iced = last.iced || iced; } else out.push({ from, to, foes, traps: trap, iced });
     }
     done = ends;
   });
   const usual = rateOver(look, WDW.spans.without(WDW.spans.without(look.spans, look.elsewhere), WDW.spans.union(out.map((h) => [h.from, h.to]))));
-  return look.swept = out.map((h) => { const rate = rateOver(look, [[h.from, h.to]]); return { ...h, rate, usual, worth: usual > 0 && h.foes > 1 && rate >= usual }; });
+  return look.swept = out.map((h) => { // A trap goes on burning while they shoot: that counts for the press as well. Slowing a pack is for the raid, whatever it does for damage.
+    const after = h.traps.reduce((n, g) => n + g.amount * Math.max(0, Math.min(1, (g.last - Math.max(h.to, g.first)) / (g.last - g.first || 1))), 0), rate = rateOver(look, [[h.from, h.to]]) + after / (h.to - h.from || 1);
+    return { ...h, rate, usual, worth: h.iced || (usual > 0 && h.foes > 1 && rate >= usual) };
+  });
 };
 // Whichever of the two fits how they fought, and when it was worth it.
 WDW.trips = (look) => (look.casts(CAT_PRESSES).length < 8 ? WDW.sweeps(look) : WDW.hops(look));
