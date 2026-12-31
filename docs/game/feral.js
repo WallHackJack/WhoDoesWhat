@@ -23,15 +23,15 @@ const BARS = [
 ];
 const page = (o) => BARS.map((q) => (q[1] in o ? o[q[1]] : null));
 const PAGES = {
-  cat: page({ 's-KeyE': 'Prowl', KeyQ: 'Ferocious Bite', KeyE: 'Claw', KeyR: 'Rake', KeyF: 'Feral Charge (Cat)', Digit1: 'Ravage', Digit2: 'Cower', Digit3: 'Rip', Digit4: 'Dash', 's-M5': 'Cat Form', M5: 'Shred', 's-M3': 'Prowl', M3: '', M4: 'Shifting Power' }),
+  cat: page({ 's-KeyE': 'Prowl', KeyQ: 'Ferocious Bite', KeyE: 'Claw', KeyR: 'Rake', KeyF: 'Feral Charge (Cat)', Digit1: 'Pounce', Digit2: 'Cower', Digit3: 'Rip', Digit4: 'Dash', 's-M5': 'Cat Form', M5: 'Shred', 's-M3': 'Prowl', M3: '', M4: 'Shifting Power' }),
   bear: page({ KeyQ: 'Maul', KeyE: 'Swipe', KeyR: 'Demoralizing Roar', KeyF: 'Feral Charge (Bear)', Digit1: 'Frenzied Regeneration', Digit2: 'Enrage', Digit3: 'Bash', Digit4: '', M5: 'Maul', 's-M3': '', M3: '', M4: 'Cat Form' }),
 };
-// The big and the small row of his cooldown display, with Rip first.
-const WATCH = [['Rip', 'Rake', 'Shifting Power', 'Faerie Fire', 'Barkskin', 'Dash', "Elune's Light", 'Thistle Tea'], ['Feral Charge (Cat)', 'Bash', 'Growl', 'Challenging Roar', 'Frenzied Regeneration', 'Tranquility', 'Innervate', 'Rebirth']];
+// The big and the small row of his cooldown display, with Rip, Clearcasting and Poised.
+const WATCH = [['Rip', 'Rake', 'Clearcasting', 'Poised', 'Shifting Power', 'Faerie Fire', 'Barkskin', 'Dash'], ['Feral Charge (Cat)', 'Bash', "Elune's Light", 'Thistle Tea', 'Frenzied Regeneration', 'Tranquility', 'Innervate', 'Rebirth']];
 
 G.SPECS.feral = G.druidSpec({
   id: 'feral', woes: { 'Rip': 'No rip', 'Ferocious Bite': 'All bark' }, spec: 'Feral', role: 'melee', body: 'leather', points: true, abilities: A, bars: BARS, pages: PAGES, watch: WATCH, called: { 'Thistle Tea': 'Restore Energy' },
-  ready: (P) => [P.buffs.Clearcasting && ['Next ability is free: Shred', 'Shred', '#7fd8ff', P.buffs.Clearcasting], P.form === 'cat' && P.points === 5 && ['5 combo points', 'Rip', '#ff5a3c', null]].filter(Boolean),
+  ready: (P) => [P.buffs.Clearcasting && ['The next ability is free', 'Clearcasting', '#7fd8ff', P.buffs.Clearcasting], P.buffs.Poised && ['The next ability costs 10 less', 'Poised', '#ffd23c', null], P.form === 'cat' && P.points === 5 && ['5 combo points', 'Rip', '#ff5a3c', null]].filter(Boolean),
   grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [], wounds: { rip: 'Rip', rake: 'Rake', faerie: 'Faerie Fire' } },
   sim(g, s) {
     const crit = (name) => (name === 'Ferocious Bite' ? .46 : name === 'Wrath' || name === 'Starfire' || name === 'Moonfire' ? .1 : g.P.form === 'bear' ? .24 : .37) + G.kitCrit(g.P), might = () => 1 + G.kitMight(g.P);
