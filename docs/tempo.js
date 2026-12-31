@@ -217,10 +217,22 @@ function couldArmor(detail) {
   return count('Druid') > 0 || count('Warlock') > 1;
 }
 // What is kept on somebody, and all red where that one was never put up by a raid that could.
+// The number is how much of the raid's damage went into something with it on, and none at all is red,
+// paladin or not (Jack).
+function damagedUnder(look, bar, on, row) {
+  const { detail } = look, got = WDW.damageUnder(detail, bar.spells, { guid: on === 'boss' ? undefined : on }), cost = el('div', 'cost', percent(got.share)), most = got.missed.slice(0, 3).map(([name, n]) => `${name} ${percent(n / got.all)}`);
+  row.querySelector('.cost').replaceWith(cost);
+  WDW.tip(cost, { name: `${bar.name}: ${percent(got.share)}`, line: `Of all the damage the raid did${on === 'boss' ? '' : ' to this boss'}, this much went into something that had it on.${on === 'boss' ? ' The bar shows the main target only.' : ''}${on === 'boss' && most.length ? ` Damage without it, out of all of it: ${most.join(', ')}.` : ''}` });
+  if (!bar.wanted || look.up(bar.spells, on, 'anyone').length) return row;
+  const paladins = raidersOf(detail).some((who) => shown.classes[who] === 'Paladin');
+  row.querySelector('.track').append(el('b', 'unpressed', WDW.damageUnder(detail, bar.spells).share > 0.005 ? `Never on ${on === 'boss' ? 'the main target' : 'this boss'}` : paladins ? 'Nobody judged it' : 'No paladin in the raid to judge it'));
+  return problem(row);
+}
 function keptLane(look, bar, on, ...rest) {
   // A warrior's own row counts them as well, unless a rogue's Expose Armor, which has none, was up.
   if (bar.name === 'Sunder Armor' && !bar.stacks && !look.up(['Expose Armor'], on, 'anyone').length) bar = { ...bar, stacks: 5 };
   const row = keptRow(look, bar, on, ...rest);
+  if (bar.byDamage) return damagedUnder(look, bar, on, row);
   if (bar.name !== WDW.LESS_ARMOR.name || look.up(bar.spells, on, 'anyone').length || !couldArmor(look.detail) || WDW.unsaid(look, bar.spells, on)) return row;
   // Where a fight has several bosses, this may be about just one of them.
   const others = on === 'boss' ? [] : look.bosses.filter((b) => b.guid !== on && look.up(bar.spells, b.guid, 'anyone').length).map((b) => b.name);
@@ -1256,14 +1268,17 @@ function nearLanes(look, sheet) {
 // What others keep on the boss that makes this raider hit harder, there or not: missing is
 // the point. On whoever the main target is. Shadow Weaving, Improved Scorch and the like
 // only help the one who cast them on Forever, so those stay with their own.
+const WISDOM = 'Judgement of Wisdom';
 function helpsOf(sheet, look) {
   const judged = [];
   // Whichever a paladin's Judgement left on it, each on a row of its own.
   if (sheet.className === 'Paladin' && look) judged.push(...WDW.JUDGED.filter((name) => look.up([name], 'boss', 'anyone').length));
+  // For everyone with mana who hits the boss, there or not. A healer only if they did.
+  if (!['Rogue', 'Warrior'].includes(sheet.className) && !judged.includes(WISDOM) && (!look || (look.bosses.length > 0 && (sheet.role !== 'healer' || look.bosses.some((b) => ((look.detail.tally[look.who] || {}).to || {})[b.guid] > 0))))) judged.unshift(WISDOM);
   if (sheet.role === 'healer') return judged;
   const physical = sheet.melee || sheet.className === 'Hunter', names = physical ? ['Sunder Armor', WDW.LESS_ARMOR.name] : ['Curse of the Elements'];
   if (sheet.className === 'Hunter') names.push("Hunter's Mark");
-  if (sheet.className === 'Paladin') names.push(...new Set(['Judgement of the Crusader', ...judged]));
+  if (sheet.className === 'Paladin') names.push(...new Set(['Judgement of the Crusader', ...judged])); else names.push(...judged);
   if (sheet.className === 'Shaman' && physical) names.push('Curse of the Elements');
   // One that is this raider's own job is with their rotation, graded.
   // A warlock's own Curse of the Elements has its row there already.
@@ -1273,10 +1288,10 @@ function helpsOf(sheet, look) {
 function helpLanes(look, names) {
   const used = (name) => look.up([name], 'boss', 'anyone').length > 0;
   return names.map((name) => {
-    let bar = WDW.RAID_DEBUFFS.find((d) => d.name === name) || { name, spells: [name] };
+    let bar = WDW.RAID_DEBUFFS.find((d) => d.name === name) || { name, spells: [name], byDamage: WDW.JUDGED.includes(name) };
     // A rogue's Expose Armor does the same job.
     if (name === 'Sunder Armor' && used('Expose Armor')) bar = used(name) ? { name: 'Sunder, Expose Armor', spells: [name, 'Expose Armor'] } : { name: 'Expose Armor', spells: ['Expose Armor'] };
-    return keptLane(look, { ...bar, by: 'anyone', says: `${bar.each ? bar.says : "Anyone's counts"}, on whoever is the main target. An icon is this raider's own cast, a plain mark somebody else's. ${WDW.JUDGED.includes(name) ? 'The grade asks for any one judgement' : 'Shown, not graded'}` }, 'boss');
+    return keptLane(look, { ...bar, by: 'anyone', says: `${bar.each ? bar.says : "Anyone's counts"}, on whoever is the main target. An icon is this raider's own cast, a plain mark somebody else's. ${WDW.JUDGED.includes(name) ? "A paladin's grade asks for any one judgement" : 'Shown, not graded'}` }, 'boss');
   });
 }
 
@@ -1577,8 +1592,8 @@ function debuffBox(look) {
   const boss = look.bosses[target] || (follow ? null : look.bosses[0]), on = boss ? boss.guid : 'boss';
   const reach = (afar) => (boss && look.bosses.length > 1 ? WDW.spans.cross(WDW.spans.cross(afar ? WDW.spans.union([...boss.melee, ...(boss.shot || [])]) : boss.melee.length ? boss.melee : look.open, [[0, boss.died ?? seconds]]), look.main(boss)) : afar ? look.afar : look.open);
   const seen = (d) => look.up(d.spells, on, 'anyone').length > 0;
-  const lanes = WDW.RAID_DEBUFFS.filter((d) => seen(d) || (d === WDW.LESS_ARMOR && couldArmor(detail))).map((d) => keptLane(look, { ...d, by: 'anyone' }, on, reach(d.afar)));
-  const missing = WDW.RAID_DEBUFFS.filter((d) => ['Sunder Armor', WDW.LESS_ARMOR.name, 'Curse of the Elements', 'Judgement of Wisdom'].includes(d.name) && !seen(d) && !(d === WDW.LESS_ARMOR && couldArmor(detail))).map((d) => d.name);
+  const lanes = WDW.RAID_DEBUFFS.filter((d) => seen(d) || d.wanted || (d === WDW.LESS_ARMOR && couldArmor(detail))).map((d) => keptLane(look, { ...d, by: 'anyone' }, on, reach(d.afar)));
+  const missing = WDW.RAID_DEBUFFS.filter((d) => ['Sunder Armor', WDW.LESS_ARMOR.name, 'Curse of the Elements'].includes(d.name) && !seen(d) && !(d === WDW.LESS_ARMOR && couldArmor(detail))).map((d) => d.name);
   const button = (index, text) => {
     const pick = el('button', 'quiet', text);
     pick.type = 'button';

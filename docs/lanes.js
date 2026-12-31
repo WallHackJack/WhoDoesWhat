@@ -64,6 +64,32 @@ WDW.overMana = function (look, c) {
   return { given: Math.round(given), over: Math.round(got.over), lucky: Math.round(lucky), lost, bad: lost >= 0.2 };
 };
 
+// How much of the raid's damage went into enemies while one of these was on them (Jack, of a paladin's
+// judgements): { share, on, all, missed: [[name, damage without it]] }, most first. `by` is whose, or
+// anybody's; `guid` one enemy alone; `when` the spans that count. When the damage was done comes from
+// the enemies' health, which every raid has.
+WDW.damageUnder = function (detail, spells, { by, guid, when = [[0, detail.seconds]] } = {}) {
+  let on = 0, all = 0;
+  const missed = {};
+  for (const u of detail.units.values()) {
+    if (!u.damage || (guid && u.guid !== guid)) continue;
+    // A stretch for every loss of health. Healed or grown full again is no damage.
+    const hp = u.hp, drops = [];
+    for (let i = 1; i < hp.length; i++) if (hp[i][1] < hp[i - 1][1]) drops.push([hp[i - 1][0], hp[i][0], hp[i - 1][1] - hp[i][1]]);
+    // What it had lost when first seen, unless it came that way.
+    if (hp.length && hp[0][1] < 1 && (1 - hp[0][1] + drops.reduce((n, d) => n + d[2], 0)) * u.max <= u.damage * 1.1) drops.push([Math.max(0, hp[0][0] - 1), hp[0][0] + 0.01, 1 - hp[0][1]]);
+    if (hp.length && u.died > hp.at(-1)[0]) drops.push([hp.at(-1)[0], u.died, hp.at(-1)[1]]);
+    if (!drops.length) drops.push([hp.length ? hp[0][0] : 0, Math.max(u.died ?? 0, (hp.length ? hp.at(-1)[0] : detail.seconds)) + 0.5, 1]);
+    const sum = drops.reduce((n, d) => n + d[2], 0) || 1, up = union(detail.auras.filter((a) => a.on === u.guid && (!by || a.by === by) && spells.includes(detail.spells[a.spell])).map((a) => [a.from, a.to]));
+    for (const [a, b, lost] of drops) {
+      const wide = Math.max(0.01, b - a), did = u.damage * lost / sum * length(cross([[a, a + wide]], when)) / wide, under = did * (length(cross(cross(up, when), [[a, a + wide]])) / (length(cross([[a, a + wide]], when)) || 1));
+      all += did; on += under;
+      missed[u.name] = (missed[u.name] || 0) + did - under;
+    }
+  }
+  return { share: all ? on / all : 0, on, all, missed: Object.entries(missed).filter(([, n]) => n > all * 0.02).sort((x, y) => y[1] - x[1]) };
+};
+
 // What a new press replaces outright: in six logs the new one always lasted its own full time
 // from the press, and what was left of the old one was lost. Seconds each lasts at the least,
 // by points for what spends them; what a raider's own last where they run out counts first.
