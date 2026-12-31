@@ -53,6 +53,8 @@ const inForm = (key, name, weight, zero, full) => ({
 const form = (name, says) => ({ ...onSelf(name), out: (look) => formless(look, name), says });
 // Kept on the boss by anybody: a raid job, so it is worth little to any one of them.
 const shared = (key, name, spells, weight, zero, full, grace = 12) => kept(key, name, spells, weight, zero, full, grace, 'anyone');
+// Only for those who press it more than twice in the pull.
+const usedAtAll = (mark, spell) => ({ ...mark, get: (look, within, kit) => (look.casts([spell]).length > 2 ? mark.get(look, within, kit) : null) });
 // Only for those who know the spell.
 const ifKnown = (mark, ...spells) => ({ ...mark, get: (look, within, kit) => (knows(...spells)(look, kit) ? mark.get(look, within, kit) : null) });
 
@@ -214,11 +216,11 @@ sheet('arms', 'Warrior', 'Arms', 'Arms Warrior', 'damage', {
   marks: [
     // Icy Veins: under 20% never wait for Mortal Strike's rage, and Slam comes after Execute.
     untilExecute(rate('mortal', 'Mortal Strikes', 'Mortal Strike', 20, 3, 7.2, 'Save 30 rage for Mortal Strike as it comes back.')),
-    kept('rend', 'Rend', 'Rend', 16, 0.55, 0.95), clipped(8),
+    kept('rend', 'Rend', 'Rend', 16, 0.55, 0.86), clipped(8),
     rate('overpower', 'Overpowers', 'Overpower', 14, 1.2, 4.7, 'Every Bloodthrill is a cheap Overpower.'),
     rate('spearing', 'Spearing Strikes', 'Spearing Strike', 10, 2, 3.9, 'Spearing Strike gives rage: press it whenever it is ready and rage is under 80.'),
     untilExecute(rate('slam', 'Slams', 'Slam', 8, 1, 3.5, 'Fit in more Slams while you can stand still.')),
-    finish('Execute', 10, 6, 22),
+    finish('Execute', 10, 6, 16),
     shout(6),
     big(12, [RAGE, ELUNE, FRENZY]),
   ],
@@ -232,12 +234,12 @@ sheet('warriortank', 'Warrior', 'Protection', 'Protection Warrior', 'tank', {
     saved('Last Stand', 180), saved('Shield Wall', 900), RAGE, ELUNE, POTION,
   ],
   marks: [
-    rate('slam', 'Shield Slams', 'Shield Slam', 20, 3.5, 8.8, ready('Shield Slam')),
+    rate('slam', 'Shield Slams', 'Shield Slam', 20, 3.5, 8, ready('Shield Slam')),
     rate('revenge', 'Revenges', 'Revenge', 16, 2.5, 8.4, 'Revenge comes first whenever it lights up.', { only: tanked }),
     rate('block', 'Shield Blocks', 'Shield Block', 14, 3, 9.5, 'Keep Shield Block rolling while you are being hit.', { only: tanked }),
     shared('sunder', 'Sunder Armor', ['Sunder Armor', 'Expose Armor'], 14, 0.75, 0.98),
     shared('clap', 'Thunder Clap', 'Thunder Clap', 12, 0.25, 0.9),
-    shared('demo', 'Demoralized', ['Demoralizing Shout', 'Demoralizing Roar'], 8, 0.2, 0.88),
+    shared('demo', 'Demoralized', ['Demoralizing Shout', 'Demoralizing Roar'], 4, 0.2, 0.88),
     shout(6),
     big(8, [RAGE, ELUNE, POTION]),
   ],
@@ -289,8 +291,10 @@ const ASPECTS = ['Aspect of the Hawk', 'Aspect of the Beast', 'Aspect of the Wil
 const STUNG = onBoss('Serpent Sting'), HUNTING = [{ name: 'Aspect of the Hawk or Beast', on: 'self', spells: ASPECTS, each: true, named: ['Aspects', 'attack aspect'], told: 'aspect', says: 'Hawk for shooting, Beast hand to hand, Wild for the raid against Nature damage' }, anyones("Hunter's Mark")];
 const SHOTS = [every('Auto Shot'), proc('Quick Shots', 'Faster shots, from the Hawk')];
 const PACE = own('Rapid Fire', 180), MARKED = shared('mark', "Hunter's Mark", "Hunter's Mark", 6, 0.4, 0.97), STING = (weight) => kept('sting', 'Serpent Sting', 'Serpent Sting', weight, 0.45, 0.93);
+// Hand to hand it is only asked of those who use it at all.
+const STUNG_AFAR = (weight) => { const mark = STING(weight); return { ...mark, get: (look, within, kit) => (upClose(look) && look.casts(['Serpent Sting']).length < 3 ? null : mark.get(look, within, kit)) }; };
 const ASPECT = worn('aspect', 'Aspect of the Hawk or Beast', ASPECTS, 6, 0.6, 0.98, { told: 'aspect' }), AUTO = rate('auto', 'Auto Shots', 'Auto Shot', 8, 10, 23, 'Leave room for Auto Shot between the others, and stand still for it.', { only: afar });
-const HAND = [rate('raptor', 'Raptor Strikes', 'Raptor Strike', 14, 3, 7, ready('Raptor Strike'), { only: upClose }), rate('kick', 'Strider Kicks', 'Strider Kick', 10, 2.5, 6, ready('Strider Kick'), { only: upClose }),
+const HAND = [rate('raptor', 'Raptor Strikes', 'Raptor Strike', 14, 3, 7, ready('Raptor Strike'), { only: upClose }), rate('kick', 'Strider Kicks', 'Strider Kick', 10, 2.5, 6, ready('Strider Kick'), { only: (look) => upClose(look) && look.casts(['Strider Kick']).length > 0 }),
   rate('mongoose', 'Mongoose Bites', 'Mongoose Bite', 8, 1, 4.2, ready('Mongoose Bite'), { only: upClose })];
 const HAND_BARS = [['Raptor Strike', 6], ['Strider Kick', 8], ['Mongoose Bite', 5]].map(([name, cooldown]) => own(name, cooldown, { optional: true }));
 const AIMED = strikes('Aimed Shot', 'Aimed Shots');
@@ -301,7 +305,7 @@ sheet('beastmastery', 'Hunter', 'BeastMastery', 'Beast Mastery Hunter', 'damage'
   within: casting, strikes: AIMED,
   bars: [VOLLEY, ...SHOTS, press('Summon Hawk', 6), STUNG, ...HAND_BARS, ...HUNTING, own('Bestial Wrath', 120, { window: 18 }), PACE, own('Intimidation', 60), ELUNE, BREADTH, FRENZY],
   marks: [
-    rate('hawk', 'Summon Hawks', 'Summon Hawk', 20, 2.5, 7.4, 'Keep two hawks out: call one whenever it is ready.', { only: knows('Summon Hawk') }), STING(16),
+    rate('hawk', 'Summon Hawks', 'Summon Hawk', 20, 2.5, 6.8, 'Keep two hawks out: call one whenever it is ready.', { only: knows('Summon Hawk') }), STUNG_AFAR(16),
     VOLLEYED(14, 6.3), AUTO, ...HAND, MARKED, ASPECT,
     big(18, [own('Bestial Wrath', 120), PACE, ELUNE, FRENZY]),
   ],
@@ -312,7 +316,7 @@ sheet('marksmanship', 'Hunter', 'Marksmanship', 'Marksmanship Hunter', 'damage',
   bars: [VOLLEY, own('Sniper Shot', 18), press('Arcane Shot', 4.5), ...SHOTS, STUNG, ...HAND_BARS, ...HUNTING, PACE, ELUNE, BREADTH, FRENZY],
   marks: [
     rate('sniper', 'Sniper Shots', 'Sniper Shot', 16, 1, 2.9, ready('Sniper Shot'), { only: knows('Sniper Shot') }),
-    VOLLEYED(16, 5.6), STING(16),
+    VOLLEYED(16, 5.6), STUNG_AFAR(16),
     rate('arcane', 'Arcane Shots', 'Arcane Shot', 12, 3, 8.6, ready('Arcane Shot'), { only: afar }), AUTO, ...HAND, MARKED, ASPECT,
     big(16, [PACE, ELUNE, FRENZY]),
   ],
@@ -341,7 +345,8 @@ const EVOCATION = saved('Evocation', 480), GEM = own('Replenish Mana', 120, { na
 const BLASTED = {
   key: 'blast', name: 'Arcane Blast stacks', weight: 14, zero: 0.2, full: 0.52, show: (n) => (n * 4).toFixed(1) + ' of 4',
   get(look, all, kit) {
-    if (!knows('Arcane Blast')(look, kit)) return null;
+    // Fire spells for a filler (some with most points in Arcane do) leave no room for it.
+    if (!knows('Arcane Blast')(look, kit) || look.casts(['Arcane Blast']).length <= look.casts(['Fireball', 'Scorch']).length) return null;
     const within = settled(all, 6), [spell] = look.auras(['Arcane Blast'], 'self', 'anyone').map((a) => a.spell);
     return length(within) ? { value: look.detail.auras.filter((a) => a.on === look.who && a.spell === spell).reduce((n, a) => n + a.steps.reduce((m, [from, stacks], i) => m + Math.min(4, stacks) * length(cross([[from, (a.steps[i + 1] || [a.to])[0]]], within)), 0), 0) / 4 / length(within) } : null;
   },
@@ -428,7 +433,7 @@ sheet('demonology', 'Warlock', 'Demonology', 'Demonology Warlock', 'damage', {
   within: casting, strikes: strikes('Shadow Bolt', 'Shadow Bolts'),
   bars: [{ name: 'Bane on the boss', on: 'boss', spells: BANES, each: true, named: ['Banes', 'bane of theirs'], says: 'Doom is worth more if the boss lives a minute, Agony if not' }, onBoss('Corruption'), onBoss('Immolate', { ifSeen: true }), CURSE, every('Searing Pain', ['Searing Pain'], { optional: true }), anyones('Demonic Brand', ['Demonic Brand'], { says: 'From Searing Pain, on what your demon attacks' }), SACRIFICE, COIL, AMPLIFY, ...WARLOCK],
   marks: [
-    kept('bane', 'Bane on the boss', BANES, 20, 0.5, 0.95, 6), kept('corruption', 'Corruption', 'Corruption', 16, 0.5, 0.95, 6), ifKnown(kept('immolate', 'Immolate', 'Immolate', 10, 0.5, 0.92, 6), 'Immolate'),
+    kept('bane', 'Bane on the boss', BANES, 20, 0.5, 0.95, 6), kept('corruption', 'Corruption', 'Corruption', 16, 0.5, 0.88, 6), ifKnown(kept('immolate', 'Immolate', 'Immolate', 10, 0.5, 0.92, 6), 'Immolate'),
     shared('brand', 'Demonic Brand', 'Demonic Brand', 10, 0.15, 0.85, 8), tapping(busy(26, 0.6, 0.96)), CURSED, SACRIFICED, big(12, [AMPLIFY, EUREKA, POTION]),
   ],
 });
@@ -438,7 +443,7 @@ sheet('destruction', 'Warlock', 'Destruction', 'Destruction Warlock', 'damage', 
     SACRIFICE, COIL, AMPLIFY, ...WARLOCK],
   marks: [
     kept('immolate', 'Immolate', 'Immolate', 18, 0.45, 0.93, 6), rate('conflagrate', 'Conflagrates', 'Conflagrate', 16, 2, 5.4, 'Conflagrate whenever it is ready and Immolate is up.'),
-    kept('bane', 'Bane on the boss', BANES, 12, 0.45, 0.95, 6), kept('corruption', 'Corruption', 'Corruption', 10, 0.45, 0.95, 6),
+    kept('bane', 'Bane on the boss', BANES, 12, 0.45, 0.95, 6), usedAtAll(kept('corruption', 'Corruption', 'Corruption', 10, 0.45, 0.95, 6), 'Corruption'),
     rate('shadowburn', 'Shadowburns', 'Shadowburn', 10, 1.4, 3.6, ready('Shadowburn')), tapping(busy(22, 0.6, 0.96)), CURSED, SACRIFICED, big(12, [AMPLIFY, EUREKA, POTION]),
   ],
 });
@@ -462,7 +467,7 @@ sheet('shadow', 'Priest', 'Shadow', 'Shadow Priest', 'damage', {
     inForm('form', 'Shadowform', 25, 0.6, 0.98),
     kept('pain', 'Shadow Word: Pain', 'Shadow Word: Pain', 20, 0.6, 0.97, 6), kept('plague', 'Devouring Plague', 'Devouring Plague', 16, 0.5, 0.95, 8),
     rate('blast', 'Mind Blasts', 'Mind Blast', 18, 3, 6.9, ready('Mind Blast')), rate('death', 'Shadow Word: Deaths', 'Shadow Word: Death', 10, 1.2, 3.2, 'Shadow Word: Death hurts, but it hurts them more.'),
-    busy(18, 0.6), shared('embrace', 'Vampiric Embrace', 'Vampiric Embrace', 4, 0, 0.75), big(10, [FOCUS, EUREKA, POTION]), opener(4, [step('Mind Blast'), step('Shadow Word: Pain'), step('Devouring Plague'), step('Shadow Word: Death'), step('Mind Blast')]),
+    busy(18, 0.6), shared('embrace', 'Vampiric Embrace', 'Vampiric Embrace', 4, 0, 0.4), big(10, [FOCUS, EUREKA, POTION]), opener(4, [step('Mind Blast'), step('Shadow Word: Pain'), step('Devouring Plague'), step('Shadow Word: Death'), step('Mind Blast')]),
   ],
   medals: [['Word of pain', 'pain', 0.97, 'Shadow Word: Pain hardly ever fell off']],
 });
@@ -531,7 +536,7 @@ sheet('balance', 'Druid', 'Balance', 'Balance Druid', 'damage', {
   marks: [
     kept('moonfire', 'Moonfire', 'Moonfire', 18, 0.4, 0.85, 6), kept('swarm', 'Insect Swarm', 'Insect Swarm', 18, 0.45, 0.88, 6),
     timely(12, 'Starfires on Eclipse', 0.5, 1, 'Cast Wrath first: Starfire needs a charge of Eclipse.'), busy(28, 0.55, 0.94), shared('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 4, 0.5, 0.97),
-    big(16, [ELUNE, POTION]), innervate(8), bark(4), opener(4, STARRY),
+    big(16, [ELUNE, POTION]), innervate(4, true), opener(4, STARRY),
   ],
   medals: [['Stargazer', 'timely', 1, 'Every Starfire on Eclipse']],
 });
@@ -564,7 +569,7 @@ sheet('bear', 'Druid', ['Guardian', 'Feral'], 'Feral Bear', 'tank', {
     rate('fill', 'Lacerates, Bites and Swipes', ['Lacerate', 'Swipe', 'Primal Bite'], 28, 14, 31, 'Never let a press go by: Lacerate, or Swipe at several.'),
     rate('bite', 'Primal Bites', 'Primal Bite', 5, 1.5, 6, 'A Primal Bite now and then is a little better than another Lacerate.', { only: knows('Primal Bite') }),
     rate('maul', 'Mauls', 'Maul', 18, 7, 20, 'Maul whenever you have 35 rage or more.', { only: tanked }),
-    shared('demo', 'Demoralized', ['Demoralizing Shout', 'Demoralizing Roar'], 8, 0.2, 0.88), shared('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 8, 0.4, 0.97), big(8, [ELUNE, POTION]), innervate(8), bark(4),
+    shared('demo', 'Demoralized', ['Demoralizing Shout', 'Demoralizing Roar'], 4, 0.2, 0.88), shared('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 8, 0.4, 0.97), big(8, [ELUNE, POTION]), innervate(4, true), bark(4),
   ],
   medals: [['Mauled', 'maul', 20, 'Twenty Mauls a minute or more']],
 });
@@ -574,7 +579,7 @@ sheet('restodruid', 'Druid', 'Restoration', 'Restoration Druid', 'healer', {
   bars: [{ name: 'Rejuvenation', spells: ['Rejuvenation'], ticks: true }, { name: 'Regrowth', spells: ['Regrowth'], ticks: true }, press('Swiftmend', 13), own('Wild Growth', 8), proc('Clearcasting', 'Your next spell is free: Wild Growth is the dearest'), onBoss('Insect Swarm', { optional: true }), FAERIE,
     INNERVATE, NATURE, SERENITY, KNOWLEDGE, BARKSKIN, POTION, RUNE],
   marks: [
-    tending(60, 0.35, 0.78), reserves(17, [POTION]), innervate(8), pressed(8, NATURE), bark(4),
+    tending(60, 0.35, 0.78), reserves(12, [POTION]), innervate(8), pressed(8, NATURE), bark(4),
   ],
 });
 
@@ -612,7 +617,7 @@ sheet('paladintank', 'Paladin', 'Protection', 'Protection Paladin', 'tank', {
   melee: true, strikes: strikes('Judgement', 'Judgement hits', null, ['Judgement of Righteousness', 'Judgement of Fury', 'Judgement of Command']),
   bars: [press('Judgement', 8), SEAL, press('Holy Strike', 6), onSelf('Shieldsworn', { says: 'From Holy Strike: it sets off Holy Shield' }), own('Holy Shield', 10), GROUND, { ...WRATH, optional: true }, onSelf('Righteous Fury', { says: "Shown, not graded: it isn't always in the log" }), own('Swift Judgement', 60), saved("Templar's Bulwark", 280), ELUNE, POTION],
   marks: [
-    rate('strike', 'Holy Strikes', 'Holy Strike', 18, 4, 8.7, ready('Holy Strike')), JUDGES, rate('consecration', 'Consecrations', 'Consecration', 16, 2.5, 7, 'Keep Consecration under the boss.'),
+    rate('strike', 'Holy Strikes', 'Holy Strike', 18, 2.8, 6.2, ready('Holy Strike')), { ...JUDGES, full: 6.4 }, rate('consecration', 'Consecrations', 'Consecration', 16, 2.5, 6.5, 'Keep Consecration under the boss.'),
     rate('shield', 'Holy Shields', 'Holy Shield', 14, 2, 5.4, ready('Holy Shield'), { only: (look, kit) => tanked(look) && knows('Holy Shield')(look, kit) }), worn('shieldsworn', 'Shieldsworn', 'Shieldsworn', 10, 0.45, 0.85, { own: true }), SEALED(8),
     judging(8, 0.3, 0.9), big(12, [own('Swift Judgement', 60), POTION]),
   ],
@@ -675,7 +680,7 @@ sheet('restoshaman', 'Shaman', 'Restoration', 'Restoration Shaman', 'healer', {
   bars: [press('Riptide', 8, { lasts: [] }), { name: 'Chain Heal', spells: ['Chain Heal'], ticks: true }, { name: 'Healing Wave', spells: ['Healing Wave', 'Lesser Healing Wave'], ticks: true, says: 'Lesser ones too' }, onSelf('Water Shield'),
     own('Mana Tide Totem', 300, { window: 12 }), NATURE, SERENITY, KNOWLEDGE, POTION, RUNE],
   marks: [
-    tending(60, 0.35, 0.7), ownBuff('water', 'Water Shield', 15, 0.3, 0.92), reserves(25, [own('Mana Tide Totem', 300), POTION]), pressed(8, NATURE),
+    tending(60, 0.35, 0.7), ownBuff('water', 'Water Shield', 8, 0.3, 0.7), reserves(18, [own('Mana Tide Totem', 300), POTION]), pressed(8, NATURE),
   ],
 });
 
@@ -716,6 +721,8 @@ const DRUNK = { name: 'Combat potion', lasts: 30, spells: WDW.combatPotions, coo
 const PET = 'Bestial Wrath', FOR_PETS = ['Rapid Fire'];
 const WASTED = WDW.SURE.find((s) => s.name === 'Recklessness').wastes;
 const APART = { Recklessness: WASTED, ...Object.fromEntries(WASTED.map((n) => [n, ['Recklessness']])) };
+// Gone once its charges are used, which can be at once: its full time counts, or a potion right after it was "apart".
+const SPENT = ['Analyzing Weaknesses'];
 const LOCKED = ['Eye of the Beast', 'Analyzing Weaknesses'];
 // Waiting longer than this for the other one isn't asked of anybody.
 const PATIENCE = 30;
@@ -743,7 +750,7 @@ WDW.stacking = function (look) {
     const u = look.uses(c.spells, c.cooldown, [], c.shared);
     const presses = u.casts.map((p) => {
       const name = look.name(p.spell), aura = [...look.auras([name], 'self', 'anyone'), ...look.auras([name], 'boss', 'me')].find((a) => Math.abs(a.from - p.t) < 1.5);
-      return { t: p.t, to: Math.min(look.detail.seconds, aura ? Math.max(aura.to, p.t + 1) : p.t + c.lasts) };
+      return { t: p.t, to: Math.min(look.detail.seconds, aura && !SPENT.includes(name) ? Math.max(aura.to, p.t + 1) : p.t + c.lasts) };
     }).filter((p) => p.to > 3);
     return { ...c, presses, ready: u.ready };
   }).filter((c) => c.presses.length);
@@ -797,7 +804,12 @@ const stacked = (weight) => ({
     return `Press your big cooldowns together. ${worst.name} at ${clock(worst.t)} was apart from ${others.length > 1 ? others.slice(0, -1).join(', ') + ' and ' + others.at(-1) : others[0]}.`;
   },
 });
-for (const s of WDW.SHEETS) if (s.role === 'damage') s.marks.push(stacked(18));
+// Full weight where the logs bear it out (Jack). In 336 top Hyjal kills, Fury warriors, Subtlety
+// rogues and cats who pressed them together did 6 to 12% more damage than those who didn't. These
+// did no more, with enough pulls to tell, so for them it counts a third. The rest, with too few
+// pulls apart to say either way, keep the full weight.
+const NO_MATTER = ['affliction', 'arcane', 'balance', 'enhancement', 'marksmanship', 'retribution', 'shadow'];
+for (const s of WDW.SHEETS) if (s.role === 'damage') s.marks.push(stacked(NO_MATTER.includes(s.key) ? 6 : 18));
 
 // Critical strikes given twice: only for those who pressed both in the fight.
 const sure = (weight, name, from = "Elune's Light") => ({

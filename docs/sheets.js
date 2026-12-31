@@ -194,9 +194,14 @@ const claws = (weight) => ({
 // Every druid has one, whatever else they do, and somebody could always use it (Jack). Only the
 // first is asked for once mana has had time to run down.
 const INNERVATE = { name: 'Innervate', spells: ['Innervate'], cooldown: 360, always: true };
-const innervate = (weight) => ({
+// Doing damage, it is only asked of a druid (`needed`) where one of the raid's healers ran low
+// with half a minute or more left: most top parses give none, and lose nothing by it.
+const ranLow = (look) => Object.entries(look.detail.mana || {}).some(([who, m]) => who !== look.who && /Restoration|Holy|Discipline/.test((look.detail.spec || {})[who] || '')
+  && m.at.some(([t, now]) => t < look.detail.seconds - 30 && now / m.cap < 0.4));
+const innervate = (weight, needed) => ({
   key: 'innervate', name: 'Innervate', weight, zero: 0, full: 1, show: percent,
   get(look) {
+    if (needed && !look.casts(INNERVATE.spells).length && !ranLow(look)) return null;
     const u = look.uses(INNERVATE.spells, INNERVATE.cooldown), time = length(look.alive), due = Math.min(u.possible, Math.max(1, Math.ceil((time - 90) / INNERVATE.cooldown)));
     return u.possible ? { value: Math.min(1, u.used / due), used: u.used, due } : null;
   },
@@ -419,8 +424,8 @@ const cat = {
     INNERVATE, BARKSKIN,
   ],
   marks: [
-    upToTheEnd(kept('rip', 'Rip', 'Rip', 22, 0.45, 0.9, 8), 'Rip', 'boss'),
-    kept('rake', 'Rake', 'Rake', 15, 0.5, 0.93),
+    upToTheEnd(kept('rip', 'Rip', 'Rip', 22, 0.45, 0.86, 8), 'Rip', 'boss'),
+    kept('rake', 'Rake', 'Rake', 15, 0.5, 0.89),
     rate('shift', 'Shifting Powers', 'Shifting Power', 18, 2.5, 6.5, 'Shift for energy more often.', { grace: 5, unless: 'Power Overwhelming' }),
     clawed(14), claws(8),
     { key: 'bites', name: 'Bites at the right time', weight: 4, zero: 0.2, full: 0.85, show: percent,
@@ -430,7 +435,7 @@ const cat = {
     capped(8),
     big(10, [ELUNE, FRENZY, TEA]),
     { ...kept('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 4, 0.6, 0.97, 8, 'anyone') },
-    lastPoints(5, 'Ferocious Bite'), tea(3), innervate(8), bark(4), freed(3), weaker(25, ['Rip']), clipped(8),
+    lastPoints(5, 'Ferocious Bite'), tea(3), innervate(4, true), freed(3), weaker(25, ['Rip']), clipped(8),
     opener(5, CAT_OPENER),
   ],
 };
