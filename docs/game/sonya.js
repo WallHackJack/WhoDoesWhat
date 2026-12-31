@@ -11,6 +11,7 @@
 //   finale: true = view().draw goes on after the win instead of fading out, for a boss with an ending of its own.
 //   pace() = what the player's running is multiplied by, hang(i) = { y, inside } for a raider who hangs in the air, unseen if inside something. In dangers(), only: i = it is after raider i alone.
 // Holding the player: g.P.held = { to, why, y } = until then no running, no presses, no white hits; why = the red text (there is one without it), y = how high they hang. Deleting it lets them go, and they fall. A teammate: m.root = to.
+// Walking either of them somewhere (sayaad.js): hold them and move their x and z in tick(), with P.v or m.led as the speed and d growing by the steps. life(u) = the health of a boss, if they share it; stun(u, name, points) = true if that one stun, root or the like (immune: 1) works on u after all.
 // What it tells the awards (awards.js): g.asked(name, { to }) when something is put on or aimed at the player that makes them move: a fixate, a beam, a knife fan, a boulder. If nothing of that name has hit them by g.t = to, they handled it: a point on the grade, and an award.
 //   by: [names] = other hits that count as getting it wrong (ticks of a bleed never do). ok: () => true, false or null (null = it came to nothing), asked at `to`, for what isn't about being hit. one: true = not again while one of that name is open.
 //   lost: seconds = a root, a stun or the like that wasn't their own fault; living through it is enough. P.held and g.fear count by themselves, don't report those.
