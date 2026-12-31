@@ -104,7 +104,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     }
     // Frigid Squall drags whoever is near towards him, a little slower than they can run.
     const drag = (t) => { const s = squall(t), b = g.boss, d = dist(g.P, b); return s && d < PULL && d > 1.5 ? [(b.x - g.P.x) / d * DRAG, (b.z - g.P.z) / d * DRAG] : null; };
-    return { reset, where, tick, dangers, keep, drag, away: () => false, up: () => false, minor: () => false, takes: () => 1, won: () => 0, lit: () => new Set(),
+    return { reset, where, tick, dangers, keep, drag, away: () => false, up: () => false, minor: () => false, busy: (t) => g.squalls.some((q) => t > q.t + 1 && t < q.e + 1.2), /* healers run from the Squall too, and nobody casts while running */ takes: () => 1, won: () => 0, lit: () => new Set(),
       edge: (x, z) => { const d = Math.hypot(x, z); return d > den(x, z) - 9 || z < NORTH + 6 ? [x / d, z / d] : null; },
       ill: (i, t) => { if (i === me) return []; const m = g.mates[i], l = []; if (g.smashes.some((q) => q.hit && near(m, q, SMASH))) l.push(12579); if (squall(t) && near(m, g.boss, PULL)) l.push(1279949); if (raid[i].role === 'tank') l.push(1302609); return l; },
       casts: () => g.tosses.filter((q, i, l) => !i || q.t - l[i - 1].t > 2.5).map((q) => ({ name: 'Snowlder Toss', from: q.t - .5, to: q.t + 1.5 })) };

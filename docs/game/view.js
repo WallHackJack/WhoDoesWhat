@@ -37,7 +37,7 @@ G.view = (cv, g) => {
     const t = Math.min(g.t, F.LEN - .5), P = g.P, cam3 = look, dead = P.dead, sinceEnd = g.over === 'won' ? g.now - g.ended : -1;
     const ctx = { u: units.map((u) => g.state(u, t)), p: raid.map((r, i) => (i === me ? { x: P.x, z: P.z, f: P.f, h: P.hp / P.max, d: P.d, v: P.v } : { x: g.mates[i].x, z: g.mates[i].z, f: g.mates[i].f, h: g.mates[i].hp, d: g.mates[i].d, v: g.mates[i].v })) };
     marks.start(); glow.start(); dust.start();
-    for (const u of units) { const b = ctx.u[u.i], seen = u.i ? 1 : b.seen, on = F.here(u, t) && seen > .01; if (!on) { if (bodies[u.i]) bodies[u.i].root.visible = false; continue; } const o = bodyOf(u); o.root.visible = true; if (o.skins && o.was !== seen) { o.was = seen; o.skins.forEach((a, q) => { q.opacity = a * seen; }); }
+    for (const u of units) { const b = ctx.u[u.i], seen = u.i ? 1 : b.seen * (g.veil ?? 1), on = F.here(u, t) && seen > .01; if (!on) { if (bodies[u.i]) bodies[u.i].root.visible = false; continue; } const o = bodyOf(u); o.root.visible = true; if (o.skins && o.was !== seen) { o.was = seen; o.skins.forEach((a, q) => { q.opacity = a * seen; }); }
       o.root.position.set(b.x, u.i ? -2.5 * cl(t - u.dies - .5) : F.lift(0, t), b.z); o.root.rotation.y = b.f; o.pose(F.pose(u, t, b), t, b); if (g.up(u) || u.i && !u.idle && !g.minor(u) && !G.boss.plain?.test(u.name)) { const picked = P.foe === u.i, r = u.reach * .85; marks.put(b.x, b.z, r, 1, '#ff3b30', (picked ? .95 : .45) * seen, picked ? .3 : .14); if (picked) for (let i = 0; i < 3; i++) glow.put(b.x + Math.cos(b.f) * (r + .2 + i * .5), .2, b.z - Math.sin(b.f) * (r + .2 + i * .5), 1.2 - i * .3, '#ff4a38', .7 * seen); } }
     raid.forEach((r, i) => {
       const f = figs[i], p = ctx.p[i], you = i === me, m = you ? P : g.mates[i], fell = m.dead ? t - m.dead.t : -1, y = you ? P.y : G.ground(p.x, p.z), walk = cl(p.v / 4), ph = p.d * 1.6, gone = Math.max(0, t - m.last), wait = m.next === undefined ? 9 : m.next, act = gone < .45 ? 1 - ease(gone / .45) : 0, over = sinceEnd, hop = over > .6 && !m.dead ? Math.abs(Math.sin((over + i * .37) * 5)) * .8 : 0;
@@ -58,7 +58,7 @@ G.view = (cv, g) => {
     if (!api.portrait && ++drawn > 2) api.portrait = shoot();
     if (fog) fog(g, look, cam, H * gl.getPixelRatio()); arena.view(cam); gl.render(scene, cam); G.ctx = ctx;
   }
-  const api = { draw, look, gl, portrait: null, proj(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, v3.z < 1]; }, tall: (u) => u.tall * (g.minor(u) ? .6 : 1),
+  const api = { draw, look, gl, scene, portrait: null, proj(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, v3.z < 1]; }, tall: (u) => u.tall * (g.minor(u) ? .6 : 1),
     size(w, h) { W = w; H = h; gl.setPixelRatio(Math.min(devicePixelRatio, 1.5)); gl.setSize(w, h, false); cam.aspect = w / h; cam.setViewOffset(w, h, 0, h * .13, w, h); for (const s of [glow, dust]) s.m.uniforms.h.value = h * gl.getPixelRatio(); } };
   return api;
 };

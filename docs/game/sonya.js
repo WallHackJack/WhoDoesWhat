@@ -1,6 +1,6 @@
 // Sonya Darkhallow: everything only she does. Her times and who was hit come from the pull, the rest is worked out live.
-// What a boss's file has to have: enc, id, name, raid; files = scripts of its own; reach = how near is melee; art = pictures of what hurts, by number; colors = of its casts; plain, dark (names);
-// practice(), lap(), prepare() for the pull (pull.js); sim(g, s) with reset, where, away, up, minor, takes, tick, dangers, keep, edge, drag, casts, ill, lit, won (sim.js); view(g, v) with draw (view.js).
+// What a boss's file has to have: enc, id, name, raid; files = scripts of its own; reach = how near is melee; art = pictures of what hurts, by number; colors = of its casts; plain, dark (names); from = who does it if not the boss;
+// practice(), lap(), prepare() for the pull (pull.js); sim(g, s) with reset, where, away, up, minor, takes, tick, dangers, keep, edge, drag, busy (the healers can't heal just now), casts, ill, lit, won (sim.js); view(g, v) with draw (view.js).
 (function (G) {
 'use strict';
 const PI = Math.PI, TAU = PI * 2, V = '#a04dff', KN = '#efe4ff';
@@ -11,7 +11,7 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
 // and five bleeds of 1,230, a beam 1,700 a second, a kick 970, the dark 142 a second, a Spirit's Sphere 475. A trap itself does nothing but root everybody within 4 yards for 6 seconds.
 
 (G.BOSSES = G.BOSSES || {}).sonya = {
-  enc: 3490, id: 'sonya', name: 'Sonya Darkhallow', raid: 'Barrow Deeps', files: ['fog.js'], reach: 6.5, plain: /Guardian/, dark: /^(Shadow|Mark of the Raven|Deepening)/,
+  enc: 3490, id: 'sonya', name: 'Sonya Darkhallow', raid: 'Barrow Deeps', files: ['fog.js'], reach: 6.5, plain: /Guardian/, dark: /^(Shadow|Mark of the Raven|Deepening)/, from: { 'Shadow Sphere': 'Spirit of Vengeance', 'Mark of the Raven': 'Guardian Effigy' },
   colors: { 'Shadow Barrage': '#e04dff', 'Enveloping Shadows': '#6a4dff', 'Fan of Knives': '#ff4a5e', 'Forceful Kick': '#ffb14a', 'Shadow Strike': '#b04dff' },
   art: { 'Shadow Barrage': 1305053, 'Shadow Pool': 1305053, 'Fan of Knives': 1292396, 'Mark of the Raven': 1310753, 'Forceful Kick': 1292753, 'Deepening Shadows': 603, 'Shadow Sphere': 1292604, 'Trap of Night': 1305350 },
   ground: (x, z) => (ramp(x, z) ? -8 * REPLAY.cl((Math.abs(Math.atan2(z - MZ, x - MX)) - SEAM) / (FLAT - SEAM)) : 0),
