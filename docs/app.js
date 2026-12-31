@@ -687,7 +687,7 @@ async function readFiles(files) {
 }
 
 // For many logs at once (mass.js).
-WDW.reading = { run, say, importMany, fill, progress, sameFile, isLog, workOut: (raid, range) => workOut([{ raid, range }], undefined, JUJU_NOTE).then(([one]) => one), keep: (one) => keepWorked([one]) };
+WDW.reading = { run, say, importMany, fill: fillMissing, progress, sameFile, isLog, workOut: (raid, range) => workOut([{ raid, range }], undefined, JUJU_NOTE).then(([one]) => one), keep: (one) => keepWorked([one]) };
 
 const alreadyIn = (names) => `${names.join(' and ')} added nothing: the other logs already cover that time.`;
 
@@ -790,9 +790,11 @@ async function readReport(report, again) {
     // What is left in the box is what to try again.
     $('link').value = failed.map(({ code }) => linkTo(report.host, code)).join('\n');
     if (!ids.length && !failed.length && !skipped.length) throw new Error(others ? "Only the Barrow Deeps, Hyjal Summit and Onyxia's Lair are added to your raids, and none of those is in there." : 'There are no boss pulls in there, so there is nothing to show.');
-    return [ids.length ? `${again ? 'Read' : 'Added'} ${ids.length} raid${ids.length > 1 ? 's' : ''}${again ? ' again' : ' to your list below'}.` : '',
+    return [ids.length ? `${again ? 'Read' : 'Added'} ${ids.length} raid${ids.length > 1 ? 's' : ''}${again ? ' again' : ''}.` : '',
       ...(failed.length ? [`${failed.length} of ${report.codes.length} reports couldn't be read, and their links are still in the box. ${[...new Set(failed.map((f) => f.error.message))].join(' ')}`] : [])].filter(Boolean).join(' ');
   });
+  // On to the list with them in it, unless some links are left to try again.
+  if (ids.length > 1 && !$('link').value) { const said = $('status').textContent; toRaids(); say(said); }
   if (skipped.length) sayHad({ host: report.host, codes: skipped }, [...had], report.codes.length, dungeons > 0);
   else if (ids.length === 1 && !$('link').value) await WDW.openKept(ids[0]);
 }
@@ -800,7 +802,7 @@ async function readReport(report, again) {
 // they stay "from Warcraft Logs", so no file made to send has them. What to go back to after signing
 // in waits in FILL.
 const FILL = 'wdw-fill';
-async function fill(codes) {
+async function fillMissing(codes) {
   if (busy || !codes.length || !await WDW.askClientId()) return;
   const report = { host: 'forever', codes };
   if (WDW.signedIn(report.host)) return fillFrom(report);
