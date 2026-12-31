@@ -109,6 +109,6 @@ G.prepare = (P, me, how = {}) => {
   D.units.forEach((u, i) => { if (u.live) { Object.assign(u, { from: 1e9, to: 1e9, died: false, at: [[0, ...P.c, 0, 1]] }); plan.pool[i] = u.max; } }); // adds of the game's own (g.spawn in sim.js)
   // Places and people of what is in `ours` are the game's to choose, so the replay engine isn't told of them.
   D.casts = all.filter((c) => !ours.test(c[2])).sort((a, b) => a[0] - b[0]); D.hurt = wrong.filter((h) => name(h) === 'Melee').sort((a, b) => a[0] - b[0]); D.hits = plan.hits.slice(); D.heals = []; D.press = P.press.filter((p) => p[0] < 0); D.power = D.raid.map(() => ({ k: 0, max: 0, at: [] })); D.summons = P.summons;
-  return { D, plan };
+  delete how.bests; /* done with, and going back in time (rewind.js) needn't carry it */ return { D, plan };
 };
 })(globalThis.GAME = globalThis.GAME || {});
