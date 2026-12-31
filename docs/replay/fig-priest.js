@@ -1,4 +1,4 @@
-// Priests in their two other shapes. Killed, they rise as an angel twice their size and heal on until the form ends (F.spirit, core.js). In Shadowform they are a violet shade of themselves (F.shadow).
+// Priests in their two other shapes. Killed, they rise as an angel, half as big again, and heal on until the form ends (F.spirit, core.js). In Shadowform they are a violet shade of themselves (F.shadow).
 // Both are the raider's own figure in another paint (`cloak`), so race, robe, hood and staff stay. Hooks: figures-priest-hooks.py.
 (function (R) {
 'use strict';
@@ -31,14 +31,15 @@ X.halo = (g) => { const h = K.group(g, [-.08, .86, 0], [0, 0, -.16]); K.put(h, K
 const RISE = .9, FADE = 1, made = new Map(); let now = null; // begins this long after the fall; fades this long at the end
 X.angelOf = (r) => { const f = made.get(r); return f && f.g.visible ? f : null; };
 // one raider at t; `room` = { scene, size (of the usual figures), glow, dust, marks, cam, px }
+const BIG = 1.45; // times a raider's size
 X.spirit = (t, i, room) => { const F = R.fight, r = F.raid[i]; if (r.cls !== 'Priest' || !r.dead.length) return; const d = r.dead.find((q) => q[3] && t >= q[0] + RISE && t < Math.min(q[1], q[3] + FADE)); let f = made.get(r); if (f && now !== room.scene) f = null; if (!d) { if (f) f.g.visible = false; return; }
-  if (!f) { now = room.scene; f = R.figure(Object.assign({}, r, { body: 'angel', of: r })); f.g.scale.setScalar(room.size * 2); room.scene.add(f.g); made.set(r, f); f.paint = K.cloak('angel'); f.cloak(f.paint); }
-  const p = F.at(r.g, d[0]), s = t - d[0] - RISE, up = ease(s / 1.3), end = cl((t - d[3]) / FADE), y = lerp(-1.2, 2.3, up) + Math.sin(t * 1.5 + i) * .28 * up + end * end * 5, c = R.deeds ? K.casting(R.deeds(i).casts, t) : { out: 0 }, near = F.at(r.g, t);
-  f.g.visible = true; f.g.position.set(p.x, y, p.z); f.g.rotation.set(0, lerp(p.f, near.f, up), 0); f.g.scale.setScalar(room.size * lerp(1.1, 2, up) * (1 - .25 * end)); f.top.rotation.z = 0; const see = .93 * ease(s / .5) * (1 - ease(end)); f.g.visible = see > .1; f.paint.set(1, see, t);
+  if (!f) { now = room.scene; f = R.figure(Object.assign({}, r, { body: 'angel', of: r })); f.g.scale.setScalar(room.size * BIG); room.scene.add(f.g); made.set(r, f); f.paint = K.cloak('angel'); f.cloak(f.paint); }
+  const p = F.at(r.g, d[0]), s = t - d[0] - RISE, up = ease(s / 1.3), end = cl((t - d[3]) / FADE), y = lerp(-.9, 1.7, up) + Math.sin(t * 1.5 + i) * .28 * up + end * end * 5, c = R.deeds ? K.casting(R.deeds(i).casts, t) : { out: 0 }, near = F.at(r.g, t);
+  f.g.visible = true; f.g.position.set(p.x, y, p.z); f.g.rotation.set(0, lerp(p.f, near.f, up), 0); f.g.scale.setScalar(room.size * lerp(1, BIG, up) * (1 - .25 * end)); f.top.rotation.z = 0; const see = .93 * ease(s / .5) * (1 - ease(end)); f.g.visible = see > .1; f.paint.set(1, see, t);
   f.pose(t, { i, walk: 0, step: 0, act: 0, over: -1, fell: -1, wait: 9, gone: 9 }); f.wings.move(t, ease((s - .35) / 1) * (1 - .4 * end), c.out); f.near(room.cam, room.px);
   const { glow, marks } = room, k = up * (1 - end), z = room.size / 1.75; if (s < 1) for (let j = 0; j < 26; j++) { const a = j * 2.4, q = cl(s - K.hash(j) * .25); glow.put(p.x + Math.cos(a) * (.6 + q * 2.2), .3 + q * (3 + K.hash(j + .5) * 8), p.z + Math.sin(a) * (.6 + q * 2.2), 1.3 * (1 - s), '#ffe9a6', .8 * (1 - s)); }
-  marks.put(p.x, p.z, 3.4 * z, 2, '#ffe08a', .3 * k, .16); for (let j = 0; j < 22; j++) { const q = (t * .32 + K.hash(j * 1.3)) % 1, a = j * 2.399 + t * .4; glow.put(p.x + Math.cos(a) * (2.2 - q) * z, y - .4 + q * 6 * z, p.z + Math.sin(a) * (2.2 - q) * z, .5, '#ffefb8', .55 * k * Math.sin(q * PI)); }
-  if (end > 0) for (let j = 0; j < 24; j++) { const a = j * 2.4; glow.put(p.x + Math.cos(a) * (1 + end * 2.5), y + K.hash(j) * 7 * z + end * 2, p.z + Math.sin(a) * (1 + end * 2.5), .8, '#fff3c4', .8 * Math.sin(end * PI)); } };
+  marks.put(p.x, p.z, 2.6 * z, 2, '#ffe08a', .3 * k, .16); for (let j = 0; j < 22; j++) { const q = (t * .32 + K.hash(j * 1.3)) % 1, a = j * 2.399 + t * .4; glow.put(p.x + Math.cos(a) * (1.7 - q * .8) * z, y - .4 + q * 4.4 * z, p.z + Math.sin(a) * (1.7 - q * .8) * z, .5, '#ffefb8', .55 * k * Math.sin(q * PI)); }
+  if (end > 0) for (let j = 0; j < 24; j++) { const a = j * 2.4; glow.put(p.x + Math.cos(a) * (1 + end * 2.5), y + K.hash(j) * 5 * z + end * 2, p.z + Math.sin(a) * (1 + end * 2.5), .8, '#fff3c4', .8 * Math.sin(end * PI)); } };
 
 // ---- the shade ----
 X.shade = (t, i, f, p, room) => { if (!f.cloak) return; const k = R.fight.shadow(i, t); if (k <= .01) { if (f.dim) { f.cloak(null); f.dim = false; } return; } f.paint = f.paint || K.cloak('shade'); if (!f.dim) { f.cloak(f.paint); f.dim = true; } f.paint.set(k, .95, t + i);
