@@ -409,7 +409,7 @@ WDW.reportParts = function (result, total, lost, fights) {
 };
 // What `uses` cost at the prices of `result`, and what a fight used up for good.
 WDW.costIn = (result, uses, carried) => { const was = shown; shown = result; try { return costOf(uses, carried); } finally { shown = was; } };
-Object.assign(WDW, { usedUp, mergeUses: merge });
+Object.assign(WDW, { usedUp, mergeUses: merge, itemIcons: icons, itemsUsed: (result, uses, carried) => itemTotals(uses, carried, result.prices) });
 
 WDW.showReport = function (result) {
   $('zone').textContent = WDW.raidName(result);

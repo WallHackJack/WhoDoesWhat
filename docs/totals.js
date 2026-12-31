@@ -573,6 +573,8 @@ function paint(raids, prices, { whose, top, notes, only, needed }, words) {
 
 WDW.totalsOpen = () => document.body.classList.contains('whole');
 WDW.drawTotals = draw;
+// For the Characters page (characters.js).
+Object.assign(WDW, { bestCopy: best, raidSums: async (id) => digests.get(id) || digestOf(id), raidSeconds: lengthOf });
 
 // ---------------------------------------------------------------------------
 // Files that go around the guild
