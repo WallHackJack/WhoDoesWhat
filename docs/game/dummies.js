@@ -70,7 +70,7 @@ const heals = () => G.spec.role === 'healer';
       if (on) { if (g.H) hurts(t); g.turn = t - acted >= REST || t - pressed >= IDLE; return; }
       if (loose) { if (t - acted >= REST) g.turn = true; return; }
       // At rest: all there, all the time
-      for (const k in G.spec.powers) P[k] = k === 'rage' ? 0 : g.most(k); P.points = 0; P.hp = P.max; P.cds = {}; P.used = {}; if (t > FRESH) g.turn = true; // what lasts a while doesn't run out before the next fight either
+      for (const k in G.spec.powers) P[k] = k === 'rage' ? 0 : g.most(k); P.combo = 0; P.hp = P.max; P.cds = {}; P.used = {}; if (t > FRESH) g.turn = true; // what lasts a while doesn't run out before the next fight either
       if (P.foe >= 0 && g.far(P.foe) > 14 && !(P.busy > t)) { const u = units.reduce((a, b) => (g.far(b.i) < g.far(a.i) ? b : a)); if (g.far(u.i) < 7) P.foe = u.i; } // walking up to another group takes it as the target
     }
     function keep(x, z, m) {
