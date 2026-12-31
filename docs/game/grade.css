@@ -1,0 +1,9 @@
+/* The coin is the site's grade badge (../tempo.css), larger. */
+.q-S{--q:#ff8000}.q-A{--q:#c069ff}.q-B{--q:#4a9dff}.q-C{--q:#1eff00}.q-D{--q:#f0f0f0}.q-F{--q:#9d9d9d}
+#grade{width:var(--size);height:var(--size);perspective:600px}
+.badge{display:grid;place-content:center;text-align:center;width:100%;height:100%;border-radius:50%;line-height:1;box-shadow:0 0 0 2px #000,0 4px 14px #000a;background:radial-gradient(closest-side,#17191e calc(100% - 8px),transparent calc(100% - 7px)),conic-gradient(var(--q,#a2a6b0) calc(var(--score,0)*1%),#30343d 0)}
+.badge b{font:700 calc(var(--size)*.46)/1 system-ui,"Segoe UI",sans-serif;color:var(--q,#a2a6b0);text-shadow:0 0 18px color-mix(in srgb,var(--q,#000) 55%,transparent)}
+.badge span{font:600 calc(var(--size)*.18)/1 system-ui,sans-serif;color:#cdd0d8;margin-top:2px;min-height:1em;font-variant-numeric:tabular-nums}
+#card .tips{max-width:620px;font:500 16px/1.4 system-ui,sans-serif;color:#dfe3ec;margin:0}
+#procs{display:flex;gap:8px;transform:translate(-100%,-100%)}#procs>div{position:relative;width:var(--k);height:var(--k);border-radius:6px;outline:2px solid var(--c);box-shadow:0 0 14px var(--c);background:center/cover;border:1px solid #000}#procs>div::after{content:"";position:absolute;inset:0;border-radius:5px;background:conic-gradient(#0000 calc(var(--used,0)*1turn),#000b 0);transform:scaleX(-1)}
+#procs>div.new{animation:pop .3s ease-out}@keyframes pop{from{transform:scale(1.7);opacity:.3}}

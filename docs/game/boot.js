@@ -26,11 +26,11 @@ globalThis.REPLAY = globalThis.REPLAY || {};
     const { D, plan } = G.prepare(pull, me); R.pull = D; R.file = (p) => `../replay/${p}?${v}`; const E = '../replay/';
     await load(E + 'core.js'); for (const f of ['model.js', 'sprites.js', 'fight.js']) await load(`${E}fights/sonya/${f}`); R.fight.start(); await load(E + 'room2d.js');
     for (const f of ['three.min.js', 'kit3d.js', 'scene.js', 'raiders.js', 'fig-kit.js', 'fig-alliance.js', 'fig-horde.js', 'fig-weapons.js', 'fig-plate.js', 'fig-cloth.js', 'fig-forms.js', 'fig-priest.js', 'figures.js']) await load(E + f);
-    for (const f of ['sim.js', 'fog.js', 'view.js', 'hud.js']) await load(f); $('hud').hidden = false; $('menu').remove(); play(plan, how);
+    for (const f of ['sim.js', 'fog.js', 'view.js', 'hud.js', 'grade.js', 'mark.js']) await load(f); for (const f of G.gradeNeeds) await load('../' + f); await load(E + 'spec-rogue.js'); $('hud').hidden = false; $('menu').remove(); play(plan, how);
   } catch (e) { console.error(e); go.textContent = 'This pull could not start.'; }
 
   function play(plan, how) {
-    const g = G.sim(plan, how), world = $('world'), view = G.view(world, g), hud = G.hud(g, view), keys = {}, held = new Set(), mouse = { l: false, r: false, x: 0, y: 0, far: 0 }, shade = $('shade'), card = $('card'); let paused = false, ended = false; G.game = g; G.see = view;
+    const g = G.sim(plan, how), world = $('world'), view = G.view(world, g), hud = G.hud(g, view), grade = G.grade(g), mark = G.mark(g), keys = {}, held = new Set(), mouse = { l: false, r: false, x: 0, y: 0, far: 0 }, shade = $('shade'), card = $('card'); let paused = false, ended = false; G.game = g; G.see = view; G.live = grade;
     const size = () => view.size(innerWidth, innerHeight); size(); addEventListener('resize', size);
     const fresh = () => { g.reset(); view.look.yaw = g.P.f; view.look.pitch = .34; Object.assign(view.look, { x: g.P.x, y: 0, z: g.P.z }); shade.hidden = true; paused = ended = false; }; fresh();
     const steer = () => { const h = (k) => +held.has(k); keys.fwd = Math.max(h('KeyW'), h('ArrowUp'), +(mouse.l && mouse.r)); keys.back = Math.max(h('KeyS'), h('ArrowDown')); keys.left = h('KeyA'); keys.right = h('KeyD'); };
@@ -49,11 +49,11 @@ globalThis.REPLAY = globalThis.REPLAY || {};
     const zoom = (k) => { view.look.dist = R.cl(view.look.dist * k, 4, 40); }, roll = { sum: 0, at: 0 };
     addEventListener('wheel', (e) => { if (e.target.closest && e.target.closest('#card')) return; e.preventDefault(); const d = (e.deltaY || e.deltaX) * (e.deltaMode ? 33 : 1); if (!d) return; if (e.ctrlKey) return zoom(d > 0 ? 1.12 : .89); if (performance.now() - roll.at > 250 || d * roll.sum < 0) roll.sum = 0; roll.at = performance.now(); roll.sum += d; if (Math.abs(roll.sum) < 40) return; roll.sum = 0; if (!hud.binding && (paused || ended)) return; if (!hud.key(d < 0 ? 'WU' : 'WD', e.shiftKey) && !hud.binding) zoom(d > 0 ? 1.12 : .89); }, { passive: false });
     const at = (x, y) => { let best = null, d = 90; for (const u of g.foes()) { const p = g.state(u, g.t), [a, b, ok] = view.proj(p.x, view.tall(u) * .5, p.z); if (!ok) continue; const [, top] = view.proj(p.x, view.tall(u), p.z), q = Math.hypot(a - x, (b - y) * .6) - Math.abs(b - top) * .5; if (q < d) { d = q; best = u; } } return best && d < 40 ? best : null; };
-    const end = () => { ended = true; held.clear(); mouse.l = mouse.r = false; const won = g.over === 'won', time = Math.max(1, won ? g.won : g.t), n = g.done[g.me], again = ['Again', fresh]; show(won ? 'Victory' : 'Wasted', won ? 'won' : 'lost', `${won ? '' : g.P.dead ? `${g.P.dead.by}, ` : ''}${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}. ${Math.round(n / time).toLocaleString('en-US')} damage a second`, [again, ['Menu', leave]]); };
+    const end = () => { ended = true; held.clear(); mouse.l = mouse.r = false; const won = g.over === 'won', time = Math.max(1, won ? g.won : g.t), n = g.done[g.me], verdict = grade.verdict(), again = ['Again', fresh]; show(won ? 'Victory' : 'Wasted', won ? 'won' : 'lost', `${won ? '' : g.P.dead ? `${g.P.dead.by}, ` : ''}${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}. ${Math.round(n / time).toLocaleString('en-US')} damage a second${verdict ? `. Grade ${verdict.letter}, ${verdict.score}` : ''}`, [again, ['Menu', leave]]); if (verdict) for (const s of verdict.tips) { const p = document.createElement('p'); p.className = 'tips'; p.textContent = s; card.insertBefore(p, card.lastChild); } };
     let was = performance.now(); const frame = (now) => { requestAnimationFrame(frame);
       const dt = Math.min(.05, Math.max(0, now - was) / 1000); was = now; shade.style.pointerEvents = hud.binding ? 'none' : '';
       if (!paused) { steer(); const turn = (held.has('ArrowLeft') ? 1 : 0) - (held.has('ArrowRight') ? 1 : 0); if (turn && !g.P.dead) { g.P.f += turn * 3 * dt; view.look.yaw += turn * 3 * dt; } else if ((keys.fwd || keys.left || keys.right) && !mouse.l && !mouse.r) view.look.yaw = R.turn(view.look.yaw, g.P.f, 1 - Math.exp(-dt * 3)); g.step(dt, keys); if (g.over && !ended && g.now - g.ended > (g.over === 'won' ? 3.2 : 1.4)) end(); }
-      view.draw(dt); hud.update(); hud.numbers(G.ctx);
+      view.draw(dt); hud.update(); hud.numbers(G.ctx); grade.update(paused ? 0 : dt); mark.update();
     }; requestAnimationFrame(frame);
   }
 })().catch((e) => { console.error(e); const b = document.getElementById('go'); if (b) b.textContent = 'This could not start.'; });

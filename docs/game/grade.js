@@ -1,0 +1,107 @@
+// The live grade by the damage meter: the site's own Subtlety report (../sheets.js, ../lanes.js) on the fight so
+// far. This file only writes down what the player does the way ../fights.js writes a log down; no rule of the
+// grade is in here, so a finished fight gets what the site would give it. The coin burns while things go well.
+(function (G) {
+'use strict';
+const R = REPLAY, { cl, lerp } = R, ME = 'You', guid = (i) => `Creature-0-${i}`;
+// The grade says little in the first seconds: none is shown before SHOW, and up to FULL it is drawn towards a middling one.
+const SHOW = 12, FULL = 45, MIDDLE = 78, EVERY = .5;
+// Names a log has for them. Potions go by their number, since they share a cooldown.
+const CALLED = { 'Thistle Tea': 'Restore Energy' }, potion = (n) => WDW.potionSpells.find((id) => WDW.SPELLS[id][1] === n) || (n === 'Healing Potion' ? WDW.potionSpells.find((id) => /Healing Potion/.test(WDW.SPELLS[id][1])) : null);
+const NEEDS = ['items.js', 'fights.js', 'lanes.js', 'marks.js', 'sheets.js', 'specs.js', 'mechanics.js'];
+G.gradeNeeds = NEEDS;
+
+// ---- writing it down ----
+G.record = (g) => {
+  const { F, me } = g, { units, raid } = F, white = raid.map((r) => r.role === 'tank' || r.role === 'melee'); let l;
+  const stretch = (spans, t) => { const last = spans.at(-1); if (last && t - last[1] <= 4) last[1] = Math.max(last[1], t); else spans.push([t, t + .5]); };
+  const fresh = () => { l = { casts: [], hits: [], auras: [], live: new Map(), gains: [], marks: [], tally: {}, dps: [], units: new Map(), spells: {}, at: 0, press: null, dead: null }; };
+  const idOf = (name) => { const n = CALLED[name] || name, id = potion(n) || n; l.spells[id] = potion(n) ? WDW.SPELLS[id][1] : n; return id; };
+  const unit = (i) => { if (!l.units.has(i)) l.units.set(i, { guid: guid(i), name: units[i].name, max: g.plan.pool[i] || units[i].max || 1, damage: 0, hp: [], melee: [], shot: [], from: {}, seen: g.t }); return l.units.get(i); };
+  fresh();
+  const hear = (kind, o) => {
+    if (kind === 'reset') return fresh(); const t = g.t;
+    if (kind === 'press') { const a = G.ABILITIES[o.name]; l.press = { now: g.now, who: ME, spell: idOf(o.name), on: o.u >= 0 ? guid(o.u) : '', energy: Math.round(o.energy), cap: 100, cost: o.cost, points: o.points, name: o.name, u: o.u }; l.casts.push(l.press); if (a.ends) l.press.ends = true;
+      if (o.name === 'Death Mark') { const buffs = g.P.buffs, lit = !!buffs["Elune's Light"]; l.press.lit = lit; } }
+    else if (kind === 'pressed') { const p = l.press; l.press = null; if (p && p.name === 'Death Mark') { const m = g.wounds[p.u].mark; if (m) l.marks.push({ now: p.now, who: ME, on: p.on, u: p.u, hits: [], n: p.points, ref: m, power: (m.cap / G.SHARE[p.points] - (p.lit ? 190 : 0) - 2000) / .95 }); } }
+    else if (kind === 'miss') { if (l.press && l.press.name === o.name) l.press.failed = true; }
+    else if (kind === 'energy') l.gains.push({ who: ME, now: g.now, spell: l.press ? l.press.spell : 0, amount: o.n - o.over, over: o.over });
+    else if (kind === 'hit') { const u = unit(o.u); u.damage += o.n; if (o.name === 'Melee' && !o.extra) { stretch(u.melee, t); stretch(u.from[ME] = u.from[ME] || [], t); }
+      const d = l.tally[o.name] = l.tally[o.name] || [0, 0, 0]; d[0]++; d[1] += o.n; if (o.big) d[2]++; const s = Math.max(0, Math.floor(t)); l.dps[s] = (l.dps[s] || 0) + o.n;
+      const m = l.marks.findLast((q) => q.u === o.u && q.landed === undefined); if (m) { if (o.name === 'Death Mark') { m.landed = g.now; m.amount = o.n; } else if (!o.extra) m.hits.push([t, o.name, o.n, o.big ? 1 : 0]); } }
+  };
+  g.hears.push(hear);
+  // Buffs and debuffs are looked at every frame: a new one over a running one goes on as the same, as in a log.
+  const keep = (key, name, on, q) => { const a = l.live.get(key); if (q) { if (a) a.ends = q.to; else { const b = { on, by: ME, spell: idOf(name), from: g.t, ends: q.to }; l.live.set(key, b); l.auras.push(b); } } else if (a) { a.to = Math.min(g.t, a.ends); l.live.delete(key); } };
+  const BLEEDS = { rupture: 'Rupture', garrote: 'Garrote', hemo: 'Hemorrhage', mark: 'Death Mark' }; let had = new Set();
+  const watch = () => {
+    if (g.t < 0 && !g.over) return; g.wounds.forEach((w, u) => { for (const k in BLEEDS) if (w[k] || l.live.has(k + u)) keep(k + u, BLEEDS[k], guid(u), w[k]); });
+    for (const n in g.P.buffs) { had.add(n); keep(n, n, ME, g.P.buffs[n]); } for (const n of had) if (!g.P.buffs[n]) keep(n, n, ME, null);
+    if (g.P.dead && !l.dead) l.dead = { who: ME, t: g.t };
+    // who else was near enough to swing at them: that is how a log tells when a boss could be reached
+    const all = g.plan.hits, melee = F.D.spells.indexOf('Melee'); for (; l.at < all.length && all[l.at][0] <= g.t; l.at++) { const h = all[l.at]; if (g.over || !units[h[7]]) continue; const u = unit(h[7]); if (h[6] === melee && white[h[1]]) { stretch(u.melee, h[0]); stretch(u.from[h[1]] = u.from[h[1]] || [], h[0]); } }
+    for (const [i, u] of l.units) { u.damage = g.dealt[i]; const last = u.hp.at(-1); if (!last || g.t - last[0] >= 1) u.hp.push([g.t, g.life(units[i])]); const up = g.up(units[i]); if (i && !up && u.gone === undefined && u.seen < g.t - 1) u.gone = g.t; }
+  };
+  // The fight up to now, as ../fights.js would have it.
+  const detail = () => {
+    const won = g.over === 'won', T = Math.max(.1, won ? g.won : g.P.dead ? g.P.dead.t : g.t), zero = g.now - g.t, sofar = (n) => n - zero, cut = (spans) => spans.filter(([a]) => a < T).map(([a, b]) => [a, Math.min(b, T)]);
+    const list = new Map(), foes = new Map(); for (const [i, u] of l.units) { const died = i ? u.gone : won ? T : undefined, x = { ...u, melee: cut(u.melee), from: Object.fromEntries(Object.entries(u.from).map(([k, s]) => [k, cut(s)])) }; if (died !== undefined) x.died = died; list.set(u.guid, x); foes.set(u.guid, { name: u.name, from: u.seen, to: died ?? T, ...(died === undefined ? {} : { died }) }); }
+    // A mark still running is no dud, even with her out of reach: it isn't there until it has gone off.
+    const open = new Set(l.marks.filter((m) => m.landed === undefined && m.ref.to > T && !g.over).map((m) => m.now)), waits = (c) => c.name === 'Death Mark' && open.has(c.now);
+    return WDW.wholeDetail({ enc: 3490, seconds: T, kill: won, units: list, foes, spells: { ...l.spells, 1: 'Deepening Shadows' }, spec: { [ME]: 'Subtlety' }, gear: { [ME]: [[13965, 0, 0, 0]] },
+      casts: l.casts.filter((c) => !waits(c)).map((c) => ({ ...c, t: sofar(c.now), begun: sofar(c.now) })), marks: l.marks.filter((m) => !open.has(m.now)).map((m) => ({ ...m, t: sofar(m.now), landed: m.landed === undefined ? undefined : sofar(m.landed) })),
+      gains: l.gains.map((q) => ({ ...q, t: sofar(q.now) })), auras: [...l.auras.map((a) => ({ on: a.on, by: a.by, spell: a.spell, from: a.from, to: Math.min(T, a.to ?? a.ends), steps: [[a.from, 1]] })), ...g.plan.nights.filter((q) => q.t < T).map((q) => ({ on: ME, by: guid(0), spell: 1, from: q.t, to: Math.min(q.e, T), steps: [[q.t, 1]] }))],
+      tally: { [ME]: { damage: l.tally } }, dps: { [ME]: l.dps }, deaths: l.dead && l.dead.t < T ? [l.dead] : [] });
+  };
+  return { watch, detail, get dps() { return l.dps; } };
+};
+
+// ---- the grade ----
+const KIT = new Set(["Elune's Light", "Blackhand's Breadth"]);
+G.graded = (detail) => {
+  const sheet = WDW.sheetsFor('Rogue', 'Subtlety')[0]; WDW.markCuts([{ detail }]); const whole = WDW.grade(sheet, detail, ME, KIT); if (whole) return whole;
+  // Too short for the site: the same marks, added up the same way.
+  const look = WDW.look(detail, ME), within = look.spans; if (!WDW.spans.length(within)) return null; let sum = 0, of = 0;
+  for (const m of sheet.marks) { const got = m.get(look, within, KIT); if (got === null || got === undefined) continue; const q = typeof got === 'object' ? got : { value: got }, w = q.weight ?? m.weight; if (q.value === null || Number.isNaN(q.value)) continue; sum += w * cl((q.value - m.zero) / (m.full - m.zero)); of += w; }
+  return of ? { score: sum / of * 100, short: true } : null;
+};
+
+G.grade = (g) => {
+  WDW.readyAt = WDW.readyAt || (() => null); // flasks, food and enchants aren't part of the game, so its points for them are left out
+  const { raid, me } = { raid: g.F.raid, me: g.me }, book = G.record(g), stage = document.getElementById('hud'), el = (tag, into, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; into.append(e); return e; };
+  const fire = el('canvas', stage), box = el('div', stage), coin = el('div', box, 'badge'), letter = el('b', coin), points = el('span', coin); fire.id = 'gradefire'; box.id = 'grade'; box.setAttribute('role', 'img'); const c = fire.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
+  let next = 0, want = null, score = null, on = '', heat = 0, last = null, turned = 0; const X = {};
+  const wipe = () => { next = 0; want = score = last = null; on = ''; heat = 0; letter.textContent = '–'; points.textContent = ''; coin.className = 'badge'; coin.style.setProperty('--score', 0); }; g.hears.push((k) => { if (k === 'reset') wipe(); }); wipe();
+  // Damage a second over the last six, against the player's own average and the others' over the whole fight.
+  const others = raid.map((r, i) => (i !== me && (r.role === 'melee' || r.role === 'ranged') ? i : -1)).filter((i) => i >= 0), usual = others.reduce((s, i) => s + g.plan.hits.reduce((n, h) => n + (h[1] === i && h[0] < g.plan.len ? h[2] : 0), 0), 0) / (others.length || 1) / g.plan.len;
+  const HOT = G.HOT = { own: 1.35, all: 1.45, out: .86 }; let lit = false;
+  const burst = () => { const t = g.t, l = book.dps; if (t < 6 || g.over) return 0; let n = 0; const s = Math.floor(t); for (let i = s - 6; i < s; i++) n += l[i] || 0; return Math.min(n / 6 / (g.done[me] / t * HOT.own || 1), n / 6 / (usual * HOT.all || 1)); };
+  X.score = () => last && last.score; X.last = () => last; X.heat = () => heat;
+  function place() { const m = document.getElementById('meter').getBoundingClientRect(), S = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s')) || 1, k = Math.max(76, 112 * S), x = m.left + k * .5 + 10, y = m.top - k * .5 - 12 * S - 6; box.style.cssText = `left:${x - k / 2}px;top:${y - k / 2}px;--size:${k}px`; const w = k * 2.2, d = Math.min(devicePixelRatio, 2); fire.style.cssText = `left:${x - w / 2}px;top:${y - w * .6}px;width:${w}px;height:${w}px`; if (fire.width !== Math.round(w * d)) fire.width = fire.height = Math.round(w * d); X.k = k; X.w = w; X.d = d; }
+  X.update = (dt) => {
+    if (!X.k || (X.n = (X.n || 0) + 1) % 30 === 0) place(); book.watch();
+    if (g.now >= next && g.t > 3 && !X.done) { next = g.now + EVERY; try { last = G.graded(book.detail()) || last; } catch (e) { console.error(e); next = 1e9; } if (last && g.t >= SHOW) want = last.short ? lerp(MIDDLE, last.score, cl(g.t / FULL)) : last.score; }
+    if (g.over && !X.done) { X.done = true; const l = G.graded(book.detail()); if (l) { last = l; if (g.t >= SHOW) want = score = l.score; } else want = null; } if (!g.over) X.done = false;
+    if (want !== null) { score = score === null ? want : lerp(score, want, 1 - Math.exp(-dt / 1.2)); if (Math.abs(score - want) < .05) score = want; }
+    if (score !== null) { const q = WDW.letter(score), edge = WDW.LETTERS.find((x) => x[1] === (q < on || q === 'S' ? q : on)) || [0]; // near an edge it keeps the letter it has
+      if (!on || g.over || q !== on && Math.abs(score - edge[0]) > .9) { if (q !== on) { const up = on && WDW.LETTERS.findIndex((x) => x[1] === q) < WDW.LETTERS.findIndex((x) => x[1] === on); on = q; coin.className = 'badge q-' + q; letter.textContent = q; if (!still.matches) box.animate([{ transform: 'rotateY(0) scale(1)' }, { transform: `rotateY(180deg) scale(${up ? 1.3 : .9})` }, { transform: 'rotateY(360deg) scale(1)' }], { duration: 620, easing: 'ease-out' }); } }
+      const n = String(Math.round(score)); if (points.textContent !== n) { points.textContent = n; box.setAttribute('aria-label', `Grade ${on}, ${n} out of 100`); } coin.style.setProperty('--score', score.toFixed(1)); }
+    // S burns low all the time, a burst burns high whatever the grade
+    const b = burst(); lit = b >= (lit ? HOT.out : 1); const hot = g.P.dead ? 0 : Math.max(lit ? cl(.6 + (b - 1) * .9, .5, 1) : 0, on === 'S' && !g.over ? .38 : 0); heat += (hot - heat) * (1 - Math.exp(-dt * (hot > heat ? 5 : 2.2))); if (heat < .02 && !hot) heat = 0; flames();
+  };
+  // ---- the flames: three flat layers of tongues round the coin, all leaning up ----
+  const LAYERS = [['#e2321c', 1, 0], ['#ff7d1a', .72, 5.3], ['#ffd84a', .42, 9.1]], { hash } = g.F; let drew = false;
+  function flames() {
+    if (!heat && !drew) return; drew = heat > 0; const { w, d, k } = X, t = still.matches ? 0 : g.now, r = k / 2, x0 = w / 2, y0 = w * .6; c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, w); if (!heat) return;
+    const glow = c.createRadialGradient(x0, y0 - r * .3, r * .7, x0, y0 - r * .3, w / 2); glow.addColorStop(0, '#ff7a1e'); glow.addColorStop(1, '#ff5a1400'); c.globalAlpha = .5 * heat; c.fillStyle = glow; c.fillRect(0, 0, w, w);
+    const N = 22, high = r * (.55 + 1.15 * heat);
+    for (const [col, s, seed] of LAYERS) { c.globalAlpha = Math.min(1, heat * 2.6) * .95; c.fillStyle = col; c.beginPath(); c.arc(x0, y0, r + 5 * s, 0, 7); c.fill();
+      for (let j = 0; j < N; j++) { const a = -Math.PI / 2 + (j + .5) / N * Math.PI * 2, up = (1 - Math.sin(a)) / 2, p = hash(j * 3.7 + seed), q = hash(j * 1.9 + seed + 4), wave = .55 + .3 * Math.sin(t * (5 + p * 4) + p * 40) + .2 * Math.sin(t * (11 + q * 5) + q * 30), h = high * s * (.24 + .95 * up ** 1.6) * wave * (.7 + .5 * q), g0 = .2, bx = Math.cos(a), by = Math.sin(a), tx = x0 + bx * (r + h * .35) + Math.sin(t * 3.1 + j) * 3 * s, ty = y0 + by * (r + h * .3) - h * .75;
+        c.beginPath(); c.moveTo(x0 + Math.cos(a - g0) * r, y0 + Math.sin(a - g0) * r); c.quadraticCurveTo(x0 + Math.cos(a - g0 * .7) * (r + h * .4), y0 + Math.sin(a - g0 * .7) * (r + h * .4), tx, ty); c.quadraticCurveTo(x0 + Math.cos(a + g0 * .7) * (r + h * .4), y0 + Math.sin(a + g0 * .7) * (r + h * .4), x0 + Math.cos(a + g0) * r, y0 + Math.sin(a + g0) * r); c.fill(); } }
+    if (!still.matches) { c.fillStyle = '#ffe9a0'; for (let j = 0; j < 12; j++) { const life = .8 + hash(j) * .7, q = t / life + hash(j + .4), n = Math.floor(q), u = q - n, s = (1.4 + 2 * hash(j + n)) * (1 - u); c.globalAlpha = heat * (1 - u); c.fillRect(x0 + (hash(j * 7 + n) - .5) * r * 1.8 + Math.sin(u * 7 + j) * 6, y0 - r * .7 - u * r * (.6 + .5 * hash(j + 2)) - high * .3, s, s); } } c.globalAlpha = 1;
+  }
+  // For the end of a fight: the grade and what cost it the most, in the site's own words.
+  X.verdict = () => (last && !last.short ? { letter: last.letter, score: Math.round(last.score), tips: last.marks.filter((m) => m.lost >= 2 && m.fix).sort((a, b) => b.lost - a.lost).slice(0, 2).map((m) => m.fix(m)) } : null);
+  addEventListener('resize', () => { X.k = 0; }); X.book = book; return X;
+};
+})(globalThis.GAME);
