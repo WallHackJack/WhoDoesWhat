@@ -28,6 +28,17 @@ globalThis.REPLAY = globalThis.REPLAY || {};
     // 2D or 3D, as the visitor had it the last time.
     history.replaceState(null, '', `#${fight}${kept() === '3d' ? '/3d' : ''}`);
     document.getElementById('looks').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) kept(b.dataset.v); });
+    // The whole screen, with the fights to pick from: that is the page around this one.
+    const outer = parent.document, whole = document.createElement('button');
+    if (outer.fullscreenEnabled) {
+      const tell = () => { whole.textContent = outer.fullscreenElement ? 'Leave full screen' : 'Full screen'; };
+      whole.id = 'whole';
+      whole.addEventListener('click', () => { outer.fullscreenElement ? outer.exitFullscreen() : frameElement.parentElement.requestFullscreen().catch(() => {}); });
+      outer.addEventListener('fullscreenchange', tell);
+      addEventListener('pagehide', () => outer.removeEventListener('fullscreenchange', tell));
+      tell();
+      document.querySelector('.row').append(whole);
+    }
     const at = `fights/${fight}/`;
     await load('core.js');
     for (const file of ['model.js', 'sprites.js', 'fight.js']) await load(at + file);

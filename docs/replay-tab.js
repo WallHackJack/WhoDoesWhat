@@ -68,31 +68,49 @@ function missing() {
   return box('No replays in this copy', "This raid came without its boss replays. They're there once you read its combat log.", 'Choose its log', read);
 }
 
-function strip(list) {
-  return el('div', 'strip', el('div', 'faces' + (list.length > 16 ? ' many' : ''), ...list.map(([p, i]) => {
+// The fights to pick from, laid over the player. It stays while the fights behind it change.
+function picker(list) {
+  const name = el('p'), say = (p) => { name.classList.toggle('on', !!p); if (p) name.replaceChildren(p.boss, el('small', '', `${p.kill ? 'Kill' : 'Wipe'}, ${clock(shown.all[WDW.pullKey(p)].len)}`)); };
+  const row = el('div', '', ...list.map(([p, i], n) => {
     const boss = p.detail && WDW.bossesOf(p.detail)[0], left = boss && boss.hp.length ? `${Math.round(boss.hp.at(-1)[1] * 100)}%` : 'Wipe';
-    const b = el('button', `fight-pick ${p.kill ? 'kill' : 'wipe'}`, WDW.faceOf(p.enc), ...(p.kill ? [] : [el('span', '', left)]));
+    const b = el('button', p.kill ? 'kill' : 'wipe', WDW.faceOf(p.enc), ...(p.kill ? [] : [el('span', '', left)]));
     b.type = 'button';
-    b.setAttribute('aria-pressed', i === at);
-    b.title = `${p.boss}, ${p.kill ? 'kill' : 'wipe'} in ${clock(shown.all[WDW.pullKey(p)].len)}`;
-    b.setAttribute('aria-label', b.title);
-    b.addEventListener('click', () => { if (i === at) return; at = i; play(); $('replay').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); });
+    b.dataset.at = i;
+    b.style.setProperty('--n', n);
+    b.setAttribute('aria-label', `${p.boss}, ${p.kill ? 'kill' : 'wipe'} in ${clock(shown.all[WDW.pullKey(p)].len)}`);
+    b.addEventListener('click', () => { if (i !== at) { at = i; play(); } });
+    for (const on of ['pointerenter', 'focus']) b.addEventListener(on, () => say(p));
+    for (const off of ['pointerleave', 'blur']) b.addEventListener(off, () => say(null));
     return b;
-  })));
+  }));
+  const box = el('div', '', row, name);
+  box.id = 'boss-picks';
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Fight');
+  return box;
 }
 function play() {
   clear();
-  const pull = shown.result.pulls[at], { id } = WDW.REPLAYS[pull.enc], bar = strip(playable());
+  const pull = shown.result.pulls[at], { id } = WDW.REPLAYS[pull.enc], home = $('replay');
   playing = { pull, shown };
   frame = el('iframe');
   frame.title = `${pull.boss}, replay`;
   frame.allow = 'fullscreen';
   frame.src = `replay/index.html?v=${VERSION}&fight=${id}`;
-  $('replay').replaceChildren(bar, frame);
-  const picked = bar.querySelector('[aria-pressed=true]');
-  bar.firstChild.scrollTop = picked.offsetTop - picked.offsetHeight;
+  let picks = $('boss-picks');
+  if (picks) picks.before(frame);
+  else { picks = picker(playable()); home.replaceChildren(frame, picks); }
+  for (const b of picks.querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.at === at);
+  const row = picks.firstChild, picked = row.querySelector('[aria-pressed=true]');
+  row.scrollLeft = picked.offsetLeft - (row.clientWidth - picked.offsetWidth) / 2;
   // Space and the arrows work without a click into it first.
-  frame.addEventListener('load', () => { if (frame && !bar.contains(document.activeElement)) frame.focus({ preventScroll: true }); }, { once: true });
+  frame.addEventListener('load', () => { if (frame && !picks.contains(document.activeElement)) frame.focus({ preventScroll: true }); }, { once: true });
+}
+// What is over the player: the site's header and the raid's bar.
+{
+  const over = () => document.documentElement.style.setProperty('--over', `${$('top').offsetHeight + $('bar').offsetHeight}px`), watch = new ResizeObserver(over);
+  watch.observe($('top'));
+  watch.observe($('bar'));
 }
 
 // Asked by the player (replay/boot.js) for what it plays: { pull, pictures: the ability icons in
