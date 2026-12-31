@@ -30,7 +30,7 @@ R.deathOf = (D, i, d) => {
   let took = k ? k[2] : 0, got = 0;
   for (const r of rows) if (r.n < 0) took -= r.n; else got += r.n;
   const ills = k ? [] : [...new Set(D.auras.filter((a) => a[0] === i && a[4] && a[2] > -90 && a[2] < end && a[3] >= end - .3).map((a) => a[1]))];
-  return { i, d, m, kill: k && { name: D.spells[k[3]], by: by(k), n: k[2] }, rows, took, got, ills };
+  return { i, d, m, row: k, kill: k && { name: D.spells[k[3]], by: by(k), n: k[2] }, rows, took, got, ills };
 };
 // At most `most` rows: what the same source did again soonest is put together first, and what is still too much is added up below.
 R.deathRows = (rows, most) => {
@@ -46,6 +46,26 @@ R.deathRows = (rows, most) => {
   const small = [...out].sort((a, b) => Math.abs(a.n) - Math.abs(b.n)).slice(0, out.length - most + 1), rest = { rest: small.reduce((s, r) => s + r.x, 0), took: 0, got: 0 };
   for (const r of small) if (r.n < 0) rest.took -= r.n; else rest.got += r.n;
   return [...out.filter((r) => !small.includes(r)), rest];
+};
+// The skull and crossed bones beside the number that killed somebody. z = the number's height, s = seconds since the hit: it slams in and rattles.
+R.doom = (c, x, y, z, s) => {
+  const u = z * .46, pop = 1 + 1.1 * Math.max(0, 1 - s / .18) ** 2, shake = s < .7 ? Math.sin(s * 60) * .16 * (1 - s / .7) : 0;
+  c.save(); c.translate(x, y); c.rotate(shake); c.scale(pop, pop); c.lineCap = c.lineJoin = 'round';
+  for (const [col, more] of [['#14060a', u * .3], ['#f3e9d2', 0]]) {
+    c.strokeStyle = c.fillStyle = col;
+    for (const e of [-1, 1]) {
+      const bx = u * 1.45, by = u * .85; c.lineWidth = u * .36 + more; c.beginPath(); c.moveTo(-bx * e, -by); c.lineTo(bx * e, by); c.stroke();
+      for (const f of [-1, 1]) for (const [kx, ky] of [[.2, -.2], [-.12, .24]]) { c.beginPath(); c.arc(f * e * (bx + u * kx), f * (by + u * ky), u * .27 + more / 2, 0, 7); c.fill(); }
+    }
+  }
+  const head = () => { c.beginPath(); c.arc(0, -u * .2, u, Math.PI * .8, Math.PI * .2); c.quadraticCurveTo(u * .62, u * .55, u * .56, u * 1.05); c.lineTo(-u * .56, u * 1.05); c.quadraticCurveTo(-u * .62, u * .55, -u * .81, u * .39); c.closePath(); };
+  head(); c.lineWidth = u * .34; c.strokeStyle = '#14060a'; c.stroke(); c.fillStyle = '#fff8e6'; c.fill();
+  c.save(); head(); c.clip(); c.fillStyle = '#d9c7a4'; c.beginPath(); c.arc(u * .95, u * .2, u * .62, 0, 7); c.fill(); c.restore();
+  c.fillStyle = '#14060a'; for (const e of [-1, 1]) { c.beginPath(); c.ellipse(e * u * .42, -u * .08, u * .3, u * .36, e * .25, 0, 7); c.fill(); }
+  c.beginPath(); c.moveTo(0, u * .24); c.lineTo(u * .15, u * .52); c.lineTo(-u * .15, u * .52); c.fill();
+  for (const e of [-.24, 0, .24]) c.fillRect((e - .035) * u, u * .72, u * .07, u * .33);
+  c.fillStyle = '#ff3b2a'; for (const e of [-1, 1]) { c.beginPath(); c.arc(e * u * .42, -u * .04, u * .13, 0, 7); c.fill(); }
+  c.restore();
 };
 if (!R.fight || typeof document === 'undefined') return;
 
