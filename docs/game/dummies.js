@@ -47,7 +47,7 @@ const heals = () => G.spec.role === 'healer';
     g.shut = () => { if (!on) return false; shut = Math.max(.1, acted - g.zero); hear('rest'); return true; }; g.open = () => { shut = 0; g.turn = false; };
     g.begin = () => { if (on) return; on = true; g.zero = acted = pressed = g.t; g.done.fill(0); g.dealt.fill(0); if (g.mended) { g.mended.fill(0); g.lost = []; } ouch = { tank: g.t + 1.5, all: g.t + 6, one: g.t + 3 }; hear('reset'); };
     g.hears.push((kind, o) => {
-      if (kind === 'pressed') { acted = pressed = g.t; if (!on) loose = true; } else if (kind === 'hit' && !o.tick || kind === 'miss' || kind === 'healed' && !o.tick) acted = g.t; else return; sore = true;
+      if (kind === 'pressed' && !o.own) { acted = pressed = g.t; if (!on) loose = true; } else if (kind === 'hit' && !o.tick || kind === 'miss' || kind === 'healed' && !o.tick) acted = g.t; else return; sore = true;
     });
     // The fight is over, or what was done between two of them is: everything as at the start, but the player stays where they are. rewind.js calls it.
     g.renew = () => {

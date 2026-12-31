@@ -13,7 +13,7 @@ const R = REPLAY, { cl, lerp, hash } = R;
 const H = G.HUNTER = {
   hp: 6400, mana: 6200, crit: .215, times: 2, regen: 24, more: 10, // mana a second in a fight with Blessing of Wisdom and Mana Spring, and what Rapid Recuperation adds while Serpent Sting is new (28 against 18 in the logs); Judgement of Wisdom is in sim.js
   every: 2.83, wind: .5, near: 8, fly: 55,
-  auto: 480, arcane: 455, multi: 400, sting: 250, volley: 183, lash: 165, cat: { swing: 76, claw: 66, crit: .2, every: 1, clawed: 2.1, run: 10 },
+  auto: 465, arcane: 455, multi: 400, sting: 250, volley: 183, lash: 165, cat: { swing: 76, claw: 66, crit: .2, every: 1, clawed: 2.1, run: 10 },
 };
 // The numbers are for one point.
 G.hunterTalents = (has) => { const n = (k) => has[k] || 0; return { cheap: 1 - .02 * n('Efficiency'), times: H.times + .06 * n('Mortal Shots'), quick: n('Deadly Aspects') ? .1 : 0, recover: !!n('Rapid Recuperation'), killing: n('Rapid Killing') ? 1.2 : 1, rapid: n('Rapid Killing') ? 180 : 300 }; };
@@ -48,7 +48,7 @@ G.hunterSpells = () => ({
   'Freezing Trap': { art: 14311, cost: 100, cd: 30, group: 'trap', foe: 1, far: 30, immune: 1, holds: 6, about: 'Freezes your target for 6 seconds. Bosses are immune.' },
   'Raptor Strike': { art: 11585, cost: 100, cd: 6, foe: 1, use: (g) => g.strike('Raptor Strike', 390) }, 'Wing Clip': { art: 2974, cost: 80, foe: 1, use: (g) => g.strike('Wing Clip', 51) },
   'Disengage': { art: 11303, cost: 100, cd: 5, foe: 1, hush: 1, about: 'Lowers your threat on an enemy in melee range and stops the shooting.', use: (g) => { g.P.auto = false; } },
-  'Feign Death': { face: '☠', cd: 30, hush: 1, says: 'Until you move or act', about: 'You lie down as if dead. Enemies nearly always lose interest in you.', use: (g) => { if (g.stop) g.stop(); g.hide('Feign Death', 360); } },
+  'Feign Death': { art: 5384, cd: 30, hush: 1, says: 'Until you move or act', about: 'You lie down as if dead. Enemies nearly always lose interest in you.', use: (g) => { if (g.stop) g.stop(); g.hide('Feign Death', 360); } },
   'Aspect of the Hawk': { art: 14322, cost: 110, hush: 1, lit: (P) => !!P.buffs['Aspect of the Hawk'], use: (g) => aspect(g, 'Aspect of the Hawk') },
   'Aspect of the Cheetah': { art: 5118, cost: 40, hush: 1, lit: (P) => !!P.buffs['Aspect of the Cheetah'], use: (g) => aspect(g, 'Aspect of the Cheetah') },
   'Trueshot Aura': { art: 20906, cost: 525, hush: 1, use: (g) => g.buff('Trueshot Aura', 1800) },
@@ -75,7 +75,7 @@ G.hunterRules = (g, T, { units, me }) => {
     const p = P(), u = p.foe, free = p.auto && t >= 0 && !g.over && !p.stealth && !(p.fled > t) && !(p.held && t < p.held.to) && !(p.casting && p.casting.channel) && u >= 0 && g.up(units[u]) && g.far(u) <= g.reach(AUTO(), u) && !close(u) && g.facing(u);
     const still = !p.going && !p.air && !p.pushed && !p.run; p.late = !!p.auto && free && !still && t >= p.shot - H.wind;
     if (!free || !still) { p.wind = 0; return; } if (!g.fighting()) g.begin(); if (!p.wind && t >= p.shot - H.wind) p.wind = Math.max(p.shot, t + H.wind); if (!p.wind || t < p.wind) return;
-    p.wind = 0; p.shot = t + H.every / haste(g); tell('press', { name: 'Auto Shot', kind: 'mana', energy: p.mana, cost: 0, points: 0, u }); loose(g, 'Auto Shot', H.auto); tell('pressed', { name: 'Auto Shot' });
+    p.wind = 0; p.shot = t + H.every / haste(g); tell('press', { name: 'Auto Shot', kind: 'mana', energy: p.mana, cost: 0, points: 0, u }); loose(g, 'Auto Shot', H.auto); tell('pressed', { name: 'Auto Shot', own: true });
     if (on(g, 'Aspect of the Hawk') && Math.random() < T.quick) g.buff('Quick Shots', 12);
   }
 

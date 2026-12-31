@@ -94,6 +94,27 @@ G.GUIDES = {
     never: ['Pyroblast with fewer than three Heating Up, unless Presence of Mind is on.', 'Fire Blast at three stacks. The new one is wasted.', 'Stand still without casting.'],
     area: [['Flamestrike', 'Once, before they reach you.'], ['Arcane Explosion', 'In the middle of them, again and again.']],
   },
+  marksmanship: {
+    gist: 'Never hold up an Auto Shot, and always have a shot going in between.',
+    opener: [["Hunter's Mark", 'before the pull'], ['Sniper Shot', 'at 3 seconds'], 'pull', ['Rapid Fire'], ["Elune's Light", 'and potion'], ['Serpent Sting'], ['Aimed Shot'], ['Arcane Shot']],
+    steps: [
+      ['Auto Shot', 'Goes on by itself. Stand still while the bar over your mana is in the red, and walk right after a shot.'],
+      ["Hunter's Mark", 'Nobody\'s is on the boss.'],
+      ['Serpent Sting', 'It ran out. It also brings mana back for 15 seconds.'],
+      ['Aimed Shot', 'Ready. Auto Shots go on while you cast it.'],
+      ['Arcane Shot', 'Ready, or while you have to walk.'],
+      ['Sniper Shot', 'The other two are cooling down and you can stand still.'],
+    ],
+    big: [
+      [['Rapid Fire', "Elune's Light", 'Major Frenzy Potion'], 'Together, as often as they are ready.'],
+      ["Blackhand's Breadth", 'Ready. It shares nothing with the other three.'],
+      ['Demonic Rune', '1,500 mana missing.'],
+      ['Major Mana Potion', '2,250 mana missing and no Frenzy Potion planned: they share a cooldown.'],
+      ['Feign Death', 'The boss turns to you, or his tank just lost him. Get up by moving.'],
+    ],
+    never: ['Stand within 8 yards of the boss. Nothing can be shot from there.', 'Walk during the red part of the Auto Shot bar without having to.', 'Renew Serpent Sting before it has run out.', 'Keep Aspect of the Cheetah on. A hit dazes you, and the Hawk\'s Quick Shots are gone.'],
+    area: [['Explosive Trap', 'Where they will walk. It lies at your feet.'], ['Multi-Shot', 'Instead of Aimed Shot from two targets on. They share a cooldown.'], ['Volley', 'Three or more that stand still.']],
+  },
   holy: {
     gist: 'Prayer of Mending every 10 seconds, then the heal that fits the wound.', first: 'Before the pull',
     opener: [['Inner Fire'], ['Prayer of Mending', 'on the tank'], 'pull', ['Power Word: Shield', 'who gets hit next'], ['Renew', 'on the tank']],
