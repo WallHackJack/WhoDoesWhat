@@ -19,7 +19,7 @@ G.healing = (g, s, rules) => {
   const { raid, me, plan, flawless, roll } = s, P = () => g.P, S = plan.names || [], LIVE = typeof G.boss.live === 'function' ? G.boss.live(flawless || s.random) : G.boss.live, AVOID = G.boss.avoid, healers = raid.map((_, i) => i).filter((i) => raid[i].role === 'healer' && i !== me), H = g.H = {};
   const rows = (plan.hurt || []).filter((r) => r[2] > 0 && r[1] !== me && !(LIVE && LIVE.test(S[r[3]])) && !(flawless && AVOID && AVOID.test(S[r[3]]))).sort((a, b) => a[0] - b[0]);
   // What the others can heal: their share of what an even fight does to the raid
-  const LEN = plan.len || 1, each = (flawless ? rows : plan.hurt || []).reduce((n, r) => n + (r[0] < LEN && r[1] !== me ? r[2] : 0), 0) / LEN * SPARE / (healers.length + 1); const careful = plan.thin > 1 ? Math.max(.5, Math.min(1, 850 * (healers.length + 1) / (each * (healers.length + 1) || 1))) : 1 /* a raid with fewer healers takes better care of itself: shields, resistance, bandages */, selves = plan.thin > 1 ? Math.max(0, each - MOST) * (healers.length + 1) : 0; let at = 0, busy = [], sample = 0, cared = 0;
+  const LEN = plan.len || 1, each = (flawless && !G.boss.paced ? rows : plan.hurt || []).reduce((n, r) => n + (r[0] < LEN && r[1] !== me ? r[2] : 0), 0) / LEN * SPARE / (healers.length + 1); const careful = plan.thin > 1 ? Math.max(.5, Math.min(1, 850 * (healers.length + 1) / (each * (healers.length + 1) || 1))) : 1 /* a raid with fewer healers takes better care of itself: shields, resistance, bandages */, selves = plan.thin > 1 ? Math.max(0, each - MOST) * (healers.length + 1) : 0; let at = 0, busy = [], sample = 0, cared = 0;
   // What the others did for themselves in the log (a bear's Frenzied Regeneration, a warlock's Drain Life), they do here
   const care = (plan.heals || []).filter((r) => r[1] === r[2] && r[1] !== me && raid[r[1]].role !== 'healer' && r[3] > 0).sort((a, b) => a[0] - b[0]);
   const max = H.max = (i) => (i === me ? P().max : raid[i].max), dead = H.dead = (i) => (i === me ? !!P().dead || P().spared > g.t : !!g.mates[i].dead), place = (i) => (i === me ? P() : g.mates[i]), apart = (a, b) => { const p = place(a), q = place(b); return Math.hypot(p.x - q.x, p.z - q.z); };
@@ -56,7 +56,7 @@ G.healing = (g, s, rules) => {
   }
   function tick(t, dt) {
     if (g.over === 'won') return;
-    for (; at < rows.length && rows[at][0] <= t; at++) { const [, who, n, k] = rows[at]; let i = who; if (dead(i)) { // a tank's hits go to the next one
+    for (; at < rows.length && rows[at][0] <= t; at++) { const [, who, n, k] = rows[at]; let i = who; if (S[k] === 'Melee' && g.resting(t)) continue; if (dead(i)) { // a tank's hits go to the next one
       if (raid[i].role !== 'tank') continue; const l = living(); i = l.find((q) => raid[q].role === 'tank') ?? l.find((q) => raid[q].role === 'melee') ?? l.sort((a, b) => Math.hypot(place(a).x - g.boss.x, place(a).z - g.boss.z) - Math.hypot(place(b).x - g.boss.x, place(b).z - g.boss.z))[0]; if (i === undefined) continue; }
       H.hurt(i, n * careful * (raid[who].role === 'tank' && raid[i].role !== 'tank' ? 1.8 : 1), S[k]); }
     for (const i of all) { const l = g.on[i]; for (const k in l) { const q = l[k]; if (l[k] !== q) continue; if (q.every && t >= q.next && q.next <= q.to + .05) { q.next += q.every; if (q.tick) q.tick(i, q); } if (t >= q.to && l[k] === q) { delete l[k]; if (q.gone) q.gone(i, q); } } }

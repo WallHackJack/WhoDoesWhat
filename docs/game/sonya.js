@@ -15,6 +15,9 @@
 //   by: [names] = other hits that count as getting it wrong (ticks of a bleed never do). ok: () => true, false or null (null = it came to nothing), asked at `to`, for what isn't about being hit. one: true = not again while one of that name is open.
 //   lost: seconds = a root, a stun or the like that wasn't their own fault; living through it is enough. P.held and g.fear count by themselves, don't report those.
 //   g.unlucky(name, line, title) = bad luck: only shown, never graded.
+// A boss who doesn't follow the log's clock (kathris.js, who goes by her own health): full = the part of its health it begins with, paced: true = the other healers can heal what the whole log's fight did, though the game aims most of it itself. sim() can give back
+//   seat(i, t) = where raider i is then, instead of where the log has them at t; resting(t) = it isn't swinging, so the log's white hits on the tank are left out; mute(a) = the player can't use that ability just now (silence);
+//   yields(u, a, points) = true: what bosses are immune to (`immune: 1`) works on that enemy, and the boss's file has seen to what it does.
 (function (G) {
 'use strict';
 const PI = Math.PI, TAU = PI * 2, V = '#a04dff', KN = '#efe4ff';
