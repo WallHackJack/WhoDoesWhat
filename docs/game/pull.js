@@ -74,7 +74,7 @@ G.prepare = (P, me) => {
     nights: done('Enveloping Shadows').map((t) => { const a = P.auras.filter((q) => q[1] === 'Deepening Shadows' && Math.abs(q[2] - t) < 2); return { s: start('Enveloping Shadows', t), t, e: a.length ? Math.max(...a.map((q) => q[3])) : t + 22 }; }) };
   // Places and people of these are the game's to choose, so the replay engine isn't told of them.
   const OURS = /^(Shadow Barrage|Fan of Knives|Blink)$/; D.casts = all.filter((c) => !OURS.test(c[2])).sort((a, b) => a[0] - b[0]);
-  D.hurt = wrong.filter((h) => name(h) === 'Melee').sort((a, b) => a[0] - b[0]); D.hits = plan.hits.slice(); D.heals = []; D.press = P.press.filter((p) => p[0] < 0); D.auras = P.auras.filter((a) => /^(Deepening Shadows|Assimilate)$/.test(a[1]) && (a[0] < 0 || a[0] !== me)); D.power = D.raid.map(() => ({ k: 0, max: 0, at: [] })); D.summons = P.summons;
+  D.hurt = wrong.filter((h) => name(h) === 'Melee').sort((a, b) => a[0] - b[0]); D.hits = plan.hits.slice(); D.heals = []; D.press = P.press.filter((p) => p[0] < 0); D.auras = P.auras.filter((a) => /^(Deepening Shadows|Assimilate)$/.test(a[1]) && (a[0] < 0 || a[0] !== me)); plan.power = P.power || []; D.power = D.raid.map(() => ({ k: 0, max: 0, at: [] })); D.summons = P.summons;
   if (!D.auras.some((a) => a[1] === 'Deepening Shadows')) for (const q of plan.nights) D.auras.push([me, 'Deepening Shadows', q.t, q.e, 0, 0, []]);
   return { D, plan };
 };

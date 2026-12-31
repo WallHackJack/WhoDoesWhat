@@ -15,11 +15,11 @@ G.sim = (plan, how) => {
   const gone = D.casts.filter((c) => c[2] === 'Assimilate' && c[1] === 'done').map((c) => c[0])[0] || 1e9, baseActs = boss.acts.slice(), traps = R.traps, late = traps.map((w) => w.traps.map((q) => q.late));
   const g = { plan, how, F, me };
   let hitAt = 0;
-  const say = (s) => { g.error = { s, at: performance.now() }; }, alive = (i) => !g.mates[i].dead, tell = (o) => { o.at = g.now; g.floats.push(o); if (g.floats.length > 80) g.floats.shift(); };
+  const say = (s) => { g.error = { s, at: performance.now() }; }, went = (name, no) => { g.went.push({ name, no, at: g.now }); if (g.went.length > 8) g.went.shift(); }, alive = (i) => !g.mates[i].dead, tell = (o) => { o.at = g.now; g.floats.push(o); if (g.floats.length > 80) g.floats.shift(); };
   const pos = (i) => (i === me ? g.P : g.mates[i]);
 
   g.reset = () => {
-    hitAt = 0; g.t = -LEAD; g.now = 0; g.over = null; g.floats = []; g.error = null; g.fx = []; g.dealt = units.map(() => 0); g.done = raid.map(() => 0); g.wounds = units.map(() => ({}));
+    hitAt = 0; g.t = -LEAD; g.now = 0; g.over = null; g.floats = []; g.went = []; g.error = null; g.fx = []; g.dealt = units.map(() => 0); g.done = raid.map(() => 0); g.wounds = units.map(() => ({}));
     boss.acts = baseActs.slice(); boss.dies = 1e9; R.rays.length = 0; traps.forEach((w, k) => w.traps.forEach((q, n) => { q.late = late[k][n]; }));
     g.mates = raid.map((r, i) => { const p = F.at(r.g, 0); return { i, x: p.x, z: p.z, ox: 0, oz: 0, f: p.f, d: 0, v: 0, hp: 1, hurt: 0, dead: null, last: -9, next: 9, melee: r.role === 'tank' || r.role === 'melee' }; });
     // the player starts where the one they stand in for did, but never on top of the boss
@@ -79,8 +79,8 @@ G.sim = (plan, how) => {
   g.left = (name) => { const a = G.ABILITIES[name], c = g.P.cds[a && a.group || name]; return c ? Math.max(0, c.to - g.t) : 0; };
   g.press = (name) => {
     const a = G.ABILITIES[name], P = g.P; if (!a || g.over) return; const no = g.why(a);
-    if (no) { if (no !== ' ') say(no); else if (P.gcd - g.t < .35) g.queued = { name, t: g.t }; return; }
-    const early = a.foe && !a.hush && g.t < 0; if (early) g.t = 0; // opening on her starts the fight
+    if (no) { if (no !== ' ') { say(no); went(name, true); } else if (P.gcd - g.t < .5) g.queued = { name, t: g.t }; return; }
+    went(name, false); const early = a.foe && !a.hush && g.t < 0; if (early) g.t = 0; // opening on her starts the fight
     P.energy -= a.cost || 0; if (a.gcd !== false) P.gcd = g.t + 1; if (a.cd) P.cds[a.group || a.name] = { from: g.t, to: g.t + a.cd }; if (a.count) P.used[name] = (P.used[name] || 0) + 1;
     if (a.immune) { act(); miss(P.foe, name, 'Immune'); } else { g.ABIL = a; a.use(g, P.points); }
     if (a.open && P.buffs['Ghostly Strike'] && !P.stealth) delete P.buffs['Ghostly Strike'];
@@ -115,7 +115,7 @@ G.sim = (plan, how) => {
         if (t >= (q.burn || q.s)) { q.burn = t + 1; if (near(P, q, BEAM)) wound(1700 * roll(), 'Mark of the Raven', true); for (const i of q.bad) if (q.burns > 0 && near(g.mates[i], q, BEAM + 1.5)) { q.burns--; wrong(i, .26, 'Mark of the Raven'); } if (random && q.burns <= 0) q.bad = []; } }
     }
     const n = night(t); if (n && t >= (g.gnaw || 0) || g.gnaw > t + 2) { g.gnaw = t + 1; if (n) wound(140, 'Deepening Shadows'); }
-    const w = traps.find((q) => t >= q.from + .8 && t < q.to - .6); if (w && !P.air && P.root < t) for (const q of w.traps) if (q.late < 9 && near(P, q, 1.3)) { q.late = 1e9; P.root = t + 3; P.ills['Trap of Night'] = { from: t, to: t + 3, art: 1305350 }; }
+    const w = traps.find((q) => t >= q.from + .8 && t < q.to - .6); if (w && !P.air && P.root < t) for (const q of w.traps) if (q.late < 9 && near(P, q, 1.3)) { q.late = 1e9; wound(3000 * roll(), 'Trap of Night', true); P.root = t + 3; /* what a trap does is by feel: no log has one going off */ P.ills['Trap of Night'] = { from: t, to: t + 3, art: 1305350 }; }
     for (const k in P.ills) { const q = P.ills[k]; if (t >= q.to) delete P.ills[k]; else if (q.next && t >= q.next) { q.next += 3; wound(640 * roll(), k); } }
     // the healers
     if (!P.dead && P.hp < P.max) { P.hp = Math.min(P.max, P.hp + 90 * g.dt); if (P.hp < P.max * .8 && !g.nextHeal) g.nextHeal = t + 1.1 + Math.random() * 1.3; if (g.nextHeal && t >= g.nextHeal) { g.nextHeal = 0; if (living().some((i) => i !== me && raid[i].role === 'healer')) g.heal(1500 * roll()); } }
