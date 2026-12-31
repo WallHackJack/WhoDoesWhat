@@ -39,7 +39,7 @@ G.druidSpells = (T, H) => {
     'Travel Form': { art: 783, power: 'mana', cost: mana(.2), no: 'You can only do that outdoors' }, 'Aquatic Form': { art: 1066, power: 'mana', cost: mana(.2), no: 'You can only do that while swimming' },
     'Shifting Power': { art: 1322605, form: 'cat', power: 'mana', cost: Math.floor(mana(.55) * T.shift), gcd: 1, cd: 8, hush: 1, use: (g) => g.energy(40) },
     // cat
-    'Shred': cat({ art: 9830, cost: 60 - T.shredding, back: 1, points: 1, use: (g) => build(g, 'Shred', H.shred) }),
+    'Shred': cat({ art: 9830, cost: 60 - T.shredding, back: 1, points: 1, turns: (P) => (P.stealth === 'Prowl' ? 'Ravage' : ''), lit: (P) => !!P.buffs.Clearcasting, use: (g) => build(g, 'Shred', H.shred) }),
     'Claw': cat({ art: 9850, cost: 45 - T.ferocity, points: 1, use: (g) => build(g, 'Claw', H.claw) }),
     'Rake': cat({ art: 9904, cost: 40 - T.ferocity, points: 1, use: (g) => { if (build(g, 'Rake', H.rake())) g.torn('rake', 'Rake', 9, 3, H.raked); } }),
     'Rip': cat({ art: 9896, cost: 30, ends: 1, use: (g, n) => { if (g.land('Rip')) { g.torn('rip', 'Rip', 12, 2, () => H.rip(n)); g.P.points = 0; } } }),
@@ -78,6 +78,8 @@ G.druidSpells = (T, H) => {
     'Revive': spell({ art: 1237951, cost: mana(.75), cast: 10, calm: 1, hush: 1, use: none }), 'Remove Curse': spell({ art: 2782, cost: mana(.1), hush: 1, use: none }),
     'Abolish Poison': spell({ art: 2893, cost: mana(.16), hush: 1, use: none }), 'Thorns': spell({ art: 9910, cost: 320, hush: 1, use: (g) => g.buff('Thorns', 600) }),
     'Gift of the Wild': spell({ art: 21850, cost: 1200, hush: 1, use: (g) => g.buff('Gift of the Wild', 3600) }),
+    // Not to press: what they have for a while, for the pictures. Poised: at full energy out of a fight, the next ability costs 10 less. One that Clearcasting pays for leaves it alone.
+    'Clearcasting': { art: 16870, no: 'It comes by itself' }, 'Poised': { icon: 'ability_racial_darkflight', no: 'It comes by itself' },
     // things
     'Thistle Tea': { icon: 'inv_drink_milk_05', cd: 300, gcd: false, count: 1, hush: 1, use: (g) => { if (g.P.form === 'cat') g.energy(100); } },
     'Demonic Rune': { icon: 'inv_misc_rune_04', cd: 120, gcd: false, count: 5, hush: 1, use: (g) => { g.P.mana = Math.min(D.mana, g.P.mana + 900 + Math.random() * 600); } },
@@ -91,6 +93,7 @@ G.druidSpec = (s) => ({
   cls: 'Druid', files: ['caster.js'], race: 'Night Elf', hp: D.hp, gcd: 1.5, power: (P) => (P.form === 'cat' ? 'energy' : P.form === 'bear' ? 'rage' : 'mana'), also: (P) => (P.form ? 'mana' : ''), page: (P) => P.form || '',
   powers: { mana: { max: D.mana, start: D.mana, gain: (P) => D.gain * (P.buffs.Innervate ? 6 : 1), label: 'Mana' }, energy: { max: 100, start: 100, gain: (P) => (P.form === 'cat' ? 10 : 0), label: 'Energy' }, rage: { max: 100, start: 0, gain: (P) => (P.buffs.Enrage ? 2 : 0), label: 'Rage' } },
   dots: [['rip', 9896], ['rake', 9904], ['faerie', 9907], ['roar', 9898], ['moonfire', 9835]], ...s,
+  hud: (g, o) => omen(g, o),
   view: (g, o) => { const more = s.view && s.view(g, o); return { draw(t, ctx) { drawn(g, t, o); if (more) more.draw(t, ctx); } }; },
 });
 const FORMS = { cat: 'Cat Form', bear: 'Dire Bear Form' };
@@ -113,12 +116,12 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might }) => {
     fallen: () => g.mates.findIndex((m, i) => i !== me && m.dead), raise() { const m = g.mates[g.fallen()]; if (m) { m.dead = null; m.hurt = .6; } },
   });
   const flows = () => { if (Math.random() < 1 / 15 * (g.P.form === 'bear' ? 2.5 : 1) / 2 && g.t >= g.P.omen) { g.P.omen = g.t + 10; g.buff('Clearcasting', 15); } if (wise && Math.random() < .3) g.P.mana = Math.min(D.mana, g.P.mana + D.wisdom); };
-  const free = (a) => a.clear && g.P.buffs.Clearcasting, physical = (by) => !(G.boss.dark && G.boss.dark.test(by)) && !/Blizzard|Snowdrift/.test(by);
+  const free = (a) => a.clear && g.P.buffs.Clearcasting, poised = (a) => a.power === 'energy' && g.P.buffs.Poised, physical = (by) => !(G.boss.dark && G.boss.dark.test(by)) && !/Blizzard|Snowdrift/.test(by);
   return G.caster(g, s, {
     crit, might, reset(P) { P.form = ''; P.kept = null; P.maul = false; P.omen = -99; P.turned = -99; g.hots = []; g.storm = null; P.buffs['Gift of the Wild'] = { from: g.t, to: g.t + 3600 }; if (start) g.shift(start); P.turned = -99; },
     speed: () => (g.P.stealth === 'Prowl' ? .7 : 1) * (g.P.buffs.Dash ? 1.6 : g.P.form === 'cat' ? 1 + T.swift : 1),
     press(a) { if (a.human && g.P.form) g.shift(''); return false; },
-    cost: (a, n) => (n && free(a) ? 0 : n), paid(a) { if (free(a)) delete g.P.buffs.Clearcasting; }, missed: (name, paid) => { if (g.P.form === 'cat') g.energy(paid * .8 | 0); },
+    cost: (a, n) => (!n ? n : free(a) ? 0 : poised(a) ? Math.max(0, n - 10) : n), paid(a) { if (free(a)) delete g.P.buffs.Clearcasting; else if (poised(a) && a.cost) delete g.P.buffs.Poised; }, missed: (name, paid) => { if (g.P.form === 'cat') g.energy(paid * .8 | 0); },
     why(a) { const P = g.P;
       if (a.form && P.form !== a.form) return `Must be in ${FORMS[a.form]}`; if (a.open && P.stealth !== 'Prowl') return 'Must be prowling'; if (a.near && P.foe >= 0 && g.far(P.foe) < a.near) return 'Too close'; if (a.name === 'Maul' && P.maul) return 'Already waiting for the next swing';
       if (a.name === 'Shifting Power' && P.energy >= 100) return 'Energy is full'; if (a.name === 'Rebirth' && g.fallen() < 0) return 'Nobody is dead'; return ''; },
@@ -128,18 +131,26 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might }) => {
     struck() { flows(); if (g.P.form === 'bear') g.give('rage', 12 + (g.critted && T.frenzy ? 5 : 0)); /* a guess, 12 a swing */ if (stormy && Math.random() < .13) { const big = Math.random() < .4; g.deal(g.P.foe, 182 * g.roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } },
     landed(u, name, o) { if (!o.school && wise && Math.random() < .3) g.P.mana = Math.min(D.mana, g.P.mana + D.wisdom); },
     tick(t) {
-      const P = g.P; for (const w of g.wounds) { for (const k of ['rip', 'rake']) if (w[k]) w[k].n = w[k].size() * might(w[k].name); for (const k of ['faerie', 'roar']) if (w[k] && t > w[k].to) delete w[k]; }
+      const P = g.P; if (t < 0 && P.form === 'cat' && P.energy >= 100 && !P.buffs.Poised) g.buff('Poised', 1e9); for (const w of g.wounds) { for (const k of ['rip', 'rake']) if (w[k]) w[k].n = w[k].size() * might(w[k].name); for (const k of ['faerie', 'roar']) if (w[k] && t > w[k].to) delete w[k]; }
       for (const q of g.hots) if (t >= q.next && t <= q.to) { q.next += q.every; to(g, q.i, q.n, q.name); } g.hots = g.hots.filter((q) => t <= q.to); if (g.storm && t > g.storm.to) g.storm = null;
       if (P.buffs['Frenzied Regeneration'] && t >= P.nextFrenzied) { P.nextFrenzied += 1; const n = Math.min(10, P.rage); P.rage -= n; if (n) g.heal(n * D.frenzied * .7, 'Frenzied Regeneration'); }
     },
     guard(n, by) { const P = g.P, body = physical(by); if (body && P.buffs.Barkskin) n *= .8; if (P.form === 'bear') { if (body) n *= D.bear.soak; g.give('rage', Math.min(20, n / P.max * 60)); } return n; },
-    running: (w) => ({ Rip: w.rip, Rake: w.rake, 'Faerie Fire': w.faerie, 'Demoralizing Roar': w.roar, Moonfire: w.moonfire, ...Object.fromEntries(['Barkskin', 'Dash', 'Innervate', 'Frenzied Regeneration', 'Enrage', "Nature's Grasp", 'Regrowth', 'Rejuvenation'].map((n) => [n, g.P.buffs[n]])) }),
+    running: (w) => ({ Rip: w.rip, Rake: w.rake, 'Faerie Fire': w.faerie, 'Demoralizing Roar': w.roar, Moonfire: w.moonfire, ...Object.fromEntries(['Barkskin', 'Dash', 'Innervate', 'Frenzied Regeneration', 'Enrage', "Nature's Grasp", 'Regrowth', 'Rejuvenation', 'Clearcasting', 'Poised', "Elune's Light"].map((n) => [n, g.P.buffs[n]])) }),
   });
 };
+
+// ---- Omen of Clarity, for those who play without sound: two leaves of light either side of the player and a burst as it comes, a glow on the energy bar and on what to spend it on while it lasts ----
+function omen(g, { $, make }) {
+  const box = make('div', $('hud')), word = make('b', box); box.id = 'omen'; word.textContent = 'Clearcasting'; for (const c of ['l', 'r']) { const s = make('span', box, c); s.innerHTML = '<svg viewBox="0 0 100 300" aria-hidden="true"><path d="M92 6C22 60 4 130 30 214c8 28 26 56 56 80C62 236 54 190 58 140 60 92 70 46 92 6Z"/><path d="M80 44C48 92 36 150 54 226 48 168 56 104 80 44Z"/></svg>'; }
+  let was = null; return { update(t) { const q = g.over ? null : g.P.buffs.Clearcasting || null; if (q !== was) { box.classList.remove('on'); $('power').classList.toggle('clear', !!q); if (q) { void box.offsetWidth; box.classList.add('on'); } was = q; } if (q) box.classList.toggle('late', q.to - t < 4); } };
+}
 
 // ---- what only druids show in the fight: the puff of a shift, the storm on the floor ----
 function drawn(g, t, { marks, glow }) {
   const P = g.P, s = t - P.turned, { hash } = REPLAY; if (s >= 0 && s < .6) for (let i = 0; i < 26; i++) { const a = i * 2.4, k = s / .6, r = .6 + k * (1.4 + hash(i) * 1.2); glow.put(P.x + Math.cos(a) * r, P.y + .4 + hash(i + 5) * 2.6 + k, P.z + Math.sin(a) * r, 1.3 * (1 - k), i % 3 ? '#7be08b' : '#ffe9a0', .8 * (1 - k)); }
+  // the same in the world: a ring that runs out from their feet and motes that circle them
+  const c = P.buffs.Clearcasting; if (c && !P.dead) { const k = (t - c.from) / .7; if (k < 1) for (const w of [0, .2]) if (k > w) marks.put(P.x, P.z, 1 + (k - w) * 9, 1, '#8fe4ff', 1 - k, .12, 0, { y: P.y }); for (let i = 0; i < 18; i++) { const a = t * 3.2 + i * Math.PI * 2 / 18, y = .3 + ((t * .9 + i * .37) % 1) * 2.6; glow.put(P.x + Math.cos(a) * 1.5, P.y + y, P.z + Math.sin(a) * 1.5, i % 3 ? .55 : .85, i % 3 ? '#7fd8ff' : '#e8fbff', .9 * (1 - y / 3.4)); } }
   const q = g.storm; if (q) { marks.put(q.x, q.z, 10, 1, '#8fd0c8', .7, .16); for (let i = 0; i < 60; i++) { const u = (t * (1.2 + hash(i)) + hash(i + 3)) % 1, a = i * 2.4 + t * 1.5, r = 10 * Math.sqrt(hash(i + 7)); glow.put(q.x + Math.cos(a) * r, 8 * (1 - u), q.z + Math.sin(a) * r, .45, i % 4 ? '#bfeee6' : '#ffffff', .6); } }
 }
 })(globalThis.GAME);
