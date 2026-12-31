@@ -127,7 +127,7 @@ async function route() {
   goHome();
   say("That raid isn't kept in this browser any more. Read its log or report again.", true);
 }
-$('home').addEventListener('click', (e) => {
+for (const link of [$('home'), ...document.querySelectorAll('header .home')]) link.addEventListener('click', (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey || document.body.classList.contains('shared')) return;
   e.preventDefault();
   if (!busy) goHome();

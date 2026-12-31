@@ -19,7 +19,8 @@ h1, h2, p, ol { margin: 0; }
 h1 { font-size: 30px; line-height: 1.2; color: var(--gold); }
 h2 { font-size: 18px; line-height: 1.3; }
 header { display: flex; gap: 18px; align-items: center; }
-header img { flex: none; border-radius: 8px; }
+header img { display: block; border-radius: 8px; }
+header .home { flex: none; color: inherit; text-decoration: none; }
 .guest, .shared .own, .shared .sources, .shared #counts, .shared .bar-buttons, body:not(.wanted) #wanted, .loaded #wanted, .wanted .sources, .wanted header .own, .wanted #kept-here { display: none; }
 .shared .guest { display: block; }
 header .top-link { align-self: flex-start; margin-left: auto; }
