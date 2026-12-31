@@ -21,6 +21,7 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
   from: { 'Out With a Bang': 'The Sayaad', 'Passion Nova': 'The Sayaad', 'Wicked Discharge': 'The Sayaad' },
   colors: { 'Passion Nova': '#ff4f9a', 'Primal Attraction': '#ff8ad0', 'Ravish': '#ff3b5f' }, art: ART, dark: /^(Out With a Bang|Wicked Discharge|Passion Nova)$/,
   live: /^(Out With a Bang|Wicked Discharge|Passion Nova|Heartbreak)$/, // for healers: worked out here
+  sure: /^Passion Nova$/,
   ground: (x, z) => (Math.abs(z - 14.3) < 5.2 && (Math.abs(x - 15.7) < 2 || Math.abs(x + 34.5) < 2) ? .9 : 0), // the two stone benches
 
   // A pull nobody ever did, for a browser without one: their own timings. The two are held apart, one at each end of the hall.
@@ -38,6 +39,7 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
     G.CREW.forEach(([cls, , role, dps], i) => { const step = role === 'melee' ? .9 : role === 'tank' ? 1.5 : 1.9, each = (dps || 330) * step; for (let t = 1.5 + i * .13; t < LEN; t += step * (.9 + R.hash(t + i) * .2)) hits.push([t, i, each * (.7 + R.hash(t * 3 + i) * .6), 1, 0, 0, spell(main[cls] || 'Melee'), side(i, role)]); });
     const all = hits.reduce((s, h) => s + h[2], 0); for (const h of hits) h[2] = Math.round(h[2] * 582991 / all);
     novas.forEach((l, u) => { for (const t of l) casts.push([t - 2, 'start', 'Passion Nova', u, null], [t, 'done', 'Passion Nova', u, null]); }); tears.forEach((l, u) => { for (const t of l) { casts.push([t, 'done', 'Ravish', u, u]); hurt.push([t, u, 2500, spell('Ravish'), 0, u]); } });
+    for (const l of novas) for (const t of l) G.CREW.forEach((_, i) => { if (i > 1 || R.hash(t) < .5) hurt.push([t, i, 800 + 260 * R.hash(t + i), spell('Passion Nova'), 0, l === novas[1] ? 1 : 0]); }); // for the other healers to reckon with
     for (let t = 2; t < LEN; t += 1.9) for (const u of [0, 1]) hurt.push([t + u * .8, u, 560 + 200 * R.hash(t + u), 0, 0, u]);
     const auras = [...beat(15.8, BANG).flatMap((t) => [0, 1].map((u) => [2 + Math.floor(R.hash(t + u) * 8), 'Out With a Bang', t, t + FUSE, 0, -1 - u, []])), ...beat(25.6, CHARM).flatMap((t) => [0, 1].map((u) => [u ? 2 : 3, 'Primal Attraction', t, t + 11, 0, -1 - u, []]))];
     for (const a of auras) if (a[5] === -1 || a[5] === -2) casts.push([a[2], 'done', a[1], -1 - a[5], a[0]]); casts.sort((a, b) => a[0] - b[0]); hurt.sort((a, b) => a[0] - b[0]);
