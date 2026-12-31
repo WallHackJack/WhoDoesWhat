@@ -52,6 +52,8 @@ h2,h3,button,select,#menu label,#big,#error,.unit b{font-family:Philosopher,Geor
 button,select{font-size:17px;color:var(--gold);min-height:42px;padding:4px 16px;border-radius:4px;border:1px solid #4a5b7a;background:#16223a;cursor:pointer}button:hover:enabled{border-color:#fff}button.main{background:linear-gradient(#7d1210,#4d0806 55%,#650d0a);border-color:#8f8468}button:disabled{opacity:.5}
 h2{margin:0;font-size:34px;color:var(--gold);text-align:center}
 :focus-visible{outline:2px solid #fff}
+/* paused: the buttons are out of the way at the top, the frames and bars bright and open to the mouse */
+#stage.paused #shade{place-items:start center;padding-top:9vh}#stage.paused #card button{pointer-events:auto}#stage.paused #card h2{font-size:clamp(48px,8vw,96px)}#stage.paused #hud{z-index:1}#stage.paused :is(.auras i,.one,#meter .row,#grade,.slot.watch){pointer-events:auto;cursor:help}
 #stage:has(.binding) #shade{place-items:start center;padding-top:14vh;background:none}#stage:has(.binding) #card h2{font-size:56px}
 #corner{position:absolute;right:8px;top:8px;z-index:5;display:flex;align-items:center;gap:6px}#version{font:600 12px/1 system-ui;color:#fff8;margin-right:4px}#corner button{width:34px;height:34px;min-height:0;padding:0;display:grid;place-items:center;background:#0a0c12a8;border:1px solid #000;outline:1px solid #7f7350;opacity:.75}#corner button:hover{opacity:1}
 #corner button::before{content:"";width:16px;height:16px;background:linear-gradient(var(--gold) 0 0) 0 0/6px 2px,linear-gradient(var(--gold) 0 0) 0 0/2px 6px,linear-gradient(var(--gold) 0 0) 100% 0/6px 2px,linear-gradient(var(--gold) 0 0) 100% 0/2px 6px,linear-gradient(var(--gold) 0 0) 0 100%/6px 2px,linear-gradient(var(--gold) 0 0) 0 100%/2px 6px,linear-gradient(var(--gold) 0 0) 100% 100%/6px 2px,linear-gradient(var(--gold) 0 0) 100% 100%/2px 6px;background-repeat:no-repeat}#corner #open::before{height:12px;background:repeating-linear-gradient(var(--gold) 0 2px,#0000 2px 5px)}
@@ -64,3 +66,5 @@ h2{margin:0;font-size:34px;color:var(--gold);text-align:center}
 #omen.on svg{animation:omen-in .35s cubic-bezier(.2,1.6,.4,1),omen-beat .9s .35s infinite alternate ease-in-out}#omen.on b{animation:omen-word 1.5s ease-out}#omen.late svg{animation:omen-beat .28s infinite alternate}@keyframes omen-in{from{transform:scale(1.9);opacity:0}}@keyframes omen-beat{from{opacity:1}to{opacity:.5}}@keyframes omen-word{from{opacity:0;scale:1.7}12%,65%{opacity:1;scale:1}to{opacity:0}}
 #power.clear .bar{background:linear-gradient(#0c2430,#123a4c) content-box,linear-gradient(#f0fdff,#48bdf0 45%,#0f5a80) border-box}#power.clear .bar div{background:linear-gradient(#dff8ff,#6fd6ff 40%,#1b8ec4 85%,#4cc0ee);box-shadow:1px 0 0 1px #f0fdff,4px 0 14px 2px #6fd6ff}
 @media (prefers-reduced-motion:reduce){#omen svg{animation:none!important}#omen.on b{animation:none;opacity:1}}
+
+#bars .slot.watch{pointer-events:none}#stage.paused #bars .slot.watch{pointer-events:auto}
