@@ -31,6 +31,7 @@ const near2 = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), to = (p, q) => Math.at
 const hit = (q, p, more = 0) => { const d = near2(q, p); return d < LONG + more && (d < 2 || apart(to(q, p), q.f) < HALF + more / Math.max(6, d)); }; // in a Breaker's cone
 
 (G.BOSSES = G.BOSSES || {}).amethrax = {
+  tank: { blows: { Amethrax: { every: 2, n: 3150 } }, magic: /Geode|Amethyst/, raw: /Crystal Breaker/, front: 38, heal: 1.5 },
   enc: ENC, id: 'amethrax', name: 'Amethrax', raid: 'Barrow Deeps', files: [], reach: 11, start: 9, dist: 23,
   live: /^(Crystal Breaker|Unstable Amethyst)$/, // for healers: worked out here. The Geode Pulses hit everybody as the log has it (healing.js)
   colors: { 'Geode Pulse': '#c77dff', 'Crystal Breaker': '#ff5a4a', 'Amethyst Attunement': '#8f6bff', 'Amethyst Expulsion': '#ff6be0' },
@@ -89,14 +90,14 @@ const hit = (q, p, more = 0) => { const d = near2(q, p); return d < LONG + more 
     const R = REPLAY, { cl, ease } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], L = F.parts, soak = (low = .86) => low + Math.random() * (1 - low), tanks = raid.map((r, i) => i).filter((i) => raid[i].role === 'tank'), others = () => living().filter((i) => i !== me && !tanks.includes(i));
     const same = (l, t) => l.find((q) => Math.abs(q.t - t) < .01);
     // Whom a Breaker is meant for: whoever holds him (tank.js), else the log's tank, else the next one
-    const target = (q) => { if (g.holder) return g.holder(0); const l = living().filter((i) => tanks.includes(i)); return l.includes(q.tank) ? q.tank : l.length ? l.sort((a, b) => near2(pos(a), g.boss) - near2(pos(b), g.boss))[0] : -1; };
+    const target = (q) => { if (g.tank) return g.holder(0); const l = living().filter((i) => tanks.includes(i)); return l.includes(q.tank) ? q.tank : l.length ? l.sort((a, b) => near2(pos(a), g.boss) - near2(pos(b), g.boss))[0] : -1; };
     const reset = () => {
       g.breaks = plan.breaks.map((q) => ({ ...q })); g.stones = plan.stones.map((q) => ({ ...q })); g.pulses = plan.pulses.map((q) => ({ ...q })); g.jagged = {};
       for (const l of [L.breaks, L.draws, L.bursts]) for (const q of l) delete q.o; for (const q of L.stones) q.end = 1e9; L.beats.length = 0; for (const q of plan.pulses) for (let k = 0; k <= 5; k++) L.beats.push(q.t + k);
     };
     // Where he will look for a Breaker, settled while he still turns. The log's own way; a flawless tank never has him look at the raid, and with random targets one runs across it now and then.
     function settle(q) {
-      q.set = true; q.bad = random ? [] : q.bad; if (g.holder && tanks.includes(me)) return; const b = F.at(boss.g, q.t), t = q.tank >= 0 ? F.at(raid[q.tank].g, q.t) : null, at = { x: b.x, z: b.z }; q.f = t && near2(t, b) > 1 ? to(b, t) : b.f;
+      q.set = true; q.bad = random ? [] : q.bad; if (g.tank) return; const b = F.at(boss.g, q.t), t = q.tank >= 0 ? F.at(raid[q.tank].g, q.t) : null, at = { x: b.x, z: b.z }; q.f = t && near2(t, b) > 1 ? to(b, t) : b.f;
       const far = (f) => { for (let d = 6; d < 40; d += 2) if (within(b.x + Math.cos(f) * d, b.z - Math.sin(f) * d)[0] < 3) return d - 2; return 40; };
       if (flawless) { const at2 = others().map((i) => F.at(raid[i].g, q.t)), n = (f) => at2.filter((p) => hit({ ...at, f }, p, 2)).length; if (n(q.f)) { let best = null; for (let i = 0; i < 36; i++) { const f = q.f + i / 36 * 2 * PI, c = n(f) * 100 + apart(f, q.f) * 4 + (far(f) < 7 ? 6 : 0); if (!best || c < best.c) best = { c, f }; } q.f = best.f; q.turned = true; } }
       else if (random && Math.random() < ASTRAY) { const l = others(), i = !g.P.dead && Math.random() < YOU ? me : l.length ? any(l) : me; q.f = to(b, pos(i)) + (Math.random() < .5 ? -1 : 1) * (.16 + Math.random() * .2); q.turned = q.astray = true; const c = l.filter((k) => hit({ ...at, f: q.f }, pos(k))); q.bad = c.length ? [any(c)] : []; }
@@ -105,7 +106,7 @@ const hit = (q, p, more = 0) => { const d = near2(q, p); return d < LONG + more 
     // He stands still for what he casts, whoever holds him, and looks where his Breaker goes.
     function where(t, p) {
       for (const q of g.breaks || []) if (q.f !== undefined && t > q.s - 1.5 && t < q.t + .6) p.f = R.turn(p.f, q.f, ease((t - q.s + (q.turned ? 1.5 : .5)) / (q.turned ? 1 : .5)) * cl((q.t + .6 - t) / .3));
-      if (g.holder) for (const l of [g.breaks, g.stones, g.pulses]) for (const q of l || []) if (q.o && t >= q.s && t < q.t) { p.x = q.o.x; p.z = q.o.z; p.v = 0; if (l === g.breaks) p.f = q.o.f; } return p;
+      if (g.tank) for (const l of [g.breaks, g.stones, g.pulses]) for (const q of l || []) if (q.o && t >= q.s && t < q.t) { p.x = q.o.x; p.z = q.o.z; p.v = 0; if (l === g.breaks) p.f = q.o.f; } return p;
     }
     const jag = (i, t) => { const q = g.jagged[i]; return q && t < q.to ? q.n : 0; };
     function tick(t) {
@@ -115,6 +116,7 @@ const hit = (q, p, more = 0) => { const d = near2(q, p); return d < LONG + more 
         if (!q.o && t >= q.s) { q.o = here(); if (q.f !== undefined) q.o.f = q.f; const w = same(L.breaks, q.t); if (w) w.o = q.o; q.who = target(q); if (q.who !== me && hit(q.o, P, 1)) g.asked('Crystal Breaker', { to: q.t + .05 }); }
         if (!q.hit && t >= q.t) { q.hit = true; const mark = (i) => { g.jagged[i] = { n: Math.min(3, jag(i, t) + 1), to: t + 15 }; }; q.who = target(q); g.shake = { at: g.now, k: near2(P, b) < 40 ? .5 : .2 };
           if (hit(q.o, P) || q.who === me) { const n = BREAK * (1 + jag(me, t) / 3); wound(n * (tanks.includes(me) ? 1 : .91 + Math.random() * .04), 'Crystal Breaker', true); if (!P.dead) { mark(me); P.ills['Jagged Wounds'] = { from: t, to: t + 15, art: JAG, stacks: g.jagged[me].n }; } thrown(q.o, THROW, 1.1); }
+          if (g.tank) for (const i of others()) if (hit(q.o, g.mates[i])) { g.tank.burn(i, .96, 'Crystal Breaker'); mark(i); }
           const w = q.who; if (w >= 0 && w !== me && !g.mates[w].dead) { mark(w); if (g.H) g.H.hurt(w, q.n, 'Crystal Breaker'); else tell({ mate: w, n: q.n, name: 'Crystal Breaker', big: true }); }
           if (!flawless) for (const i of random ? others().filter((i) => hit(q.o, g.mates[i])) : q.bad) { wrong(i, .96, 'Crystal Breaker'); const m = g.mates[i]; mark(i); if (random && !m.dead) m.fly = { t, x: Math.cos(to(q.o, m)) * 40, z: -Math.sin(to(q.o, m)) * 40 }; } }
       }

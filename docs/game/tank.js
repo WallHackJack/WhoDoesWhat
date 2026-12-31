@@ -98,7 +98,7 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
     if (!soak) hear('met', { how: big ? 'big' : 'hit', name, u }); T.soak = soak; T.raw = true; T.by = u; wound(n, name, big); T.raw = false; T.soak = 0; return n;
   };
   // Somebody without a shield has him
-  T.free = (i, n) => { const m = g.mates[i]; if (i === me || m.dead) return; const share = n * .62 / Math.max(3000, raid[i].max || 6400); m.hurt += share; tell({ mate: i, n: Math.round(share * raid[i].max), name: 'Melee', big: true }); if (m.hurt >= 1 || m.hp <= .02) { T.fell++; m.dead = { t: g.t, kept: true }; hear('lostone', { i }); } };
+  T.free = (i, n) => { const m = g.mates[i]; if (i === me || m.dead) return; const share = n * .45 / Math.max(3000, raid[i].max || 6400); m.hurt += share; tell({ mate: i, n: Math.round(share * raid[i].max), name: 'Melee', big: true }); if (m.hurt >= 1 || m.hp <= .02) { T.fell++; m.dead = { t: g.t, kept: true }; hear('lostone', { i }); } };
   T.burn = (i, share, name) => { const m = g.mates[i]; if (i === me || m.dead) return; T.spoilt++; m.hurt += share; tell({ mate: i, n: Math.round(share * raid[i].max), name, big: true }); if (m.hurt >= 1) { T.fell++; m.dead = { t: g.t, kept: true }; hear('lostone', { i }); } };
   T.sweep = (name, a, far, share) => { const e = g.boss; for (const m of g.mates) { if (m.i === me || m.dead || raid[m.i].role === 'tank') continue; const dx = m.x - e.x, dz = m.z - e.z, w = Math.atan2(-dz, dx) - e.f; if (Math.hypot(dx, dz) < far && Math.abs(Math.atan2(Math.sin(w), Math.cos(w))) < a) T.burn(m.i, share, name); } };
   const swings = (t) => {
