@@ -8,6 +8,7 @@ const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its 
   chillhowl: { model: 'yeti', acts: [['roar', .4, 2.4], ['slam', 1.1, 0]], key: '#f2f8ff', rim: '#4fb4ff', floor: '#2a6ab8', air: '#e8f6ff', rise: -1.1, turn: -.95, size: 3.5 },
   onyxia: { model: 'onyxia', acts: [['roar', 1.2, 2.2], ['flame', 2, 1.2], ['buffet', 1, 0]], key: '#ffe3c4', rim: '#ff5a1c', floor: '#8a2a10', air: '#ff9a4a', rise: 1, turn: -.95, size: 6.8 },
   dellynar: { model: 'archmage', acts: [['channel', .3, 2.4], ['burst', .7, 0], ['portal', .3, 2.4]], key: '#ece6ff', rim: '#8f6bff', floor: '#4a35c0', air: '#c9a8ff', rise: .7, turn: -.95, size: 2.75 },
+  umbrinoth: { model: 'pitlord', acts: [['rain', .3, 2.4], ['slash', 1.5, 0], ['mark', .7, 0]], key: '#f2ffe0', rim: '#7dff2a', floor: '#2f6a14', air: '#b6ff6a', rise: .9, turn: -.95, size: 2.9 },
   tangleclaw: { model: 'elder', acts: [['summon', 1.1, 0], ['gather', .4, 2.4], ['swipeR', .5, 0]], key: '#ffe6c8', rim: '#5fe07a', floor: '#6a4a26', air: '#ffb46a', rise: .6, turn: -.95, size: 3.9 },
 };
 G.stage = (cv, load) => {

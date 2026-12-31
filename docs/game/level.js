@@ -16,7 +16,9 @@ const USUAL = {
 // [how much of that on this boss, how many times as much the 95th percentile is]
 const HERE = {
   3486: { tank: [1.45, 1.57], melee: [1.11, 1.45], ranged: [1.05, 1.43] }, 3487: { tank: [.7, 1.58], melee: [.9, 1.4], ranged: [.85, 1.42] }, 3489: { tank: [1.2, 1.6], melee: [1.01, 1.53], ranged: [1.15, 1.42] },
-  3490: { tank: [.77, 1.51], melee: [.98, 1.29], ranged: [.93, 1.28] }, 3491: { tank: [.96, 1.73], melee: [1.11, 1.45], ranged: [1.13, 1.39] }, 1084: { tank: [1.11, 1.55], melee: [.92, 1.53], ranged: [.93, 1.59] },
+  3490: { tank: [.77, 1.51], melee: [.98, 1.29], ranged: [.93, 1.28] }, 3491: { tank: [.96, 1.73], melee: [1.11, 1.45], ranged: [1.13, 1.39] }, 
+  3488: { tank: [1.3, 1.2], melee: [1.6, 1.15], ranged: [1.6, 1.15] }, // a guess: what it takes to beat him before he goes berserk at 8:30, as raids that kill him do
+  1084: { tank: [1.11, 1.55], melee: [.92, 1.53], ranged: [.93, 1.59] },
 };
 const MOST = 8; // nobody's hits grow by more than this
 // { usual, best } a second, or null for healers and what isn't known
