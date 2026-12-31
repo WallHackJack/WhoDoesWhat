@@ -59,6 +59,15 @@ async function readLink(text) {
 
 // What is asked for while its page is open, and the address it came from.
 let asked = null, address = '';
+// Whether it was opened from the visitor's own guild totals, to fill in their own list. Kept by the
+// browser tab, not in the address, which others may be sent.
+const OWN = 'wdw-own-request';
+let own = false;
+WDW.fillOwn = (link) => {
+  const { hash } = new URL(link);
+  try { sessionStorage.setItem(OWN, hash); } catch { /* off: it reads as if somebody asked */ }
+  location.hash = hash;
+};
 WDW.requestHash = () => (asked ? address : '');
 WDW.isRequest = (hash) => hash.startsWith(START);
 WDW.closeRequest = function () {
@@ -83,11 +92,12 @@ const goes = (raid) => sent[raid.id] ?? (raid.guild === asked.guild && !before.h
 // What a raid just read ({ zone, pulls }) is to the request, for that window: 'had' by whoever asks,
 // 'maybe' one asked for, or 'other'. Null while nothing is asked for.
 WDW.askedFor = (one) => {
-  if (!asked) return null;
+  if (!asked || own) return null;
   const raid = { zone: one.zone, at: one.pulls[0][1], kind: 'log' };
   return asked.had.some((other) => isSame(other)(raid)) ? 'had' : asked.raids.some((other) => near(other, raid, -SAME_PULL, SAME_NIGHT)) ? 'maybe' : 'other';
 };
-WDW.askedBy = () => (asked ? asked.guild : '');
+WDW.isAsking = () => !!asked && !own;
+WDW.askedBy = () => (WDW.isAsking() ? asked.guild : '');
 const toSend = () => { const more = others().filter(goes).map((r) => r.id); return WDW.ownRaids(asked.guild, (raid) => isAsked(raid) || more.includes(raid.id)); };
 // What else could be `one`: a raid later that night that isn't another one
 // asked for, nor goes by another name.
@@ -129,11 +139,17 @@ function offered(raid) {
 }
 const dayOf = (one) => new Date(one.at * 1000).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+const saveSays = () => (own ? 'Save a file to send' : 'Save the file to send back');
+const ABOUT = $('wanted-about').textContent;
 // The box with the button, by what is there and ticked.
 function ready() {
   const there = WDW.keptGroups().flat(), n = asked.raids.length, have = asked.raids.filter((one) => there.some(answers(one))).length, rest = others(), more = rest.filter(goes).length, all = have + more;
   $('wanted-send').hidden = !all;
   $('wanted-ready').textContent = `${all === 1 ? 'One raid is' : `${all} raids are`} ready to send back${more ? (have ? `: ${have} asked for and ${more} more` : ', though none that was asked for') : ''}${have < n ? '. Got more logs? Add them first' : ''}.`;
+  if (own) $('wanted-ready').textContent = have ? `${have === n ? (n === 1 ? 'The missing raid is' : `All ${n} raids are`) : `${have} of ${n} raids ${have === 1 ? 'is' : 'are'}`} filled in from your logs.${have < n ? ' Got more logs? Add them too.' : ''} Does somebody else collect the guild's raids? Save a file for them.` : `${all === 1 ? 'One raid is' : `${all} raids are`} ready to send, though none that was missing.`;
+  $('wanted-totals').hidden = !own;
+  $('wanted-save').className = own ? 'quiet' : '';
+  $('wanted-save').textContent = saveSays();
   $('wanted-more').hidden = !rest.length;
   $('wanted-more-title').textContent = `You also have ${rest.length} other raid${rest.length === 1 ? '' : 's'}${more ? `, ${more} of them in the file` : ''}`;
 }
@@ -144,10 +160,11 @@ function draw() {
   const have = rows.filter(([, is]) => is).length, n = rows.length;
   const guild = asked.guild ? `<${asked.guild}>` : 'Your guild';
   $('wanted-title').textContent = `${guild} is missing ${n === 1 ? 'a combat log' : `${n} combat logs`}`;
-  $('wanted-count').textContent = have ? `Raids asked for, ${have} of ${n} found` : 'Raids asked for';
+  $('wanted-about').textContent = own ? 'Add all your combat logs at once, old ones too. This page picks out the raids that are missing and fills them in, here in your own browser.' : ABOUT;
+  $('wanted-count').textContent = `${own ? 'Missing raids' : 'Raids asked for'}${have ? `, ${have} of ${n} found` : ''}`;
   $('wanted-list').replaceChildren(...rows.map(([one, is, roster]) => el('li', `raid ${is ? 'found' : ''} ${away(roster)}`, ...raidCard(one, roster, is ? 'Found' : 'Needs a log'), ...(is ? [] : maybe(one, there).map((raid) => asking(one, raid))))));
   const more = others();
-  $('wanted-more-note').textContent = `Nobody asked for these. Tick any that were ${guild} raids to send them too.`;
+  $('wanted-more-note').textContent = `${own ? "These weren't missing." : 'Nobody asked for these.'} Tick any that were ${guild} raids to send them too.`;
   $('wanted-more-list').replaceChildren(...more.map(offered));
   // Of all that are listed.
   const all = [...rows.map(([, , roster]) => roster), ...more.map((raid) => raid.roster || [])], known = all.filter((roster) => roster.length), silent = all.length - known.length;
@@ -173,6 +190,7 @@ WDW.openRequest = async function (hash) {
     return "That link is damaged or was cut short. Ask for it again.";
   }
   address = hash;
+  try { own = sessionStorage.getItem(OWN) === hash; } catch { own = false; }
   said = {};
   sent = {};
   before = new Set(WDW.keptGroups().flat().map((raid) => raid.id));
@@ -200,6 +218,12 @@ $('wanted-find').addEventListener('submit', (e) => {
   if (!me) $('wanted-me').focus();
 });
 $('wanted-me').addEventListener('input', () => { $('wanted-go').textContent = me && plainly($('wanted-me').value) === me ? 'Show all' : 'Find my raids'; });
+$('wanted-totals').addEventListener('click', () => {
+  const { guild } = asked;
+  WDW.closeRequest();
+  WDW.pickGuild(guild);
+  WDW.openTotals();
+});
 $('wanted-how').addEventListener('click', () => $('how').click());
 $('wanted-save').addEventListener('click', async () => {
   const button = $('wanted-save'), { guild } = asked, ids = toSend().map((r) => r.id);
@@ -210,13 +234,13 @@ $('wanted-save').addEventListener('click', async () => {
     await WDW.markGuild(ids, guild);
     const mine = WDW.ownRaids(guild, (raid) => ids.includes(raid.id));
     const { size } = await WDW.saveOwn(guild, mine, (i, all) => { button.textContent = `Packing raid ${i} of ${all}…`; });
-    done = `Saved ${mine.length === 1 ? 'the raid' : `${mine.length} raids`} as a file of ${WDW.sizeSaid(size)}. It's in your downloads: send it to whoever gave you the link.${WDW.tooBig(size) ? ` ${WDW.BIG}` : ''}`;
+    done = `Saved ${mine.length === 1 ? 'the raid' : `${mine.length} raids`} as a file of ${WDW.sizeSaid(size)}. It's in your downloads: send it to whoever ${own ? "collects the guild's raids" : 'gave you the link'}.${WDW.tooBig(size) ? ` ${WDW.BIG}` : ''}`;
   } catch (e) {
     console.error(e);
     WDW.reading.say("Couldn't make the file. Reload the page and try again.", true);
   }
   button.disabled = false;
-  button.textContent = 'Save the file to send back';
+  button.textContent = saveSays();
   if (!done) return;
   // On to the guild's totals, with what they have of them.
   WDW.closeRequest();

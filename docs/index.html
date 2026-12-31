@@ -7,12 +7,12 @@
 <meta name="referrer" content="no-referrer">
 <title>WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=199">
-<link rel="stylesheet" href="tempo.css?v=199">
-<link rel="stylesheet" href="mechanics.css?v=199">
-<link rel="stylesheet" href="ready.css?v=199">
-<link rel="stylesheet" href="enchants.css?v=199">
-<link rel="stylesheet" href="totals.css?v=199">
+<link rel="stylesheet" href="style.css?v=200">
+<link rel="stylesheet" href="tempo.css?v=200">
+<link rel="stylesheet" href="mechanics.css?v=200">
+<link rel="stylesheet" href="ready.css?v=200">
+<link rel="stylesheet" href="enchants.css?v=200">
+<link rel="stylesheet" href="totals.css?v=200">
 </head>
 <body>
 <!-- Stays at the top once there is a raid. -->
@@ -72,7 +72,7 @@
   <!-- What a link that asks for logs opens (request.js). -->
   <section id="wanted" aria-labelledby="wanted-title">
     <h2 id="wanted-title"></h2>
-    <p>Were you in these raids? Add all your combat logs at once, old ones too. This page picks out the raids that are missing, then gives you a small file to send back. Other raids you did with the guild can go in it too.</p>
+    <p id="wanted-about">Were you in these raids? Add all your combat logs at once, old ones too. This page picks out the raids that are missing, then gives you a small file to send back. Other raids you did with the guild can go in it too.</p>
     <div class="source" id="wanted-drop">
       <p class="here"><label class="pick">Choose all your combat logs<input type="file" id="wanted-files" accept=".txt" multiple></label><span>or drop them here</span></p>
       <p class="note">They're the <code>WoWCombatLog</code> files in the Logs folder of your game. They're read on your computer, never uploaded.</p>
@@ -80,7 +80,7 @@
     </div>
     <div id="wanted-send" hidden>
       <p id="wanted-ready"></p>
-      <button id="wanted-save" type="button">Save the file to send back</button>
+      <span><button id="wanted-totals" type="button">See the guild totals</button> <button id="wanted-save" type="button">Save the file to send back</button></span>
     </div>
     <h3 id="wanted-count"></h3>
     <form id="wanted-find" hidden>
@@ -242,38 +242,38 @@
   </footer>
 </main>
 <!-- Raise every v= with each change, here and in about.html, or browsers mix old files with new ones for ten minutes. -->
-<script src="items.js?v=199"></script>
-<script src="recipes.js?v=199"></script>
-<script src="prices.js?v=199"></script>
-<script src="bosses.js?v=199"></script>
-<script src="classes.js?v=199"></script>
-<script src="fights.js?v=199"></script>
-<script src="lanes.js?v=199"></script>
-<script src="spells.js?v=199"></script>
-<script src="abilities.js?v=199"></script>
-<script src="marks.js?v=199"></script>
-<script src="sheets.js?v=199"></script>
-<script src="specs.js?v=199"></script>
-<script src="raid.js?v=199"></script>
-<script src="wcl.js?v=199"></script>
-<script src="share.js?v=199"></script>
-<script src="squeeze.js?v=199"></script>
-<script src="save.js?v=199"></script>
-<script src="tips.js?v=199"></script>
-<script src="tooltip.js?v=199"></script>
-<script src="report.js?v=199"></script>
-<script src="kept.js?v=199"></script>
-<script src="mechanics.js?v=199"></script>
-<script src="ready.js?v=199"></script>
-<script src="tempo.js?v=199"></script>
-<script src="gear.js?v=199"></script>
-<script src="enchants.js?v=199"></script>
-<script src="stats.js?v=199"></script>
-<script src="totals.js?v=199"></script>
-<script src="request.js?v=199"></script>
-<script src="counter.js?v=199"></script>
-<script src="ingame.js?v=199"></script>
-<script src="app.js?v=199"></script>
-<script src="mass.js?v=199"></script>
+<script src="items.js?v=200"></script>
+<script src="recipes.js?v=200"></script>
+<script src="prices.js?v=200"></script>
+<script src="bosses.js?v=200"></script>
+<script src="classes.js?v=200"></script>
+<script src="fights.js?v=200"></script>
+<script src="lanes.js?v=200"></script>
+<script src="spells.js?v=200"></script>
+<script src="abilities.js?v=200"></script>
+<script src="marks.js?v=200"></script>
+<script src="sheets.js?v=200"></script>
+<script src="specs.js?v=200"></script>
+<script src="raid.js?v=200"></script>
+<script src="wcl.js?v=200"></script>
+<script src="share.js?v=200"></script>
+<script src="squeeze.js?v=200"></script>
+<script src="save.js?v=200"></script>
+<script src="tips.js?v=200"></script>
+<script src="tooltip.js?v=200"></script>
+<script src="report.js?v=200"></script>
+<script src="kept.js?v=200"></script>
+<script src="mechanics.js?v=200"></script>
+<script src="ready.js?v=200"></script>
+<script src="tempo.js?v=200"></script>
+<script src="gear.js?v=200"></script>
+<script src="enchants.js?v=200"></script>
+<script src="stats.js?v=200"></script>
+<script src="totals.js?v=200"></script>
+<script src="request.js?v=200"></script>
+<script src="counter.js?v=200"></script>
+<script src="ingame.js?v=200"></script>
+<script src="app.js?v=200"></script>
+<script src="mass.js?v=200"></script>
 </body>
 </html>

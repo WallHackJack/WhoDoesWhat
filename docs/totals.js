@@ -307,8 +307,15 @@ function asking(guild, raids) {
       box.select();
     }
   });
+  const own = el('button', '', 'Add my logs');
+  own.type = 'button';
+  own.addEventListener('click', async () => {
+    own.disabled = true;
+    WDW.fillOwn((await WDW.requestLink(guild, raids)).link);
+  });
+  button.className = 'quiet';
   return [el('div', 'asking', el('p', '', el('b', '', `${some(n, 'raid')} still ${n === 1 ? 'needs its' : 'need their'} combat log.`),
-    ' Send your guild a link that asks for them. They add all their logs and get a small file to send back to you.'), button)];
+    ' Were you there? Add your logs. Or copy a link that asks your guild for theirs: they get a small file to send back to you.'), own, button)];
 }
 
 function shorten(section) {

@@ -227,7 +227,7 @@ function choose(found, dungeons) {
 
   const parts = [
     ['Raids that need this log', 'In your list already, but only from Warcraft Logs, only by name, without all their bosses, or read by an older version of this site. They keep their name, guild and icon.', (one) => !one.had && one.copies.length],
-    ...(WDW.requestHash() ? [
+    ...(WDW.isAsking() ? [
       ['Maybe asked for', 'From the same night as one of those, but begun later.', (one) => isNew(one) && WDW.askedFor(one) === 'maybe'],
       ['Other raids in these logs', `Nobody asked for these. Tick any that were ${by ? `<${by}>` : 'guild'} raids to send them too.`, (one) => isNew(one) && WDW.askedFor(one) === 'other', true],
     ] : [['New raids', 'The guild is a guess, from who was in your other raids.', isNew]]),
@@ -266,7 +266,7 @@ function choose(found, dungeons) {
     sum();
   }
   $('mass-list').replaceChildren(...list);
-  $('mass-note').textContent = [WDW.requestHash() && !sorted.some((one) => !isNew(one) || WDW.askedFor(one) === 'maybe') && 'None of the raids asked for are in these logs.',
+  $('mass-note').textContent = [WDW.isAsking() && !sorted.some((one) => !isNew(one) || WDW.askedFor(one) === 'maybe') && 'None of the raids asked for are in these logs.',
     had.length && `${had.length} raid${had.length > 1 ? 's were' : ' was'} left out: whoever sent the link has ${had.length > 1 ? 'them' : 'it'} already.`,
     dungeons && `${dungeons} dungeon${dungeons > 1 ? 's were' : ' was'} left out: only the Barrow Deeps, Hyjal Summit and Onyxia's Lair are added here. To see one, choose its log by itself.`].filter(Boolean).join(' ');
   $('mass-note').hidden = !$('mass-note').textContent;
