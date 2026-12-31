@@ -34,6 +34,7 @@
 G.SPECFILES = [
   'rogue.js',
   'warrior.js', 'fury.js',
+  'druid.js', 'feral.js',
 ];
 G.SPECS = {};
 // What anybody can have on their bars.
