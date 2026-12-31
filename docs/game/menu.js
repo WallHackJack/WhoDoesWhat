@@ -1,0 +1,62 @@
+// The opening screen: which boss, whose place the player takes, who else comes along and how they do. All of it is remembered, so a visit can start with one press of Pull.
+(function (G) {
+'use strict';
+const KEEP = 'wdw.game', $ = (id) => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+// Bosses to come, in the order of their raids.
+const LATER = [[3483, 'Well of Sorrow'], [3484, 'Amethrax'], [3485, 'Torment of the Sayaad'], [3486, 'Elder Tangleclaw'], [3487, "Del'lynar Songwood"], [3488, 'Umbrinoth'], [3489, 'Khalith the Dreadspinner'], [3337, 'Bandalar, Summit Guardian'], [3338, 'Old Gloomlurker'], [3339, 'Time-Lost Battalion'], [3340, 'Sylvestris and Stormwraith'], [3341, 'Priestess of the Eclipse'], [3342, "The Restoration of Ala'ro"], [3343, 'Tracker Stillwind'], [3344, 'Ancient of Decay'], [3345, 'Gharalis the Abyssal'], [3346, 'Kathris the Haunted'], [3347, 'Council of Thorns'], [3348, 'Nythus the Dreambound'], [3349, 'The Wild King'], [1084, 'Onyxia']];
+const icon = (cls, spec) => `../art/icons/${WDW.CLASSES[cls].specs[spec]}.webp`, img = (src) => Object.assign(el('img'), { src, alt: '', draggable: false });
+
+// Shows it and waits for Pull: { pull, me, how }
+G.menu = async (load) => {
+  const form = $('setup'), go = $('go'), stage = G.stage($('scene'), load); let kept = {}; try { kept = JSON.parse(localStorage.getItem(KEEP)) || {}; } catch (_) { }
+  const save = () => { try { localStorage.setItem(KEEP, JSON.stringify(kept)); } catch (_) { } };
+
+  // ---- the bosses ----
+  for (const B of Object.values(G.BOSSES)) { const l = el('label'), r = Object.assign(el('input'), { type: 'radio', name: 'boss', value: B.id }); r.setAttribute('aria-label', B.name); l.title = B.name; l.append(r, img(`../art/bosses/${B.enc}.webp`)); $('open-bosses').append(l); }
+  for (const [enc, name] of LATER) if (!Object.values(G.BOSSES).some((B) => B.enc === enc)) { const l = el('span', 'locked'); l.title = `${name}: locked`; l.append(img(`../art/bosses/${enc}.webp`)); $('later-bosses').append(l); }
+
+  // ---- the specs: those in G.SPECS can be played ----
+  G.use(kept.spec || 'subtlety');
+  for (const [cls, { color, specs }] of Object.entries(WDW.CLASSES)) {
+    const c = el('div', 'class'); c.style.setProperty('--c', color); c.append(el('b', '', cls));
+    for (const spec of Object.keys(specs)) { const id = Object.keys(G.SPECS).find((q) => G.SPECS[q].cls === cls && G.SPECS[q].spec === spec), can = !!id, l = el(can ? 'label' : 'span', can ? '' : 'locked'); l.title = WDW.specName(cls, spec) + (can ? '' : ': locked'); if (can) { const r = Object.assign(el('input'), { type: 'radio', name: 'spec', value: id, checked: id === G.spec.id }); r.setAttribute('aria-label', l.title); l.append(r); } l.append(img(icon(cls, spec))); c.append(l); }
+    $('specs').append(c);
+  }
+
+  // ---- the raid ----
+  let kills = [], own = null, pull = null, asked = 0, guild = null;
+  const day = (at) => new Date(at * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  // The place offered first: of one of the same spec, else class and role, else role
+  const rank = (r) => { const s = G.spec, role = r.role === s.role; return role && r.cls === s.cls ? (r.spec === s.spec ? 0 : 1) : role ? 2 : r.role === 'healer' || s.role === 'healer' ? 4 : 3; };
+  // The raiders as they will be, with the one whose place it is in gold
+  const people = () => {
+    pull = form.fill.value === 'guild' && guild && guild.people.length ? G.fillWith(own, guild.people, kept.seed) : own;
+    const l = pull.raid, free = l.map((r, i) => i).filter((i) => l[i].role !== 'tank'), named = free.find((i) => l[i].name === kept.name), at = named ?? (kept.name && free.includes(kept.slot) ? kept.slot : free.slice().sort((a, b) => rank(l[a]) - rank(l[b]))[0]);
+    const box = $('raiders'); box.textContent = ''; box.classList.toggle('many', l.length > 10);
+    l.forEach((r, i) => { const tank = r.role === 'tank', t = el(tank ? 'span' : 'label', tank ? 'tank' : ''); t.style.setProperty('--c', r.color); t.title = tank ? `${r.name}, ${WDW.specName(r.cls, r.spec)}: a tank stays` : `${r.name}, ${WDW.specName(r.cls, r.spec)}`; if (!tank) { const q = Object.assign(el('input'), { type: 'radio', name: 'who', value: i, checked: i === at }); q.setAttribute('aria-label', `Replace ${t.title}`); t.append(q); } t.append(img(WDW.CLASSES[r.cls].specs[r.spec] ? icon(r.cls, r.spec) : `../art/icons/${WDW.specIcon(r.cls, Object.keys(WDW.CLASSES[r.cls].specs)[0])}.webp`), el('b', '', r.name)); if (tank) t.append(img('../art/ui/tank.webp')); box.append(t); });
+    $('again').hidden = form.fill.value !== 'guild'; go.disabled = false;
+  };
+  const pick = async () => {
+    const mine = ++asked, k = kills[form.pull.value]; go.disabled = true; let got; try { got = k ? await G.keptPull(G.boss, k) : G.boss.practice(); } catch (e) { console.error(e); if (mine === asked && k) { form.pull.value = 'none'; return pick(); } return; }
+    if (mine !== asked) return; own = got; $('as-was').textContent = k ? 'Same as the log' : 'Practice raid'; if (form.fill.value === 'guild') await members(); if (mine === asked) people();
+  };
+  const members = async () => { if (guild) return; try { guild = await G.guildies(); } catch (e) { console.error(e); guild = { people: [] }; } if (!guild.people.length) { form.fill.value = 'log'; form.fill[1].disabled = true; form.fill[1].parentNode.title = 'No raids kept in this browser yet'; } };
+  const face = async () => {
+    const mine = ++asked, B = G.boss = G.BOSSES[form.boss.value] || G.BOSSES.sonya; go.disabled = true; document.title = $('title').textContent = B.name; $('place').textContent = B.raid; $('menu').dataset.boss = B.id; stage.show(B); let l = []; try { l = await G.kills(B); } catch (e) { console.error(e); } if (mine !== asked) return;
+    kills = l; form.pull.textContent = ''; kills.forEach((k, i) => form.pull.add(new Option(day(k.at), i))); form.pull.add(new Option('Practice pull', 'none')); const last = kept.pulls && kept.pulls[B.id], i = kills.findIndex((k) => k.key === last); if (last === 'none') form.pull.value = 'none'; else if (i >= 0) form.pull.value = i; await pick();
+  };
+
+  form.mates.value = kept.mates || 'flawless'; form.aims.value = kept.aims || 'log'; form.fill.value = kept.fill || 'log'; form.boss.value = G.BOSSES[kept.boss] ? kept.boss : 'sonya'; kept.seed = kept.seed || 1;
+  form.pull.addEventListener('change', () => { kept.pulls = { ...kept.pulls, [G.boss.id]: kills[form.pull.value] ? kills[form.pull.value].key : 'none' }; save(); pick(); });
+  form.addEventListener('change', (e) => {
+    const n = e.target.name; if (n === 'boss') { kept.boss = form.boss.value; face(); }
+    if (n === 'spec') { kept.spec = G.use(form.spec.value).id; delete kept.name; delete kept.slot; if (own && !go.disabled) people(); }
+    if (n === 'fill') { kept.fill = form.fill.value; const mine = ++asked; if (form.fill.value === 'guild') { go.disabled = true; members().then(() => { if (mine === asked) own ? people() : pick(); }); } else if (own) people(); else pick(); }
+    if (n === 'who') { kept.slot = +form.who.value; kept.name = pull.raid[kept.slot].name; } if (n === 'mates' || n === 'aims') kept[n] = form[n].value; save();
+  });
+  $('again').addEventListener('click', () => { kept.seed = 1 + Math.floor(Math.random() * 1e6); if (pull) people(); save(); });
+  await face(); go.focus({ preventScroll: true });
+  await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (pull && !go.disabled) ok(); })); save(); go.disabled = true; go.textContent = 'Loading…'; const me = +form.who.value; stage.end();
+  return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, mates: form.mates.value, aims: form.aims.value } };
+};
+})(globalThis.GAME = globalThis.GAME || {});

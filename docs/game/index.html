@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="game.css?v=20"><link rel="stylesheet" href="grade.css?v=20"><link rel="stylesheet" href="death.css?v=20">
+<link rel="stylesheet" href="game.css?v=21"><link rel="stylesheet" href="menu.css?v=21"><link rel="stylesheet" href="grade.css?v=21"><link rel="stylesheet" href="death.css?v=21">
 </head><body>
 <div id="stage">
 <canvas id="world"></canvas><canvas id="over" aria-hidden="true"></canvas>
@@ -18,15 +18,18 @@
   <div id="error" role="status"></div><div id="big"></div>
 </div>
 <div id="shade" hidden><div id="card"></div></div>
-<div id="menu"><form id="setup" autocomplete="off">
-  <div class="faces"><label><input type="radio" name="boss" value="sonya" checked aria-label="Sonya Darkhallow"><img src="../art/bosses/3490.webp" alt=""></label><label><input type="radio" name="boss" value="chillhowl" aria-label="Chillhowl"><img src="../art/bosses/3491.webp" alt=""></label></div><h2 id="title">Sonya Darkhallow</h2>
-  <label>Pull<select id="pull"></select></label>
-  <label>You take the place of<select id="who"></select></label>
-  <fieldset><legend>Teammates</legend><label><input type="radio" name="mates" value="flawless">Flawless</label><label><input type="radio" name="mates" value="log">Same mistakes as the log</label></fieldset>
-  <fieldset><legend>Mechanics</legend><label><input type="radio" name="aims" value="log">Same as the log</label><label><input type="radio" name="aims" value="random">Random targets</label></fieldset>
-  <button id="go" type="submit" disabled>Pull</button>
+<div id="menu"><canvas id="scene" aria-hidden="true"></canvas><form id="setup" autocomplete="off">
+  <section id="boss"><p id="place"></p><h2 id="title">Sonya Darkhallow</h2><div class="picks"><div id="open-bosses"></div><div id="later-bosses"></div></div></section>
+  <div id="panel">
+    <section><h3>Your spec</h3><div id="specs"></div></section>
+    <section><h3>Raid</h3><div class="row"><select id="pull" name="pull" aria-label="Pull"></select><div class="either" role="group" aria-label="Who comes along"><label><input type="radio" name="fill" value="log" checked><span id="as-was">Same as the log</span></label><label><input type="radio" name="fill" value="guild"><span>Random guild members</span></label></div><button id="again" type="button" title="Others" aria-label="Pick other guild members" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <h3>You replace</h3><div id="raiders"></div></section>
+    <section class="two"><div><h3>Teammates</h3><div class="either"><label><input type="radio" name="mates" value="flawless"><span>Flawless</span></label><label><input type="radio" name="mates" value="log"><span>Log's mistakes</span></label></div></div>
+      <div><h3>Targets</h3><div class="either"><label><input type="radio" name="aims" value="log"><span>Same as the log</span></label><label><input type="radio" name="aims" value="random"><span>Random</span></label></div></div></section>
+    <button id="go" type="submit" disabled>Pull</button>
+  </div>
 </form></div>
 <div id="corner"><span id="version"></span><button id="full" type="button" title="Full screen" aria-label="Full screen"></button><button id="open" type="button" title="Menu" aria-label="Menu" hidden></button></div>
 </div>
-<script src="boot.js?v=20"></script>
+<script src="boot.js?v=21"></script>
 </body></html>
