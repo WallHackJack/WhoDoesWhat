@@ -93,11 +93,12 @@ G.druidSpec = (s) => ({
   cls: 'Druid', files: ['caster.js'], race: 'Night Elf', hp: D.hp, gcd: 1.5, power: (P) => (P.form === 'cat' ? 'energy' : P.form === 'bear' ? 'rage' : 'mana'), also: (P) => (P.form ? 'mana' : ''), page: (P) => P.form || '',
   powers: { mana: { max: D.mana, start: D.mana, gain: (P) => D.gain * (P.buffs.Innervate ? 6 : 1), label: 'Mana' }, energy: { max: 100, start: 100, gain: (P) => (P.form === 'cat' ? 10 : 0), label: 'Energy' }, rage: { max: 100, start: 0, gain: (P) => (P.buffs.Enrage ? 2 : 0), label: 'Rage' } },
   dots: [['rip', 9896], ['rake', 9904], ['faerie', 9907], ['roar', 9898], ['moonfire', 9835]], ...s,
-  hud: (g, o) => omen(g, o),
+  hud: (g, o) => { const own = s.hud && s.hud(g, o), clear = omen(g, o); return own ? { ...own, update(t) { own.update(t); clear.update(t); } } : clear; },
   view: (g, o) => { const more = s.view && s.view(g, o); return { draw(t, ctx) { drawn(g, t, o); if (more) more.draw(t, ctx); } }; },
 });
 const FORMS = { cat: 'Cat Form', bear: 'Dire Bear Form' };
-G.druidSim = (g, s, { talents: T, start = '', crit, might }) => {
+// wrap: (rules) => rules, a healer's own go round these (resto.js).
+G.druidSim = (g, s, { talents: T, start = '', crit, might, wrap = (rules) => rules }) => {
   const { raid, me, units, living } = s, stormy = raid.some((r, i) => i !== me && r.cls === 'Shaman' && r.role !== 'ranged'), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   g.talents = T; g.living = living; g.hears.push((kind, o) => { if (kind === 'hit' && !o.tick) g.critted = o.big; });
   Object.assign(g, {
@@ -117,7 +118,7 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might }) => {
   });
   const flows = () => { if (Math.random() < 1 / 15 * (g.P.form === 'bear' ? 2.5 : 1) / 2 && g.t >= g.P.omen) { g.P.omen = g.t + 10; g.buff('Clearcasting', 15); } };
   const free = (a) => a.clear && g.P.buffs.Clearcasting, poised = (a) => a.power === 'energy' && g.P.buffs.Poised, physical = (by) => !(G.boss.dark && G.boss.dark.test(by)) && !/Blizzard|Snowdrift|Geode Pulse|Unstable Amethyst/.test(by);
-  return G.caster(g, s, {
+  return G.caster(g, s, wrap({
     crit, might, reset(P) { P.form = ''; P.kept = null; P.maul = false; P.omen = -99; P.turned = -99; g.hots = []; g.storm = null; P.buffs['Gift of the Wild'] = { from: g.t, to: g.t + 3600 }; const form = g.carry ? g.carry.was.form : start; if (form) g.shift(form); P.turned = -99; },
     speed: () => (g.P.stealth === 'Prowl' ? .7 : 1) * (g.P.buffs.Dash ? 1.6 : g.P.form === 'cat' ? 1 + T.swift : 1),
     press(a) { if (a.human && g.P.form) g.shift(''); return false; },
@@ -136,7 +137,7 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might }) => {
     },
     guard(n, by) { const P = g.P, body = physical(by); if (body && P.buffs.Barkskin) n *= .8; if (P.form === 'bear') { if (body) n *= D.bear.soak; g.give('rage', Math.min(20, n / P.max * 60)); } return n; },
     running: (w) => ({ Rip: w.rip, Rake: w.rake, 'Faerie Fire': w.faerie, 'Demoralizing Roar': w.roar, Moonfire: w.moonfire, ...Object.fromEntries(['Barkskin', 'Dash', 'Innervate', 'Frenzied Regeneration', 'Enrage', "Nature's Grasp", 'Regrowth', 'Rejuvenation', 'Clearcasting', 'Poised', "Elune's Light"].map((n) => [n, g.P.buffs[n]])) }),
-  });
+  }));
 };
 
 // ---- Omen of Clarity, for those who play without sound: two leaves of light either side of the player and a burst as it comes, a glow on the energy bar and on what to spend it on while it lasts ----

@@ -15,3 +15,14 @@
 .heal .one.lift{box-shadow:0 0 0 2px #5fb8ff,0 0 14px 3px #5fb8ff}.heal .one.chosen{border-color:#ffd100;box-shadow:0 0 0 2px #ffd100,0 0 12px #ffd10088}.heal .one.over{outline:2px solid #fff;outline-offset:1px;z-index:2}
 .heal .one.far{opacity:.42}.heal .one.dead{background:#22252bee;opacity:.8}.heal .one.dead .gap{color:#9aa3b2}
 @media (prefers-reduced-motion:reduce){.heal .one{animation:none!important}}
+
+/* Heals over time with places of their own (frames.js): picture, seconds, and a bar in the heal's color under them */
+.heal .hots{left:4px;right:4px;bottom:4px;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;--hh:calc(max(30px,var(--rh))*.34)}
+.heal .hots i{position:relative;height:var(--hh);background:#0000 left center/auto 100% no-repeat;visibility:hidden;border-radius:2px;background-color:#07050cd9;box-shadow:0 0 0 1px #000}
+.heal .hots i.on{visibility:visible}.heal .hots i b{inset:auto auto 0 0;height:max(3px,18%);background:var(--h);box-shadow:0 0 4px var(--h);transition:width .2s linear}
+.heal .hots i u{inset:0 1px max(3px,18%) auto;display:flex;align-items:center;font:700 calc(var(--hh)*.66)/1 system-ui;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.heal .hots i.late u{color:#ffd83a}
+.heal.timed .gap{bottom:auto;top:calc(max(30px,var(--rh))*.36)}
+.heal.timed.flat .one .nm{font-size:max(11px,calc(var(--rh)*.36));line-height:1.2}.heal.timed.flat .gap{top:2px;left:auto;right:4px;font-size:max(11px,calc(var(--rh)*.33))}.heal.timed.flat .hots{bottom:2px;left:2px;right:2px;--hh:calc(max(30px,var(--rh))*.42)}.heal.timed.flat .tank{height:max(10px,calc(var(--rh)*.3));right:auto;left:50%}
+#raid.heal.dense{gap:3px}.heal.dense .one{height:max(20px,var(--rh))}.heal.dense .one .nm{font-size:max(11px,calc(14px*var(--s)));line-height:max(20px,var(--rh));right:40%;overflow:hidden}.heal.dense .gap{bottom:3px}
+.heal.timed.dense .gap{top:0;bottom:0;right:44%;line-height:max(20px,var(--rh));font-size:11px;opacity:0}.heal.timed.dense .hots{left:46%;top:3px;bottom:3px;right:2px;gap:2px;--hh:100%}
+.heal.timed.dense .hots i{background-image:none!important;background-color:color-mix(in srgb,var(--h) 45%,#000)}.heal.timed.dense .hots i b{height:3px}.heal.timed.dense .hots i u{inset:0 0 2px;justify-content:center;font-size:11px}.heal.timed.dense .tank{left:36%;top:3px}

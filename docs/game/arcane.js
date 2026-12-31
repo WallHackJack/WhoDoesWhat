@@ -26,7 +26,7 @@ const BARS = [
 
 G.SPECS.arcane = {
   id: 'arcane', woes: { 'Arcane Wrath': 'Fizzled', 'Pyroblast': 'Damp squib' }, cls: 'Mage', spec: 'Arcane', role: 'ranged', body: 'cloth', race: 'Gnome', hp: G.MAGE.hp, near: 25, power: 'mana', powers: { mana: { max: G.MAGE.mana, start: G.MAGE.mana, gain: G.MAGE.regen, label: 'Mana' } },
-  abilities: A, bars: BARS, watch: WATCH, files: ['caster.js'], called: { 'Mana Ruby': 'Replenish Mana', 'Major Mana Potion': 'Restore Mana' }, pics: { Ignite: 11682 }, dots: [['ignite', 11682], ['pyro', 17924]],
+  abilities: A, bars: BARS, watch: WATCH, files: ['caster.js'], called: { 'Mana Ruby': 'Replenish Mana' }, pics: { Ignite: 11682 }, dots: [['ignite', 11682], ['pyro', 17924]],
   ready: (P) => { const b = P.buffs; return [b['Heating Up'] && b['Heating Up'].n >= 3 && ['Pyroblast in 1.5 seconds', 'Pyroblast', '#ff9a3a', b['Heating Up']], b['Missile Barrage'] && ['Arcane Missiles are free and twice as quick', 'Arcane Missiles', '#e070ee', b['Missile Barrage']], b.Clearcasting && ['The next spell is free', 'Clearcasting', '#7fd8ff', b.Clearcasting]].filter(Boolean); },
   grade: { kit: new Set(['Arcane Blast', 'Arcane Wrath', 'Arcane Power', 'Presence of Mind', 'Eureka!']), gear: [], wounds: { ignite: 'Ignite', pyro: 'Pyroblast' }, detail: (x) => G.mageDetail(G.game || G.arcaneGame)(x) },
   sim(g, s) {

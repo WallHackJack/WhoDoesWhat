@@ -26,6 +26,7 @@ const PAGES = {
   cat: page({ 's-KeyE': 'Prowl', KeyQ: 'Ferocious Bite', KeyE: 'Claw', KeyR: 'Rake', KeyF: 'Feral Charge (Cat)', Digit1: 'Pounce', Digit2: 'Cower', Digit3: 'Rip', Digit4: 'Dash', 's-M5': 'Cat Form', M5: 'Shred', 's-M3': 'Prowl', M3: '', M4: 'Shifting Power' }),
   bear: page({ KeyQ: 'Maul', KeyE: 'Swipe', KeyR: 'Demoralizing Roar', KeyF: 'Feral Charge (Bear)', Digit1: 'Frenzied Regeneration', Digit2: 'Enrage', Digit3: 'Bash', Digit4: '', M5: 'Maul', 's-M3': '', M3: '', M4: 'Cat Form' }),
 };
+G.DRUID.pages = PAGES; // for the other druids, whose bars have the same keys
 // The big and the small row of his cooldown display, with Rip, Clearcasting and Poised.
 const WATCH = [['Rip', 'Rake', 'Clearcasting', 'Poised', 'Shifting Power', 'Faerie Fire', 'Barkskin', 'Dash'], ['Feral Charge (Cat)', 'Bash', "Elune's Light", 'Thistle Tea', 'Frenzied Regeneration', 'Tranquility', 'Innervate', 'Rebirth']];
 

@@ -26,6 +26,7 @@
 //   swing(hand, u): true = this white hit is theirs (Heroic Strike), swings(): white hits, { hands: [[key in P, every, damage, chance to miss]], quick } or null. struck(hand): after each that landed.
 //   tick(t, dt): each step, before the global cooldown lets a waiting press go. moved(own): the player ran (own = yards a second of their own running). late(t): after everything, their own bleeds and debuffs. running(w): { ability: { from, to } } for the cooldown row.
 //   A spec with health() also says who of the raid dies: the log's deaths are left out then (healing.js has all of this for healers).
+//   hots: [[heal over time, picture, color]] (healers): each has a place of its own on the raid frames (frames.js), with the seconds it has left.
 //   guard(n, by): what is left of a hit on them. dying(by): true = not dead yet (Spirit of Redemption). heals(t): true = the healing on the player is theirs, not the healers' in sim.js. harm(i, share, by): true = a hit on a teammate is theirs. health(m, t, dt, hp): a teammate's health, 0 to 1, hp = the one from the log.
 //
 // What an ability can call on g: strike(name, n, o) = a hit on the target that can miss and crit (o: sure, school, on, times = how much a crit does, 2), land(name) = only whether it hits, dot(key, name, len, every, n, o) = damage over time that sim.js runs (o: crit, times),
@@ -38,7 +39,7 @@
 G.SPECFILES = [
   'rogue.js',
   'warrior.js', 'fury.js', 'prot.js',
-  'druid.js', 'feral.js',
+  'druid.js', 'feral.js', 'resto.js',
   'mage.js', 'arcane.js',
   'priest.js', 'holy.js',
 ];
