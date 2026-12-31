@@ -51,6 +51,27 @@ G.GUIDES = {
     never: ['Claw. Get behind the boss and Shred.', 'Renew Rip or Rake before it has run out.', 'Sit at 100 energy.'],
     area: [['Rake', 'Rake each of them, then Shred and Rip the one that lives longest.'], ['Hurricane', 'A big pack that stands still. It takes you out of cat form.']],
   },
+  balance: {
+    gist: 'Keep both damage over time spells up. Two Wraths charge Eclipse for four quick Starfires.',
+    opener: [['Wrath', 'lands with the pull'], 'pull', ['Insect Swarm'], ['Moonfire'], ["Elune's Light", 'and trinket'], ['Wrath', 'to 4 moons'], ['Starfire', 'all 4 moons']],
+    steps: [
+      ['Moonkin Form', 'You are not in it. Healing spells and other forms take you out.'],
+      ['Insect Swarm', 'It ran out.'],
+      ['Moonfire', 'It ran out.'],
+      [['Eclipse', 'Starfire'], 'Four moons over your mana: cast Starfire until they are gone.'],
+      ['Wrath', 'No moons left. Each Wrath gives two.'],
+    ],
+    big: [
+      [["Elune's Light", 'Eye of the Beast'], 'As often as they are ready.'],
+      ['Innervate', 'Under half your mana, on yourself.'],
+      ['Major Mana Potion', '2,250 mana missing.'],
+      ['Demonic Rune', '1,500 mana missing.'],
+      ['Barkskin', 'Before a big hit. It works in Moonkin Form.'],
+      ['Faerie Fire', 'For the raid, if nobody else keeps it or Curse of Recklessness up. It costs you one cast.'],
+    ],
+    never: ['Starfire without a moon. It takes half a second longer.', 'Wrath with three or four moons. The new ones are lost.', 'Renew Moonfire or Insect Swarm before it has run out.'],
+    area: [[['Insect Swarm', 'Moonfire'], 'Two to four enemies: both on each of them, then go on as usual.'], ['Hurricane', 'Five or more that stand still.']],
+  },
   fury: {
     gist: 'Whirlwind and Bloodthirst on cooldown. Heroic Strike only eats rage you can\'t use.',
     opener: [['Bloodrage', 'just before'], 'pull', ['Berserker Rage', '10 rage'], ['Reckless Swings', 'more rage'], ['Death Wish'], ['Recklessness', 'right after'], ['Whirlwind'], ['Bloodthirst'], ["Elune's Light", 'as Recklessness ends']],

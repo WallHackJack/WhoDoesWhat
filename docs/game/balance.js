@@ -54,7 +54,7 @@ const WATCH = [['Moonfire', 'Insect Swarm', 'Starfire', "Nature's Grace", 'Clear
 
 G.SPECS.balance = G.druidSpec({
   id: 'balance', woes: { 'Starfire': 'Lost star', 'Moonfire': 'New moon' }, spec: 'Balance', role: 'ranged', body: 'leather', near: 25, hp: M.hp, mana: M.mana, gain: (P) => M.gain + (P.buffs.Innervate ? M.innervate : 0),
-  abilities: A, bars: BARS, pages: structuredClone(G.DRUID.pages), watch: WATCH, called: { 'Major Mana Potion': 'Restore Mana' }, dots: [['moonfire', 9835], ['swarm', 24977], ['faerie', 9907], ['rip', 9896], ['rake', 9904], ['roar', 9898]],
+  abilities: A, bars: BARS, pages: structuredClone(G.DRUID.pages), watch: WATCH, dots: [['moonfire', 9835], ['swarm', 24977], ['faerie', 9907], ['rip', 9896], ['rake', 9904], ['roar', 9898]],
   ready: (P) => { const b = P.buffs, e = b.Eclipse; return [e && [`${e.n} quicker Starfire${e.n > 1 ? 's' : ''}`, 'Starfire', '#cfc8ff', e], b.Clearcasting && ['The next spell is free', 'Clearcasting', '#7fd8ff', b.Clearcasting], b["Nature's Grace"] && ['Everything casts quicker', "Nature's Grace", '#7be08b', b["Nature's Grace"]], P.form !== 'owl' && ['You are not a moonkin', 'Moonkin Form', '#ff5a3c', null]].filter(Boolean); },
   grade: { kit: new Set(["Elune's Light", 'Eye of the Beast', 'Innervate', 'Insect Swarm']), gear: [], wounds: { moonfire: 'Moonfire', swarm: 'Insect Swarm', faerie: 'Faerie Fire' }, detail: (x) => detail(G.moonGame, x) },
   sim(g, s) {
@@ -79,6 +79,7 @@ G.SPECS.balance = G.druidSpec({
 // The grade reads Eclipse's charges and when a cast began as a log has them.
 const detail = (g, x) => {
   const z = g.zero || 0; for (const a of x.auras) if (a.on === 'You' && x.spells[a.spell] === 'Eclipse') { a.steps = g.phases.filter(([t]) => t - z >= a.from - .1 && t - z <= a.to).map(([t, n]) => [t - z, n]); if (!a.steps.length) a.steps = [[a.from, 2]]; }
+  x.form = { You: 0 }; // the form is known from the first second on
   G.mageDetail(g)(x);
 };
 
@@ -105,7 +106,7 @@ function draw(g, t, ctx, { glow, marks }) {
 // Over the mana: Eclipse as four moons. A charge lights one, a Starfire puts one out; they blink in the last three seconds.
 function moonRow(g, { $, make }) {
   const css = make('style', document.head), row = document.createElement('div'); row.id = 'moons'; $('power').prepend(row);
-  css.textContent = '#moons{display:flex;justify-content:center;gap:calc(var(--p)*.5);margin:0 0 calc(var(--p)*.32)}#moons i{width:calc(var(--p)*1.05);height:calc(var(--p)*1.05);border-radius:50%;border:2px solid #000;outline:max(2px,calc(2.5px*var(--s))) solid #5b6086;outline-offset:-1px;background:radial-gradient(circle at 60% 60%,#171a33,#05060e);box-shadow:inset 2px 2px 5px #000}#moons i.on{outline-color:#d9d2ff;background:radial-gradient(circle at 68% 34%,#b9b4dc 0 9%,#0000 10%),radial-gradient(circle at 36% 62%,#c3bee4 0 13%,#0000 14%),radial-gradient(circle at 35% 30%,#fff,#e6e0ff 45%,#8d86d8);box-shadow:0 0 13px #a9a0ff}#moons.full i{box-shadow:0 0 18px #d9d2ff}#moons.late i.on{animation:wane .4s infinite alternate}@keyframes wane{to{opacity:.35}}@media (prefers-reduced-motion:reduce){#moons i{animation:none!important}}';
+  css.textContent = '#moons{display:flex;justify-content:center;gap:calc(var(--p)*.5);margin:0 0 calc(var(--p)*.32)}#moons i{width:calc(var(--p)*1.05);height:calc(var(--p)*1.05);border-radius:50%;border:2px solid #000;outline:max(2px,calc(2.5px*var(--s))) solid #5b6086;outline-offset:-1px;background:radial-gradient(circle at 60% 60%,#171a33,#05060e);box-shadow:inset 2px 2px 5px #000}#moons i.on{outline-color:#d9d2ff;background:radial-gradient(circle at 68% 34%,#b9b4dc 0 9%,#0000 10%),radial-gradient(circle at 36% 62%,#c3bee4 0 13%,#0000 14%),radial-gradient(circle at 35% 30%,#fff,#e6e0ff 45%,#8d86d8);box-shadow:0 0 13px #a9a0ff}#mycast{--castat:648px}#moons.full i{box-shadow:0 0 18px #d9d2ff}#moons.late i.on{animation:wane .4s infinite alternate}@keyframes wane{to{opacity:.35}}@media (prefers-reduced-motion:reduce){#moons i{animation:none!important}}';
   for (let i = 0; i < 4; i++) make('i', row); let was = '';
   return { update(t) { const b = g.P.buffs.Eclipse, n = moons(g), late = !!b && b.to - t < 3, key = n + '|' + late; if (key === was) return; was = key; [...row.children].forEach((e, i) => e.classList.toggle('on', i < n)); row.classList.toggle('full', n === 4); row.classList.toggle('late', late); } };
 }
