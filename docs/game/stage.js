@@ -26,9 +26,10 @@ G.stage = (cv, load) => {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(at, 3)); air = new T.Points(g, new T.PointsMaterial({ size: .3, map: soft(T, [[0, '#fff'], [.3, '#fffa'], [1, '#fff0']]), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); scene.add(air);
     gl.capabilities.getMaxAnisotropy(); await rest(); size(); addEventListener('resize', size); addEventListener('mousemove', move); requestAnimationFrame(frame);
   };
-  let was = 0, ready = null, begin; const begun = new Promise((ok) => { begin = ok; }), rest = () => new Promise((ok) => (globalThis.requestIdleCallback ? requestIdleCallback(ok, { timeout: 600 }) : setTimeout(ok, 50)));
+  let was = 0, ready = null, begin; const begun = new Promise((ok) => { begin = ok; }), rest = () => new Promise((ok) => (globalThis.requestIdleCallback ? requestIdleCallback(ok, { timeout: 250 }) : setTimeout(ok, 50)));
+  const breath = (ms) => new Promise((ok) => setTimeout(ok, ms));
   // A model left behind goes, all but the last one: people go back and forth.
-  const tidy = (last) => { for (const id in made) { const q = made[id]; if (q === now || q === last) continue; delete made[id]; scene.remove(q.o.root); q.o.root.traverse((m) => { if (!m.geometry) return; m.geometry.dispose(); for (const k of [].concat(m.material)) { for (const n in k) if (k[n] && k[n].isTexture) k[n].dispose(); k.dispose(); } }); } };
+  const tidy = (last) => { for (const id in made) { const q = made[id]; if (q === now || q === last || id === want) continue; delete made[id]; scene.remove(q.o.root); q.o.root.traverse((m) => { if (!m.geometry) return; m.geometry.dispose(); for (const k of [].concat(m.material)) { for (const n in k) if (k[n] && k[n].isTexture) k[n].dispose(); k.dispose(); } }); } };
   const frame = (ms) => {
     if (over) return; if (!still) requestAnimationFrame(frame); if (!now) { was = ms; return; } const dt = Math.min(.05, (ms - was) / 1000), t = ms / 1000; was = ms;
     const { m, o, s, tall } = now, b = { v: 0, d: 0 }, p = m.rest(t, b), mix = (p, q, k) => { if (k > 0) for (const n in q) p[n] = (p[n] || 0) + (q[n] - (p[n] || 0)) * k; }; now.t += dt;
@@ -40,21 +41,31 @@ G.stage = (cv, load) => {
     const a = air.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) + s.rise * dt * (1 + i % 3); if (y > 22) y = 0; if (y < 0) y = 22; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(t * .6 + i) * dt * .35); } a.needsUpdate = true;
     gl.render(scene, cam);
   };
+  // One boss at a time, however fast somebody clicks: a second one begun, or a model thrown away, while three.js waits for shaders leaves it waiting for good.
+  // Each is finished once begun and kept for a moment, then the one asked for last is next.
+  let want = null, busy = false; const read = {}, model = (id) => (read[id] = read[id] || load(`../replay/fights/${id}/model.js`).catch((e) => { delete read[id]; throw e; }));
+  const make = async (id) => {
+    const s = SHOWS[id]; await model(id); await rest(); if (over || want !== id) return; const m = R().models[s.model], o = m.build(THREE, R().K, {}); o.root.scale.setScalar(m.scale3d || 1); o.root.visible = false; await rest(); if (over) return; scene.add(o.root);
+    // Not its compileAsync: that throws where nobody can catch it, and never ends, if anything is thrown away meanwhile.
+    gl.compile(o.root, cam, scene); for (let i = 0; i < 300 && !over && !gl.info.programs.every((p) => p.isReady()); i++) await breath(10);
+    // A browser that can't say when a shader is ready makes the page wait at its first use: one at a time then, with a breath between.
+    for (const p of gl.info.programs.slice()) { if (over) return; p.getUniforms(); await breath(16); } made[id] = { id, m, o, s, tall: m.tall };
+  };
+  const work = async () => {
+    if (busy) return; busy = true; let bad = null;
+    try {
+      await begun; await (ready = ready || build());
+      while (!over && gl && want !== (now && now.id) && want !== bad) {
+        const id = want, s = SHOWS[id]; if (s && !made[id]) try { await make(id); } catch (e) { console.warn('The boss cannot be shown', e); bad = id; } if (over) return; if (want !== id) continue; if (s && !made[id]) continue;
+        const last = now; for (const q in made) made[q].o.root.visible = false; if (!s) { now = null; break; }
+        now = Object.assign(made[id], { t: 0, n: 0, age: 0 }); now.o.root.visible = true; lights.key.color.set(s.key); lights.rim.color.set(s.rim); lights.side.color.set(s.key); floor.material.color.set(s.floor); air.material.color.set(s.air); tidy(last); if (still) requestAnimationFrame(frame);
+      }
+      if (now && now.id === want) cv.classList.add('there');
+    } catch (e) { console.warn('The boss cannot be shown', e); } finally { busy = false; }
+  };
   return {
-    async show(boss) {
-      const mine = ++asked, s = SHOWS[boss.id], late = () => over || mine !== asked, last = now; cv.classList.remove('there'); if (!s) { now = null; return; }
-      try {
-        await begun; await (ready = ready || build()); if (late() || !gl) return;
-        if (!made[boss.id]) {
-          R().models = {}; await load(`../replay/fights/${boss.id}/model.js`); await rest(); if (late()) return; const m = R().models[s.model]; if (!m) return; const o = m.build(THREE, R().K, {}); o.root.scale.setScalar(m.scale3d || 1); o.root.visible = false; scene.add(o.root); const one = { m, o, s, tall: m.tall };
-          await rest(); if (!late()) await gl.compileAsync(o.root, cam, scene); await gl.compileAsync(scene, cam);
-          // A browser that can't say when a shader is ready makes the page wait at its first use: one at a time then, with a breath between.
-          for (const p of gl.info.programs.slice()) { if (late()) break; p.getUniforms(); await rest(); }
-          made[boss.id] = one; if (late()) { if (!over) tidy(last); return; }
-        }
-        for (const id in made) made[id].o.root.visible = false; now = Object.assign(made[boss.id], { t: 0, n: 0, age: 0 }); now.o.root.visible = true; lights.key.color.set(s.key); lights.rim.color.set(s.rim); lights.side.color.set(s.key); floor.material.color.set(s.floor); air.material.color.set(s.air); tidy(last); cv.classList.add('there'); if (still) requestAnimationFrame(frame);
-      } catch (e) { console.warn('The boss cannot be shown', e); }
-    },
+    show(boss) { want = boss.id; if (!now || now.id !== want) cv.classList.remove('there'); work(); },
+    state: () => ({ want, now: now && now.id, seen: Object.keys(made).filter((id) => made[id].o.root.visible), kept: Object.keys(made) }),
     begin: () => rest().then(begin),
     // The fight draws with a context of its own, and a browser has only a few.
     end() { over = true; removeEventListener('resize', size); removeEventListener('mousemove', move); if (gl) { gl.dispose(); gl.forceContextLoss(); } if (globalThis.REPLAY) R().models = {}; cv.remove(); },
