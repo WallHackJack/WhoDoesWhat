@@ -47,6 +47,7 @@ G.warrior = (g, T, { deal, miss, units, raid, me }) => {
   W.pay = (n) => { g.P.hp = Math.max(1, g.P.hp - n); };
   W.bloodrage = () => { W.pay(338); W.gain(10); drip = { n: 10, next: g.t + 1 }; g.buff('Bloodrage', 10); };
   W.retaliate = () => { back = 30; g.buff('Retaliation', 15); };
+  const hate = (name, u) => { if (T.hate && g.tank && T.hate[name]) g.tank.mine(u, T.hate[name]); }; // threat beyond the damage, for a tank
   const crit = () => (on('Recklessness') ? 1 : T.crit + (g.P.stance === BERSERKER ? .03 : 0) + G.kitCrit(g.P));
   const might = () => (on('Battle Shout') ? 1 : 1 / SHOUT) * (on('Death Wish') ? 1.2 : 1) * (on('Enrage') ? 1 + angry : 1) * (1 + G.kitMight(g.P)) * (on('Mighty Rage Potion') ? 1.03 : 1) * (g.P.stance === DEFENSIVE ? .9 : 1);
 
@@ -61,13 +62,14 @@ G.warrior = (g, T, { deal, miss, units, raid, me }) => {
   // One hit of an ability on whom the player fights, or on `u`: false if it missed. Few do, with the hit from talents and gear.
   W.hit = (name, n, { sure, more = 0, main = true, u = g.P.foe, quiet } = {}) => {
     g.act(); if (any() < (sure ? .01 : .035)) { const dodge = !sure && any() < .5; miss(u, name, dodge ? 'Dodge' : 'Miss'); if (dodge) dodged(); if (!quiet) W.gain((g.paid || 0) * .8); return false; }
-    const big = any() < crit() + more; deal(u, n * might() * rnd() * (big ? T.hard : 1), name, { big }); struck(u, big, main); if (main) windfury(u); return true;
+    const big = any() < crit() + more; deal(u, n * might() * rnd() * (big ? T.hard : 1), name, { big }); struck(u, big, main); hate(name, u); if (main) windfury(u); return true;
   };
   const beside = (u, most, far) => g.foes().filter((q) => q.i !== u && g.far(q.i) <= far).slice(0, most).map((q) => q.i);
+  W.beside = beside;
   W.whirl = () => { const u = g.P.foe; [u, ...beside(u, 3, 8 + G.boss.reach - 5)].forEach((q, i) => { W.hit('Whirlwind', (i ? 1 : T.whirl) * 262, { u: q, quiet: i }); W.hit('Whirlwind', (i ? 1 : T.whirl) * 128, { u: q, main: false, quiet: true }); }); };
   W.execute = () => { if (W.hit('Execute', EXECUTE(g.P.rage))) g.P.rage = 0; }; // a miss keeps what is left
   W.rend = () => { g.act(); g.wounds[g.P.foe].rend = { name: 'Rend', from: g.t, to: g.t + 21.05, next: g.t + 3, every: 3, n: 62 * T.rend * might() }; };
-  W.sunder = () => { const w = g.wounds[g.P.foe]; g.act(); w.sunder = { from: g.t, to: g.t + 30, n: Math.min(5, (w.sunder ? w.sunder.n : 0) + 1) }; };
+  W.sunder = () => { hate('Sunder Armor', g.P.foe); const w = g.wounds[g.P.foe]; g.act(); w.sunder = { from: g.t, to: g.t + 30, n: Math.min(5, (w.sunder ? w.sunder.n : 0) + 1) }; };
   // A stance is a buff without an end, as in a log. It keeps 10 rage and what Improved Tactical Mastery adds.
   W.stand = (s) => { const P = g.P; for (const n of G.STANCES) delete P.buffs[n]; g.buff(P.stance = s, 1e9); P.rage = Math.min(P.rage, 10 + T.keep); };
   // Charge and Intercept: straight at them until in reach
@@ -85,20 +87,21 @@ G.warrior = (g, T, { deal, miss, units, raid, me }) => {
     W.gain(RAGE * T.speed[i] * (main ? 1 : .5 * T.off) * (big ? 2 : 1)); if (any() < T.wrath) W.gain(1); struck(u, big, main, true); wild(); if (main) windfury(u); if (any() < .025) W.gain(10); /* his armor's set bonus */ return true;
   };
 
-  return { crit, might, swing, swings: () => ({ hands: [['mh', T.speed[0]], ['oh', T.speed[1]]], quick: on('Flurry') ? 1 + T.flurry : 1 }),
-    reset(P) { drip = null; back = calm = 0; P.blow = ''; P.dodged = null; P.low = false; P.stance = BERSERKER; P.buffs[BERSERKER] = { from: g.t, to: 1e9 }; P.buffs['Battle Shout'] = { from: g.t, to: 100 }; },
+  return { crit, might, swing, swings: () => ({ hands: [['mh', T.speed[0]], ['oh', T.speed[1]]].slice(0, T.speed.length), quick: on('Flurry') ? 1 + T.flurry : 1 }),
+    reset(P) { drip = null; back = calm = 0; P.blow = ''; P.dodged = null; P.low = false; P.stance = T.stance || BERSERKER; P.buffs[P.stance] = { from: g.t, to: 1e9 }; P.buffs['Battle Shout'] = { from: g.t, to: 100 }; },
     speed: () => (on('Bloodthirst') ? 1.1 : 1), fearless: () => on('Berserker Rage'),
     // Beyond target, range, cooldown and rage
     why(a) {
       const P = g.P, u = P.foe; if (a.stance && !a.stance.includes(P.stance)) return `Must be in ${a.stance.map((s) => s.replace(' Stance', '')).join(' or ')} Stance`; if (G.STANCES.includes(a.name) && P.stance === a.name) return 'You are in it already';
-      if (a.opener && g.t >= 0) return "You can't do that while in combat"; if (a.dodged && !P.dodged) return 'Only after your target dodges'; if (u < 0 || !up(u)) return ''; if (a.low && g.life(units[u]) > LEAST) return 'Only below 20% health'; return a.near && g.far(u) < a.near + G.boss.reach - 5 ? 'Target too close' : '';
+      if (a.opener && g.t >= 0) return "You can't do that while in combat"; if (a.dodged && !P.dodged) return 'Only after your target dodges'; if (a.needs) { const no = a.needs(P, g); if (no) return no; } if (u < 0 || !up(u)) return ''; if (a.low && g.life(units[u]) > LEAST) return 'Only below 20% health'; return a.near && g.far(u) < a.near + G.boss.reach - 5 ? 'Target too close' : '';
     },
     look(a) { const no = this.why(a); return !no || G.STANCES.includes(a.name) ? '' : /close/.test(no) ? 'far' : 'no'; },
     // Heroic Strike and Cleave wait for the next swing; a second press takes them back.
     press(a) { if (!a.next) return false; const P = g.P; P.blow = P.blow === a.name ? '' : a.name; if (g.t >= 0) P.auto = true; return true; },
     // What a hit on the player does and gives. Plate takes more off a weapon's hit than the leather these were measured on (a guess).
     guard(n, by) {
-      const P = g.P, blade = WEAPON.test(by); n *= (blade ? .78 : 1) * (P.stance === BERSERKER ? 1.1 : P.stance === DEFENSIVE ? .9 : 1) * (on('Death Wish') ? 1.05 : 1) * (on('Recklessness') ? 1.2 : 1);
+      const P = g.P, blade = WEAPON.test(by); n *= (blade && !T.plate ? .78 : 1) * (P.stance === BERSERKER ? 1.1 : P.stance === DEFENSIVE ? .9 : 1) * (on('Death Wish') ? 1.05 : 1) * (on('Recklessness') ? 1.2 : 1);
+      if (T.plate) n = T.plate(n, by, g);
       W.gain(n * HURT * (blade ? .5 : 1)); if (T.enrage && any() < .3) { angry = T.enrage; g.buff('Enrage', 12); }
       if (blade && on('Retaliation') && back > 0 && up(0) && g.far(0) <= G.boss.reach && !g.high(0)) { back--; const big = any() < crit(); deal(0, 228 * might() * rnd() * (big ? 2 : 1), 'Retaliation', { big }); } return n;
     },

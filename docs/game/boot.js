@@ -24,7 +24,7 @@ globalThis.REPLAY = globalThis.REPLAY || {};
     G.ground = B.ground; G.sight = () => 1; $('target').querySelector('img').src = `../art/bosses/${B.enc}.webp`; const { D, plan } = G.prepare(pull, me, how); R.pull = D; R.file = (p) => `../replay/${p}?${v}`; const E = '../replay/';
     await load(E + 'core.js'); for (const f of ['model.js', 'sprites.js', 'fight.js']) await load(`${E}fights/${B.id}/${f}`); R.fight.start(); await load(E + 'room2d.js'); await load(E + 'raidfx.js');
     await loadAll(['three.min.js', 'kit3d.js', 'scene.js', 'raiders.js', 'fig-kit.js', 'fig-alliance.js', 'fig-horde.js', 'fig-weapons.js', 'fig-plate.js', 'fig-cloth.js', 'fig-forms.js', 'fig-priest.js', 'figures.js'], (f) => need(E + f));
-    await loadAll(['sim.js', ...(G.spec.files || []), ...B.files, 'view.js', 'hud.js', 'awards.js', 'grade.js', 'mark.js', 'death.js', 'rewind.js']); for (const f of G.gradeNeeds) await load('../' + f); for (const f of G.spec.late || []) await load(f); $('stage').classList.add('spec-' + G.spec.id, 'role-' + G.spec.role); $('hud').hidden = false; $('menu').remove(); play(plan, how);
+    await loadAll(['sim.js', ...(G.spec.role === 'tank' ? ['tank.js'] : []), ...(G.spec.files || []), ...B.files, 'view.js', 'hud.js', 'awards.js', 'grade.js', 'mark.js', 'death.js', 'rewind.js']); for (const f of G.gradeNeeds) await load('../' + f); for (const f of G.spec.late || []) await load(f); $('stage').classList.add('spec-' + G.spec.id, 'role-' + G.spec.role); $('hud').hidden = false; $('menu').remove(); play(plan, how);
   } catch (e) { console.error(e); go.textContent = 'This pull could not start.'; }
 
   function play(plan, how) {

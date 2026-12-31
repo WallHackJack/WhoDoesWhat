@@ -37,7 +37,7 @@
 'use strict';
 G.SPECFILES = [
   'rogue.js',
-  'warrior.js', 'fury.js',
+  'warrior.js', 'fury.js', 'prot.js',
   'druid.js', 'feral.js',
   'mage.js', 'arcane.js',
   'priest.js', 'holy.js',
