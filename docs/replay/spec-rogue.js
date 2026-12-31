@@ -13,7 +13,7 @@ R.spec('Rogue', (me) => {
   const need = { Combat: 5, Assassination: 3 }[me.spec]; if (need) for (const p of me.pressed('Eviscerate')) { const n = d.points(p); if (n && n < need && p.res !== 3 && !d.dying(p)) d.mark(p, { bad: true }); }
   if (hits.length) Object.assign(out, meter(hits, R, hash));
   const big = ["Elune's Light", "Blackhand's Breadth", 'Vanish'];
-  out.squares = { waits: { Vanish: 210, Preparation: 600, Premeditation: 120, 'Thistle Tea': 300, "Blackhand's Breadth": 300, Sprint: 120 }, hide: ['Kidney Shot'], resets: { Preparation: ['Vanish', 'Shank', 'Ghostly Strike', 'Premeditation', 'Sprint', 'Evasion'] },
+  out.squares = { split: sub ? [['Rupture', 'Garrote', 'Shank', 'Death Mark'], ['Slice and Dice', 'Deadly Poison IV', 'Deadly Poison', 'Hemorrhage', 'Ghostly Strike']] : null, waits: { Vanish: 210, Preparation: 600, Premeditation: 120, 'Thistle Tea': 300, "Blackhand's Breadth": 300, Sprint: 120 }, hide: ['Kidney Shot'], resets: { Preparation: ['Vanish', 'Shank', 'Ghostly Strike', 'Premeditation', 'Sprint', 'Evasion'] },
     // Subtlety always has its Vanish there, ready, in a fight where it was never pressed too
     extra: sub && me.has('Vanish') && !me.pressed('Vanish').length ? [{ name: 'Vanish', spans: [], wait: 210, used: [] }] : [],
     first: { Subtlety: ['Death Mark', 'Shank', 'Ghostly Strike', 'Vanish', 'Premeditation', 'Preparation', "Elune's Light", "Blackhand's Breadth"], Combat: ['Slice and Dice', 'Shank', 'Adrenaline Rush', 'Blade Flurry', 'Cold Blood', ...big], Assassination: ['Slice and Dice', 'Shank', 'Cold Blood', ...big, 'Thistle Tea'] }[me.spec] || [] };
