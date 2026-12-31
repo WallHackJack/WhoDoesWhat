@@ -33,3 +33,24 @@
   .enchant-table .enchant { min-width: 50px; padding: 3px 2px; line-height: 1.2; white-space: normal; }
 }
 @media (max-width: 700px) { .enchant-table tbody th { font-size: 14px; min-width: 104px; padding-right: 6px; } .enchant-key { gap: 6px 14px; font-size: 13px; } .enchant-table .spec { display: none; } }
+
+/* The Spell Ranks tab (ranks.js): the same table, with as many boxes to a cell as there are spells. */
+#ranks .enchant.free { border-color: #ffffff26; background: #ffffff0a; }
+.rank-table { overflow-x: visible; }
+.rank-table thead th { text-align: left; }
+.rank-table tbody td { width: 46%; vertical-align: middle; }
+.rank-table tbody td:only-of-type { width: 92%; }
+.rank-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.enchant-table .rank-chips .enchant { display: inline-flex; align-items: center; gap: 6px; padding: 3px 7px; white-space: normal; }
+.enchant-table .rank-chips small { display: inline; opacity: .8; white-space: nowrap; }
+.rank-best { margin: 22px 0 12px; }
+.rank-best h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--gold); }
+.rank-best > div { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 15px; }
+@media (max-width: 700px) {
+  .rank-table tr, .rank-table tbody th, .rank-table tbody td { display: block; width: auto; }
+  .rank-table thead { display: none; }
+  .rank-table tbody tr { padding: 6px 0; }
+  .rank-table td:not(:has(.enchant)) { display: none; }
+}
+/* Six tabs side by side on a phone. */
+@media (max-width: 460px) { .bar-row > #tabs { gap: 0; justify-content: space-between; } .bar-row > #tabs button { padding: 6px 5px; font-size: 13.5px; } }

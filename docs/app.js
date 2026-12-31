@@ -42,7 +42,7 @@ function show(raid) {
   WDW.showReport(shown);
   // Whatever a log throws at the others, the consumes still show. One kept from an older page
   // may lack what a tab wants by now, and must not leave another raid's there.
-  for (const [id, tab] of [['tempo', WDW.showTempo], ['stats', WDW.showStats], ['enchants', WDW.showEnchants], ['replay', (result) => WDW.showReplay(result, raid)]]) {
+  for (const [id, tab] of [['tempo', WDW.showTempo], ['stats', WDW.showStats], ['enchants', WDW.showEnchants], ['ranks', WDW.showRanks], ['replay', (result) => WDW.showReplay(result, raid)]]) {
     try { tab(shown); } catch (e) {
       console.error(e);
       $(id).replaceChildren(el('p', 'note', "This can't be shown. If the raid was opened a while ago, read its log again."));
@@ -281,7 +281,7 @@ function toRaids(guild = '') {
 WDW.toRaids = toRaids;
 
 // The tabs over a raid. One from an old link has only its consumes.
-const TABS = ['tempo', 'replay', 'consumes', 'stats', 'enchants'];
+const TABS = ['tempo', 'replay', 'consumes', 'stats', 'enchants', 'ranks'];
 WDW.openTab = function (name) {
   for (const tab of TABS) {
     const on = tab === name, button = $('tab-' + tab);
