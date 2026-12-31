@@ -6,6 +6,7 @@
 //   What sim() can give back for them: aims(i, u, t) = the number of the enemy that raider i's hit on u in the log goes to now, -1 = nobody (without it: u, or the boss if u isn't up); immune(u, key, wound) = that bleed, poison or curse (as in g.wounds) doesn't hold on it.
 // Also: size(u) = how near is melee for that enemy, reach if left out; high(u, t) = true while it hangs in the air, where no weapon gets to it. g.fear(seconds, name, picture) makes the player run in fear.
 // More that it can have: first = the enemy they start beside and target (0), pair: true = more than one boss, each with its own casts (unit: in casts()). sim() can give back beaten() = the fight is won, next(u) = the target after u is gone,
+// tank: { blows ... } = who hits a player who tanks and how hard; with it goes what tank.js says at its top. g.tank is null for everybody else. Take F.at(boss.g, t) through g.base(t), and whom he is on from g.holder(u).
 //   lead = seconds before the fight starts (3 if left out). trim(P) = the pull with its first seconds cut off, for a boss whose fight begins later than the log.
 //   In sim(): march(t) = { x, z, f } while t < 0: the game runs the player in, their keys work from 0 on. whence(i, t) = where raider i is while t < 0 (the replay knows places from -1 on only). onyxia.js has all of these.
 //   finale: true = view().draw goes on after the win instead of fading out, for a boss with an ending of its own.
@@ -16,6 +17,8 @@
 //   by: [names] = other hits that count as getting it wrong (ticks of a bleed never do). ok: () => true, false or null (null = it came to nothing), asked at `to`, for what isn't about being hit. one: true = not again while one of that name is open.
 //   lost: seconds = a root, a stun or the like that wasn't their own fault; living through it is enough. P.held and g.fear count by themselves, don't report those.
 //   g.unlucky(name, line, title) = bad luck: only shown, never graded.
+// A boss who doesn't follow the log's clock (kathris.js, who goes by her own health): sim() can give back seat(i, t) = where raider i is then, instead of where the log has them at t; resting(t) = it isn't swinging, so the log's white hits on the tank are left out;
+//   mute(a) = the player can't use that ability just now (silence).
 (function (G) {
 'use strict';
 const PI = Math.PI, TAU = PI * 2, V = '#a04dff', KN = '#efe4ff';

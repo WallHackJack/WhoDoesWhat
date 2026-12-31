@@ -7,6 +7,7 @@
 //   slams: { 'Rime Slam': { by: 'Chillhowl', every: 10, n: 2605, magic: true, first: 6 } } (name: if two do the same) = what else falls on whoever has him, every so many seconds.
 //   magic: /Rime Slam/ = names armor does nothing against. raw: /Crystal Breaker/ = g's wound() gets these before the tank's armor; all else it gets is what a raider in leather took.
 //   In sim(): caught(i) = raider i can't be hit or followed just now (in a web). fast(u) = he swings that much faster. grab(u) = the player taunted an add.
+//   lies: true = when he is away he lies where he fell. mine(u) = the file moves u.spot itself while u isn't up, home(u, t) = where the log has u, if F.at doesn't say it.
 //   flank: [1.3, 1.85] = the raid stands this far off his nose, in radians, for one whose tail hits too.
 //   heal: 1 = how much of the healing the tank gets here. front: 40 = his cone in front reaches this far, so the others stay out of it.
 // } and in sim(): led(t) = false while he goes the log's way though he is up. holds(u, t) = true while he stands and stares (casts() do that by themselves).
@@ -24,7 +25,7 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
   const says = (u) => (X.blows || {})[u.name], led = (u) => { const q = says(u); return q && !q.own && q.led !== false && !u.live; };
   const pos = (i) => (i === me ? g.P : g.mates[i]), alive = (i) => (i === me ? !g.P.dead : !g.mates[i].dead) && !(b.caught && b.caught(i)), on = (u, k) => { const w = g.wounds[u] && g.wounds[u][k]; return w && w.to > g.t; };
   let wiped, born, th, who, forced, due, busy, shift, pool, casts, slams;
-  const there = (u, t) => (u.i ? F.here(u, t) && t >= u.from && b.up(u, t) : !b.away(t) && !(b.high && b.high(u, t)) && !(b.led && !b.led(t)));
+  const there = (u, t) => (u.i ? F.here(u, t) && t >= u.from && b.up(u, t) : (b.lies || !b.away(t)) && !(b.high && b.high(u, t)) && !(b.led && !b.led(t)));
   T.reset = () => { wiped = units.map(() => -99); th = units.map(() => raid.map(() => 0)); who = units.map(() => me); born = units.map(() => null); forced = units.map(() => null); due = units.map(() => 0); slams = Object.entries(X.slams || {}).map(([name, q]) => ({ ...q, name: q.name || name, next: q.first ?? q.every * .7 })); L.length = 0; T.taunts = units.map(() => -99); T.lost = T.had = T.all = T.spoilt = T.fell = 0; T.alert = null; busy = -99; pool = 0; T.soak = 0; T.raw = false; shift = raid.map(() => ({ x: 0, z: 0, a: 0, side: 0 })); casts = raid.map(() => 0); for (const u of units) if (u.i && led(u)) u.spot = null;
     // with a second tank, that one has whoever else is led
     const other = mates.find((i) => raid[i].role === 'tank'); for (const u of units) if (u.i && other !== undefined) who[u.i] = other; };
@@ -58,8 +59,8 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
   T.base = (u, t) => { const q = L[u]; if (q && !q.on && q.from && t < q.from.t + q.from.len) { const p = F.at(units[u].g, t), k = Math.max(0, Math.min(1, (t - q.from.t) / q.from.len)), w = k * k * (3 - 2 * k); return { ...p, x: q.from.x + (p.x - q.from.x) * w, z: q.from.z + (p.z - q.from.z) * w, f: turn(q.from.f, p.f, w * 3.2) }; } return q && q.on ? { ...F.at(units[u].g, t), x: q.x, z: q.z, f: q.f, d: q.d, v: q.v, h: 1 } : F.at(units[u].g, t); };
   T.move = (t, dt) => {
     for (const u of units) {
-      if (!led(u)) continue; if (u.i && !(F.here(u, t) && t >= u.from)) { u.spot = null; L[u.i] = null; continue; }
-      let q = L[u.i]; const up = there(u, t) && g.over !== 'won'; if (!q || !up) { const p = u.i || !g.boss || !q ? F.at(u.g, t) : g.boss; const way = q && q.on && !up ? { x: q.x, z: q.z, f: q.f, t, len: 3 } : q && !up ? q.from : null; q = L[u.i] = { x: p.x, z: p.z, f: p.f, d: p.d || 0, v: 0, on: false, from: way }; if (!up) { if (u.i) u.spot = null; continue; } } q.on = true;
+      if (!led(u)) continue; const own = b.mine && b.mine(u); if (u.i && !(F.here(u, t) && t >= u.from)) { if (!own) u.spot = null; L[u.i] = null; continue; }
+      let q = L[u.i]; const up = there(u, t) && g.over !== 'won'; if (!q || !up) { const p = own && u.spot || (u.i || !g.boss || !q ? F.at(u.g, t) : g.boss); const way = q && q.on && !up ? { x: q.x, z: q.z, f: q.f, t, len: 3 } : q && !up ? q.from : null; q = L[u.i] = { x: p.x, z: p.z, f: p.f, d: p.d || 0, v: 0, on: false, from: way }; if (!up) { if (u.i && !own) u.spot = null; continue; } } q.on = true;
       const h = pos(who[u.i]), dx = h.x - q.x, dz = h.z - q.z, d = Math.hypot(dx, dz) || .01, r = b.size ? b.size(u) : reach, stare = t < 0 || !T.top(u.i) ||  b.holds && b.holds(u, t) || [...b.casts(t), ...F.casts].some((c) => (c.unit || 0) === u.i && t >= c.from && t < c.to && c.to - c.from > .25) || (g.wounds[u.i].stun && g.wounds[u.i].stun.to > t);
       let v = 0; if (!stare) { if (d > r - .6) q.go = true; const stop = Math.min(r - 2, Math.max(4, r * .7)); if (d < stop) q.go = false; if (q.go) { v = Math.min(WALK, (d - stop + .2) / (dt || 1)); const [x, z] = b.keep(q.x + dx / d * v * dt, q.z + dz / d * v * dt, 1.5); q.x = x; q.z = z; } if (d > 1.2) q.f = turn(q.f, Math.atan2(-dz, dx), 5 * dt); }
       q.v = v; q.d += v * dt; if (u.i) u.spot = Object.assign(u.spot || {}, { x: q.x, z: q.z, f: q.f, d: q.d, v: q.v, h: 1, seen: 1 });
@@ -71,7 +72,7 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
   // ---- the others: where the log has them, moved along with him ----
   const near1 = (l, t) => units.filter((u) => led(u) && L[u.i] && L[u.i].on).map((u) => { const p = F.at(u.g, t); return { i: u.i, d: Math.hypot(p.x - l.x, p.z - l.z) }; }).sort((a, c) => a.d - c.d).map((q) => q.i)[0] ?? M; // of two bosses, the one they stand by
   T.place = (i, l, t, dt) => {
-    const r = raid[i].role, m = shift[i], by = B.pair ? near1(l, t) : M, q = L[by], o = F.at(units[by].g, t), holds = units.find((u) => says(u) && !u.live && who[u.i] === i && L[u.i] && L[u.i].on); if (t < 0) return l;
+    const r = raid[i].role, m = shift[i], by = B.turns ? b.next() : B.pair ? near1(l, t) : M, q = L[by], o = b.home ? b.home(by, t) : F.at(units[by].g, t), holds = units.find((u) => says(u) && !u.live && who[u.i] === i && L[u.i] && L[u.i].on); if (t < 0) return l;
     // another tank who has someone stands where they took him
     if (holds && r === 'tank') { m.at = m.at || { x: g.mates[i].x - g.mates[i].ox, z: g.mates[i].z - g.mates[i].oz }; m.x = m.at.x - l.x; m.z = m.at.z - l.z; const e = L[holds.i]; return { ...l, x: m.at.x, z: m.at.z, f: Math.atan2(-(e.z - m.at.z), e.x - m.at.x) }; } m.at = null;
     let x = l.x, z = l.z, f = l.f; const near = r === 'melee' || r === 'tank', on = q && q.on && g.over !== 'won';

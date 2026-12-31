@@ -56,7 +56,7 @@ G.healing = (g, s, rules) => {
   }
   function tick(t, dt) {
     if (g.over === 'won') return;
-    for (; at < rows.length && rows[at][0] <= t; at++) { const [, who, n, k] = rows[at]; let i = who; if (dead(i)) { // a tank's hits go to the next one
+    for (; at < rows.length && rows[at][0] <= t; at++) { const [, who, n, k] = rows[at]; let i = who; if (S[k] === 'Melee' && g.resting(t)) continue; if (dead(i)) { // a tank's hits go to the next one
       if (raid[i].role !== 'tank') continue; const l = living(); i = l.find((q) => raid[q].role === 'tank') ?? l.find((q) => raid[q].role === 'melee') ?? l.sort((a, b) => Math.hypot(place(a).x - g.boss.x, place(a).z - g.boss.z) - Math.hypot(place(b).x - g.boss.x, place(b).z - g.boss.z))[0]; if (i === undefined) continue; }
       H.hurt(i, n * careful * (raid[who].role === 'tank' && raid[i].role !== 'tank' ? 1.8 : 1), S[k]); }
     for (const i of all) { const l = g.on[i]; for (const k in l) { const q = l[k]; if (l[k] !== q) continue; if (q.every && t >= q.next && q.next <= q.to + .05) { q.next += q.every; if (q.tick) q.tick(i, q); } if (t >= q.to && l[k] === q) { delete l[k]; if (q.gone) q.gone(i, q); } } }

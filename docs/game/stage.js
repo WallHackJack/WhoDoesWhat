@@ -6,10 +6,12 @@ const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its 
   sonya: { model: 'sonya', acts: [['veil', .2, 2.2], ['slashR', .5, 0], ['fan', .6, 0]], key: '#e9dcff', rim: '#c04dff', floor: '#6a2ac0', air: '#d58aff', rise: .5, turn: -.95, size: 2.75 },
   khalith: { model: 'khalith', acts: [['hiss', .6, 0], ['spin', .3, 2.4]], key: '#ffe9d2', rim: '#ff7a1c', floor: '#7a3a12', air: '#f2e2c4', rise: -.35, turn: -.95, size: 3.6 },
   sayaad: { model: 'darlissa', acts: [['kiss', .7, 0], ['wrap', .3, 2], ['nova', 2.3, 0], ['lure', .8, 0]], key: '#ffe0ee', rim: '#ff4f9a', floor: '#6a1f4c', air: '#ffc4e0', rise: -.3, turn: -.95, size: 3.4 },
+  kathris: { model: 'banshee', acts: [['wail', .1, 1.8], ['haunt', 1.2, 0], ['tether', .3, 2.4]], key: '#e6f8ff', rim: '#4fd6ff', floor: '#1f6a8a', air: '#a8ecff', rise: .6, turn: -.95, size: 3.6 },
   chillhowl: { model: 'yeti', acts: [['roar', .4, 2.4], ['slam', 1.1, 0]], key: '#f2f8ff', rim: '#4fb4ff', floor: '#2a6ab8', air: '#e8f6ff', rise: -1.1, turn: -.95, size: 3.5 },
   onyxia: { model: 'onyxia', acts: [['roar', 1.2, 2.2], ['flame', 2, 1.2], ['buffet', 1, 0]], key: '#ffe3c4', rim: '#ff5a1c', floor: '#8a2a10', air: '#ff9a4a', rise: 1, turn: -.95, size: 6.8 },
   dellynar: { model: 'archmage', acts: [['channel', .3, 2.4], ['burst', .7, 0], ['portal', .3, 2.4]], key: '#ece6ff', rim: '#8f6bff', floor: '#4a35c0', air: '#c9a8ff', rise: .7, turn: -.95, size: 2.75 },
   amethrax: { model: 'amethrax', acts: [['breaker', .9, 0], ['draw', .3, 2.4], ['burst', 2.4, 0]], key: '#efe4ff', rim: '#b04dff', floor: '#5a2aa8', air: '#d9a0ff', rise: .5, turn: -.95, size: 3.4 },
+  gharalis: { model: 'drake', acts: [['scream', .6, 2.2], ['gorge', .4, 2.2], ['maul', .8, 0]], key: '#fff0dc', rim: '#2fb8e8', floor: '#1d6472', air: '#7fd8e8', rise: .5, turn: -.95, size: 3.9 },
   tangleclaw: { model: 'elder', acts: [['summon', 1.1, 0], ['gather', .4, 2.4], ['swipeR', .5, 0]], key: '#ffe6c8', rim: '#5fe07a', floor: '#6a4a26', air: '#ffb46a', rise: .6, turn: -.95, size: 3.9 },
 };
 G.stage = (cv, load) => {
