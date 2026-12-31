@@ -76,13 +76,17 @@ const volleys = (name, gap = .4, yards = 1e9, u) => { const o = []; for (const h
 // Who has a buff or debuff: [{ who, from, to, stacks }]; who >= 0 is a raider, -1 the first enemy, -2 the second.
 const auras = (name) => D.auras.filter((a) => a[1] === name).map((a) => ({ who: a[0], from: a[2], to: a[3], stacks: a[6] }));
 
-// ---- where enemies look: at whoever they swing at, and for a moment at whoever they cast on ----
+// ---- where enemies look: at whoever they swing at, and for a moment at whoever they cast on; whoever really travels looks where they go ----
+// Every stretch in which an enemy covers ground: [first sample, last, angle at the start]. They turn a moment before they set off.
+const TURN = .6, trips = (g) => { const o = []; for (let n = 1; n < N; n++) { if (g.v[n] < 3 || g.v[n] > 60) continue; const q = o[o.length - 1]; if (q && n - q[1] < .4 * HZ) q[1] = n; else o.push([n, n, 0]); } return o.filter((q) => { const a = q[0], b = Math.min(q[1], a + 10); if (Math.hypot(g.x[q[1]] - g.x[a - 1], g.z[q[1]] - g.z[a - 1]) < 4) return false; q[2] = Math.atan2(-(g.z[b] - g.z[a - 1]), g.x[b] - g.x[a - 1]); return true; }); };
 function faceUnits() {
   for (const u of units) {
-    const swings = D.hurt.filter((h) => h[5] === u.i && h[3] === S('Melee')), aimed = D.casts.filter((c) => c[3] === u.i && c[4] !== null && c[4] >= 0), own = R.fight.facing; let j = 0;
+    const swings = D.hurt.filter((h) => h[5] === u.i && h[3] === S('Melee')), aimed = D.casts.filter((c) => c[3] === u.i && c[4] !== null && c[4] >= 0), own = R.fight.facing, ways = trips(u.g); let j = 0, k = 0;
     for (let n = 0; n < N; n++) { const t = A + n / HZ, x = u.g.x[n], z = u.g.z[n], to = (p) => Math.atan2(-(p.z - z), p.x - x); let f = u.g.f[n];
       while (j < swings.length - 1 && swings[j + 1][0] < t + .4) j++;
-      const w = swings[j]; if (w && Math.abs(w[0] - t) < 6) f = to(at(raid[w[1]].g, t)); else if (u.g.v[n] > 3) { const q = Math.min(N - 1, n + 2), p = Math.max(0, n - 2); f = Math.atan2(-(u.g.z[q] - u.g.z[p]), u.g.x[q] - u.g.x[p]); }
+      while (k < ways.length - 1 && ways[k + 1][0] - TURN * HZ <= n) k++;
+      const w = swings[j], way = ways[k] && n >= ways[k][0] - TURN * HZ ? ways[k] : null, going = way && n <= way[1], nigh = w && Math.abs(w[0] - t) < .4, came = way ? A + way[1] / HZ : -99;
+      if (w && (nigh || !going && Math.abs(w[0] - t) < 6 && (w[0] > came || t > w[0] && w[0] > came - .4))) f = to(at(raid[w[1]].g, t)); else if (going && n < way[0]) f = way[2]; else if (way && (going || t - came < 6) || u.g.v[n] > 3) { const m = way && !going ? way[1] : n, q = Math.min(N - 1, m + 3), p = Math.max(0, m - 3); f = Math.hypot(u.g.x[q] - u.g.x[p], u.g.z[q] - u.g.z[p]) > .2 ? Math.atan2(-(u.g.z[q] - u.g.z[p]), u.g.x[q] - u.g.x[p]) : f; }
       const c = aimed.find((q) => t > q[0] - .5 && t < q[0] + .5); if (c) f = turn(f, to(at(raid[c[4]].g, t)), R.env(t, c[0] - .5, c[0] - .15, c[0] + .2, c[0] + .5));
       const v = own && own(u.i, t, { x, z, f, v: u.g.v[n] }); u.g.f[n] = v === undefined || v === null ? f : v; }
     smooth(u.g.f, .25);
