@@ -1,0 +1,51 @@
+// Tools for the raiders' 3D figures: shapes, paint, and the oven that melts a hundred small shapes into one per joint, so 40 raiders stay cheap to draw.
+(function (R) {
+'use strict';
+const T = THREE, K = R.figKit = {}, V = (p) => new T.Vector3(p[0], p[1], p[2]);
+// ---- paint: a color, or a color that runs into `to` from the shape's lowest point to its highest ----
+const paint = (kind) => (c, to) => ({ kind, c: new T.Color(c), to: to ? new T.Color(to) : null });
+K.matte = paint('matte'); K.metal = paint('metal'); K.cloth = paint('cloth'); K.glow = paint('glow'); // cloth shows from both sides, glow is not lit
+K.shade = (c, k) => '#' + new T.Color(c).multiplyScalar(k).getHexString(); // darker or lighter
+K.mix = (a, b, k) => '#' + new T.Color(a).lerp(new T.Color(b), k).getHexString();
+// ---- shapes: all centered on 0 unless said otherwise ----
+K.ball = (r, x = 1, y = 1, z = 1, n = 14) => new T.SphereGeometry(r, n, Math.max(6, Math.round(n * .7))).scale(x, y, z);
+K.cyl = (top, bottom, h, n = 12) => new T.CylinderGeometry(top, bottom, h, n);
+K.cone = (r, h, n = 10) => new T.ConeGeometry(r, h, n);
+K.box = (x, y, z) => new T.BoxGeometry(x, y, z);
+K.ring = (r, thick, n = 18, m = 7, arc = Math.PI * 2) => new T.TorusGeometry(r, thick, m, n, arc); // lies in the x-y plane
+K.gem = (r, n = 0) => new T.OctahedronGeometry(r, n);
+// a box with rounded edges
+K.slab = (x, y, z, b = .04) => { b = Math.min(b, x * .49, y * .49, z * .49); const s = new T.Shape(), X = x / 2 - b, Y = y / 2 - b; s.moveTo(-X, -Y); s.lineTo(X, -Y); s.lineTo(X, Y); s.lineTo(-X, Y); s.closePath(); return new T.ExtrudeGeometry(s, { depth: z - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2 }).translate(0, 0, -(z / 2 - b)); };
+// a flat piece cut from a sheet: `pts` = its outline in x, y; soft = curve through the points; bevel gives it an edge (a blade: thick .02, bevel .05)
+K.sheet = (pts, thick = .05, bevel = 0, soft = false) => { const s = new T.Shape(); if (soft) { const c = new T.CatmullRomCurve3(pts.map(([x, y]) => new T.Vector3(x, y, 0)), true).getPoints(pts.length * 5); s.setFromPoints(c.map((p) => new T.Vector2(p.x, p.y))); } else s.setFromPoints(pts.map(([x, y]) => new T.Vector2(x, y))); return new T.ExtrudeGeometry(s, { depth: thick, curveSegments: 8, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1 }).translate(0, 0, -thick / 2); };
+// turned on a lathe round y: pts = [[radius, height], ...] from the bottom up
+K.lathe = (pts, n = 16) => new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(Math.max(1e-4, r), y)), n);
+// a strand along a curve through `pts`, as thick as `r` says (a number, or a list from the first end to the last). flat < 1 makes it a ribbon. For hair, braids, horns, tusks, tails, vines.
+K.lock = (pts, r, flat = 1, n = 7, steps = 10) => {
+  const curve = new T.CatmullRomCurve3(pts.map(V)), f = curve.computeFrenetFrames(steps, false), list = Array.isArray(r) ? r : [r, r], pos = [], idx = [];
+  for (let i = 0; i <= steps; i++) { const u = i / steps, p = curve.getPointAt(u), q = u * (list.length - 1), a = Math.min(list.length - 1, q | 0), b = Math.min(list.length - 1, a + 1), w = list[a] + (list[b] - list[a]) * (q - a); for (let j = 0; j < n; j++) { const k = j / n * Math.PI * 2, c = Math.cos(k) * w, s = Math.sin(k) * w * flat; pos.push(p.x + f.normals[i].x * c + f.binormals[i].x * s, p.y + f.normals[i].y * c + f.binormals[i].y * s, p.z + f.normals[i].z * c + f.binormals[i].z * s); } }
+  for (let i = 0; i < steps; i++) for (let j = 0; j < n; j++) { const a = i * n + j, b = i * n + (j + 1) % n; idx.push(a, b, a + n, b, b + n, a + n); }
+  for (const [ring, turn] of [[0, 1], [steps, 0]]) { const c = curve.getPointAt(ring ? 1 : 0), m = pos.length / 3; pos.push(c.x, c.y, c.z); for (let j = 0; j < n; j++) { const a = ring * n + j, b = ring * n + (j + 1) % n; turn ? idx.push(m, b, a) : idx.push(m, a, b); } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+// move the points of a shape yourself: fn(point) changes point.x, .y, .z
+K.bend = (g, fn) => { const p = g.attributes.position, v = new T.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); fn(v); p.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; };
+// ---- putting them together ----
+K.put = (g, geo, mat, pos, rot, size) => { const m = new T.Mesh(geo); m.userData.paint = mat; if (pos) m.position.fromArray(pos); if (rot) m.rotation.set(rot[0], rot[1], rot[2]); if (size) typeof size === 'number' ? m.scale.setScalar(size) : m.scale.fromArray(size); g.add(m); return m; };
+K.group = (g, pos, rot, size) => { const q = new T.Group(); if (pos) q.position.fromArray(pos); if (rot) q.rotation.set(rot[0], rot[1], rot[2]); if (size) typeof size === 'number' ? q.scale.setScalar(size) : q.scale.fromArray(size); g.add(q); return q; };
+K.both = (fn) => { fn(1); fn(-1); }; // right side (z > 0), then left
+K.hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+K.pick = (list, seed) => list[Math.min(list.length - 1, Math.floor(K.hash(seed) * list.length))];
+
+// ---- the oven ----
+let mats = null; const matOf = (kind) => { mats = mats || { matte: new T.MeshStandardMaterial({ vertexColors: true, roughness: .72 }), cloth: new T.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: 2 }), metal: new T.MeshStandardMaterial({ vertexColors: true, metalness: .38, roughness: .34 }), glow: new T.MeshBasicMaterial({ vertexColors: true }) }; for (const k of ['matte', 'cloth', 'metal']) mats[k].onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * .17;'); }; /* a little light of their own, so they stand out in dark rooms */ return mats[kind]; };
+// Everything inside `g` becomes one mesh for each kind of paint; `size` = [x, y, z] stretches it (that is how one suit of armor fits a gnome and a tauren).
+K.bake = (g, size = [1, 1, 1]) => {
+  g.updateMatrixWorld(true); const inv = new T.Matrix4().copy(g.matrixWorld).invert().premultiply(new T.Matrix4().makeScale(size[0], size[1], size[2])), by = {}, m4 = new T.Matrix4(), n3 = new T.Matrix3(), v = new T.Vector3(), col = new T.Color(); let tris = 0;
+  g.traverse((m) => { if (m.isMesh && m.userData.paint) (by[m.userData.paint.kind] = by[m.userData.paint.kind] || []).push(m); });
+  const out = []; for (const kind in by) { const pos = [], nor = [], colr = [], idx = [];
+    for (const m of by[kind]) { const geo = m.geometry, p = geo.attributes.position, n = geo.attributes.normal, base = pos.length / 3, { c, to } = m.userData.paint; m4.multiplyMatrices(inv, m.matrixWorld); n3.getNormalMatrix(m4); const flip = m4.determinant() < 0; let lo = 1e9, hi = -1e9; if (to) for (let i = 0; i < p.count; i++) { const y = p.getY(i); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m4); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(n3).normalize(); nor.push(v.x, v.y, v.z); col.copy(c); if (to) col.lerp(to, (p.getY(i) - lo) / (hi - lo || 1)); colr.push(col.r, col.g, col.b); }
+      const ix = geo.index, len = ix ? ix.count : p.count; for (let i = 0; i < len; i += 3) { const a = base + (ix ? ix.getX(i) : i), b = base + (ix ? ix.getX(i + 1) : i + 1), d = base + (ix ? ix.getX(i + 2) : i + 2); flip ? idx.push(a, d, b) : idx.push(a, b, d); } geo.dispose(); }
+    const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); q.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); q.setAttribute('color', new T.Float32BufferAttribute(colr, 3)); q.setIndex(idx); tris += idx.length / 3; const m = new T.Mesh(q, matOf(kind)); m.castShadow = kind !== 'glow'; out.push(m); }
+  g.clear(); out.forEach((m) => g.add(m)); g.userData.tris = tris; return g; };
+})(globalThis.REPLAY = globalThis.REPLAY || {});

@@ -86,6 +86,7 @@ R.view2d = async function (cv) {
       for (const [x, y, z, s, r, col] of bits) { const [px, py] = proj(x, y, z); if (s > .02) rock(px, py, s * K * .9, r, col); }
       for (const [, x, y, z, s, tt, col] of balls) { const [gx, gy] = proj(x, 0, z), [px, py] = proj(x, y, z); c.fillStyle = '#04102a77'; c.beginPath(); c.ellipse(gx, gy, s * K, s * K * .8, 0, 0, 7); c.fill(); rock(px, py, s * K * (.9 + y * .035), tt * 5, col); }
       const tint = F.tint(t); if (tint && tint[1] > .003) { c.globalAlpha = tint[1]; c.fillStyle = tint[0]; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+      if (R.slashes) R.slashes.flat(c, t, ctx, pick, proj, (i) => rad * (i === pick ? 1.3 : 1));
       dust.end(); glow.end();
       // which way north is, and how far ten yards are
       if (!focus || focus.k < .02) { const x = 24, y = H - padB - 16 - low, a = angle(0); c.save(); c.translate(x + 6, y - 24); c.rotate(a); c.fillStyle = '#ffd100'; c.strokeStyle = '#04070d'; c.lineWidth = 3; c.beginPath(); c.moveTo(13, 0); c.lineTo(-8, -7); c.lineTo(-4, 0); c.lineTo(-8, 7); c.closePath(); c.stroke(); c.fill(); c.restore(); c.font = '700 14px Philosopher,serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#04070d'; const nx = x + 6 + Math.cos(a) * 23, ny = y - 19 + Math.sin(a) * 23; c.fillStyle = '#ffd100'; c.strokeText('N', nx, ny); c.fillText('N', nx, ny); c.fillStyle = '#e8f1fa'; c.fillRect(x - 8, y, 10 * K, 2.5); c.font = '600 13px system-ui,sans-serif'; c.textAlign = 'left'; c.strokeText('10 yards', x - 8, y + 16); c.fillText('10 yards', x - 8, y + 16); }

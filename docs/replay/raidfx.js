@@ -13,6 +13,7 @@ R.raidFx = function (t, ctx, pick, { marks, glow, ...more }) {
   for (const h of slice(D.hits, t - .45, t + 1)) {
     const r = raid[h[1]], p = ps[h[1]], c = SCHOOL[h[3]], u = units[h[7]], b = ctx.u[h[7]], hx = b.x + Math.cos(b.f) * u.reach * .28, hz = b.z - Math.sin(b.f) * u.reach * .28, d = Math.hypot(p.x - b.x, p.z - b.z), s = t - h[0], sel = pick < 0 ? .35 + .65 * soft : pick === h[1] ? 1 : Math.min(.35, 3 / Math.max(1, crowd)), big = h[5] ? 1.5 : 1, wide = Math.min(2.4, u.reach * .4), ty = Math.max(1.2, u.tall * (.29 + hash(h[0]) * .2)) + F.lift(h[7], t), sx = hx + (hash(h[0] + .3) - .5) * wide, sz = hz + (hash(h[0] + .6) - .5) * wide;
     if (R.hunter && R.hunter.takes(h)) continue;
+    if (R.slashes && R.slashes.takes(h)) continue;
     if (u.hide || h[4] > 3 || h[1] !== pick && skip(h)) continue;
     if (h[6] === HOLYFLOOR) { if (s > -.4 && s < .45) marks.put(p.x, p.z, 8, 3, '#ffc93c', .22 * sel * (1 - Math.abs(s) * 2)); continue; }
     if (h[6] === CLAP && s > 0 && s < .5) marks.put(p.x, p.z, 8, 4, '#9fd4ff', 1 - s * 2, ease(s * 2.4));
@@ -23,6 +24,7 @@ R.raidFx = function (t, ctx, pick, { marks, glow, ...more }) {
     else if (s > -.1 && s < .24) { const a0 = Math.atan2(b.z - p.z, b.x - p.x), dir = hash(h[0]) > .5 ? 1 : -1; for (let i = 0; i < 15; i++) { const w = i / 14, lead = cl((s + .1) / .17); if (w > lead) continue; const a = a0 + dir * (w - .5) * 2; glow.put(p.x + Math.cos(a) * 3.1, 1.9 + dir * (w - .5) * 2.4, p.z + Math.sin(a) * 3.1, (.45 + .75 * Math.sin(w * PI)) * big, h[5] ? '#ffd04a' : h[3] === 1 ? r.color : c, .85 * sel * (1 - cl(s / .24))); } }
   }
   if (R.hunter) R.hunter.arrows(t, ctx, pick, { marks, glow, ...more });
+  if (R.slashes) R.slashes.run(t, ctx, pick, { marks, glow, ...more });
   for (const h of slice(D.heals, t - .8, t + .7)) { if (h[3] < 90) continue; const p = ps[h[2]], o = ps[h[1]], s = t - h[0], sel = pick < 0 || pick === h[1] || pick === h[2] ? 1 : .35;
     if (h[1] !== h[2] && s < 0 && s > -.55) for (let i = 0; i < 7; i++) { const u = (s + .55) / .55 - i * .03; if (u > 0) glow.put(lerp(o.x, p.x, u), 3 + Math.sin(u * PI) * 3, lerp(o.z, p.z, u), 1.1 - i * .1, '#c8ff9a', .7 * sel); }
     if (s >= 0 && s < .8) for (let i = 0; i < 9; i++) { const a = hash(i + h[0]) * 6.283; glow.put(p.x + Math.cos(a) * 1.1, .4 + s * 4 + hash(i) * 1.4, p.z + Math.sin(a) * 1.1, .55, '#d6ff8a', .8 * sel * (1 - s / .8)); } }

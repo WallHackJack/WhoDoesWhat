@@ -22,6 +22,7 @@ const hold = (i, t) => {
   const up = next - was < 3.6 ? 1 : Math.max(ease(1 - (wait - .6) / .4), ease(1 - (gone - .7) / .5), cast ? ease((t - cast[1]) / .3) : 0);
   return { up, draw, gone, wait, armed: gone > .14 && up > .5 };
 };
+const high = (i) => { const f = kitFig(i); return f ? f.tall * f.g.scale.y * .66 : 3; }, kitFig = (i) => R.view3d && R.figOf && R.figOf(raid[i]); // an arrow leaves at the height of the bow, a gnome's too
 const H = R.hunter = { hold, takes: (h) => isHunter[h[1]] && (h[4] === 1 && !!colorOf[h[6]] || h[6] === RAIN && h[4] < 4) };
 
 // ---- the arrows ----
@@ -40,7 +41,7 @@ H.arrows = (t, ctx, pick, kit) => {
     for (let k = before(loosed[i], t); k >= 0 && t - l[k][0] < 1.3; k--) { const [go, hit, , u, col, large, seed] = l[k], e = units[u], b = ctx.u[u], s = t - hit; if (e.hide || s > .45) continue;
       // it sticks for a blink where it hit, off to one side of the middle
       const wide = Math.min(2.4, e.reach * .4), tx = b.x + Math.cos(b.f) * e.reach * .28 + (hash(seed + .3) - .5) * wide, tz = b.z - Math.sin(b.f) * e.reach * .28 + (hash(seed + .6) - .5) * wide, ty = Math.max(1.2, e.tall * (.29 + hash(seed) * .2)) + F.lift(u, t), far = Math.hypot(tx - p.x, tz - p.z) || 1, fx = (tx - p.x) / far, fz = (tz - p.z) / far, x0 = p.x + fx * 2.2, z0 = p.z + fz * 2.2, arc = Math.min(2.2, far * .06);
-      const on = (w) => [lerp(x0, tx, w), lerp(3, ty, w) + Math.sin(Math.min(1, w) * PI) * arc, lerp(z0, tz, w)], w = cl((t - go) / Math.max(.05, hit - go)), a = on(w), back = on(w - .06);
+      const on = (w) => [lerp(x0, tx, w), lerp(high(i), ty, w) + Math.sin(Math.min(1, w) * PI) * arc, lerp(z0, tz, w)], w = cl((t - go) / Math.max(.05, hit - go)), a = on(w), back = on(w - .06);
       fly(a, w < .06 ? [a[0] - fx, a[1], a[2] - fz] : back, col, large, sel * (s > .25 ? 1 - (s - .25) / .2 : 1));
       if (s < 0) for (let j = 2; j < 9; j++) { const q = w - j * .03; if (q > 0) { const v = on(q); kit.glow.put(v[0], v[1], v[2], (large ? 1.1 : .8) - j * .07, col, (.5 - j * .05) * sel); } }
       else if (s < .28) { kit.glow.put(a[0], a[1], a[2], (large ? 4 : 2.6) - s * 6, col, (1 - s / .28) * .8 * sel); for (let j = 0; j < 6; j++) { const q = hash(j + seed) * 6.283; kit.glow.put(a[0] + Math.cos(q) * s * 9, a[1] + Math.sin(q) * s * 9, a[2] + Math.sin(q * 3) * s * 5, .45, col, (1 - s / .28) * sel); } } } });
