@@ -84,7 +84,7 @@ function track(look, className = '', reach = false, lasting = false) {
   for (const [a, b] of look.dead) box.append(piece('dead', a, b, seconds, 'Dead', `${clock(a)} to ${clock(b)}`));
   // Another main target has a row of its own that says so (`whoseLane`): stretches through every
   // row were too much (Jack).
-  for (const m of look.marked) box.append(piece(m.look, m.from, m.to, seconds, m.name, `${clock(m.from)} to ${clock(m.to)}, ${m.to - m.from < 0.5 ? 'under a second' : m.to - m.from < 1.5 ? '1 second' : `${Math.round(m.to - m.from)} seconds`}: ${m.says}. Graded as usual`));
+  for (const m of look.marked) box.append(piece(m.look, m.from, m.to, seconds, m.name, `${clock(m.from)} to ${clock(m.to)}, ${m.to - m.from < 0.5 ? 'under a second' : m.to - m.from < 1.5 ? '1 second' : `${Math.round(m.to - m.from)} seconds`}: ${m.says}. ${m.graded || 'Graded as usual'}`));
   // Channeled area damage goes through every row too (Jack).
   for (const { g, from, to } of look.who ? WDW.channeled(look) : []) {
     const lit = piece('channeled', from, to, seconds, g.spell, `Channeled ${clock(from)} to ${clock(to)}: ${g.hits ? `${g.hits} hit${g.hits === 1 ? '' : 's'} on ${g.foes.size === 1 ? 'one enemy' : g.foes.size + ' enemies'}, ${whole(g.amount)} damage` : 'it hit nothing'}`);

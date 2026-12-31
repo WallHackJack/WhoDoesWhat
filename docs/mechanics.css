@@ -11,6 +11,7 @@
 .track .splash { overflow: visible; background: none; z-index: 2; display: flex; align-items: center; pointer-events: none; font-size: 12px; white-space: nowrap; }
 .track .splash b { pointer-events: auto; }
 .track .splash.good { color: #5fd068; } .track .splash.some { color: #ffd100; } .track .splash.bad { color: #ff6b5e; }
+.track .power { background: #7e47f238; border-color: #a98af8c0; }
 .track .tether { background: #9a5cf033; border-color: #bd92ffc0; }
 .track .rooted { background: #6fae4a40; border-color: #93cf6cc0; }
 .track .spawn { width: 3px; margin-left: -1px; background: #ffd100; border-radius: 1px; z-index: 2; }

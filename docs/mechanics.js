@@ -290,6 +290,7 @@ const MARKED = {
   'Reeking Miasma': { name: 'Reeking Miasma', look: 'chased miasma', says: 'it hurts everyone near this raider until they jump in the water' },
   // Nobody pressed anything in the first three seconds of any of 24 in the Dec 29 log.
   'Crushing Brambles': { name: 'Rooted', look: 'chased rooted', says: 'stuck in the Crushing Brambles, and stunned for the first 3 seconds' },
+  'Power Overwhelming': { name: 'Power Overwhelming', look: 'chased power', says: 'everything they press is free, and their haste and the damage they take keep climbing', graded: 'Graded, but full energy wastes nothing then' },
   // Kathris has this one herself, and it is on everybody to deal with.
   'Soul Tether': { name: 'Soul Tether', look: 'chased tether', says: 'souls walk to Kathris, and have to die before they reach her', boss: true },
 };
