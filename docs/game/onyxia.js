@@ -40,6 +40,7 @@ const lane = (q, a, b0) => { const R = REPLAY, far = Math.hypot(b0.x - a.x, b0.z
 (G.BOSSES = G.BOSSES || {}).onyxia = {
   enc: ENC, id: 'onyxia', name: 'Onyxia', raid: "Onyxia's Lair", files: [], reach: REACH, start: 15, dist: 27, from: { 'Whelp Bite': 'Onyxian Whelp', 'Ignite Weapon': 'Onyxian Lair Guard', 'Blast Nova': 'Onyxian Lair Guard' },
   colors: { Breath: '#ff3d12', Fireball: '#ff9a2e', 'Flame Breath': '#ff7a1f', 'Bellowing Roar': '#c07bff', 'Wing Buffet': '#9a86d0' },
+  live: /^(Fireball|Breath|Tail Sweep)$/, // for healers: aimed by the game itself, so not taken from the log (healing.js)
   art: { Fireball: 10151, Breath: FIRE, 'Engulfing Flames': FIRE, 'Flame Breath': FIRE, 'Lava Eruption': FIRE, 'Tail Sweep': 15847, 'Wing Buffet': 18500, Cleave: 20569, 'Bellowing Roar': 1259718, 'Ignite Weapon': 1298438, 'Blast Nova': 4068, 'Whelp Bite': 17260 },
   ground: () => 0,
 
@@ -147,7 +148,7 @@ const lane = (q, a, b0) => { const R = REPLAY, far = Math.hypot(b0.x - a.x, b0.z
       for (const q of g.balls) {
         if (!q.aim && t >= q.s) { q.aim = true; const l = living(); if (random || !l.includes(q.who)) { q.who = l.length ? any(l) : me; q.bad = []; q.moved = true; } }
         if (!q.out && t >= q.t) { q.out = true; const p = pos(q.who); q.x = p.x; q.z = p.z; q.from = { x: b.x + Math.cos(b.f) * 14, z: b.z - Math.sin(b.f) * 14, y: lift(t) + 6 }; q.land = q.t + cl(dist(p, b) / 65, .35, 1.6); }
-        if (q.out && !q.hit) { const p = pos(q.who); q.x = p.x; q.z = p.z; if (t >= q.land) { q.hit = true; if (dist(P, q) < BALL) wound(3700 * soak(.8), 'Fireball', true); if (q.who !== me) { const i = q.who, m = g.mates[i]; if (!m.dead) { tell({ mate: i, n: Math.round(3300 * roll()), name: 'Fireball', big: true }); if (random) m.hurt = Math.min(flawless ? .5 : .97, m.hurt + 3000 / raid[i].max); } } sting(random ? living().filter((i) => i !== me && i !== q.who && dist(g.mates[i], q) < BALL) : q.bad, .42, 'Fireball'); g.shake = { at: g.now, k: dist(P, q) < 14 ? .45 : .12 }; } }
+        if (q.out && !q.hit) { const p = pos(q.who); q.x = p.x; q.z = p.z; if (t >= q.land) { q.hit = true; if (dist(P, q) < BALL) wound(3700 * soak(.8), 'Fireball', true); if (q.who !== me) { const i = q.who, m = g.mates[i]; if (g.H) g.H.hurt(i, 3300 * roll(), 'Fireball'); else if (!m.dead) { tell({ mate: i, n: Math.round(3300 * roll()), name: 'Fireball', big: true }); if (random) m.hurt = Math.min(flawless ? .5 : .97, m.hurt + 3000 / raid[i].max); } } sting(random ? living().filter((i) => i !== me && i !== q.who && dist(g.mates[i], q) < BALL) : q.bad, .42, 'Fireball'); g.shake = { at: g.now, k: dist(P, q) < 14 ? .45 : .12 }; } }
       }
       for (const q of g.breaths) if (t >= q.t && t < q.e + .5) { const go = q.front(t), hot = (p) => { const x = p.x - q.x, z = p.z - q.z, d = x * q.ux + z * q.uz, w = Math.abs(z * q.ux - x * q.uz); return d > -28 && d <= go && w < q.broad(d); };
         if (!q.met && hot(P)) { q.met = true; wound(6698 * soak(.92), 'Breath', true); if (!P.dead) P.ills['Engulfing Flames'] = { from: t, to: t + 6, art: FIRE }; }
