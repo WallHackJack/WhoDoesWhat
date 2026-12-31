@@ -67,7 +67,9 @@ G.graded = (detail) => {
 
 G.grade = (g) => {
   WDW.readyAt = WDW.readyAt || (() => null); // flasks, food and enchants aren't part of the game, so its points for them are left out
-  if (!G.spec.grade) return { update() {}, verdict: () => null, score: () => null, last: () => null, heat: () => 0 };
+  const awards = G.awards(g); if (!G.spec.grade) return { update() { awards.update(); }, verdict: () => null, awards: () => awards.list(), score: () => null, last: () => null, heat: () => 0 };
+  // What the player did right when a mechanic was on them comes on top of the site's grade (awards.js).
+  const graded = () => { const l = G.graded(book.detail()); if (!l) return l; const score = Math.min(100, l.score + awards.lift()); return { ...l, plain: l.score, score, letter: WDW.letter(score) }; };
   const { raid, me } = { raid: g.F.raid, me: g.me }, book = G.record(g), stage = document.getElementById('hud'), el = (tag, into, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; into.append(e); return e; };
   const fire = el('canvas', stage), box = el('div', stage), coin = el('div', box, 'badge'), letter = el('b', coin), points = el('span', coin); fire.id = 'gradefire'; box.id = 'grade'; box.setAttribute('role', 'img'); const c = fire.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
   let next = 0, want = null, score = null, on = '', heat = 0, last = null, turned = 0; const X = {};
@@ -77,11 +79,11 @@ G.grade = (g) => {
   const HOT = G.HOT = { own: 1.35, all: 1.45, out: .86 }; let lit = false;
   const burst = () => { const t = g.t, l = book.dps; if (t < 6 || g.over) return 0; let n = 0; const s = Math.floor(t); for (let i = s - 6; i < s; i++) n += l[i] || 0; return Math.min(n / 6 / (g.done[me] / t * HOT.own || 1), n / 6 / (usual * HOT.all || 1)); };
   X.score = () => last && last.score; X.last = () => last; X.heat = () => heat;
-  function place() { const m = document.getElementById('meter').getBoundingClientRect(), S = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s')) || 1, k = Math.max(76, 112 * S), x = m.left + k * .5 + 10, y = m.top - k * .5 - 12 * S - 6; box.style.cssText = `left:${x - k / 2}px;top:${y - k / 2}px;--size:${k}px`; const w = k * 2.2, d = Math.min(devicePixelRatio, 2); fire.style.cssText = `left:${x - w / 2}px;top:${y - w * .6}px;width:${w}px;height:${w}px`; if (fire.width !== Math.round(w * d)) fire.width = fire.height = Math.round(w * d); X.k = k; X.w = w; X.d = d; }
+  function place() { const m = document.getElementById('meter').getBoundingClientRect(), S = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s')) || 1, k = Math.max(76, 112 * S), x = m.left + k * .5 + 10, y = m.top - k * .5 - 12 * S - 6; box.style.cssText = `left:${x - k / 2}px;top:${y - k / 2}px;--size:${k}px`; const w = k * 2.2, d = Math.min(devicePixelRatio, 2); fire.style.cssText = `left:${x - w / 2}px;top:${y - w * .6}px;width:${w}px;height:${w}px`; if (fire.width !== Math.round(w * d)) fire.width = fire.height = Math.round(w * d); document.getElementById('tags').style.cssText = `left:${x + k / 2 + 12}px;bottom:${innerHeight - m.top + 12 * S + 6}px`; X.k = k; X.w = w; X.d = d; }
   X.update = (dt) => {
-    if (!X.k || (X.n = (X.n || 0) + 1) % 30 === 0) place(); book.watch();
-    if (g.now >= next && g.t > 3 && !X.done) { next = g.now + EVERY; try { last = G.graded(book.detail()) || last; } catch (e) { console.error(e); next = 1e9; } if (last && g.t >= SHOW) want = last.short ? lerp(MIDDLE, last.score, cl(g.t / FULL)) : last.score; }
-    if (g.over && !X.done) { X.done = true; const l = G.graded(book.detail()); if (l) { last = l; if (g.t >= SHOW) want = score = l.score; } else want = null; } if (!g.over) X.done = false;
+    if (!X.k || (X.n = (X.n || 0) + 1) % 30 === 0) place(); book.watch(); awards.update();
+    if (g.now >= next && g.t > 3 && !X.done) { next = g.now + EVERY; try { last = graded() || last; } catch (e) { console.error(e); next = 1e9; } if (last && g.t >= SHOW) want = last.short ? lerp(MIDDLE, last.score, cl(g.t / FULL)) : last.score; }
+    if (g.over && !X.done) { X.done = true; const l = graded(); if (l) { last = l; if (g.t >= SHOW) want = score = l.score; } else want = null; } if (!g.over) X.done = false;
     if (want !== null) { score = score === null ? want : lerp(score, want, 1 - Math.exp(-dt / 1.2)); if (Math.abs(score - want) < .05) score = want; }
     if (score !== null) { const q = WDW.letter(score), edge = WDW.LETTERS.find((x) => x[1] === (q < on || q === 'S' ? q : on)) || [0]; // near an edge it keeps the letter it has
       if (!on || g.over || q !== on && Math.abs(score - edge[0]) > .9) { if (q !== on) { const up = on && WDW.LETTERS.findIndex((x) => x[1] === q) < WDW.LETTERS.findIndex((x) => x[1] === on); on = q; coin.className = 'badge q-' + q; letter.textContent = q; if (!still.matches) box.animate([{ transform: 'rotateY(0) scale(1)' }, { transform: `rotateY(180deg) scale(${up ? 1.3 : .9})` }, { transform: 'rotateY(360deg) scale(1)' }], { duration: 620, easing: 'ease-out' }); } }
@@ -102,6 +104,6 @@ G.grade = (g) => {
   }
   // For the end of a fight: the grade and what cost it the most, in the site's own words.
   X.verdict = () => (last && !last.short ? { letter: last.letter, score: Math.round(last.score), tips: last.marks.filter((m) => m.lost >= 2 && m.fix).sort((a, b) => b.lost - a.lost).slice(0, 2).map((m) => m.fix(m)) } : null);
-  addEventListener('resize', () => { X.k = 0; }); X.book = book; return X;
+  X.awards = () => awards.list(); addEventListener('resize', () => { X.k = 0; }); X.book = book; return X;
 };
 })(globalThis.GAME);

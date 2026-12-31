@@ -30,7 +30,7 @@ const PAGES = {
 const WATCH = [['Rip', 'Rake', 'Shifting Power', 'Faerie Fire', 'Barkskin', 'Dash', "Elune's Light", 'Thistle Tea'], ['Feral Charge (Cat)', 'Bash', 'Growl', 'Challenging Roar', 'Frenzied Regeneration', 'Tranquility', 'Innervate', 'Rebirth']];
 
 G.SPECS.feral = G.druidSpec({
-  id: 'feral', spec: 'Feral', role: 'melee', body: 'leather', points: true, abilities: A, bars: BARS, pages: PAGES, watch: WATCH, called: { 'Thistle Tea': 'Restore Energy' },
+  id: 'feral', woes: { 'Rip': 'No rip', 'Ferocious Bite': 'All bark' }, spec: 'Feral', role: 'melee', body: 'leather', points: true, abilities: A, bars: BARS, pages: PAGES, watch: WATCH, called: { 'Thistle Tea': 'Restore Energy' },
   ready: (P) => [P.buffs.Clearcasting && ['Next ability is free: Shred', 'Shred', '#7fd8ff', P.buffs.Clearcasting], P.form === 'cat' && P.points === 5 && ['5 combo points', 'Rip', '#ff5a3c', null]].filter(Boolean),
   grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [], wounds: { rip: 'Rip', rake: 'Rake', faerie: 'Faerie Fire' } },
   sim(g, s) {

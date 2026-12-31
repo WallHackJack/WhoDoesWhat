@@ -80,14 +80,14 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
       const P = g.P, b = g.boss;
       for (const q of g.tosses) {
         if (!q.aim && t >= q.t - .7) { q.aim = true; const l = living(), far = l.filter((i) => dist(pos(i), b) > 12); if (random || !l.includes(q.who)) q.who = l.length ? any(far.length ? far : l) : me; }
-        if (!q.out && t >= q.t) { q.out = true; const p = pos(q.who); q.x = p.x; q.z = p.z; q.from = { x: b.x + Math.cos(b.f) * 1.5, z: b.z - Math.sin(b.f) * 1.5 }; q.land = q.t + cl(dist(p, b) / 15, .9, 3); q.bad = flawless ? [] : clumsy(q, q.bad.length); }
+        if (!q.out && t >= q.t) { q.out = true; const p = pos(q.who); q.x = p.x; q.z = p.z; q.from = { x: b.x + Math.cos(b.f) * 1.5, z: b.z - Math.sin(b.f) * 1.5 }; q.land = q.t + cl(dist(p, b) / 15, .9, 3); q.bad = flawless ? [] : clumsy(q, q.bad.length); if (near(P, q, BLAST)) g.asked('Snowlder Toss', { to: q.land + .05 }); }
         if (q.out && !q.hit && t >= q.land) { q.hit = true; if (near(P, q, BLAST)) { wound(3535 * soak(), 'Snowlder Toss', true); thrown(q, 11, .8); } for (const i of q.bad) { wrong(i, .55, 'Snowlder Toss'); const m = g.mates[i]; if (random && !m.dead) { const d = dist(m, q) || 1; m.fly = { t, x: (m.x - q.x) / d * 9, z: (m.z - q.z) / d * 9 }; } } g.shake = { at: g.now, k: .45 }; }
       }
       for (const q of g.spikes) {
         if (!q.up && t >= q.t) { const l = living(), picks = []; for (const i of q.who) { const free = l.filter((k) => !picks.includes(k)); if (!free.length) break; picks.push(random || !free.includes(i) ? any(free) : i); } q.up = picks.map((who) => ({ who, from: { x: b.x, z: b.z }, to: q.t + .15 + dist(pos(who), b) / 10 })); }
         for (const u of q.up || []) if (!u.hit && t >= u.to) { u.hit = true; const p = pos(u.who); u.x = p.x; u.z = p.z; for (const i of living()) if (i === u.who) struck(i, 1340); else if (near(pos(i), u, SPIKE)) struck(i, 1675); }
       }
-      const s = squall(t); if (s) { const cold = near(P, b, PULL); if (cold) P.ills.Blizzard = { from: s.t, to: s.e, art: 1279949 }; else delete P.ills.Blizzard; if (s.n < 4 && t >= s.t + 2 + s.n * 2) { s.n++; if (cold) wound(584 * soak(), 'Blizzard'); } }
+      const s = squall(t); if (s) { const cold = near(P, b, PULL); if (cold && !s.asked) { s.asked = true; const q = g.smashes.find((w) => w.t > s.t); if (q) g.asked('Frigid Squall', { to: q.t + .05, by: ['Furious Smash'] }); } if (cold) P.ills.Blizzard = { from: s.t, to: s.e, art: 1279949 }; else delete P.ills.Blizzard; if (s.n < 4 && t >= s.t + 2 + s.n * 2) { s.n++; if (cold) wound(584 * soak(), 'Blizzard'); } }
       for (const q of g.smashes) {
         if (!q.hit && t >= q.t) { q.hit = true; q.x = b.x; q.z = b.z; if (near(P, q, SMASH)) wound(2977 * soak(), 'Furious Smash', true); for (const i of flawless ? [] : clumsy(q, q.bad.length)) wrong(i, .42, 'Furious Smash'); }
       }
