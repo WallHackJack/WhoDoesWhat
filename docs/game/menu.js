@@ -8,7 +8,7 @@ const icon = (cls, spec) => `../art/icons/${WDW.CLASSES[cls].specs[spec]}.webp`,
 
 // Shows it and waits for Pull: { pull, me, how }
 G.menu = async (load) => {
-  const form = $('setup'), go = $('go'), stage = G.stage($('scene'), load); let kept = {}; try { kept = JSON.parse(localStorage.getItem(KEEP)) || {}; } catch (_) { }
+  const form = $('setup'), go = $('go'), stage = G.stage($('scene'), load); G.shown = stage.state; let kept = {}; try { kept = JSON.parse(localStorage.getItem(KEEP)) || {}; } catch (_) { }
   const save = () => { try { localStorage.setItem(KEEP, JSON.stringify(kept)); } catch (_) { } };
 
   // ---- the bosses ----
