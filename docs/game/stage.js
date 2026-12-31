@@ -4,6 +4,7 @@
 'use strict';
 const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its light, and what drifts through the air
   sonya: { model: 'sonya', acts: [['veil', .2, 2.2], ['slashR', .5, 0], ['fan', .6, 0]], key: '#e9dcff', rim: '#c04dff', floor: '#6a2ac0', air: '#d58aff', rise: .5, turn: -.95, size: 2.75 },
+  khalith: { model: 'khalith', acts: [['hiss', .6, 0], ['spin', .3, 2.4]], key: '#ffe9d2', rim: '#ff7a1c', floor: '#7a3a12', air: '#f2e2c4', rise: -.35, turn: -.95, size: 3.6 },
   chillhowl: { model: 'yeti', acts: [['roar', .4, 2.4], ['slam', 1.1, 0]], key: '#f2f8ff', rim: '#4fb4ff', floor: '#2a6ab8', air: '#e8f6ff', rise: -1.1, turn: -.95, size: 3.5 },
 };
 G.stage = (cv, load) => {
