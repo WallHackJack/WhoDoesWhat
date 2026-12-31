@@ -179,6 +179,17 @@ WDW.replayPull = function (from) {
   const got = WDW.wholeReplay(all[WDW.pullKey(pull)], { id, name: pull.boss, kill: pull.kill, c, room, where: `${WDW.raidName({ zone: result.zone })}, ${new Date(pull.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })}` }, pull.detail ? pull.detail.spells : {});
   // What only the raid itself can tell. The replay does without it too.
   try { if (pull.detail) got.marks = WDW.marksFor(pull.detail, got.raid); } catch (e) { console.error('No Death Marks for the replay', e); }
+  // What everyone pressed in all of the raid's replays: racial abilities tell the player their race (replay/figures.js).
+  try {
+    got.pressed = {};
+    for (const p of result.pulls) {
+      const one = all[WDW.pullKey(p)], spells = p.detail ? p.detail.spells : {};
+      if (one) for (const [w, , , n] of one.press) {
+        const [name] = one.raid[w] || [], mine = name && (got.pressed[name] = got.pressed[name] || new Set());
+        if (mine) for (const k of n) mine.add(one.names[k][0] === '#' ? spells[one.names[k].slice(1)] : one.names[k]);
+      }
+    }
+  } catch (e) { console.error('No races for the replay', e); }
   const icons = {}, files = [], fileAt = new Map();
   // A Subtlety rogue's Vanish has its square in a fight where it was never pressed too (spec-rogue.js).
   const shown = got.raid.some((r) => r.cls === 'Rogue' && r.spec === 'Subtlety') ? ['Vanish'] : [];

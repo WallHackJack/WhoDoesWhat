@@ -25,7 +25,7 @@ REPLAY.spec('Priest', (me) => {
   }
   const spells = [...new Set(done.map((p) => p.name))], tint = { 'Power Infusion': '#ffe08a', 'Eureka!': '#6fd0f0', Serenity: '#7fe0b0', 'Burst of Knowledge': '#7fa8ff', 'Eye of the Beast': '#e0584a', 'Analyzing Weaknesses': '#5fb0e0' };
   // A holy priest heals on as a spirit for fifteen seconds; the log has a second death where that ends
-  const spirit = me.dies.flatMap((d) => { const e = me.dies.find((q) => q > d + 1 && q < d + 16); return e ? [{ from: d, to: e, color: '#fff0b0' }] : []; });
+  const spirit = raid[i].dead.flatMap((d) => d[3] ? [{ from: d[0], to: d[3], color: '#fff0b0' }] : []); // worked out in core.js
   return { marks, procs: [...me.procs('Inner Focus', { by: spells.filter((n) => n !== 'Inner Focus' && n !== 'Power Infusion'), color: '#8fd0ff' }), ...me.procs('Revelation', { by: [...new Set(done.filter((p) => p.amt > 0).map((p) => p.name))], color: '#ffe08a' })],
     windows: [...Object.entries(tint).flatMap(([n, color]) => me.auras(n).filter((q) => q.to - q.from < 45).map((q) => ({ from: q.from, to: q.to, color }))), ...spirit],
     squares: me.spec === 'Shadow' ? { shared: { 'Shadow Weaving': 15 }, waits: { 'Eureka!': 120, 'Psychic Scream': 30, 'Fear Ward': 180 }, first: ['Shadow Word: Pain', 'Devouring Plague', 'Shadow Weaving', 'Mind Blast', 'Shadow Word: Death', 'Inner Focus', 'Power Infusion', 'Eureka!', 'Fade'] } : { waits: { 'Pain Suppression': 180, Serenity: 360, 'Burst of Knowledge': 360, 'Eureka!': 120, 'Fear Ward': 180, 'Psychic Scream': 30 }, buffs: ['Divine Grace', 'Mindtap', 'Second Wind'], first: ['Penance', 'Power Infusion', 'Inner Focus', 'Pain Suppression', 'Serenity', 'Burst of Knowledge', 'Divine Grace', 'Mindtap', 'Second Wind', 'Eureka!', 'Fade'] } };

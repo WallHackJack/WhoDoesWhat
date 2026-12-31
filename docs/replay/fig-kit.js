@@ -53,7 +53,7 @@ K.bake = (g, size = [1, 1, 1]) => {
 
 // ---- the welder: a whole figure becomes one mesh, its joints the bones, so it takes one draw instead of 25 (and one more for its shadow) ----
 // Every corner belongs to one joint and stays stiff on it. `aKind` tells the paint: 0 matte, 1 metal, 2 glow.
-let hide = null, ghost = null; const KIND = { matte: 0, cloth: 0, metal: 1, glow: 2 };
+let hide = null, ghost = null, mask = null; const KIND = { matte: 0, cloth: 0, metal: 1, glow: 2 };
 const skin = () => { if (hide) return hide; hide = new T.MeshStandardMaterial({ vertexColors: true, roughness: .76, side: T.DoubleSide, shadowSide: T.BackSide }); ghost = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, shadowSide: T.BackSide });
   hide.onBeforeCompile = (q) => { q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nattribute float aKind;varying float vKind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = aKind;'); q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vKind;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (vKind > .5) { roughnessFactor = .34; metalnessFactor = .38; }').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vKind > 1.5) { totalEmissiveRadiance += diffuseColor.rgb; diffuseColor.rgb = vec3(0.); } else totalEmissiveRadiance += diffuseColor.rgb * .17;'); }; return hide; };
 const solid = (a) => { const g = new T.BufferGeometry(), four = new Uint16Array(a.n * 4), one = new Float32Array(a.n * 4); for (let i = 0; i < a.n; i++) { four[i * 4] = a.bone[i]; one[i * 4] = 1; } const i8 = (l) => Int8Array.from(l, (x) => Math.round(x * 127)), u8 = (l) => Uint8Array.from(l, (x) => Math.round(Math.max(0, Math.min(1, x)) * 255));
@@ -66,5 +66,8 @@ K.weld = (root, simple) => { const a = heap(root), b = heap(simple); if (a.bones
   // only joints that carry something move corners
   const used = [...new Set([...a.bone, ...b.bone])], to = new Map(used.map((q, i) => [q, i])); for (const h of [a, b]) h.bone = h.bone.map((q) => to.get(q)); const bones = used.map((q) => a.bones[q]);
   const bs = new T.Skeleton(bones, bones.map(() => new T.Matrix4())), make = (q, m) => { const o = new T.SkinnedMesh(solid(q), m); o.boundingSphere = o.geometry.boundingSphere; o.bind(bs, new T.Matrix4()); root.add(o); return o; }, full = make(a, skin()), far = make(b, hide); far.castShadow = true;
-  const show = (near) => { full.visible = near; far.material = near ? ghost : hide; }; show(true); return { show, full: a.idx.length / 3, lite: b.idx.length / 3 }; };
+  // `cloak`: another, see-through paint for the whole figure (fig-priest.js). A copy that only marks the depth goes first, so no insides show through.
+  let paint = null, close = true, back = null; const show = (near) => { close = near; full.visible = near; far.material = near ? ghost : paint || hide; if (back) { back[0].visible = !!paint && near; back[1].visible = !!paint && !near; } }; show(true);
+  const cloak = (m) => { paint = m; if (m && !back) { mask = mask || new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }); back = [full, far].map((q) => { const o = new T.SkinnedMesh(q.geometry, mask); o.boundingSphere = q.boundingSphere; o.bind(bs, new T.Matrix4()); o.renderOrder = 50; root.add(o); return o; }); } full.material = m || hide; full.renderOrder = far.renderOrder = m ? -1 : 0; show(close); };
+  return { show, cloak, full: a.idx.length / 3, lite: b.idx.length / 3 }; };
 })(globalThis.REPLAY = globalThis.REPLAY || {});
