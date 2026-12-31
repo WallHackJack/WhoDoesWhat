@@ -13,7 +13,7 @@ const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its 
   umbrinoth: { model: 'pitlord', acts: [['rain', .3, 2.4], ['slash', 1.5, 0], ['mark', .7, 0]], key: '#f2ffe0', rim: '#7dff2a', floor: '#2f6a14', air: '#b6ff6a', rise: .9, turn: -.95, size: 2.9 },
   amethrax: { model: 'amethrax', acts: [['breaker', .9, 0], ['draw', .3, 2.4], ['burst', 2.4, 0]], key: '#efe4ff', rim: '#b04dff', floor: '#5a2aa8', air: '#d9a0ff', rise: .5, turn: -.95, size: 3.4 },
   dummies: { model: 'bigdummy', acts: [['hit', .3, .6], ['spin', .2, 1.6]], key: '#ffe9c4', rim: '#ffb04a', floor: '#7a5426', air: '#ffd98a', rise: .4, turn: -.95, size: 2.9 },
-  gharalis: { model: 'drake', acts: [['scream', .6, 2.2], ['gorge', .4, 2.2], ['maul', .8, 0]], key: '#fff0dc', rim: '#2fb8e8', floor: '#1d6472', air: '#7fd8e8', rise: .5, turn: -.95, size: 3.9 },
+  gharalis: { model: 'sailback', acts: [['scream', .6, 2.2], ['gorge', .4, 2.2], ['maul', .8, 0]], key: '#fff0dc', rim: '#2fb8e8', floor: '#1d6472', air: '#7fd8e8', rise: .5, turn: -.95, size: 4.4 },
   tangleclaw: { model: 'elder', acts: [['summon', 1.1, 0], ['gather', .4, 2.4], ['swipeR', .5, 0]], key: '#ffe6c8', rim: '#5fe07a', floor: '#6a4a26', air: '#ffb46a', rise: .6, turn: -.95, size: 3.9 },
 };
 G.stage = (cv, load) => {

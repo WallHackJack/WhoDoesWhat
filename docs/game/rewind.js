@@ -1,4 +1,4 @@
-// Going back: Ctrl+Z, or the Rewind button, puts the whole fight to 6 seconds earlier. Nothing in a boss's or a spec's file has to know of it.
+// Going back: the Rewind button (F4), or Ctrl+Z, puts the whole fight to 6 seconds earlier. Nothing in a boss's or a spec's file has to know of it.
 // The fight isn't copied. What went into it is written down (each step's length, the keys, the presses, the seed of its luck: a few dozen bytes a step), and going back plays all of that again
 // from the pull up to that moment, without drawing. So a boss or a spec may keep its state wherever it likes, on two conditions, which hold for Again as well:
 //   reset() sets everything back that the fight changes, and only what is in the fight decides it: no clock, nothing drawing has worked out. Math.random is fine, it is seeded in here (but don't keep it under another name while a file loads).

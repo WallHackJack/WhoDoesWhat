@@ -61,8 +61,10 @@ const SILENT = 1.5, sought = (u, i) => {
     if (off < 5) continue;
     const calm = got.map((q, n) => { const l = got.slice(Math.max(0, n - 1), n + 2); return [q[0], l.reduce((s, p) => s + p[1], 0) / l.length, l.reduce((s, p) => s + p[2], 0) / l.length]; });
     // no faster than 9 yards a second, forward from the last reading and back from the next
+    // Something huge that is back where it was has hardly walked: people stand all round it, up to twice as far off on one side as on the other, so it only moves for those it couldn't reach.
+    const huge = far > 8 && Math.hypot(a[1] - b[1], a[2] - b[2]) < 8, slack = huge ? far * .7 : .8; if (huge && off < far * 1.3) continue;
     for (const [from, l] of [[a, calm], [b, [...calm].reverse()]]) { let q = from; for (const p of l) { const d = Math.hypot(p[1] - q[1], p[2] - q[2]), most = 9 * Math.abs(p[0] - q[0]); if (d > most) { p[1] = q[1] + (p[1] - q[1]) * most / d; p[2] = q[2] + (p[2] - q[2]) * most / d; } q = p; } }
-    let q = a; for (const p of calm) { const e = Math.hypot(p[1] - q[1], p[2] - q[2]) < .8 ? [p[0], q[1], q[2]] : p; extra.push(q = [e[0], e[1], e[2], a[3], lerp(a[4], b[4], (e[0] - a[0]) / T)]); } }
+    let q = a; for (const p of calm) { const e = Math.hypot(p[1] - q[1], p[2] - q[2]) < slack ? [p[0], q[1], q[2]] : p; extra.push(q = [e[0], e[1], e[2], a[3], lerp(a[4], b[4], (e[0] - a[0]) / T)]); } }
   return extra.length ? [...rows, ...extra].sort((p, q) => p[0] - q[0]) : rows; };
 const units = D.units.map((u, i) => Object.assign({}, u, { i, at: sought(u, i), g: null, show: [u.from, u.died ? u.to : u.to + 1.5], dies: u.died ? u.to : 1e9 }));
 for (const u of units) u.g = grid(u.at, 2);

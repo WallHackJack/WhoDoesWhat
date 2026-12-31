@@ -11,12 +11,23 @@ const shown = (k) => { if (!k) return ''; const [, front, c] = k.match(/^((?:[cs
 // Rewind goes on a free button of any bars that don't have it yet, with Ctrl+Z; nothing else moves.
 const withBack = (book, pages) => { if ([book.map((q) => q[0]), ...Object.values(pages)].some((l) => l.includes('Rewind'))) return; const l = book.map((_, i) => i).filter((i) => !book[i][0] && Object.values(pages).every((p) => !p[i])), i = l.find((i) => i > 35 && !book[i][1]) ?? l.find((i) => !book[i][1]) ?? l[0]; if (i === undefined) return; for (const p of Object.values(pages)) p[i] = null; book[i][0] = 'Rewind'; if (!book.some((q) => q[1] === 'c-KeyZ')) book[i][1] = 'c-KeyZ'; };
 
+// Rewind's key is F4: it swaps places with what is on that button, which gets the next free F key. Not if it has a key set by hand, or F4 has been moved. Ctrl+Z does it as well (boot.js), so no other button keeps that.
+const toF4 = (book, pages) => {
+  const i = book.findIndex((q) => q[0] === 'Rewind'), at = book.findIndex((q) => q[1] === 'F4'); if (i < 0 || i === at || !/^(c-KeyZ|F\d)?$/.test(book[i][1]) || at >= 0 && at !== 39) return;
+  if (at < 0) book[i][1] = 'F4'; else { [book[i][0], book[at][0]] = [book[at][0], book[i][0]]; for (const l of Object.values(pages)) [l[i], l[at]] = [l[at], l[i]]; }
+  for (const q of book) if (q[1] === 'c-KeyZ') q[1] = '';
+};
+
 // { KEEP, PAGES: where it is kept, book: [[ability, key]], pages: a druid's other abilities on the same buttons }
 const full = (s) => { const l = s.bars.slice(); while (l.length < 44) l.push(['', '']); return l; };
 G.layout = (s, fresh) => {
   const sub = s.id === 'subtlety', KEEP = sub ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id, PAGES = KEEP + '.pages', BARS = full(s), book = fresh ? BARS.map((q) => q.slice()) : load(KEEP, sub, BARS), pages = structuredClone(s.pages || {});
   if (!fresh) try { const l = s.pages && JSON.parse(localStorage.getItem(PAGES)); if (l) for (const k in pages) if (Array.isArray(l[k]) && l[k].length === book.length) pages[k] = l[k]; } catch (_) { }
-  withBack(book, pages); G.topKeys(book); return { KEEP, PAGES, book, pages };
+  withBack(book, pages); G.topKeys(book);
+  // On bars kept from before that only once, so that whatever is changed later stays.
+  let kept = null, done = null; try { kept = localStorage.getItem(KEEP); done = localStorage.getItem(KEEP + '.f4'); } catch (_) { }
+  if (fresh || !kept || !done) { toF4(book, pages); G.topKeys(book); if (!fresh) try { localStorage.setItem(KEEP + '.f4', '1'); if (kept) { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } } catch (_) { } }
+  return { KEEP, PAGES, book, pages };
 };
 G.keyName = shown;
 })(globalThis.GAME = globalThis.GAME || {});
