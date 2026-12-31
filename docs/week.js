@@ -1,8 +1,9 @@
-// The guild's Weekly tab: everything of one week of raids on one page, out of the raids kept in this
-// browser (totals.js hands them over). The raids and bosses, every raider's grade, deaths and gold, what
-// killed people, and which enchants and spell ranks to fix before the next raid.
+// The guild's Weekly tab, out of the raids kept in this browser (totals.js hands them over): first who
+// used lower spell ranks than they could have, spell by spell and raid by raid, by the rules of a raid's
+// Ranks tab (ranks.js). Then the rest of the week: the raids, every raider's grade, deaths and gold, what
+// killed people, and missing enchants. Bosses have a tab of their own (Jack took them out here).
 //
-// Grading a raid takes a while, so what is worked out of each is kept (IndexedDB "wdw-week") until
+// Reading a raid takes a while, so what is worked out of each is kept (IndexedDB "wdw-week") until
 // the next version of the site, whose grades may differ. Only the week on the page is ever read. The guild's
 // Enchants tab (worn.js) keeps what it needs there too.
 (function (WDW) {
@@ -53,22 +54,16 @@ const within = (from, to) => ({ at }) => at >= from && at < to;
 // One raid
 // ---------------------------------------------------------------------------
 
-// How full the bosses still were at the lowest, 0 to 1.
-function leftOf(detail) {
-  const bosses = WDW.bossesOf(detail).filter((b) => b.hp.length), most = bosses.reduce((sum, b) => sum + b.max, 0);
-  return most ? bosses.reduce((sum, b) => sum + (b.died === undefined ? Math.min(...b.hp.map((h) => h[1])) : 0) * b.max, 0) / most : null;
-}
-
-// What the page needs of a raid's fights: { pulls, killers, raiders: { [name] = { pulls, marks, bare, ranks } } }, null without any.
+// What the page needs of a raid's fights: { pulls, killers, raiders: { [name] = { pulls, marks, bare } } }, null without any.
 function factsIn(all) {
   const result = WDW.fightsOnly(all), fought = result.pulls.filter((p) => p.detail);
   if (!fought.length) return null;
-  const out = { killers: {}, raiders: {}, pulls: result.pulls.map((p, i) => ({ i, enc: p.enc, boss: p.boss, at: p.at, kill: p.kill, seconds: p.seconds, deaths: 0, left: p.detail && !p.kill ? leftOf(p.detail) : null })) };
+  const out = { killers: {}, raiders: {}, pulls: result.pulls.map((p, i) => ({ i, enc: p.enc, boss: p.boss, at: p.at, kill: p.kill, seconds: p.seconds, deaths: 0 })) };
   const graded = new Map();
   for (const r of WDW.gradedRaiders(result)) graded.set(r.who, [...(graded.get(r.who) || []), r]);
-  const enchants = new Map(WDW.enchantsOf(result, fought).map((r) => [r.who, r])), ranks = new Map(WDW.lowRanksOf(result, fought).map((r) => [r.who, r.all]));
+  const enchants = new Map(WDW.enchantsOf(result, fought).map((r) => [r.who, r]));
   for (const who in result.classes) {
-    const mine = { pulls: [], marks: {}, bare: null, ranks: [] };
+    const mine = { pulls: [], marks: {}, bare: [] };
     result.pulls.forEach((p, i) => {
       const d = p.detail;
       if (!d || !(d.gear[who] || d.tally[who])) return;
@@ -94,7 +89,6 @@ function factsIn(all) {
     if (!mine.pulls.length) continue;
     mine.marks = Object.values(mine.marks);
     if (enchants.has(who)) mine.bare = WDW.bareSlots(enchants.get(who));
-    mine.ranks = (ranks.get(who) || []).filter((s) => s.state !== 'free').map(({ name, state, buff, top, low, lower, times }) => ({ name, state, buff, top, lower, times, low: low.map((r) => r.rank) }));
     out.raiders[displayName(who)] = mine;
   }
   return out;
@@ -136,6 +130,10 @@ const factsOf = (raid) => worked(raid, 'facts', VERSION, (result) => {
   WDW.ownWindfury(result);
   return factsIn(result);
 });
+const ranksOf = (raid) => worked(raid, 'ranks', VERSION, (all) => {
+  const result = WDW.fightsOnly(all), pulls = result.pulls.filter((p) => p.detail), seen = WDW.ranksSeen(result, pulls);
+  return pulls.length ? Object.fromEntries(Object.entries(seen).map(([who, spells]) => [displayName(who), spells])) : null;
+});
 
 // ---------------------------------------------------------------------------
 // The week as one
@@ -157,10 +155,9 @@ function raidersOf(nights, sum) {
       if (m.worst > one.worst) Object.assign(one, { worst: m.worst, says: `${m.says} (${day(n.raid.at)})` });
       marks.set(m.name, one);
     }
-    const [cost] = [...marks.values()].sort((a, b) => b.lost - a.lost), last = mine.at(-1);
+    const [cost] = [...marks.values()].sort((a, b) => b.lost - a.lost);
     return { who, role, sheet, pulls, graded, score: graded ? rated.reduce((s, p) => s + p.score * p.graded, 0) / graded : null, rate: seconds ? pulls.reduce((s, p) => s + (role === 'healer' ? p.healing : p.damage), 0) / seconds : null,
-      deaths: pulls.length ? pulls.reduce((s, p) => s + p.deaths, 0) : null, came: sum.people[who].at, gold: WDW.costIn(sum, { [who]: sum.all[who] || {} }, sum.carried), cost: cost && cost.lost >= 0.5 ? cost : null,
-      bare: (last && last.bare) || [], ranks: last ? last.ranks : [] };
+      deaths: pulls.length ? pulls.reduce((s, p) => s + p.deaths, 0) : null, came: sum.people[who].at, gold: WDW.costIn(sum, { [who]: sum.all[who] || {} }, sum.carried), cost: cost && cost.lost >= 0.5 ? cost : null, bare: mine.length ? mine.at(-1).bare : [] };
   });
 }
 
@@ -210,26 +207,6 @@ function raidRow({ raid, sums, facts }, sum) {
   return row;
 }
 const heads = (className, ...names) => el('div', className + ' heads', ...names.map((name) => el('span', '', name)));
-
-// `firsts`: the encounters never killed before this week.
-function bossRows(nights, firsts) {
-  const bosses = new Map();
-  for (const { raid, sums, facts } of nights) for (const p of facts ? facts.pulls : sums.pulls) {
-    const key = p.enc || p.boss;
-    if (!bosses.has(key)) bosses.set(key, []);
-    bosses.get(key).push({ ...p, raid, known: !!facts });
-  }
-  return [...bosses].map(([key, pulls]) => {
-    const won = pulls.filter((p) => p.kill), least = (list, by) => list.reduce((a, b) => (b[by] < a[by] ? b : a)), tries = pulls.filter((p) => typeof p.left === 'number');
-    const best = won.length ? least(won, 'seconds') : tries.length ? least(tries, 'left') : pulls.at(-1), counted = pulls.filter((p) => p.known);
-    const row = press('week-boss', () => openRaid(best.raid, best.i ?? -1), WDW.faceOf(pulls[0].enc), el('span', 'what', el('b', '', pulls[0].boss), ...(firsts.has(key) ? [el('small', 'first-kill', 'First kill')] : [])),
-      el('span', 'won', el('b', 'killed', String(won.length)), ' ', el('b', 'wiped', String(pulls.length - won.length))),
-      won.length ? cell('Fastest', '', best.seconds ? WDW.clock(best.seconds) : '–') : cell('Best try', 'wiped-at', tries.length ? `${Math.max(1, Math.round(best.left * 100))}% left` : '–'),
-      cell('Deaths', '', counted.length ? String(counted.reduce((s, p) => s + p.deaths, 0)) : '–'));
-    row.title = won.length ? 'Open the fastest kill' : 'Open the best try';
-    return row;
-  });
-}
 
 function bestOf(raiders, sum) {
   const pulls = raiders.flatMap((r) => r.pulls.map((p) => ({ ...p, who: r.who }))), longest = Math.max(0, ...raiders.map((r) => r.graded));
@@ -289,24 +266,75 @@ function killers(nights) {
   })) : null;
 }
 
-// What to put right before the next raid, as it was on each raider's last one of the week.
-function toFix(raiders, sum) {
-  const chips = (...list) => el('td', '', el('div', 'rank-chips', ...list)), count = (r) => r.bare.length + r.ranks.length;
-  const rows = raiders.filter(count).sort((a, b) => count(b) - count(a) || a.who.localeCompare(b.who)).map((r) => {
-    const name = el('th', '', label(r.who, sum, 20));
-    name.scope = 'row';
-    return el('tr', '', name, chips(...r.bare.map((slot) => el('span', 'enchant bare', slot))), chips(...r.ranks.map((s) => {
-      const often = s.buff ? `on ${some(s.lower, 'raider')}` : s.state === 'bare' ? 'never at the top rank' : `${s.lower} of ${some(s.times, 'cast')}`, box = el('span', 'enchant ' + s.state, WDW.spellPicture(s.name, 18), `${s.name} ${s.low.join(', ')}`);
-      const line = `Used rank ${s.low.join(', ')}, ${often}. The top rank is ${s.top}`;
-      WDW.tip(box, { name: s.name, line, draw: () => [el('p', '', line)] });
-      return box;
-    })));
-  });
-  const head = (name) => { const th = el('th', '', name); th.scope = 'col'; return th; };
+// Everybody's lower ranks over all of `nights`, as a raid's Ranks tab has them, each spell with what it was in each raid.
+function lowRanks(nights, classes) {
+  const all = {};
+  for (const { raid, ranks } of nights) for (const who in ranks || {}) for (const name in ranks[who]) {
+    const spells = all[who] = all[who] || {}, seen = spells[name] = spells[name] || new Map();
+    for (const r of ranks[who][name]) {
+      const known = seen.get(r.rank) || { ...r, times: 0, on: new Set(), raids: [] };
+      seen.set(r.rank, known);
+      for (const one of r.on) known.on.add(one);
+      known.times = known.on.size || known.times + r.times;
+      known.raids.push({ raid, times: r.times });
+    }
+  }
+  for (const who in all) for (const name in all[who]) all[who][name] = [...all[who][name].values()];
+  const found = WDW.lowRanksIn(all, classes);
+  for (const { all: spells } of found) for (const s of spells) {
+    const raids = [...new Set(s.ranks.flatMap((r) => r.raids.map((x) => x.raid)))].sort((a, b) => a.at - b.at);
+    const count = (list, raid) => list.reduce((sum, r) => sum + r.raids.filter((x) => x.raid === raid).reduce((n, x) => n + x.times, 0), 0);
+    s.nights = raids.map((raid) => ({ raid, low: count(s.low, raid), times: count(s.ranks, raid) }));
+    if (raids.length > 1) s.more = s.nights.map((n) => `${nameOf(n.raid)}, ${day(n.raid.at)}: ${oftenIn(s, n)}`);
+  }
+  return found;
+}
+const oftenIn = (s, { low, times }) => (s.buff ? (low ? `lower on ${some(low, 'raider')}` : 'top rank only') : low === times ? `all ${times}` : `${low} of ${times}`);
+
+// The downranks in full: a line for every spell of every raider that wasn't at its top rank, with each raid it
+// was cast in. Ranks most likely picked on purpose, healing above all, are small and apart under it.
+function downranks(found, sum) {
+  const wrong = (r) => r.all.filter((s) => s.state !== 'free'), chosen = (r) => r.all.filter((s) => s.state === 'free'), bare = (r) => wrong(r).filter((s) => s.state === 'bare').length, casts = (r) => wrong(r).reduce((n, s) => n + s.lower, 0);
+  const byName = (a, b) => a.who.localeCompare(b.who), bad = found.filter((r) => wrong(r).length).sort((a, b) => bare(b) - bare(a) || wrong(b).length - wrong(a).length || casts(b) - casts(a) || byName(a, b));
+  const free = found.filter((r) => chosen(r).length).sort(byName), clean = found.filter((r) => !r.all.length).sort(byName), out = [];
+  const raidChip = (s, night) => {
+    const b = press('down-raid' + (night.low ? '' : ' fine'), () => { WDW.hideTip(); WDW.openKept(night.raid.id, { tab: 'ranks' }); }, `${nameOf(night.raid)}, ${day(night.raid.at)}`, el('b', '', s.buff && night.low ? some(night.low, 'raider') : oftenIn(s, night)));
+    b.title = "Open this raid's Ranks tab";
+    return b;
+  };
+  const groups = bad.map((r) => el('div', 'down-raider', label(r.who, sum), el('div', '', ...wrong(r).map((s) => {
+    const last = s.nights.at(-1), share = s.buff ? `On ${some(s.lower, 'raider')}` : s.state === 'bare' ? `All ${some(s.lower, 'cast')}` : `${s.lower.toLocaleString()} of ${some(s.times, 'cast')}`;
+    return el('div', 'down-spell ' + s.state, el('span', 'spell', WDW.spellPicture(s.name, 28), el('b', '', s.name)),
+      el('span', 'ranks', `Rank ${s.low.map((x) => x.rank).join(', ')}`, el('small', '', `top is ${s.top}`)),
+      el('span', 'often', share, el('small', '', s.state === 'bare' ? 'never at the top rank' : last.low ? 'at a lower rank' : `top rank only since ${day(last.raid.at)}`)),
+      el('span', 'down-raids', ...s.nights.map((night) => raidChip(s, night))));
+  }))));
+  if (groups.length) {
+    const list = el('div', '', ...(groups.length < WORST + 5 ? groups : groups.slice(0, WORST)));
+    out.push(el('div', 'down-raider heads', el('span', '', 'Raider'), el('div', 'down-spell', ...['Spell', 'Used', 'How often', 'In which raids'].map((text) => el('span', '', text)))), list);
+    if (list.childElementCount < groups.length) out.push(press('quiet all', (e) => { e.target.remove(); list.append(...groups.slice(WORST)); }, `Show all ${groups.length} raiders`));
+  } else out.push(el('p', '', 'Nobody used a lower rank by mistake.'));
+  if (free.length) {
+    const table = WDW.rankTable(free.map((r) => ({ who: r.who, all: chosen(r) })), (r) => label(r.who, sum, 20)).find((x) => x.classList.contains('rank-table'));
+    out.push(el('h4', '', `Likely on purpose, like healing (${free.length})`), table);
+    const later = free.length < 13 ? [] : [...table.querySelectorAll('tbody tr')].slice(8);
+    for (const row of later) row.hidden = true;
+    if (later.length) out.push(press('quiet all', (e) => { e.target.remove(); for (const row of later) row.hidden = false; }, `Show all ${free.length} raiders`));
+  }
+  if (clean.length) {
+    const names = clean.map((r) => r.who), text = el('span', 'hint', `${some(clean.length, 'raider')} used only top ranks`);
+    WDW.tip(text, { name: 'Only top ranks', line: names.join(', '), draw: () => [el('p', '', names.join(', '))] });
+    out.push(el('p', 'note', text, '. From boss fights only.'));
+  }
+  return WDW.section(`Downranked spells (${bad.length})`, '', ...out);
+}
+
+// Missing enchants, as each raider was in their last raid of the week.
+function unenchanted(raiders, sum) {
+  const rows = raiders.filter((r) => r.bare.length).sort((a, b) => b.bare.length - a.bare.length || a.who.localeCompare(b.who)).map((r) => el('div', 'week-bare', label(r.who, sum, 20), el('div', 'rank-chips', ...r.bare.map((slot) => el('span', 'enchant bare', slot)))));
   if (!rows.length) return null;
-  const body = el('tbody', '', ...(rows.length < WORST + 5 ? rows : rows.slice(0, WORST))), box = el('div', '', el('div', 'enchant-table rank-table', el('table', '', el('thead', '', el('tr', '', el('td'), head('No enchant on'), head('Lower spell ranks'))), body)));
-  if (body.childElementCount < rows.length) box.append(press('quiet all', (e) => { e.target.remove(); body.replaceChildren(...rows); }, `Show all ${rows.length} raiders`));
-  return box;
+  const box = el('div', 'enchant-table', ...(rows.length < WORST + 5 ? rows : rows.slice(0, WORST)));
+  return el('div', '', box, ...(box.childElementCount < rows.length ? [press('quiet all', (e) => { e.target.remove(); box.append(...rows.slice(WORST)); }, `Show all ${rows.length} raiders`)] : []));
 }
 
 // ---------------------------------------------------------------------------
@@ -325,7 +353,7 @@ async function draw() {
   const mine = ++turn, { box, raids, needs, asks } = given, every = [...raids.map((r) => r.raid), ...needs], weeks = weeksOf(every);
   if (!weeks.length) { box.replaceChildren(el('p', 'empty', 'No raids yet.')); return; }
   const week = weeks.find((w) => w.key === picked) || weeks[0], inside = within(week.from, week.to);
-  const nights = raids.filter(({ raid }) => inside(raid)).map((r) => ({ ...r, facts: null })), lacking = needs.filter(inside), earlier = raids.filter(({ raid }) => within(week.before, week.from)(raid));
+  const nights = raids.filter(({ raid }) => inside(raid)).map((r) => ({ ...r })), lacking = needs.filter(inside), earlier = raids.filter(({ raid }) => within(week.before, week.from)(raid));
 
   const pick = el('select');
   pick.setAttribute('aria-label', 'Week');
@@ -337,46 +365,57 @@ async function draw() {
   const top = el('div', 'week-top', step(1, '‹', 'The week before'), pick, step(-1, '›', 'The week after'), el('span', 'note', `Raids from ${span}`));
 
   const old = nights.map((n) => n.raid).filter(WDW.isOldRaid), banners = [...asks([...nights.map((n) => n.raid).filter(WDW.isWcl), ...lacking]), ...WDW.askReimport(old)];
-  const wait = el('div', 'char-wait', el('p', 'note', 'Grading the raids…'), el('progress')), bar = wait.lastChild;
-  Object.assign(bar, { max: nights.length, value: 0 });
-  box.replaceChildren(top, ...banners, ...(nights.length ? [wait] : [el('section', 'part', ...lacking.map((raid) => raidRow({ raid })))]));
-  if (!nights.length) return;
-  for (const night of nights) {
-    night.facts = await factsOf(night.raid);
-    if (mine !== turn) return;
-    bar.value++;
-    // Grading holds everything up, so the bar gets a moment to move.
-    await new Promise((done) => setTimeout(done));
-    if (mine !== turn) return;
-  }
+  box.replaceChildren(top, ...banners, ...(nights.length ? [] : [el('section', 'part', ...lacking.map((raid) => raidRow({ raid })))]));
+  if (!nights.length || !await reading(box, nights, 'ranks', ranksOf, () => mine === turn)) return;
 
-  const sum = Object.assign(WDW.addRaids(nights), { count: nights.length }), was = earlier.length ? Object.assign(WDW.addRaids(earlier), { count: earlier.length }) : null;
+  const sum = WDW.addRaids(nights), found = lowRanks(nights, sum.classes), mute = nights.filter((n) => !n.ranks).length;
+  const rest = el('div');
+  box.replaceChildren(top, ...banners, ...(found.length ? [downranks(found, sum)] : [el('p', 'empty', 'None of these raids says what anybody cast.')]),
+    ...(found.length && mute ? [el('p', 'note', `${some(mute, 'raid')} here ${mute === 1 ? 'has' : 'have'} no fights in ${mute === 1 ? 'it' : 'them'}, so ${mute === 1 ? "it isn't" : "they aren't"} counted.`)] : []), rest);
+  const parts = await restOf(rest, { nights, lacking, earlier, sum }, () => mine === turn);
+  if (!parts) return;
+  rest.replaceChildren(...parts);
+  forget();
+}
+
+// Fills in `key` of every night with a bar in `box` meanwhile. False if the page has gone on to something else.
+async function reading(box, nights, key, work, current) {
+  const wait = el('div', 'char-wait', el('p', 'note', 'Reading the raids…'), el('progress')), bar = wait.lastChild;
+  Object.assign(bar, { max: nights.length, value: 0 });
+  box.append(wait);
+  for (const night of nights) {
+    night[key] = await work(night.raid);
+    if (!current()) return false;
+    bar.value++;
+    // The work holds everything up, so the bar gets a moment to move.
+    await new Promise((done) => setTimeout(done));
+    if (!current()) return false;
+  }
+  wait.remove();
+  return true;
+}
+
+// The rest of the week, or null if the page has gone on to something else.
+async function restOf(box, { nights, lacking, earlier, sum }, current) {
+  if (!await reading(box, nights, 'facts', factsOf, current)) return null;
+  sum.count = nights.length;
+  const was = earlier.length ? Object.assign(WDW.addRaids(earlier), { count: earlier.length }) : null;
   const raiders = raidersOf(nights, sum), told = nights.some((n) => n.facts), deaths = told ? nights.reduce((s, n) => s + (n.facts ? n.facts.pulls.reduce((d, p) => d + p.deaths, 0) : 0), 0) : null;
   // Which boss it was goes with the pulls.
   for (const r of raiders) for (const p of r.pulls) { const pull = nights.find((n) => n.raid === p.raid).facts.pulls[p.i]; p.boss = pull.boss; p.kill = pull.kill; }
-
-  // Only called a first kill where that is known: the raid was done before, and none of those times lacks its log.
-  const zone = (raid) => raid.zone.replace(/^The /, ''), keyOf = (p) => p.enc || p.boss, past = raids.filter(({ raid }) => raid.at < week.from), killed = new Set(past.flatMap(({ sums }) => sums.pulls).filter((p) => p.kill).map(keyOf));
-  const sure = new Set(past.map(({ raid }) => zone(raid)));
-  for (const raid of needs) if (raid.at < week.to) sure.delete(zone(raid));
-  const firsts = new Set(nights.filter(({ raid }) => sure.has(zone(raid))).flatMap((n) => n.sums.pulls).filter((p) => p.kill && !killed.has(keyOf(p))).map(keyOf));
 
   const parts = [figures(sum, was, deaths)], section = (title, note, ...inner) => parts.push(WDW.section(title, note, ...inner));
   const best = bestOf(raiders, sum);
   if (best.length) section('Best of the week', '', el('div', 'char-records', ...best));
   const rows = [...nights, ...lacking.map((raid) => ({ raid }))].sort((a, b) => b.raid.at - a.raid.at);
   section('Raids', '', heads('week-raid', '', 'Raid', 'Grade', 'Kills, wipes', 'Raiders', 'Time', 'Deaths', 'Gold'), ...rows.map((n) => raidRow(n, sum)));
-  section('Bosses', '', heads('week-boss', '', 'Boss', 'Kills, wipes', 'Fastest kill', 'Deaths'), ...bossRows(nights, firsts));
   section(`Raiders (${raiders.length})`, '', raiderTable(raiders, nights, sum));
   const dead = killers(nights), used = WDW.itemsUsed(sum, sum.all, sum.carried), gone = WDW.costIn(sum, WDW.mergeUses(sum.trashLost, ...sum.pulls.map((p) => p.lost))), pair = [];
   if (dead) pair.push(WDW.section('What killed people', '', dead));
   if (used.length) pair.push(WDW.section('Consumables', '', el('p', 'char-gold', WDW.money(WDW.costIn(sum, sum.all, sum.carried) / raiders.length), el('span', 'note', ' a raider', ...(gone ? [', and ', WDW.money(gone), ' lost to deaths'] : []))), WDW.itemIcons(used)));
   if (pair.length) parts.push(el('div', 'char-pair', ...pair));
-  const fix = toFix(raiders, sum);
-  if (fix) section('Fix before the next raid', '', fix);
-  const mute = nights.filter((n) => !n.facts).length;
-  if (mute) parts.push(el('p', 'note', `${some(mute, 'raid')} here ${mute === 1 ? 'has' : 'have'} no fights in ${mute === 1 ? 'it' : 'them'}, so ${mute === 1 ? 'it adds' : 'they add'} no grades or deaths.`));
-  box.replaceChildren(top, ...banners, ...parts);
-  forget();
+  const plain = unenchanted(raiders, sum);
+  if (plain) section('Missing enchants', '', plain);
+  return parts;
 }
 })(globalThis.WDW = globalThis.WDW || {});
