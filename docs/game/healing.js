@@ -13,6 +13,8 @@
 const HEALS = { Priest: 'Flash Heal', Paladin: 'Flash of Light', Druid: 'Regrowth', Shaman: 'Lesser Healing Wave' };
 const EACH = 900, CAST = 1.8, SPARE = .95; // the other healers: a heal, how long it takes, how much of an even share of the damage they heal
 const MOST = 600, AID = 600; // with fewer healers than the log had (crew.js): what one of them can be asked to heal in a second; what is over that the raiders see to themselves, this much at a time
+// A tank who is alone by choice saves themselves with a cooldown of their own: under this much health, for so many seconds, this much of every hit is left, and again after so long.
+const WALL = { under: .45, len: 10, left: .4, every: 60, names: { Warrior: 'Shield Wall', Druid: 'Barkskin', Paladin: 'Divine Protection' } };
 G.healing = (g, s, rules) => {
   const { raid, me, plan, flawless, roll } = s, P = () => g.P, S = plan.names || [], LIVE = typeof G.boss.live === 'function' ? G.boss.live(flawless || s.random) : G.boss.live, AVOID = G.boss.avoid, healers = raid.map((_, i) => i).filter((i) => raid[i].role === 'healer' && i !== me), H = g.H = {};
   const rows = (plan.hurt || []).filter((r) => r[2] > 0 && r[1] !== me && !(LIVE && LIVE.test(S[r[3]])) && !(flawless && AVOID && AVOID.test(S[r[3]]))).sort((a, b) => a[0] - b[0]);
@@ -31,9 +33,10 @@ G.healing = (g, s, rules) => {
   // Shields take the first of it
   const soak = (i, n) => { for (const k in g.on[i]) { const q = g.on[i][k]; if (!(q.left > 0)) continue; const w = Math.min(q.left, n); q.left -= w; n -= w; if (q.by === me) { g.mended[me] += w; for (const f of g.hears) f('healed', { i, n: w, over: 0, name: k, tick: true, shield: true }); } if (q.left < 1) H.off(i, k); } return n; };
   H.hurt = (i, n, name) => {
-    if (dead(i) || g.over) return; if (i === me) return s.wound(n, name); if (rules.hurts) n = rules.hurts(i, n, name); n = soak(i, n); if (n < 1) return; const m = g.mates[i];
+    if (dead(i) || g.over) return; if (i === me) return s.wound(n, name); if (rules.hurts) n = rules.hurts(i, n, name); if (g.wall[i] > g.t) n *= WALL.left; n = soak(i, n); if (n < 1) return; const m = g.mates[i];
     g.hp[i] = Math.max(0, g.hp[i] - n); if (n > max(i) * .14) s.tell({ mate: i, n: Math.round(n), name, big: n > max(i) * .3 });
     if (!g.hp[i]) { m.dead = { t: g.t, by: name }; g.on[i] = {}; if (P().friend === i) P().friend = undefined; s.tell({ mate: i, word: 'Dead', name, big: true }); g.lost.push({ i, t: g.t, by: name }); return; }
+    if (g.how.tanks === 1 && raid[i].role === 'tank' && g.hp[i] < max(i) * WALL.under && g.t > (g.wall[i] || -99) + WALL.every - WALL.len) { g.wall[i] = g.t + WALL.len; s.tell({ mate: i, word: WALL.names[raid[i].cls] || 'Shield Wall', name }); }
     if (rules.hit) rules.hit(i, n, name);
   };
   H.heal = (i, n, name, o = {}) => {
@@ -71,7 +74,7 @@ G.healing = (g, s, rules) => {
   g.hears.push((k, o) => { if (k === 'hurt' && rules.hit && P().hp > 0) rules.hit(me, o.n, o.name); });
   return {
     ...rules,
-    reset(p) { at = cared = 0; busy = []; sample = 0; g.hp = raid.map((r) => r.max); g.on = raid.map(() => ({})); g.mended = raid.map(() => 0); g.lost = []; g.purse = {}; g.wait = {}; g.stones = raid.map(() => 0); g.sips = {}; g.kit = 0; g.bound = {}; g.healthLog = raid.map(() => []); p.friend = undefined; p.spared = -99; for (const h of healers) { g.purse[h] = EACH * 2; g.wait[h] = Math.random() * 2; } if (rules.reset) rules.reset(p); },
+    reset(p) { at = cared = 0; busy = []; sample = 0; g.hp = raid.map((r) => r.max); g.on = raid.map(() => ({})); g.mended = raid.map(() => 0); g.lost = []; g.purse = {}; g.wait = {}; g.stones = raid.map(() => 0); g.sips = {}; g.kit = 0; g.bound = {}; g.wall = {}; g.healthLog = raid.map(() => []); p.friend = undefined; p.spared = -99; for (const h of healers) { g.purse[h] = EACH * 2; g.wait[h] = Math.random() * 2; } if (rules.reset) rules.reset(p); },
     why(a, on) { if (a.aid) { const no = bad(a, H.who(on)) || a.needs && a.needs(g, H.who(on)); if (no) return no; } return rules.why ? rules.why(a, on) : ''; },
     still(c) { return c.a.aid ? bad(a40(c.a), c.on) : ''; },
     look(a) { if (a.aid) { const no = bad(a, H.who()); if (no) return no === 'Out of range' ? 'far' : 'no'; if (a.needs && a.needs(g, H.who())) return 'no'; } return rules.look ? rules.look(a) : ''; },
