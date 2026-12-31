@@ -6,7 +6,7 @@ const R = REPLAY, { cl, ease, lerp } = R, PI = Math.PI, TAU = PI * 2, any = (l) 
 const MX = -10, MZ = 12, RIM = 51.5, SEAM = 1.832, FLAT = PI - .2, RI = 35.8, IX = MX - 2; // the platform and its two ramps, as in replay/fights/sonya/fight.js
 const ramp = (x, z) => Math.hypot(x - IX, z - MZ) > RI && Math.abs(Math.atan2(z - MZ, x - MX)) > SEAM;
 G.ground = (x, z) => (ramp(x, z) ? -8 * cl((Math.abs(Math.atan2(z - MZ, x - MX)) - SEAM) / (FLAT - SEAM)) : 0);
-const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, REACH = 6.5, RUN = 7, LEAD = 3, NEAR = 6, TRAP = 4;
+const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, REACH = 6.5, RUN = 7, LEAD = 3, NEAR = 6, TRAP = 4, HOP = 10;
 // What each thing did to a raider in leather in three nights of logs, after armor: a Barrage 3,540 and thrown about 38 yards unless rooted, its pool 515 a second, a Fan 1,850
 // and five bleeds of 1,230, a beam 1,700 a second, a kick 970, the dark 142 a second, a Spirit's Sphere 475. A trap itself does nothing but root everybody within 4 yards for 6 seconds.
 // Healers gave whoever had been hit some 100 to 350 health a second.
@@ -39,7 +39,8 @@ G.sim = (plan, how) => {
     const p = F.at(boss.g, t), n = night(t); p.seen = F.seen(boss, t);
     for (const q of g.barrages || []) if (q.set && t >= q.s && t < q.t + 3) { p.x = q.x; p.z = q.z; p.v = 0; p.seen = 1 - ease((t - q.t - .4) / 1.6); if (t < q.t + 2) return p; }
     if (n) return p;
-    for (const q of g.fans || []) if (q.set && t >= q.s && t < q.t + 4) { const k = t < q.t + .5 ? 1 : Math.max(0, 1 - (t - q.t - .5) * 16 / (Math.hypot(q.x - p.x, q.z - p.z) || 1)); p.x = lerp(p.x, q.x, k); p.z = lerp(p.z, q.z, k); }
+    // A Fan of Knives: she stands still, blinks, and runs back to where the log has her once it is over. The log's own blink is never seen, she may have gone elsewhere.
+    for (const q of g.fans || []) if (q.set && t >= q.s - .35 && t < q.t + 4) { if (t < q.s || !q.gone) return Object.assign(F.at(boss.g, q.s - .35), { seen: p.seen, v: 0 }); const b = F.at(boss.g, Math.max(t, q.t + 2.6)), k = t < q.t + .5 ? 1 : Math.max(0, 1 - (t - q.t - .5) * 16 / (Math.hypot(q.x - b.x, q.z - b.z) || 1)), go = k > 0 && k < 1; Object.assign(p, { x: lerp(b.x, q.x, k), z: lerp(b.z, q.z, k), f: go ? Math.atan2(-(b.z - q.z), b.x - q.x) : b.f, v: go ? 16 : k ? 0 : b.v, d: go ? t * 16 : b.d }); return p; }
     return p;
   }
   g.state = (u, t) => (u.spot ? u.spot : u.i ? Object.assign(F.at(u.g, t), { seen: 1 }) : g.boss);
@@ -121,7 +122,10 @@ G.sim = (plan, how) => {
     // the puddles her Barrages leave stay for the whole fight
     if (!P.air && g.barrages.some((q) => q.hit && t > q.t + .6 && near(P, q, POOL))) { P.ills['Shadow Pool'] = { from: t, to: t + .2, art: 1305053, bare: true }; if (t >= g.poolAt) { g.poolAt = t + 1; wound(515, 'Shadow Pool'); } }
     for (const q of g.fans) {
-      if (!q.set && t >= q.s - 1.2) { q.set = true; if (random) { const l = living().filter((i) => raid[i].role !== 'tank'), p = pos(any(l.length ? l : [me])); q.x = p.x; q.z = p.z; } q.bad = flawless ? [] : clumsy(q, q.bad.length); boss.acts.push({ act: 'fan', t: q.t }); q.from = F.at(boss.g, q.s - .1); }
+      // She blinks to a raider at least 10 yards from her: the log's if they are far enough now, else any who is. With everybody closer she can't (80 Fans in three nights: never one closer).
+      const aim = () => { const h = q.from, l = living().filter((i) => raid[i].role !== 'tank' && Math.hypot(pos(i).x - h.x, pos(i).z - h.z) >= HOP), as = !random && l.includes(q.who); q.off = !l.length; if (q.off) { q.x = h.x; q.z = h.z; q.bad = []; return; } if (!as) q.who = any(l); q.x = pos(q.who).x; q.z = pos(q.who).z; q.bad = flawless ? [] : as ? q.bad : random ? clumsy(q, q.bad.length) : q.who === me ? [] : [q.who]; };
+      if (!q.set && t >= q.s - 1.2) { q.set = true; q.from = { x: g.boss.x, z: g.boss.z }; aim(); }
+      if (!q.gone && t >= q.s) { q.gone = true; q.from = { x: g.boss.x, z: g.boss.z }; if (q.off || q.who === me || Math.hypot(q.x - g.boss.x, q.z - g.boss.z) < HOP) aim(); if (q.off) q.hit = true; else { boss.acts.push({ act: 'fan', t: q.t }); g.boss = bossAt(t); } }
       if (!q.hit && t >= q.t) { q.hit = true; if (near(P, q, FAN)) { wound(1850 * roll(), 'Fan of Knives', true); if (!P.dead) P.ills['Fan of Knives'] = { from: t, to: t + 15.1, next: t + 3, art: 1292396 }; } for (const i of q.bad) wrong(i, .32, 'Fan of Knives'); }
     }
     for (const q of g.kicks) if (!q.hit && t >= q.t) { q.hit = true; const b = g.boss, d = Math.hypot(P.x - b.x, P.z - b.z), a = Math.atan2(-(P.z - b.z), P.x - b.x); if (d < 8 && off(a, b.f) < 1) { wound(970 * roll(), 'Forceful Kick', true); thrown(b, 20, .8, a); } }
@@ -152,7 +156,7 @@ G.sim = (plan, how) => {
   // ---- the others: the log's way, but out of what is bad if they know better ----
   function teammates(t, dt) {
     const bad = []; for (const q of g.barrages) if (q.set && t < q.t) bad.push({ q, r: BLAST + 1.5, bad: q.bad }); else if (q.hit) bad.push({ q, r: POOL + .7, bad: [] });
-    for (const q of g.fans) if (q.set && t < q.t) bad.push({ q, r: FAN + 1, bad: q.bad }); for (const q of g.calls) if (q.set && t < q.e) bad.push({ q, r: BEAM + 2.5, bad: q.bad, soft: t < q.s });
+    for (const q of g.fans) if (q.set && !q.off && t < q.t) bad.push({ q, r: FAN + 1, bad: q.bad }); for (const q of g.calls) if (q.set && t < q.e) bad.push({ q, r: BEAM + 2.5, bad: q.bad, soft: t < q.s });
     for (const m of g.mates) {
       const i = m.i; if (i === me) continue; const l = F.at(raid[i].g, t); if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead) m.dead = null;
       if (m.dead) { m.v = 0; continue; }
@@ -209,7 +213,7 @@ G.sim = (plan, how) => {
     if (!g.over && t > D.len - 2) { g.over = 'lost'; g.ended = g.now; }
   };
   // What she is casting: { name, from, to, color }
-  g.cast = () => { const t = g.t, l = [...g.barrages.filter((q) => q.set).map((q) => ({ name: 'Shadow Barrage', from: q.s, to: q.t })), ...g.fans.map((q) => ({ name: 'Fan of Knives', from: Math.min(q.t - .4, q.s + .4), to: q.t })), ...F.casts.filter((q) => q.unit === 0)].find((q) => t >= q.from && t < q.to && q.to - q.from > .25); return l && !g.over ? { ...l, color: CAST[l.name] || '#8a5cff' } : null; };
+  g.cast = () => { const t = g.t, l = [...g.barrages.filter((q) => q.set).map((q) => ({ name: 'Shadow Barrage', from: q.s, to: q.t })), ...g.fans.filter((q) => q.gone && !q.off).map((q) => ({ name: 'Fan of Knives', from: Math.min(q.t - .4, q.s + .4), to: q.t })), ...F.casts.filter((q) => q.unit === 0)].find((q) => t >= q.from && t < q.to && q.to - q.from > .25); return l && !g.over ? { ...l, color: CAST[l.name] || '#8a5cff' } : null; };
   g.reset(); return g;
 };
 })(globalThis.GAME);
