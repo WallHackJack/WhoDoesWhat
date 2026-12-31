@@ -37,8 +37,19 @@ const lane = (q, a, b0) => { const R = REPLAY, far = Math.hypot(b0.x - a.x, b0.z
   const flown = (t) => { const s = t - q.t - OFF; return s <= 0 ? 0 : s >= over ? L : s < .5 ? FAST * s * s : s > over - .5 ? L - FAST * (over - s) ** 2 : FAST * (s - .25); };
   return Object.assign(q, { x: a.x, z: a.z, ux: (b.x - a.x) / L, uz: (b.z - a.z) / L, L, e, broad: (d) => 24 - 6 * R.ease((d - 38) / 26), front: (t) => Math.min(L + 16, R.lerp(-28, 20, R.ease(t - q.t)) + flown(t)) }); };
 
+// The run in from the bottom of the ramp, along the left wall as the raid does in all three kept kills: [x, z]
+const LEAD = 6, WAY_IN = [[-90, 2], [-64, -1], [-44, -13], [-27, -20], [-12, -22]], FROM = 1, OWN = 7;
+const legs = WAY_IN.slice(1).map(([x, z], i) => Math.hypot(x - WAY_IN[i][0], z - WAY_IN[i][1])), upTo = (n) => legs.slice(0, n).reduce((a, b) => a + b, 0), LONG = upTo(legs.length);
+const inside = (d) => { let i = 0; d = Math.max(0, d); while (i < legs.length - 1 && d > legs[i]) d -= legs[i++]; const k = d / legs[i], [a, b] = WAY_IN[i], [x, z] = WAY_IN[i + 1]; return [a + (x - a) * k, b + (z - b) * k]; };
+const round = (d) => { let x = 0, z = 0; for (let k = -4; k <= 4; k++) { const p = inside(d + k); x += p[0]; z += p[1]; } return [x / 9, z / 9]; }; // the same without corners
+// Places from log rows, twenty times a second from the start of the run to a little past 0; what stands is turned as the log says, what runs as it runs
+const HZ = 20, EARLY = -LEAD - .5, course = (rows, c) => {
+  const n = Math.round((1 - EARLY) * HZ) + 1, raw = [], o = []; let i = 0; for (let k = -7; k < n + 7; k++) { const t = EARLY + k / HZ; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; const a = rows[i], b = rows[Math.min(i + 1, rows.length - 1)], u = b[0] > a[0] ? Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))) : 0; raw.push([a[1] + (b[1] - a[1]) * u - c[0], c[1] - a[2] - (b[2] - a[2]) * u, a[3]]); }
+  let f = rows[0][3], d = 0; for (let k = 0; k < n; k++) { let x = 0, z = 0; for (let j = 0; j < 15; j++) { x += raw[k + j][0]; z += raw[k + j][1]; } x /= 15; z /= 15; const p = o[k - 1], step = p ? Math.hypot(x - p.x, z - p.z) : 0; f = REPLAY.turn(f, step * HZ > 3 ? Math.atan2(-(z - p.z), x - p.x) : raw[k + 7][2], .2); o.push({ x, z, f, d: d += step, v: step * HZ }); } return o; };
+const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EARLY) * HZ)), i = u | 0, k = u - i, a = l[i], b = l[i + 1], m = (n) => a[n] + (b[n] - a[n]) * k; return { x: m('x'), z: m('z'), f: REPLAY.turn(a.f, b.f, k), d: m('d'), v: m('v') }; };
+
 (G.BOSSES = G.BOSSES || {}).onyxia = {
-  enc: ENC, id: 'onyxia', name: 'Onyxia', raid: "Onyxia's Lair", files: [], reach: REACH, start: 15, dist: 27, from: { 'Whelp Bite': 'Onyxian Whelp', 'Ignite Weapon': 'Onyxian Lair Guard', 'Blast Nova': 'Onyxian Lair Guard' },
+  enc: ENC, id: 'onyxia', name: 'Onyxia', raid: "Onyxia's Lair", files: [], reach: REACH, lead: LEAD, start: 15, dist: 27, from: { 'Whelp Bite': 'Onyxian Whelp', 'Ignite Weapon': 'Onyxian Lair Guard', 'Blast Nova': 'Onyxian Lair Guard' },
   colors: { Breath: '#ff3d12', Fireball: '#ff9a2e', 'Flame Breath': '#ff7a1f', 'Bellowing Roar': '#c07bff', 'Wing Buffet': '#9a86d0' },
   live: /^(Fireball|Breath|Tail Sweep)$/, // for healers: aimed by the game itself, so not taken from the log (healing.js)
   art: { Fireball: 10151, Breath: FIRE, 'Engulfing Flames': FIRE, 'Flame Breath': FIRE, 'Lava Eruption': FIRE, 'Tail Sweep': 15847, 'Wing Buffet': 18500, Cleave: 20569, 'Bellowing Roar': 1259718, 'Ignite Weapon': 1298438, 'Blast Nova': 4068, 'Whelp Bite': 17260 },
@@ -56,7 +67,7 @@ const lane = (q, a, b0) => { const R = REPLAY, far = Math.hypot(b0.x - a.x, b0.z
       const close = role === 'tank' || role === 'melee', side = i % 2 ? 1 : -1, home = (t) => {
         const [x, z] = bossAt(t < 8 ? 11 : t), f = look(t < 8 ? 11 : t), stand = role === 'tank' ? [i * .12 - .06, 17] : role === 'melee' ? [side * (1.72 + (i % 3) * .06), 11 + i % 3] : [side * (1.25 + (i % 3) * .14), 24 + i % 4];
         const flank = [x + Math.cos(f + stand[0]) * stand[1], z - Math.sin(f + stand[0]) * stand[1]], up = close ? (t < 117 ? [6 + i * 3, -33 - i % 2 * 5] : t < 190 ? (role === 'tank' ? [-34 + i * 12, -23] : [(t < 152 ? -37 : -25) + (i - 3) * 1.6, -29.5 - i % 2]) : [4 + i * 4, -33 - i % 2 * 6]) : side < 0 ? [14 + (i % 4) * 9, -36 - i % 3 * 2] : [-4 + (i % 5) * 9, 41 + i % 3 * 3];
-        const a = R.ease((t - 86) / 12), b = R.ease((t - 233) / 7), k = a * (1 - b); return [R.lerp(flank[0], up[0], k), R.lerp(flank[1], up[1], k)]; }, start = (t) => { const [x, z] = home(t), k = R.ease((t - 1) / 7); return [R.lerp(-30 + i * 1.2, x, k), R.lerp((i - 4.5) * 2.4 + 2, z, k)]; };
+        const a = R.ease((t - 86) / 12), b = R.ease((t - 233) / 7), k = a * (1 - b); return [R.lerp(flank[0], up[0], k), R.lerp(flank[1], up[1], k)]; }, start = (t) => { const [x, z] = home(11.5), there = !i ? 11 : 8 + Math.hypot(x + 14, z + 21) / 9; if (t >= there) return home(Math.max(t, 11.5)); return along(!i ? [[0, -62, 0], [5.4, -8, -1], [6.6, 9, -7], [11, x, z]] : [[2 - i * .12, -62 - i % 3 * 2, i % 4 - 1], [4.4, -41 - i % 3 * 2, -14 + i % 4], [8, -12 - i % 4 * 2, -23 + i % 5], [there, x, z]], t); };
       const rows = []; for (let t = -1; t <= LEN; t += .5) { const p = start(t), [X, Z] = close && t > 117 && t < 190 ? den(t < 152 ? 0 : 1, t) : bossAt(t); rows.push([t, ...put(...p), Math.atan2(-(Z - p[1]), X - p[0]), 1]); } return rows;
     });
     const track = (at, f, a, b) => { const o = []; for (let t = a; t <= b; t += .5) o.push([t, ...put(...at(t)), f(t), 1]); return o; };
@@ -75,9 +86,19 @@ const lane = (q, a, b0) => { const R = REPLAY, far = Math.hypot(b0.x - a.x, b0.z
     return { id: 'onyxia', name: 'Onyxia', where: '', kill: true, len: LEN, c, room, units, raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras: [] };
   },
 
+  // The log's fight begins with everybody at the ramp and her asleep in the middle. Here it begins once a tank has her and drags her away; what is before that is the run in.
+  // Raiders the log hasn't seen yet by then come in along the same way, no faster than it takes them to be where it sees them first.
+  trim(P) {
+    const [a] = P.units[0].at, moved = P.units[0].at.find((r) => Math.hypot(r[1] - a[1], r[2] - a[2]) > 6), S = Math.min(20, moved ? moved[0] : 0) + 1.5, late = (l) => l.filter((r) => r[0] >= S).map((r) => [r[0] - S, ...r.slice(1)]), all = (l) => l.map((r) => [r[0] - S, ...r.slice(1)]);
+    const lead = (rows, i) => { if (!rows.length) return rows; const b = S - LEAD - 1, [t1, X, Y, , h] = rows[0]; if (t1 <= b) return rows; const x = X - P.c[0], z = P.c[1] - Y; let near = LONG, best = 1e9; for (let d = 0; d <= LONG; d += 2) { const [p, q] = inside(d), e = Math.hypot(p - x, q - z); if (e < best) { best = e; near = d; } }
+      const full = best + near, v = Math.min(9, Math.max(3, (full - 6 - i % 7 * 3) / (t1 - b))), side = (i % 5 - 2) * 1.1, o = []; for (let t = t1 - .5; t > b - .5; t -= .5) { const back = Math.min(full, v * (t1 - t)); let p, q; if (back < best) { const [u, w] = inside(near), k = back / (best || 1); p = x + (u - x) * k; q = z + (w - z) * k; } else [p, q] = round(near - (back - best)); const k = Math.min(1, back / 8); o.unshift([t, P.c[0] + p, P.c[1] - q - side * k, 0, h]); } return [...o, ...rows]; };
+    return { ...P, len: P.len - S, raid: P.raid.map((r, i) => ({ ...r, at: all(lead(r.at, i)), ...(r.dead && { dead: r.dead.map((d) => [d[0] - S, d[1] - S, ...d.slice(2).map((q) => (typeof q === 'number' ? q - S : q))]) }) })), units: P.units.map((u, i) => ({ ...u, from: i ? u.from - S : -99, to: u.to - S, at: all(u.at) })), hits: late(P.hits), heals: late(P.heals || []), hurt: late(P.hurt), casts: late(P.casts), power: (P.power || []).map((w) => (w ? { ...w, at: all(w.at || []), max: Array.isArray(w.max) ? all(w.max) : w.max } : w)) };
+  },
+
   // A slow kill: what she did after her second roar on the ground comes again.
   lap(P, end) { const spat = P.casts.filter((q) => q[2] === 'Fireball').at(-1), down = P.casts.filter((q) => q[2] === 'Bellowing Roar' && q[1] === 'done' && (!spat || q[0] > spat[0])).map((q) => q[0]); return { from: Math.min(end - 20, Math.max(end - 60, (down[0] || 0) + 10)), gap: 2 }; },
   prepare({ P, D, plan, LEN, MORE, again, all, wrong, name, done, start, victims, at }) {
+    plan.runup = { her: course(P.units[0].at, P.c), raid: P.raid.map((r) => (r.at.length ? course(r.at, P.c) : null)) };
     const spot = (r) => ({ x: r[1] - P.c[0], z: P.c[1] - r[2] }), tanks = new Set(P.raid.map((r, i) => (r.role === 'tank' ? i : -1))), dps = (l) => l.filter((i) => !tanks.has(i));
     D.units = P.units.map((u, i) => (!i ? { ...u, to: LEN + MORE, died: false, at: again(u.at, true) } : u.npc === WHELP || u.npc === GUARD ? { ...u, live: true } : { ...u, name: 'left out', hide: true }));
     plan.adds = P.units.map((u, i) => (i && (u.npc === WHELP || u.npc === GUARD) ? { i, npc: u.npc, from: u.from, to: u.to, at: u.at.map((r) => ({ t: r[0], f: r[3], ...spot(r) })) } : null)).filter((q) => q && q.from < LEN);
@@ -101,7 +122,13 @@ const lane = (q, a, b0) => { const R = REPLAY, far = Math.hypot(b0.x - a.x, b0.z
       g.lavas = []; g.cracked = []; g.nests = []; g.stirred = 0; g.wing = false; boss.acts.push(...g.balls.map((q) => ({ act: 'spit', t: q.t }))); boss.acts.sort((a, b) => a.t - b.t); for (const u of units) u.mind = null; for (const q of plan.adds) q.out = false;
     };
     // she looks at whoever the Fireball is for
-    function where(t, p) { for (const q of g.flames || []) if (t > q.t - 2.1 && t < q.t + .3) p.f = R.turn(p.f, F.at(boss.g, q.t).f, cl((t - q.t + 2.1) / .5) * cl((q.t + .3 - t) / .2)); /* she turns to where the Flame Breath will go as she draws it */ for (const q of g.balls || []) if (q.aim && t > q.s && t < q.t + .4) { const w = q.out ? q : pos(q.who); p.f = R.turn(p.f, Math.atan2(-(w.z - p.z), w.x - p.x), cl((t - q.s) / .8) * cl((q.t + .4 - t) / .3)); } return p; }
+    // Before 0: where the log had them, and over the last second across to where the replay has them
+    const across = (l, p, t) => { if (!l) return p; const a = on(l, t), k = R.ease((t + .9) / .9); return { ...p, x: lerp(a.x, p.x, k), z: lerp(a.z, p.z, k), f: R.turn(a.f, p.f, k), v: a.v, d: a.d }; };
+    const whence = (i, t) => across(plan.runup.raid[i], F.at(raid[i].g, t), t), hers = F.at(boss.g, 0).d - on(plan.runup.her, 0).d;
+    // The player: an even run that slows to their own speed by the end
+    const far = LONG - upTo(FROM), quick = (far - OWN * .5) / (LEAD - .5), gone = (t) => { const s = t + LEAD, e = s - (LEAD - 1); return e < 0 ? quick * s : quick * s - (quick - OWN) * e * e / 2; };
+    const march = (t) => { const d = upTo(FROM) + gone(t), [x, z] = round(d), [a, b] = round(d - .5), [u, w] = round(d + .5); return { x, z, f: Math.atan2(-(w - b), u - a) }; };
+    function where(t, p) { if (t < 0) { const q = across(plan.runup.her, p, t); q.d += hers; return q; } for (const q of g.flames || []) if (t > q.t - 2.1 && t < q.t + .3) p.f = R.turn(p.f, F.at(boss.g, q.t).f, cl((t - q.t + 2.1) / .5) * cl((q.t + .3 - t) / .2)); /* she turns to where the Flame Breath will go as she draws it */ for (const q of g.balls || []) if (q.aim && t > q.s && t < q.t + .4) { const w = q.out ? q : pos(q.who); p.f = R.turn(p.f, Math.atan2(-(w.z - p.z), w.x - p.x), cl((t - q.s) / .8) * cl((q.t + .4 - t) / .3)); } return p; }
     // How far off her nose somebody stands, in radians, and how far away
     const seen = (p) => { const b = g.boss; return { a: off(Math.atan2(-(p.z - b.z), p.x - b.x), b.f), d: dist(p, b) }; };
     const sting = (l, share, by) => { if (!flawless) for (const i of l) wrong(i, share, by); };
@@ -176,7 +203,7 @@ const lane = (q, a, b0) => { const R = REPLAY, far = Math.hypot(b0.x - a.x, b0.z
     function keep(x, z, m, l) { const need = .9 + m; if (l && wall(l.x, l.z) < need) return [x, z]; for (let k = 0; k < 4; k++) { const d = wall(x, z); if (d >= need) break; const [a, b] = inward(x, z); x += a * (need - d + .02); z += b * (need - d + .02); } return [x, z]; }
     // The log's blow goes to the same whelp or guard. If it is dead already or not here yet: to another one; and some of what is meant for her goes to those the log knows nothing of.
     const aims = (i, u, t) => { if (u.i === 0) { const l = units.filter((w) => up(w) && w.mind && (w.spare ? t > w.mind.since + 4 : t > (info.get(w.i) || { to: 1e9 }).to + 2)); return l.length && raid[i].role !== 'tank' && (u.i + i + Math.floor(t)) % 3 === 0 ? l[0].i : 0; } if (!u.live) return -1; if (up(u)) return u.i; const l = units.filter(up); return l.length ? l.sort((a, b) => g.life(a) - g.life(b))[0].i : g.mates[i].melee && flies(t) ? -1 : 0; };
-    return { reset, where, tick, dangers, keep, aims, drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, won: () => { for (const k of ['balls', 'lavas', 'novas']) g[k] = g[k].filter((q) => q.hit); }, casts: () => [], busy: (t) => g.roars.some((q) => t > q.t && t < q.t + 3),
+    return { reset, march, whence, where, tick, dangers, keep, aims, drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, won: () => { for (const k of ['balls', 'lavas', 'novas']) g[k] = g[k].filter((q) => q.hit); }, casts: () => [], busy: (t) => g.roars.some((q) => t > q.t && t < q.t + 3),
       size: (u) => (!u.i ? REACH : u.npc === GUARD ? 7 : 5), high: (u, t) => !u.i && flies(t), edge: (x, z) => { if (wall(x, z) > 7) return null; const [a, b] = inward(x, z); return [-a, -b]; },
       lit: (t) => new Set(g.balls.filter((q) => q.aim && !q.hit && t < q.t + 2).map((q) => q.who)),
       ill: (i, t) => { if (i === me) return []; const l = [], m = g.mates[i]; if (g.roars.some((q) => q.hit && t < q.t + 3) && dist(m, g.boss) < ROAR && raid[i].role !== 'tank') l.push(1259718); if (g.breaths.some((q) => q.singed.includes(i) && t < q.e + 5)) l.push(FIRE); return l; } };
