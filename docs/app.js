@@ -720,7 +720,13 @@ $('read-again').addEventListener('click', async () => {
 const linkTo = (host, code) => `https://${host}.warcraftlogs.com/reports/${code}`;
 $('link').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('report').requestSubmit(); } });
 
-for (const [id, read] of [['file', readFiles], ['more', addLogs], ['many', (files) => WDW.readMany(files)]]) $(id).addEventListener('change', (e) => {
+// Mass import: saved raids and guild files first, so that the logs are held against them too.
+async function importMany(files) {
+  const pages = files.filter(isPage), logs = files.filter((file) => !isPage(file));
+  if (pages.length) await readFiles(pages);
+  if (logs.length) await WDW.readMany(logs);
+}
+for (const [id, read] of [['file', readFiles], ['more', addLogs], ['many', importMany]]) $(id).addEventListener('change', (e) => {
   const files = [...e.target.files];
   e.target.value = '';
   if (files.length) read(files);
