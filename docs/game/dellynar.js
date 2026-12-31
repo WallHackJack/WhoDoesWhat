@@ -20,6 +20,8 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
 (G.BOSSES = G.BOSSES || {}).dellynar = {
   enc: ENC, id: 'dellynar', finale: true, name: "Del'lynar Songwood", raid: 'Barrow Deeps', files: [], reach: 6.5, dist: 20, plain: /Arcane Image/, from: { 'Arcane Cascade': 'Arcane Image' },
   colors: { 'Arcane Orb': '#c58bff' },
+  // for healers: aimed by the game itself, so not taken from the log (healing.js). calm = the raid plays its own fight, not the log's
+  live: (calm) => (calm ? /^(Arcane Orb|Arcane Cascade|Runic Tempest|Inexorable Advance|Overflowing Mana)$/ : /^(Arcane Cascade|Runic Tempest)$/),
   art: { 'Arcane Orb': 1297881, 'Arcane Vulnerability': 1298674, 'Arcane Cascade': 1295641, 'Runic Tempest': 1295659, 'Overflowing Mana': 1297905, 'Inexorable Advance': 1297898, 'Time Stop': 1297966 },
   ground: () => 0,
   // He gives up instead of dying, and the log goes on through his talk and his portal. The fight is over when time stops.
@@ -94,7 +96,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
       const l = (g.runs || []).findLast((r) => t >= r.a + 10 + STAY && t < r.a + 17); if (l) { const o = lane(l.d, 0, 3), far = Math.hypot(o.x - p.x, o.z - p.z), k = 1 - (t - l.a - 10 - STAY) * 14 / (far || 1); if (k > 0) Object.assign(p, { x: lerp(p.x, o.x, k), z: lerp(p.z, o.z, k), f: Math.atan2(-(p.z - o.z), p.x - o.x), v: 14, d: t * 14 }); }
       const c = (g.orbs || []).find((r) => t > r.s && t < r.t + .4), w = c && tankOf(c); if (c && w !== undefined) p.f = R.turn(p.f, Math.atan2(-(pos(w).z - p.z), pos(w).x - p.x), cl((t - c.s) * 2)); return p;
     }
-    const tankOf = (q) => { if (q.tank !== undefined && !(q.tank !== me && g.mates[q.tank].dead)) return q.tank; const l = living().filter((i) => i !== me), t = l.filter((i) => raid[i].role === 'tank'), b = g.boss; q.tank = (t.length ? t : l).sort((a, c) => dist(pos(a), b) - dist(pos(c), b))[0]; return q.tank; };
+    const tankOf = (q) => { if (q.tank !== undefined && !(q.tank !== me && g.mates[q.tank].dead)) return q.tank; const l = living().filter((i) => i !== me), t = l.filter((i) => raid[i].role === 'tank'), b = g.boss; q.tank = (t.length ? t : l).sort((a, c) => dist(pos(a), b) - dist(pos(c), b))[0] ?? me; return q.tank; };
 
     // ---- the images ----
     const beside = (k) => ({ x: g.boss.x + Math.cos(k * PI / 2 + PI / 4) * 2.6, z: g.boss.z - Math.sin(k * PI / 2 + PI / 4) * 2.6 });
