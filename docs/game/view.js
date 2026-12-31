@@ -29,11 +29,12 @@ G.view = (cv, g) => {
   function mine(t, ctx) { g.wounds.forEach((w, u) => { const b = ctx.u[u]; if (!b || !g.up(units[u])) return; if (w.mark) { const k = (t - w.mark.from) / 6; marks.put(b.x, b.z, 5.2, 1, '#ff3a55', .9, .3); marks.put(b.x, b.z, 5.2, 0, '#c01838', .5, k); } if (w.rupture || w.garrote) for (let i = 0; i < 5; i++) { const q = (t * .9 + i / 5) % 1, a = i * 2.1; glow.put(b.x + Math.cos(a) * 1.3, 4.5 * (1 - q), b.z + Math.sin(a) * 1.3, .4, '#ff2030', .7); } }); }
 
   // The player's own face for their frame: one picture of the figure alone, taken from the front before the fight is drawn over it.
-  let drawn = 0; function shoot() {
-    const N = 192, now = figs[me].g, who = wardrobe[G.spec.body] || figs[me], f = who.g, eye = new T.PerspectiveCamera(21, 1, .1, 60), was = [scene.background, gl.toneMappingExposure], pr = gl.getPixelRatio(), a = g.P.f - .45, y = f.position.y + (who.tall < 2.5 ? who.tall * .72 : 2.62) * SIZE, out = document.createElement('canvas'); out.width = out.height = N;
+  // One for each figure they have worn: a druid's cat and bear have faces of their own.
+  const faces = {}, HEAD = { cat: [.85, 1.22, 3.9], bear: [.85, 1.14, 4.9] }; let drawn = 0; function shoot() {
+    const N = 192, who = figs[me], f = who.g, k = f.scale.y, [fore, up, off] = HEAD[who.body] || [0, who.tall < 2.5 ? who.tall * .72 : 2.62, 3.6], eye = new T.PerspectiveCamera(21, 1, .1, 60), was = [scene.background, gl.toneMappingExposure], pr = gl.getPixelRatio(), a = g.P.f - .45, x = f.position.x + Math.cos(g.P.f) * fore * k, y = f.position.y + up * k, z = f.position.z - Math.sin(g.P.f) * fore * k, out = document.createElement('canvas'); out.width = out.height = N;
     const mark = (on) => { f.traverse((o) => (on ? o.layers.enable(1) : o.layers.disable(1))); scene.traverse((o) => { if (o.isLight) { if (on) o.layers.enable(1); else o.layers.disable(1); } }); };
-    if (f !== now) { f.position.copy(now.position); f.rotation.copy(now.rotation); f.visible = true; now.visible = false; } /* a druid's face, not the cat's */ mark(true); eye.layers.set(1); eye.position.set(f.position.x + Math.cos(a) * 3.6, y + .15, f.position.z - Math.sin(a) * 3.6); eye.lookAt(f.position.x, y, f.position.z); scene.background = new T.Color('#33244f'); gl.toneMappingExposure *= 1.5;
-    gl.setViewport(0, 0, N / pr, N / pr); gl.render(scene, eye); out.getContext('2d').drawImage(gl.domElement, 0, gl.domElement.height - N, N, N, 0, 0, N, N); gl.setViewport(0, 0, W, H); [scene.background, gl.toneMappingExposure] = was; mark(false); if (f !== now) { f.visible = false; now.visible = true; } return out;
+    mark(true); eye.layers.set(1); eye.position.set(x + Math.cos(a) * off, y + .15, z - Math.sin(a) * off); eye.lookAt(x, y, z); scene.background = new T.Color('#33244f'); gl.toneMappingExposure *= 1.5;
+    gl.setViewport(0, 0, N / pr, N / pr); gl.render(scene, eye); out.getContext('2d').drawImage(gl.domElement, 0, gl.domElement.height - N, N, N, 0, 0, N, N); gl.setViewport(0, 0, W, H); [scene.background, gl.toneMappingExposure] = was; mark(false); return out;
   }
 
   function draw(dt) {
@@ -59,7 +60,7 @@ G.view = (cv, g) => {
     const near = 1 - Math.exp(-dt * 18); look.x = lerp(look.x, P.x, near); look.z = lerp(look.z, P.z, near); look.y = lerp(look.y, P.y, 1 - Math.exp(-dt * 10)); look.d = lerp(look.d, look.dist, 1 - Math.exp(-dt * 12)); const c = Math.cos(look.yaw), s = -Math.sin(look.yaw), h = 2.7; let d = look.d; if (look.pitch < 0) d = Math.min(d, (h - .5) / Math.sin(-look.pitch)); if (own.reach) d = own.reach(look, c, s, d);
     let sx = 0, sy = 0; for (const e of [g.shake && { t: g.shake.at, k: g.shake.k, now: g.now }, ...F.shakes.map((e) => ({ t: e.t, k: e.k || 1, now: t }))]) if (e) { const q = e.now - e.t; if (q >= 0 && q < .6) { sx += Math.sin(q * 70) * .3 * e.k * (1 - q / .6); sy += Math.cos(q * 83) * .3 * e.k * (1 - q / .6); } }
     cam.position.set(look.x - c * Math.cos(look.pitch) * d + sx, look.y + h + Math.sin(look.pitch) * d + sy, look.z - s * Math.cos(look.pitch) * d); cam.lookAt(look.x + sx * .6, look.y + h + .6, look.z); cam.updateMatrixWorld();
-    if (!api.portrait && ++drawn > 2) api.portrait = shoot();
+    const worn = P.body || raid[me].body; if (faces[worn]) api.portrait = faces[worn]; else if (++drawn > 2 && !P.stealth && !P.dead) api.portrait = faces[worn] = shoot(); // not see-through, not lying down
     if (fog) fog(g, look, cam, H * gl.getPixelRatio()); arena.view(cam); gl.render(scene, cam); G.ctx = ctx;
   }
   const api = { draw, look, gl, scene, portrait: null, proj(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, v3.z < 1]; }, lift: (u) => (u.i ? 0 : F.lift(0, Math.min(g.t, F.LEN - .5))), tall: (u) => u.tall * (g.minor(u) ? .6 : 1),
