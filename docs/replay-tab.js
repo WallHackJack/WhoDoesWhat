@@ -89,10 +89,19 @@ function picker(list) {
   box.setAttribute('aria-label', 'Fight');
   return box;
 }
+// Who is watched, the speed and the camera go along from one fight to the next.
+function carried() { try { return { ...frame.contentWindow.REPLAY.state(), play: true }; } catch { return playing && playing.keep; } }
+// Asked by the player once a fight was watched to its end: on to the raid's next one, a wipe as well.
+WDW.replayOver = function (from) {
+  if (!frame || from !== frame.contentWindow || !isOpen) return;
+  const next = playable().find(([, i]) => i > at);
+  if (next) { at = next[1]; play(); }
+};
 function play() {
+  const keep = frame && playing.shown === shown ? carried() : null;
   clear();
   const pull = shown.result.pulls[at], { id } = WDW.REPLAYS[pull.enc], home = $('replay');
-  playing = { pull, shown };
+  playing = { pull, shown, keep };
   frame = el('iframe');
   frame.title = `${pull.boss}, replay`;
   frame.allow = 'fullscreen';
@@ -114,11 +123,11 @@ function play() {
 }
 
 // Asked by the player (replay/boot.js) for what it plays: { pull, pictures: the ability icons in
-// order, face, faces: { [spec icon] = its address } }. Addresses are from the root of the site's folder.
+// order, face, keep: how the fight before was watched, faces: { [spec icon] = its address } }. Addresses are from the root of the site's folder.
 const DRINKS = { 'Healing Potion': 'inv_potion_54', 'Thistle Tea': 'inv_drink_milk_05', 'Major Mana Potion': 'inv_potion_76', 'Superior Mana Potion': 'inv_potion_74', 'Greater Mana Potion': 'inv_potion_73', 'Mana Potion': 'inv_potion_72' };
 WDW.replayPull = function (from) {
   if (!frame || from !== frame.contentWindow) throw new Error('not the one on the page');
-  const { pull, shown: { all, result } } = playing, { id, c, room } = WDW.REPLAYS[pull.enc], root = new URL('.', document.baseURI).href;
+  const { pull, keep, shown: { all, result } } = playing, { id, c, room } = WDW.REPLAYS[pull.enc], root = new URL('.', document.baseURI).href;
   const got = WDW.wholeReplay(all[WDW.pullKey(pull)], { id, name: pull.boss, kill: pull.kill, c, room, where: `${WDW.raidName({ zone: result.zone })}, ${new Date(pull.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })}` }, pull.detail ? pull.detail.spells : {});
   // What only the raid itself can tell. The replay does without it too.
   try { if (pull.detail) got.marks = WDW.marksFor(pull.detail, got.raid); } catch (e) { console.error('No Death Marks for the replay', e); }
@@ -130,6 +139,6 @@ WDW.replayPull = function (from) {
     icons[name] = [fileAt.get(file), name === 'Thistle Tea' ? '#ffe23d' : name === 'Healing Potion' ? '#ff5a4d' : DRINKS[name] ? '#3f8cff' : WDW.spellHue(name) || '#8b95a6'];
   }
   return { pull: { ...got, icons, rows: Math.max(1, Math.ceil(files.length / 16)) }, pictures: files, face: root + WDW.bossFace(pull.enc),
-    faces: Object.fromEntries(got.raid.map((r) => [r.icon, `${root}art/icons/${r.icon}.webp`])) };
+    keep, faces: Object.fromEntries(got.raid.map((r) => [r.icon, `${root}art/icons/${r.icon}.webp`])) };
 };
 })(globalThis.WDW = globalThis.WDW || {});

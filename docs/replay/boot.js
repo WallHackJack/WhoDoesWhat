@@ -13,9 +13,11 @@ globalThis.REPLAY = globalThis.REPLAY || {};
   try {
     if (parent === window || !/^[a-z-]+$/.test(fight)) { parent === window && location.replace('../'); return; }
     await load('util.js');
-    const { pull, pictures, face, faces } = await parent.WDW.replayPull(window), own = {};
+    const { pull, pictures, face, faces, keep } = await parent.WDW.replayPull(window), own = {};
     R.load = load;
     R.pull = pull;
+    R.keep = keep;
+    R.over = () => parent.WDW.replayOver(window);
     // Its ability icons, on one sheet as the engine wants them.
     const sheet = document.createElement('canvas'), c = sheet.getContext('2d');
     sheet.width = 768;
