@@ -64,7 +64,7 @@ G.crew = (rows) => G.CREW.map(([cls, spec, role, , body], i) => ({ name: G.CREW.
 
 // Makes the engine's pull and the game's plan out of one: { D, plan }. `me` = whose place the player takes. What belongs to the boss is added by its own prepare().
 G.prepare = (P, me) => {
-  const B = G.boss, S0 = G.spec, LEN = P.len, MORE = 100, D = { ...P, kill: false }, end = LEN - 1.5, at = (rows, t) => { let i = 0; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; return rows[i]; };
+  const B = G.boss, S0 = G.spec, LEN = B.ends ? B.ends(P) : P.len, MORE = 100, D = { ...P, kill: false }, end = LEN - 1.5, at = (rows, t) => { let i = 0; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; return rows[i]; };
   // A slow kill needs more of the fight than the log has: what comes after `from` comes again, `gap` seconds after the end. move(row, lap) puts a place somewhere else that time.
   const { from, gap, move } = B.lap(P, end, at), span = end - from + gap, laps = []; for (let s = span; from + s < LEN + MORE; s += span) laps.push(s);
   const again = (l, place) => { const head = l.filter((r) => r[0] <= end), part = head.filter((r) => r[0] >= from); return head.concat(...laps.map((s, k) => part.map((r) => { const q = place && move ? move(r, k) : r.slice(); q[0] = r[0] + s; return q; }))); };
@@ -73,7 +73,7 @@ G.prepare = (P, me) => {
   const lost = D.raid[me]; D.raid[me] = { ...lost, name: 'You', cls: S0.cls, spec: S0.spec, role: S0.role, max: S0.hp, color: S0.color, body: S0.body, race: S0.race, dead: undefined };
   const hits = again(P.hits), all = again(P.casts), wrong = again(P.hurt), done = (n) => all.filter((c) => c[2] === n && c[1] === 'done').map((c) => c[0]), start = (n, t) => { const c = all.findLast((q) => q[2] === n && q[1] === 'start' && q[0] < t && q[0] > t - 6); return c ? c[0] : t - .5; };
   const place = (t) => { const r = at(D.units[0].at, t); return { x: r[1] - P.c[0], z: P.c[1] - r[2] }; }, victims = (n, a, b) => [...new Set(wrong.filter((h) => name(h) === n && h[0] >= a && h[0] <= b && h[1] !== me).map((h) => h[1]))];
-  const plan = { len: LEN, me, hits: hits.filter((h) => h[1] !== me && h[2] > 0).sort((a, b) => a[0] - b[0]), pool: P.units.map((u, i) => P.hits.reduce((s, h) => s + (h[7] === i ? h[2] : 0), 0)), lost: lost.name, power: P.power || [], hurt: wrong, names: S };
+  const plan = { len: LEN, me, hits: hits.filter((h) => h[1] !== me && h[2] > 0).sort((a, b) => a[0] - b[0]), pool: P.units.map((u, i) => P.hits.reduce((s, h) => s + (h[7] === i ? h[2] : 0), 0)), lost: lost.name, power: P.power || [], hurt: wrong, heals: again(P.heals || []), names: S };
   const ours = B.prepare({ P, D, plan, me, LEN, MORE, from, laps, again, all, wrong, name, done, start, place, victims, at });
   D.units.forEach((u, i) => { if (u.live) { Object.assign(u, { from: 1e9, to: 1e9, died: false, at: [[0, ...P.c, 0, 1]] }); plan.pool[i] = u.max; } }); // adds of the game's own (g.spawn in sim.js)
   // Places and people of what is in `ours` are the game's to choose, so the replay engine isn't told of them.
