@@ -1288,7 +1288,7 @@ function helpsOf(sheet, look) {
 function helpLanes(look, names) {
   const used = (name) => look.up([name], 'boss', 'anyone').length > 0;
   return names.map((name) => {
-    let bar = WDW.RAID_DEBUFFS.find((d) => d.name === name) || { name, spells: [name] };
+    let bar = WDW.RAID_DEBUFFS.find((d) => d.name === name) || { name, spells: [name], byDamage: WDW.JUDGED.includes(name) };
     // A rogue's Expose Armor does the same job.
     if (name === 'Sunder Armor' && used('Expose Armor')) bar = used(name) ? { name: 'Sunder, Expose Armor', spells: [name, 'Expose Armor'] } : { name: 'Expose Armor', spells: ['Expose Armor'] };
     return keptLane(look, { ...bar, by: 'anyone', says: `${bar.each ? bar.says : "Anyone's counts"}, on whoever is the main target. An icon is this raider's own cast, a plain mark somebody else's. ${WDW.JUDGED.includes(name) ? "A paladin's grade asks for any one judgement" : 'Shown, not graded'}` }, 'boss');
