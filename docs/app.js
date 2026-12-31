@@ -48,7 +48,6 @@ function show(raid) {
       $(id).replaceChildren(el('p', 'note', "This can't be shown. If the raid was opened a while ago, read its log again."));
     }
   }
-  $('gaps').textContent = raid.note;
   // The part that counts can change only while its log is still open here.
   $('counts').textContent = raid.range;
   $('counts').hidden = !raid.parts;
@@ -91,8 +90,8 @@ addEventListener('pagehide', () => safely(() => {
 
 // The address says which kept raid is on the page, so that loading it again, Back and Forward go
 // where they should: #raid=id, #totals for the guild (#totals=raids and #totals=bosses are its other
-// tabs), #characters or #characters=name (characters.js), or nothing for the start page.
-const TOTALS = '#totals', PEOPLE = '#characters', inAddress = () => (/^#raid=([\w-]+)$/.exec(location.hash) || [])[1];
+// tabs), #characters or #characters=name (characters.js), #raids for the list of them all, or nothing for the start page.
+const TOTALS = '#totals', PEOPLE = '#characters', RAIDS = '#raids', inAddress = () => (/^#raid=([\w-]+)$/.exec(location.hash) || [])[1];
 function address(id, hash = id ? '#raid=' + id : WDW.requestHash()) {
   if (document.body.classList.contains('shared') || location.hash === hash) return;
   history.pushState(null, '', location.pathname + hash);
@@ -122,23 +121,24 @@ async function route() {
   if (WDW.isRequest(location.hash)) return WDW.requestHash() === location.hash ? undefined : openRequest();
   if (isTotals()) return WDW.keptReady().then(() => WDW.openTotals(location.hash.slice(TOTALS.length + 1)));
   if (isPeople()) return WDW.keptReady().then(() => WDW.openCharacters(decodeURIComponent(location.hash.slice(PEOPLE.length + 1))));
+  if (location.hash === RAIDS) return document.body.classList.contains('listing') ? undefined : toRaids();
   if (!id) return goHome();
   if (current && current.id === id && !totalsOpen() && !$('results').hidden) return;
   if (await WDW.openKept(id, last && last.id === id ? last.place : null)) return;
   goHome();
   say("That raid isn't kept in this browser any more. Read its log or report again.", true);
 }
-for (const [link, open] of [['home', () => goHome()], ['to-guild', () => WDW.openTotals()], ['to-characters', () => WDW.openCharacters()]]) $(link).addEventListener('click', (e) => {
+for (const [link, open] of [['home', () => goHome()], ['to-guild', () => WDW.openTotals()], ['to-raids', () => toRaids()], ['to-characters', () => WDW.openCharacters()]]) $(link).addEventListener('click', (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey || document.body.classList.contains('shared')) return;
   e.preventDefault();
   if (!busy) open();
 });
 $('to-characters').hidden = !WDW.showCharacters;
 $('start-guild').addEventListener('click', () => WDW.openTotals());
-$('start-raids').addEventListener('click', () => $('kept-here').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+$('start-raids').addEventListener('click', () => toRaids());
 // Which page the header says this is.
 function here(link) {
-  for (const id of ['to-guild', 'to-characters']) if (id === link) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');
+  for (const id of ['to-guild', 'to-raids', 'to-characters']) if (id === link) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');
 }
 
 // One of the raids kept in this browser (kept.js); false if it can't be.
@@ -150,6 +150,7 @@ WDW.openKept = async function (id, place) {
     location.hash = 'raid=' + id;
     return true;
   }
+  if (document.body.classList.contains('loaded') || id !== current?.id) fromList = document.body.classList.contains('listing');
   busy = true;
   let opened = false;
   try {
@@ -217,19 +218,31 @@ WDW.openCharacters = async function (name = '') {
   scrollTo(0, 0);
   await WDW.showCharacters(name);
 };
-// To the list with this raid in it: its guild's, or all of the visitor's.
+// To the list the raid was opened from, or else its guild's, or that of them all.
+let fromList = false;
 $('back').addEventListener('click', () => {
   if (busy) return;
   const { guild } = (current && current.id && WDW.keptLabel(current.id)) || {};
-  if (!guild) return toRaids();
+  if (!guild || fromList) return toRaids();
   WDW.pickGuild(guild);
   WDW.openTotals('raids');
 });
-// The start page's list, narrowed to `guild` as its filter has it.
+// All the raids in this browser (kept.js), narrowed to `guild` as the list's filter has it.
 function toRaids(guild = '') {
-  goHome();
+  if (busy) return;
+  say('');
+  $('unmade').hidden = true;
+  current = null;
+  document.body.classList.remove('whole');
+  address(null, RAIDS);
+  WDW.markRaid(null);
+  importing(false);
+  loaded(true);
+  $('results').hidden = $('bar').hidden = true;
+  document.body.classList.add('listing');
+  here('to-raids');
   WDW.narrowList(guild);
-  $('kept-here').scrollIntoView();
+  scrollTo(0, 0);
 }
 WDW.toRaids = toRaids;
 
@@ -297,6 +310,7 @@ function loaded(on) {
   $('results').hidden = $('bar').hidden = !on;
   document.body.classList.toggle('loaded', on);
   if (document.body.classList.contains('people')) { document.body.classList.remove('people'); WDW.hideCharacters?.(); }
+  document.body.classList.remove('listing');
   here(on && totalsOpen() ? 'to-guild' : null);
   if (on) WDW.closeRequest();
 }
@@ -445,7 +459,7 @@ function rangeName(first, last) {
 
 // More than one raid came of it, and only the first is on the page: the list has the rest.
 function showOthers() {
-  if (justRead.length > 1) say(`${justRead.length} raids came of it. This is the first, and the others are in your raid list.`);
+  if (justRead.length > 1) say(`${justRead.length} raids came of it. This is the first, and the others are under Raids.`);
 }
 
 // The window: closed without the button, it leaves things as they were and a way back.
@@ -955,17 +969,16 @@ window.addEventListener('hashchange', () => {
 
 // Whose prices the gold uses, and pasting your own.
 function reprice() {
-  showPrices();
   if (document.body.classList.contains('whole')) WDW.drawTotals(true);
   else if (shown) WDW.showReport(shown);
+  showPrices();
 }
 function showPrices() {
   const own = WDW.ownPrices(), theirs = !!(!totalsOpen() && shown && shown.prices);
   const list = theirs ? 'the prices this raid was shared with' : "this page's list";
-  const day = new Date((own || WDW.PRICES_DATE) + 'T12:00').toLocaleDateString([], { dateStyle: 'long' });
-  $('priced').textContent = own
-    ? `Gold uses your own prices from ${day}, and ${list} for anything they lack.`
-    : theirs ? 'Gold uses the prices of whoever shared this.' : `Gold uses this page's auction prices from ${day}.`;
+  const whose = WDW.priceLine(theirs);
+  $('fine-print').replaceChildren(WDW.finePrint(whose, [own && `Anything your prices lack goes by ${list}.`,
+    WDW.unpriced(), current && current.note]));
   $('list').hidden = !own;
   $('instead').textContent = `Goes back to ${list}.`;
 }
@@ -1027,7 +1040,7 @@ if (pending && !pending.back) {
   return say('Signing in to Warcraft Logs was not finished, so nothing was read. ' + (WDW.isRefused() ? 'Press Link to Warcraft Logs to check your client ID.' : 'Press Read reports to try again.'), true);
 }
 WDW.finishSignIn().then((report) => {
-  if (!report) return (inAddress() || isTotals() || isPeople() || WDW.isRequest(location.hash)) && route();
+  if (!report) return (inAddress() || location.hash === RAIDS || isTotals() || isPeople() || WDW.isRequest(location.hash)) && route();
   readReport(report, report.again);
 }).catch((error) => { showClient(); say(error.message, true); });
 })(globalThis.WDW = globalThis.WDW || {});

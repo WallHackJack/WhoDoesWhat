@@ -164,6 +164,8 @@ async function keep(picked, bad, onBad) {
       await put(one, await reading.workOut(raid, 'The whole raid'));
     }, (i, log) => reading.say(`Reading log ${i + 1} of ${logs.length} again, ${log.file.name}…`), onBad);
   });
+  // To the list with them in it, but not off the page of who asked for them.
+  if (!WDW.requestHash() && Object.values(count).some(Boolean)) WDW.toRaids();
   tellHow({ count, bad });
 }
 

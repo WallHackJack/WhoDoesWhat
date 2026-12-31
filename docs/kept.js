@@ -428,8 +428,8 @@ function build(place) {
   const box = el('label', 'kept-dungeons', dungeons, 'Dungeons');
   box.title = "Also show everything that isn't the Barrow Deeps, Hyjal Summit or Onyxia's Lair";
   const head = el('div', 'kept-head', ...['', 'Date', 'Raid', 'Guild', 'Kills', 'Wipes', 'Raiders', 'Total', ''].map((text) => el('span', '', text)));
-  const parts = { search, guild, dungeons, box, head, list: el('ul'), rest: el('div', 'kept-rest') };
-  place.replaceChildren(el('div', 'kept-top', el('h2', '', 'Your raids'), box, guild, search), head, parts.list, parts.rest);
+  const parts = { count: el('p', 'note'), search, guild, dungeons, box, head, list: el('ul'), rest: el('div', 'kept-rest') };
+  place.replaceChildren(el('div', 'kept-top', el('h2', '', 'Your raids'), parts.count, box, guild, search), head, parts.list, parts.rest);
   return parts;
 }
 const built = new Map();
@@ -441,8 +441,10 @@ function draw() {
   const only = groups.every(([top]) => WDW.isDungeon(top)), rows = groups.filter((g) => wanted(g, only));
   for (const place of places) {
     if (!built.has(place)) built.set(place, build(place));
-    const { search, guild, dungeons, box, head, list, rest } = built.get(place);
-    place.hidden = !groups.length && !removed;
+    const { count, search, guild, dungeons, box, head, list, rest } = built.get(place);
+    place.hidden = false;
+    count.textContent = rows.length ? some(rows.length, 'raid', 'raids').join('') : '';
+    guild.hidden = search.hidden = !groups.length;
     if (search !== document.activeElement) search.value = want.text;
     guild.replaceChildren(new Option('Every guild', ''), ...names.map((n) => new Option(guildText(n), '=' + n)), new Option('Pugs', 'pug'), new Option('No guild set', 'unset'));
     guild.value = want.guild;
@@ -450,7 +452,7 @@ function draw() {
     box.hidden = !anyDungeon || only;
     head.hidden = !rows.length;
     list.replaceChildren(...rows.map((g) => groupBox(g, ours)));
-    rest.replaceChildren(...(groups.length && !rows.length ? [el('p', 'note', 'No raid matches that.')] : []));
+    rest.replaceChildren(...(groups.length && !rows.length ? [el('p', 'note', 'No raid matches that.')] : groups.length || removed ? [] : [el('p', '', 'No raids here yet. Press New import at the top to read a combat log or a report.')]));
     if (removed) rest.append(el('p', 'note kept-undo', `Removed ${removed.name}. `, button('', async () => {
       const { packs } = removed;
       removed = null;

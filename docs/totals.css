@@ -83,7 +83,7 @@ body:not(.whole) #whole-tabs, .whole #tabs, .whole #switch, .whole #counts, .who
 .columns > :nth-child(-n+3) { text-align: right; }
 .columns > :first-child, .columns > :last-child { color: var(--soft); font-weight: 500; }
 .columns .tally span { text-align: center; color: var(--shade); }
-.columns .hint { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.hint { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 .columns.of-raids { grid-template-columns: minmax(0, 1fr) 176px 132px; }
 .columns.of-raids > :first-child { text-align: left; }
 .columns.of-raids > :last-child { text-align: right; }

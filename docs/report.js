@@ -411,13 +411,28 @@ WDW.reportParts = function (result, total, lost, fights) {
 WDW.costIn = (result, uses, carried) => { const was = shown; shown = result; try { return costOf(uses, carried); } finally { shown = was; } };
 Object.assign(WDW, { usedUp, mergeUses: merge, itemIcons: icons, itemsUsed: (result, uses, carried) => itemTotals(uses, carried, result.prices) });
 
+// The one line under the consumes: whose prices, with the rest of what there is to know in its
+// tooltip, a paragraph for each of `more`.
+WDW.finePrint = function (text, more) {
+  const lines = more.filter(Boolean), box = el('span', lines.length ? 'hint' : '', text);
+  if (lines.length) WDW.tip(box, { name: 'About these numbers', line: lines.join(' '), draw: () => lines.map((line) => el('p', '', line)) });
+  return box;
+};
+WDW.priceLine = (theirs) => {
+  const own = WDW.ownPrices(), day = new Date((own || WDW.PRICES_DATE) + 'T12:00').toLocaleDateString([], { month: 'long', day: 'numeric' });
+  return own ? `Your own prices from ${day}` : theirs ? 'Prices from whoever shared this' : `Auction prices from ${day}`;
+};
+// Said of what the last report drawn couldn't price, or of `names`.
+let lacking = [];
+WDW.unpriced = (names = lacking) => (names.length ? `No price is known for ${names.join(', ')}, so the gold leaves them out.` : '');
+
 WDW.showReport = function (result) {
   $('zone').textContent = WDW.raidName(result);
   $('zone').title = WDW.raidName(result) === result.zone ? '' : result.zone;
   $('day').textContent = new Date(result.at * 1000).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   $('day').title = new Date(result.at * 1000).toLocaleDateString([], { dateStyle: 'full' });
   const { parts, unknown } = WDW.reportParts(result, $('total'), $('lost'), 'Fights');
-  $('unpriced').textContent = unknown.length ? ` No price is known for ${unknown.join(', ')}, so the gold leaves them out.` : '';
+  lacking = unknown;
   $('fights').replaceChildren(...parts);
 };
 })(globalThis.WDW = globalThis.WDW || {});

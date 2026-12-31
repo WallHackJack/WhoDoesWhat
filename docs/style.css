@@ -189,7 +189,7 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .loaded main { padding-top: 0; }
 #results { display: flow-root; }
 .importing .sources { padding-bottom: 20px; border-bottom: 1px solid var(--line); }
-.loaded #start, body:not(.people) #characters, .people #results, .loaded:not(.importing) .sources, .loaded #kept-here, .shared #kept-here { display: none; }
+.loaded #start, body:not(.people) #characters, .people #results, .loaded:not(.importing) .sources, body:not(.listing) #kept-here, .listing #results, .shared #kept-here { display: none; }
 
 /* Warcraft Logs knows less than the combat log. Enchants are the same from both. */
 #less-sure { margin: 16px 0 14px; padding: 9px 14px; font-size: 14px; color: var(--soft); background: #ffb74d14; border: 1px solid #ffb74d66; border-left-width: 3px; border-radius: 4px; }
@@ -206,7 +206,10 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 #results:not(:has(> #tempo:not([hidden]))) > #too-old, #results:has(> #enchants:not([hidden])) > :is(#less-sure, #better) { display: none; }
 
 /* The raids kept in this browser, in the columns the addon's list has. */
-#kept-here { margin-top: 28px; scroll-margin-top: 16px; }
+#kept-here { margin-top: 26px; }
+#kept-here h2 { margin: 0; font: 400 32px/1.15 Philosopher, system-ui, sans-serif; }
+#kept-here .kept-top { align-items: center; margin-bottom: 14px; }
+#kept-here .kept-top > .note { margin-right: auto; font-size: 16px; }
 #back { flex: none; color: var(--soft); font: 15px/1.2 system-ui, sans-serif; text-decoration: none; }
 #back::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 2px; border: solid; border-width: 0 0 2px 2px; transform: rotate(45deg); }
 #back:hover:enabled { color: var(--gold); }
@@ -453,7 +456,8 @@ footer .addon { display: flex; flex-wrap: wrap; justify-content: center; gap: 4p
   #top > div { min-height: 48px; padding: 6px 12px 0; }
   #home { font-size: 20px; }
   #pages { order: 1; flex: 1 0 100%; height: 40px; }
-  #pages a { padding: 3px 11px 0; font-size: 18px; }
+  #pages a { padding: 3px 9px 0; font-size: 17px; }
+  #to-guild { flex: 0 1 auto; min-width: 0; }
   #top #new { font-size: 15px; padding: 3px 9px; }
   #start.known { padding: 18px; }
   #start.known h1 { font-size: 28px; }

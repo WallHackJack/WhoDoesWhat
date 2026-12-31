@@ -457,7 +457,7 @@ async function draw(again) {
     lost && `${some(lost, 'raid')} couldn't be read and ${lost === 1 ? "isn't" : "aren't"} counted. Read the log or file again.`,
   ].filter(Boolean).map((text) => el('p', 'note', text));
   if (unset) {
-    const set = el('button', 'plainly', 'Set them in the raid list');
+    const set = el('button', 'plainly', 'Set them under Raids');
     set.type = 'button';
     set.addEventListener('click', () => WDW.listUnset());
     notes[0].append(set);
@@ -470,7 +470,7 @@ async function draw(again) {
   }
   const less = raids.filter((r) => lesser(r.raid)).length;
   paint(raids, WDW.PRICES, { whose, top, notes, only, needed: everyone.filter((raid) => raid.kind === 'need') }, [
-    `Gold uses ${WDW.ownPrices() ? 'your own prices' : "this page's auction prices"} for every raid, so one opened from somebody's file can cost something else here than on its own page.`,
+    "Every raid goes by the same prices here, so one from somebody's file can cost something else on its own page.",
     less && `${some(less, 'raid')} here came from Warcraft Logs, which misses some of what was used between fights.`]);
 }
 
@@ -566,7 +566,7 @@ function paint(raids, prices, { whose, top, notes, only, needed }, words) {
   bosses?.querySelector('.card')?.before(el('div', 'columns of-bosses', ...['Boss', 'First kill', 'Kills', 'Wipes', 'Gold spent', 'Used most'].map((text) => el('span', { Kills: 'killed', Wipes: 'wiped' }[text] || '', text))));
   $('guild').replaceChildren(whose,
     panel('sums', ...top, el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...figures)), ...notes, used, raiders,
-      el('p', 'note', [...words, unknown.length && `No price is known for ${unknown.join(', ')}, so the gold leaves them out.`].filter(Boolean).join(' '))),
+      el('p', 'note', WDW.finePrint(WDW.priceLine(), [...words, WDW.unpriced(unknown)]))),
     panel('raids', list), panel('bosses', ...(bosses ? [bosses] : [])));
   openTab(tab);
 }
