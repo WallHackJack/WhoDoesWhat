@@ -12,15 +12,12 @@ function drawn(m) {
   R.fight = { D: { spells: ['Melee', 'Garrote'], hits: m.fed.map(([t, n, twice]) => [t, 0, n, 0, 0, 0, twice ? 1 : 0, 0]), auras: [], marks: [[0, m.t, m.landed, m.did, m.most, m.cap, m.capped ? 1 : 0, m.landed === null ? null : [.7, .85, .95].filter((q) => m.did / m.most >= q).length]] }, LEN: 1e9, units: [], hash: real.hash };
   try { return make({ spec: 'Subtlety', i: 0, len: 1e9, presses: [], power: { again: true, cp: [[m.t - .01, m.points]] }, pressed: (...n) => (n.includes('Death Mark') ? [press] : []), hits: () => [], auras: () => [], procs: () => [], has: () => false }); } finally { R.fight = real; }
 }
-// What to press because of something else: [what it is, its picture, color, until when or null].
-const READY = (P) => [P.buffs['Ghostly Strike'] && ['Garrote without stealth', 'Garrote', '#c9b8ff', P.buffs['Ghostly Strike']], P.knife && ['Next finisher costs 10 less', 'Shank', '#ffd23c', null]].filter(Boolean);
-
 G.mark = (g) => {
   const power = document.getElementById('power'), hud = power.parentNode, low = document.createElement('canvas'), top = document.createElement('canvas'), procs = document.createElement('div'), a = low.getContext('2d'), b = top.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)'), PAD = 170;
   hud.insertBefore(low, power); hud.append(top, procs); procs.id = 'procs'; for (const e of [low, top]) e.style.pointerEvents = 'none'; let m = null, look = null, box = null, n = 0, drew = false, was = '';
   const hear = (kind, o) => {
     if (kind === 'reset') { m = look = null; return; }
-    if (kind === 'pressed' && o.name === 'Death Mark') { const w = g.wounds[g.P.foe].mark; if (w) { m = { ref: w, u: g.P.foe, t: w.from, points: w.n, cap: w.cap, most: w.cap / G.SHARE[w.n], fed: [], landed: null, did: 0 }; look = drawn(m); } }
+    if (kind === 'pressed' && make && o.name === 'Death Mark') { const w = g.wounds[g.P.foe].mark; if (w) { m = { ref: w, u: g.P.foe, t: w.from, points: w.n, cap: w.cap, most: w.cap / G.spec.SHARE[w.n], fed: [], landed: null, did: 0 }; look = drawn(m); } }
     if (kind !== 'hit' || !m || m.landed !== null || o.u !== m.u) return;
     if (o.name === 'Death Mark') { m.landed = g.t; m.did = o.n; m.capped = o.n >= m.cap - 1; look = drawn(m); } else if (!o.extra) { m.fed.push([g.t, o.n, o.name === 'Rupture' || o.name === 'Garrote']); look = drawn(m); }
   }; g.hears.push(hear);
@@ -34,7 +31,7 @@ G.mark = (g) => {
       for (const [c, up] of [[a, 0], [b, m.landed === null ? 0 : -box.h * .5 - 34]]) { c.setTransform(box.d, 0, 0, box.d, (PAD + sx) * box.d, (PAD + sy + up) * box.d); c.save(); if (c === a) { c.beginPath(); c.roundRect(0, 0, f.w, f.h, 9); c.clip(); look.under(c, t, f); } else look.over(c, t, f); c.restore(); }
       power.style.translate = `${sx}px ${sy}px`; drew = true; }
     else if (drew) { clear(); drew = false; power.style.translate = ''; }
-    const list = g.over ? [] : READY(g.P), key = list.map((q) => q[0]).join(); if (key !== was) { const old = was.split(','); was = key; procs.textContent = ''; for (const [title, art, color] of list) { const e = document.createElement('div'); e.style.backgroundImage = `url(${G.art(art)})`; e.style.setProperty('--c', color); if (!old.includes(title)) e.className = 'new'; procs.append(e); } }
+    const list = g.over || !G.spec.ready ? [] : G.spec.ready(g.P), key = list.map((q) => q[0]).join(); if (key !== was) { const old = was.split(','); was = key; procs.textContent = ''; for (const [title, art, color] of list) { const e = document.createElement('div'); e.style.backgroundImage = `url(${G.art(art)})`; e.style.setProperty('--c', color); if (!old.includes(title)) e.className = 'new'; procs.append(e); } }
     list.forEach((q, i) => { if (q[3]) procs.children[i].style.setProperty('--used', 1 - (t - q[3].from) / (q[3].to - q[3].from)); else procs.children[i].style.setProperty('--used', 1); });
   } };
 };

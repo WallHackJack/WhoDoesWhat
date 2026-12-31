@@ -1,0 +1,59 @@
+// The specs one can play. Each has a file of its own (rogue.js), read before the fight; a class with several specs keeps what they share in one file and has a small one for each.
+// To add one: put its file in G.SPECFILES (a shared class file first) and G.SPECS.<id> = { ... } in it. The menu lists G.SPECS by itself. Nothing in sim.js, hud.js, view.js or grade.js should name a class.
+//
+// What a spec has to have:
+//   id, cls, spec     'subtlety', 'Rogue', 'Subtlety': the site's own names. role: melee, ranged or healer. body, race: how they look (../replay/raiders.js). hp: their health.
+//   powers            { energy: { max, start, gain, label } }: every resource they own; each is P.<name>. gain = how much a second, a number or (P, t) => number, less than 0 drains it. hud.js has colors for energy, mana and rage.
+//   power             the one the big bar shows and abilities cost unless they say otherwise (a.power): a name, or (P) => name for a druid's forms. also: (P) => name of one for the thin bar under it, or ''.
+//   abilities, bars, watch   as in rogue.js. pages: { cat: [44 names] } = other abilities on the same buttons and keys while page(P) says 'cat' (null in the list = the first page's, '' = nothing).
+//   sim(g, s)         their rules, see below.
+// What it can have: files: scripts read after sim.js (caster.js), late: after everything (../replay/spec-rogue.js), points: true (combo points), near: how far from the boss they start (6), gcd (1.5 seconds), talents: a comment is enough, nobody picks them,
+//   dots: [[key in g.wounds[u], picture]] for the target's frame, pics: { name: spell number } for damage that is no ability, ready: (P) => [[title, ability for its picture, color, { from, to } or null]] = procs beside the bar,
+//   called: { ability: what a log calls it }, grade: { kit: Set, gear, wounds: { key: name }, detail(x, book) } for the live grade (grade.js), without it the coin is left out,
+//   view(g, { scene, marks, glow, dust, figs, raid, units }) => { draw(t, ctx) } for what only they show in the fight, hud(g, { $, make, raid, num, spell, auras }) => { update(t) } for frames of their own (own: true in what it gives back = hud.js leaves #raid alone),
+//   meter: { title, rows: () => [[amount, raider]] } instead of the damage.
+//
+// An ability: art = a spell's picture by number, or icon = one by name (face: a letter instead). cost, power (which resource, if not the main one), cd (seconds), group (shares its cooldown), count (how many one has), tag, says (the tooltip's 'Instant' in other words).
+//   gcd: false = off the global cooldown, a number = its own. foe: 1 = needs an enemy, far: yards (5 = melee). back: from behind. open: needs stealth. ends: needs combo points. calm: not in combat. hush: neither breaks stealth nor starts the fight.
+//   immune: bosses are. dagger, no: 'text' = never goes off. lit: (P, g) => its button is lit. use(g, points, on) = what it does; on = the raider it goes to, if g.press got one.
+//
+// sim(g, s) gives back (all but crit can be left out), s = { deal, miss, roll, tell, near, living, pos, any, clamp, units, raid, me, plan, flawless, random }:
+//   reset(P): their own fields of P. crit(name): the chance of one. might(name): what all damage is multiplied by. speed(): running speed, 1 = as everybody. haste(): the global cooldown is divided by it.
+//   press(a, on): true if they dealt with a press themselves (a cast began); g.fire(a, on) then lets it go off. why(a, on): a reason of their own against it, '' if none, ' ' = wait like for the global cooldown. look(a): how its button shows that ('no', 'off', 'poor' or '').
+//   cost(a, n): the cost on second thought. paid(a): it is paid. after(a): it went off. opens(a): an `open` ability works without stealth. landed(u, name, o): after each strike that landed. missed(name, paid): after one that didn't.
+//   swing(hand, u): true = this white hit is theirs (Heroic Strike), swings(): white hits, { hands: [[key in P, every, damage, chance to miss]], quick } or null. struck(hand): after each that landed.
+//   tick(t, dt): each step, before the global cooldown lets a waiting press go. moved(own): the player ran (own = yards a second of their own running). late(t): after everything, their own bleeds and debuffs. running(w): { ability: { from, to } } for the cooldown row.
+//   guard(n, by): what is left of a hit on them. dying(by): true = not dead yet (Spirit of Redemption). heals(t): true = the healing on the player is theirs, not the healers' in sim.js. harm(i, share, by): true = a hit on a teammate is theirs. health(m, t, dt, hp): a teammate's health, 0 to 1, hp = the one from the log.
+//
+// What an ability can call on g: strike(name, n, o) = a hit on the target that can miss and crit (o: sure, school, on, times = how much a crit does, 2), land(name) = only whether it hits, dot(key, name, len, every, n, o) = damage over time that sim.js runs (o: crit, times),
+//   bleed(...) = the same, run by the spec's own late(). mark(key, len), gain(n) points, energy(n), give(kind, n) any resource, buff(name, len, n), heal(n, name) yourself, hide(name, len) and show() stealth, free() out of a root, act() = the figure swings,
+//   deal(u, n, name, { big, tick, extra }) and miss(u, name, 'Resist') plain, far(u), facing(u), behind(u), state(units[u], t) = where it is, keep(x, z, m) = a place inside the walls, life(units[u]) 0 to 1.
+//   P.busy = until when presses wait although the global cooldown is over, P.casting = { from, to } holds the figure's hands up, P.run = { x, z, v, done } runs them there in a straight line, P.body = 'cat' is another figure.
+(function (G) {
+'use strict';
+G.SPECFILES = [
+  'rogue.js',
+];
+G.SPECS = {};
+// What anybody can have on their bars.
+G.KIT = {
+  'Shadowmeld': { art: 9913, cd: 120, gcd: false, use: (g) => g.hide('Shadowmeld', 1e9), hush: 1 },
+  "Elune's Light": { art: 24907, cd: 180, gcd: false, use: (g) => g.buff("Elune's Light", 15), hush: 1 },
+  "Blackhand's Breadth": { art: 1318944, cd: 120, gcd: false, tag: 'T1', use: (g) => g.buff("Blackhand's Breadth", 20), hush: 1 },
+  'Healing Potion': { icon: 'inv_potion_54', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.heal(1050 + Math.random() * 700, 'Healing Potion'), hush: 1 },
+  'Major Healthstone': { icon: 'inv_stone_04', cd: 120, gcd: false, count: 1, use: (g) => g.heal(1200, 'Major Healthstone'), hush: 1 },
+  'Greater Shadow Protection Potion': { icon: 'inv_potion_23', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => { g.buff('Greater Shadow Protection Potion', 3600); g.P.shield = 1950 + Math.random() * 1300; }, hush: 1 },
+  'Major Frenzy Potion': { art: 1251940, cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.buff('Major Frenzy Potion', 30), hush: 1 },
+  'Crystal Charge': { art: 15239, cd: 60, foe: 1, far: 30, gcd: false, group: 'bomb', count: 10, use: (g) => g.strike('Crystal Charge', 450, { sure: true, school: 4 }) },
+  'SAF-T Clever Dynamite': { art: 4068, cd: 60, foe: 1, far: 30, gcd: false, group: 'bomb', count: 5, use: (g) => g.strike('SAF-T Clever Dynamite', 400, { sure: true, school: 4 }) },
+  'Find Herbs': { art: 2383, gcd: false, use: () => 0, hush: 1 }, 'Find Minerals': { art: 1302279, gcd: false, use: () => 0, hush: 1 },
+};
+// What those of them do to every hit: more crits, more damage.
+G.kitCrit = (P) => (P.buffs["Elune's Light"] ? .1 : 0) + (P.buffs["Blackhand's Breadth"] ? .05 : 0); G.kitMight = (P) => (P.buffs['Major Frenzy Potion'] ? .05 : 0);
+// Play this one.
+G.use = (id) => {
+  const s = G.spec = G.SPECS[id] || Object.values(G.SPECS)[0], A = G.ABILITIES = { ...G.KIT, ...s.abilities }; for (const n in A) A[n].name = n;
+  G.WATCH = s.watch; G.BARS = s.bars.slice(); while (G.BARS.length < 44) G.BARS.push(['', '']); s.color = WDW.CLASSES[s.cls].color; return s;
+};
+G.art = (n) => { const a = G.ABILITIES[n] || {}; return a.art ? `../art/spells/${a.art}.webp` : a.icon && !a.face ? `../art/icons/${a.icon}.webp` : ''; };
+})(globalThis.GAME = globalThis.GAME || {});

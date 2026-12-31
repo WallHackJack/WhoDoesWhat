@@ -1,13 +1,13 @@
-// The live grade by the damage meter: the site's own Subtlety report (../sheets.js, ../lanes.js) on the fight so
+// The live grade by the damage meter: the site's own report on the spec (../sheets.js, ../lanes.js) on the fight so
 // far. This file only writes down what the player does the way ../fights.js writes a log down; no rule of the
-// grade is in here, so a finished fight gets what the site would give it. The coin burns while things go well.
+// grade is in here, so a finished fight gets what the site would give it. What differs from spec to spec comes from the spec's file (`grade`, specs.js). The coin burns while things go well.
 (function (G) {
 'use strict';
 const R = REPLAY, { cl, lerp } = R, ME = 'You', guid = (i) => `Creature-0-${i}`;
 // The grade says little in the first seconds: none is shown before SHOW, and up to FULL it is drawn towards a middling one.
 const SHOW = 12, FULL = 45, MIDDLE = 78, EVERY = .5;
 // Names a log has for them. Potions go by their number, since they share a cooldown.
-const CALLED = { 'Thistle Tea': 'Restore Energy' }, potion = (n) => WDW.potionSpells.find((id) => WDW.SPELLS[id][1] === n) || (n === 'Healing Potion' ? WDW.potionSpells.find((id) => /Healing Potion/.test(WDW.SPELLS[id][1])) : null);
+const potion = (n) => WDW.potionSpells.find((id) => WDW.SPELLS[id][1] === n) || (n === 'Healing Potion' ? WDW.potionSpells.find((id) => /Healing Potion/.test(WDW.SPELLS[id][1])) : null);
 const NEEDS = ['items.js', 'fights.js', 'lanes.js', 'marks.js', 'sheets.js', 'specs.js', 'mechanics.js'];
 G.gradeNeeds = NEEDS;
 
@@ -16,14 +16,14 @@ G.record = (g) => {
   const { F, me } = g, { units, raid } = F, white = raid.map((r) => r.role === 'tank' || r.role === 'melee'); let l;
   const stretch = (spans, t) => { const last = spans.at(-1); if (last && t - last[1] <= 4) last[1] = Math.max(last[1], t); else spans.push([t, t + .5]); };
   const fresh = () => { l = { casts: [], hits: [], auras: [], live: new Map(), gains: [], marks: [], tally: {}, dps: [], units: new Map(), spells: {}, at: 0, press: null, dead: null }; };
-  const idOf = (name) => { const n = CALLED[name] || name, id = potion(n) || n; l.spells[id] = potion(n) ? WDW.SPELLS[id][1] : n; return id; };
+  const idOf = (name) => { const n = (G.spec.called || {})[name] || name, id = potion(n) || n; l.spells[id] = potion(n) ? WDW.SPELLS[id][1] : n; return id; };
   const unit = (i) => { if (!l.units.has(i)) l.units.set(i, { guid: guid(i), name: units[i].name, max: g.plan.pool[i] || units[i].max || 1, damage: 0, hp: [], melee: [], shot: [], from: {}, seen: g.t }); return l.units.get(i); };
   fresh();
   const hear = (kind, o) => {
     if (kind === 'reset') return fresh(); const t = g.t;
-    if (kind === 'press') { const a = G.ABILITIES[o.name]; l.press = { now: g.now, who: ME, spell: idOf(o.name), on: o.u >= 0 ? guid(o.u) : '', energy: Math.round(o.energy), cap: 100, cost: o.cost, points: o.points, name: o.name, u: o.u }; l.casts.push(l.press); if (a.ends) l.press.ends = true;
+    if (kind === 'press') { const a = G.ABILITIES[o.name]; l.press = { now: g.now, who: ME, spell: idOf(o.name), on: o.u >= 0 ? guid(o.u) : '', energy: Math.round(o.energy), cap: g.most(o.kind), cost: o.cost, points: o.points, name: o.name, u: o.u }; l.casts.push(l.press); if (a.ends) l.press.ends = true;
       if (o.name === 'Death Mark') { const buffs = g.P.buffs, lit = !!buffs["Elune's Light"]; l.press.lit = lit; } }
-    else if (kind === 'pressed') { const p = l.press; l.press = null; if (p && p.name === 'Death Mark') { const m = g.wounds[p.u].mark; if (m) l.marks.push({ now: p.now, who: ME, on: p.on, u: p.u, hits: [], n: p.points, ref: m, power: (m.cap / G.SHARE[p.points] - (p.lit ? 190 : 0) - 2000) / .95 }); } }
+    else if (kind === 'pressed') { const p = l.press; l.press = null; if (p && p.name === 'Death Mark') { const m = g.wounds[p.u].mark; if (m) l.marks.push({ now: p.now, who: ME, on: p.on, u: p.u, hits: [], n: p.points, ref: m, power: (m.cap / G.spec.SHARE[p.points] - (p.lit ? 190 : 0) - 2000) / .95 }); } }
     else if (kind === 'miss') { if (l.press && l.press.name === o.name) l.press.failed = true; }
     else if (kind === 'energy') l.gains.push({ who: ME, now: g.now, spell: l.press ? l.press.spell : 0, amount: o.n - o.over, over: o.over });
     else if (kind === 'hit') { const u = unit(o.u); u.damage += o.n; if (o.name === 'Melee' && !o.extra) { stretch(u.melee, t); stretch(u.from[ME] = u.from[ME] || [], t); }
@@ -33,7 +33,7 @@ G.record = (g) => {
   g.hears.push(hear);
   // Buffs and debuffs are looked at every frame: a new one over a running one goes on as the same, as in a log.
   const keep = (key, name, on, q) => { const a = l.live.get(key); if (q) { if (a) a.ends = q.to; else { const b = { on, by: ME, spell: idOf(name), from: g.t, ends: q.to }; l.live.set(key, b); l.auras.push(b); } } else if (a) { a.to = Math.min(g.t, a.ends); l.live.delete(key); } };
-  const BLEEDS = { rupture: 'Rupture', garrote: 'Garrote', hemo: 'Hemorrhage', mark: 'Death Mark' }; let had = new Set();
+  const own = G.spec.grade || { wounds: {}, gear: [] }, BLEEDS = own.wounds; let had = new Set();
   const watch = () => {
     if (g.t < 0 && !g.over) return; g.wounds.forEach((w, u) => { for (const k in BLEEDS) if (w[k] || l.live.has(k + u)) keep(k + u, BLEEDS[k], guid(u), w[k]); });
     for (const n in g.P.buffs) { had.add(n); keep(n, n, ME, g.P.buffs[n]); } for (const n of had) if (!g.P.buffs[n]) keep(n, n, ME, null);
@@ -48,18 +48,17 @@ G.record = (g) => {
     const list = new Map(), foes = new Map(); for (const [i, u] of l.units) { const died = i ? u.gone : won ? T : undefined, x = { ...u, melee: cut(u.melee), from: Object.fromEntries(Object.entries(u.from).map(([k, s]) => [k, cut(s)])) }; if (died !== undefined) x.died = died; list.set(u.guid, x); foes.set(u.guid, { name: u.name, from: u.seen, to: died ?? T, ...(died === undefined ? {} : { died }) }); }
     // A mark still running is no dud, even with her out of reach: it isn't there until it has gone off.
     const open = new Set(l.marks.filter((m) => m.landed === undefined && m.ref.to > T && !g.over).map((m) => m.now)), waits = (c) => c.name === 'Death Mark' && open.has(c.now);
-    return WDW.wholeDetail({ enc: G.boss.enc, seconds: T, kill: won, units: list, foes, spells: { ...l.spells, 1: 'Deepening Shadows' }, spec: { [ME]: 'Subtlety' }, gear: { [ME]: [[13965, 0, 0, 0]] },
+    const x = { enc: G.boss.enc, seconds: T, kill: won, units: list, foes, spells: { ...l.spells, 1: 'Deepening Shadows' }, spec: { [ME]: G.spec.spec }, gear: { [ME]: own.gear || [] },
       casts: l.casts.filter((c) => !waits(c)).map((c) => ({ ...c, t: sofar(c.now), begun: sofar(c.now) })), marks: l.marks.filter((m) => !open.has(m.now)).map((m) => ({ ...m, t: sofar(m.now), landed: m.landed === undefined ? undefined : sofar(m.landed) })),
       gains: l.gains.map((q) => ({ ...q, t: sofar(q.now) })), auras: [...l.auras.map((a) => ({ on: a.on, by: a.by, spell: a.spell, from: a.from, to: Math.min(T, a.to ?? a.ends), steps: [[a.from, 1]] })), ...(g.plan.nights || []).filter((q) => q.t < T).map((q) => ({ on: ME, by: guid(0), spell: 1, from: q.t, to: Math.min(q.e, T), steps: [[q.t, 1]] }))],
-      tally: { [ME]: { damage: l.tally } }, dps: { [ME]: l.dps }, deaths: l.dead && l.dead.t < T ? [l.dead] : [] });
+      tally: { [ME]: { damage: l.tally } }, dps: { [ME]: l.dps }, deaths: l.dead && l.dead.t < T ? [l.dead] : [] }; if (own.detail) own.detail(x, l); return WDW.wholeDetail(x);
   };
   return { watch, detail, get dps() { return l.dps; } };
 };
 
 // ---- the grade ----
-const KIT = new Set(["Elune's Light", "Blackhand's Breadth"]);
 G.graded = (detail) => {
-  const sheet = WDW.sheetsFor('Rogue', 'Subtlety')[0]; WDW.markCuts([{ detail }]); const whole = WDW.grade(sheet, detail, ME, KIT); if (whole) return whole;
+  const sheet = WDW.sheetsFor(G.spec.cls, G.spec.spec)[0], KIT = G.spec.grade.kit || new Set(); WDW.markCuts([{ detail }]); const whole = WDW.grade(sheet, detail, ME, KIT); if (whole) return whole;
   // Too short for the site: the same marks, added up the same way.
   const look = WDW.look(detail, ME), within = look.spans; if (!WDW.spans.length(within)) return null; let sum = 0, of = 0;
   for (const m of sheet.marks) { const got = m.get(look, within, KIT); if (got === null || got === undefined) continue; const q = typeof got === 'object' ? got : { value: got }, w = q.weight ?? m.weight; if (q.value === null || Number.isNaN(q.value)) continue; sum += w * cl((q.value - m.zero) / (m.full - m.zero)); of += w; }
@@ -68,6 +67,7 @@ G.graded = (detail) => {
 
 G.grade = (g) => {
   WDW.readyAt = WDW.readyAt || (() => null); // flasks, food and enchants aren't part of the game, so its points for them are left out
+  if (!G.spec.grade) return { update() {}, verdict: () => null, score: () => null, last: () => null, heat: () => 0 };
   const { raid, me } = { raid: g.F.raid, me: g.me }, book = G.record(g), stage = document.getElementById('hud'), el = (tag, into, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; into.append(e); return e; };
   const fire = el('canvas', stage), box = el('div', stage), coin = el('div', box, 'badge'), letter = el('b', coin), points = el('span', coin); fire.id = 'gradefire'; box.id = 'grade'; box.setAttribute('role', 'img'); const c = fire.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
   let next = 0, want = null, score = null, on = '', heat = 0, last = null, turned = 0; const X = {};
