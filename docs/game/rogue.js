@@ -14,7 +14,7 @@ const A = {
   'Eviscerate': { art: 11300, cost: 35, foe: 1, ends: 1, use: (g, n) => { if (g.strike('Eviscerate', [0, 331, 532, 734, 936, 1137][n] * .9)) g.spent(); } },
   'Slice and Dice': { art: 6774, cost: 25, foe: 1, far: 30, ends: 1, use: (g, n) => { g.buff('Slice and Dice', [0, 14, 18, 22, 26, 30][n]); g.spent(); } },
   'Ghostly Strike': { art: 14278, cost: 40, cd: 20, foe: 1, use: (g) => { if (g.strike('Ghostly Strike', 357)) { g.gain(1); g.buff('Ghostly Strike', 7); } } },
-  'Premeditation': { art: 6215, cd: 120, foe: 1, far: 30, gcd: false, open: 1, use: (g) => g.gain(2), hush: 1 },
+  'Premeditation': { art: 6215, cd: 120, foe: 1, far: 30, gcd: false, use: (g) => g.gain(2), hush: 1 },
   'Preparation': { art: 11740, cd: 600, use: (g) => g.refresh('Preparation'), hush: 1 },
   'Vanish': { art: 1857, cd: 210, gcd: false, use: (g) => g.hide('Vanish', 10), hush: 1 },
   'Shadowmeld': { art: 9913, cd: 120, gcd: false, use: (g) => g.hide('Shadowmeld', 1e9), hush: 1 },
@@ -42,12 +42,11 @@ G.ABILITIES = A;
 G.art = (n) => { const a = A[n] || {}; return a.art ? `../art/spells/${a.art}.webp` : a.icon && !a.face ? `../art/icons/${a.icon}.webp` : ''; };
 // The big and the small row of his cooldown display.
 G.WATCH = [['Shank', 'Ghostly Strike', 'Premeditation', 'Preparation', 'Death Mark', 'Slice and Dice', 'Garrote', 'Rupture'], ['Sprint', 'Blind', 'Gouge', 'Kidney Shot', 'Kick', 'Feint', 'Evasion', 'Vanish']];
-// 3 x 12 buttons, then 3 x 8: [ability, key]. s- = with Shift, M3 = the middle button, M4 and M5 = the side buttons.
-// A browser hears of no other mouse buttons, so the last of his have a key of the keyboard here.
+// 3 x 12 buttons, then 3 x 8: [ability, key]. s- = with Shift, M3 = the middle button, M4 and M5 = the side buttons (back, forward), WU and WD = the wheel.
 G.BARS = [
-  ['Expose Armor', 's-KeyQ'], ['Stealth', 's-KeyE'], ['Kick', 's-KeyR'], ['Kidney Shot', 's-KeyF'], ['Thistle Tea', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Vanish', 'Digit5'], ['', 's-Digit5'], ['Find Herbs', 's-KeyT'], ['Crystal Charge', 'KeyT'],
-  ['Eviscerate', 'KeyQ'], ['Ghostly Strike', 'KeyE'], ['Garrote', 'KeyR'], ['Gouge', 'KeyF'], ['Death Mark', 'Digit1'], ['Feint', 'Digit2'], ['Rupture', 'Digit3'], ['Sprint', 'Digit4'], ['Ambush', 's-M4'], ['Hemorrhage', 'M4'], ['Preparation', 's-M3'], ['Cheap Shot', 'M3'],
-  ['Backstab', 'KeyZ'], ['Sinister Strike', 's-KeyZ'], ['Premeditation', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Slice and Dice', 'KeyV'], ['Evasion', 's-KeyV'], ['Blind', 'KeyB'], ['Sap', 's-KeyB'], ['Distract', 's-M5'], ['Shank', 'M5'], ['Find Minerals', 's-KeyG'], ['SAF-T Clever Dynamite', 'KeyG'],
+  ['Expose Armor', 's-KeyQ'], ['Stealth', 's-KeyE'], ['Kick', 's-KeyR'], ['Kidney Shot', 's-KeyF'], ['Thistle Tea', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Vanish', 'Digit5'], ['', 's-Digit5'], ['Find Herbs', 's-WU'], ['Crystal Charge', 'WU'],
+  ['Eviscerate', 'KeyQ'], ['Ghostly Strike', 'KeyE'], ['Garrote', 'KeyR'], ['Gouge', 'KeyF'], ['Death Mark', 'Digit1'], ['Feint', 'Digit2'], ['Rupture', 'Digit3'], ['Sprint', 'Digit4'], ['Ambush', 's-M5'], ['Hemorrhage', 'M5'], ['Preparation', 's-M3'], ['Cheap Shot', 'M3'],
+  ['Backstab', 'KeyZ'], ['Sinister Strike', 's-KeyZ'], ['Premeditation', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Slice and Dice', 'KeyV'], ['Evasion', 's-KeyV'], ['Blind', 'KeyB'], ['Sap', 's-KeyB'], ['Distract', 's-M4'], ['Shank', 'M4'], ['Find Minerals', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
   ['Healing Potion', ''], ['', ''], ['', ''], ['Major Frenzy Potion', ''], ...Array(20).fill(['', '']),
 ];
 })(globalThis.GAME);

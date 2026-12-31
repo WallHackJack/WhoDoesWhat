@@ -6,12 +6,15 @@ const R = REPLAY, { cl, ease, lerp } = R, PI = Math.PI, TAU = PI * 2, any = (l) 
 const MX = -10, MZ = 12, RIM = 51.5, SEAM = 1.832, FLAT = PI - .2, RI = 35.8, IX = MX - 2; // the platform and its two ramps, as in replay/fights/sonya/fight.js
 const ramp = (x, z) => Math.hypot(x - IX, z - MZ) > RI && Math.abs(Math.atan2(z - MZ, x - MX)) > SEAM;
 G.ground = (x, z) => (ramp(x, z) ? -8 * cl((Math.abs(Math.atan2(z - MZ, x - MX)) - SEAM) / (FLAT - SEAM)) : 0);
-const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, REACH = 6.5, RUN = 7, LEAD = 6;
+const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, REACH = 6.5, RUN = 7, LEAD = 6, TRAP = 4;
+// What each thing did to a raider in leather in three nights of logs, after armor: a Barrage 3,540 and thrown about 38 yards unless rooted, its pool 515 a second, a Fan 1,850
+// and five bleeds of 1,230, a beam 1,700 a second, a kick 970, the dark 142 a second, a Spirit's Sphere 475. A trap itself does nothing but root everybody within 4 yards for 6 seconds.
+// Healers gave whoever had been hit some 100 to 350 health a second.
 const CAST = { 'Shadow Barrage': '#e04dff', 'Enveloping Shadows': '#6a4dff', 'Fan of Knives': '#ff4a5e', 'Forceful Kick': '#ffb14a', 'Shadow Strike': '#b04dff' };
 
 G.sim = (plan, how) => {
   const F = R.fight, { units, raid, D } = F, me = plan.me, boss = units[0], flawless = how.mates === 'flawless', random = how.aims === 'random';
-  const avatar = units.find((u) => u.name === 'Avatar of Vengeance'), statues = units.filter((u) => u.name === 'Guardian Effigy');
+  const avatar = units.find((u) => u.name === 'Avatar of Vengeance'), statues = units.filter((u) => u.name === 'Guardian Effigy'), spirits = units.filter((u) => u.name === 'Spirit of Vengeance');
   const gone = D.casts.filter((c) => c[2] === 'Assimilate' && c[1] === 'done').map((c) => c[0])[0] || 1e9, baseActs = boss.acts.slice(), traps = R.traps, late = traps.map((w) => w.traps.map((q) => q.late));
   const g = { plan, how, F, me };
   let hitAt = 0;
@@ -21,12 +24,12 @@ G.sim = (plan, how) => {
   g.reset = () => {
     hitAt = 0; g.t = -LEAD; g.now = 0; g.over = null; g.floats = []; g.went = []; g.error = null; g.fx = []; g.dealt = units.map(() => 0); g.done = raid.map(() => 0); g.wounds = units.map(() => ({}));
     boss.acts = baseActs.slice(); boss.dies = 1e9; R.rays.length = 0; traps.forEach((w, k) => w.traps.forEach((q, n) => { q.late = late[k][n]; }));
-    g.mates = raid.map((r, i) => { const p = F.at(r.g, 0); return { i, x: p.x, z: p.z, ox: 0, oz: 0, f: p.f, d: 0, v: 0, hp: 1, hurt: 0, dead: null, last: -9, next: 9, melee: r.role === 'tank' || r.role === 'melee' }; });
+    g.mates = raid.map((r, i) => { const p = F.at(r.g, 0); return { i, x: p.x, z: p.z, ox: 0, oz: 0, f: p.f, d: 0, v: 0, hp: 1, hurt: 0, dead: null, last: -9, next: 9, root: -99, fly: null, melee: r.role === 'tank' || r.role === 'melee' }; });
     // the player starts where the one they stand in for did, but never on top of the boss
     const s = F.at(raid[me].g, -1), b = F.at(boss.g, 0); let dx = s.x - b.x, dz = s.z - b.z, d = Math.hypot(dx, dz) || 1; if (d < 22) { dx *= 22 / d; dz *= 22 / d; } let x = b.x + dx, z = b.z + dz; { const r = Math.hypot(x - MX, z - MZ), k = Math.min(1, 48 / r); x = MX + (x - MX) * k; z = MZ + (z - MZ) * k; }
-    g.P = { x, z, y: 0, vy: 0, f: Math.atan2(-(b.z - z), b.x - x), d: 0, v: 0, hp: 7178, max: 7178, energy: 100, points: 0, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: 'Stealth', hidden: 1e9, foe: 0, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, root: -99, dead: null, air: false };
+    g.P = { x, z, y: 0, vy: 0, f: Math.atan2(-(b.z - z), b.x - x), d: 0, v: 0, hp: 7178, max: 7178, energy: 100, points: 0, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: false, hidden: 0, foe: 0, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, root: -99, dead: null, air: false };
     g.barrages = plan.blasts.map((q) => ({ ...q, set: false })); g.fans = plan.fans.map((q) => ({ ...q, set: false })); g.kicks = plan.kicks.map((q) => ({ ...q })); g.calls = plan.rays.map((q) => ({ ...q }));
-    g.nextHeal = 0; g.poolAt = 0; g.gnaw = 0; g.queued = null; g.shake = null; g.boss = bossAt(-1);
+    g.nextHeal = 0; g.poolAt = 0; g.spheres = []; for (const u of spirits) { u.acts = []; u.spot = null; } g.gnaw = 0; g.queued = null; g.shake = null; g.boss = bossAt(-1);
   };
   const night = (t) => plan.nights.find((q) => t >= q.t && t < q.e);
   g.night = night;
@@ -39,9 +42,9 @@ G.sim = (plan, how) => {
     for (const q of g.fans || []) if (q.set && t >= q.s && t < q.t + 4) { const k = t < q.t + .5 ? 1 : Math.max(0, 1 - (t - q.t - .5) * 16 / (Math.hypot(q.x - p.x, q.z - p.z) || 1)); p.x = lerp(p.x, q.x, k); p.z = lerp(p.z, q.z, k); }
     return p;
   }
-  g.state = (u, t) => (u.i ? Object.assign(F.at(u.g, t), { seen: 1 }) : g.boss);
+  g.state = (u, t) => (u.spot ? u.spot : u.i ? Object.assign(F.at(u.g, t), { seen: 1 }) : g.boss);
   g.up = (u, t = g.t) => (u.i === 0 ? !(night(t) || g.over === 'won') && g.boss.seen > .5 : F.here(u, t) && u.name !== 'Guardian Effigy' && t < gone && t >= u.from);
-  g.foes = () => units.filter((u) => u.model && !u.hide && g.up(u));
+  g.foes = () => units.filter((u) => u.model && !u.hide && u.name !== 'Spirit of Vengeance' && g.up(u));
   g.life = (u) => (u.i === avatar?.i ? cl(1 - g.dealt[u.i] / (plan.pool[u.i] || 1), .01, 1) : cl(1 - g.dealt[u.i] / (plan.pool[u.i] || 1), u.i ? .01 : 0, 1));
 
   // ---- damage by the player ----
@@ -65,21 +68,27 @@ G.sim = (plan, how) => {
     deathMark(n, cap) { act(); g.wounds[g.P.foe].mark = { from: g.t, to: g.t + 6, n, sum: 0, cap: cap * (g.P.buffs["Elune's Light"] ? 1.08 : 1) * might() }; },
     gain(n) { g.P.points = Math.min(5, g.P.points + n); }, spent() { g.P.points = Math.random() < .6 ? 1 : 0; }, energy(n) { g.P.energy = cl(g.P.energy + n, 0, 100); },
     buff(name, len) { g.P.buffs[name] = { from: g.t, to: g.t + len }; }, heal(n) { g.P.hp = Math.min(g.P.max, g.P.hp + n); tell({ me: true, n: Math.round(n), heal: true }); },
-    hide(name, len) { g.P.stealth = name; g.P.hidden = g.t + len; g.P.auto = false; }, show() { g.P.stealth = false; },
+    hide(name, len) { if (name === 'Vanish') { g.P.root = -99; delete g.P.ills['Trap of Night']; } g.P.stealth = name; g.P.hidden = g.t + len; g.P.auto = false; }, show() { g.P.stealth = false; },
     refresh(but) { for (const n in g.P.cds) if (n !== but && G.ABILITIES[n] && G.ABILITIES[n].art && !/Shadowmeld|Elune|Breadth|Potion|Charge|Dynamite/.test(n)) delete g.P.cds[n]; },
   });
   // Why something can't be pressed now, or ''
   g.why = (a) => {
     const P = g.P, t = g.t, w = P.foe >= 0 && units[P.foe]; if (P.dead) return 'You are dead'; if (a.dagger) return 'Must have a Dagger equipped in the main hand'; if (a.no) return a.no; if (a.count && (P.used[a.name] || 0) >= a.count) return 'No charges remain';
     if (g.left(a.name) > 0 && !(a.name === 'Stealth' && P.stealth)) return 'Ability is not ready yet'; if (a.gcd !== false && P.gcd > t) return ' '; if (a.calm && t >= 0 && !P.stealth) return "You can't do that while in combat";
-    if (a.foe) { if (!w || !g.up(w)) return 'You have no target'; if (a.open && !P.stealth && !(a.name === 'Garrote' || a.name === 'Ambush' ? P.buffs['Ghostly Strike'] : 0)) return 'You must be in Stealth'; if (a.ends && !P.points) return 'That ability requires combo points'; }
+    if (a.foe) { if (!w || !g.up(w)) return 'You have no target'; if (a.open && !P.stealth && !(a.name === 'Garrote' || a.name === 'Ambush' ? P.buffs['Ghostly Strike'] : 0)) return 'Must be in Stealth'; if (a.ends && !P.points) return 'That ability requires combo points'; }
     if (a.cost && P.energy < a.cost) return 'Not enough energy'; if (a.foe) { if (far(P.foe) > g.reach(a)) return 'Out of range'; if (!facing(P.foe)) return 'Target needs to be in front of you'; if (a.back && !behind(P.foe)) return 'You must be behind your target'; }
     return '';
+  };
+  // How its button looks: 'no' = can't be used at all now, 'far' = out of range, 'off' = wrong side or not facing, 'poor' = energy, '' = ready (or only waiting for its cooldown)
+  g.look = (a) => {
+    const P = g.P, w = P.foe >= 0 && units[P.foe]; if (P.dead || g.over || a.dagger || a.no || a.count && (P.used[a.name] || 0) >= a.count || a.calm && g.t >= 0 && !P.stealth) return 'no';
+    if (a.foe && (!w || !g.up(w)) || a.open && !P.stealth && !(a.name === 'Garrote' && P.buffs['Ghostly Strike']) || a.ends && !P.points) return 'no'; if (a.foe && far(P.foe) > g.reach(a)) return 'far';
+    return a.cost && P.energy < a.cost ? 'poor' : a.foe && (!facing(P.foe) || a.back && !behind(P.foe)) ? 'off' : '';
   };
   g.left = (name) => { const a = G.ABILITIES[name], c = g.P.cds[a && a.group || name]; return c ? Math.max(0, c.to - g.t) : 0; };
   g.press = (name) => {
     const a = G.ABILITIES[name], P = g.P; if (!a || g.over) return; const no = g.why(a);
-    if (no) { if (no !== ' ') { say(no); went(name, true); } else if (P.gcd - g.t < .5) g.queued = { name, t: g.t }; return; }
+    if (no) { if (no === ' ' && P.gcd - g.t < .5) { g.queued = { name, t: g.t }; return; } const why = no === ' ' ? 'Ability is not ready yet' : no; say(why); went(name, why); return; }
     went(name, false); const early = a.foe && !a.hush && g.t < 0; if (early) g.t = 0; // opening on her starts the fight
     P.energy -= a.cost || 0; if (a.gcd !== false) P.gcd = g.t + 1; if (a.cd) P.cds[a.group || a.name] = { from: g.t, to: g.t + a.cd }; if (a.count) P.used[name] = (P.used[name] || 0) + 1;
     if (a.immune) { act(); miss(P.foe, name, 'Immune'); } else { g.ABIL = a; a.use(g, P.points); }
@@ -90,7 +99,9 @@ G.sim = (plan, how) => {
 
   // ---- damage to the player and the others ----
   const wound = (n, by, crush) => { const P = g.P; if (P.dead || g.over === 'won') return; P.hp -= n; P.stealth = false; tell({ me: true, n: Math.round(n), name: by, big: crush }); if (P.hp <= 0) { P.hp = 0; P.dead = { t: g.t, by }; P.auto = false; g.over = 'lost'; g.ended = g.now; } };
-  const wrong = (i, share, by) => { const m = g.mates[i]; if (m.dead || flawless) return; tell({ mate: i, n: Math.round(share * raid[i].max), name: by, big: true }); if (!random) return; m.hurt += share; if (m.hurt >= 1) m.dead = { t: g.t }; };
+  const wrong = (i, share, by, mine) => { const m = g.mates[i]; if (m.dead || flawless && !mine) return; tell({ mate: i, n: Math.round(share * raid[i].max), name: by, big: true }); if (!random && !mine) return; m.hurt += share; if (m.hurt >= 1) { if (random) m.dead = { t: g.t }; else m.hurt = .95; } };
+  // Thrown away from a place: `far` yards in `time` seconds, through the air
+  const thrown = (q, far, time, a = Math.atan2(-(g.P.z - q.z), g.P.x - q.x)) => { const P = g.P; if (P.dead || P.root > g.t) return; P.pushed = { a, t: g.t, time, v: far / time / .8 }; P.vy = 12 * time; P.air = true; };
   const near = (p, q, r) => Math.hypot(p.x - q.x, p.z - q.z) < r, living = () => raid.map((_, i) => i).filter((i) => (i === me ? !g.P.dead : alive(i)));
   // The raiders who get it wrong: those of the log, or in a random fight as many, whoever is closest.
   const clumsy = (q, n) => (random ? living().filter((i) => i !== me && raid[i].role !== 'tank').sort((a, b) => Math.hypot(g.mates[a].x - q.x, g.mates[a].z - q.z) - Math.hypot(g.mates[b].x - q.x, g.mates[b].z - q.z)).slice(0, n) : q.bad);
@@ -100,25 +111,37 @@ G.sim = (plan, how) => {
     const P = g.P;
     for (const q of g.barrages) {
       if (!q.set && t >= q.s - .05) { q.set = true; if (random) { const p = pos(any(living())); q.x = p.x; q.z = p.z; } q.bad = flawless ? [] : clumsy(q, q.bad.length); boss.acts.push({ act: 'barrage', t: q.s, to: q.t + .15 }); }
-      if (!q.hit && t >= q.t) { q.hit = true; if (near(P, q, BLAST)) wound(3535 * roll(), 'Shadow Barrage', true); for (const i of q.bad) wrong(i, .55, 'Shadow Barrage'); g.shake = { at: g.now, k: .55 }; }
-      if (q.hit && t > q.t + 1 && near(P, q, POOL) && t >= (g.poolAt || 0) || q.hit && g.poolAt > t + 2) { g.poolAt = t + 1; if (near(P, q, POOL)) wound(420 * roll(), 'Shadow Barrage'); }
+      if (!q.hit && t >= q.t) { q.hit = true; if (near(P, q, BLAST)) { wound(3540 * roll(), 'Shadow Barrage', true); thrown(q, 38, 1.25); } for (const i of living()) if (i !== me && !q.bad.includes(i) && g.mates[i].root > t && near(g.mates[i], q, BLAST)) wrong(i, .5, 'Shadow Barrage', true); for (const i of q.bad) { wrong(i, .55, 'Shadow Barrage'); const m = g.mates[i]; if (random && !flawless && m.root < t) { const d = Math.hypot(m.x - q.x, m.z - q.z) || 1; m.fly = { t, x: (m.x - q.x) / d * 30, z: (m.z - q.z) / d * 30 }; } } g.shake = { at: g.now, k: .55 }; }
     }
+    // the puddles her Barrages leave stay for the whole fight
+    if (!P.air && g.barrages.some((q) => q.hit && t > q.t + .6 && near(P, q, POOL))) { P.ills['Shadow Pool'] = { from: t, to: t + .2, art: 1305053, bare: true }; if (t >= g.poolAt) { g.poolAt = t + 1; wound(515, 'Shadow Pool'); } }
     for (const q of g.fans) {
       if (!q.set && t >= q.s - 1.2) { q.set = true; if (random) { const l = living().filter((i) => raid[i].role !== 'tank'), p = pos(any(l.length ? l : [me])); q.x = p.x; q.z = p.z; } q.bad = flawless ? [] : clumsy(q, q.bad.length); boss.acts.push({ act: 'fan', t: q.t }); q.from = F.at(boss.g, q.s - .1); }
-      if (!q.hit && t >= q.t) { q.hit = true; if (near(P, q, FAN)) { wound(2100 * roll(), 'Fan of Knives', true); if (!P.dead) P.ills['Fan of Knives'] = { from: t, to: t + 15, next: t + 3, art: 1292396 }; } for (const i of q.bad) wrong(i, .32, 'Fan of Knives'); }
+      if (!q.hit && t >= q.t) { q.hit = true; if (near(P, q, FAN)) { wound(1850 * roll(), 'Fan of Knives', true); if (!P.dead) P.ills['Fan of Knives'] = { from: t, to: t + 15.1, next: t + 3, art: 1292396 }; } for (const i of q.bad) wrong(i, .32, 'Fan of Knives'); }
     }
-    for (const q of g.kicks) if (!q.hit && t >= q.t) { q.hit = true; const b = g.boss, d = Math.hypot(P.x - b.x, P.z - b.z), a = Math.atan2(-(P.z - b.z), P.x - b.x); if (d < 8 && off(a, b.f) < 1) { wound(1300 * roll(), 'Forceful Kick', true); P.pushed = { a, t, v: 24 }; P.vy = 9; } }
+    for (const q of g.kicks) if (!q.hit && t >= q.t) { q.hit = true; const b = g.boss, d = Math.hypot(P.x - b.x, P.z - b.z), a = Math.atan2(-(P.z - b.z), P.x - b.x); if (d < 8 && off(a, b.f) < 1) { wound(970 * roll(), 'Forceful Kick', true); thrown(b, 20, .8, a); } }
     for (const q of g.calls) {
       if (!q.set && t >= q.t) { q.set = true; const w = random || q.who < 0 ? any(living().filter((i) => raid[i].role !== 'tank').concat(random ? [] : [])) : q.who; q.who = w === undefined ? me : w; const p = pos(q.who); q.x = p.x; q.z = p.z; q.path = []; q.bad = flawless ? [] : clumsy(q, q.bad.length); q.s = q.t + 3; q.e = q.s + 10; if (q.who === me) P.ills['Mark of the Raven'] = { from: t, to: q.e, art: 1310753, long: 13 };
         R.rays.push({ u: q.u, s: q.s, e: q.e, who: q.who, end: (at) => q.path[cl(Math.round((at - q.s) * 20), 0, q.path.length - 1)] || { x: q.x, z: q.z } }); }
       if (q.set && t >= q.s && t < q.e) { const gone = q.who === me ? P.dead : g.mates[q.who].dead, p = pos(q.who); if (!gone) { const d = Math.hypot(p.x - q.x, p.z - q.z), k = Math.min(1, 4 * g.dt / (d || 1)); if (d > .3) { q.x += (p.x - q.x) * k; q.z += (p.z - q.z) * k; } } const n = Math.round((t - q.s) * 20); while (q.path.length <= n) q.path.push({ x: q.x, z: q.z });
         if (t >= (q.burn || q.s)) { q.burn = t + 1; if (near(P, q, BEAM)) wound(1700 * roll(), 'Mark of the Raven', true); for (const i of q.bad) if (q.burns > 0 && near(g.mates[i], q, BEAM + 1.5)) { q.burns--; wrong(i, .26, 'Mark of the Raven'); } if (random && q.burns <= 0) q.bad = []; } }
     }
-    const n = night(t); if (n && t >= (g.gnaw || 0) || g.gnaw > t + 2) { g.gnaw = t + 1; if (n) wound(140, 'Deepening Shadows'); }
-    const w = traps.find((q) => t >= q.from + .8 && t < q.to - .6); if (w && !P.air && P.root < t) for (const q of w.traps) if (q.late < 9 && near(P, q, 1.3)) { q.late = 1e9; wound(3000 * roll(), 'Trap of Night', true); P.root = t + 3; /* what a trap does is by feel: no log has one going off */ P.ills['Trap of Night'] = { from: t, to: t + 3, art: 1305350 }; }
-    for (const k in P.ills) { const q = P.ills[k]; if (t >= q.to) delete P.ills[k]; else if (q.next && t >= q.next) { q.next += 3; wound(640 * roll(), k); } }
+    const n = night(t); if (n && t >= (g.gnaw || 0) || g.gnaw > t + 2) { g.gnaw = t + 1; if (n) wound(138 + Math.random() * 7, 'Deepening Shadows'); }
+    const w = traps.find((q) => t >= q.from + .8 && t < q.to - .6); if (w && !P.air && P.root < t) for (const q of w.traps) if (q.late < 9 && near(P, q, 1.3)) { q.late = 1e9; P.root = t + 6; P.pushed = null; P.stealth = false; P.ills['Trap of Night'] = { from: t, to: t + 6, art: 1305350 }; tell({ me: true, word: 'Rooted', name: 'Trap of Night', big: true }); for (const m of g.mates) if (m.i !== me && !m.dead && near(m, P, TRAP)) { m.root = t + 6; tell({ mate: m.i, word: 'Rooted', name: 'Trap of Night' }); } break; }
+    for (const k in P.ills) { const q = P.ills[k]; if (t >= q.to) delete P.ills[k]; else if (q.next && t >= q.next) { q.next += 3; wound(1230 * roll(), k); } }
     // the healers
-    if (!P.dead && P.hp < P.max) { P.hp = Math.min(P.max, P.hp + 90 * g.dt); if (P.hp < P.max * .8 && !g.nextHeal) g.nextHeal = t + 1.1 + Math.random() * 1.3; if (g.nextHeal && t >= g.nextHeal) { g.nextHeal = 0; if (living().some((i) => i !== me && raid[i].role === 'healer')) g.heal(1500 * roll()); } }
+    if (!P.dead && P.hp < P.max) { if (P.hp < P.max * .85 && !g.nextHeal) g.nextHeal = t + (P.hp < P.max * .4 ? 2 : 3) + Math.random() * 2; if (g.nextHeal && t >= g.nextHeal) { g.nextHeal = 0; if (living().some((i) => i !== me && raid[i].role === 'healer')) g.heal(950 * roll()); } }
+    ghosts(t);
+  }
+
+  // The Avatar's Spirits: each comes up beside a raider and sends a Shadow Sphere at whoever is closest to it, every 2.4 seconds.
+  function ghosts(t) {
+    for (const u of spirits) { if (t < u.from - 1.2 || t >= gone) continue;
+      if (!u.spot) { const l = living(), p = pos(l.length ? any(l) : me); let x = p.x, z = p.z; for (let k = 0; k < 12; k++) { const a = Math.random() * TAU, r = 4 + Math.random() * 4; x = p.x + Math.cos(a) * r; z = p.z + Math.sin(a) * r; if (Math.hypot(x - MX, z - MZ) < 34 && !statues.some((s) => { const o = F.at(s.g, t); return Math.hypot(x - o.x, z - o.z) < 4; })) break; } u.spot = { x, z, f: Math.atan2(-(p.z - z), p.x - x), d: 0, v: 0, h: 1, seen: 1 }; u.next = u.from + .4; }
+      const s = u.spot, l = living(); if (!l.length) continue; const who = l.reduce((a, b) => (Math.hypot(pos(b).x - s.x, pos(b).z - s.z) < Math.hypot(pos(a).x - s.x, pos(a).z - s.z) ? b : a)), p = pos(who); s.f = R.turn(s.f, Math.atan2(-(p.z - s.z), p.x - s.x), Math.min(1, g.dt * 6));
+      if (t >= u.next) { u.next = t + 2.4; u.acts.push({ act: 'cast', t }); g.spheres.push({ u: u.i, who, t, x: s.x, z: s.z, to: t + Math.max(.25, Math.hypot(p.x - s.x, p.z - s.z) / 22) }); } }
+    for (const q of g.spheres) if (!q.hit && t >= q.to) { q.hit = true; if (q.who === me) wound(475 * (.85 + Math.random() * .3), 'Shadow Sphere'); }
+    if (g.spheres.length && t > g.spheres[0].to + 1) g.spheres.shift();
   }
 
   // ---- the others: the log's way, but out of what is bad if they know better ----
@@ -128,6 +151,8 @@ G.sim = (plan, how) => {
     for (const m of g.mates) {
       const i = m.i; if (i === me) continue; const l = F.at(raid[i].g, t); if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead) m.dead = null;
       if (m.dead) { m.v = 0; continue; }
+      if (m.root > t) { m.v = 0; m.ox = m.x - l.x; m.oz = m.z - l.z; m.hurt = Math.max(0, m.hurt - .07 * dt); m.hp = cl((flawless || random ? .55 + .45 * (F.down(i, t) ? 1 : l.h) : l.h) - m.hurt); continue; }
+      if (m.fly) { if (t < m.fly.t + 1.2) { m.ox += m.fly.x * dt; m.oz += m.fly.z * dt; } else m.fly = null; }
       const steer = flawless || random; let x = l.x, z = l.z;
       if (steer) {
         let wx = 0, wz = 0, run = false; const cx = l.x + m.ox, cz = l.z + m.oz;
@@ -136,9 +161,10 @@ G.sim = (plan, how) => {
         else { const o = Math.hypot(m.ox, m.oz), k = o ? Math.max(0, 1 - 5 * dt / o) : 0, nx = l.x + m.ox * k, nz = l.z + m.oz * k; if (!bad.some((h) => !h.bad.includes(i) && Math.hypot(nx - h.q.x, nz - h.q.z) < h.r + .3)) { m.ox *= k; m.oz *= k; } }
         x = l.x + m.ox; z = l.z + m.oz; const r = Math.hypot(x - MX, z - MZ); if (r > 50 && Math.hypot(l.x - MX, l.z - MZ) < 50) { x = MX + (x - MX) * 50 / r; z = MZ + (z - MZ) * 50 / r; m.ox = x - l.x; m.oz = z - l.z; }
       }
+      else if (m.ox || m.oz) { const o = Math.hypot(m.ox, m.oz), k = Math.max(0, 1 - 6 * dt / (o || 1)); m.ox *= k; m.oz *= k; x += m.ox; z += m.oz; } // back to its place after a trap
       const step = Math.hypot(x - m.x, z - m.z), v = step / (dt || 1e-3); m.v = lerp(m.v, Math.min(v, 14), Math.min(1, dt * 12)); m.d += Math.min(step, 1);
       const face = m.v > 2.5 && step > .001 ? Math.atan2(-(z - m.z), x - m.x) : l.f; m.f = R.turn(m.f, face, Math.min(1, dt * 12)); m.x = x; m.z = z; m.hurt = Math.max(0, m.hurt - .07 * dt);
-      m.hp = steer ? cl((.55 + .45 * (F.down(i, t) ? 1 : l.h)) - m.hurt) : l.h;
+      m.hp = steer ? cl((.55 + .45 * (F.down(i, t) ? 1 : l.h)) - m.hurt) : cl(l.h - m.hurt);
     }
     // what they do to the enemies, as in the log
     const l = plan.hits; for (; hitAt < l.length && l[hitAt][0] <= t; hitAt++) { const h = l[hitAt], m = g.mates[h[1]]; if (m.dead) continue; g.dealt[h[7]] += h[2]; g.done[h[1]] += h[2]; if (!(h[4] & 2)) { m.last = h[0]; const u = units[h[7]]; if (!m.melee && F.here(u, t)) g.fx.push({ kind: 'bolt', t: h[0], i: h[1], u: h[7] }); } }
@@ -149,7 +175,7 @@ G.sim = (plan, how) => {
   // ---- the player ----
   function player(dt, keys) {
     const P = g.P, t = g.t; if (P.dead) { P.v = 0; return; } let fx = 0, fz = 0; const c = Math.cos(P.f), s = -Math.sin(P.f), fwd = keys.fwd - keys.back, side = keys.right - keys.left;
-    if (P.pushed) { const k = Math.min(1, (t - P.pushed.t) / .6); if (k >= 1) P.pushed = null; else { fx = Math.cos(P.pushed.a) * P.pushed.v * (1 - k * .4); fz = -Math.sin(P.pushed.a) * P.pushed.v * (1 - k * .4); } }
+    if (P.pushed) { const k = Math.min(1, (t - P.pushed.t) / P.pushed.time); if (k >= 1) P.pushed = null; else { fx = Math.cos(P.pushed.a) * P.pushed.v * (1 - k * .4); fz = -Math.sin(P.pushed.a) * P.pushed.v * (1 - k * .4); } }
     else if (P.root < t && (fwd || side)) { const n = Math.hypot(fwd, side), sp = (fwd < 0 ? 4.5 : RUN) * (P.buffs.Sprint ? 1.7 : 1) * (P.stealth && !P.buffs.Sprint ? .8 : 1) * (night(t) ? 1 : 1); fx = (c * fwd - s * side) / n * sp; fz = (s * fwd + c * side) / n * sp; if (P.stealth === 'Shadowmeld') P.stealth = false; }
     let x = P.x + fx * dt, z = P.z + fz * dt; const r = Math.hypot(x - MX, z - MZ); if (r > RIM) { x = MX + (x - MX) * RIM / r; z = MZ + (z - MZ) * RIM / r; }
     for (const u of statues) { const p = F.at(u.g, t), d = Math.hypot(x - p.x, z - p.z); if (d < 3.2) { x = p.x + (x - p.x) * 3.2 / (d || 1); z = p.z + (z - p.z) * 3.2 / (d || 1); } }
@@ -158,8 +184,8 @@ G.sim = (plan, how) => {
     P.energy = Math.min(100, P.energy + 10 * dt); if (P.stealth && t > P.hidden) P.stealth = false; for (const k in P.buffs) if (t >= P.buffs[k].to) delete P.buffs[k];
     if (P.foe >= 0 && !g.up(units[P.foe])) { const away = P.foe; if (away !== 0 || g.over) { P.foe = 0; } } if (g.queued && P.gcd <= t) { const q = g.queued; g.queued = null; if (t - q.t < .5) g.press(q.name); }
     // auto attack, both hands
-    const quick = P.buffs['Slice and Dice'] ? 1.3 : 1, can = P.auto && t >= 0 && !P.stealth && P.foe >= 0 && g.up(units[P.foe]) && far(P.foe) <= REACH && facing(P.foe);
-    if (can) for (const [k, every, n] of [['mh', 2.6, 210], ['oh', 1.5, 57]]) if (t >= P[k]) { P[k] = t + every / quick; act(); const q = Math.random(), front = !behind(P.foe); if (q < (k === 'oh' ? .13 : .08)) miss(P.foe, 'Melee', 'Miss'); else if (q < (front ? .22 : .1)) miss(P.foe, 'Melee', front && Math.random() < .6 ? 'Parry' : 'Dodge'); else { const big = Math.random() < crit(); deal(P.foe, n * might() * roll() * (big ? 2 : 1), 'Melee', { big }); poison(P.foe); if (k === 'mh' && shaman && Math.random() < .2) deal(P.foe, 330 * roll(), 'Melee', { extra: true }); } }
+    const quick = P.buffs['Slice and Dice'] ? 1.3 : 1, can = P.auto && t >= 0 && P.foe >= 0 && g.up(units[P.foe]) && far(P.foe) <= REACH && facing(P.foe);
+    if (can) P.stealth = false; if (can) for (const [k, every, n] of [['mh', 2.6, 210], ['oh', 1.5, 57]]) if (t >= P[k]) { P[k] = t + every / quick; act(); const q = Math.random(), front = !behind(P.foe); if (q < (k === 'oh' ? .13 : .08)) miss(P.foe, 'Melee', 'Miss'); else if (q < (front ? .22 : .1)) miss(P.foe, 'Melee', front && Math.random() < .6 ? 'Parry' : 'Dodge'); else { const big = Math.random() < crit(); deal(P.foe, n * might() * roll() * (big ? 2 : 1), 'Melee', { big }); poison(P.foe); if (k === 'mh' && shaman && Math.random() < .2) deal(P.foe, 330 * roll(), 'Melee', { extra: true }); } }
     P.next = can ? Math.min(P.mh, P.oh) - t : 9;
   }
   const shaman = raid.some((r, i) => i !== me && r.cls === 'Shaman' && r.role !== 'ranged');

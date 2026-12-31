@@ -64,7 +64,10 @@ G.prepare = (P, me) => {
   D.len = LEN + MORE; const S = P.spells, name = (h) => S[h[3]], WRONG = /^(Shadow Barrage|Fan of Knives|Mark of the Raven)$/;
   D.raid = P.raid.map((r) => ({ ...r, at: again(r.at.length ? r.at : [[0, ...P.c, 0, 1]]), ...(r.dead && { dead: r.dead.map((d) => [d[0], d[1] >= LEN - 1 ? 1e9 : d[1], ...d.slice(2)]) }) }));
   const lost = D.raid[me]; D.raid[me] = { ...lost, name: 'You', cls: 'Rogue', spec: 'Subtlety', role: 'melee', max: 7178, color: '#fff468', body: 'leather', race: 'Night Elf', dead: undefined };
-  D.units = P.units.map((u, i) => i === 0 || u.name === 'Guardian Effigy' ? { ...u, to: LEN + MORE, died: false, at: again(u.at) } : u);
+  D.units = P.units.map((u, i) => i === 0 || u.name === 'Guardian Effigy' ? { ...u, to: LEN + MORE, died: false, at: again(u.at) } : u.name === 'Spirit of Vengeance' ? { ...u, name: 'left out', hide: true } : u);
+  // The Avatar calls a Spirit 7.6 seconds after it rises, then one every 4.9, until she takes them all back (three nights of logs). Where they stood isn't in a log, so the game puts them near a raider.
+  const avatar = P.units.find((u) => u.name === 'Avatar of Vengeance'), back = P.casts.filter((c) => c[2] === 'Assimilate' && c[1] === 'done').map((c) => c[0])[0] || (avatar ? avatar.to : 0);
+  if (avatar) for (let t = avatar.from + 7.6; t < back - 1; t += 4.9) D.units.push({ name: 'Spirit of Vengeance', max: 1, from: t, to: back, died: false, at: [[t, ...P.c, 0, 1]] });
   const hits = again(P.hits), all = again(P.casts), wrong = again(P.hurt), done = (n) => all.filter((c) => c[2] === n && c[1] === 'done').map((c) => c[0]), start = (n, t) => { const c = all.findLast((q) => q[2] === n && q[1] === 'start' && q[0] < t && q[0] > t - 6); return c ? c[0] : t - .5; };
   const place = (t) => { const r = at(D.units[0].at, t); return { x: r[1] - P.c[0], z: P.c[1] - r[2] }; }, victims = (n, a, b) => [...new Set(wrong.filter((h) => name(h) === n && h[0] >= a && h[0] <= b && h[1] !== me).map((h) => h[1]))];
   const plan = { len: LEN, me, hits: hits.filter((h) => h[1] !== me && h[2] > 0).sort((a, b) => a[0] - b[0]), pool: P.units.map((u, i) => P.hits.reduce((s, h) => s + (h[7] === i ? h[2] : 0), 0)), lost: lost.name,
@@ -73,7 +76,7 @@ G.prepare = (P, me) => {
     kicks: done('Forceful Kick').map((t) => ({ t })), rays: all.filter((c) => c[2] === 'Mark of the Raven' && c[1] === 'start').map((c) => { const lap = laps.findLast((s) => c[0] >= from + s) || 0, q = (P.chase || []).find((k) => k[1] === c[3] && Math.abs(k[0] - c[0] + lap) < 1); return { t: c[0], u: c[3], who: q ? q[2] : -1, bad: victims('Mark of the Raven', c[0] + 2.8, c[0] + 13.5), burns: wrong.filter((h) => name(h) === 'Mark of the Raven' && h[0] > c[0] + 2.8 && h[0] < c[0] + 13.5 && h[1] !== me).length }; }),
     nights: done('Enveloping Shadows').map((t) => { const a = P.auras.filter((q) => q[1] === 'Deepening Shadows' && Math.abs(q[2] - t) < 2); return { s: start('Enveloping Shadows', t), t, e: a.length ? Math.max(...a.map((q) => q[3])) : t + 22 }; }) };
   // Places and people of these are the game's to choose, so the replay engine isn't told of them.
-  const OURS = /^(Shadow Barrage|Fan of Knives|Blink)$/; D.casts = all.filter((c) => !OURS.test(c[2])).sort((a, b) => a[0] - b[0]);
+  const OURS = /^(Shadow Barrage|Fan of Knives|Blink|Shadow Sphere)$/; D.casts = all.filter((c) => !OURS.test(c[2])).sort((a, b) => a[0] - b[0]);
   D.hurt = wrong.filter((h) => name(h) === 'Melee').sort((a, b) => a[0] - b[0]); D.hits = plan.hits.slice(); D.heals = []; D.press = P.press.filter((p) => p[0] < 0); D.auras = P.auras.filter((a) => /^(Deepening Shadows|Assimilate)$/.test(a[1]) && (a[0] < 0 || a[0] !== me)); plan.power = P.power || []; D.power = D.raid.map(() => ({ k: 0, max: 0, at: [] })); D.summons = P.summons;
   if (!D.auras.some((a) => a[1] === 'Deepening Shadows')) for (const q of plan.nights) D.auras.push([me, 'Deepening Shadows', q.t, q.e, 0, 0, []]);
   return { D, plan };
