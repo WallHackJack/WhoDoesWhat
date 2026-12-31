@@ -54,6 +54,7 @@ G.KIT = {
   'Major Frenzy Potion': { art: 1251940, cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.buff('Major Frenzy Potion', 30), hush: 1 },
   'Crystal Charge': { art: 15239, cd: 60, foe: 1, far: 30, gcd: false, group: 'bomb', count: 10, use: (g) => g.strike('Crystal Charge', 450, { sure: true, school: 4 }) },
   'SAF-T Clever Dynamite': { icon: 'inv_misc_bomb_06', cd: 60, foe: 1, far: 30, gcd: false, group: 'bomb', count: 5, use: (g) => g.strike('SAF-T Clever Dynamite', 400, { sure: true, school: 4 }) },
+  'Rewind': { icon: 'ability_evoker_rewind', gcd: false, hush: 1, says: 'Free, also when dead', about: 'Puts the whole fight back to 6 seconds earlier. Again for 6 more.', use: () => 0 }, // rewind.js does it
   'Find Herbs': { art: 2383, gcd: false, use: () => 0, hush: 1 }, 'Find Minerals': { art: 1302279, gcd: false, use: () => 0, hush: 1 },
 };
 // What those of them do to every hit: more crits, more damage.
@@ -61,6 +62,8 @@ G.kitCrit = (P) => (P.buffs["Elune's Light"] ? .1 : 0) + (P.buffs["Blackhand's B
 // Play this one.
 G.use = (id) => {
   const s = G.spec = G.SPECS[id] || Object.values(G.SPECS)[0], A = G.ABILITIES = { ...G.KIT, ...s.abilities }; for (const n in A) A[n].name = n;
+  // The eight buttons over the bars: F1 to F9 without F5, which reloads the page. Only a button without a key gets one, and only a key nobody has.
+  G.topKeys = (l) => { ['F1', 'F2', 'F3', 'F4', 'F6', 'F7', 'F8', 'F9'].forEach((k, i) => { const q = l[36 + i]; if (q && !q[1] && !l.some((o) => o[1] === k)) q[1] = k; }); };
   G.WATCH = s.watch; G.BARS = s.bars.slice(); while (G.BARS.length < 44) G.BARS.push(['', '']); s.color = WDW.CLASSES[s.cls].color; return s;
 };
 G.art = (n) => { const a = G.ABILITIES[n] || {}; return a.art ? `../art/spells/${a.art}.webp` : a.icon && !a.face ? `../art/icons/${a.icon}.webp` : ''; };
