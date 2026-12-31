@@ -7,7 +7,7 @@
 const R = REPLAY, { cl, lerp, hash } = R, ARCANE = 64, FIRE = 4, FROST = 16;
 const M = G.MAGE = {
   hp: 5345, mana: 7532, base: 1213, int: 440, power: 385, raid: 1.42, crit: .14, miss: .04, // crit: without talents; raid: what debuffs and others' buffs add
-  regen: 52, // a second, in a fight, whatever is being cast: Mage Armor and Arcane Meditation let all of it go on (the logs, blessings and totems in it)
+  regen: 40, // a second, in a fight, whatever is being cast: Mage Armor and Arcane Meditation let all of it go on. The logs have 52, 12.7 of it from Judgement of Wisdom (sim.js)
   evocation: 580, // a second (15 Evocations)
 };
 
