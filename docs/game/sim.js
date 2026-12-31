@@ -3,12 +3,12 @@
 (function (G) {
 'use strict';
 const R = REPLAY, { cl, ease, lerp } = R, PI = Math.PI, TAU = PI * 2, any = (l) => l[Math.random() * l.length | 0], off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-const RUN = 7, LEAD = 3;
+const RUN = 7;
 // Healers gave whoever had been hit some 100 to 350 health a second.
 
 G.sim = (plan, how) => {
   const F = R.fight, { units, raid, D } = F, me = plan.me, boss = units[0], flawless = how.mates === 'flawless', random = how.aims === 'random';
-  const B = G.boss, first = B.first || 0, REACH = B.reach, baseActs = units.map((u) => u.acts.slice()); let b = null, s = null; // the boss's own side of the fight and the spec's, each from its file
+  const LEAD = G.boss.lead || 3, B = G.boss, first = B.first || 0, REACH = B.reach, baseActs = units.map((u) => u.acts.slice()); let b = null, s = null; // the boss's own side of the fight and the spec's, each from its file
   const S = G.spec, START = Math.max(S.near || 6, B.start || 0) /* a big one can't be begun at from inside it */, powers = Object.entries(S.powers);
   const g = { plan, how, F, me, hears: [] }, hear = (kind, o) => { for (const f of g.hears) f(kind, o); }; // what grade.js and mark.js follow the player by
   // Something a boss put on the player, and bad luck, for awards.js; what `o` can say is in sonya.js.
@@ -20,13 +20,13 @@ G.sim = (plan, how) => {
   g.reset = () => {
     hitAt = 0; g.t = -LEAD; g.now = 0; g.over = null; g.floats = []; g.went = []; g.error = null; g.fx = []; g.dealt = units.map(() => 0); g.done = raid.map(() => 0); g.wounds = units.map(() => ({}));
     units.forEach((u, i) => { u.acts = baseActs[i].slice(); }); boss.dies = 1e9;
-    g.mates = raid.map((r, i) => { const p = F.at(r.g, 0); return { i, x: p.x, z: p.z, ox: 0, oz: 0, f: p.f, d: 0, v: 0, hp: 1, hurt: 0, dead: null, last: -9, next: 9, root: -99, fly: null, melee: r.role === 'tank' || r.role === 'melee' }; });
+    g.mates = raid.map((r, i) => { const p = b.whence ? b.whence(i, -LEAD) : F.at(r.g, 0); return { i, x: p.x, z: p.z, ox: 0, oz: 0, f: p.f, d: 0, v: 0, hp: 1, hurt: 0, dead: null, last: -9, next: 9, root: -99, fly: null, melee: r.role === 'tank' || r.role === 'melee' }; });
     // the player starts where the one they stand in for did, but close enough to her to open right away
-    const w = F.at(raid[me].g, -1), o = F.at(units[first].g, 0); let dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz) || 1; dx *= START / d; dz *= START / d; let x = o.x + dx, z = o.z + dz; [x, z] = b.keep(x, z, 3.5);
-    g.P = { x, z, y: 0, vy: 0, f: Math.atan2(-(o.z - z), o.x - x), d: 0, v: 0, hp: S.hp, max: S.hp, points: 0, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: false, hidden: 0, foe: first, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, safe: -99, root: -99, dead: null, air: false };
+    const w = F.at(raid[me].g, -1), o = F.at(units[first].g, 0); let dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz) || 1; dx *= START / d; dz *= START / d; let x = o.x + dx, z = o.z + dz; [x, z] = b.keep(x, z, 3.5); const w0 = b.march && b.march(-LEAD); if (w0) ({ x, z } = w0);
+    g.P = { x, z, y: 0, vy: 0, f: w0 ? w0.f : Math.atan2(-(o.z - z), o.x - x), d: 0, v: 0, hp: S.hp, max: S.hp, points: 0, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: false, hidden: 0, foe: first, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, safe: -99, root: -99, dead: null, air: false };
     for (const [k, q] of powers) g.P[k] = q.start; if (s.reset) s.reset(g.P);
     for (const u of units) if (u.live) Object.assign(u, { from: 1e9, dies: 1e9, show: [1e9, 1e9], acts: [], spot: null });
-    g.nextHeal = 0; b.reset(); g.queued = null; g.shake = null; g.boss = bossAt(-1); hear('reset');
+    g.nextHeal = 0; b.reset(); g.queued = null; g.shake = null; g.boss = bossAt(b.march ? -LEAD : -1); hear('reset');
   };
 
   // ---- where the boss is ----
@@ -74,8 +74,10 @@ G.sim = (plan, how) => {
   g.main = () => (typeof S.power === 'function' ? S.power(g.P) : S.power); g.kind = (a) => a.power || g.main(); g.most = (k) => (typeof S.powers[k].max === 'function' ? S.powers[k].max(g.P) : S.powers[k].max);
   const lacks = (a) => g.cost(a) > g.P[g.kind(a)], GCD = g.gcd = () => (S.gcd || 1.5) / (s.haste ? s.haste() : 1);
   // Why something can't be pressed now, or ''
+  // The player is still being run into the room (b.march): no step of their own yet, nothing on an enemy yet.
+  g.marching = () => !!b.march && g.t < 0 && !g.over;
   g.why = (a, on) => {
-    const P = g.P, t = g.t, w = P.foe >= 0 && units[P.foe]; if (P.dead) return 'You are dead'; if (P.held && t < P.held.to) return P.held.why || "Can't do that while incapacitated"; if (P.fled > t && !a.fearless) return 'You are fleeing'; if (a.dagger) return 'Must have a Dagger equipped in the main hand'; if (a.no) return a.no; if (a.count && (P.used[a.name] || 0) >= a.count) return 'No charges remain';
+    const P = g.P, t = g.t, w = P.foe >= 0 && units[P.foe]; if (P.dead) return 'You are dead'; if (a.foe && g.marching()) return 'Not yet'; if (P.held && t < P.held.to) return P.held.why || "Can't do that while incapacitated"; if (P.fled > t && !a.fearless) return 'You are fleeing'; if (a.dagger) return 'Must have a Dagger equipped in the main hand'; if (a.no) return a.no; if (a.count && (P.used[a.name] || 0) >= a.count) return 'No charges remain';
     if (g.left(a.name) > 0 && !(a.name === 'Stealth' && P.stealth)) return 'Ability is not ready yet'; if (a.gcd !== false && P.gcd > t) return ' '; if (a.calm && t >= 0 && !P.stealth) return "You can't do that while in combat"; if (s.why) { const no = s.why(a, on); if (no) return no; }
     if (a.foe) { if (!w || !g.up(w)) return 'You have no target'; if (a.open && !P.stealth && !(s.opens && s.opens(a))) return 'Must be in Stealth'; if (a.ends && !P.points) return 'That ability requires combo points'; }
     if (lacks(a)) return `Not enough ${g.kind(a)}`; if (a.foe) { if (far(P.foe) > g.reach(a)) return 'Out of range'; if (!facing(P.foe)) return 'Target needs to be in front of you'; if (a.back && !behind(P.foe)) return 'You must be behind your target'; }
@@ -132,7 +134,7 @@ G.sim = (plan, how) => {
     const won = g.over === 'won', bad = won ? [] : b.dangers(t); // [{ q: a place, or from(x, z) => the nearest point of something long, r: how near is bad, bad: who stays in it all the same, soft, anyhow: also out of it in a fight with the log's mistakes }]
     const calm = flawless || random, heed = calm ? bad : bad.filter((h) => h.anyhow), round = b.round && !won ? b.round(t) : []; // round: small things to walk round, [{ q, r, free: who walks over it }]
     for (const m of g.mates) {
-      const i = m.i; if (i === me) continue; const l = F.at(raid[i].g, t); if (s.health) { /* they live or die by their healers */ } else if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead && !m.dead.kept) m.dead = null; // kept: the boss's file says so, whatever the log does
+      const i = m.i; if (i === me) continue; const l = b.whence && t < 0 ? b.whence(i, t) : F.at(raid[i].g, t); if (s.health) { /* they live or die by their healers */ } else if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead && !m.dead.kept) m.dead = null; // kept: the boss's file says so, whatever the log does
       if (m.dead) { m.v = 0; continue; }
       if (m.root > t) { m.v = 0; m.ox = m.x - l.x; m.oz = m.z - l.z; m.hurt = Math.max(0, m.hurt - .07 * dt); m.hp = cl((flawless || random ? .55 + .45 * (F.down(i, t) ? 1 : l.h) : l.h) - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp); continue; }
       if (m.fly) { if (t < m.fly.t + 1.2) { m.ox += m.fly.x * dt; m.oz += m.fly.z * dt; } else m.fly = null; }
@@ -158,7 +160,8 @@ G.sim = (plan, how) => {
 
   // ---- the player ----
   function player(dt, keys) {
-    const P = g.P, t = g.t; if (P.dead) { P.v = 0; return; } const held = P.held && t < P.held.to; if (held) { P.pushed = P.run = P.leap = null; P.vy = 0; P.stealth = false; P.next = 9; g.queued = null; keys.jump = false; if (g.stop) g.stop(); } else P.held = null; let fx = 0, fz = 0; const c = Math.cos(P.f), e = -Math.sin(P.f), fwd = keys.fwd - keys.back, side = keys.right - keys.left;
+    const P = g.P, t = g.t; if (P.dead) { P.v = 0; return; } const held = P.held && t < P.held.to; if (held) { P.pushed = P.run = P.leap = null; P.vy = 0; P.stealth = false; P.next = 9; g.queued = null; keys.jump = false; if (g.stop) g.stop(); } else P.held = null; let fx = 0, fz = 0; const c = Math.cos(P.f), e = -Math.sin(P.f), led = g.marching() ? b.march(t) : null, fwd = led ? 0 : keys.fwd - keys.back, side = led ? 0 : keys.right - keys.left; if (led) keys.jump = false;
+    if (led) { fx = (led.x - P.x) / (dt || 1); fz = (led.z - P.z) / (dt || 1); P.f = led.f; } else
     if (P.pushed) { const k = Math.min(1, (t - P.pushed.t) / P.pushed.time); if (k >= 1) P.pushed = null; else { fx = Math.cos(P.pushed.a) * P.pushed.v * (1 - k * .4); fz = -Math.sin(P.pushed.a) * P.pushed.v * (1 - k * .4); } }
     // a Charge: P.run = { x, z, v: yards a second, done() }, straight there whatever the keys say
     else if (P.run) { const q = P.run, dx = q.x - P.x, dz = q.z - P.z, d = Math.hypot(dx, dz); if (d < Math.max(.3, q.v * dt) || P.root > t || t > (q.until = q.until || t + 3)) { P.run = null; if (q.done) q.done(); } else { fx = dx / d * q.v; fz = dz / d * q.v; P.f = Math.atan2(-dz, dx); } }
