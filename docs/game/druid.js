@@ -7,7 +7,7 @@
 const BASE = 1244; // base mana, which most druid costs are a share of
 const D = G.DRUID = {
   hp: 7318, mana: 4804, base: BASE, gain: 23, // mana a second in a fight, without Judgement of Wisdom (sim.js)
-  bear: { hp: 2395, soak: .68, white: 200, every: 2.5 }, cat: { white: 154, every: 1 }, // soak: what its armor (7,477) lets through of what leather does
+  bear: { hp: 2395, soak: .68, white: 200, every: 2.5 }, cat: { white: 154, every: 1 }, owl: { soak: .63 }, // soak: what its armor (7,477, a moonkin's 7,645) lets through of what leather does
   crits: 2.12, ticks: 2.22, // how much a crit does, of a hit and of a bleed's tick
   frenzied: 175, // health of each rage of Frenzied Regeneration (1,175 a second in the logs with 10 at most)
 };
@@ -82,29 +82,34 @@ G.druidSpells = (T, H) => {
     'Clearcasting': { art: 16870, no: 'It comes by itself' }, 'Poised': { icon: 'ability_racial_darkflight', no: 'It comes by itself' },
     // things
     'Thistle Tea': { icon: 'inv_drink_milk_05', cd: 300, gcd: false, count: 1, hush: 1, use: (g) => { if (g.P.form === 'cat') g.energy(100); } },
-    'Demonic Rune': { icon: 'inv_misc_rune_04', cd: 120, gcd: false, count: 5, hush: 1, use: (g) => { g.P.mana = Math.min(D.mana, g.P.mana + 900 + Math.random() * 600); } },
-    'Major Mana Potion': { icon: 'inv_potion_76', cd: 120, gcd: false, group: 'potion', count: 5, hush: 1, use: (g) => { g.P.mana = Math.min(D.mana, g.P.mana + 1350 + Math.random() * 900); } },
+    'Demonic Rune': { icon: 'inv_misc_rune_04', cd: 120, gcd: false, count: 5, hush: 1, use: (g) => { g.give('mana', 900 + Math.random() * 600); } },
+    'Major Mana Potion': { icon: 'inv_potion_76', cd: 120, gcd: false, group: 'potion', count: 5, hush: 1, use: (g) => { g.give('mana', 1350 + Math.random() * 900); } },
   };
 };
 
 // ---- what every druid's spec has ----
-// The forms share the player's three resources: the big bar shows the form's own, the thin one mana.
-G.druidSpec = (s) => ({
-  cls: 'Druid', files: ['caster.js'], race: 'Night Elf', hp: D.hp, gcd: 1.5, power: (P) => (P.form === 'cat' ? 'energy' : P.form === 'bear' ? 'rage' : 'mana'), also: (P) => (P.form ? 'mana' : ''), page: (P) => P.form || '',
-  powers: { mana: { max: D.mana, start: D.mana, gain: (P) => D.gain * (P.buffs.Innervate ? 6 : 1), label: 'Mana' }, energy: { max: 100, start: 100, gain: (P) => (P.form === 'cat' ? 10 : 0), label: 'Energy' }, rage: { max: 100, start: 0, gain: (P) => (P.buffs.Enrage ? 2 : 0), label: 'Rage' } },
+// The forms share the player's three resources: the big bar shows the form's own, the thin one mana. A moonkin has the caster's bars and mana.
+// hp, mana and gain (mana a second, a number or (P) => number) are the cat's unless the spec has its own.
+const animal = (P) => (P.form === 'cat' || P.form === 'bear' ? P.form : '');
+G.druidSpec = ({ mana: full = D.mana, gain = (P) => D.gain * (P.buffs.Innervate ? 6 : 1), ...s }) => ({
+  cls: 'Druid', files: ['caster.js'], race: 'Night Elf', hp: D.hp, gcd: 1.5, power: (P) => (P.form === 'cat' ? 'energy' : P.form === 'bear' ? 'rage' : 'mana'), also: (P) => (animal(P) ? 'mana' : ''), page: animal,
+  powers: { mana: { max: full, start: full, gain, label: 'Mana' }, energy: { max: 100, start: 100, gain: (P) => (P.form === 'cat' ? 10 : 0), label: 'Energy' }, rage: { max: 100, start: 0, gain: (P) => (P.buffs.Enrage ? 2 : 0), label: 'Rage' } },
   dots: [['rip', 9896], ['rake', 9904], ['faerie', 9907], ['roar', 9898], ['moonfire', 9835]], ...s,
-  hud: (g, o) => omen(g, o),
+  hud: (g, o) => { const more = s.hud && s.hud(g, o), clear = omen(g, o); return { ...more, update(t) { clear.update(t); if (more) more.update(t); } }; },
   view: (g, o) => { const more = s.view && s.view(g, o); return { draw(t, ctx) { drawn(g, t, o); if (more) more.draw(t, ctx); } }; },
 });
-const FORMS = { cat: 'Cat Form', bear: 'Dire Bear Form' };
-G.druidSim = (g, s, { talents: T, start = '', crit, might }) => {
+const FORMS = { cat: 'Cat Form', bear: 'Dire Bear Form', owl: 'Moonkin Form' };
+// What a moonkin has to leave its form for. Everything else it can cast as it is, as the logs show; Tranquility and Swiftmend are a guess.
+const HEALING = /^(Healing Touch|Regrowth|Rejuvenation|Lifebloom|Swiftmend|Wild Growth|Tranquility)$/;
+// own: what only this spec has, each called beside the druids' own rule of that name: { reset(P), tick(t, dt), after(a), running(w), haste(), calm(name) } (specs.js, caster.js).
+G.druidSim = (g, s, { talents: T, start = '', crit, might, own = {} }) => {
   const { raid, me, units, living } = s, stormy = raid.some((r, i) => i !== me && r.cls === 'Shaman' && r.role !== 'ranged'), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   g.talents = T; g.living = living; g.hears.push((kind, o) => { if (kind === 'hit' && !o.tick) g.critted = o.big; });
   Object.assign(g, {
     // Into a form, or '' = out of all. Any shift frees them from a root. Furor keeps part of the energy a cat had, and of what would have come back since.
     shift(form) {
       const P = g.P, was = P.form; if (was === form) return; if (was === 'cat') P.kept = { n: P.energy, t: g.t }; if (P.stealth === 'Prowl') g.show(); for (const k of [FORMS[was], 'Enrage', 'Frenzied Regeneration', 'Dash']) delete P.buffs[k];
-      P.form = form; P.body = form || undefined; P.maul = false; P.turned = g.t; g.free(); const max = D.hp + (form === 'bear' ? D.bear.hp : 0); P.hp = Math.min(max, P.hp * max / P.max); P.max = max; if (form) g.buff(FORMS[form], 1e9);
+      P.form = form; P.body = form || undefined; P.maul = false; P.turned = g.t; g.free(); const max = G.spec.hp + (form === 'bear' ? D.bear.hp : 0); P.hp = Math.min(max, P.hp * max / P.max); P.max = max; if (form) g.buff(FORMS[form], 1e9);
       if (form === 'cat') P.energy = P.kept ? Math.min(100, (P.kept.n + 10 * (g.t - P.kept.t)) * T.furor) : 100; if (form === 'bear') P.rage = Math.random() < T.furor ? 10 : 0; P.mh = Math.max(P.mh, g.t + .5);
     },
     // A bleed: how hard a tick is gets looked up at each one, nothing is locked in.
@@ -118,9 +123,9 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might }) => {
   const flows = () => { if (Math.random() < 1 / 15 * (g.P.form === 'bear' ? 2.5 : 1) / 2 && g.t >= g.P.omen) { g.P.omen = g.t + 10; g.buff('Clearcasting', 15); } };
   const free = (a) => a.clear && g.P.buffs.Clearcasting, poised = (a) => a.power === 'energy' && g.P.buffs.Poised, physical = (by) => !(G.boss.dark && G.boss.dark.test(by)) && !/Blizzard|Snowdrift|Geode Pulse|Unstable Amethyst/.test(by);
   return G.caster(g, s, {
-    crit, might, reset(P) { P.form = ''; P.kept = null; P.maul = false; P.omen = -99; P.turned = -99; g.hots = []; g.storm = null; P.buffs['Gift of the Wild'] = { from: g.t, to: g.t + 3600 }; const form = g.carry ? g.carry.was.form : start; if (form) g.shift(form); P.turned = -99; },
+    ...own, crit, might, reset(P) { if (own.reset) own.reset(P); P.form = ''; P.kept = null; P.maul = false; P.omen = -99; P.turned = -99; g.hots = []; g.storm = null; P.buffs['Gift of the Wild'] = { from: g.t, to: g.t + 3600 }; const form = g.carry ? g.carry.was.form : start; if (form) g.shift(form); P.turned = -99; },
     speed: () => (g.P.stealth === 'Prowl' ? .7 : 1) * (g.P.buffs.Dash ? 1.6 : g.P.form === 'cat' ? 1 + T.swift : 1),
-    press(a) { if (a.human && g.P.form) g.shift(''); return false; },
+    press(a) { if (a.human && g.P.form && (g.P.form !== 'owl' || HEALING.test(a.name))) g.shift(''); return false; },
     cost: (a, n) => (!n ? n : free(a) ? 0 : poised(a) ? Math.max(0, n - 10) : n), paid(a) { if (free(a)) delete g.P.buffs.Clearcasting; else if (poised(a) && a.cost) delete g.P.buffs.Poised; }, missed: (name, paid) => { if (g.P.form === 'cat') g.energy(paid * .8 | 0); },
     why(a) { const P = g.P;
       if (a.form && P.form !== a.form) return `Must be in ${FORMS[a.form]}`; if (a.open && P.stealth !== 'Prowl') return 'Must be prowling'; if (a.near && P.foe >= 0 && g.far(P.foe) < a.near) return 'Too close'; if (a.name === 'Maul' && P.maul) return 'Already waiting for the next swing';
@@ -129,13 +134,14 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might }) => {
     swings: () => (g.P.casting ? null : g.P.form === 'cat' ? { hands: [['mh', D.cat.every, D.cat.white, .08]] } : g.P.form === 'bear' ? { hands: [['mh', D.bear.every, D.bear.white, .08]] } : { hands: [['mh', 3, 120, .08]] }),
     swing(k, u) { if (g.P.form !== 'bear' || !g.P.maul) return false; g.P.maul = false; g.strike('Maul', g.maul || 428, { times: 2.3 }); g.give('rage', 5); return true; },
     struck() { flows(); if (g.P.form === 'bear') g.give('rage', 12 + (g.critted && T.frenzy ? 5 : 0)); /* a guess, 12 a swing */ if (stormy && Math.random() < .13) { const big = Math.random() < .4; g.deal(g.P.foe, 182 * g.roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } },
-    tick(t) {
+    tick(t, dt) {
       const P = g.P; if (!g.fighting() && P.form === 'cat' && P.energy >= 100 && !P.buffs.Poised) g.buff('Poised', 1e9); for (const w of g.wounds) { for (const k of ['rip', 'rake']) if (w[k]) w[k].n = w[k].size() * might(w[k].name); for (const k of ['faerie', 'roar']) if (w[k] && t > w[k].to) delete w[k]; }
       for (const q of g.hots) if (t >= q.next && t <= q.to) { q.next += q.every; to(g, q.i, q.n, q.name); } g.hots = g.hots.filter((q) => t <= q.to); if (g.storm && t > g.storm.to) g.storm = null;
       if (P.buffs['Frenzied Regeneration'] && t >= P.nextFrenzied) { P.nextFrenzied += 1; const n = Math.min(10, P.rage); P.rage -= n; if (n) g.heal(n * D.frenzied * .7, 'Frenzied Regeneration'); }
+      if (own.tick) own.tick(t, dt);
     },
-    guard(n, by) { const P = g.P, body = physical(by); if (body && P.buffs.Barkskin) n *= .8; if (P.form === 'bear') { if (body) n *= D.bear.soak; g.give('rage', Math.min(20, n / P.max * 60)); } return n; },
-    running: (w) => ({ Rip: w.rip, Rake: w.rake, 'Faerie Fire': w.faerie, 'Demoralizing Roar': w.roar, Moonfire: w.moonfire, ...Object.fromEntries(['Barkskin', 'Dash', 'Innervate', 'Frenzied Regeneration', 'Enrage', "Nature's Grasp", 'Regrowth', 'Rejuvenation', 'Clearcasting', 'Poised', "Elune's Light"].map((n) => [n, g.P.buffs[n]])) }),
+    guard(n, by) { const P = g.P, body = physical(by); if (body && P.buffs.Barkskin) n *= .8; if (body && P.form === 'owl') n *= D.owl.soak; if (P.form === 'bear') { if (body) n *= D.bear.soak; g.give('rage', Math.min(20, n / P.max * 60)); } return n; },
+    running: (w) => ({ Rip: w.rip, Rake: w.rake, 'Faerie Fire': w.faerie, 'Demoralizing Roar': w.roar, Moonfire: w.moonfire, ...Object.fromEntries(['Barkskin', 'Dash', 'Innervate', 'Frenzied Regeneration', 'Enrage', "Nature's Grasp", 'Regrowth', 'Rejuvenation', 'Clearcasting', 'Poised', "Elune's Light"].map((n) => [n, g.P.buffs[n]])), ...(own.running ? own.running(w) : {}) }),
   });
 };
 

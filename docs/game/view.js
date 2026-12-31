@@ -33,7 +33,7 @@ G.view = (cv, g) => {
 
   // The player's own face for their frame: one picture of the figure alone, taken from the front before the fight is drawn over it.
   // One for each figure they have worn: a druid's cat and bear have faces of their own.
-  const faces = {}, HEAD = { cat: [.85, 1.22, 3.9], bear: [.85, 1.14, 4.9] }; let drawn = 0; function shoot() {
+  const faces = {}, HEAD = { cat: [.85, 1.22, 3.9], bear: [.85, 1.14, 4.9], owl: [.3, 2.2, 4.6] }; let drawn = 0; function shoot() {
     const N = 192, who = figs[me], f = who.g, k = f.scale.y, [fore, up, off] = HEAD[who.body] || [0, who.tall < 2.5 ? who.tall * .72 : 2.62, 3.6], eye = new T.PerspectiveCamera(21, 1, .1, 60), was = [scene.background, gl.toneMappingExposure], pr = gl.getPixelRatio(), a = g.P.f - .45, x = f.position.x + Math.cos(g.P.f) * fore * k, y = f.position.y + up * k, z = f.position.z - Math.sin(g.P.f) * fore * k, out = document.createElement('canvas'); out.width = out.height = N;
     const mark = (on) => { f.traverse((o) => (on ? o.layers.enable(1) : o.layers.disable(1))); scene.traverse((o) => { if (o.isLight) { if (on) o.layers.enable(1); else o.layers.disable(1); } }); };
     mark(true); eye.layers.set(1); eye.position.set(x + Math.cos(a) * off, y + .15, z - Math.sin(a) * off); eye.lookAt(x, y, z); scene.background = new T.Color('#33244f'); gl.toneMappingExposure *= 1.5;
