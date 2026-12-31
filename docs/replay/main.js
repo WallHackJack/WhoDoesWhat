@@ -193,12 +193,17 @@ function overlay(t, ctx, focus) {
   if (hello) intro(c, t);
 }
 // The boss's name slams in letter by letter while the camera is on him, then goes as it pulls out.
-const TITLE = (F.title || D.name) + '!';
+const TITLE = (F.title || D.name) + '!', TAKE = D.take > 1 ? `(Take ${D.take})` : ''; // take: which pull of this boss it was that night
+// One line of letters slamming in one after the other, from `at` seconds on.
+function slam(c, t, text, z, y, at, out) {
+  c.font = `700 ${z}px Philosopher,Georgia,serif`; let x = W / 2 - c.measureText(text).width / 2;
+  [...text].forEach((l, i) => { c.font = `700 ${z}px Philosopher,Georgia,serif`; const lw = c.measureText(l).width, s = cl((t - at - i * .055) / .22), pop = still ? 1 : 1 + 1.6 * (1 - ease(s)) + (s >= 1 ? .1 * Math.exp(-(t - at - .22 - i * .055) * 9) : 0); if (s > 0) { c.save(); c.globalAlpha = ease(s) * (1 - out); c.translate(x + lw / 2 + (still ? 0 : (i - text.length / 2) * out * z * .16), y); c.scale(pop, pop); c.textAlign = 'center'; c.lineWidth = z * .13; c.strokeStyle = '#1a0503'; c.strokeText(l, 0, 0); const q = c.createLinearGradient(0, -z * .75, 0, z * .12); q.addColorStop(0, '#fff3b0'); q.addColorStop(.5, '#ffc21a'); q.addColorStop(1, '#d9480f'); c.fillStyle = q; c.fillText(l, 0, 0); c.restore(); } x += lw; });
+}
 function intro(c, t) {
-  if (t > 2.3) return; let z = Math.min(118, W * .15); const wide = (s) => { c.font = `700 ${s}px Philosopher,Georgia,serif`; return c.measureText(TITLE).width; }; z *= Math.min(1, W * .88 / wide(z)); const w = wide(z), x0 = W / 2 - w / 2, y = H * .46, out = ease((t - 1.35) / .8);
-  const bar = ease((t + .75) / .5), g = c.createLinearGradient(W / 2 - w * .75, 0, W / 2 + w * .75, 0); g.addColorStop(0, '#04070d00'); g.addColorStop(.25, '#04070dcc'); g.addColorStop(.75, '#04070dcc'); g.addColorStop(1, '#04070d00'); c.globalAlpha = bar * (1 - out); c.fillStyle = g; c.fillRect(W / 2 - w * .75 * bar, y - z * .95, w * 1.5 * bar, z * 1.35); c.fillStyle = '#ffd100'; c.fillRect(W / 2 - w * .55 * bar, y + z * .42, w * 1.1 * bar, 2.5);
-  c.textAlign = 'left'; c.lineJoin = 'round'; let x = x0; [...TITLE].forEach((l, i) => { c.font = `700 ${z}px Philosopher,Georgia,serif`; const lw = c.measureText(l).width, s = cl((t + .85 - i * .055) / .22), pop = still ? 1 : 1 + 1.6 * (1 - ease(s)) + (s >= 1 ? .1 * Math.exp(-(t + .63 - i * .055) * 9) : 0); if (s > 0) { c.save(); c.globalAlpha = ease(s) * (1 - out); c.translate(x + lw / 2 + (still ? 0 : (i - TITLE.length / 2) * out * z * .16), y); c.scale(pop, pop); c.textAlign = 'center'; c.lineWidth = z * .13; c.strokeStyle = '#1a0503'; c.strokeText(l, 0, 0); const q = c.createLinearGradient(0, -z * .75, 0, z * .12); q.addColorStop(0, '#fff3b0'); q.addColorStop(.5, '#ffc21a'); q.addColorStop(1, '#d9480f'); c.fillStyle = q; c.fillText(l, 0, 0); c.restore(); } x += lw; });
-  c.globalAlpha = ease((t + .1) / .4) * (1 - out); say(c, (D.where || '').replace(/, .*/, ''), W / 2, y + z * .42 + 26, '#eef3fa', Math.max(15, z * .2), 'center', 4); c.globalAlpha = 1;
+  if (t > 2.3) return; let z = Math.min(118, W * .15); const wide = (s) => { c.font = `700 ${s}px Philosopher,Georgia,serif`; return c.measureText(TITLE).width; }; z *= Math.min(1, W * .88 / wide(z)); const w = wide(z), y = H * .46, out = ease((t - 1.35) / .8), z2 = TAKE ? Math.max(24, z * .56) : 0, low = z * .42 + z2 * 1.12 /* the gold line, under the last of the two */;
+  const bar = ease((t + .75) / .5), g = c.createLinearGradient(W / 2 - w * .75, 0, W / 2 + w * .75, 0); g.addColorStop(0, '#04070d00'); g.addColorStop(.25, '#04070dcc'); g.addColorStop(.75, '#04070dcc'); g.addColorStop(1, '#04070d00'); c.globalAlpha = bar * (1 - out); c.fillStyle = g; c.fillRect(W / 2 - w * .75 * bar, y - z * .95, w * 1.5 * bar, z * .93 + low); c.fillStyle = '#ffd100'; c.fillRect(W / 2 - w * .55 * bar, y + low, w * 1.1 * bar, 2.5);
+  c.textAlign = 'left'; c.lineJoin = 'round'; slam(c, t, TITLE, z, y, -.85, out); if (TAKE) slam(c, t, TAKE, z2, y + z * .3 + z2 * .85, Math.min(.35, -.85 + TITLE.length * .055), out);
+  c.globalAlpha = ease((t + .1) / .4) * (1 - out); say(c, (D.where || '').replace(/, .*/, ''), W / 2, y + low + 26, '#eef3fa', Math.max(15, z * .2), 'center', 4); c.globalAlpha = 1;
 }
 
 // ---- the enemies' bars, in the page itself ----

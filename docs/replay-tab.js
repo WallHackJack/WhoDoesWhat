@@ -197,6 +197,7 @@ WDW.replayPull = function (from) {
   const { pull, keep, shown: { all, result } } = playing, { id, c, room } = WDW.REPLAYS[pull.enc], root = new URL('.', document.baseURI).href;
   const got = WDW.wholeReplay(all[WDW.pullKey(pull)], { id, name: pull.boss, kill: pull.kill, c, room, where: `${WDW.raidName({ zone: result.zone })}, ${new Date(pull.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })}` }, pull.detail ? pull.detail.spells : {});
   // What only the raid itself can tell. The replay does without it too.
+  got.take = result.pulls.filter((p) => p.enc === pull.enc && p.at <= pull.at).length; // the intro says "(Take 2)" from the second pull of a boss on
   try { if (pull.detail) got.marks = WDW.marksFor(pull.detail, got.raid); } catch (e) { console.error('No Death Marks for the replay', e); }
   // What everyone pressed in all of the raid's replays: racial abilities tell the player their race (replay/figures.js).
   try {
