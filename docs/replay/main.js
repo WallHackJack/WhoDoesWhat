@@ -119,10 +119,14 @@ const brands = (c, t, lab, k, quiet, sizeOf) => {
 const GOLD = 3.2, price = (i, n) => { const l = raid[i].dead, from = n ? l[n][0] - 1 : -9, to = l[n + 1] ? l[n + 1][0] - 1 : 1e9; return (D.lost || []).reduce((sum, q) => q[0] === i && q[1] >= from && q[1] < to ? sum + q[2] : sum, 0); };
 let deadly = null, unseen = []; // unseen: deaths that cost gold without a killing blow in the log
 const deaths = () => { if (!deadly) { deadly = new Map(); raid.forEach((r, i) => r.dead.forEach((d, n) => { const row = d[2] || R.deathOf && R.deathOf(D, i, d[0]).row, copper = price(i, n); if (row) deadly.set(row, copper); else if (copper) unseen.push([d[0], i, copper]); })); } return deadly; }, lethal = (h) => deaths().has(h);
+const coins = D.lost && D.lost.length ? ['gold', 'silver'].map((n) => { const i = new Image(); i.src = R.file(`../art/ui/${n}.webp`); return i; }) : [];
 const purse = (c, copper, x, y, z, s) => {
-  if (!(copper >= 100) || s < .3) return; const q = s - .3, up = still ? 1 : ease(q / .45), all = Math.max(1, Math.round(copper * up / 100)), g = Math.floor(all / 100), tx = '-' + (g ? fmt(g) + 'g' + (all % 100 ? ' ' + all % 100 + 's' : '') : all + 's'), pop = z * (still ? 1 : 1 + .35 * Math.max(0, 1 - Math.abs(q - .45) / .16));
-  c.globalAlpha = cl(q * 8) * cl((GOLD - s) * 2.2); say(c, tx, x + pop * .35, y, '#ffd23f', pop, 'center', 5); const w = c.measureText(tx).width, X = x + pop * .35 - w / 2 - pop * .5, Y = y - pop * .32;
-  for (const [r, col] of [[.44, '#04070d'], [.36, '#b8790d'], [.29, '#ffd23f']]) { c.fillStyle = col; c.beginPath(); c.arc(X, Y, pop * r, 0, 7); c.fill(); } c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(X - pop * .09, Y - pop * .1, pop * .08, 0, 7); c.fill(); c.globalAlpha = 1;
+  if (!(copper >= 100) || s < .3) return; const q = s - .3, all = Math.max(1, Math.round(copper * (still ? 1 : ease(q / .45)) / 100)), g = Math.floor(all / 100), pop = z * (still ? 1 : 1 + .35 * Math.max(0, 1 - Math.abs(q - .45) / .16));
+  c.font = `700 ${pop}px Philosopher,Georgia,serif`; const parts = [[g, 0, '#ffd23f'], [all % 100, 1, '#d3dae4']].filter((p) => p[0]).map(([n, k, col], j) => { const tx = (j ? '' : '-') + fmt(n); return { tx, k, col, w: c.measureText(tx).width }; }), C = pop * .8, near = pop * .12, gap = pop * .3;
+  let X = x - (parts.reduce((w, p) => w + p.w + near + C, 0) + gap * (parts.length - 1)) / 2; const a = cl(q * 8) * cl((GOLD - s) * 2.2);
+  for (const p of parts) { c.globalAlpha = a; say(c, p.tx, X, y, p.col, pop, 'left', 5); X += p.w + near; const Y = y - pop * .32, i = coins[p.k];
+    c.fillStyle = '#04070d'; c.beginPath(); c.arc(X + C / 2, Y, C / 2 + 1.5, 0, 7); c.fill(); if (i && i.complete && i.naturalWidth) c.drawImage(i, X, Y - C / 2, C, C); else { c.fillStyle = p.col; c.beginPath(); c.arc(X + C / 2, Y, C / 2, 0, 7); c.fill(); } X += C + gap; }
+  c.globalAlpha = 1;
 };
 // The numbers over the raid. `all`: the small ones on everybody too, for WASTED, where they are all that is drawn here.
 const laid = new Map(); // where each big number went when it came up: it stays there
@@ -325,7 +329,9 @@ let gradeAt = null; const gradeOf = (i) => R.grades && i >= 0 && R.grades[i] || 
   if (!e) { e = document.createElement('a'); e.id = 'grade'; e.target = '_blank'; e.rel = 'noopener'; $('over').after(e); } e.hidden = !g; if (!g) return;
   e.textContent = g.letter; e.href = g.href; e.title = `Grade ${g.letter}, ${Math.round(g.score)} out of 100. Open the report`; e.setAttribute('aria-label', `${raid[pick].name}, ${e.title}`); e.style.cssText = `left:${at.x}px;top:${at.y}px;width:${at.s}px;height:${at.s}px;--q:${g.color};--score:${g.score}`; }; })();
 // whose death report shows: the one on the Wasted screen, and where there is room beside the fight for some seconds after it
-const report = () => { if (!R.deaths) return; const d = wasted ? null : lostAt(t), s = d && [{ i: chosen, t: d[0] }, ...nextOnes(d)].findLast((s) => t >= s.t); R.deaths(wasted ? wasted.i : s ? W > 760 && t < s.t + 7 ? s.i : -1 : pick, t, laneBox().y); };
+// A priest who rises as an angel goes on healing: their report makes way for that five seconds after the death.
+const risen = () => { const s = pick >= 0 && F.spirit(pick, t); return s && t > s.from + 5; };
+const report = () => { if (!R.deaths) return; const d = wasted ? null : lostAt(t), s = d && [{ i: chosen, t: d[0] }, ...nextOnes(d)].findLast((s) => t >= s.t); R.deaths(wasted ? wasted.i : s ? W > 760 && t < s.t + 7 ? s.i : -1 : risen() ? -1 : pick, t, laneBox().y); };
 const show = () => { seek.value = t; seek.setAttribute('aria-valuetext', clock(t)); $('now').style.width = pct(t); $('clock').textContent = `${clock(Math.max(0, t))} / ${clock(LEN)}`; $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); $('play').dataset.on = on; };
 const views = {}, stage = $('stage'), size = () => { const r = stage.getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height); dpr = Math.min(devicePixelRatio || 1, 2); ov.width = W * dpr; ov.height = H * dpr; padT = $('top').offsetHeight + 34; padB = $('foot').offsetHeight + 6; $('raid').style.top = ((W - 560) / 2 > FW + 30 ? 12 : padT) + 'px'; { const rows = raid.length > 10 ? Math.ceil(raid.length / 5) : 5; $('raid').style.setProperty('--rh', Math.max(15, Math.min(raid.length > 10 ? 23 : 25, Math.floor((H - padB - 40 - ((W - 560) / 2 > FW + 30 ? 12 : padT)) / rows - 2))) + 'px'); } seat(); if (view) view.size(W, H, dpr, padT, padB); dirty = true; };
 // The 3D view is big, so its files are fetched only when somebody asks for it.
