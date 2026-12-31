@@ -1,5 +1,5 @@
 // Raids as files, to send to people or upload to Discord. A file is a small page with a few numbers
-// about what is in it, and a button that opens the site and hands the raids over (the end of this
+// about what is in it, and a big button that opens the site and hands the raids over (the end of this
 // file), which shows them in full and keeps them (kept.js). Nothing of a sign-in goes in, nor the
 // visitor's grades, client ID or price list, but for the price of what these raids used.
 //
@@ -147,28 +147,35 @@ async function openOld(bytes) {
 // The page around it
 // ---------------------------------------------------------------------------
 
-// `facts` is { title, about, lines: [[name, value]], list: [[name, more, value]], listed: the list's
-// heading, button, says: what the button does }.
-const STYLE = `body{margin:0;background:#0e0f12;color:#e8e6df;font:16px/1.5 system-ui,"Segoe UI",sans-serif}
-main{max-width:640px;margin:0 auto;padding:32px 16px 48px}
-header{display:flex;gap:14px;align-items:center}
-h1{margin:0;font-size:26px;line-height:1.2;color:#ffd100}
-h2{margin:28px 0 8px;font-size:17px;color:#ffd100}
+// `facts` is { title, about, stats: [[value, name]], what: a sentence or two on what is in it, button,
+// says: what comes of the button, listed: the list's heading, list: [[name, more, value]] }. A value
+// is a number or { copper }.
+const STYLE = `body{margin:0;background:#0e0f12;color:#e8e6df;font:17px/1.5 system-ui,"Segoe UI",sans-serif}
+.top{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;padding:10px 20px;background:#16181d;border-bottom:1px solid #3a3a3a}
+.top a:first-child{display:flex;gap:10px;align-items:center;margin-right:auto;font-size:20px;font-weight:700;text-decoration:none}
+main{max-width:760px;margin:0 auto;padding:44px 20px 60px;text-align:center}
+h1{margin:0;font-size:38px;line-height:1.2;color:#ffd100;overflow-wrap:anywhere}
 p{margin:0}
 .soft,small{color:#a5a29a}
-.does{margin:24px 0 0;padding:18px;background:#16181d;border:1px solid #3a3a3a;border-radius:6px}
-button{font:600 18px/1.3 inherit;font-family:inherit;padding:10px 20px;color:#ffd100;background:#7a0c0c;border:1px solid #c9302c;border-radius:5px;cursor:pointer}
-button:hover{background:#9a1212}
-.does p{margin-top:12px;font-size:14px}
-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:24px 0 0}
-dl div{padding:10px 12px;background:#16181d}
-dt{font-size:13px;color:#a5a29a}
-dd{margin:0;font-size:20px}
+dl{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 44px;margin:28px 0 0}
+dl div{display:flex;flex-direction:column-reverse}
+dt{font-size:14px;color:#a5a29a}
+dd{margin:0;font-size:30px;font-weight:600;line-height:1.25}
+dd img{width:.8em;height:.8em;margin:0 .2em 0 .12em;vertical-align:-.06em}
+.does{margin:36px 0 0;padding:34px 28px 28px;background:#16181d;border:1px solid #6b6654;border-radius:8px}
+.does .what{font-size:20px}
+button{display:block;width:100%;max-width:520px;margin:26px auto 18px;padding:26px 20px;font:700 34px/1.2 system-ui,"Segoe UI",sans-serif;color:#ffd100;background:linear-gradient(#8d1512,#560906 55%,#700f0b);border:1px solid #a89b70;border-radius:8px;box-shadow:0 0 0 1px #000,inset 0 1px 0 #ffffff26;text-shadow:1px 1px 0 #000;cursor:pointer}
+button:hover{color:#fff;background:linear-gradient(#a91d19,#6d0d0a 55%,#8a1410)}
+.does p+p{margin-top:10px;font-size:15px}
+details{margin:28px 0 0;text-align:left}
+summary{width:fit-content;margin:0 auto 10px;color:#a5a29a;cursor:pointer}
 ul{margin:0;padding:0;list-style:none}
-li{display:flex;gap:12px;align-items:baseline;padding:7px 12px;margin-bottom:3px;background:#16181d}
+li{display:flex;gap:12px;align-items:baseline;padding:7px 12px;margin-bottom:3px;background:#16181d;font-size:15px}
 li b{font-weight:400}
 li span{margin-left:auto;text-align:right}
-a{color:#ffd100}`;
+a{color:#ffd100}
+:focus-visible{outline:2px solid #ffd100;outline-offset:3px}
+@media(max-width:560px){.top{gap:4px 14px;padding:10px 14px;font-size:14px}.top a:first-child{font-size:17px;gap:8px}main{padding-top:28px}h1{font-size:28px}dl{gap:12px 28px}dd{font-size:24px}.does{padding:24px 16px 20px}button{font-size:26px;padding:22px 12px}}`;
 // Runs in the file. The site says when it is there, and gets the data then.
 const SCRIPT = `(function(){
 var site=document.baseURI.replace(/[#?].*/,''),say=document.getElementById('say'),origin=new URL(site).origin;
@@ -187,64 +194,87 @@ say.textContent='It is open in the other tab.';
 const inPage = (text) => String(text).replace(/[&<>"]|[^\x20-\x7e]/gu, (c) => `&#${c.codePointAt(0)};`);
 const hashOf = async (text) => `'sha256-${await base64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))}'`;
 
+// The site's pictures that go along, as text, so that the page needs nothing to look right.
+async function pictureOf(path, size) {
+  const img = new Image();
+  img.src = path;
+  await img.decode();
+  const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
+  canvas.getContext('2d').drawImage(img, 0, 0, size, size);
+  return canvas.toDataURL('image/webp', 0.9);
+}
+const ADDON = 'https://www.curseforge.com/wow/addons/whodoeswhat';
+const coin = (picture, name) => (picture ? `<img src="${picture}" alt=" ${name}">` : ` ${name}`);
+function valueOf(value, gold, silver) {
+  if (typeof value !== 'object') return inPage(value.toLocaleString());
+  const whole = Math.floor(value.copper / 10000), rest = Math.round((value.copper % 10000) / 100);
+  return [whole && whole.toLocaleString() + coin(gold, 'gold'), whole < 1000 && rest < 100 && (rest || !whole) && rest + coin(silver, 'silver')].filter(Boolean).join('');
+}
+
 // Downloads a page with `bytes` inside. Returns how big the file is.
 async function savePage(facts, fileName, bytes) {
   const site = new URL('.', location.origin + location.pathname).href;
+  const [logo, gold, silver] = await Promise.all([['logo.png', 96], ['art/ui/gold.webp', 48], ['art/ui/silver.webp', 48]].map(([path, size]) => pictureOf(path, size).catch(() => '')));
+  const away = 'target="_blank" rel="noopener"';
   const start = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="windows-1252">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${await hashOf(SCRIPT)}; style-src ${await hashOf(STYLE)}; img-src ${location.origin}; base-uri ${location.origin}; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${await hashOf(SCRIPT)}; style-src ${await hashOf(STYLE)}; img-src data:; base-uri ${location.origin}; form-action 'none'">
 <base href="${inPage(site)}">
 <title>${inPage(facts.title)}</title>
-<link rel="icon" href="logo.png">
+${logo && `<link rel="icon" href="${logo}">`}
 <style>${STYLE}</style>
 </head>
 <body>
+<div class="top"><a href="./" ${away}>${logo && `<img src="${logo}" alt="" width="40" height="40">`}WhoDoesWhat</a><a href="about.html" ${away}>About</a><a href="${ADDON}" ${away}>Get the addon</a></div>
 <main>
-<header><img src="logo.png" alt="" width="56" height="56"><div><h1>${inPage(facts.title)}</h1><p class="soft">${inPage(facts.about)}</p></div></header>
-<div class="does"><button id="open" type="button">${inPage(facts.button)}</button><p id="say" role="status">${inPage(facts.says)}</p>
-<p class="soft">Doesn't work? Go to <a href="./" target="_blank">${inPage(site.replace(/^https?:\/\//, ''))}</a> and drop this file there.</p></div>
-<dl>${facts.lines.map(([name, value]) => `<div><dt>${inPage(name)}</dt><dd>${inPage(value)}</dd></div>`).join('')}</dl>
-<h2>${inPage(facts.listed)}</h2>
-<ul>${facts.list.map(([name, more, value]) => `<li><b>${inPage(name)}</b> <small>${inPage(more)}</small><span>${inPage(value)}</span></li>`).join('\n')}</ul>
+<h1>${inPage(facts.title)}</h1>
+<p class="soft">${inPage(facts.about)}</p>
+<dl>${facts.stats.map(([value, name]) => `<div><dt>${inPage(name)}</dt><dd>${valueOf(value, gold, silver)}</dd></div>`).join('')}</dl>
+<div class="does"><p class="what">${inPage(facts.what)}</p>
+<button id="open" type="button">${inPage(facts.button)}</button>
+<p id="say" role="status">${inPage(facts.says)}</p>
+<p class="soft">Doesn't work? Go to <a href="./" ${away}>${inPage(site.replace(/^https?:\/\//, ''))}</a> and drop this file there.</p></div>
+<details><summary>${inPage(facts.listed)}</summary>
+<ul>${facts.list.map(([name, more, value]) => `<li><b>${inPage(name)}</b> <small>${inPage(more)}</small><span>${inPage(value)}</span></li>`).join('\n')}</ul></details>
 </main>
 <script type="text/plain" id="wdw-data">`;
   const file = new Blob([start, forPage(bytes), `</script>\n<script>${SCRIPT}</script>\n</body>\n</html>\n`], { type: 'text/html' }), link = document.createElement('a');
   link.href = URL.createObjectURL(file);
   // Discord shows .html as text, and .htm as a file to download.
-  link.download = `${fileName.replace(/[^\p{L}\p{N}' -]+/gu, '').trim()}.htm`;
+  link.download = `${fileName.replace(/[^\p{L}\p{N}' ,.()+&-]+/gu, '').replace(/^[ .]+|[ .]+$/g, '') || 'WhoDoesWhat'}.htm`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
   return file.size;
 }
+// A name nobody chose gets the day as well, to tell two files of it apart.
+WDW.fileName = (name, own, at = Date.now()) => (name === own ? `${name} ${new Date(at).toLocaleDateString('en-CA')}` : name);
 
 const some = (n, one) => `${n.toLocaleString()} ${n === 1 ? one : one + 's'}`;
-const goldText = (copper) => (copper >= 10000 ? `${Math.round(copper / 10000).toLocaleString()} gold` : `${Math.round(copper / 100)} silver`);
-WDW.goldText = goldText;
-const lostIn = (result) => WDW.costIn({ ...result, prices: result.prices || null }, WDW.mergeUses(result.trashLost || {}, ...result.pulls.map((p) => p.lost || {})));
-
-// One raid. `place`: what was on the screen, for it to open on.
-WDW.saveFile = async function (result, note, place, importText) {
+// One raid. `place`: what was on the screen, for it to open on. `named`: the page's title, if not the
+// raid's own.
+WDW.saveFile = async function (result, note, place, importText, named) {
   const kills = result.pulls.filter((p) => p.kill).length, bosses = new Map();
   for (const p of result.pulls) {
     const boss = bosses.get(p.boss) || { kills: 0, wipes: 0 };
     boss[p.kill ? 'kills' : 'wipes']++;
     bosses.set(p.boss, boss);
   }
-  const title = WDW.raidName(result), { guild } = WDW.labelIn(result.label), day = new Date(result.at * 1000);
+  const own = WDW.raidName(result), title = named || own, { guild } = WDW.labelIn(result.label), day = new Date(result.at * 1000);
   const facts = {
-    title, about: [guild && `<${guild}>`, day.toLocaleDateString([], { dateStyle: 'full' })].filter(Boolean).join(', '),
-    button: 'Open the full report', says: 'Every fight, grade, consumable and enchant, on the WhoDoesWhat site. It is kept in your own browser and nowhere else.',
-    lines: [['Raiders', Object.keys(result.classes).length], ['Boss kills', kills], ['Wipes', result.pulls.length - kills], ['Spent on consumables', goldText(WDW.raidCost(result))], ['Lost to deaths', goldText(lostIn(result))]],
-    listed: 'Bosses', list: [...bosses].map(([name, b]) => [name, '', [b.kills && (b.kills > 1 ? `Killed ${b.kills} times` : 'Killed'), b.wipes && some(b.wipes, 'wipe')].filter(Boolean).join(', ')]),
+    title, about: [title !== own && own, guild && `<${guild}>`, day.toLocaleDateString([], { dateStyle: 'full' })].filter(Boolean).join(', '),
+    stats: [[Object.keys(result.classes).length, 'Raiders'], [kills, kills === 1 ? 'Boss kill' : 'Boss kills'], [result.pulls.length - kills, 'Wipes'], [{ copper: WDW.raidCost(result) }, 'Spent on consumables']],
+    what: 'This file holds a raid to import into the WhoDoesWhat website: every fight, grade, consumable and enchant.',
+    button: 'Import this raid', says: 'It opens in a new tab, with nothing to upload. The raid is kept in your own browser and nowhere else.',
+    listed: `See the ${some(bosses.size, 'boss').replace('bosss', 'bosses')}`, list: [...bosses].map(([name, b]) => [name, '', [b.kills && (b.kills > 1 ? `Killed ${b.kills} times` : 'Killed'), b.wipes && some(b.wipes, 'wipe')].filter(Boolean).join(', ')]),
   };
   const raid = await WDW.squeezing('squeeze', await WDW.packRaid(result, note, null, importText));
-  return savePage(facts, `${title} ${day.toLocaleDateString('en-CA')}`, together({ kind: 'raid', place }, [raid]));
+  return savePage(facts, WDW.fileName(title, own, day), together({ kind: 'raid', place }, [raid]));
 };
 // Several, as totals.js puts them together. `parts` are squeezed.
-WDW.saveGuildFile = (facts, fileName, data, parts) => savePage(facts, `${fileName} ${new Date().toLocaleDateString('en-CA')}`, together({ kind: 'guild', ...data }, parts));
+WDW.saveGuildFile = (facts, fileName, data, parts) => savePage(facts, fileName, together({ kind: 'guild', ...data }, parts));
 
 // What to say of a file of `size` bytes. Discord's limit without paying, since Aug 13, 2026.
 const DISCORD_TAKES = 20e6;

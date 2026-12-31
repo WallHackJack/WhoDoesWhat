@@ -411,7 +411,11 @@ async function draw(again) {
   onScreen = key;
   forget(new Set(WDW.keptGroups().flat().map((raid) => raid.id)));
 
-  forFile = async () => ({ ...await fileOf(picked, everyone), kept: ofGuild.filter((raid) => sumsOf.has(raid.id)).map((raid) => ({ raid, sums: sumsOf.get(raid.id) })) });
+  forFile = async (ids) => {
+    const goes = (raid) => !ids || ids.includes(raid.id);
+    return { ...await fileOf(picked, everyone.filter(goes)), kept: ofGuild.filter((raid) => goes(raid) && sumsOf.has(raid.id)).map((raid) => ({ raid, sums: sumsOf.get(raid.id) })) };
+  };
+  forFile.all = everyone;
   heading(picked, raids);
   const top = [...asking(picked, everyone.filter((raid) => raid.kind === 'need' || lesser(raid))), ...controls(guilds, picked, reports, logsOnly)];
   const unset = picked ? there.filter((raid) => raid.guild === undefined).length : 0, lost = ofGuild.length - sumsOf.size;
@@ -520,22 +524,46 @@ WDW.takeGuildFile = async function (file, onRaid = () => {}) {
 };
 WDW.pickGuild = (guild) => remember(PICKED, guild);
 
-// Saves the totals on the screen as a file. Returns { size }, or { problem }: why not.
-WDW.saveGuild = async function (tell) {
-  const made = forFile && await forFile(), data = made && made.data;
+// What the file of the totals on the screen can hold, for the window that asks (pack.js): the raids,
+// oldest first, or null while they are still being added up. Only the names of `isNamed` ones go in.
+WDW.inTotals = () => forFile && forFile.all;
+WDW.isNamed = (raid) => raid.kind === 'need' || lesser(raid);
+// What such files are called unless the visitor says otherwise.
+// `period` is '' for all there is, or null for only some of that.
+WDW.totalsName = (guild, own, period = '') => [guild || (own ? 'Guild' : 'Raid'), period ?? '', !own && period === '' && 'Lifetime', own ? 'Logs' : 'Reports'].filter(Boolean).join(' ');
+// About how many bytes a raid takes in a file, with its other logs that go along: as it was squeezed
+// the last time, else going by what others came down to.
+const SQUEEZED_TO = 0.28, sizes = new Map();
+WDW.sizeInFile = async function (raid, alone) {
+  if (WDW.isNamed(raid)) return 100;
+  let sum = 0;
+  for (const { id } of [raid, ...(alone ? [] : extrasOf(raid))]) {
+    if (!sizes.has(id)) {
+      const tight = await stored('readonly', (store) => store.get(id), TIGHT).catch(() => null);
+      sizes.set(id, tight ? tight.length : ((await WDW.keptBytes(id).catch(() => null)) || []).length * SQUEEZED_TO);
+      if (!tight) setTimeout(() => sizes.delete(id), 60000);
+    }
+    sum += sizes.get(id) || 0;
+  }
+  return sum;
+};
+// Saves `ids` of them as a file, or all. Returns { size }, or { problem }: why not.
+WDW.saveGuild = async function (tell, name, ids) {
+  const made = forFile && await forFile(ids), data = made && made.data;
   if (!data) return { problem: 'Still adding up. Try again' };
   if (!data.raids.length) return { problem: 'Needs a raid from a combat log' };
   const raids = [];
   for (const r of made.kept) if (!lesser(r.raid) && !r.sums.report) raids.push(r);
-  const sum = together(raids), gone = WDW.mergeUses(sum.trashLost, ...sum.pulls.map((p) => p.lost)), name = data.guild ? `${data.guild} guild totals` : 'Raid totals', total = raids.length + data.husks.length;
+  const sum = together(raids), n = raids.length, h = data.husks.length, title = name || WDW.totalsName(data.guild);
   return { size: await saveThese(made, {
-    title: data.guild ? `<${data.guild}> guild totals` : 'Raid totals', about: `${some(raids.length, 'raid')}, ${span(raids.map((r) => r.raid))}`,
-    button: `Open ${raids.length === 1 ? 'the raid' : `all ${raids.length} raids`}`, says: "Adds these raids to your list on the WhoDoesWhat site, with every raid's full report and the guild's totals. They are kept in your own browser and nowhere else.",
-    lines: [['Raiders', Object.keys(sum.people).length], ['Boss kills', sum.kills], ['Wipes', sum.wipes], ['Spent on consumables', WDW.goldText(WDW.costIn(sum, sum.all, sum.carried))], ['Lost to deaths', WDW.goldText(WDW.costIn(sum, gone))]],
-    listed: data.husks.length ? `Raids, ${raids.length} of ${total} from a combat log` : 'Raids',
-    list: [...raids.map(({ raid, sums }) => [raid.at, listed(raid, `${some(sums.pulls.filter((p) => p.kill).length, 'kill')}, ${WDW.goldText(WDW.costIn(sum, sums.all, sums.carried))}`)]),
+    title, about: [data.guild && `<${data.guild}>`, span(raids.map((r) => r.raid))].filter(Boolean).join(', '),
+    stats: [[n, n === 1 ? 'Raid' : 'Raids'], [Object.keys(sum.people).length, 'Raiders'], [sum.kills, 'Boss kills'], [{ copper: WDW.costIn(sum, sum.all, sum.carried) }, 'Spent on consumables']],
+    what: `This file holds ${some(n, 'raid')} to import into the WhoDoesWhat website: every raid's full report, and the guild's totals.${h ? ` It also names ${h} more that still ${h === 1 ? 'needs' : 'need'} a combat log.` : ''}`,
+    button: `Import ${some(n, 'raid')}`, says: `${n === 1 ? 'It opens' : 'They open'} in a new tab, with nothing to upload. Everything is kept in your own browser and nowhere else.`,
+    listed: `See the ${some(n + h, 'raid')}`,
+    list: [...raids.map(({ raid, sums }) => [raid.at, listed(raid, some(sums.pulls.filter((p) => p.kill).length, 'kill'))]),
       ...data.husks.map(({ raid }) => [raid.at, listed(raid, 'Needs a combat log')])].sort((a, b) => b[0] - a[0]).map(([, row]) => row),
-  }, name, tell) };
+  }, WDW.fileName(title, WDW.totalsName(data.guild)), tell) };
 };
 
 // The visitor's own raids of `guild` that no guild file they were given has: what to send back.
@@ -550,18 +578,19 @@ WDW.ownRaids = function (guild, wanted) {
 };
 WDW.wasGiven = () => given().length > 0 || WDW.keptGroups().flat().some((raid) => raid.kind === 'file' && !raid.brief);
 // Saves those in a file of their own, for whoever puts the guild's raids together. Returns { size }.
-WDW.saveOwn = async function (guild, raids, tell) {
+WDW.saveOwn = async function (guild, raids, tell, name) {
   const made = await fileOf(guild, raids);
   // Each stands for itself here, so none needs to go along with another.
-  const n = raids.length;
+  const n = raids.length, title = name || WDW.totalsName(guild, true), kills = raids.reduce((sum, r) => sum + r.kills, 0);
   made.ids = made.ids.slice(0, made.data.raids.length);
   made.data.extras = [];
   return { size: await saveThese(made, {
-    title: `${some(n, 'raid')} for ${guild ? `<${guild}>` : 'the guild totals'}`, about: `From combat logs, ${span(raids)}`,
-    button: `Add ${n === 1 ? 'it' : `all ${n}`} to my raids`, says: 'Opens the WhoDoesWhat site and puts them in your list, in place of the ones that needed a combat log. They are kept in your own browser and nowhere else.',
-    lines: [['Raids', n], ['Boss kills', raids.reduce((sum, r) => sum + r.kills, 0)], ['Wipes', raids.reduce((sum, r) => sum + r.wipes, 0)]],
-    listed: 'Raids', list: [...raids].reverse().map((raid) => listed(raid, some(raid.kills, 'kill'))),
-  }, `${guild || 'Guild'} ${some(n, 'raid')}`, tell) };
+    title, about: [guild && `<${guild}>`, span(raids)].filter(Boolean).join(', '),
+    stats: [[n, n === 1 ? 'Raid' : 'Raids'], [new Set(raids.flatMap((r) => r.who)).size, 'Raiders'], [kills, kills === 1 ? 'Boss kill' : 'Boss kills']],
+    what: `This file holds ${some(n, 'raid')} to import into the WhoDoesWhat website, from ${n === 1 ? 'a combat log' : 'combat logs'} that the guild's totals lacked.`,
+    button: `Import ${some(n, 'raid')}`, says: `${n === 1 ? 'It opens' : 'They open'} in a new tab, with nothing to upload, in place of what needed a combat log in your list. Everything is kept in your own browser and nowhere else.`,
+    listed: `See the ${some(n, 'raid')}`, list: [...raids].reverse().map((raid) => listed(raid, some(raid.kills, 'kill'))),
+  }, WDW.fileName(title, WDW.totalsName(guild, true)), tell) };
 };
 document.addEventListener('wdw-kept', () => { if (WDW.totalsOpen()) draw(); });
 })(globalThis.WDW = globalThis.WDW || {});

@@ -62,7 +62,6 @@ function show(raid) {
   $('lacks').textContent = lacks.join('; ');
   $('read-again').textContent = WDW.fromReport(raid.result) ? 'Read the report again' : 'Choose its log';
   document.body.classList.toggle('plain', !shown.pulls.some((p) => p.detail));
-  label('save', 'Save as a file');
   label('copy', 'Export to addon');
   WDW.markRaid(raid.id);
   if (raid.id) address(raid.id);
@@ -221,7 +220,7 @@ WDW.toTop = function () {
   if (past < 0) scrollBy(0, past);
 };
 const SAVES_RAID = $('save').querySelector('small').textContent;
-const SAVES_TOTALS = "The guild's totals and every raid's full report as one file, to send or upload to Discord. Raids you only have from Warcraft Logs go in as a name and a link.";
+const SAVES_TOTALS = "Every raid's full report in one file, to send or upload to Discord. Take them all, or a month's. Raids you only have from Warcraft Logs go in as a name and a link.";
 for (const list of document.querySelectorAll('.drop')) {
   const button = document.querySelector(`[popovertarget=${list.id}]`);
   // Under its button, but never past the edge of the window.
@@ -229,15 +228,11 @@ for (const list of document.querySelectorAll('.drop')) {
     button.setAttribute('aria-expanded', e.newState === 'open');
     if (e.newState !== 'open') return;
     // What was copied or saved last may be another page by now.
-    if (list.id === 'exports' && !$('save').disabled) {
-      label('save', 'Save as a file');
-      label('copy', 'Export to addon');
-    }
+    if (list.id === 'exports') label('copy', 'Export to addon');
     if (list.id === 'exports') {
       $('save').querySelector('small').textContent = totalsOpen() ? SAVES_TOTALS : SAVES_RAID;
       const own = totalsOpen() && WDW.totalsGuild() && WDW.wasGiven() ? WDW.ownRaids(WDW.totalsGuild()).length : 0;
       $('save-own').hidden = !own;
-      if (!$('save-own').disabled) label('save-own', 'Save only the raids you added');
       $('save-own').querySelector('small').textContent = `${own === 1 ? 'The raid' : `The ${own} raids`} from your own logs that ${own === 1 ? "wasn't" : "weren't"} in the guild file you were given. A small file to send back.`;
     }
     const wide = document.documentElement.clientWidth, at = button.getBoundingClientRect();
@@ -874,24 +869,21 @@ $('copy').addEventListener('click', () => {
   copy('copy', new Promise((done) => { const raid = current; setTimeout(() => done(forAddon(raid)), 30); }));
 });
 
-// The whole raid, fights and all, or all of the guild's, as a file (save.js). `make` returns { size }
-// or { problem }, and is told how far it is with `tell`.
-for (const [id, make] of [['save', (tell) => (totalsOpen() ? WDW.saveGuild(tell) : WDW.saveFile(shown, current.note, placeNow(), current.text).then((size) => ({ size })))],
-  ['save-own', (tell) => WDW.saveOwn(WDW.totalsGuild(), WDW.ownRaids(WDW.totalsGuild()), tell)]]) {
-  $(id).addEventListener('click', async () => {
-    $(id).disabled = true;
-    label(id, 'Packing…');
-    try {
-      const { size, problem } = await make((i, all) => label(id, `Packing raid ${i} of ${all}…`));
-      label(id, problem || `Saved, ${WDW.sizeSaid(size)}`);
-      if (size && WDW.tooBig(size)) say(`The file is ${WDW.sizeSaid(size)}. ${WDW.BIG}`, true);
-    } catch (error) {
-      console.error(error);
-      label(id, "Couldn't make the file. Reload the page and try again");
-    }
-    $(id).disabled = false;
-  });
-}
+// The whole raid, fights and all, or the guild's, as a file (save.js), once the window that asks for
+// its name and raids (pack.js) has them.
+const tooEarly = () => say('The totals are still being added up. Try again in a moment.');
+$('save').addEventListener('click', () => {
+  $('exports').hidePopover();
+  if (!totalsOpen()) return WDW.askPack({ name: () => WDW.raidName(shown), save: (name) => WDW.saveFile(shown, current.note, placeNow(), current.text, name).then((size) => ({ size })) });
+  const guild = WDW.totalsGuild(), raids = WDW.inTotals();
+  if (!raids) return tooEarly();
+  WDW.askPack({ raids, name: (period) => WDW.totalsName(guild, false, period), sizeOf: (raid) => WDW.sizeInFile(raid), save: (name, ids, tell) => WDW.saveGuild(tell, name, ids) });
+});
+$('save-own').addEventListener('click', () => {
+  $('exports').hidePopover();
+  const guild = WDW.totalsGuild(), raids = WDW.ownRaids(guild);
+  WDW.askPack({ raids, name: (period) => WDW.totalsName(guild, true, period), sizeOf: (raid) => WDW.sizeInFile(raid, true), save: (name, ids, tell) => WDW.saveOwn(guild, raids.filter((raid) => ids.includes(raid.id)), tell, name) });
+});
 
 // Somebody's shared raid: only the results, with nothing to read or import.
 async function openShared(unpacking, damaged) {
