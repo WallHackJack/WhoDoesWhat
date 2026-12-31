@@ -267,8 +267,10 @@ const MARKED = {
   'Reeking Miasma': { name: 'Reeking Miasma', look: 'chased miasma', says: 'it hurts everyone near this raider until they jump in the water' },
   // Nobody pressed anything in the first three seconds of any of 24 in the Dec 29 log.
   'Crushing Brambles': { name: 'Rooted', look: 'chased rooted', says: 'stuck in the Crushing Brambles, and stunned for the first 3 seconds' },
+  // Kathris has this one herself, and it is on everybody to deal with.
+  'Soul Tether': { name: 'Soul Tether', look: 'chased tether', says: 'souls walk to Kathris, and have to die before they reach her', boss: true },
 };
-WDW.markedOf = (detail, who) => (who ? Object.entries(MARKED).flatMap(([spell, m]) => union(detail.auras.filter((a) => a.on === who && detail.spells[a.spell] === spell).map((a) => [Math.max(0, a.from), Math.min(a.to, detail.seconds)])).map(([from, to]) => ({ ...m, from, to }))) : []);
+WDW.markedOf = (detail, who) => (who ? Object.entries(MARKED).flatMap(([spell, m]) => union(detail.auras.filter((a) => (m.boss ? FOE.test(a.on) : a.on === who) && detail.spells[a.spell] === spell).map((a) => [Math.max(0, a.from), Math.min(a.to, detail.seconds)])).map(([from, to]) => ({ ...m, from, to }))) : []);
 // [{ from, to, spell, says }] for one raider.
 WDW.heldOf = (detail, who) => [...webbed(detail, who), ...detail.auras.filter((a) => a.on === who && HELD[detail.spells[a.spell]] && Math.min(a.to, detail.seconds) - Math.max(0, a.from) >= HELD_LEAST)
   // The log can leave out the end of a Divine Intervention: whoever presses something is out of it.
