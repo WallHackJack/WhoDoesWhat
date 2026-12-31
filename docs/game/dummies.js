@@ -47,7 +47,7 @@ const heals = () => G.spec.role === 'healer';
     g.shut = () => { if (!on) return false; shut = Math.max(.1, acted - g.zero); hear('rest'); return true; }; g.open = () => { shut = 0; g.turn = false; };
     g.begin = () => { if (on) return; on = true; g.zero = acted = pressed = g.t; g.done.fill(0); g.dealt.fill(0); if (g.mended) { g.mended.fill(0); g.lost = []; } ouch = { tank: g.t + 1.5, all: g.t + 6, one: g.t + 3 }; hear('reset'); };
     g.hears.push((kind, o) => {
-      if (kind === 'pressed') { acted = pressed = g.t; if (!on) loose = true; } else if (kind === 'hit' && !o.tick || kind === 'miss' || kind === 'healed' && !o.tick) acted = g.t; else return; sore = true;
+      if (kind === 'pressed' && !o.own) { acted = pressed = g.t; if (!on) loose = true; } else if (kind === 'hit' && !o.tick || kind === 'miss' || kind === 'healed' && !o.tick) acted = g.t; else return; sore = true;
     });
     // The fight is over, or what was done between two of them is: everything as at the start, but the player stays where they are. rewind.js calls it.
     g.renew = () => {
@@ -70,7 +70,7 @@ const heals = () => G.spec.role === 'healer';
       if (on) { if (g.H) hurts(t); g.turn = t - acted >= REST || t - pressed >= IDLE; return; }
       if (loose) { if (t - acted >= REST) g.turn = true; return; }
       // At rest: all there, all the time
-      for (const k in G.spec.powers) P[k] = k === 'rage' ? 0 : g.most(k); P.points = 0; P.hp = P.max; P.cds = {}; P.used = {}; if (t > FRESH) g.turn = true; // what lasts a while doesn't run out before the next fight either
+      for (const k in G.spec.powers) P[k] = k === 'rage' ? 0 : g.most(k); P.combo = 0; P.hp = P.max; P.cds = {}; P.used = {}; if (t > FRESH) g.turn = true; // what lasts a while doesn't run out before the next fight either
       if (P.foe >= 0 && g.far(P.foe) > 14 && !(P.busy > t)) { const u = units.reduce((a, b) => (g.far(b.i) < g.far(a.i) ? b : a)); if (g.far(u.i) < 7) P.foe = u.i; } // walking up to another group takes it as the target
     }
     function keep(x, z, m) {

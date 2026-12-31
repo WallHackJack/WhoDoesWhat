@@ -133,7 +133,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
     const after = (u) => { u.since = g.t; tell({ me: true, word: 'It is after you', name: GUARD, big: true }); g.asked(GUARD, { to: g.t + 12, one: true, by: ['Leeching Strike'] }); };
     const daze = (u, len) => { u.stun = Math.max(u.stun || 0, g.t + len); u.acts.push({ act: 'dazed', t: g.t, to: g.t + len, w: [-.1, len + .1] }); };
     // What a stun does to them; bosses are immune, these aren't. Each one after the first holds half as long, and the fourth not at all.
-    const STUNS = { 'Kidney Shot': 5, 'Cheap Shot': 4, Gouge: 4, Blind: 8, Sap: 0, 'Concussion Blow': 5, 'Hammer of Justice': 5, Bash: 4, Pounce: 3, 'Intimidating Shout': 6, 'Psychic Scream': 6 };
+    const STUNS = { 'Kidney Shot': 5, 'Cheap Shot': 4, Gouge: 4, Blind: 8, Sap: 0, 'Concussion Blow': 5, 'Freezing Trap': 6, 'Hammer of Justice': 5, Bash: 4, Pounce: 3, 'Intimidating Shout': 6, 'Psychic Scream': 6 };
     function stun(w, name) {
       if (!w.live || w.name === ROCK || !g.up(w)) return false; const cut = /^(Kick|Pummel|Shield Bash|Counterspell|Feral Charge|Silence)$/.test(name), len = STUNS[name] || 0; if (!cut && !len) return false; if (w.name === HOUND && !w.drains && cut) return false; if (w.name === GUARD && cut) return false;
       if (w.boom && !w.cut) { w.cut = true; w.boom = 0; } w.shot = null; w.acts = w.acts.filter((a) => a.act !== 'cast'); if (w.drains) loosen(w); const n = len * [1, .5, .25, 0][Math.min(3, w.dazed++)]; if (n) daze(w, n); else if (cut) w.next = g.t + 4; tell({ u: w.i, word: n ? 'Stunned' : 'Interrupted', name, mine: true }); return true;
