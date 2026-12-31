@@ -26,7 +26,7 @@ globalThis.REPLAY = globalThis.REPLAY || {};
     const { D, plan } = G.prepare(pull, me); R.pull = D; R.file = (p) => `../replay/${p}?${v}`; const E = '../replay/';
     await load(E + 'core.js'); for (const f of ['model.js', 'sprites.js', 'fight.js']) await load(`${E}fights/sonya/${f}`); R.fight.start(); await load(E + 'room2d.js');
     for (const f of ['three.min.js', 'kit3d.js', 'scene.js', 'raiders.js', 'fig-kit.js', 'fig-alliance.js', 'fig-horde.js', 'fig-weapons.js', 'fig-plate.js', 'fig-cloth.js', 'fig-forms.js', 'fig-priest.js', 'figures.js']) await load(E + f);
-    for (const f of ['sim.js', 'view.js', 'hud.js']) await load(f); $('hud').hidden = false; $('menu').remove(); play(plan, how);
+    for (const f of ['sim.js', 'fog.js', 'view.js', 'hud.js']) await load(f); $('hud').hidden = false; $('menu').remove(); play(plan, how);
   } catch (e) { console.error(e); go.textContent = 'This pull could not start.'; }
 
   function play(plan, how) {
