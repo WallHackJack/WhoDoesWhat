@@ -29,7 +29,7 @@ const BARS = [
   ['Greater Shadow Protection Potion', ''], ['Major Frenzy Potion', ''], ['', ''], ['', ''], ['', ''], ['', ''], ['', ''], ['', ''],
 ];
 G.SPECS.fury = {
-  id: 'fury', cls: 'Warrior', spec: 'Fury', role: 'melee', body: 'plate', race: 'Night Elf', hp: 9000, gcd: 1.5, power: 'rage', powers: { rage: { max: 100, start: 0, label: 'Rage' } },
+  id: 'fury', woes: { 'Execute': 'Stay of execution', 'Bloodthirst': 'Still thirsty' }, cls: 'Warrior', spec: 'Fury', role: 'melee', body: 'plate', race: 'Night Elf', hp: 9000, gcd: 1.5, power: 'rage', powers: { rage: { max: 100, start: 0, label: 'Rage' } },
   abilities: A, bars: BARS, watch: WATCH, files: ['blows.js'], called: { 'Mighty Rage Potion': 'Mighty Rage' }, pics: { 'Deep Wound': 412613, 'Windfury Totem': 10610 },
   dots: [['sunder', 11597], ['rend', 1777], ['deep', 412613]], ready: G.warriorReady,
   grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [[13965, 0, 0, 0]], wounds: { rend: 'Rend', sunder: 'Sunder Armor' } },

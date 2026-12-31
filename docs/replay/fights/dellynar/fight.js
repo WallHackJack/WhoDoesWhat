@@ -34,7 +34,7 @@ const stop = done('Time Stop')[0] || 1e9; for (const u of images) u.show = [0, s
 const orbHits = volleys('Arcane Orb', .5), weak = auras('Arcane Vulnerability').filter((a) => a.who >= 0), orbs = done('Arcane Orb').map((t, i) => { const near = orbHits.filter((q) => q.t > t && q.t < t + 3), last = near[near.length - 1]; if (!last) return null; const burst = last.hits[last.hits.length - 1][0], to = spot(0, last.t), o = at(boss.g, t), got = new Map();
   for (const h of near.flatMap((q) => q.hits)) if (h[0] < burst - .3 && !got.has(h[1])) got.set(h[1], h[0]); for (const a of weak) if (a.from > t && a.from < burst - .3 && !got.has(a.who)) got.set(a.who, a.from);
   const soak = [...got].map(([who, s]) => ({ who, t: s, again: weak.some((a) => a.who === who && a.from < s - 1 && a.to > s + .1) })).sort((a, b) => a.t - b.t); return { s: begun('Arcane Orb', t), t, soak, left: Math.max(1, 4 - soak.length), burst, to, o }; }).filter(Boolean);
-const tempest = auras('Runic Tempest').filter((a) => a.who >= 0), // Each blink leaves a puddle right under him and every image half a second later, and all of them stay until the charge is over: the log's last damage from Overflowing Mana comes about 5 seconds after the last blink. 12 yards from middle to edge is a guess from who it hurt.
+const tempest = auras('Runic Tempest').filter((a) => a.who >= 0), // Each blink leaves a puddle right under him and every image half a second later, and all of them stay until the charge is over: the log's last damage from Overflowing Mana comes about 5 seconds after the last blink. They reach 18 yards: in three nights of logs it hurt raiders up to 17.7 yards from the nearest middle, and nobody from 18.9 on.
   pools = runs.flatMap((r) => r.lanes.flatMap((l, n) => r.at.map((t, i) => ({ t: t + .5, to: r.end + 5.1, x: l[i][0], z: l[i][1], id: n * 5 + i }))));
 const open = [starts('Open Portal')[0] || 1e9, done('Open Portal')[0] || 1e9 + 5], end = at(boss.g, open[1]), gate = { x: end.x + 8.5 * Math.cos(5.1), z: end.z - 8.5 * Math.sin(5.1) };
 const inRun = (t) => runs.find((r) => t > r.a && t < r.end + 2.2);
@@ -91,6 +91,8 @@ const REAL = { seed: 31, edge: ray(HALL), calm: .55, yaw: 2.6, door: null, rim: 
   paintFloor: slabs,
   paint(c) { const W = REAL.walls, I = REAL.ink; rampart2d(c, PASS, W, I, 4); passage(c); vault2d(c, HALL, 18, W, I, GATES); sill(c); },
   dress(scene, K) { const { T } = K; laid(scene, K, [-48, -45.5, 65, 67.5], slabs); laid(scene, K, [-11, 65.5, 29, 100], (c) => { passage(c); sill(c); }); vault(scene, K, HALL, 17, 18, ['#2b3037', '#474c54', '#747a82'], '#3a5a9a20', GATES); rampart(scene, K, PASS, 8, { cols: ['#54463c', '#4a3e35', '#5d4e43'], gap: '#1d1815', trim: '#6b5b4e', doors: [[9, 69.9, 8]] });
+    // nothing to see, only depth: sheets outside the walls, below their sunken tops, that stop the puddles from showing through
+    const night = new T.MeshBasicMaterial({ colorWrite: false }); for (const [x0, z0, x1, z1] of [[-64, -62, -49.6, 84], [66.7, -62, 82, 84], [-49.6, -62, 66.7, -47.1], [-49.6, 69.1, -13.5, 84], [31.5, 69.1, 66.7, 84]]) { const m = new T.Mesh(new T.PlaneGeometry(x1 - x0, z1 - z0), night); m.rotation.x = -PI / 2; m.position.set((x0 + x1) / 2, 1.4, (z0 + z1) / 2); m.renderOrder = 1; scene.add(m); }
     const l = new T.PointLight('#b4ccf5', 260, 40, 1.8); l.position.set(9.5, 11, 2.4); scene.add(l); } };
 
 return {
@@ -106,7 +108,7 @@ return {
   // a moonlit hall of the night elves
   room: REAL,
   effects(t, ctx, kit) {
-    const { marks, glow, dust, much, label } = kit, b = ctx.u[0];
+    const { marks, glow, dust, much, label, flat, proj } = kit, b = ctx.u[0];
     const orbAt = (x, y, z, r, k, c = '#a45cff') => { glow.put(x, y, z, r * 3.4, c, .75 * k); glow.put(x, y, z, r * 1.7, '#e9d4ff', .9 * k); for (let i = 0; i < 26; i++) { const a = t * (2.4 + hash(i) * 2) + i * 2.4, q = Math.sin(i * 1.7 + t * 1.3) * 1.3, e = r * 1.15; glow.put(x + Math.cos(a) * Math.cos(q) * e, y + Math.sin(q) * e, z + Math.sin(a) * Math.cos(q) * e, .3 + r * .32, i % 3 ? '#c58bff' : '#8fd4ff', .75 * k); } marks.put(x, z, r * 2.4, 3, c, .7 * k); };
     // the images' Cascade: light that turns in eight yards round them
     for (const c of cascade) {
@@ -134,7 +136,9 @@ return {
       r.at.slice(1).forEach((c, i) => { const s = t - c + .22; if (s < 0 || s > .9) return; const a = l[i], z = l[i + 1]; for (let j = 0; j < 26; j++) { const w = j / 25; if (w > s / .22) break; const h = hash(j + n * 9); glow.put(lerp(a[0], z[0], w) + (h - .5) * 1.4, .6 + h * 5, lerp(a[1], z[1], w) + (hash(j * 3) - .5) * 1.4, 1.8, j % 2 ? '#8f6bff' : '#cfe6ff', .7 * (1 - s / .9)); } if (s < .4) for (const p of [a, z]) glow.put(p[0], 2.6, p[1], 9 * (1 - s / .4), '#b48bff', .8); }); for (const [i, c] of r.at.entries()) { const s = t - c; if (s >= 0 && s < .7) marks.put(l[i][0], l[i][1], 10, 4, '#b9a0ff', 1.2 * (1 - s / .7), ease(s * 1.8)); } } }
     for (const h of hurtBy('Inexorable Advance')) { const s = t - h[0]; if (s >= 0 && s < .8) { const p = ctx.p[h[1]]; glow.put(p.x, 3, p.z, 10 * (1 - s), '#c9a0ff', 1 - s / .8); marks.put(p.x, p.z, 8, 4, '#ffffff', 1.3 * (1 - s / .8), ease(s * 2)); } }
     // Overflowing Mana: the puddle at the end of his lane
-    for (const q of pools) { const k = env(t, q.t, q.t + .3, q.to - .5, q.to + .3); if (k < .01) continue; marks.put(q.x, q.z, 12, 2, '#6a35e0', .62 * k, ease((t - q.t) / .35), t + q.id * 7, { light: '#f08cf0' }); for (let i = 0; i < 14; i++) { const id = i + q.id * 17, u = (t * .6 + hash(id)) % 1, a = hash(id + .3) * TAU, d = Math.sqrt(hash(id + .6)) * 10.5; glow.put(q.x + Math.cos(a) * d, u * 2.6, q.z + Math.sin(a) * d, .75, i % 2 ? '#b07bff' : '#e0a8ff', .7 * k * Math.sin(u * PI)); } }
+    if (flat) { flat.save(); flat.beginPath(); for (const [x, z] of HALL) flat.lineTo(...proj(x, 0, z)); flat.closePath(); flat.clip(); } // the puddles end at the walls
+    for (const q of pools) { const k = env(t, q.t, q.t + .3, q.to - .5, q.to + .3); if (k < .01) continue; marks.put(q.x, q.z, 18, 2, '#6a35e0', .4 * k, ease((t - q.t) / .35), t + q.id * 7, { light: '#f08cf0' }); for (let i = 0; i < 14; i++) { const id = i + q.id * 17, u = (t * .6 + hash(id)) % 1, a = hash(id + .3) * TAU, d = Math.sqrt(hash(id + .6)) * 16; glow.put(q.x + Math.cos(a) * d, u * 2.6, q.z + Math.sin(a) * d, .75, i % 2 ? '#b07bff' : '#e0a8ff', .7 * k * Math.sin(u * PI)); } }
+    if (flat) flat.restore();
     // Time Stop: a clock over the whole floor, and nothing in the air moves any more
     if (t > stop) { const s = t - stop, k = env(s, 0, .5, 11.5, 12), turn = s < 1 ? ease(s) * 5 : 5; marks.put(b.x, b.z, 45, 4, '#ffe9a8', 1.3 * (1 - cl(s / 1.4)), ease(s / 1.4)); marks.put(b.x, b.z, 16, 1, '#ffdf8a', .7 * k, .3); marks.put(b.x, b.z, 13.4, 1, '#ffdf8a', .5 * k, .12); for (let i = 0; i < 12; i++) for (let j = 0; j < (i % 3 ? 3 : 6); j++) { const a = i * PI / 6; glow.put(b.x + Math.cos(a) * (15.4 - j * .5), .25, b.z + Math.sin(a) * (15.4 - j * .5), .9, '#ffe08a', .8 * k); } for (const [len, a] of [[12, turn], [8, turn * .4 + 2]]) for (let j = 4; j < len * 2; j++) glow.put(b.x + Math.cos(a) * j * .5, .3, b.z + Math.sin(a) * j * .5, .8, '#fff2c4', .7 * k);
       for (let i = 0; i < 90; i++) glow.put(b.x + (hash(i) - .5) * 60, .5 + hash(i + .3) * 9, b.z + (hash(i + .6) - .5) * 60, .45, '#ffe9b0', .7 * k); for (const p of ctx.p) { marks.put(p.x, p.z, 2.3, 1, '#ffe08a', .9 * k, .14); for (let j = 0; j < 7; j++) glow.put(p.x + Math.cos(j * .9) * 1.6, 1 + j * .7, p.z + Math.sin(j * .9) * 1.6, .5, '#ffeebc', .7 * k); } }

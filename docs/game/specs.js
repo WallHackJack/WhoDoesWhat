@@ -11,6 +11,7 @@
 //   dots: [[key in g.wounds[u], picture]] for the target's frame, pics: { name: spell number } for damage that is no ability, ready: (P) => [[title, ability for its picture, color, { from, to } or null]] = procs beside the bar,
 //   called: { ability: what a log calls it }, grade: { kit: Set, gear, wounds: { key: name }, detail(x, book) } for the live grade (grade.js), burst(g) = how hot the coin burns, 1 = alight, without it by damage; no `grade` = no coin,
 //   view(g, { scene, marks, glow, dust, figs, raid, units }) => { draw(t, ctx) } for what only they show in the fight, hud(g, { $, make, raid, num, spell, auras }) => { update(t) } for frames of their own (own: true in what it gives back = hud.js leaves #raid alone),
+//   woes: { ability: title } = whose misses are bad luck worth an award on the end card (awards.js), with that award's name; openers, finishers and whatever waits 10 seconds or more count without being named. Other bad luck: g.unlucky(name, line, title). Never graded.
 //   meter: { title, word, rows: (g) => [[amount, raider]], mine: (g) => amount } instead of the damage.
 //
 // An ability: art = a spell's picture by number, or icon = one by name (face: a letter instead). cost, power (which resource, if not the main one), cd (seconds), group (shares its cooldown), count (how many one has), tag, says (the tooltip's 'Instant' in other words).
