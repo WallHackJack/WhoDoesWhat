@@ -232,7 +232,7 @@ function keep(list, resets) {
 }
 
 function rankings() {
-  const now = gradesOf(shown), all = WDW.saved ? [] : readKept();
+  const now = gradesOf(shown), all = readKept();
   if (!now.length && !all.length) return [];
   const list = (ladder === 'tonight' && now.length ? now : all).filter((p) => !chosen || p.className === chosen).sort((a, b) => b.score - a.score);
   const tab = (key, text) => {
@@ -242,8 +242,8 @@ function rankings() {
     b.addEventListener('click', () => { ladder = key; WDW.redraw($('stats'), draw); });
     return b;
   };
-  return [WDW.section('Best pulls', 'Ranked by how it was played, not by damage.' + (WDW.saved ? '' : ' Raids you read are remembered in this browser and nowhere else.'),
-    ...(WDW.saved ? [] : [el('div', 'picks', tab('tonight', 'This raid'), tab('ever', `Every raid read here (${all.length})`))]),
+  return [WDW.section('Best pulls', 'Ranked by how it was played, not by damage. Raids you read are remembered in this browser and nowhere else.',
+    el('div', 'picks', tab('tonight', 'This raid'), tab('ever', `Every raid read here (${all.length})`)),
     list.length ? el('ol', 'ladder', ...list.slice(0, 25).map((p) => {
       const name = el('span', 'who', p.who), letter = WDW.letter(p.score);
       name.style.color = (WDW.CLASSES[p.className] || {}).color;

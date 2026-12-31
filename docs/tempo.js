@@ -1338,10 +1338,10 @@ let chosen = '';
 // Chosen instead of a raider.
 const RAID = '*';
 // A saved file opens on the raider it was saved on, whoever its viewer looked at before.
-try { chosen = (!WDW.saved && localStorage.getItem(CHOSEN)) || ''; } catch { /* off: the best is shown */ }
+try { chosen = localStorage.getItem(CHOSEN) || ''; } catch { /* off: the best is shown */ }
 function choose(raider) {
   chosen = idOf(raider);
-  if (!WDW.saved) try { localStorage.setItem(CHOSEN, chosen); } catch { /* off: until the page closes */ }
+  try { localStorage.setItem(CHOSEN, chosen); } catch { /* off: until the page closes */ }
 }
 // A raider to pick: spec icon, name in the class's color, the spec or `note`, and the grade.
 const TEAM_ORDER = ['tank', 'damage', 'healer'];

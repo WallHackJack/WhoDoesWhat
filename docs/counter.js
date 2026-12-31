@@ -9,8 +9,8 @@
 
 const COUNTER = 'https://abacus.jasoncameron.dev/', NAME = '/wallhackjack.github.io/whodoeswhat-reports';
 const COUNTED = 'wdw.counted', MOST_PULLS = 3000, SAME_PULL_SECONDS = 60, ROLL_MS = 900;
-// Copies of the site being worked on don't count, nor do saved files, which can't reach it.
-const live = location.hostname === 'wallhackjack.github.io' && !WDW.saved;
+// Copies of the site being worked on don't count.
+const live = location.hostname === 'wallhackjack.github.io';
 
 let shown = 0;
 function draw(total) {

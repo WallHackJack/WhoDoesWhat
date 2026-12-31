@@ -61,7 +61,6 @@ function show(raid) {
   $('too-old').hidden = !lacks.length;
   $('lacks').textContent = lacks.join('; ');
   $('read-again').textContent = WDW.fromReport(raid.result) ? 'Read the report again' : 'Choose its log';
-  $('read-again').hidden = !!WDW.saved;
   document.body.classList.toggle('plain', !shown.pulls.some((p) => p.detail));
   label('save', 'Save as a file');
   label('copy', 'Export to addon');
@@ -87,18 +86,19 @@ function goTo(place) {
   WDW.tempoPlace(place.tempo);
   WDW.statsPlace(place.stats);
 }
-if (!WDW.saved) addEventListener('pagehide', () => safely(() => {
+addEventListener('pagehide', () => safely(() => {
   if (current && current.id && !document.body.classList.contains('whole') && !document.body.classList.contains('shared')) sessionStorage.setItem(LAST, JSON.stringify({ id: current.id, place: placeNow() }));
 }));
 
 // The address says which kept raid is on the page, so that loading it again, Back and Forward go
 // where they should: #raid=id, #totals for all of them, or nothing for the start page.
 const TOTALS = '#totals', inAddress = () => (/^#raid=([\w-]+)$/.exec(location.hash) || [])[1];
-function address(id, hash = id ? '#raid=' + id : '') {
+function address(id, hash = id ? '#raid=' + id : WDW.requestHash()) {
   if (document.body.classList.contains('shared') || location.hash === hash) return;
   history.pushState(null, '', location.pathname + hash);
 }
-function goHome() {
+function goHome(stay) {
+  WDW.closeRequest();
   current = shown = null;
   document.body.classList.remove('whole');
   loaded(false);
@@ -107,12 +107,19 @@ function goHome() {
   if ($('kept-list').matches(':popover-open')) $('kept-list').hidePopover();
   WDW.markRaid(null);
   say('');
-  address();
+  if (stay !== true) address();
   scrollTo(0, 0);
+}
+// The page a request for logs opens (request.js).
+async function openRequest() {
+  goHome(true);
+  const problem = await WDW.openRequest(location.hash);
+  if (problem) { goHome(); say(problem, true); }
 }
 async function route() {
   const id = inAddress(), last = JSON.parse(sessionStorage.getItem(LAST) || 'null');
   if (busy) return;
+  if (WDW.isRequest(location.hash)) return WDW.requestHash() === location.hash && $('bar').hidden ? undefined : openRequest();
   if (location.hash === TOTALS) return totalsOpen() ? undefined : WDW.keptReady().then(WDW.openTotals);
   if (!id) return goHome();
   if (current && current.id === id && !totalsOpen() && !$('results').hidden) return;
@@ -167,7 +174,7 @@ WDW.openKept = async function (id, place) {
 WDW.openTotals = async function () {
   if (busy) return;
   // As in openKept.
-  if (document.body.classList.contains('shared') && !WDW.fileTotals) {
+  if (document.body.classList.contains('shared')) {
     location.hash = TOTALS;
     return;
   }
@@ -182,34 +189,7 @@ WDW.openTotals = async function () {
   scrollTo(0, 0);
   await WDW.drawTotals(true);
 };
-// Raid number `n` in a file of the guild totals. A file can't have addresses of its own, but Back
-// and Forward still go between its raids and the totals.
-WDW.openInFile = async function (n, again) {
-  if (busy) return;
-  busy = true;
-  try {
-    const raid = await WDW.raidInFile(n);
-    show({ id: null, kind: '', ...raid });
-    fresh = true;
-    reveal();
-    if (!again) history.pushState({ raid: n }, '');
-  } catch (e) {
-    console.error(e);
-    say("That raid couldn't be opened. The file may be damaged. Ask for it again.", true);
-  }
-  busy = false;
-};
-$('to-totals').addEventListener('click', () => (history.state && 'raid' in history.state ? history.back() : WDW.openTotals()));
-addEventListener('popstate', (e) => {
-  if (!WDW.fileTotals) return;
-  if (e.state && 'raid' in e.state) WDW.openInFile(e.state.raid, true); else WDW.openTotals();
-});
-
-// Keeps a raid that isn't the visitor's own, from a saved file's text.
-async function keepFile(text) {
-  const bytes = WDW.bytesOfText(text);
-  return WDW.keepRaid('file', (await WDW.unpackRaid(bytes)).result, bytes);
-}
+$('to-totals').addEventListener('click', () => WDW.openTotals());
 
 // The tabs over a raid. One from an old link has only its consumes.
 const TABS = ['tempo', 'consumes', 'stats', 'enchants'];
@@ -241,7 +221,7 @@ WDW.toTop = function () {
   if (past < 0) scrollBy(0, past);
 };
 const SAVES_RAID = $('save').querySelector('small').textContent;
-const SAVES_TOTALS = "The guild's totals and every raid's full report as one page, to send or upload to Discord. Each raid adds 1 to 3 MB. Raids you only have from Warcraft Logs go in as a name and a link.";
+const SAVES_TOTALS = "The guild's totals and every raid's full report as one file, to send or upload to Discord. Raids you only have from Warcraft Logs go in as a name and a link.";
 for (const list of document.querySelectorAll('.drop')) {
   const button = document.querySelector(`[popovertarget=${list.id}]`);
   // Under its button, but never past the edge of the window.
@@ -253,7 +233,13 @@ for (const list of document.querySelectorAll('.drop')) {
       label('save', 'Save as a file');
       label('copy', 'Export to addon');
     }
-    if (list.id === 'exports') $('save').querySelector('small').textContent = totalsOpen() ? SAVES_TOTALS : SAVES_RAID;
+    if (list.id === 'exports') {
+      $('save').querySelector('small').textContent = totalsOpen() ? SAVES_TOTALS : SAVES_RAID;
+      const own = totalsOpen() && WDW.totalsGuild() && WDW.wasGiven() ? WDW.ownRaids(WDW.totalsGuild()).length : 0;
+      $('save-own').hidden = !own;
+      if (!$('save-own').disabled) label('save-own', 'Save only the raids you added');
+      $('save-own').querySelector('small').textContent = `${own === 1 ? 'The raid' : `The ${own} raids`} from your own logs that ${own === 1 ? "wasn't" : "weren't"} in the guild file you were given. A small file to send back.`;
+    }
     const wide = document.documentElement.clientWidth, at = button.getBoundingClientRect();
     list.style.left = Math.max(8, Math.min(at.left, wide - list.offsetWidth - 8)) + 'px';
   });
@@ -543,6 +529,12 @@ const isLog = (file) => /\.txt$/i.test(file.name), isPage = (file) => /\.html?$/
 // What came in with files of guild totals: { added, had, needed }.
 const addUp = (a, b) => (a ? { added: a.added + b.added, had: a.had + b.had, needed: a.needed + b.needed } : b);
 const adding = (i, all) => { if (all > 1) say(`Adding raid ${i + 1} of ${all} from the file…`); };
+// Puts what a saved file holds in the list: { came } for a guild's, as above, or { id, place } for one raid.
+async function takeData(text) {
+  const { guild, raid } = await WDW.openData(text);
+  if (guild) return { came: await WDW.takeGuildFile(guild, adding) };
+  return { id: await WDW.keepRaid('file', raid.result, raid.bytes), place: raid.place };
+}
 async function showCame({ added, had, needed }) {
   await WDW.openTotals();
   const raids = (n) => `${n} ${n === 1 ? 'raid' : 'raids'}`;
@@ -555,30 +547,28 @@ async function readFiles(files) {
   const other = files.find((file) => !isLog(file) && !isPage(file));
   if (other) return run('', () => { throw new Error(`${other.name} isn't a combat log. Those are .txt files with names starting in WoWCombatLog.`); });
   const pages = files.filter(isPage), texts = files.filter(isLog);
-  let id = null, came = null;
+  let one = null, came = null;
   if (pages.length) await run(pages.length > 1 ? `Opening ${pages.length} files…` : `Opening ${pages[0].name}…`, async () => {
     for (const page of pages) {
-      const text = await WDW.textInFile(page);
-      const totals = !text && await WDW.totalsInFile(page);
-      if (totals) try { came = addUp(came, await WDW.takeGuildFile(await WDW.unpackGuild(WDW.bytesOfText(totals)), adding)); continue; } catch (e) {
-        console.error(e);
-        throw new Error(`${page.name} is damaged, or from before these files could be added. Ask for a new one.`);
-      }
+      const text = await WDW.dataIn(page);
       if (!text) throw new Error(`${page.name} isn't a raid saved from this site.`);
-      try { id = await keepFile(text); } catch (e) {
+      try {
+        const got = await takeData(text);
+        if (got.came) came = addUp(came, got.came); else one = got;
+      } catch (e) {
         console.error(e);
-        throw new Error(`${page.name} is damaged or was cut short. Ask for it again.`);
+        throw new Error(`${page.name} is damaged, was cut short, or is too old to be added. Ask for it again.`);
       }
     }
   });
   if (texts.length > 1 && await WDW.areNights(texts)) return WDW.readMany(texts);
   if (texts.length) return readLogFiles(texts);
   if (came) return showCame(came);
-  if (id) await WDW.openKept(id);
+  if (one) await WDW.openKept(one.id, one.place);
 }
 
 // For many logs at once (mass.js).
-WDW.reading = { run, say, progress, sameFile, isLog, workOut: (raid, range) => workOut([{ raid, range }], undefined, JUJU_NOTE).then(([one]) => one), keep: (one) => keepWorked([one]) };
+WDW.reading = { run, say, importMany, progress, sameFile, isLog, workOut: (raid, range) => workOut([{ raid, range }], undefined, JUJU_NOTE).then(([one]) => one), keep: (one) => keepWorked([one]) };
 
 const alreadyIn = (names) => `${names.join(' and ')} added nothing: the other logs already cover that time.`;
 
@@ -739,12 +729,12 @@ for (const [id, read] of [['file', readFiles], ['more', addLogs], ['many', impor
 for (const type of ['dragover', 'drop']) {
   document.addEventListener(type, (e) => {
     e.preventDefault();
-    $('drop').classList.toggle('over', type === 'dragover');
+    for (const id of ['drop', 'wanted-drop']) $(id).classList.toggle('over', type === 'dragover');
     const files = type === 'drop' ? [...e.dataTransfer.files] : [];
-    if (files.length) ($('range').open ? addLogs : readFiles)(files);
+    if (files.length) ($('range').open ? addLogs : WDW.requestHash() ? importMany : readFiles)(files);
   });
 }
-document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) for (const id of ['drop', 'wanted-drop']) $(id).classList.remove('over'); });
 
 $('report').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -795,62 +785,39 @@ $('copy').addEventListener('click', () => {
   copy('copy', new Promise((done) => { const raid = current; setTimeout(() => done(forAddon(raid)), 30); }));
 });
 
-// The whole raid, fights and all, as a page of its own (save.js).
-$('save').addEventListener('click', async () => {
-  $('save').disabled = true;
-  label('save', 'Saving…');
-  try {
-    const problem = totalsOpen() ? await WDW.saveGuild() : await WDW.saveFile(shown, current.note, placeNow(), current.text);
-    label('save', problem || 'Saved');
-  } catch (error) {
-    console.error(error);
-    label('save', "Couldn't make the file. Reload the page and try again");
-  }
-  $('save').disabled = false;
-});
+// The whole raid, fights and all, or all of the guild's, as a file (save.js). `make` returns { size }
+// or { problem }, and is told how far it is with `tell`.
+for (const [id, make] of [['save', (tell) => (totalsOpen() ? WDW.saveGuild(tell) : WDW.saveFile(shown, current.note, placeNow(), current.text).then((size) => ({ size })))],
+  ['save-own', (tell) => WDW.saveOwn(WDW.totalsGuild(), WDW.ownRaids(WDW.totalsGuild()), tell)]]) {
+  $(id).addEventListener('click', async () => {
+    $(id).disabled = true;
+    label(id, 'Packing…');
+    try {
+      const { size, problem } = await make((i, all) => label(id, `Packing raid ${i} of ${all}…`));
+      label(id, problem || `Saved, ${WDW.sizeSaid(size)}`);
+      if (size && WDW.tooBig(size)) say(`The file is ${WDW.sizeSaid(size)}. ${WDW.BIG}`, true);
+    } catch (error) {
+      console.error(error);
+      label(id, "Couldn't make the file. Reload the page and try again");
+    }
+    $(id).disabled = false;
+  });
+}
 
 // Somebody's shared raid: only the results, with nothing to read or import.
 async function openShared(unpacking, damaged) {
   document.body.classList.add('shared');
   try {
-    const { result, note, made, place, importText: text } = await unpacking;
-    if (WDW.saved) {
-      if (made) $('made').textContent = `Generated on ${new Date(made).toLocaleDateString([], { dateStyle: 'medium' })}`;
-      $('back').textContent = 'Return to live WhoDoesWhat Site';
-      $('keep').hidden = false;
-      $('raid-name').disabled = true;
-    }
+    const { result, note } = await unpacking;
     let id = null;
-    if (!WDW.saved) try { id = await WDW.keepRaid('link', result, await WDW.packRaid(result, note, null, '')); } catch (e) { console.error(e); }
-    show({ id, kind: WDW.saved ? '' : 'link', result, note, text: text || '' });
+    try { id = await WDW.keepRaid('link', result, await WDW.packRaid(result, note, null, '')); } catch (e) { console.error(e); }
+    show({ id, kind: 'link', result, note, text: '' });
     reveal();
-    // A saved file opens on what was on the screen when it was saved.
-    if (place) safely(() => goTo(place));
   } catch (e) {
     console.error(e);
     say(damaged, true);
   }
 }
-// The same for a file of the guild totals.
-async function openFileTotals() {
-  document.body.classList.add('shared', 'of-totals');
-  $('back').textContent = 'Return to live WhoDoesWhat Site';
-  $('raid-name').disabled = true;
-  try {
-    WDW.fileTotals = await WDW.unpackGuild(WDW.bytesOfText(WDW.savedTotals()));
-    $('keep').hidden = false;
-    $('keep').querySelector('small').textContent = 'Opens the WhoDoesWhat site and adds all of these raids to your list there, so you can fill in the missing ones from your logs.';
-    $('made').textContent = `Generated on ${new Date(WDW.fileTotals.made).toLocaleDateString([], { dateStyle: 'medium' })}`;
-    showPrices();
-    await WDW.openTotals();
-  } catch (e) {
-    console.error(e);
-    say('This file is damaged or was cut short. Ask for it again.', true);
-  }
-}
-$('keep').addEventListener('click', () => {
-  if (!WDW.sendRaid(WDW.savedTotals ? WDW.savedTotals() : WDW.savedText())) label('keep', 'Blocked. Allow pop-ups and try again');
-});
 $('open-better').addEventListener('click', () => {
   const id = WDW.betterCopy(current.id);
   if (id) WDW.openKept(id, placeNow());
@@ -866,7 +833,7 @@ function reprice() {
   else if (shown) WDW.showReport(shown);
 }
 function showPrices() {
-  const own = WDW.ownPrices(), theirs = !!(WDW.fileTotals || shown && shown.prices);
+  const own = WDW.ownPrices(), theirs = !!(!totalsOpen() && shown && shown.prices);
   const list = theirs ? 'the prices this raid was shared with' : "this page's list";
   const day = new Date((own || WDW.PRICES_DATE) + 'T12:00').toLocaleDateString([], { dateStyle: 'long' });
   $('priced').textContent = own
@@ -890,8 +857,6 @@ $('list').addEventListener('click', () => {
   $('pasted').textContent = '';
   reprice();
 });
-if (WDW.savedTotals) return openFileTotals();
-if (WDW.saved) return openShared(WDW.unpackRaid(WDW.bytesOfText(WDW.savedText())), 'This file is damaged or was cut short. Ask for it again.');
 if (location.hash.startsWith('#r=')) {
   return openShared(WDW.unpackResult(location.hash.slice(3)).then((result) => ({ result, note: result.wcl ? WCL_NOTE : '' })),
     'That link is damaged or was cut short. Ask for it again.');
@@ -903,12 +868,10 @@ $('redirect').textContent = WDW.redirectUrl();
 if (location.hash === '#keep') {
   history.replaceState(null, '', location.pathname);
   say('Adding what is in your file…');
-  return WDW.receiveRaid().then(async (text) => {
+  return WDW.receiveData().then(async (text) => {
     if (!text) return say("The file didn't arrive. Drop it here instead.", true);
-    let guild = null;
-    try { guild = await WDW.unpackGuild(WDW.bytesOfText(text)); } catch { /* It says so below. */ }
-    if (guild && guild.husks) return showCame(await WDW.takeGuildFile(guild, adding));
-    await WDW.openKept(await keepFile(text));
+    const { came, id, place } = await takeData(text);
+    if (came) await showCame(came); else await WDW.openKept(id, place);
   }).catch((e) => { console.error(e); say("That file is damaged or was cut short. Ask for it again.", true); });
 }
 // From a file of the guild totals: a report's link filled in, for the reader to sign in for.
@@ -928,7 +891,7 @@ if (pending && !pending.back) {
   return say('Signing in to Warcraft Logs was not finished, so nothing was read. Press Read reports to try again.', true);
 }
 WDW.finishSignIn().then((report) => {
-  if (!report) return (inAddress() || location.hash === TOTALS) && route();
+  if (!report) return (inAddress() || location.hash === TOTALS || WDW.isRequest(location.hash)) && route();
   readReport(report, report.again);
 }).catch((error) => say(error.message, true));
 })(globalThis.WDW = globalThis.WDW || {});

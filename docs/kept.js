@@ -12,7 +12,7 @@
 // cost, on those not opened since the page first kept it.
 //
 // A saved file is a page of its own that can't reach this list, so its button opens the site
-// and hands the raid over (`sendRaid`, `receiveRaid`).
+// and hands the raid over (save.js).
 (function (WDW) {
 'use strict';
 
@@ -423,7 +423,6 @@ function build(place) {
 const built = new Map();
 
 function draw() {
-  if (WDW.saved) return;
   const groups = grouped(), names = guilds(), ours = names[0], anyDungeon = groups.some(([top]) => WDW.isDungeon(top));
   if (want.guild.startsWith('=') && !names.includes(want.guild.slice(1))) want.guild = '';
   // Nothing but dungeons: hiding them would only puzzle.
@@ -500,40 +499,9 @@ function edit(raid) {
 }
 
 // Another tab may have opened some.
-if (!WDW.saved) {
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-  // Resolves once the list has been read.
-  const first = refresh();
-  first.then(settleReadings).catch((e) => console.warn(e));
-  WDW.keptReady = () => first;
-}
-
-// ---------------------------------------------------------------------------
-// From a saved file to the site
-// ---------------------------------------------------------------------------
-
-// In the file: opens the site and gives it `packed` once it says it is there.
-WDW.sendRaid = function (packed) {
-  const site = new URL('./#keep', document.baseURI), tab = window.open(site.href);
-  if (!tab) return false;
-  addEventListener('message', function give(e) {
-    if (e.source !== tab || e.origin !== site.origin || e.data !== 'wdw-ready') return;
-    removeEventListener('message', give);
-    tab.postMessage({ wdwRaid: packed }, site.origin);
-  });
-  return true;
-};
-// On the site: the raid of the file that opened it, or null if none comes.
-WDW.receiveRaid = () => new Promise((done) => {
-  if (!window.opener) return done(null);
-  const from = window.opener;
-  const wait = setTimeout(() => done(null), 10000);
-  addEventListener('message', function take(e) {
-    if (e.source !== from || !e.data || typeof e.data.wdwRaid !== 'string') return;
-    clearTimeout(wait);
-    removeEventListener('message', take);
-    done(e.data.wdwRaid);
-  });
-  from.postMessage('wdw-ready', '*');
-});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+// Resolves once the list has been read.
+const first = refresh();
+first.then(settleReadings).catch((e) => console.warn(e));
+WDW.keptReady = () => first;
 })(globalThis.WDW = globalThis.WDW || {});
