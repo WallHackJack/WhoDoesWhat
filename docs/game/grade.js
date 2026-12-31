@@ -84,9 +84,9 @@ G.grade = (g) => {
   const fire = el('canvas', stage), box = el('div', stage), coin = el('div', box, 'badge'), letter = el('b', coin), points = el('span', coin); fire.id = 'gradefire'; box.id = 'grade'; box.setAttribute('role', 'img'); const c = fire.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
   let past = [], kept = null, went = []; // the grade over time, [[t, score]], and where the player came back to with a rewind
   let next = 0, want = null, score = null, on = '', heat = 0, last = null, turned = 0; const X = {};
-  const wipe = () => { kept = { past, went }; past = []; went = []; next = 0; want = score = last = null; on = ''; heat = 0; letter.textContent = '–'; points.textContent = ''; coin.className = 'badge'; coin.style.setProperty('--score', 0); }; let held = false; wipe();
+  const wipe = () => { past = []; went = []; next = 0; want = score = last = null; on = ''; heat = 0; letter.textContent = '–'; points.textContent = ''; coin.className = 'badge'; coin.style.setProperty('--score', 0); }; let held = false; wipe();
   // Between two fights at the dummies the last one's grade stands still.
-  g.hears.push((k) => { if (k === 'reset') { held = false; wipe(); } if (k === 'again') held = true; if (k === 'rest') { try { last = graded() || last; } catch (e) { console.error(e); } if (last && !last.short && g.time() >= SHOW) want = last.score; if (want !== null) { score = want; on = ''; } } });
+  g.hears.push((k) => { if (k === 'reset') { held = false; wipe(); } if (k === 'again') held = true; if (k === 'rest') { try { last = graded() || last; } catch (e) { console.error(e); } if (last && !last.short && g.time() >= SHOW) want = last.score; if (want !== null) { score = want; on = ''; past = past.filter(([t]) => t < g.time()); past.push([g.time(), want]); } } });
   // Damage a second over the last six, against the player's own average and the others' over the whole fight.
   const others = raid.map((r, i) => (i !== me && (r.role === 'melee' || r.role === 'ranged') ? i : -1)).filter((i) => i >= 0), usual = others.reduce((s, i) => s + g.plan.hits.reduce((n, h) => n + (h[1] === i && h[0] < g.plan.len ? h[2] : 0), 0), 0) / (others.length || 1) / g.plan.len;
   const HOT = G.HOT = { own: 1.35, all: 1.45, out: .86 }; let lit = false;
@@ -118,7 +118,8 @@ G.grade = (g) => {
   // For the end of a fight: the grade and what cost it the most, in the site's own words.
   X.verdict = () => (last && !last.short ? { letter: last.letter, score: Math.round(last.score), tips: [...(g.tank ? g.tank.tips() : []), ...last.marks.filter((m) => m.lost >= 2 && m.fix).sort((a, b) => b.lost - a.lost).slice(0, 2).map((m) => m.fix(m))].slice(0, 3) } : null);
   // A rewind starts the fight again and plays it up to where it goes back to: what was before that is kept.
-  X.back = () => { if (kept) { past = kept.past.filter(([t]) => t < g.t); went = [...kept.went.filter((t) => t < g.t), g.t]; } };
+  X.from = () => { kept = { past, went }; };
+  X.back = () => { if (kept) { past = kept.past.filter(([t]) => t < g.time()); went = [...kept.went.filter((t) => t < g.time()), g.time()].filter((t) => t > 0 && g.fighting()); } };
   X.report = () => ({ ...book.report(), past, went, events: awards.events(), named: awards.list(), lift: awards.lift(), tips: g.tank ? g.tank.tips() : [] });
   // What the coin shows, also of a fight too short for the site's own grade
   X.shown = () => (want === null || !last ? null : { letter: WDW.letter(want), score: Math.round(want), short: !!last.short });

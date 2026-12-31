@@ -69,9 +69,5 @@ h2{margin:0;font-size:34px;color:var(--gold);text-align:center}
 @media (prefers-reduced-motion:reduce){#omen svg{animation:none!important}#omen.on b{animation:none;opacity:1}}
 
 #bars .slot.watch{pointer-events:none}#stage.paused #bars .slot.watch{pointer-events:auto}
-/* the training yard (dummies.js): what it says between two fights */
+/* the training yard (dummies.js) */
 #yard{position:absolute;inset:0;pointer-events:none}#stage:not(.role-healer) #hud:has(#yard) #raid{display:none}#yard p[role=status]{position:absolute;left:50%;top:max(64px,9vh);translate:-50%;margin:0;padding:7px 18px;border-radius:20px;background:#07060cf0;box-shadow:0 0 0 1px #8a713a;font:700 clamp(17px,1.5vw,22px)/1.3 Philosopher,Georgia,serif;color:#ffe08a;white-space:nowrap}#yard p[role=status]:empty{display:none}
-#yard section{position:absolute;left:14px;top:14px;width:min(340px,34vw);padding:10px 14px;border-radius:8px;background:linear-gradient(#1c1430e6,#0b0814ee);box-shadow:inset 0 0 0 1px #8a713a,0 8px 28px #000a;font:14px/1.35 system-ui,sans-serif;color:#e9e4f3}#yard section[hidden]{display:none}
-#yard h3{margin:0;font:700 21px/1.2 Philosopher,Georgia,serif;color:#ffe08a}#yard section p{margin:4px 0}#yard .big{font-weight:600}#yard .tips{color:#c9c0da}#yard ul{list-style:none;margin:7px 0 0;padding:0;display:grid;gap:2px}
-#yard li{position:relative;display:flex;gap:8px;justify-content:space-between;padding:1px 7px;overflow:hidden;border-radius:3px;background:#0006}#yard li i{position:absolute;inset:0 auto 0 0;background:#8a5a1ea0}#yard li span,#yard li b{position:relative;font-weight:500;white-space:nowrap}#yard li span{overflow:hidden;text-overflow:ellipsis}
-@media (max-width:760px),(max-height:520px){#yard section ul{display:none}}
