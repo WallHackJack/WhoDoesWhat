@@ -1,0 +1,17 @@
+/* The healers' raid frames, in the middle over the action bars. frames.js fills them. */
+#stage.healing{--castat:calc(600px*var(--s))}
+#raid.heal{left:50%;top:auto;bottom:max(166px,calc(246px*var(--s)));transform:translateX(-50%);display:grid;grid-template-columns:none;gap:max(3px,calc(5px*var(--s)));--rh:min(calc(84px*var(--s)),calc((200px*var(--s)) / var(--rows)));--cw:max(108px,calc(156px*var(--s)))}
+#raid.heal .group{display:flex;gap:max(3px,calc(5px*var(--s)));justify-content:center}
+.heal .one{width:var(--cw);height:max(30px,var(--rh));pointer-events:auto;cursor:pointer;border:1px solid #000;border-radius:3px;background:#08060ee8;box-shadow:0 0 0 1px #5c4c2a,0 2px 6px #000a;overflow:visible}
+.heal .one>span{position:absolute}.heal .fill{inset:0 auto 0 0;opacity:1;background:linear-gradient(#ffffff40,#ffffff0a 45%,#0000 46%,#0004),color-mix(in srgb,var(--c) 78%,#000);transition:width .12s}
+.heal .lost{inset:0 0 0 auto;background:#4a0d0dcc;transition:left .35s}.heal .come{top:0;bottom:0;background:#7dff9a99;box-shadow:inset -1px 0 #d6ffe0}
+.heal .ward{left:0;bottom:0;height:5px;background:linear-gradient(#fff,#ffe9a0);box-shadow:0 0 5px #ffe9a0}
+.heal .one .nm{inset:0 5px auto 5px;font:700 max(13px,calc(18px*var(--s)))/1.35 Philosopher,Georgia,serif;text-shadow:0 1px 2px #000,0 0 3px #000,0 0 2px #000}.heal .tank{position:absolute;right:3px;top:3px;height:max(12px,calc(16px*var(--s)))}
+.heal .gap{left:5px;bottom:7px;font:700 max(12px,calc(17px*var(--s)))/1 Philosopher,Georgia,serif;font-variant-numeric:tabular-nums;color:#ffd2c8;text-shadow:0 1px 2px #000,0 0 3px #000}
+.heal .good{right:3px;bottom:7px;display:flex;gap:2px}.heal .good i,.heal .one .ills i{position:relative;width:max(15px,calc(22px*var(--s)));height:max(15px,calc(22px*var(--s)));background:#333 center/114%;outline:1px solid #000}
+.heal .one i b{position:absolute;inset:0}.heal .one i u{position:absolute;inset:auto 1px 0 auto;text-decoration:none;font:700 max(10px,calc(14px*var(--s)))/1 system-ui;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 2px #000}
+.heal .one .ills{right:auto;left:50%;top:50%;transform:translate(-50%,-50%)}.heal .one .ills i{outline-color:#e0352b;width:max(17px,calc(26px*var(--s)));height:max(17px,calc(26px*var(--s)))}.heal .one .ills i.magic{outline:2px solid #5fb8ff}
+.heal .one.low{box-shadow:0 0 0 1px #ff9a3a,0 2px 6px #000a}.heal .one.dire{box-shadow:0 0 0 2px #ff3a2a,0 0 14px 2px #ff2a1a;animation:dire .5s infinite alternate}@keyframes dire{to{box-shadow:0 0 0 2px #ffb0a0,0 0 22px 5px #ff2a1a}}
+.heal .one.lift{box-shadow:0 0 0 2px #5fb8ff,0 0 14px 3px #5fb8ff}.heal .one.chosen{border-color:#ffd100;box-shadow:0 0 0 2px #ffd100,0 0 12px #ffd10088}.heal .one.over{outline:2px solid #fff;outline-offset:1px;z-index:2}
+.heal .one.far{opacity:.42}.heal .one.dead{background:#22252bee;opacity:.8}.heal .one.dead .gap{color:#9aa3b2}
+@media (prefers-reduced-motion:reduce){.heal .one{animation:none!important}}
