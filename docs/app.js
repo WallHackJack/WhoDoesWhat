@@ -297,7 +297,7 @@ function loaded(on) {
   $('results').hidden = $('bar').hidden = !on;
   document.body.classList.toggle('loaded', on);
   if (document.body.classList.contains('people')) { document.body.classList.remove('people'); WDW.hideCharacters?.(); }
-  here(null);
+  here(on && totalsOpen() ? 'to-guild' : null);
   if (on) WDW.closeRequest();
 }
 $('mass-import').addEventListener('click', () => $('many').click());
