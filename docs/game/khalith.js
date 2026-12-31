@@ -52,11 +52,12 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
     const R = REPLAY, { cl, ease } = R, { F, plan, me } = g, { units, raid } = F, [khalith, arrax] = units, webs = units.filter((u) => u.live), L = parts(), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .82 + Math.random() * .18;
     const tank = raid.findIndex((r) => r.role === 'tank'), acts = arrax.acts.filter((a) => a.act !== 'blight'), pierce = L.pierce.map((q) => { const h = plan.pierces.find((p) => Math.abs(p.t - q.t) < .4); return { ...q, who: h ? h.who : Math.max(0, tank), hit: !!h }; });
     const refill = (l, from = []) => { l.length = 0; l.push(...from); }, dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead), home = raid.map((r) => r.dead.slice());
+    const alone = g.how.tanks === 1; // the player chose a raid with one tank
     let K = null, fallen = [0, 0], fix = null, web = null, calling = 0, turn = 0, last = -1, main = 1, bite = 0;
     const cageOf = (i) => L.cages.find((q) => q.caught === i && q.dies > 1e8), hot = (i) => (fix && fix.who === i ? fix : null);
     function reset() {
       const p = F.at(khalith.g, 0); K = { x: p.x, z: p.z, f: Math.atan2(-(F.at(arrax.g, 0).z - p.z), F.at(arrax.g, 0).x - p.x), d: 0, v: 0, h: 1, seen: 1 }; fallen = [0, 0]; fix = web = null; calling = .03; turn = 0; last = -1; main = 1; bite = 0;
-      refill(L.fix); refill(L.sick); refill(L.blight); refill(L.cages); refill(L.falls); refill(L.pierce, pierce); refill(arrax.acts, acts); arrax.dies = 1e9; raid.forEach((r, i) => { r.dead = home[i].slice(); }); g.blights = plan.blights.map((t) => ({ t })); g.called = null;
+      refill(L.fix); refill(L.sick); refill(L.blight); refill(L.cages); refill(L.falls); refill(L.pierce, pierce); refill(arrax.acts, acts); arrax.dies = 1e9; raid.forEach((r, i) => { r.dead = home[i].slice(); }); g.blights = plan.blights.map((t) => ({ t })); g.called = null; g.slack = 0;
     }
     const where = (t) => { const q = g.P.dead && cageOf(me); if (q) open(q, t, true); return K; }; // whatever killed them in there
     const choose = () => {
@@ -77,7 +78,7 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
       if (!q.up && t >= q.spun) { q.up = true; const p = pos(who); q.g = { x: p.x, z: p.z }; g.spawn(q.G, { ...q.g, f: 0 });
         if (who === me) g.P.ills['Coiled Gallows'] = { from: t, to: 1e9, art: COILED, bare: true }; else tell({ mate: who, word: 'Coiled', name: 'Coiled Gallows', big: true });
         // two of the others turn to it, whoever is near, those who hit from afar first; a raid that makes mistakes is slower about it, as in the logs
-        q.wait = flawless ? 1.5 : 2 + Math.random() * 5; const far = (i) => dist(pos(i), q.g) + (raid[i].role === 'ranged' ? 0 : 9); q.cut = living().filter((i) => i !== me && i !== who && /melee|ranged/.test(raid[i].role) && !cageOf(i)).sort((a, b) => far(a) - far(b)).slice(0, 2); }
+        q.wait = flawless ? 1.5 : 2 + Math.random() * 5; const far = (i) => dist(pos(i), q.g) + (raid[i].role === 'ranged' ? 0 : 9); q.cut = living().filter((i) => i !== me && i !== who && /melee|ranged/.test(raid[i].role) && !cageOf(i)).sort((a, b) => far(a) - far(b)).slice(0, alone && raid[who].role === 'tank' ? 3 : 2); }
       if (!q.up) return; if (who === me) g.P.held.y = up(q, t);
       if (t >= q.next) { q.next += 1; const n = SQUEEZE * (.94 + Math.random() * .1); if (who === me) wound(n, 'Coiled Gallows'); else { const m = g.mates[who]; if (g.H) return g.H.hurt(who, n, 'Coiled Gallows'); tell({ mate: who, n: Math.round(n), name: 'Coiled Gallows' }); if (random) { m.hurt += .11; if (m.hurt >= 1) m.dead = { t }; } } }
     }
@@ -124,10 +125,14 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
     }
     function tick(t) {
       if (g.P.foe >= 0 && g.P.foe < 2) main = g.P.foe; for (const i of [0, 1]) if (!fallen[i] && t > 5 && g.dealt[i] >= plan.pool[i]) fall(i, t);
-      walk(t); for (const q of L.cages) hangs(q, t); poison(t); L.cages.forEach((q, i) => { if (q.dies < t - 3 && !(q.died && q.dies > t - 6)) L.cages.splice(i, 1); });
+      walk(t); for (const q of L.cages) hangs(q, t); poison(t); loose(t); L.cages.forEach((q, i) => { if (q.dies < t - 3 && !(q.died && q.dies > t - 6)) L.cages.splice(i, 1); });
       // Arrax in her rage has the tank down after a while, and then takes whoever is next to her.
       if (fallen[0] && !fallen[1] && t >= bite) { bite = t + .8; const a = F.at(arrax.g, t), l = living().filter((i) => near(pos(i), a, 14)).sort((p, q) => dist(pos(p), a) - dist(pos(q), a)); arrax.acts.push({ act: Math.floor(t / .8) % 2 ? 'biteL' : 'biteR', t }); const i = l.includes(me) && Math.random() < .5 ? me : l[0]; if (i === me) wound(2300 * soak(), 'Melee', true); else if (i !== undefined) wrong(i, .3, 'Melee'); }
     }
+    // With one tank only, nobody holds her while that one hangs in a web: from two seconds on she bites whoever is next to her, though not as fast as in her rage.
+    function loose(t) {
+      if (!alone || fallen[1] || fallen[0] || t < 5) return; if (living().some((i) => raid[i].role === 'tank' && !L.cages.some((q) => q.caught === i && q.up && q.dies > 1e8))) { g.slack = 0; return; }
+      if (!g.slack) g.slack = t + 2; if (t < g.slack) return; g.slack = t + 2.2; const a = F.at(arrax.g, t), l = living().filter((i) => !cageOf(i) && near(pos(i), a, 14)).sort((p, q) => dist(pos(p), a) - dist(pos(q), a))[0]; arrax.acts.push({ act: Math.floor(t) % 2 ? 'biteL' : 'biteR', t }); if (l === me) wound(2300 * soak(), 'Melee', true); else if (l !== undefined) wrong(l, .3, 'Melee', random); }
     // Whom the others hit: a web first if it is theirs to cut and they can get at it, and the two spiders so that both die together.
     function aims(i, u, t) {
       const q = L.cages.find((c) => c.up && c.dies > 1e8 && t > c.spun + c.wait && c.cut.includes(i)); if (cageOf(i)) return -1; if (q && (raid[i].role === 'ranged' || L.hung(q, t) < 7)) return q.G.i;

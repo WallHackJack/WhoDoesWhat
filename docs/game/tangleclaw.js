@@ -80,7 +80,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
       const dt = g.dt || 0, l = up(rocks); l.forEach((u, n) => {
         const s = u.spot, all = living(); s.v = 0; if (!all.length || t < u.from + .9) return; const gone = u.who === undefined || !all.includes(u.who) || u.who === me && g.P.stealth, T = tanks();
         // the tanks pick up what runs loose, but not at once; what is after the player only if it is brought to them
-        if (gone || u.who !== me && raid[u.who].role !== 'tank' && T.length && t > u.since + 7 || u.who === me && t > u.since + 6 && T.some((i) => dist(pos(i), u.spot) < 5)) { u.who = T.length ? any(T) : any(all.filter((i) => i !== me || !g.P.stealth)) ?? all[0]; u.since = t; u.mad = 0; }
+        if (gone || u.who !== me && raid[u.who].role !== 'tank' && T.length && t > u.since + (g.how.tanks === 1 ? 9 : 7) /* one tank alone is busy with the Elder */ || u.who === me && t > u.since + 6 && T.some((i) => dist(pos(i), u.spot) < 5)) { u.who = T.length ? any(T) : any(all.filter((i) => i !== me || !g.P.stealth)) ?? all[0]; u.since = t; u.mad = 0; }
         const p = pos(u.who), a = n * 2.4, gx = p.x + Math.cos(a) * 1.7, gz = p.z + Math.sin(a) * 1.7, d = dist(p, s); if (d > 3) { const w = Math.hypot(gx - s.x, gz - s.z) || 1, k = Math.min(w, 6 * dt) / w; [s.x, s.z] = keep(s.x + (gx - s.x) * k, s.z + (gz - s.z) * k, 0); s.v = 6; s.d += 6 * dt; } s.f = R.turn(s.f, Math.atan2(-(p.z - s.z), p.x - s.x), Math.min(1, dt * 8));
         if (d < 4.5 && t >= u.next) { u.next = t + 1.8; u.acts.push({ act: 'hit', t }); if (u.acts.length > 12) u.acts.splice(1, 4); if (u.who === me) wound(370 * (.9 + Math.random() * .2), 'Raging Rumbler'); else if (raid[u.who].role !== 'tank' && !flawless) worn(u.who, .03, 'Raging Rumbler', 370); }
       });
@@ -119,10 +119,11 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
     function fell(u, t) { if (u.name === 'Earth Totem' && !up(totems).some((q) => q.name === u.name)) for (const r of up(rocks)) g.slay(r, t); if (u.name === 'Crushing Waters') free(u.inside); }
     // Whom the raid hits: what the log says if it is there; what the log knows nothing of (the practice pull, a bubble that lasts) is up to them.
     const dps = (i) => /melee|ranged/.test(raid[i].role), nearest = (l, i) => l.sort((a, b) => dist(a.spot, pos(i)) - dist(b.spot, pos(i)))[0];
+    const rocker = raid.findLastIndex((r, i) => r.role === 'tank' && i !== me); // the tank who sees to the rocks; if there is no other, every other second
     function aims(i, w, t) {
       if (up(bubbles).some((u) => u.inside === i)) return -1; const old = up(bubbles).filter((u) => u.name === w.name || t > u.from + (plan.loose ? 1.5 : 3)); if (old.length && (w.name === 'Crushing Waters' || dps(i) && i % 3 !== 1)) return old[0].i;
       const l = up(totems).sort((a, b) => FIRST.indexOf(kindOf(a)) - FIRST.indexOf(kindOf(b))); if (w.i) { const same = up(units.filter((u) => u.name === w.name)); return same.length ? nearest(same, i).i : l.length ? l[0].i : 0; }
-      if (raid[i].role === 'tank' && i % 2) { const r = up(rocks); return r.length ? nearest(r, i).i : 0; } return l.length && dps(i) && i % 3 === 0 && t > l[0].from + (plan.loose ? 2.5 : 12) ? l[0].i : 0;
+      if (i === rocker && (tanks().length > 1 || Math.floor(t) % 2)) { const r = up(rocks); return r.length ? nearest(r, i).i : 0; } if (g.H && g.gales > 8 && dps(i) && i % 3 !== 1) return l.find((u) => kindOf(u) === 'Wind').i; /* the player heals, so it is up to the others */ return l.length && dps(i) && i % 3 === 0 && t > l[0].from + (plan.loose ? 2.5 : 12) ? l[0].i : 0;
     }
     function keep(x, z, m) {
       for (const [a, b, r] of SOLID) { const d = Math.hypot(x - a, z - b), w = r + .7; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }

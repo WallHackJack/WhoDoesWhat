@@ -12,11 +12,12 @@
 'use strict';
 const HEALS = { Priest: 'Flash Heal', Paladin: 'Flash of Light', Druid: 'Regrowth', Shaman: 'Lesser Healing Wave' };
 const EACH = 900, CAST = 1.8, SPARE = .95; // the other healers: a heal, how long it takes, how much of an even share of the damage they heal
+const MOST = 700, AID = 600; // with fewer healers than the log had (crew.js): what one of them can be asked to heal in a second; what is over that the raiders see to themselves, this much at a time
 G.healing = (g, s, rules) => {
   const { raid, me, plan, flawless, roll } = s, P = () => g.P, S = plan.names || [], LIVE = typeof G.boss.live === 'function' ? G.boss.live(flawless || s.random) : G.boss.live, AVOID = G.boss.avoid, healers = raid.map((_, i) => i).filter((i) => raid[i].role === 'healer' && i !== me), H = g.H = {};
   const rows = (plan.hurt || []).filter((r) => r[2] > 0 && r[1] !== me && !(LIVE && LIVE.test(S[r[3]])) && !(flawless && AVOID && AVOID.test(S[r[3]]))).sort((a, b) => a[0] - b[0]);
   // What the others can heal: their share of what an even fight does to the raid
-  const LEN = plan.len || 1, each = (flawless ? rows : plan.hurt || []).reduce((n, r) => n + (r[0] < LEN && r[1] !== me ? r[2] : 0), 0) / LEN * SPARE / (healers.length + 1); let at = 0, busy = [], sample = 0, cared = 0;
+  const LEN = plan.len || 1, each = (flawless ? rows : plan.hurt || []).reduce((n, r) => n + (r[0] < LEN && r[1] !== me ? r[2] : 0), 0) / LEN * SPARE / (healers.length + 1); const selves = plan.thin > 1 ? Math.max(0, each - MOST) * (healers.length + 1) : 0; let at = 0, busy = [], sample = 0, cared = 0;
   // What the others did for themselves in the log (a bear's Frenzied Regeneration, a warlock's Drain Life), they do here
   const care = (plan.heals || []).filter((r) => r[1] === r[2] && r[1] !== me && raid[r[1]].role !== 'healer' && r[3] > 0).sort((a, b) => a[0] - b[0]);
   const max = H.max = (i) => (i === me ? P().max : raid[i].max), dead = H.dead = (i) => (i === me ? !!P().dead || P().spared > g.t : !!g.mates[i].dead), place = (i) => (i === me ? P() : g.mates[i]), apart = (a, b) => { const p = place(a), q = place(b); return Math.hypot(p.x - q.x, p.z - q.z); };
@@ -58,6 +59,7 @@ G.healing = (g, s, rules) => {
     for (const i of all) { const l = g.on[i]; for (const k in l) { const q = l[k]; if (l[k] !== q) continue; if (q.every && t >= q.next && q.next <= q.to + .05) { q.next += q.every; if (q.tick) q.tick(i, q); } if (t >= q.to && l[k] === q) { delete l[k]; if (q.gone) q.gone(i, q); } } }
     for (; cared < care.length && care[cared][0] <= t; cared++) { const r = care[cared]; H.heal(r[1], r[3], S[r[4]] || '', { by: r[1] }); }
     if (t >= 0) others(t, dt);
+    if (selves && t >= 0) { g.kit = Math.min(selves * 6, g.kit + selves * dt); while (g.kit >= AID) { let on = -1, low = .75; for (const i of living()) { const k = H.share(i); if (i !== me && k < low && t > (g.bound[i] || -9)) { low = k; on = i; } } if (on < 0) break; const tank = raid[on].role === 'tank'; g.kit -= AID; g.bound[on] = t + (tank ? 1.5 : 6); H.heal(on, AID * roll(), tank ? 'Healing Potion' : 'Heavy Runecloth Bandage', { by: on }); } }
     // Nearly dead, everybody has a healthstone, and a potion a while later
     for (const i of all) if (i !== me && !dead(i) && raid[i].role !== 'tank' && H.share(i) < .3 && g.stones[i] < 2 && t > (g.sips[i] || 0) && !H.coming(i)) { g.stones[i]++; g.sips[i] = t + 25; H.heal(i, 1200 * roll(), g.stones[i] > 1 ? 'Healing Potion' : 'Major Healthstone', { by: i }); }
     if (t >= sample) { sample = Math.floor(t) + 1; if (t >= 0) for (const i of all) g.healthLog[i].push([t, H.share(i)]); }
@@ -68,7 +70,7 @@ G.healing = (g, s, rules) => {
   g.hears.push((k, o) => { if (k === 'hurt' && rules.hit && P().hp > 0) rules.hit(me, o.n, o.name); });
   return {
     ...rules,
-    reset(p) { at = cared = 0; busy = []; sample = 0; g.hp = raid.map((r) => r.max); g.on = raid.map(() => ({})); g.mended = raid.map(() => 0); g.lost = []; g.purse = {}; g.wait = {}; g.stones = raid.map(() => 0); g.sips = {}; g.healthLog = raid.map(() => []); p.friend = undefined; p.spared = -99; for (const h of healers) { g.purse[h] = EACH * 2; g.wait[h] = Math.random() * 2; } if (rules.reset) rules.reset(p); },
+    reset(p) { at = cared = 0; busy = []; sample = 0; g.hp = raid.map((r) => r.max); g.on = raid.map(() => ({})); g.mended = raid.map(() => 0); g.lost = []; g.purse = {}; g.wait = {}; g.stones = raid.map(() => 0); g.sips = {}; g.kit = 0; g.bound = {}; g.healthLog = raid.map(() => []); p.friend = undefined; p.spared = -99; for (const h of healers) { g.purse[h] = EACH * 2; g.wait[h] = Math.random() * 2; } if (rules.reset) rules.reset(p); },
     why(a, on) { if (a.aid) { const no = bad(a, H.who(on)) || a.needs && a.needs(g, H.who(on)); if (no) return no; } return rules.why ? rules.why(a, on) : ''; },
     still(c) { return c.a.aid ? bad(a40(c.a), c.on) : ''; },
     look(a) { if (a.aid) { const no = bad(a, H.who()); if (no) return no === 'Out of range' ? 'far' : 'no'; if (a.needs && a.needs(g, H.who())) return 'no'; } return rules.look ? rules.look(a) : ''; },

@@ -142,7 +142,7 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
     function chase(u, t) {
       const s = u.spot, m = u.mind, b = pos(m.who), gone = m.who === me ? g.P.dead : g.mates[m.who].dead; if (gone) { m.who = goal(t, u); m.since = t; return; }
       // a tank who is near takes it off whoever it bites, sooner or later
-      if (!tanks.includes(m.who) && t > m.since + 5) { const k = tanks.find((i) => !g.mates[i].dead && dist(g.mates[i], s) < 13); if (k !== undefined || t > m.since + 14) { m.who = k ?? goal(t, u); m.since = t; return; } }
+      if (!tanks.includes(m.who) && t > m.since + (g.how.tanks === 1 ? 8 : 5)) { const k = tanks.find((i) => !g.mates[i].dead && dist(g.mates[i], s) < 13); if (k !== undefined || t > m.since + 14) { m.who = k ?? goal(t, u); m.since = t; return; } }
       if (tanks.includes(m.who) && t > m.since + 16) { m.who = goal(t, u); m.since = t; return; }
       const to = m.way ? { x: m.way[0], z: m.way[1] } : { x: b.x + Math.cos(m.turn) * 1.7, z: b.z + Math.sin(m.turn) * 1.7 }, d = dist(s, to), v = d > .4 ? Math.min(8.5, d / g.dt) : 0; if (m.way && d < 3) { m.way = null; return; }
       if (v) { s.x += (to.x - s.x) / d * v * g.dt; s.z += (to.z - s.z) / d * v * g.dt; } s.v = v > 1 ? v : 0; s.d += v * g.dt; const eye = m.way ? to : b; s.f = R.turn(s.f, Math.atan2(-(eye.z - s.z), eye.x - s.x), Math.min(1, g.dt * 9));
