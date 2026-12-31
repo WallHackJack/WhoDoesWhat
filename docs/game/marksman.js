@@ -18,7 +18,7 @@ const BARS = [
 
 G.SPECS.marksmanship = {
   id: 'marksmanship', woes: {}, cls: 'Hunter', spec: 'Marksmanship', role: 'ranged', body: 'mail', race: 'Night Elf', hp: H.hp, near: 28, power: 'mana', powers: { mana: { max: H.mana, start: H.mana, gain: (P) => H.regen + (P.buffs['Rapid Recuperation'] ? H.more : 0), label: 'Mana' } },
-  abilities: A, bars: BARS, watch: WATCH, files: ['caster.js'], called: { 'Major Mana Potion': 'Restore Mana' }, pics: { 'Flame Lash': 10448, 'Melee (Cat)': 9850, 'Claw (Cat)': 9850 }, dots: [['sting', 13555], ['hmark', 14325], ['burn', 10448]],
+  abilities: A, bars: BARS, watch: WATCH, files: ['caster.js'], pics: { 'Flame Lash': 10448, 'Melee (Cat)': 9850, 'Claw (Cat)': 9850 }, dots: [['sting', 13555], ['hmark', 14325], ['burn', 10448]],
   ready: (P) => { const b = P.buffs; return [b['Rapid Killing'] && ['The next shot hits harder', 'Rapid Killing', '#e8506a', b['Rapid Killing']], b['Quick Shots'] && ['Shooting 30% faster', 'Quick Shots', '#ffb23c', b['Quick Shots']]].filter(Boolean); },
   grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [], wounds: { sting: 'Serpent Sting', hmark: "Hunter's Mark" }, detail: (x) => G.hunterDetail(G.game || G.hunterGame)(x) },
   sim(g, s) { G.hunterGame = g; return G.caster(g, s, G.hunterRules(g, T, s)); },

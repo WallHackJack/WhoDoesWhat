@@ -18,7 +18,7 @@ const BARS = [
 ];
 G.SPECS.holy = {
   id: 'holy', cls: 'Priest', spec: 'Holy', role: 'healer', body: 'robe', race: 'Night Elf', hp: G.PRIEST.hp, near: 24, power: 'mana', powers: { mana: { max: G.PRIEST.mana, start: G.PRIEST.mana, gain: (P, t) => G.regen(G.PRIEST.regen)(P, t), label: 'Mana' } },
-  abilities: G.priestSpells(T), bars: BARS, watch: WATCH, files: ['caster.js', 'healing.js', 'frames.js'], called: { 'Major Mana Potion': 'Restore Mana' }, dots: [['pain', 10894], ['fire', 15261]],
+  abilities: G.priestSpells(T), bars: BARS, watch: WATCH, files: ['caster.js', 'healing.js', 'frames.js'], dots: [['pain', 10894], ['fire', 15261]],
   meter: { get title() { return G.healMeter.title; }, get word() { return G.healMeter.word; }, mine: (g) => G.healMeter.mine(g), rows: (g) => G.healMeter.rows(g) },
   grade: { kit: new Set(['Inner Focus', 'Inner Fire', 'Prayer of Mending']), gear: [], wounds: {}, detail: (x) => G.healerDetail(G.game, x), burst: (g) => G.healBurst(g) },
   sim(g, s) { return G.caster(g, s, G.healing(g, s, G.priestRules(g, s, T))); },
