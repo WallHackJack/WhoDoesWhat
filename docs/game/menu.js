@@ -22,7 +22,7 @@ G.menu = async (load) => {
     const l = el(id ? 'label' : 'span', id ? '' : 'locked'); l.title = WDW.specName(cls, spec) + (id ? '' : ': locked'); if (id) { const r = Object.assign(el('input'), { type: 'radio', name: 'spec', value: id, checked: id === G.spec.id }); r.setAttribute('aria-label', l.title); l.append(r); }
     const two = el('span', 'pair'); two.append(img(`../art/icons/classicon_${cls.toLowerCase()}.webp`), img(icon(cls, spec))); l.append(two); $('specs').append(l);
   }
-  const named = () => { $('chosen').textContent = WDW.specName(G.spec.cls, G.spec.spec); $('chosen').style.color = G.spec.color; }; named();
+  const named = () => { $('chosen').textContent = WDW.specName(G.spec.cls, G.spec.spec); $('chosen').style.color = G.spec.color; $('how').hidden = !G.GUIDES[G.spec.id]; }; named(); $('how').addEventListener('click', () => G.guide.open(G.spec.id));
 
   // ---- the raid ----
   let kills = [], own = null, pull = null, asked = 0, guild = null;
@@ -62,7 +62,7 @@ G.menu = async (load) => {
     if (n === 'healers' || n === 'tanks') { kept[n] = +form[n].value; if (own && !go.disabled) people(); } if (n === 'mates' || n === 'aims') kept[n] = form[n].value; save();
   });
   $('again').addEventListener('click', () => { kept.seed = 1 + Math.floor(Math.random() * 1e6); delete kept.name; delete kept.slot; if (pull) people(); save(); });
-  await face(); go.focus({ preventScroll: true }); stage.begin();
+  await face(); go.focus({ preventScroll: true }); stage.begin(); G.guide.asked();
   await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (pull && !go.disabled) ok(); })); save(); go.disabled = true; go.textContent = 'Loading…'; const own1 = G.boss.seat, me = own1 ? own1() : +form.who.value; stage.end(); G.closePacks();
   return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, ...(own1 ? { mates: 'log', aims: 'log', healers: 0, tanks: 0, low: form.health.value === 'low' } : { mates: form.mates.value === 'log' ? 'log' : 'flawless', best: form.mates.value === 'best', aims: form.aims.value, healers: +form.healers.value, tanks: +form.tanks.value }) } };
 };

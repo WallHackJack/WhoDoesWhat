@@ -1,0 +1,22 @@
+// Which ability and which key is on each button of a spec's bars: the player's own, kept in the browser, or the first layout. The fight's bars (hud.js) and the guide (guide.js) both read it here.
+(function (G) {
+'use strict';
+// Bars kept before the wheel and the side buttons were put right (first name) get those keys changed, unless they had been set by hand.
+const FIRST = 'wdw.game-bars', WAS = { 10: 's-KeyT', 11: 'KeyT', 20: 's-M4', 21: 'M4', 32: 's-M5', 33: 'M5', 34: 's-KeyG', 35: 'KeyG' };
+// Bars kept when there were 24 buttons for potions: what was on the ones that are gone moves to a free button, with its key.
+const fewer = (l, BARS) => { const n = BARS.length, rest = l.slice(n); l = l.slice(0, n); const free = () => { const i = l.findIndex((q, i) => i > 35 && !q[0]); return i < 0 ? l.findIndex((q) => !q[0]) : i; }; for (const [name, key] of rest) { const i = name ? free() : -1; if (i >= 0) l[i] = [name, key || l[i][1]]; } for (const [name] of BARS.slice(36)) if (name && !l.some((q) => q[0] === name)) { const i = l.findIndex((q, i) => i > 35 && !q[0]); if (i >= 0) l[i][0] = name; } return l; };
+const load = (KEEP, first, BARS) => { const read = (k) => { try { const l = JSON.parse(localStorage.getItem(k)); if (Array.isArray(l) && (l.length === BARS.length || l.length === 60)) return l; } catch (_) { } return null; }; let l = read(KEEP); if (!l && first && (l = read(FIRST))) { const mine = Object.keys(WAS).filter((i) => l[i][1] === WAS[i]); for (const i of mine) l[i][1] = ''; for (const i of mine) if (!l.some((q) => q[1] === BARS[i][1])) l[i][1] = BARS[i][1]; } if (l && l.length > BARS.length) l = fewer(l, BARS); return l || BARS.map((q) => q.slice()); };
+const CODES = { M3: 'M3', M4: 'M4', M5: 'M5', WU: 'W↑', WD: 'W↓', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backquote: '`', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', CapsLock: 'Caps' };
+const shown = (k) => { if (!k) return ''; const [, front, c] = k.match(/^((?:[cs]-)*)(.*)$/); return front + (CODES[c] || c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'N')); };
+// Rewind goes on a free button of any bars that don't have it yet, with Ctrl+Z; nothing else moves.
+const withBack = (book, pages) => { if ([book.map((q) => q[0]), ...Object.values(pages)].some((l) => l.includes('Rewind'))) return; const l = book.map((_, i) => i).filter((i) => !book[i][0] && Object.values(pages).every((p) => !p[i])), i = l.find((i) => i > 35 && !book[i][1]) ?? l.find((i) => !book[i][1]) ?? l[0]; if (i === undefined) return; for (const p of Object.values(pages)) p[i] = null; book[i][0] = 'Rewind'; if (!book.some((q) => q[1] === 'c-KeyZ')) book[i][1] = 'c-KeyZ'; };
+
+// { KEEP, PAGES: where it is kept, book: [[ability, key]], pages: a druid's other abilities on the same buttons }
+const full = (s) => { const l = s.bars.slice(); while (l.length < 44) l.push(['', '']); return l; };
+G.layout = (s, fresh) => {
+  const sub = s.id === 'subtlety', KEEP = sub ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id, PAGES = KEEP + '.pages', BARS = full(s), book = fresh ? BARS.map((q) => q.slice()) : load(KEEP, sub, BARS), pages = structuredClone(s.pages || {});
+  if (!fresh) try { const l = s.pages && JSON.parse(localStorage.getItem(PAGES)); if (l) for (const k in pages) if (Array.isArray(l[k]) && l[k].length === book.length) pages[k] = l[k]; } catch (_) { }
+  withBack(book, pages); G.topKeys(book); return { KEEP, PAGES, book, pages };
+};
+G.keyName = shown;
+})(globalThis.GAME = globalThis.GAME || {});
