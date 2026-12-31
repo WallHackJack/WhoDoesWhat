@@ -95,8 +95,8 @@ WDW.readMany = async function (files) {
   const open = (/^#raid=(.+)/.exec(location.hash) || [])[1];
   let dungeons = 0;
 
-  // `found` gets { zone, pulls, people, logs, copies, had, worked }: `had` if the list has it in full
-  // from a log, else `worked` is the report itself, waiting to be kept.
+  // `found` gets { zone, pulls, people, logs, copies, had, worked, roster }: `had` if the list has it in
+  // full from a log, else `worked` is the report itself, waiting to be kept. `roster` is for new ones.
   async function add(one, logs, raid) {
     if (WDW.isDungeon(one)) { dungeons++; return; }
     // The same log twice, or two raiders' logs of one raid: the one with more of it.
@@ -106,7 +106,8 @@ WDW.readMany = async function (files) {
       if (same && !same.more) found.splice(found.indexOf(other), 1);
     }
     const copies = await WDW.copiesOf(one), had = isHad(copies);
-    found.push({ ...one, logs, copies, had, worked: had || !raid ? null : await reading.workOut(raid, 'The whole raid') });
+    const worked = had || !raid ? null : await reading.workOut(raid, 'The whole raid');
+    found.push({ ...one, logs, copies, had, worked, roster: worked && !copies.length ? WDW.rosterOf(worked.result) : [] });
   }
 
   await reading.run(`Looking through ${files.length > 1 ? files.length + ' logs' : files[0].name}…`, async () => {
@@ -185,6 +186,13 @@ function tellHow({ count = {}, bad }) {
 const when = (at) => new Date(at * 1000).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const plain = (zone) => zone.replace(/^The /, '');
 
+// Who was in a raid (`rosterOf` in tempo.js), each with the icon of what they were there as.
+WDW.rosterList = (roster) => el('ul', 'roster', ...roster.map(([name, role]) => {
+  const img = el('img');
+  Object.assign(img, { src: `art/ui/${role}.webp`, alt: { tank: 'Tank', healer: 'Healer', damage: 'Damage' }[role], width: 14, height: 14 });
+  return el('li', '', img, el('span', '', name));
+}));
+
 // The window. Resolves to the raids picked, with a `guild` each where one was set, or null.
 // On the page that asks for logs (request.js), the raids nobody asked for stand folded and unticked,
 // without those that whoever asks has.
@@ -260,7 +268,7 @@ function choose(found, dungeons) {
       name.htmlFor = tick.id;
       name.title = one.logs.map((log) => log.file.name).join('\n');
       put(el('div', 'mass-row', tick, top ? WDW.keptIcon(top, 36) : WDW.faceOf((one.pulls.findLast((p) => p[2]) || one.pulls.at(-1))[0]), name,
-        el('span', '', ...(kills ? [el('i', '', `${kills} K`)] : [el('i')]), ...(wipes ? [el('i', '', `${wipes} W`)] : [])), guildOf(one)));
+        el('span', '', ...(kills ? [el('i', '', `${kills} K`)] : [el('i')]), ...(wipes ? [el('i', '', `${wipes} W`)] : [])), guildOf(one), ...(one.roster.length ? [WDW.rosterList(one.roster)] : [])));
     });
     // Drawn before its ticks were known.
     sum();

@@ -280,6 +280,9 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .mass-row small { font-size: 13px; color: var(--soft); }
 .mass-row i { font-style: normal; font-size: 14px; color: var(--kill); white-space: nowrap; }
 .mass-row i + i { margin-left: 8px; color: var(--wipe); }
+.mass-row .roster { display: block; grid-column: 3 / -1; columns: 4 130px; column-gap: 12px; margin: 4px 0 5px; padding: 0; list-style: none; font-size: 13px; line-height: 18px; color: var(--soft); }
+.mass-row .roster li { display: flex; align-items: center; gap: 6px; break-inside: avoid; }
+.mass-row .roster span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mass-guild { min-width: 0; font-size: 14px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mass-guild :is(select, input) { width: 100%; margin: 0; padding: 5px 8px; font-size: 14px; }
 #edit-raid { width: min(440px, calc(100vw - 24px)); }
@@ -427,6 +430,7 @@ footer .addon { display: flex; flex-wrap: wrap; justify-content: center; gap: 4p
   #day:has(+ #counts:not([hidden]):not(:empty)) { display: none; }
   .mass-row { grid-template-columns: 30px 36px minmax(0, 1fr) auto; padding-bottom: 6px; }
   .mass-guild { grid-column: 3 / -1; }
+  .mass-row .roster { grid-column: 2 / -1; columns: 2; }
   .stretch, .stretch-head { grid-template-columns: 44px 40px 40px minmax(0, 1fr); }
   .stretch-raid { grid-template-columns: 44px 80px minmax(0, 1fr); }
   .stretch time { grid-column: 4; padding: 0 8px 4px 0; }
