@@ -1227,7 +1227,7 @@ function raiderFight(raider, index) {
   ...(sheet.opener ? [openerStrip(look, sheet, others.map((o) => o.look))] : [])),
   ...(healer ? healingBox(look) : []),
   ...box(...part('Big cooldowns', [...big, ...used]), ...part('Special', blastLane(look)), ...part('Raid buffs', near), ...part('Boss debuffs', help)),
-  el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(!healer && look.focus.some((f) => !f.brief && f.unit) ? whoseLane(look, 'What is kept on a target is judged on this one, with a few seconds to get to the next.') : []), ...(healer ? [] : [damage]), ...energy, ...(sheet.melee ? meleeLane(look) : []), ...bars]), ...(sheet.className === 'Shaman' ? part('Totems', totemLanes(look)) : [])),),
+  el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(!healer && (look.focus.some((f) => !f.brief && f.unit) || WDW.visitsOf(detail).length) ? whoseLane(look, WDW.visitsOf(detail).length ? 'Who to be on. Point at a stretch for more.' : 'What is kept on a target is judged on this one, with a few seconds to get to the next.') : []), ...(healer ? [] : [damage]), ...energy, ...(sheet.melee ? meleeLane(look) : []), ...bars]), ...(sheet.className === 'Shaman' ? part('Totems', totemLanes(look)) : [])),),
   ...box(...mechanics)];
 }
 
@@ -1425,12 +1425,15 @@ function whoseLane(look, says) {
   const { seconds } = look.detail, turns = look.focus.filter((f) => !f.brief && f.unit), rail = el('div', 'track whose');
   // The boss is plain, and whoever else takes a turn has a color each.
   const others = [...new Set(turns.map((f) => f.unit))].filter((u) => u !== look.bosses[0]), kindOf = (u) => ['', ' add', ' add two'][others.indexOf(u) + 1] || '';
-  const parts = turns[0].shared ? look.stages.map((s) => ({ name: s.names.join(' and '), kind: s.units.length > 1 ? '' : kindOf(s.units[0]), from: s.from, to: s.to }))
+  const visits = WDW.visitsOf(look.detail);
+  const parts = turns.length && turns[0].shared ? look.stages.map((s) => ({ name: s.names.join(' and '), kind: s.units.length > 1 ? '' : kindOf(s.units[0]), from: s.from, to: s.to }))
     : look.bosses.flatMap((b) => look.main(b).map(([from, to]) => ({ name: b.name, kind: kindOf(b), from, to }))).sort((x, y) => x.from - y.from);
-  for (const { name, kind, from, to } of parts) {
-    const part = piece('turn' + kind, from, to, seconds, name, `The main target ${clock(from)} to ${clock(to)}`);
+  // Adds the raid turns to for a while cut into the boss's own time.
+  const cut = visits.length ? [...parts.flatMap((p) => WDW.spans.without([[p.from, p.to]], visits.map((v) => [v.from, v.to])).map(([from, to]) => ({ ...p, from, to }))), ...visits.map((v) => ({ ...v, kind: ' add' }))].sort((x, y) => x.from - y.from) : parts;
+  for (const { name, kind, from, to, short, says: about } of cut) {
+    const part = piece('turn' + kind, from, to, seconds, name, about || `The main target ${clock(from)} to ${clock(to)}`);
     // Short enough to fit: which Huntress it is, or just Avatar.
-    part.append(el('span', '', name.replace(/^Huntress | of Vengeance$/, '')));
+    part.append(el('span', '', short || name.replace(/^Huntress | of Vengeance$/, '')));
     rail.append(part);
   }
   return [lane('Main target', '', rail, says)];
@@ -1459,7 +1462,7 @@ function debuffBox(look) {
   };
   const picks = look.bosses.length > 1 ? [el('div', 'picks', ...(follow ? [button(null, 'Main target')] : []), ...look.bosses.map((b, i) => button(i, b.name)))] : [];
   // Whose turn it is, over the bars that follow it.
-  const whose = boss ? [] : whoseLane(look, 'The bars below are what was on it at the time, and the shares are out of the time it was in reach.');
+  const whose = boss ? (boss === look.bosses[0] && WDW.visitsOf(detail).length ? whoseLane(look, `The bars below are what was on ${boss.name}.`) : []) : whoseLane(look, 'The bars below are what was on it at the time, and the shares are out of the time it was in reach.');
   const box = raidBox(look, boss ? `Debuffs on ${boss.name}` : 'Debuffs on the main target', [...picks, ...whose, ...lanes], missing.length ? `Never on it: ${missing.map((n) => (n === WDW.LESS_ARMOR.name ? 'Faerie Fire or Curse of Recklessness' : n)).join(', ')}.` : '');
   return box;
 }

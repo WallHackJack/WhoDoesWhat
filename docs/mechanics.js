@@ -29,6 +29,17 @@ const BRIEF = { 3486: 'Totems' };
 // Huntresses). The boss of the fight isn't asked about until the last of them is dead.
 const TURNS = { 3342: ['Huntress Sylandris', 'Huntress Aelandra'], 3345: ['Gharalis the Abyssal', 'Kathris'] };
 
+// Adds the raid has to turn to while others stay on the boss, so they are named in the main target
+// row and that is all: grades still go by the boss (Jack, of Onyxia's guards).
+const VISITS = { 1084: { name: 'Onyxian Lair Guard', short: 'Lair Guards', says: 'Those with weapons go to them. Spells and arrows still reach Onyxia, so what is kept on a target is judged on her' } };
+WDW.visitsOf = function (detail) {
+  const v = VISITS[detail.enc], all = v ? [...detail.foes.values()].filter((f) => f.name === v.name).map((f) => ({ from: Math.max(0, f.from), to: f.died ?? detail.seconds, died: f.died })) : [];
+  return WDW.spans.union(all.map((f) => [f.from, f.to])).map(([from, to]) => {
+    const here = all.filter((f) => f.from >= from && f.to <= to), dead = here.filter((f) => f.died !== undefined).map((f) => clock(f.died)).sort();
+    return { name: v.name, short: v.short, from, to, says: `${here.length} up from ${clock(from)}${dead.length ? `, killed at ${dead.join(' and ')}` : ''}${dead.length < here.length ? `, ${dead.length ? here.length - dead.length : 'none'} ${dead.length ? 'not ' : ''}killed` : ''}. ${v.says}` };
+  });
+};
+
 // Bosses that share their health and take turns being untouchable (99% less damage while the aura
 // is on them): whoever hasn't got it is the main target, and with it on neither, both are, where
 // what is kept on either counts (Jack, of Sylvestris and Stormwraith).
