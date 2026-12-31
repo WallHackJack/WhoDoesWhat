@@ -7,12 +7,12 @@
 <meta name="referrer" content="no-referrer">
 <title>WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=195">
-<link rel="stylesheet" href="tempo.css?v=195">
-<link rel="stylesheet" href="mechanics.css?v=195">
-<link rel="stylesheet" href="ready.css?v=195">
-<link rel="stylesheet" href="enchants.css?v=195">
-<link rel="stylesheet" href="totals.css?v=195">
+<link rel="stylesheet" href="style.css?v=196">
+<link rel="stylesheet" href="tempo.css?v=196">
+<link rel="stylesheet" href="mechanics.css?v=196">
+<link rel="stylesheet" href="ready.css?v=196">
+<link rel="stylesheet" href="enchants.css?v=196">
+<link rel="stylesheet" href="totals.css?v=196">
 </head>
 <body>
 <!-- Stays at the top once there is a raid. -->
@@ -74,7 +74,7 @@
     <h2 id="wanted-title"></h2>
     <p>Were you in these raids? Add all your combat logs at once, old ones too. This page picks out the raids that are missing, then gives you a small file to send back.</p>
     <div class="source" id="wanted-drop">
-      <p class="here">Drop them here, or <label class="pick">choose your logs<input type="file" id="wanted-files" accept=".txt" multiple></label></p>
+      <p class="here"><label class="pick">Choose all your combat logs<input type="file" id="wanted-files" accept=".txt" multiple></label><span>or drop them here</span></p>
       <p class="note">They're the <code>WoWCombatLog</code> files in the Logs folder of your game. They're read on your computer, never uploaded.</p>
       <p class="does"><button id="wanted-how" class="quiet" type="button">How to get my combat logs?</button></p>
     </div>
@@ -90,7 +90,7 @@
     <div class="source" id="drop">
       <h2>Combat log file</h2>
       <p class="note">The most accurate. It's read on your computer, never uploaded.</p>
-      <p class="here">Drop it here, or <label class="pick">choose a file<input type="file" id="file" accept=".txt,.htm,.html" multiple></label></p>
+      <p class="here"><label class="pick">Choose your combat log<input type="file" id="file" accept=".txt,.htm,.html" multiple></label><span>or drop it here</span></p>
       <p class="note">Reports somebody sent you (<code>.htm</code>) open here too.</p>
       <p class="does"><button id="how" class="quiet" type="button">How to get my combat logs?</button></p>
     </div>
@@ -101,7 +101,8 @@
       <textarea id="link" rows="2" autocomplete="off" spellcheck="false" placeholder="https://forever.warcraftlogs.com/reports/…"></textarea>
       <label for="client">Your client ID</label>
       <input id="client" type="text" autocomplete="off" spellcheck="false">
-      <p class="does"><button type="submit">Read reports</button> <button id="how-id" class="quiet" type="button">How to get my client ID?</button></p>
+      <p class="here"><button type="submit">Read reports</button></p>
+      <p class="does"><button id="how-id" class="quiet" type="button">How to get my client ID?</button></p>
     </form>
   </section>
   <p id="status" role="status" hidden></p>
@@ -231,38 +232,38 @@
   </footer>
 </main>
 <!-- Raise every v= with each change, here and in about.html, or browsers mix old files with new ones for ten minutes. -->
-<script src="items.js?v=195"></script>
-<script src="recipes.js?v=195"></script>
-<script src="prices.js?v=195"></script>
-<script src="bosses.js?v=195"></script>
-<script src="classes.js?v=195"></script>
-<script src="fights.js?v=195"></script>
-<script src="lanes.js?v=195"></script>
-<script src="spells.js?v=195"></script>
-<script src="abilities.js?v=195"></script>
-<script src="marks.js?v=195"></script>
-<script src="sheets.js?v=195"></script>
-<script src="specs.js?v=195"></script>
-<script src="raid.js?v=195"></script>
-<script src="wcl.js?v=195"></script>
-<script src="share.js?v=195"></script>
-<script src="squeeze.js?v=195"></script>
-<script src="save.js?v=195"></script>
-<script src="tips.js?v=195"></script>
-<script src="tooltip.js?v=195"></script>
-<script src="report.js?v=195"></script>
-<script src="kept.js?v=195"></script>
-<script src="mechanics.js?v=195"></script>
-<script src="ready.js?v=195"></script>
-<script src="tempo.js?v=195"></script>
-<script src="gear.js?v=195"></script>
-<script src="enchants.js?v=195"></script>
-<script src="stats.js?v=195"></script>
-<script src="totals.js?v=195"></script>
-<script src="request.js?v=195"></script>
-<script src="counter.js?v=195"></script>
-<script src="ingame.js?v=195"></script>
-<script src="app.js?v=195"></script>
-<script src="mass.js?v=195"></script>
+<script src="items.js?v=196"></script>
+<script src="recipes.js?v=196"></script>
+<script src="prices.js?v=196"></script>
+<script src="bosses.js?v=196"></script>
+<script src="classes.js?v=196"></script>
+<script src="fights.js?v=196"></script>
+<script src="lanes.js?v=196"></script>
+<script src="spells.js?v=196"></script>
+<script src="abilities.js?v=196"></script>
+<script src="marks.js?v=196"></script>
+<script src="sheets.js?v=196"></script>
+<script src="specs.js?v=196"></script>
+<script src="raid.js?v=196"></script>
+<script src="wcl.js?v=196"></script>
+<script src="share.js?v=196"></script>
+<script src="squeeze.js?v=196"></script>
+<script src="save.js?v=196"></script>
+<script src="tips.js?v=196"></script>
+<script src="tooltip.js?v=196"></script>
+<script src="report.js?v=196"></script>
+<script src="kept.js?v=196"></script>
+<script src="mechanics.js?v=196"></script>
+<script src="ready.js?v=196"></script>
+<script src="tempo.js?v=196"></script>
+<script src="gear.js?v=196"></script>
+<script src="enchants.js?v=196"></script>
+<script src="stats.js?v=196"></script>
+<script src="totals.js?v=196"></script>
+<script src="request.js?v=196"></script>
+<script src="counter.js?v=196"></script>
+<script src="ingame.js?v=196"></script>
+<script src="app.js?v=196"></script>
+<script src="mass.js?v=196"></script>
 </body>
 </html>
