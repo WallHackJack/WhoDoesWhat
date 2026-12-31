@@ -28,6 +28,8 @@ G.death = (g, view, hud) => {
   }
   return {
     get on() { return !!d; },
+    // For the report at the end (ending.js): the blow and at most so many rows of what came before it
+    report: (most) => (d ? { kill: d.kill, t: d.t, back: BACK, took: d.before.reduce((s, r) => s + Math.max(0, -r.n), -d.kill.n), got: d.before.reduce((s, r) => s + Math.max(0, r.n), 0), rows: R.deathRows(d.before, most) } : null),
     begin() {
       const kill = rows.pop(), P = g.P, b = g.state(units[0], g.t), seen = g.up(units[0]); d = { s: 0, t: g.t, kill, before: rows.slice().reverse().filter((r) => r.t >= g.t - BACK), dist: view.look.dist, yaw: view.look.yaw, pitch: view.look.pitch, d: view.look.d, to: seen ? Math.atan2(-(b.z - P.z), b.x - P.x) : view.look.yaw };
       g.went.length = 0; g.floats = g.floats.filter((f) => !f.me); d.near = seen && Math.hypot(b.x - P.x, b.z - P.z) < G.boss.reach + 1.5; stage.classList.add('dead'); waste.className = 'on'; build(); box.classList.add('on'); try { gore(); } catch (e) { console.error(e); }

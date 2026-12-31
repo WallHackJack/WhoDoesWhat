@@ -33,7 +33,7 @@ G.healing = (g, s, rules) => {
   // Shields take the first of it
   const soak = (i, n) => { for (const k in g.on[i]) { const q = g.on[i][k]; if (!(q.left > 0)) continue; const w = Math.min(q.left, n); q.left -= w; n -= w; if (q.by === me) { g.mended[me] += w; for (const f of g.hears) f('healed', { i, n: w, over: 0, name: k, tick: true, shield: true }); } if (q.left < 1) H.off(i, k); } return n; };
   H.hurt = (i, n, name) => {
-    if (dead(i) || g.over) return; if (i === me) return s.wound(n, name); if (rules.hurts) n = rules.hurts(i, n, name); if (g.wall[i] > g.t) n *= WALL.left; n = soak(i, n); if (n < 1) return; const m = g.mates[i];
+    if (dead(i) || g.over) return; if (i === me) return s.wound(n, name); if (rules.hurts) n = rules.hurts(i, n, name); if (g.wall[i] > g.t) n *= WALL.left; n = soak(i, n); if (n < 1) return; for (const f of g.hears) f('struck', { i, n, name }); const m = g.mates[i];
     g.hp[i] = Math.max(0, g.hp[i] - n); if (n > max(i) * .14) s.tell({ mate: i, n: Math.round(n), name, big: n > max(i) * .3 });
     if (!g.hp[i]) { m.dead = { t: g.t, by: name }; g.on[i] = {}; if (P().friend === i) P().friend = undefined; s.tell({ mate: i, word: 'Dead', name, big: true }); g.lost.push({ i, t: g.t, by: name }); return; }
     if (g.how.tanks === 1 && raid[i].role === 'tank' && g.hp[i] < max(i) * WALL.under && g.t > (g.wall[i] || -99) + WALL.every - WALL.len) { g.wall[i] = g.t + WALL.len; s.tell({ mate: i, word: WALL.names[raid[i].cls] || 'Shield Wall', name }); }
