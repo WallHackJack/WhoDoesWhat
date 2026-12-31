@@ -21,7 +21,18 @@ const smooth = (f, w) => { for (let p = 0; p < 2; p++) { const o = Float32Array.
 // A death belongs to the blow that did it: the log writes it down a little later, sometimes on the next beat. [falls, back up, the row of D.hurt that killed them or null]
 const killing = (i, r, d) => { const near = D.hurt.filter((h) => h[1] === i && (h[2] > 0 || h[4] === 'Killed') && h[0] <= d[0] + .3 && h[0] > d[0] - 1.2), after = (q) => r.at.filter((a) => a[0] >= q - .02 && a[0] <= d[0] + .02), whole = D.hurt.find((h) => h[1] === i && (h[2] >= r.max * .95 || h[4] === 'Killed') && h[0] <= d[0] + .3 && h[0] > d[0] - 3 && !r.at.some((q) => q[0] > h[0] + .05 && q[0] <= d[0] && q[4] > .001)), gone = whole || near.find((h) => { const l = after(h[0]); return l.length > 0 && l.every((a) => a[4] <= .001); }), last = near[near.length - 1], was = last && r.at.findLast((a) => a[0] < last[0] - .02), t = gone ? gone[0] : last && d[0] - last[0] < .3 && last[2] >= r.max * Math.min(1, was ? was[4] : 1) * .8 ? last[0] : null; if (t === null || t === undefined) return [d[0], d[1], null]; const same = whole || near.filter((h) => Math.abs(h[0] - t) < .03).sort((a, b) => b[2] - a[2])[0]; return [t, d[1], same]; };
 const raid = D.raid.map((r, i) => Object.assign({}, r, { g: grid(r.at, 3), dead: (r.dead || []).map((d) => killing(i, r, d)) })), units = D.units.map((u, i) => Object.assign({}, u, { i, g: grid(u.at, 2), show: [u.from, u.died ? u.to : u.to + 1.5], dies: u.died ? u.to : 1e9 }));
-for (const r of raid) { for (let n = 0; n < N; n++) { const q = Math.min(N - 1, n + 2), p = Math.max(0, n - 2); if (r.g.v[n] > 3.5) r.g.f[n] = Math.atan2(-(r.g.z[q] - r.g.z[p]), r.g.x[q] - r.g.x[p]); } smooth(r.g.f, .3); }
+// Where somebody looks. The log says it only now and then, and a line from one reading to the next would be a slow spin nobody makes. So they hold still and turn just before the reading that says otherwise; whoever runs looks where they run, and goes on looking there after.
+// `also`: [t, angle, far] - an attack at something more than `far` off where they look turns them too. The quick turn itself comes from smooth().
+const DEAD = .22 /* 13 degrees: less isn't worth a turn */, off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+function looks(g, rows, fast, also = []) {
+  let held = rows.length ? rows[0][3] : 0, since = -99, j = 0, k = 0;
+  for (let n = 0; n < N; n++) { const t = A + n / HZ;
+    if (g.v[n] > fast) { const q = Math.min(N - 1, n + 2), p = Math.max(0, n - 2); held = Math.atan2(-(g.z[q] - g.z[p]), g.x[q] - g.x[p]); since = t; }
+    for (; j < rows.length && rows[j][0] - .25 <= t; j++) if (rows[j][0] > since + .1 && off(rows[j][3], held) > DEAD) held = rows[j][3];
+    for (; k < also.length && also[k][0] - .3 <= t; k++) if (since < t && off(also[k][2], held) > also[k][3]) held = also[k][1];
+    g.f[n] = held; }
+}
+for (const u of units) looks(u.g, u.at, 3);
 const down = (i, t) => raid[i].dead.some((d) => t >= d[0] && t < d[1]);
 
 // Seconds since somebody dropped, for as long as the body still lies there; otherwise -1.
@@ -84,10 +95,12 @@ const picture = (u, t, b) => { const sp = R.sprites[u.model], m = R.models[u.mod
 // Nobody can swing, shoot or cast at something behind them. Somebody running away who still attacks turned round for a moment, so they do here:
 // to where the log says they looked, and never further off the target than the game allows.
 const ROUND = new Set(['Consecration', 'Fan of Knives', 'Thunder Clap', 'Whirlwind', 'Blade Flurry', 'Sweeping Strikes', 'Hurricane', 'Blizzard', 'Volley', 'Explosive Trap', 'Immolation Trap', 'Fire Nova', 'Magma Totem', 'Searing Totem', 'Retribution Aura', 'Thorns', 'Arcane Explosion', 'Holy Nova', 'Swipe', 'Starfall', 'Lightning Shield', 'Rain of Fire', 'Hellfire']), REACH = 1.35; // 77 degrees either way: the game takes up to 90
+const cast = raid.map(() => new Map()); for (const p of D.press) if (p[0] >= 0 && p[4] !== 4) { const m = cast[p[0]]; if (!m.has(p[3])) m.set(p[3], []); m.get(p[3]).push(p[2]); }
+// their attacks: [t, where they looked then, where the target was, how far off that may be]
+const aims = (r, i) => { const turns = []; for (const h of D.hits) { if (h[1] !== i || h[4] & 2 || h[4] > 3 || ROUND.has(D.spells[h[6]])) continue; const c = cast[i].get(D.spells[h[6]]), at0 = c ? last(c, h[0] + .05) : h[0], t = c && h[0] - at0 < 3 ? at0 : h[0], p = at(r.g, t), e = at(units[h[7]].g, t); if (Math.hypot(e.x - p.x, e.z - p.z) < .7) continue; const row = r.at.reduce((a, q) => Math.abs(q[0] - t) < Math.abs(a[0] - t) ? q : a), to = Math.atan2(p.z - e.z, e.x - p.x), off = (a) => Math.atan2(Math.sin(a - to), Math.cos(a - to)), said = Math.abs(row[0] - t) < .12 ? row[3] : p.f; turns.push([t, to + cl(off(said), -REACH, REACH), to, REACH]); } return turns.sort((a, b) => a[0] - b[0]); };
+raid.forEach((r, i) => { looks(r.g, r.at, 3.5, aims(r, i)); smooth(r.g.f, .3); });
 function faceTargets() {
-  const cast = raid.map(() => new Map()); for (const p of D.press) if (p[0] >= 0 && p[4] !== 4) { const m = cast[p[0]]; if (!m.has(p[3])) m.set(p[3], []); m.get(p[3]).push(p[2]); }
-  raid.forEach((r, i) => { const turns = []; for (const h of D.hits) { if (h[1] !== i || h[4] & 2 || h[4] > 3 || ROUND.has(D.spells[h[6]])) continue; const c = cast[i].get(D.spells[h[6]]), at0 = c ? last(c, h[0] + .05) : h[0], t = c && h[0] - at0 < 3 ? at0 : h[0], p = at(r.g, t), e = at(units[h[7]].g, t); if (Math.hypot(e.x - p.x, e.z - p.z) < .7) continue; const row = r.at.reduce((a, q) => Math.abs(q[0] - t) < Math.abs(a[0] - t) ? q : a), to = Math.atan2(p.z - e.z, e.x - p.x), off = (a) => Math.atan2(Math.sin(a - to), Math.cos(a - to)), said = Math.abs(row[0] - t) < .12 ? row[3] : p.f; turns.push([t, to + cl(off(said), -REACH, REACH), to]); }
-    const f0 = Float32Array.from(r.g.f); for (const [t, f, to] of turns) for (let n = Math.max(0, Math.floor((t - .22 - A) * HZ)); n <= Math.min(N - 1, Math.ceil((t + .24 - A) * HZ)); n++) { const k = R.env(A + n / HZ, t - .2, t - .06, t + .08, t + .24), now = r.g.f[n], o = Math.atan2(Math.sin(f0[n] - to), Math.cos(f0[n] - to)); if (Math.abs(o) > REACH) r.g.f[n] = turn(now, f, k); }
+  raid.forEach((r, i) => { const turns = aims(r, i), f0 = Float32Array.from(r.g.f); for (const [t, f, to] of turns) for (let n = Math.max(0, Math.floor((t - .22 - A) * HZ)); n <= Math.min(N - 1, Math.ceil((t + .24 - A) * HZ)); n++) { const k = R.env(A + n / HZ, t - .2, t - .06, t + .08, t + .24), now = r.g.f[n], o = Math.atan2(Math.sin(f0[n] - to), Math.cos(f0[n] - to)); if (Math.abs(o) > REACH) r.g.f[n] = turn(now, f, k); }
   });
 }
 

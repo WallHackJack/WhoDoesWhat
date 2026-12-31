@@ -293,7 +293,7 @@ let want = '';
 async function show3d(yes) {
   const name = want = yes ? '3d' : '2d'; for (const q of $('looks').children) q.setAttribute('aria-pressed', q.dataset.v === name);
   if (!views[name]) { try { if (yes) { if (!globalThis.THREE) await R.load('three.min.js'); for (const f of ['kit3d.js', 'scene.js', 'raiders.js']) await R.load(f); try { for (const f of ['fig-kit.js', 'fig-alliance.js', 'fig-horde.js', 'fig-weapons.js', 'fig-plate.js', 'fig-cloth.js', 'fig-forms.js', 'figures.js']) await R.load(f); } catch (e) { console.warn('figures', e); } await R.load('view3d.js'); } views[name] = await R['view' + name]($('map' + name)); } catch (e) { console.error(e); $('clock').title = String(e); if (yes) return show3d(false); throw e; } }
-  if (want !== name) return; view = views[name]; settle = true; ov.style.touchAction = view.turn ? 'none' : ''; for (const n of ['2d', '3d']) $('map' + n).hidden = n !== name; size();
+  if (want !== name) return; view = views[name]; settle = true; if (!yes && views['3d']) views['3d'].size(2, 2, 1, 0, 0); /* what is hidden needs no picture as big as the screen */ ov.style.touchAction = view.turn ? 'none' : ''; for (const n of ['2d', '3d']) $('map' + n).hidden = n !== name; size();
 }
 $('looks').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; try { history.replaceState(null, '', '#' + D.id + (b.dataset.v === '3d' ? '/3d' : '')); } catch (_) { } show3d(b.dataset.v === '3d'); };
 // ---- WASTED: the raider being watched dies, so time crawls, color drains and the camera sways in on them ----

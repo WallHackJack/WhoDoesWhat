@@ -22,6 +22,9 @@ WDW.showReplay = function (result, raid) {
   $('replay').replaceChildren();
   if (isOpen) draw();
 };
+// What the player hands over is copied: a list made in there would hold on to the whole player, and through
+// its own copy to the ones before it, long after they are gone from the page.
+const own = (o) => structuredClone(o);
 function clear() {
   if (frame) frame.remove();
   frame = playing = null;
@@ -40,7 +43,7 @@ WDW.replayTab = function (on) {
 WDW.replayPlace = function (place) {
   if (place === undefined) {
     let keep = playing ? playing.keep : back;
-    try { keep = frame.contentWindow.REPLAY.place(); } catch { /* Not there yet. */ }
+    try { keep = own(frame.contentWindow.REPLAY.place()); } catch { /* Not there yet. */ }
     return { at, keep };
   }
   const to = place && typeof place === 'object' ? place : { at: place };
@@ -121,7 +124,7 @@ function picker(list) {
   return box;
 }
 // Who is watched, the speed and the camera go along from one fight to the next.
-function carried() { try { return { ...frame.contentWindow.REPLAY.state(), play: true }; } catch { return playing.keep && { ...playing.keep, t: undefined, foe: 0, play: true }; } }
+function carried() { try { return { ...own(frame.contentWindow.REPLAY.state()), play: true }; } catch { return playing.keep && { ...playing.keep, t: undefined, foe: 0, play: true }; } }
 // Asked by the player once a fight was watched to its end: on to the raid's next one, a wipe as well.
 WDW.replayOver = function (from) {
   if (!frame || from !== frame.contentWindow || !isOpen) return;

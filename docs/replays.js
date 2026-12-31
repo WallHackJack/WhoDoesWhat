@@ -416,7 +416,7 @@ function rowsOf([t, x, y, f, ht, h], fine) {
     while (i < T.length - 1 && T[i + 1] <= at) i++;
     while (k < HT.length - 1 && HT[k + 1] <= at) k++;
     const j = Math.min(i + 1, T.length - 1), s = T[j] > T[i] ? Math.max(0, (at - T[i]) / (T[j] - T[i])) : 0;
-    out.push([at, X[i] + (X[j] - X[i]) * s, Y[i] + (Y[j] - Y[i]) * s, F[i] + Math.atan2(Math.sin(F[j] - F[i]), Math.cos(F[j] - F[i])) * s, H[k]]);
+    out.push([at, X[i] + (X[j] - X[i]) * s, Y[i] + (Y[j] - Y[i]) * s, at < T[j] ? F[i] : F[j], H[k]]);
   }
   return out;
 }

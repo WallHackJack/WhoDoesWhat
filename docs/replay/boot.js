@@ -10,6 +10,16 @@ globalThis.REPLAY = globalThis.REPLAY || {};
   const R = globalThis.REPLAY, asked = new URLSearchParams(location.search), v = `?v=${asked.get('v') || ''}`, fight = asked.get('fight') || '', plain = asked.has('plain'), LOOK = 'wdw.replay-look';
   const kept = (value) => { try { if (value === undefined) return localStorage.getItem(LOOK); localStorage.setItem(LOOK, value); } catch (_) { } return null; };
   const load = (src) => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src + v; e.onload = ok; e.onerror = () => no(new Error('could not load ' + src)); document.body.append(e); });
+  // When the fight is left, its pictures go at once: a big room takes some hundred megabytes, more so in 3D,
+  // and the browser may take its time to clear up after a frame.
+  const made = new Set(), make = document.createElement;
+  document.createElement = function (...a) { const e = make.apply(this, a); if (e instanceof HTMLCanvasElement) made.add(new WeakRef(e)); return e; };
+  addEventListener('pagehide', (e) => {
+    if (e.persisted) return;
+    const three = document.getElementById('map3d'), gl = three && globalThis.THREE && three.getContext('webgl2'), lose = gl && gl.getExtension('WEBGL_lose_context');
+    if (lose) lose.loseContext();
+    for (const c of [...[...made].map((r) => r.deref()).filter(Boolean), ...document.querySelectorAll('canvas:not(#map3d)')]) c.width = c.height = 0;
+  });
   try {
     if (parent === window || !/^[a-z-]+$/.test(fight)) { parent === window && location.replace('../'); return; }
     await load('util.js');
