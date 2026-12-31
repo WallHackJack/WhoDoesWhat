@@ -31,11 +31,16 @@ const SLOW = 4, WIDE = 3.5, BURN = 10, rays = calls.filter((q) => q.t + 3 < LEN)
   const told = (D.chase || []).find((c) => c[1] === q.u && Math.abs(c[0] - q.t) < 1); let who = told ? told[2] : -1, best = null; if (told) best = walk(who); else raid.forEach((r, i) => { if (F.down(i, q.t)) return; const o = walk(i); if (!best || o.miss < best.miss) { best = o; who = i; } }); // without that line in the data: the raider whose path explains the burns best
   return best && { u: q.u, s, e, who, end(t) { const k = cl((t - s) * 20, 0, N - 1), n = Math.min(N - 2, k | 0); return { x: lerp(best.x[n], best.x[n + 1], k - n), z: lerp(best.z[n], best.z[n + 1], k - n) }; } }; }).filter(Boolean);
 REPLAY.rays = rays;
+// Where she lands in the dark is worth a look, with whoever is closest to it: from just before she is there until her knives have flown. Landings close together are one look.
+const leaps = hops.filter((h) => night.some((q) => h.t > q.s && h.t < q.e + 1)).map((h) => { const l = done('Shadow Barrage').find((t) => t > h.t && t < h.t + 5), p = raid.map((r, i) => ({ i, d: F.down(i, h.t) ? 1e9 : Math.hypot(at(r.g, h.t).x - h.b.x, at(r.g, h.t).z - h.b.z) })).sort((a, b) => a.d - b.d)[0]; return { t: h.t, x: h.b.x, z: h.b.z, who: p.i, end: Math.min(LEN, l ? l + .7 : h.t + 2.5) }; });
+// Her pictures from above are drawn with a bigger head, so that she is known at a glance; on the flat map that made her too big, so they are shown a size smaller there.
+for (const [k, r] of [['sonya', 4.9 * .76], ['avatar', 5.2 * .8], ['spirit', 3.5 * .85]]) if (REPLAY.sprites[k]) REPLAY.sprites[k].reach = r;
+const looks = leaps.reduce((l, q) => { const z = l[l.length - 1]; if (z && q.t - .3 < z.to + 3) { z.stops.push(q); z.to = q.end; } else l.push({ unit: 0, from: q.t - .3, to: q.end, stops: [q] }); return l; }, []);
 const spheres = D.casts.filter((c) => c[2] === 'Shadow Sphere' && c[1] === 'done' && c[4] !== null).map((c) => ({ t: c[0], who: c[4], u: c[3] }));
 const bleed = D.auras.filter((a) => a[1] === 'Fan of Knives' && a[0] >= 0), venom = D.auras.filter((a) => a[1] === 'Shadow Strike' && a[0] >= 0);
 const avatar = units.find((u) => u.name === 'Avatar of Vengeance') || { i: 0, from: 1e9, to: 1e9 }, gone = done('Assimilate')[0] || 1e9, stun = D.auras.find((a) => a[1] === 'Assimilate' && a[0] === -1) || [0, 0, 1e9, 1e9];
 const swings = (u) => hurtBy('Melee', u).map((h) => h[0]).filter((t, i, a) => !i || t - a[i - 1] > .3).map((t, i) => ({ act: i % 3 ? 'slashR' : 'slashL', t }));
-const dark = (t) => night.reduce((m, q) => Math.max(m, env(t, q.s + 1, q.t + .6, q.e - .3, q.e + 1.2)), 0), KN = '#efe4ff', V = '#a04dff', BIG = 1.35; // she is one person among ten: drawn larger, so the eye finds her
+const dark = (t) => night.reduce((m, q) => Math.max(m, env(t, q.s + 1, q.t + .6, q.e - .3, q.e + 1.2)), 0), KN = '#efe4ff', V = '#a04dff', BIG = .85; // sized by the melee: they hit her from about 3 yards, so her shoulders end a little before that
 const knife = (glow, x, y, z, dx, dz, a, size = 1) => { for (let j = 0; j < 5; j++) glow.put(x - dx * j * .32, y, z - dz * j * .32, (.75 - j * .11) * size, j ? '#b46bff' : KN, a * (1 - j * .17)); };
 
 // Traps of Night: a steel jaw trap on a glowing pink rune. The log has nothing about them, so their places are made up (Jack asked for it):
@@ -105,14 +110,14 @@ const REAL = { seed: 23, yaw: 1.35, exposure: 1.15, door: null, rim: 'none', sto
 
 REPLAY.traps = trapAt;
 return {
-  bars: [0], outposts: ['Guardian Effigy'],
+  bars: [0], outposts: ['Guardian Effigy'], looks,
   hue: { 'Forceful Kick': '#ffb14a', 'Shadow Strike': '#b04dff', 'Fan of Knives': '#ff4a5e', 'Enveloping Shadows': '#6a4dff', 'Shadow Barrage': '#e04dff', 'Mark of the Raven': '#5fb8ff', 'Avatar of Vengeance': '#c24dff', Assimilate: '#ffd24a' },
   marks: [...night.map((q) => ({ name: 'Enveloping Shadows', from: q.t, to: q.e })), { name: 'Avatar of Vengeance', from: avatar.from, to: avatar.to }, { name: 'Assimilate', from: stun[2], to: stun[3], color: '#ffd24a' }],
   shakes: [...barrage.map((q) => ({ t: q.t, k: .55 })), { t: avatar.from + .1, k: .8 }, { t: gone, k: .7 }],
   unit: (u) => {
     if (!u.i) return { model: 'sonya', scale: BIG, acts: [...swings(0), ...kick.map((t) => ({ act: 'kick', t })), ...strike.map((q) => ({ act: 'strike', t: q.t })), ...fan.map((q) => ({ act: 'fan', t: q.t })), ...night.map((q) => ({ act: 'veil', t: q.s, to: q.t })), ...barrage.map((q) => ({ act: 'barrage', t: q.s, to: q.t + .15 })), { act: 'veil', t: avatar.from - .4, to: avatar.from + 1.4 }, { act: 'stunned', t: stun[2], to: stun[3] }] };
-    if (u.name === 'Avatar of Vengeance') return { model: 'avatar', scale: 1.3, acts: [{ act: 'rise', t: u.from }, ...swings(u.i)] };
-    if (u.name === 'Spirit of Vengeance') { const lead = u.from - 1.2; return { model: 'spirit', scale: 1.15, acts: spheres.filter((q) => q.u === u.i).map((q) => ({ act: 'cast', t: q.t })), show: [lead, 0], dies: gone + .2 }; }
+    if (u.name === 'Avatar of Vengeance') return { model: 'avatar', scale: .95, acts: [{ act: 'rise', t: u.from }, ...swings(u.i)] };
+    if (u.name === 'Spirit of Vengeance') { const lead = u.from - 1.2; return { model: 'spirit', scale: .8, acts: spheres.filter((q) => q.u === u.i).map((q) => ({ act: 'cast', t: q.t })), show: [lead, 0], dies: gone + .2 }; }
     if (u.name === 'Guardian Effigy') return { model: 'effigy', show: [-99, 1e9], acts: calls.filter((q) => q.u === u.i).map((q) => ({ act: 'mark', t: q.t, to: q.t + 3 + BURN })) }; // statues: there all along
     return null;
   },

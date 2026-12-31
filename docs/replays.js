@@ -170,7 +170,7 @@ function pullOf(ev, LEN, pull) {
   const spells = [], places = new Map(), spell = (n) => { if (!places.has(n)) { places.set(n, spells.length); spells.push(n); } return places.get(n); };
 
   // Blows, heals, and what the enemies cast
-  const hits = [], heals = [], hurt = [], casts = [], summons = [], pets = new Map();
+  const hits = [], heals = [], hurt = [], casts = [], summons = [], chase = [], eyes = new Map(), pets = new Map();
   for (const [, a] of ev) {
     if (a[0] === 'SPELL_SUMMON' && idx.has(a[1])) pets.set(a[5], a[1]);
     for (const i of [9, 12]) if (a.length > i + 1 && idx.has(a[i + 1]) && (a[i].startsWith('Pet-') || a[i].startsWith('Creature'))) pets.set(a[i], a[i + 1]);
@@ -200,6 +200,9 @@ function pullOf(ev, LEN, pull) {
       if (from === undefined) continue;
       if (did > 0) heals.push([t, from, idx.get(d), did, spell(name), ...(isBad(a[35]) ? [1] : [])]);
     }
+    // Whom a unit's beam goes after (Sonya's statues): it casts at an unseen marker, which then fixates on a raider in nobody's name.
+    if (e === 'SPELL_CAST_SUCCESS' && uix.has(s) && name === '[DNT] Line of Sight tracker') eyes.set(d, uix.get(s));
+    if (e === 'SPELL_CAST_SUCCESS' && idx.has(d) && !uix.has(s) && eyes.has(a[12])) chase.push([t, eyes.get(a[12]), idx.get(d)]);
     if (uix.has(s) && (e === 'SPELL_CAST_START' || e === 'SPELL_CAST_SUCCESS') && !name.includes('[DNT]')) casts.push([t, e.endsWith('START') ? 'start' : 'done', name, uix.get(s), who(d)]);
     if (uix.has(s) && e === 'SPELL_SUMMON' && uix.has(d)) summons.push([t, 'summon', name, uix.get(s), -1 - uix.get(d)]);
   }
@@ -363,7 +366,7 @@ function pullOf(ev, LEN, pull) {
     if (w.cp.length < 2) delete w.cp;
   }
   for (const [i, e] of enemies.entries()) e.idle = !hits.some((h) => h[7] === i) && !hurt.some((h) => h[5] === i);
-  return { name: pull.boss, kill: false, len: LEN, units: enemies, raid, spells, hits, heals, hurt, casts, summons, auras, press, power };
+  return { name: pull.boss, kill: false, len: LEN, units: enemies, raid, spells, hits, heals, hurt, casts, summons, ...(chase.length && { chase }), auras, press, power };
 }
 WDW.replayParts = { pullOf, split };
 
@@ -442,7 +445,7 @@ function tight(D) {
     heals: D.raid.map((_, i) => { const mine = D.heals.filter((h) => h[1] === i); return [away(column(mine, 0), COARSE), mine.map((h) => nameOf(D.spells[h[4]])), mine.map((h) => h[3] * 2 + (h[5] ? 1 : 0)), column(mine, 2)]; }),
     hurt: [away(column(D.hurt, 0), TICKS), column(D.hurt, 1), column(D.hurt, 2), D.hurt.map((h) => nameOf(D.spells[h[3]])), D.hurt.map((h) => (h[4] ? nameOf(h[4]) + 1 : 0)), column(D.hurt, 5)],
     casts: [away(column(D.casts, 0), TICKS), D.casts.map((c) => ways.indexOf(c[1])), D.casts.map((c) => nameOf(c[2])), column(D.casts, 3), D.casts.map((c) => (c[4] === null ? 99 : c[4]))],
-    summons: D.summons.map((s) => [s[0], nameOf(s[2]), s[3], s[4]]),
+    summons: D.summons.map((s) => [s[0], nameOf(s[2]), s[3], s[4]]), ...(D.chase && { chase: D.chase }),
     auras: [column(auras, 0), auras.map((a) => nameOf(a[1])), ...spans(auras, 2, 3), column(auras, 4), column(auras, 5)],
     steps: auras.flatMap((a, i) => (a[6].length > 0 ? [[i, away(column(a[6], 0), COARSE), column(a[6], 1)]] : [])), again: auras.flatMap((a, i) => (a[7] ? [[i, away(a[7], COARSE)]] : [])),
     power: D.power.map((w) => { const kept = (q) => [q.k, q.max, levels(q.at, Math.max(1, ...column(q.max, 1)) * (q.k === 0 ? 0.02 : 0.03))]; return [...kept(w), ...(w.cp || w.rage || w.lost || w.more ? [w.cp ? unzip(w.cp) : 0, w.rage ? [w.rage.max, levels(w.rage.at, 3)] : 0, w.lost || 0] : []), ...(w.more ? [w.more.map(kept)] : [])]; }) };
@@ -469,7 +472,7 @@ WDW.wholeReplay = function (c, about, spells = {}) {
   for (const [i, t] of c.again) auras[i][7] = back(t, COARSE);
   const press = c.press.flatMap(([w, t, d, n, how, amount, on]) => back(t, TICKS).map((at, j) => [w, at, at + d[j] / TICKS, N[n[j]], how[j], amount[j], ...(on[j] === 99 ? [] : [on[j]])]));
   const power = c.power.map(([k, max, at, cp, rage, lost, more]) => ({ k, max, at: unlevel(at), ...(more && { more: more.map(([k, max, at]) => ({ k, max, at: unlevel(at) })) }), ...(cp && { cp: back(cp[0], COARSE).map((q, j) => [q, cp[1][j]]) }), ...(rage && { rage: { max: rage[0], at: unlevel(rage[1]) } }), ...(lost && { lost }) }));
-  return { ...about, len: c.len, raid, units, spells: S, hits, heals, hurt, casts, summons: c.summons.map(([t, n, u, on]) => [t, 'summon', N[n], u, on]), auras: auras.filter((a) => a[1][0] !== '#'), press, power };
+  return { ...about, len: c.len, raid, units, spells: S, hits, heals, hurt, casts, summons: c.summons.map(([t, n, u, on]) => [t, 'summon', N[n], u, on]), ...(c.chase && { chase: c.chase }), auras: auras.filter((a) => a[1][0] !== '#'), press, power };
 };
 WDW.replayParts.tight = tight;
 })(globalThis.WDW = globalThis.WDW || {});
