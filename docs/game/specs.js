@@ -33,6 +33,7 @@
 'use strict';
 G.SPECFILES = [
   'rogue.js',
+  'warrior.js', 'fury.js',
 ];
 G.SPECS = {};
 // What anybody can have on their bars.

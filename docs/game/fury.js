@@ -3,7 +3,7 @@
 // (30303213102-050530035122100231). Its numbers are the game's own:
 //   Arms: Improved Heroic Strike 3 (3 less rage), Improved Rend 3 (35%), Improved Tactical Mastery 3 (keeps 15 more),
 //     Improved Overpower 2, Anger Management, Deep Wounds 3 (60%), Spearing Strike, Impale 2 (critical abilities 20% more on top)
-//   Fury: Cruelty 5, Unbridled Wrath 5 (60%), Furious Precision 3 (10% hit), Enrage 3 (6%, not shown separately for critical hits),
+//   Fury: Cruelty 5, Unbridled Wrath 5 (60%), Furious Precision 3 (10% hit), Enrage 3 (6%; its larger bonus after a critical hit taken is left out),
 //     Dual Wield Specialization 5 (off hand: 25% damage, 50% rage), Reckless Swings, Improved Execute 2 (5 less rage),
 //     Improved Berserker Rage 2 (10 rage), Death Wish, Improved Whirlwind 2 (2 s sooner, 30% more on the closest), Flurry 3 (30%), Bloodthirst
 (function (G) {
@@ -14,10 +14,26 @@ const TALENTS = {
   cost: { 'Heroic Strike': -3, Execute: -5 }, cd: { Whirlwind: -2 },
 };
 const OWN = {
-  'Bloodthirst': { art: 23894, cost: 30, cd: 6, foe: 1, use: (g) => { if (g.war.hit('Bloodthirst', 515)) g.war.buff('Bloodthirst', 10); } }, // the buff: runs 10% faster
-  'Reckless Swings': { art: 1329555, cd: 15, hush: 1, use: (g) => { g.war.pay(422); g.war.buff('Reckless Swings', 8); g.P.buffs['Reckless Swings'].n = 4; } },
-  'Death Wish': { art: 12328, cost: 10, cd: 180, hush: 1, use: (g) => g.war.buff('Death Wish', 30) },
-  'Spearing Strike': { art: 1310222, cd: 15, foe: 1, stance: ['Battle Stance'], use: (g) => { g.war.hit('Spearing Strike', 200); g.war.gain(15, 'Spearing Strike'); } },
+  'Bloodthirst': { art: 23894, cost: 30, cd: 6, foe: 1, use: (g) => { if (g.war.hit('Bloodthirst', 515)) g.buff('Bloodthirst', 10); } }, // the buff: runs 10% faster
+  'Reckless Swings': { art: 1329555, cd: 15, hush: 1, use: (g) => { g.war.pay(422); g.buff('Reckless Swings', 8, 4); } },
+  'Death Wish': { art: 12328, cost: 10, cd: 180, hush: 1, use: (g) => g.buff('Death Wish', 30) },
+  'Spearing Strike': { art: 1310222, cd: 15, foe: 1, stance: ['Battle Stance'], use: (g) => { g.war.hit('Spearing Strike', 200); g.war.gain(15); } },
 };
-G.FURY = { TALENTS, OWN };
+const A = {}; for (const [n, a] of Object.entries({ ...G.WARRIOR, ...OWN })) A[n] = { ...a, ...(a.cost && { cost: a.cost + (TALENTS.cost[n] || 0) }), ...(a.cd && { cd: a.cd + (TALENTS.cd[n] || 0) }) };
+const WATCH = [['Bloodthirst', 'Whirlwind', 'Reckless Swings', 'Berserker Rage', 'Bloodrage', 'Death Wish', 'Recklessness', "Elune's Light"], ['Battle Shout', 'Flurry', 'Enrage', 'Sunder Armor', 'Intercept', 'Pummel', 'Spearing Strike', 'Retaliation']];
+// Ours, after the way WallhackJack's rogue is laid out: what is pressed most on the side buttons and round W, stances on Shift.
+const BARS = [
+  ['Battle Stance', 's-KeyQ'], ['Berserker Stance', 's-KeyE'], ['Pummel', 's-KeyR'], ['Defensive Stance', 's-KeyF'], ['Mighty Rage Potion', 's-Digit1'], ['Healing Potion', 's-Digit2'], ['Major Healthstone', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Recklessness', 'Digit5'], ['', 's-Digit5'], ['Find Herbs', 's-WU'], ['Crystal Charge', 'WU'],
+  ['Execute', 'KeyQ'], ['Reckless Swings', 'KeyE'], ['Heroic Strike', 'KeyR'], ['Cleave', 'KeyF'], ['Death Wish', 'Digit1'], ['Bloodrage', 'Digit2'], ['Berserker Rage', 'Digit3'], ['Intercept', 'Digit4'], ['Hamstring', 's-M5'], ['Bloodthirst', 'M5'], ['Charge', 's-M3'], ['Heroic Strike', 'M3'],
+  ['Overpower', 'KeyZ'], ['Spearing Strike', 's-KeyZ'], ['Sunder Armor', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Battle Shout', 'KeyV'], ['Retaliation', 's-KeyV'], ['Rend', 'KeyB'], ['Shadowmeld', 's-KeyB'], ['Cleave', 's-M4'], ['Whirlwind', 'M4'], ['Find Minerals', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
+  ['Greater Shadow Protection Potion', ''], ['Major Frenzy Potion', ''], ['', ''], ['', ''], ['', ''], ['', ''], ['', ''], ['', ''],
+];
+G.SPECS.fury = {
+  id: 'fury', cls: 'Warrior', spec: 'Fury', role: 'melee', body: 'plate', race: 'Night Elf', hp: 9000, gcd: 1.5, power: 'rage', powers: { rage: { max: 100, start: 0, label: 'Rage' } },
+  abilities: A, bars: BARS, watch: WATCH, files: ['blows.js'], called: { 'Mighty Rage Potion': 'Mighty Rage' }, pics: { 'Deep Wound': 412613, 'Windfury Totem': 10610 },
+  dots: [['sunder', 11597], ['rend', 1777], ['deep', 412613]], ready: G.warriorReady,
+  grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [[13965, 0, 0, 0]], wounds: { rend: 'Rend', sunder: 'Sunder Armor' } },
+  sim: (g, s) => G.warrior(g, TALENTS, s),
+  hud: (g, { view }) => ({ update: G.blows(g, view).draw }),
+};
 })(globalThis.GAME);
