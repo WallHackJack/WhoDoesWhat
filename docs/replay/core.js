@@ -7,7 +7,7 @@
 // (no bleeds, poisons or burning ground), so the victory starts there and what still ticks on after it is left out.
 const SMOKE = /^(?:Consecration|Blizzard|Volley|Hurricane|Explosive Trap Effect|Rain of Fire|Hellfire|Flamestrike|Holy Nova|Immolation Trap Effect|Death Mark|Judgement of Wisdom)$/;
 if (R.pull.kill && !R.pull.won) { const D = R.pull, blow = D.hits.findLast((h) => !(h[4] & 2) && h[2] > 5 && !SMOKE.test(D.spells[h[6]])); D.won = D.len; if (blow && D.len - blow[0] > 3 && D.len - blow[0] < 40) { D.len = Math.round((blow[0] + .4) * 100) / 100; D.hits = D.hits.filter((h) => h[0] <= D.len); D.hurt = D.hurt.filter((h) => h[0] <= D.len); } }
-const { cl, ease, lerp, turn, hash } = R, D = R.pull, LEN = D.len, A = -1, B = LEN + 5, HZ = 20, N = Math.ceil((B - A) * HZ) + 1, PI = Math.PI, C = { x: D.c[0], y: D.c[1] };
+const { cl, ease, lerp, turn, hash } = R, D = R.pull, LEN = D.len, A = -1, B = LEN + (D.kill ? 11 : 10) /* time to read how it ended (finale.js) */, HZ = 20, N = Math.ceil((B - A) * HZ) + 1, PI = Math.PI, C = { x: D.c[0], y: D.c[1] };
 const S = (n) => D.spells.indexOf(n);
 for (const k of ['hits', 'heals', 'hurt']) D[k].sort((a, b) => a[0] - b[0]);
 R.edge = (a) => { const f = R.fight.room.edge, r = D.room; if (typeof f === 'function') return f(a); const n = r.length, q = ((a / (2 * PI)) % 1 + 1) % 1 * n, i = Math.floor(q); return lerp(r[i % n], r[(i + 1) % n], q - i) + (f === undefined ? 11 : f); };

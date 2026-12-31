@@ -200,6 +200,58 @@ function lostIn(pull, got, result) {
   return out;
 }
 
+// ---- how a fight ends (replay/finale.js) ----
+// The bosses of each raid, by encounter: the last fight's screen says whether all of them are down.
+const RAIDS = [[3483, 3491], [3337, 3349], [1084, 1084]];
+const coinsOf = (copper) => { const silver = Math.round(copper / 100); return silver < 1 ? [[Math.round(copper), 'c']] : [[Math.floor(silver / 100), 'g'], [silver % 100, 's']].filter(([n]) => n); }; // as report.js rounds them
+const firstName = (who) => WDW.displayName(who).split(' ')[0], hueOf = (result, who) => (WDW.CLASSES[result.classes[who]] || {}).color || '#fff';
+const healingOf = (d, who) => { const mine = d.tally[who] || {}, sum = (o) => Object.values(o || {}).reduce((s, v) => s + v[1], 0); // as week.js adds them up
+  return sum(mine.healing) + sum(mine.shields); };
+// What the report knows of this fight, so that both say the same: { seconds, left, cost, damage and healing by raider, next: the fight after it, or night: the whole raid }.
+function endOf(pull, got, result, root) {
+  const d = pull.detail, out = { coins: Object.fromEntries([['g', 'gold'], ['s', 'silver'], ['c', 'copper']].map(([k, f]) => [k, `${root}art/ui/${f}.webp`])) };
+  const next = playable().find(([, i]) => i > at), copper = WDW.costIn(result, WDW.usedUp(pull));
+  if (copper) out.cost = coinsOf(copper);
+  if (d) {
+    const boss = WDW.bossesOf(d)[0], who = got.raid.map((r) => Object.keys(result.classes).find((w) => firstName(w) === r.name && result.classes[w] === r.cls));
+    out.seconds = d.seconds;
+    if (boss && boss.hp.length) out.left = `${Math.round(boss.hp.at(-1)[1] * 100)}%`;
+    out.damage = who.map((w) => (w ? WDW.look(d, w).damage : 0));
+    out.healing = who.map((w) => (w ? healingOf(d, w) : 0));
+  }
+  if (next) out.next = next[0].boss; else out.night = () => own(nightOf(result));
+  return out;
+}
+// The raid as a whole: { title, clear, sub, facts, dead }. Pulls without a replay (called off within seconds) count too.
+function nightOf(result) {
+  const { pulls } = result, fought = pulls.filter((p) => p.detail), last = pulls.at(-1), down = new Set(pulls.filter((p) => p.kill).map((p) => p.enc));
+  const range = RAIDS.find(([a, b]) => last.enc >= a && last.enc <= b), of = range ? range[1] - range[0] + 1 : 0, beaten = range ? [...down].filter((e) => e >= range[0] && e <= range[1]).length : down.size, clear = of > 0 && beaten === of;
+  const sums = {}, fell = {}, killers = {};
+  for (const { detail: d, boss } of fought) for (const who in result.classes) {
+    if (!d.gear[who] && !d.tally[who]) continue;
+    const look = WDW.look(d, who), one = sums[who] = sums[who] || { damage: 0, healing: 0 };
+    one.damage += look.damage;
+    one.healing += healingOf(d, who);
+    if (look.deaths.length) fell[who] = (fell[who] || 0) + look.deaths.length;
+    for (const { hits } of look.deaths) { const h = hits.at(-1); if (h && h.spell) { const key = `${h.spell === 'Melee' ? 'Melee hits' : h.spell}\n${h.by || boss}`; killers[key] = (killers[key] || 0) + 1; } }
+  }
+  const person = (who) => ({ name: firstName(who), color: hueOf(result, who) }), most = (o, f = (v) => v) => Object.entries(o).sort((a, b) => f(b[1]) - f(a[1]))[0], whole = (n) => Math.round(n).toLocaleString('en-US');
+  // Called off, as finale.js tells it: more than half of the raid never died.
+  const some = (n, what) => `${n || 'no'} ${what}${n === 1 ? '' : 's'}`, failed = pulls.filter((p) => !p.kill), resets = failed.filter((p) => !p.detail || new Set(p.detail.deaths.map((q) => q.who)).size * 2 < Object.keys(result.classes).filter((w) => p.detail.gear[w] || p.detail.tally[w]).length).length, wipes = failed.length - resets;
+  const facts = [], minutes = Math.round((last.at + (last.seconds || 0) - pulls[0].at) / 60), deaths = Object.values(fell).reduce((s, n) => s + n, 0);
+  facts.push(['Bosses down', of ? `${beaten} of ${of}` : `${beaten}`, [some(wipes, 'wipe'), resets && some(resets, 'reset'), some(deaths, 'death')].filter(Boolean).join(', ')]);
+  if (pulls.length > 1) facts.push(['First pull to last', minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`]);
+  const hit = most(sums, (v) => v.damage), heal = most(sums, (v) => v.healing), killer = most(killers);
+  if (hit && hit[1].damage) facts.push(['Most damage', person(hit[0]), whole(hit[1].damage)]);
+  if (heal && heal[1].healing) facts.push(['Most healing', person(heal[0]), whole(heal[1].healing)]);
+  if (killer && killer[1] > 1) { const [spell, by] = killer[0].split('\n'); facts.push(['Deadliest', spell, `${by}, ${killer[1]} deaths`]); }
+  const gone = WDW.mergeUses(result.trashLost || {}, ...pulls.map((p) => p.lost || {})), spent = WDW.raidCost(result), lost = WDW.costIn(result, gone);
+  if (lost) facts.push(['Lost to deaths', coinsOf(lost)]);
+  if (spent) facts.push(['Spent on consumes', coinsOf(spent)]);
+  return { clear, title: clear ? 'Raid clear' : 'Raid over', sub: `${WDW.raidName(result)}, ${new Date(pulls[0].at * 1000).toLocaleDateString([], { month: 'long', day: 'numeric' })}`, facts,
+    dead: Object.entries(fell).sort((a, b) => b[1] - a[1]).map(([who, n]) => ({ ...person(who), n })) };
+}
+
 // Asked by the player (replay/boot.js) for what it plays: { pull, pictures: the ability icons in
 // order, face, keep: how the fight before was watched, grades, faces: { [spec icon] = its address } }. Addresses are from the root of the site's folder.
 // Used items whose name in the log has no ability picture: [picture in art/icons, color].
@@ -230,6 +282,7 @@ WDW.replayPull = function (from) {
   got.take = result.pulls.filter((p) => p.enc === pull.enc && p.at <= pull.at).length; // the intro says "(Take 2)" from the second pull of a boss on
   try { if (pull.detail) got.marks = WDW.marksFor(pull.detail, got.raid); } catch (e) { console.error('No Death Marks for the replay', e); }
   try { got.lost = lostIn(pull, got, result); } catch (e) { console.error('No gold lost for the replay', e); }
+  try { got.end = endOf(pull, got, result, root); } catch (e) { console.error('No report for the end of the replay', e); }
   // What everyone pressed in all of the raid's replays: racial abilities tell the player their race (replay/figures.js).
   try {
     got.pressed = {};
