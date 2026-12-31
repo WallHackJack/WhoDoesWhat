@@ -199,6 +199,8 @@ function couldArmor(detail) {
 }
 // What is kept on somebody, and all red where that one was never put up by a raid that could.
 function keptLane(look, bar, on, ...rest) {
+  // A warrior's own row counts them as well, unless a rogue's Expose Armor, which has none, was up.
+  if (bar.name === 'Sunder Armor' && !bar.stacks && !look.up(['Expose Armor'], on, 'anyone').length) bar = { ...bar, stacks: 5 };
   const row = keptRow(look, bar, on, ...rest);
   if (bar.name !== WDW.LESS_ARMOR.name || look.up(bar.spells, on, 'anyone').length || !couldArmor(look.detail) || WDW.unsaid(look, bar.spells, on)) return row;
   // Where a fight has several bosses, this may be about just one of them.
