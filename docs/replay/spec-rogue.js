@@ -13,8 +13,10 @@ R.spec('Rogue', (me) => {
   const need = { Combat: 5, Assassination: 3 }[me.spec]; if (need) for (const p of me.pressed('Eviscerate')) { const n = d.points(p); if (n && n < need && p.res !== 3 && !d.dying(p)) d.mark(p, { bad: true }); }
   if (hits.length) Object.assign(out, meter(hits, R, hash));
   const big = ["Elune's Light", "Blackhand's Breadth", 'Vanish'];
-  out.squares = { waits: { Vanish: 210, Preparation: 600, Premeditation: 120, 'Thistle Tea': 300, "Blackhand's Breadth": 300, Sprint: 120 }, hide: ['Kidney Shot'],
-    first: { Subtlety: ['Death Mark', 'Shank', 'Ghostly Strike', 'Premeditation', 'Preparation', ...big], Combat: ['Slice and Dice', 'Shank', 'Adrenaline Rush', 'Blade Flurry', 'Cold Blood', ...big], Assassination: ['Slice and Dice', 'Shank', 'Cold Blood', ...big, 'Thistle Tea'] }[me.spec] || [] };
+  out.squares = { waits: { Vanish: 210, Preparation: 600, Premeditation: 120, 'Thistle Tea': 300, "Blackhand's Breadth": 300, Sprint: 120 }, hide: ['Kidney Shot'], resets: { Preparation: ['Vanish', 'Shank', 'Ghostly Strike', 'Premeditation', 'Sprint', 'Evasion'] },
+    // Subtlety always has its Vanish there, ready, in a fight where it was never pressed too
+    extra: sub && me.has('Vanish') && !me.pressed('Vanish').length ? [{ name: 'Vanish', spans: [], wait: 210, used: [] }] : [],
+    first: { Subtlety: ['Death Mark', 'Shank', 'Ghostly Strike', 'Vanish', 'Premeditation', 'Preparation', "Elune's Light", "Blackhand's Breadth"], Combat: ['Slice and Dice', 'Shank', 'Adrenaline Rush', 'Blade Flurry', 'Cold Blood', ...big], Assassination: ['Slice and Dice', 'Shank', 'Cold Blood', ...big, 'Thistle Tea'] }[me.spec] || [] };
   return out;
 });
 
@@ -31,7 +33,9 @@ function markList(me) {
     // what went in has to come out: the few hits the log misses or counts twice are spread over the rest
     const want = m.landed === null ? 0 : m.did, k = want && sum && (!m.capped || sum < want) ? want / sum * (m.capped ? 1.001 : 1) : 1; for (const f of m.fed) f[1] *= k;
     m.full = null; let n = 0; if (m.capped || m.landed === null) for (const f of m.fed) if ((n += f[1]) >= m.limit - 1) { m.full = f[0]; break; }
-    m.whole = m.full !== null && m.limit > m.most * .97; m.share = m.landed === null ? 0 : m.did / m.most; }
+    m.whole = m.full !== null && m.limit > m.most * .97; m.share = m.landed === null ? 0 : m.did / m.most;
+    // without the raid's stats the most is a guess, unless this one ran into it: then no percent and no word
+    m.sure = m.rank !== null && (told.some((q) => Math.abs(q[1] - m.t) < .3) || (m.capped && m.points === 5)); }
   return l;
 }
 // The kept count of combo points doesn't know that Death Mark spends them. From one on, it is counted again up to the next that does.
@@ -40,9 +44,11 @@ function counted(me) {
   for (const p of me.pressed('Death Mark')) { if (p.res === 3) continue; const k = cp.findIndex((q) => q[0] > p.e + .05), end = k < 0 ? cp.length : k; if (!end || !cp[end - 1][1]) continue; let n = 0; for (let j = end; j < cp.length; j++) { if (!cp[j][1]) break; if (j + 1 < cp.length && !cp[j + 1][1] && Math.abs(cp[j + 1][0] - cp[j][0]) < .06) break; const by = me.presses.findLast((q) => q.e <= cp[j][0] + .2 && q.e > cp[j][0] - .4), two = by && /^(?:Shank|Premeditation|Cheap Shot|Ambush|Mutilate)$/.test(by.name); n = Math.min(5, n + (two && !(j > end && Math.abs(cp[j - 1][0] - cp[j][0]) < .06) ? 2 : 1)); cp[j] = [cp[j][0], n]; } cp.splice(end, 0, [p.e, 0]); }
 }
 // The meter: the panel turns violet and fills from the left. A first hit when it is full, the strongest one when it goes off.
-const COLORS = [[.98, '#e268a8'], [.95, '#ff8a2a'], [.8, '#b36bff'], [.6, '#4a8dff'], [.2, '#4ecb5a'], [0, '#8d97a8']], tier = (s) => COLORS.find(([k]) => s >= k)[1];
+const COLORS = [[.98, '#e268a8'], [.95, '#ff8a2a'], [.8, '#b36bff'], [.6, '#4a8dff'], [.2, '#4ecb5a'], [0, '#8d97a8']], tier = (s) => COLORS.find(([k]) => Math.round(s * 100) >= k * 100 - .5)[1];
+// The word for each of those steps.
+const WORDS = ['Perfect!', 'Excellent!', 'Very good!', 'Okay', 'Weak', 'Poor'], wordOf = (s) => WORDS[COLORS.findIndex(([k]) => Math.round(s * 100) >= k * 100 - .5)];
 function meter(list, R, hash) {
-  const { cl, ease } = R, AFTER = 1.3, now = (t) => list.findLast((m) => t >= m.t && t < m.end + AFTER), level = (m, t, still) => { let n = 0; for (const [s, a] of m.fed) if (s <= t) n += a * (still ? 1 : ease(cl((t - s) / .16))); return Math.min(n, m.limit) / m.most; };
+  const { cl, ease } = R, AFTER = 1.7, now = (t) => list.findLast((m) => t >= m.t && t < m.end + AFTER), level = (m, t, still) => { let n = 0; for (const [s, a] of m.fed) if (s <= t) n += a * (still ? 1 : ease(cl((t - s) / .16))); return Math.min(n, m.limit) / m.most; };
   const shards = (c, x, y, k, n, seed, far, col, size) => { c.fillStyle = col; for (let j = 0; j < n; j++) { const a = hash(seed + j) * 6.283, d = far * (.35 + .65 * hash(seed + j * 3 + 1)) * ease(k), s = size * (1 - k) * (.5 + hash(seed + j * 7)); c.save(); c.translate(x + Math.cos(a) * d * 1.7, y + Math.sin(a) * d * .7 + k * k * 26); c.rotate(a + k * 5); c.beginPath(); c.moveTo(-s, -s * .5); c.lineTo(s * 1.3, 0); c.lineTo(-s, s * .6); c.closePath(); c.fill(); c.restore(); } };
   const shook = (m, t) => { let a = 0, s = t - m.t; if (s < .32) a = 3.2 * (1 - s / .32); if (m.full !== null && t >= m.full && t < m.full + .35) { s = t - m.full; a = 3 * (1 - s / .35); } if (m.landed !== null && t >= m.end && t < m.end + .6) { s = t - m.end; a = (m.whole ? 7 : [1.2, 2.6, 3.6, 5][m.rank || 0]) * (1 - s / .6) ** 2; } return a ? [Math.sin(s * 88) * a, Math.cos(s * 71) * a * .6] : [0, 0]; };
   return {
@@ -70,9 +76,14 @@ function meter(list, R, hash) {
       // the first hit: full
       if (m.full !== null && !still) { const s = t - m.full, k = s / .55; if (s >= 0 && k < 1) { const e = ease(k); c.globalAlpha = 1 - k; c.strokeStyle = '#ff9ae0'; c.lineWidth = 5 * (1 - k) + 1; c.beginPath(); c.roundRect(x - e * 9, y - e * 9, w * L + e * 18, h + e * 18, 8 + e * 10); c.stroke(); shards(c, x + w * L, cy, k, 14, m.t, 70, '#ffb8ec', 6); } }
       // the second, when it goes off
-      const s = t - m.end; if (s < 0 || m.landed === null) return; const k = cl(s / .8), e = ease(k), col = m.whole ? '#ffd23c' : tier(m.share), power = m.whole ? 4 : m.rank || 0, fade = cl((AFTER - s) * 3), mx = b.lx + b.lw * .55;
+      const s = t - m.end; if (s < 0 || m.landed === null) return; const k = cl(s / .8), e = ease(k), col = tier(m.share), power = m.whole ? 4 : m.rank || 0, fade = cl((AFTER - s) * 3), mx = b.lx + b.lw * .55;
       if (!still && k < 1 && power) { for (let j = 0; j < (power > 3 ? 3 : power > 1 ? 2 : 1); j++) { const q = cl((s - j * .09) / .6); if (q <= 0 || q >= 1) continue; const o = ease(q) * (8 + power * 6); c.globalAlpha = 1 - q; c.strokeStyle = j % 2 ? '#fff' : col; c.lineWidth = (2 + power * 1.3) * (1 - q) + .5; c.beginPath(); c.roundRect(x - o, y - o, w + o * 2, h + o * 2, 8 + o); c.stroke(); } c.globalAlpha = 1 - k; shards(c, mx, cy, k, 8 + power * 9, m.t + 5, 70 + power * 38, col, 4 + power * 1.6); if (power > 3) shards(c, mx, cy, k, 24, m.t + 90, 230, '#ff9ae0', 9); }
-      const slam = still ? 1 : 1 + (power ? (.5 + power * .3) * (b.wide ? 1 : .6) : .1) * (1 - ease(cl(s / .16))), f = (20 + power * 4.5) * (b.wide ? 1 : .68), z = f * 1.15, txt = fmt(Math.round(m.did)) + (power > 3 ? '!' : ''); c.save(); c.globalAlpha = fade; c.translate(mx, cy + (power ? 0 : (still ? 0 : ease(k) * 12))); c.scale(slam, slam); if (!power) c.filter = 'grayscale(.7)'; c.font = `700 ${f}px Philosopher,Georgia,serif`; const tw = c.measureText(txt).width; icon(c, 'Death Mark', -tw / 2 - z - 1, -z / 2, z); say(c, txt, -tw / 2 + 5, f * .34, power ? col : '#aab2bf', f, 'left', 6); c.restore(); },
+      // the number with its share of the most, and under it the word
+      const wide = b.wide, slam = still ? 1 : 1 + (power ? (.5 + power * .3) * (wide ? 1 : .6) : .1) * (1 - ease(cl(s / .16))), f = (m.sure ? 18 + power * 2.5 : 20 + power * 4.5) * (wide ? 1 : .72), z = f * 1.15, txt = fmt(Math.round(m.did)), per = m.sure ? Math.round(m.share * 100) + '%' : '', font = (n) => { c.font = `700 ${n}px Philosopher,Georgia,serif`; };
+      const up = m.sure ? f * .62 : 0, drop = power || still ? 0 : ease(k) * 8;
+      c.save(); c.globalAlpha = fade; c.translate(mx, cy - up + drop); c.scale(slam, slam); font(f); const tw = c.measureText(txt).width; font(f * .8); const pw = per ? c.measureText(per).width + 8 : 0, x0 = -(z + 6 + tw + pw) / 2; if (!power) c.filter = 'grayscale(.7)'; icon(c, 'Death Mark', x0, -z / 2, z); c.filter = 'none'; say(c, txt, x0 + z + 6, f * .34, col, f, 'left', 6); if (per) say(c, per, x0 + z + 14 + tw, f * .34, '#fff', f * .8, 'left', 5); c.restore();
+      if (!m.sure) return; const w0 = still ? 1 : cl((s - .1) / .16); if (w0 <= 0) return; const g = (22 + power * 3) * (wide ? 1 : .74), pop = 1 + (power ? .5 + power * .2 : .15) * (1 - ease(w0)), sway = still || power < 3 ? 0 : Math.sin(s * 9) * .05 * (1 - k);
+      c.save(); c.globalAlpha = fade * w0; c.translate(mx, cy + g * .62 + drop); c.rotate((power ? -.045 : 0) + sway); c.scale(pop, pop); if (power > 2) { c.shadowColor = col; c.shadowBlur = 16; } say(c, wordOf(m.share), 0, g * .34, col, g, 'center', 7); c.restore(); },
   };
 }
 

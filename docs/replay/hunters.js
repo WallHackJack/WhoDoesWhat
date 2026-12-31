@@ -1,6 +1,7 @@
 // Hunters in the replays: a feathered hat, hair, a bow they draw and arrows that fly, in 3D and on their discs in 2D.
 // Everything is a function of the time: every shot that landed was let go a moment before, and the bow is drawn before that.
 (function (R) {
+const BADGE_2D = true; // false takes the hat and bow off the hunters' 2D badges; the arrows and the 3D look stay
 'use strict';
 const { cl, ease, lerp } = R, F = R.fight, { D, raid, units, hash } = F, PI = Math.PI;
 // What leaves the bow, and the color it trails. Volley comes down from above.
@@ -52,7 +53,7 @@ H.arrows = (t, ctx, pick, kit) => {
 const LOOKS = [['#e8b84a', '#d8392f'], ['#b5502a', '#f2f2ea'], ['#4a2f1e', '#ffcf3a'], ['#26201f', '#e04a7a'], ['#d9d3c4', '#3aa0e0']], looks = {}, lookOf = (r) => looks[r.name]; // hair and feather
 // by name, so a hunter looks the same in every fight; two in one raid never share a look
 { const used = new Set(); for (const r of raid) if (r.cls === 'Hunter') { let n = 7; for (const ch of r.name) n = (n * 31 + ch.charCodeAt(0)) % 9973; n %= 15; while (used.has(n) && used.size < 15) n = (n + 4) % 15; used.add(n); looks[r.name] = n; } }
-H.disc = (c, i, t, x, y, q, a) => {
+if (BADGE_2D) H.disc = (c, i, t, x, y, q, a) => {
   const h = hold(i, t), [, plume] = LOOKS[lookOf(raid[i]) % LOOKS.length], line = Math.max(1.2, q * .09); c.save(); c.translate(x, y); c.lineJoin = c.lineCap = 'round';
   c.save(); c.rotate(a + (1 - h.up) * .9); const X = q * (1.12 + .08 * h.up), Y = q * (1.02 - .1 * h.draw), pull = X - q * .12 - q * .42 * h.draw, bow = () => { c.beginPath(); c.moveTo(X - q * .12, -Y); c.quadraticCurveTo(X + q * .62, -Y * .3, X + q * .3, 0); c.quadraticCurveTo(X + q * .62, Y * .3, X - q * .12, Y); c.stroke(); };
   c.strokeStyle = '#0a1224'; c.lineWidth = line * 3.4; bow(); c.strokeStyle = '#a8662c'; c.lineWidth = line * 1.8; bow(); c.strokeStyle = '#fff8e6'; c.lineWidth = Math.max(1, line * .6); c.beginPath(); c.moveTo(X - q * .12, -Y); c.lineTo(pull, 0); c.lineTo(X - q * .12, Y); c.stroke();

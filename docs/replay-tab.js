@@ -132,7 +132,9 @@ WDW.replayPull = function (from) {
   // What only the raid itself can tell. The replay does without it too.
   try { if (pull.detail) got.marks = WDW.marksFor(pull.detail, got.raid); } catch (e) { console.error('No Death Marks for the replay', e); }
   const icons = {}, files = [], fileAt = new Map();
-  for (const name of new Set([...got.auras.map((a) => a[1]), ...got.casts.map((a) => a[2]), ...got.press.map((p) => p[3]), ...got.spells])) {
+  // A Subtlety rogue's Vanish has its square in a fight where it was never pressed too (spec-rogue.js).
+  const shown = got.raid.some((r) => r.cls === 'Rogue' && r.spec === 'Subtlety') ? ['Vanish'] : [];
+  for (const name of new Set([...got.auras.map((a) => a[1]), ...got.casts.map((a) => a[2]), ...got.press.map((p) => p[3]), ...got.spells, ...shown])) {
     const number = DRINKS[name] ? 0 : WDW.spellNumber(name), file = DRINKS[name] ? `art/icons/${DRINKS[name]}.webp` : number ? `art/spells/${number}.webp` : '';
     if (!file) continue;
     if (!fileAt.has(file)) { fileAt.set(file, files.length); files.push(root + file); }
