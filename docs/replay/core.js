@@ -9,9 +9,26 @@ for (const k of ['hits', 'heals', 'hurt']) D[k].sort((a, b) => a[0] - b[0]);
 R.edge = (a) => { const f = R.fight.room.edge, r = D.room; if (typeof f === 'function') return f(a); const n = r.length, q = ((a / (2 * PI)) % 1 + 1) % 1 * n, i = Math.floor(q); return lerp(r[i % n], r[(i + 1) % n], q - i) + (f === undefined ? 11 : f); };
 
 // ---- where everybody is, twenty times a second ----
-function grid(rows, w) {
-  const x = new Float32Array(N), z = new Float32Array(N), f = new Float32Array(N), h = new Float32Array(N), d = new Float32Array(N), v = new Float32Array(N), px = new Float32Array(N), pz = new Float32Array(N); let i = 0;
-  for (let n = 0; n < N; n++) { const t = A + n / HZ; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; const a = rows[i], b = rows[Math.min(i + 1, rows.length - 1)], far = Math.hypot(a[1] - b[1], a[2] - b[2]) > 13 && b[0] - a[0] > .1 && Math.hypot(a[1] - b[1], a[2] - b[2]) / (b[0] - a[0]) > 22, k0 = b[0] > a[0] ? cl((t - a[0]) / (b[0] - a[0])) : 0, k = far ? cl((t - b[0] + .15) / .15) : k0; px[n] = lerp(a[1], b[1], k) - C.x; pz[n] = C.y - lerp(a[2], b[2], k); f[n] = turn(a[3], b[3], k0); h[n] = a[4]; }
+// The log says where a raider is only every second or so. Half a second of running and half a second of standing would be a slow slide on a straight line between two readings, so a raider runs
+// at a real speed and stands for the rest: still through casts (`busy`: [from, to]), one run where two meet at a reading, else late rather than early. At each reading they are where the log says (within STEP).
+// Left on the straight line: whoever is that fast anyway (runs, charges, knockbacks) and whoever goes steadily slowly over several readings (snared, walking).
+const STEP = .5, pace = (d) => cl(2.5 + 2.2 * d, 3.2, 7);
+function strides(rows, busy) {
+  if (rows.length < 2) return rows;
+  const p = [rows[0]]; for (const r of rows.slice(1)) { const q = p[p.length - 1]; if (r[0] <= q[0]) continue; p.push(Math.hypot(r[1] - q[1], r[2] - q[2]) < STEP ? [r[0], q[1], q[2]] : r); }
+  const gaps = p.slice(1).map((b, i) => { const a = p[i], d = Math.hypot(b[1] - a[1], b[2] - a[2]), T = b[0] - a[0]; return { a, b, d, T, v: d / T, run: Math.min(T, d / pace(d)), to: Math.atan2(b[2] - a[2], b[1] - a[1]), even: d / T > .8 * pace(d) }; });
+  for (let i = 0; i < gaps.length; i++) { let j = i, len = 0, time = 0; for (; j < gaps.length; j++) { const g = gaps[j]; if (g.v < 1.5 || g.v > 5.6 || (j > i && (Math.abs(g.v / (len / time) - 1) > .18 || Math.cos(g.to - gaps[j - 1].to) < .9))) break; len += g.d; time += g.T; } if (j - i >= 4 && time > 2.5) { for (let k = i; k < j; k++) gaps[k].even = true; i = j - 1; } }
+  // the cheapest set of starts: every separate run costs 1, a short stop between two costs more, running through a cast costs most
+  let j0 = 0, was = null; const plans = gaps.map((g) => { const { a, b, d, T, run } = g; if (!d) return was = [{ s: 0, end: -9, cost: was ? Math.min(...was.map((q) => q.cost)) : 0, from: was && was.reduce((m, q) => q.cost < m.cost ? q : m) }];
+    while (j0 < busy.length && busy[j0][1] < a[0] - 12) j0++; const near = []; for (let k = j0; k < busy.length && busy[k][0] < b[0]; k++) if (busy[k][1] > a[0]) near.push(busy[k]);
+    const room = T - run, opts = g.even ? [0] : [...new Set([0, room, ...near.flatMap((c) => [c[0] - a[0] - run, c[1] - a[0]])].filter((q) => q >= 0 && q <= room))];
+    return was = opts.map((q) => { const s = a[0] + q, e = s + (g.even ? T : run); let cost = g.even ? 0 : .2 * (1 - q / (room || 1)); if (!g.even) for (const c of near) cost += 6 * Math.max(0, Math.min(e, c[1]) - Math.max(s, c[0])); let best = null, low = 1e9; for (const o of was || [{ end: -9, cost: 0 }]) { const rest = s - o.end, k = o.cost + (rest < .02 ? 0 : rest < .4 ? 1.6 : 1); if (k < low) { low = k; best = o; } } return { s, end: e, cost: cost + low, from: best }; }); });
+  const picks = []; let q = was && was.reduce((m, o) => o.cost < m.cost ? o : m); for (let i = gaps.length - 1; i >= 0; i--) { picks[i] = q; q = q.from; }
+  const out = [p[0]]; gaps.forEach((g, i) => { const { a, b } = g, k = picks[i]; if (g.d && !g.even) { if (k.s > a[0] + .001) out.push([k.s, a[1], a[2]]); if (k.end < b[0] - .001) out.push([k.end, b[1], b[2]]); } out.push(b); }); return out;
+}
+function grid(rows, w, way = rows) {
+  const x = new Float32Array(N), z = new Float32Array(N), f = new Float32Array(N), h = new Float32Array(N), d = new Float32Array(N), v = new Float32Array(N), px = new Float32Array(N), pz = new Float32Array(N); let i = 0, o = 0;
+  for (let n = 0; n < N; n++) { const t = A + n / HZ; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; while (o < way.length - 1 && way[o + 1][0] <= t) o++; const a = way[o], b = way[Math.min(o + 1, way.length - 1)], far = Math.hypot(a[1] - b[1], a[2] - b[2]) > 13 && b[0] - a[0] > .1 && Math.hypot(a[1] - b[1], a[2] - b[2]) / (b[0] - a[0]) > 22, k0 = b[0] > a[0] ? cl((t - a[0]) / (b[0] - a[0])) : 0, k = far ? cl((t - b[0] + .15) / .15) : k0; px[n] = lerp(a[1], b[1], k) - C.x; pz[n] = C.y - lerp(a[2], b[2], k); h[n] = rows[i][4]; }
   for (let n = 0; n < N; n++) { let c = 0; for (let j = -w; j <= w; j++) { const q = cl(n + j, 0, N - 1); x[n] += px[q]; z[n] += pz[q]; c++; } x[n] /= c; z[n] /= c; }
   for (let n = 1; n < N; n++) { const s = Math.hypot(x[n] - x[n - 1], z[n] - z[n - 1]); d[n] = d[n - 1] + s; v[n] = s * HZ; }
   return { x, z, f, h, d, v };
@@ -24,14 +41,14 @@ const killing = (i, r, d) => { const near = D.hurt.filter((h) => h[1] === i && (
 // So: [killed, back up, end of the form], and in raid[i].dead that end is the fourth entry.
 const souls = (i, r) => { const l = r.dead || [], o = []; if (r.cls !== 'Priest') return l; for (let n = 0; n < l.length; n++) { const d = l[n], e = l[n + 1]; if (e && e[0] - d[0] > 14 && e[0] - d[0] < 16) { o.push([d[0], e[1], e[0]]); n++; continue; }
   const lost = D.auras.filter((a) => a[0] === i && a[3] > d[0] - 15.4 && a[3] < d[0] - 1).map((a) => a[3]).sort((a, b) => a - b), k = lost.find((q, j) => lost[j + 5] - q < .06); o.push(k === undefined ? d : [k, d[1], d[0]]); } return o; };
-const raid = D.raid.map((r, i) => Object.assign({}, r, { g: grid(r.at, 3), dead: souls(i, r).map((d) => { const k = killing(i, r, d); return d[2] ? [k[0], k[1], k[2], d[2]] : k; }) })), units = D.units.map((u, i) => Object.assign({}, u, { i, g: grid(u.at, 2), show: [u.from, u.died ? u.to : u.to + 1.5], dies: u.died ? u.to : 1e9 }));
+const raid = D.raid.map((r, i) => Object.assign({}, r, { g: grid(r.at, 3, strides(r.at, D.press.filter((p) => p[0] === i && p[2] - p[1] > .3).map((p) => [p[1], p[2]]))), dead: souls(i, r).map((d) => { const k = killing(i, r, d); return d[2] ? [k[0], k[1], k[2], d[2]] : k; }) })), units = D.units.map((u, i) => Object.assign({}, u, { i, g: grid(u.at, 2), show: [u.from, u.died ? u.to : u.to + 1.5], dies: u.died ? u.to : 1e9 }));
 // Where somebody looks. The log says it only now and then, and a line from one reading to the next would be a slow spin nobody makes. So they hold still and turn just before the reading that says otherwise; whoever runs looks where they run, and goes on looking there after.
 // `also`: [t, angle, far] - an attack at something more than `far` off where they look turns them too. The quick turn itself comes from smooth().
 const DEAD = .22 /* 13 degrees: less isn't worth a turn */, off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 function looks(g, rows, fast, also = []) {
   let held = rows.length ? rows[0][3] : 0, since = -99, j = 0, k = 0;
   for (let n = 0; n < N; n++) { const t = A + n / HZ;
-    if (g.v[n] > fast) { const q = Math.min(N - 1, n + 2), p = Math.max(0, n - 2); held = Math.atan2(-(g.z[q] - g.z[p]), g.x[q] - g.x[p]); since = t; }
+    if (g.v[n] > fast && g.d[Math.min(N - 1, n + 8)] - g.d[Math.max(0, n - 8)] > 2.2 /* a side step doesn't turn anybody */) { const q = Math.min(N - 1, n + 2), p = Math.max(0, n - 2); held = Math.atan2(-(g.z[q] - g.z[p]), g.x[q] - g.x[p]); since = t; }
     for (; j < rows.length && rows[j][0] - .25 <= t; j++) if (rows[j][0] > since + .1 && off(rows[j][3], held) > DEAD) held = rows[j][3];
     for (; k < also.length && also[k][0] - .3 <= t; k++) if (since < t && off(also[k][2], held) > also[k][3]) held = also[k][1];
     g.f[n] = held; }
