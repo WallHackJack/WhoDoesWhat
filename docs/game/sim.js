@@ -106,7 +106,7 @@ G.sim = (plan, how) => {
 
   // ---- damage to the player and the others ----
   const HEALS = { Priest: 'Flash Heal', Paladin: 'Flash of Light', Druid: 'Regrowth', Shaman: 'Healing Wave' }; // what a healer heals with, for death.js
-  const wound = (n, by, crush) => { const P = g.P, guard = 'Greater Shadow Protection Potion'; if (P.dead || g.over === 'won') return;
+  const wound = (n, by, crush) => { const P = g.P, guard = 'Greater Shadow Protection Potion'; if (P.dead || P.spared > g.t || g.over === 'won') return;
     if (P.buffs[guard] && B.dark && B.dark.test(by)) { const q = Math.min(n, P.shield); P.shield -= q; n -= q; if (P.shield < 1) delete P.buffs[guard]; if (n < 1) { tell({ me: true, word: 'Absorb', name: by }); return; } }
     if (s.guard) { n = s.guard(n, by); if (n < 1) { tell({ me: true, word: 'Absorb', name: by }); return; } }
     P.hp = Math.max(0, P.hp - n); if (g.t >= P.safe) P.stealth = false; hear('hurt', { n, name: by, by: B.from && B.from[by] }); if (!P.hp && s.dying && s.dying(by)) return; if (P.hp > 0) tell({ me: true, n: Math.round(n), name: by, big: crush }); /* death.js draws the blow that kills */ else { P.dead = { t: g.t, by }; P.auto = false; g.over = 'lost'; g.ended = g.now; } };
@@ -130,9 +130,9 @@ G.sim = (plan, how) => {
     const bad = b.dangers(t); // [{ q: a place, or from(x, z) => the nearest point of something long, r: how near is bad, bad: who stays in it all the same, soft, anyhow: also out of it in a fight with the log's mistakes }]
     const calm = flawless || random, heed = calm ? bad : bad.filter((h) => h.anyhow), round = b.round ? b.round(t) : []; // round: small things to walk round, [{ q, r, free: who walks over it }]
     for (const m of g.mates) {
-      const i = m.i; if (i === me) continue; const l = F.at(raid[i].g, t); if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead && !m.dead.kept) m.dead = null; // kept: the boss's file says so, whatever the log does
+      const i = m.i; if (i === me) continue; const l = F.at(raid[i].g, t); if (s.health) { /* they live or die by their healers */ } else if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead && !m.dead.kept) m.dead = null; // kept: the boss's file says so, whatever the log does
       if (m.dead) { m.v = 0; continue; }
-      if (m.root > t) { m.v = 0; m.ox = m.x - l.x; m.oz = m.z - l.z; m.hurt = Math.max(0, m.hurt - .07 * dt); m.hp = cl((flawless || random ? .55 + .45 * (F.down(i, t) ? 1 : l.h) : l.h) - m.hurt); continue; }
+      if (m.root > t) { m.v = 0; m.ox = m.x - l.x; m.oz = m.z - l.z; m.hurt = Math.max(0, m.hurt - .07 * dt); m.hp = cl((flawless || random ? .55 + .45 * (F.down(i, t) ? 1 : l.h) : l.h) - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp); continue; }
       if (m.fly) { if (t < m.fly.t + 1.2) { m.ox += m.fly.x * dt; m.oz += m.fly.z * dt; } else m.fly = null; }
       let x = l.x, z = l.z, wx = 0, wz = 0, run = false; const cx = l.x + m.ox, cz = l.z + m.oz; if (m.lure && (t > m.lure.to || m.lure.q.shut)) m.lure = null;
       if (m.lure) { wx = m.lure.q.x - cx; wz = m.lure.q.z - cz; run = true; }
@@ -192,7 +192,8 @@ G.sim = (plan, how) => {
   g.cast = () => { const t = g.t, on = B.pair && units[g.P.foe] ? g.P.foe : 0, l = [...b.casts(t).filter((q) => (q.unit || 0) === on), ...F.casts.filter((q) => q.unit === on)].find((q) => t >= q.from && t < q.to && q.to - q.from > .25); return l && !g.over ? { ...l, color: B.colors[l.name] || '#8a5cff' } : null; };
   b = B.sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, roll, any, off, alive, flawless, random });
   Object.assign(g, { deal, miss, roll, facing, behind, near, keep: (x, z, m = 0) => b.keep(x, z, m) });
-  s = S.sim(g, { deal, miss, roll, tell, near, living, pos, any, clamp: cl, units, raid, me, plan, flawless, random });
+  g.halt = (t) => !!(b.busy && b.busy(t)); // the healers can't heal just now
+  s = S.sim(g, { wound, deal, miss, roll, tell, near, living, pos, any, clamp: cl, units, raid, me, plan, flawless, random });
   Object.assign(g, { hang: b.hang, ill: b.ill, lit: b.lit, minor: b.minor, spec: s }); g.reset(); return g;
 };
 })(globalThis.GAME);

@@ -9,20 +9,22 @@
 //   sim(g, s)         their rules, see below.
 // What it can have: files: scripts read after sim.js (caster.js), late: after everything (../replay/spec-rogue.js), points: true (combo points), near: how far from the boss they start (6), gcd (1.5 seconds), talents: a comment is enough, nobody picks them,
 //   dots: [[key in g.wounds[u], picture]] for the target's frame, pics: { name: spell number } for damage that is no ability, ready: (P) => [[title, ability for its picture, color, { from, to } or null]] = procs beside the bar,
-//   called: { ability: what a log calls it }, grade: { kit: Set, gear, wounds: { key: name }, detail(x, book) } for the live grade (grade.js), without it the coin is left out,
+//   called: { ability: what a log calls it }, grade: { kit: Set, gear, wounds: { key: name }, detail(x, book) } for the live grade (grade.js), burst(g) = how hot the coin burns, 1 = alight, without it by damage; no `grade` = no coin,
 //   view(g, { scene, marks, glow, dust, figs, raid, units }) => { draw(t, ctx) } for what only they show in the fight, hud(g, { $, make, raid, num, spell, auras }) => { update(t) } for frames of their own (own: true in what it gives back = hud.js leaves #raid alone),
-//   meter: { title, rows: () => [[amount, raider]] } instead of the damage.
+//   meter: { title, word, rows: (g) => [[amount, raider]], mine: (g) => amount } instead of the damage.
 //
 // An ability: art = a spell's picture by number, or icon = one by name (face: a letter instead). cost, power (which resource, if not the main one), cd (seconds), group (shares its cooldown), count (how many one has), tag, says (the tooltip's 'Instant' in other words).
 //   gcd: false = off the global cooldown, a number = its own. foe: 1 = needs an enemy, far: yards (5 = melee). back: from behind. open: needs stealth. ends: needs combo points. calm: not in combat. hush: neither breaks stealth nor starts the fight.
+//   aid: 1 = goes to a raider (healing.js). cast, channel: caster.js.
 //   immune: bosses are. dagger, no: 'text' = never goes off. lit: (P, g) => its button is lit. use(g, points, on) = what it does; on = the raider it goes to, if g.press got one.
 //
-// sim(g, s) gives back (all but crit can be left out), s = { deal, miss, roll, tell, near, living, pos, any, clamp, units, raid, me, plan, flawless, random }:
+// sim(g, s) gives back (all but crit can be left out), s = { wound (a hit on the player), deal, miss, roll, tell, near, living, pos, any, clamp, units, raid, me, plan, flawless, random }:
 //   reset(P): their own fields of P. crit(name): the chance of one. might(name): what all damage is multiplied by. speed(): running speed, 1 = as everybody. haste(): the global cooldown is divided by it.
 //   press(a, on): true if they dealt with a press themselves (a cast began); g.fire(a, on) then lets it go off. why(a, on): a reason of their own against it, '' if none, ' ' = wait like for the global cooldown. look(a): how its button shows that ('no', 'off', 'poor' or '').
 //   cost(a, n): the cost on second thought. paid(a): it is paid. after(a): it went off. opens(a): an `open` ability works without stealth. landed(u, name, o): after each strike that landed. missed(name, paid): after one that didn't.
 //   swing(hand, u): true = this white hit is theirs (Heroic Strike), swings(): white hits, { hands: [[key in P, every, damage, chance to miss]], quick } or null. struck(hand): after each that landed.
 //   tick(t, dt): each step, before the global cooldown lets a waiting press go. moved(own): the player ran (own = yards a second of their own running). late(t): after everything, their own bleeds and debuffs. running(w): { ability: { from, to } } for the cooldown row.
+//   A spec with health() also says who of the raid dies: the log's deaths are left out then (healing.js has all of this for healers).
 //   guard(n, by): what is left of a hit on them. dying(by): true = not dead yet (Spirit of Redemption). heals(t): true = the healing on the player is theirs, not the healers' in sim.js. harm(i, share, by): true = a hit on a teammate is theirs. health(m, t, dt, hp): a teammate's health, 0 to 1, hp = the one from the log.
 //
 // What an ability can call on g: strike(name, n, o) = a hit on the target that can miss and crit (o: sure, school, on, times = how much a crit does, 2), land(name) = only whether it hits, dot(key, name, len, every, n, o) = damage over time that sim.js runs (o: crit, times),
@@ -37,6 +39,7 @@ G.SPECFILES = [
   'warrior.js', 'fury.js',
   'druid.js', 'feral.js',
   'mage.js', 'arcane.js',
+  'priest.js', 'holy.js',
 ];
 G.SPECS = {};
 // What anybody can have on their bars.

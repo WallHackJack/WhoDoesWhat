@@ -18,6 +18,8 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
 // and five bleeds of 1,230, a beam 1,700 a second, a kick 970, the dark 142 a second, a Spirit's Sphere 475. A trap itself does nothing but root everybody within 4 yards for 6 seconds.
 
 (G.BOSSES = G.BOSSES || {}).sonya = {
+  // for healers (healing.js): live = what the game aims itself and so isn't taken from the log, after = what is left on a raider who was hit
+  live: /^(Shadow Barrage|Shadow Pool|Fan of Knives|Mark of the Raven)$/, after: { 'Fan of Knives': { n: 1150, every: 3, len: 15 } },
   enc: 3490, id: 'sonya', name: 'Sonya Darkhallow', raid: 'Barrow Deeps', files: ['fog.js'], reach: 6.5, plain: /Guardian/, dark: /^(Shadow|Mark of the Raven|Deepening)/, from: { 'Shadow Sphere': 'Spirit of Vengeance', 'Mark of the Raven': 'Guardian Effigy' },
   colors: { 'Shadow Barrage': '#e04dff', 'Enveloping Shadows': '#6a4dff', 'Fan of Knives': '#ff4a5e', 'Forceful Kick': '#ffb14a', 'Shadow Strike': '#b04dff' },
   art: { 'Shadow Barrage': 1305053, 'Shadow Pool': 1305053, 'Fan of Knives': 1292396, 'Mark of the Raven': 1310753, 'Forceful Kick': 1292753, 'Deepening Shadows': 603, 'Shadow Sphere': 1292604, 'Trap of Night': 1305350 },
@@ -42,7 +44,9 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
     blinks.forEach((t) => { casts.push([t, 'done', 'Blink', 0, null]); cast(t + .5, t + 1, 'Fan of Knives'); }); for (const [s, t] of nights) cast(s, t, 'Enveloping Shadows'); for (const t of blasts) cast(t - 3, t, 'Shadow Barrage');
     for (const [t, k] of ravens) casts.push([t, 'start', 'Mark of the Raven', 2 + k, null], [t + 3, 'done', 'Mark of the Raven', 2 + k, null]);
     casts.push([254.5, 'done', 'Assimilate', 1, null]); casts.sort((a, b) => a[0] - b[0]);
-    for (let t = 2.2; t < LEN; t += 1.8) if (!out(t)) hurt.push([t, 0, 2400, 0, 0, 0]);
+    for (let t = 2.2, k = 0; t < LEN; t += 3.2, k++) if (!out(t)) { hurt.push([t, 0, 1150 + 700 * R.hash(t), 0, 0, 0]); if (k % 3) hurt.push([t + 1.4, 0, 950 + 240 * R.hash(t + 1), spell('Shadow Strike'), 0, 0]); if (t > 201 && t < 254) hurt.push([t + .8, 1, 795, 0, 0, 1]); }
+    // the dark hurts everybody, and a Spirit's Sphere whoever is next to it
+    for (const q of nights) for (let t = q[1]; t < q[2]; t++) who.forEach((_, i) => hurt.push([t + i * .03, i, 140, spell('Deepening Shadows'), 0, 0])); for (let t = 208; t < 252; t += .9) hurt.push([t, R.hash(t) * who.length | 0, 400, spell('Shadow Sphere'), 0, 1]);
     // who got it wrong: two in every other barrage, one in each beam and fan
     blasts.forEach((t, i) => { for (let j = 0; j < i % 3; j++) hurt.push([t, 2 + (i * 3 + j * 4) % 8, 3535, spell('Shadow Barrage'), 0, 0]); }); blinks.forEach((t, i) => hurt.push([t + 1, 2 + (i * 5 + 1) % 8, 2100, spell('Fan of Knives'), 0, 0]));
     const chase = ravens.map(([t, k], i) => [t, 2 + k, 2 + (i * 3 + 1) % 8]);
