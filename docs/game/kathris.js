@@ -1,7 +1,7 @@
 // Kathris the Haunted: everything only she does (what a boss's file has to have is said in sonya.js). She doesn't go through the fight on the log's clock: what she does next hangs on her health and on what she did last.
 // The teammates are where the log has them in the same part of the fight (`seat`), and hit what is there to be hit (`aims`).
 // Out of one guild's four pulls (Dec 26 and 29: a wipe, kills of 2:34, 2:43 and 3:54), before a raider's resistances, 20 raiders:
-//   She begins with 40% of her health (`full`). Soul Tether at 30%, 20% and 10%: she goes to the middle, 3 seconds of casting, then 30 of holding on, without a swing or another cast.
+//   She begins with 40% of her health (`life`). Soul Tether at 30%, 20% and 10%: she goes to the middle, 3 seconds of casting, then 30 of holding on, without a swing or another cast.
 //   Soul Tether: 5, 8 and 10 raiders have their soul ripped out over 5 seconds. Then each of them bursts (Fractured Soul): 2,100 to everybody within 8 yards, themselves too. A soul of 9,258 health is born there and walks to her at 3.7 yards a second;
 //     it can be stunned, not slowed. 3 seconds later there is a puddle (Shadow Vent, about 7 yards), 515 a second. One that reaches her, or is left when she lets go, is Malady for the whole raid: 625 a second for 5 seconds, and as much again for each more.
 //     Whoever is within about 6.7 yards of her meanwhile is frightened for 3 seconds, 515 a second, and again 2 seconds later (Aura of Fear). Melee reach her from up to 8.5.
@@ -23,10 +23,10 @@ const KICKS = /^(Kick|Pummel|Shield Bash|Skull Bash|Counterspell|Earth Shock|Win
 const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () => 4, Blind: () => 10, 'Concussion Blow': () => 5, Bash: () => 4, Intercept: () => 3, Charge: () => 1, 'Hammer of Justice': () => 6 };
 
 (G.BOSSES = G.BOSSES || {}).kathris = {
-  enc: ENC, id: 'kathris', name: 'Kathris the Haunted', raid: 'Hyjal Summit', files: [], reach: 8.5, start: 8, dist: 20, full: FULL, dark: /^(Shrouding Bolt|Haunt|Tortured Mind|Aura of Fear|Fractured Soul|Shadow Vent|Malady)$/,
+  enc: ENC, id: 'kathris', name: 'Kathris the Haunted', raid: 'Hyjal Summit', files: [], reach: 8.5, start: 8, dist: 20, dark: /^(Shrouding Bolt|Haunt|Tortured Mind|Aura of Fear|Fractured Soul|Shadow Vent|Malady)$/,
   from: { Malady: 'Fragmented Soul' }, colors: { [BOLT]: '#a45cff', Haunt: '#6fe8ff', Shriek: '#ffffff', [TETHER]: '#48b8ff' },
   art: { [BOLT]: 11661, Haunt: 1269554, Shriek: 1269546, [TETHER]: 1270498, 'Soul Rip': 1286299, [OUT]: 1269557, [VENT]: 1270427, Malady: 1270427, [MIND]: 6215, [FRIGHT]: 6215, 'Soul Vigor': 1270187 },
-  live: /^(Shrouding Bolt|Haunt|Shriek|Tortured Mind|Shadow Vent|Aura of Fear|Fractured Soul|Malady|Cause Insanity)$/, paced: true,
+  live: /^(Shrouding Bolt|Haunt|Shriek|Tortured Mind|Shadow Vent|Aura of Fear|Fractured Soul|Malady|Cause Insanity)$/, sure: /^(Shrouding Bolt|Haunt|Shriek|Tortured Mind|Shadow Vent|Aura of Fear|Fractured Soul|Malady)$/,
   ground: () => 0,
 
   // A pull nobody ever did, for a browser without one: her own timings.
@@ -164,7 +164,7 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
     g.hears.push((kind, o) => { if (kind !== 'press') return; if (KICKS.test(o.name) && o.u === 0 && !(G.ABILITIES[o.name] || {}).immune) cut(true); if (CURES.test(o.name)) cure(o.on ?? g.P.friend ?? me); const u = units[o.u]; if (u && u.live && STUNS[o.name] && !(G.ABILITIES[o.name] || {}).immune) held(u, o.name, o.points); });
     const held = (u, name, points) => { const k = stun(u, STUNS[name](points || 0)); tell({ u: u.i, word: k ? 'Stunned' : 'Immune', name, mine: true }); };
     // What bosses are immune to (`immune: 1`) works on souls, and a Counterspell on her Shriek
-    const yields = (i, a, points) => { const u = units[i]; if (!i) return KICKS.test(a.name) && cut(true); if (!u || !u.live || !STUNS[a.name]) return false; held(u, a.name, points); if (a.ends) g.P.points = 0; return true; };
+    const daze = (u, name, points) => { if (!u.i) return KICKS.test(name) && cut(true); if (!u.live || !STUNS[name]) return false; held(u, name, points); return true; };
 
     // ---- whom the raid hits ----
     // Two of three go for the souls, whichever is nearest to her first; all of them if there are many or one is nearly there.
@@ -176,7 +176,7 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
     function keep(x, z, m) { const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz), max = RIM - 2 - m; return d > max ? [CX + dx * max / d, CZ + dz * max / d] : [x, z]; }
     const dangers = (t) => { const l = g.pools.filter((v) => t > v.from - 2.6).map((v) => ({ q: v, r: POOL + .5, bad: [], anyhow: true })); if (g.tether && t > g.tether.s + .5) l.push({ q: g.boss, r: FEAR + .8, bad: [], anyhow: true }); for (const w of g.rips) if (!w.done && w.i !== me && !w.lazy) for (const i of all) if (i !== me && i !== w.i && dist(pos(i), pos(w.i)) < BURST + 3) l.push({ q: pos(w.i), r: BURST + .7, bad: [], only: i }); return l; };
     const calmed = () => { g.rips = []; g.spell = g.tether = g.malady = null; g.minds = {}; g.haunts = []; g.bolts = []; g.shrieks = []; g.pools = []; g.silence = -9; };
-    return { reset, where, tick, keep, aims, dangers, seat, yields, drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, size: (u) => (u.i ? 5 : 8.5), lit: () => new Set(g.rips.filter((w) => !w.done).map((w) => w.i)), won: calmed, busy: (t) => t < g.silence, resting: () => !!g.tether,
+    return { reset, where, tick, keep, aims, dangers, seat, stun: daze, life: () => FULL * cl(1 - g.dealt[0] / (plan.pool[0] || 1)), drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, size: (u) => (u.i ? 5 : 8.5), lit: () => new Set(g.rips.filter((w) => !w.done).map((w) => w.i)), won: calmed, busy: (t) => t < g.silence, resting: () => !!g.tether,
       mute: (a) => g.t < g.silence && g.kind(a) === 'mana' && g.cost(a) > 0,
       edge: (x, z) => { const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz); return d > RIM - 9 ? [dx / d, dz / d] : null; },
       ill: (i) => [...(g.rips.some((w) => w.i === i && !w.done) ? [1286299] : []), ...(g.minds[i] ? [6215] : [])],
