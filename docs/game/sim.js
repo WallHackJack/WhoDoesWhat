@@ -28,7 +28,9 @@ G.sim = (plan, how) => {
     g.mates = raid.map((r, i) => { const p = b.whence ? b.whence(i, -LEAD) : F.at(r.g, 0); return { i, x: p.x, z: p.z, ox: 0, oz: 0, f: p.f, d: 0, v: 0, hp: 1, hurt: 0, dead: null, last: -9, next: 9, root: -99, fly: null, melee: r.role === 'tank' || r.role === 'melee' }; });
     // the player starts where the one they stand in for did, but close enough to her to open right away
     const w = F.at(raid[me].g, -1), o = F.at(units[first].g, 0); let dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz) || 1; dx *= START / d; dz *= START / d; let x = o.x + dx, z = o.z + dz; [x, z] = b.keep(x, z, 3.5); const w0 = b.march && b.march(-LEAD); if (w0) ({ x, z } = w0);
-    g.P = { x, z, y: 0, vy: 0, f: w0 ? w0.f : Math.atan2(-(o.z - z), o.x - x), d: 0, v: 0, hp: S.hp, max: S.hp, points: 0, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: false, hidden: 0, foe: first, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, safe: -99, root: -99, dead: null, air: false };
+    g.P = { x, z, y: 0, vy: 0, f: w0 ? w0.f : Math.atan2(-(o.z - z), o.x - x), d: 0, v: 0, hp: S.hp, max: S.hp, combo: 0, comboOn: -1, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: false, hidden: 0, foe: first, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, safe: -99, root: -99, dead: null, air: false };
+    // Combo points belong to one enemy (combo of them on units[comboOn]): on any other one there are none, and they are gone only once something makes a point there. P.points = those on the target.
+    Object.defineProperty(g.P, 'points', { get() { return this.comboOn === this.foe ? this.combo : 0; }, set(n) { if (n || this.comboOn === this.foe) { this.combo = n; this.comboOn = this.foe; } } });
     for (const [k, q] of powers) g.P[k] = q.start; if (s.reset) s.reset(g.P);
     for (const u of units) if (u.live) Object.assign(u, { from: 1e9, dies: 1e9, show: [1e9, 1e9], acts: [], spot: null });
     g.nextHeal = 0; if (g.tank) g.tank.reset(); b.reset(); g.queued = null; g.shake = null; g.boss = bossAt(b.march ? -LEAD : -1); hear(b.again && b.again() ? 'again' : 'reset');
@@ -43,7 +45,7 @@ G.sim = (plan, how) => {
   g.life = (u) => b.life && !u.live ? b.life(u) : cl(1 - g.dealt[u.i] / (plan.pool[u.i] || 1), u.i ? .01 : 0, 1);
 
   // ---- adds that live and die by what happens here, not by the log (`live: true` in D.units) ----
-  g.spawn = (u, spot) => { const t = g.t, m = R.models[u.model]; g.dealt[u.i] = 0; g.wounds[u.i] = {}; u.spot = { f: 0, v: 0, d: 0, h: 1, seen: 1, ...spot }; Object.assign(u, { from: t, dies: 1e9, show: [t, 1e9], acts: m && m.acts.rise ? [{ act: 'rise', t }] : [] }); return u; };
+  g.spawn = (u, spot) => { const t = g.t, m = R.models[u.model]; if (g.P.comboOn === u.i) g.P.combo = 0; g.dealt[u.i] = 0; g.wounds[u.i] = {}; u.spot = { f: 0, v: 0, d: 0, h: 1, seen: 1, ...spot }; Object.assign(u, { from: t, dies: 1e9, show: [t, 1e9], acts: m && m.acts.rise ? [{ act: 'rise', t }] : [] }); return u; };
   g.slay = (u, t = g.t) => { if (t < u.from || u.dies <= t) return; const m = R.models[u.model]; u.dies = t; u.show[1] = t + 1.6; u.spot.v = 0; g.wounds[u.i] = {}; if (m && m.acts.die) u.acts.push({ act: 'die', t, w: [0, 99] }); };
   // Damage to an enemy, whoever did it. An add whose health is gone dies of it.
   const harmed = (u, n) => { g.dealt[u] += n; const w = units[u]; if (w.live && g.dealt[u] >= plan.pool[u] && g.up(w)) { g.slay(w); if (b.fell) b.fell(w, g.t); } };
