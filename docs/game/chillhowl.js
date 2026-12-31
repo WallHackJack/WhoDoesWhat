@@ -15,6 +15,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
 
 (G.BOSSES = G.BOSSES || {}).chillhowl = {
   enc: ENC, id: 'chillhowl', name: 'Chillhowl', raid: 'Barrow Deeps', files: [], reach: 11, dist: 22, // melee hits on him land from up to 11 yards off his middle; he is tall, so the camera begins further back
+  tank: { blows: { Chillhowl: { every: 2.2, n: 2900 } }, slams: { 'Rime Slam': { by: 'Chillhowl', every: 10, n: 2605, magic: true } }, magic: /Rime|Snow|Blizzard|Bitter/ },
   live: /^(Snowlder Toss|Stalagmite Upheaval|Furious Smash)$/, avoid: /^Snowdrift$/, // for healers: aimed by the game itself, and what nobody does who knows better (healing.js)
   colors: { 'Rime Slam': '#58c8e8', 'Furious Smash': '#ff5a3c', 'Frigid Squall': '#7aa8ff', 'Snowlder Toss': '#d5e4f5' },
   art: { 'Snowlder Toss': 1302846, 'Stalagmite Upheaval': 1305105, 'Frigid Squall': 1302882, 'Blizzard': 1279949, 'Furious Smash': 1304936, 'Snowdrift': 12579, 'Rime Slam': 1302623 },
@@ -107,7 +108,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     // Frigid Squall drags whoever is near towards him: less against somebody who runs (in the logs the best runs gain 3.4 yards a second), and not at all in a jump.
     // That last is how it plays in the game; one raider in the logs kept gaining 4 to 6 yards a second, which running alone can't do.
     const drag = (t) => { const s = squall(t), P = g.P, b = g.boss, d = dist(P, b), k = P.v > 1 ? AGAINST : DRAG; return s && !P.air && d < PULL && d > 1.5 ? [(b.x - P.x) / d * k, (b.z - P.z) / d * k] : null; };
-    return { reset, where, tick, dangers, keep, drag, away: () => false, up: () => false, minor: () => false, busy: (t) => g.squalls.some((q) => t > q.t + 1 && t < q.e + 1.2), /* healers run from the Squall too, and nobody casts while running */ takes: () => 1, won: () => { g.tosses = g.tosses.filter((q) => q.hit); g.spikes = g.spikes.filter((c) => c.up); /* no boulder or stalagmite of his lands any more */ }, lit: () => new Set(),
+    return { reset, where, tick, dangers, keep, drag, holds: (u, t) => !!squall(t), away: () => false, up: () => false, minor: () => false, busy: (t) => g.squalls.some((q) => t > q.t + 1 && t < q.e + 1.2), /* healers run from the Squall too, and nobody casts while running */ takes: () => 1, won: () => { g.tosses = g.tosses.filter((q) => q.hit); g.spikes = g.spikes.filter((c) => c.up); /* no boulder or stalagmite of his lands any more */ }, lit: () => new Set(),
       edge: (x, z) => { const d = Math.hypot(x, z); return d > den(x, z) - 9 || z < NORTH + 6 ? [x / d, z / d] : null; },
       ill: (i, t) => { if (i === me) return []; const m = g.mates[i], l = []; if (g.smashes.some((q) => q.hit && near(m, q, SMASH))) l.push(12579); if (squall(t) && near(m, g.boss, PULL)) l.push(1279949); if (raid[i].role === 'tank') l.push(1302609); return l; },
       casts: () => g.tosses.filter((q, i, l) => !i || q.t - l[i - 1].t > 2.5).map((q) => ({ name: 'Snowlder Toss', from: q.t - .5, to: q.t + 1.5 })) };

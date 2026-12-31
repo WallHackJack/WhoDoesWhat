@@ -33,9 +33,9 @@ G.muster = (P, want, me, role) => {
     for (let k = l.length; k < n; k++) { const c = [...others('ranged'), ...others('melee')].filter((i) => !changed.has(i)).sort((a, b) => !!HEALS[raid[b].cls] - !!HEALS[raid[a].cls] || dealt[a] - dealt[b])[0]; if (c === undefined) break; const cls = HEALS[raid[c].cls] ? raid[c].cls : 'Priest'; drop(c); raid[c] = respec(raid[c], cls, HEALS[cls], 'healer', raid[c].max); changed.add(c); moved = true; } }
 
   // ---- the tanks: whoever had the boss longest stays ----
-  const T = raid.map((_, i) => i).filter((i) => raid[i].role === 'tank' && i !== me).sort((a, b) => held[b] - held[a]), n = needs('tank', want.tanks), stay = T.slice(0, Math.max(1, n)), go = T.slice(stay.length);
+  const T = raid.map((_, i) => i).filter((i) => raid[i].role === 'tank' && i !== me).sort((a, b) => held[b] - held[a]), n = needs('tank', want.tanks), stay = T.slice(0, Math.max(role === 'tank' ? 0 : 1, n)), go = T.slice(stay.length);
   if (go.length && want.tanks) {
-    const main = stay[0], add = stay.at(-1), gone = new Set(go), old = raid.map((r) => r.at), read = old.map(reader), grip = [];
+    const main = stay[0] ?? me, add = stay.at(-1) ?? me, gone = new Set(go), old = raid.map((r) => r.at), read = old.map(reader), grip = [];
     // Who has the boss when: where somebody else had it for a while, the one who stays stands there instead
     for (const h of hurt) if (h[5] === 0 && S[h[3]] === 'Melee' && (h[1] === main || gone.has(h[1]))) { const q = grip.at(-1); if (q && q.who === h[1]) { q.to = h[0]; q.n++; } else grip.push({ who: h[1], from: h[0], to: h[0], n: 1 }); }
     const spells = grip.filter((q) => q.who !== main && q.n > 2), over = (q, t, k) => Math.max(0, Math.min(1, (t - q.from + k) / k, (q.to + k - t) / k)), times = []; for (let t = Math.floor(old[main][0] ? old[main][0][0] : 0); t <= LEN + .5; t += .5) times.push(t);
@@ -58,7 +58,7 @@ G.muster = (P, want, me, role) => {
     hurt = hurt.map((h) => (gone.has(h[1]) && forTanks(h) ? [h[0], h[5] === 0 ? main : add, extra(h) ? Math.round(h[2] * part(h)) : h[2], ...h.slice(3)] : h)); moved = true;
   }
   for (let k = T.length; k < n; k++) {
-    const c = [...others('melee'), ...others('ranged')].filter((i) => !changed.has(i)).sort((a, b) => !!TANKS[raid[b].cls] - !!TANKS[raid[a].cls] || dealt[a] - dealt[b])[0], main = T[0]; if (c === undefined || main === undefined) break; const cls = TANKS[raid[c].cls] ? raid[c].cls : 'Warrior', r = respec(raid[c], cls, TANKS[cls], 'tank', raid[main].max);
+    const c = [...others('melee'), ...others('ranged')].filter((i) => !changed.has(i)).sort((a, b) => !!TANKS[raid[b].cls] - !!TANKS[raid[a].cls] || dealt[a] - dealt[b])[0], main = T[0] ?? (role === 'tank' ? me : undefined); if (c === undefined || main === undefined) break; const cls = TANKS[raid[c].cls] ? raid[c].cls : 'Warrior', r = respec(raid[c], cls, TANKS[cls], 'tank', raid[main].max);
     // stands beside the first, but stays with the boss when that one runs out with something
     const far = raid[main].at.map((q) => near(q, boss(q[0]))).sort((a, b) => a - b), usual = far[far.length >> 1] + 2; r.at = beside(raid[main].at, 3).map((q) => { const b = boss(q[0]), d = near(q, b), s = Math.min(1, usual / (d || 1)); return [q[0], b[1] + (q[1] - b[1]) * s, b[2] + (q[2] - b[2]) * s, ...q.slice(3)]; }); r.dead = undefined; raid[c] = r; changed.add(c); moved = true;
     // half the blows of a tank, and what their own damage was goes down to a third

@@ -13,3 +13,10 @@
 #tags p{padding:3px 11px;font:600 14px/1.35 system-ui,sans-serif;color:var(--a);white-space:nowrap;animation:tag .25s ease-out}@keyframes tag{from{transform:translateY(8px);opacity:0}}
 .awards{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:2px 0 6px;padding:0;max-width:860px}.awards li{padding:6px 16px;font:500 15px/1.4 system-ui,sans-serif;color:#dfe3ec}.awards b{color:var(--a);margin-right:9px}
 @media (prefers-reduced-motion:reduce){#tags p{animation:none}}
+/* The report at the end (ending.js) lies between the title and the buttons. After a death it leaves the list of what killed them alone. */
+#ending{position:absolute;z-index:4;inset:104px max(20px,calc(50% - 640px)) auto;height:calc(100% - 104px - 84px);border:1px solid #4a5b7a;border-radius:8px;overflow:hidden;box-shadow:0 10px 60px #000}#ending.wait{visibility:hidden}#ending.on{animation:report .35s ease-out}#ending iframe{display:block;width:100%;height:100%;border:0;color-scheme:dark}
+@keyframes report{from{opacity:0;transform:translateY(18px)}}
+#stage.reported #shade{z-index:3;display:block;background:#05030aa6;pointer-events:none}#stage.reported #card{position:absolute;inset:0;display:block;padding:0}#stage.reported #card h2{position:absolute;top:14px;left:0;right:0;font-size:72px;line-height:80px}#stage.reported #card>p,#stage.reported #card .awards{display:none}#stage.reported #card>div{position:absolute;left:0;right:0;bottom:18px;pointer-events:auto}
+#stage.dead.reported #wasted{z-index:4;padding-top:10px}#stage.dead.reported #wasted b{animation:none;opacity:1;font-size:72px;line-height:84px;transition:font-size .3s}
+@media(min-width:1100px){#stage.dead #ending{left:14px;right:352px}#stage.dead.reported #card>div{right:338px}#stage.dead.reported #wasted b{padding-left:0}#stage.dead #deaths{z-index:4}}@media(max-width:1099px){#stage.dead.reported #deaths{visibility:hidden}#stage.dead.reported #wasted b{padding:0}#ending{inset-inline:8px}}
+@media(prefers-reduced-motion:reduce){#ending.on{animation:none}}

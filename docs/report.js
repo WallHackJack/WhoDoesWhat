@@ -408,6 +408,8 @@ WDW.reportParts = function (result, total, lost, fights) {
       ...result.pulls.map((p, i) => fight(p, i + 1, faces)))] : [])] };
 };
 // What `uses` cost at the prices of `result`, and what a fight used up for good.
+// For a page that draws parts of a report without showing it here (WDW.raiderReport)
+WDW.lend = (result) => { shown = result; };
 WDW.costIn = (result, uses, carried) => { const was = shown; shown = result; try { return costOf(uses, carried); } finally { shown = was; } };
 Object.assign(WDW, { usedUp, mergeUses: merge, itemIcons: icons, itemsUsed: (result, uses, carried) => itemTotals(uses, carried, result.prices) });
 

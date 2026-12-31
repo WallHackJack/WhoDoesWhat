@@ -21,6 +21,7 @@ const parts = () => REPLAY.fight.parts, out = (x, z) => Math.hypot(x - MX, z - M
 const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, bear: .6 }; // the Scream is a blow like any other: armor takes part of it
 
 (G.BOSSES = G.BOSSES || {}).gharalis = {
+  tank: { blows: { 'Gharalis the Abyssal': { every: 2.1, n: 3950 }, [GHOST]: { every: 1.7, n: 3950 } }, heal: 1.15, magic: /Scream|Water|Spit|Miasma/ },
   enc: ENC, id: 'gharalis', name: 'Gharalis the Abyssal', raid: 'Hyjal Summit', files: [], reach: 17, start: 13, dist: 23, pair: true, turns: true, // turns: the same enemy comes back, so it isn't dead while it is gone (grade.js)
   colors: { 'Rotting Spit': '#c45cf0', 'Boiling Scream': '#ff7a3a' }, from: { 'Boiling Water': 'the lake' }, dark: /^(Rotting Spit|Reeking Miasma)$/,
   art: { 'Rotting Spit': SPIT, 'Boiling Scream': SCREAM, 'Boiling Water': SCREAM, 'Reeking Miasma': MIASMA, 'Vicious Bite': BITE, 'Piercing Wail': 18789 },
@@ -80,7 +81,7 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
     let turn = 0, since = 0, begun = 0, next = {}, busy = 0, K = null, left = 0, swung = 0, on = 0, limp = null, gaze = null, turning = false, kinds = Object.keys(GAP);
     const dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead), his = () => !(turn % 2), rage = () => (turn > 1 ? 1.05 : 1);
     // The tank an enemy is on: after a bite that landed the other one takes him. In one place, for a tank who is played.
-    const holder = () => { const l = tanks.filter((i) => !dead(i)); if (g.holder) return g.holder(his() ? 0 : 1); return l.length ? l[on % l.length] : undefined; };
+    const holder = () => { const l = tanks.filter((i) => !dead(i)); if (g.tank) return g.holder(his() ? 0 : 1); return l.length ? l[on % l.length] : undefined; };
     const begin = (t) => { begun = t; busy = t; const q = plan.turns[turn >> 1]; next = {}; for (const k of kinds) next[k] = { i: 0, t: t + (q[k].length ? q[k][0].t : { spit: 8.4, scream: 12, reek: 14.5, bite: 20.5 }[k]) }; };
     const later = (k) => { const l = plan.turns[turn >> 1][k], n = next[k]; n.i++; n.t = n.i < l.length ? begun + l[n.i].t : n.t + GAP[k]; }, row = (k) => { const l = plan.turns[turn >> 1][k]; return l.length ? l[next[k].i % l.length] : {}; };
     function reset() {
@@ -109,6 +110,7 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
     // Where Kathris is `s` seconds into her turn
     const at = (s) => { const l = plan.walks[turn >> 1] || [], c = F.at(beast.g, 0); if (!l.length) return [c.x + 4, c.z - 2]; let i = 0; while (i < l.length - 1 && l[i + 1][0] <= s) i++; const a = l[i], b = l[Math.min(i + 1, l.length - 1)], k = b[0] > a[0] ? cl((s - a[0]) / (b[0] - a[0])) : 0; return [lerp(a[1], b[1], k), lerp(a[2], b[2], k)]; };
     function drift(t) {
+      if (g.tank) { if (g.tank.led(1) && !left) return; ghost.spot = K; } // whoever plays the tank leads her
       if (!(turn % 2) && !left) return; const dt = g.dt || .02; let x, z, slow = 14; if (left) { const s = t - left; if (s < 1) return; x = K.x - 10; z = K.z + 22; slow = 30 * cl(s - 1); } else [x, z] = at(t - since);
       const d = Math.hypot(x - K.x, z - K.z), s = Math.min(d, slow * dt); if (s > .001) { K.x += (x - K.x) / d * s; K.z += (z - K.z) / d * s; } K.v = s / dt; K.d += s; const h = holder(), p = K.v > 3 ? { x, z } : h === undefined ? null : pos(h); if (p) K.f = R.turn(K.f, Math.atan2(-(p.z - K.z), p.x - K.x), Math.min(1, dt * 8));
     }
@@ -118,7 +120,7 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
     const DO = {
       spit(t) { const q = { s: t, t: t + 3, bad: row('spit').bad || [] }; L.spits.push(q); beast.acts.push({ act: 'gorge', t, to: t + 3 }, { act: 'spit', t: t + 3 }); busy = t + 3.4; },
       scream(t) { L.screams.push({ s: t, t: t + 2 }); beast.acts.push({ act: 'scream', t, to: t + 2.9 }); busy = t + 2.3; },
-      bite(t) { const i = holder(); if (i === undefined) return; const p = pos(i), hit = Math.random() < .4; L.mauls.push(t); L.prey.set(t, { x: p.x, z: p.z }); beast.acts.push({ act: 'maul', t }); if (!hit) { if (i !== me) tell({ mate: i, word: 'Dodge', name: 'Vicious Bite' }); return; } hurt(i, 2515 * soak() * rage(), 'Vicious Bite', { big: true, sure: true }); if (!dead(i)) L.bleeds.push({ who: i, from: t, to: t + 20, next: t + 1 }); if (i === me && !g.P.dead) g.P.ills['Vicious Bite'] = { from: t, to: t + 20.1, art: BITE }; if (tanks.length > 1) on++; },
+      bite(t) { const i = holder(); if (i === undefined) return; const p = pos(i), hit = g.tank && i === me ? g.tank.hit(0, 7384 * rage(), 'Vicious Bite') > 0 : Math.random() < .4; L.mauls.push(t); L.prey.set(t, { x: p.x, z: p.z }); beast.acts.push({ act: 'maul', t }); if (!hit) { if (i !== me) tell({ mate: i, word: 'Dodge', name: 'Vicious Bite' }); return; } if (!g.tank || i !== me) hurt(i, 2515 * soak() * rage(), 'Vicious Bite', { big: true, sure: true }); if (!dead(i)) L.bleeds.push({ who: i, from: t, to: t + 20, next: t + 1 }); if (i === me && !g.P.dead) g.P.ills['Vicious Bite'] = { from: t, to: t + 20.1, art: BITE }; if (tanks.length > 1) on++; },
       reek(t) {
         L.reeks.push(t); beast.acts.push({ act: 'reek', t }); const free = living().filter((i) => !g.clouds.some((q) => !q.done && q.who === i)), from = row('reek').who || [], keeps = new Set(random || flawless ? [] : from.filter((q) => q[1]).map((q) => q[0])), own = (i) => raid[i].role !== 'tank' || i === me, picks = [];
         if (!g.clouds.some((q) => !q.done && q.who === me) && !g.P.dead && (Math.random() < YOU || !random && from.some((q) => q[0] === me))) picks.push(me); if (!random) for (const [i] of from) if (picks.length < crowd && i !== me && free.includes(i) && (!flawless || own(i))) picks.push(i);
@@ -174,7 +176,7 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
     const main = () => (his() ? 0 : 1), aims = (i, u) => (left ? -1 : main());
     const dangers = (t) => { const l = []; if (left) return l; for (const q of L.globs) if (t < q.to && t > q.up) l.push({ q, r: (q.hit ? POOL : GLOB) + 1.5, bad: q.bad, anyhow: true }); return l; };
     const keep = (x, z, m) => { for (const [a, b] of BLOCKS) { const d = Math.hypot(x - a, z - b); if (d < BLOCK) { x = a + (x - a) * BLOCK / (d || 1); z = b + (z - b) * BLOCK / (d || 1); } } const d = out(x, z), r = OUT - m; return d > r ? [MX + (x - MX) * r / d, MZ + (z - MZ) * r / d] : [x, z]; };
-    return { reset, where: look, tick, aims, dangers, keep, minor: () => false, drag: () => null, takes: (u) => (left || (u ? 1 : 0) !== main() ? 0 : u || turn < 2 ? 1 : 1.2), size: (u) => (u.i ? 7 : 17),
+    return { reset, where: (t, p) => (g.tank ? p : look(t, p)), lies: true, mine: (u) => u.i === 1, holds: (u, t) => (u.i ? false : !his() || turn > 1 && t < since + 1.4), home: (u, t) => { if (!u) return F.at(beast.g, t); const [x, z] = at(t - since); return { x, z, f: 0 }; }, tick, aims, dangers, keep, minor: () => false, drag: () => null, takes: (u) => (left || (u ? 1 : 0) !== main() ? 0 : u || turn < 2 ? 1 : 1.2), size: (u) => (u.i ? 7 : 17),
       away: (t) => !his() || turn > 1 && t < since + 1.4, up: (u, t) => u.i === 1 && !left && !his() && t > since + 1.9, next: main, beaten: () => !!left && g.t > left + 2.5,
       edge: (x, z) => { const d = out(x, z); return d > 41 ? [(x - MX) / d, (z - MZ) / d] : null; }, pace: () => (g.P.ills['Reeking Miasma'] ? .7 : 1) * lerp(1, .68, deep(g.P.x, g.P.z)),
       ill: (i, t) => { if (i === me) return []; const l = []; if (g.clouds.some((q) => q.on && !q.done && q.who === i)) l.push(MIASMA); if (L.bleeds.some((q) => q.who === i && t < q.to)) l.push(BITE); if (!g.H && L.burns.some((q) => q.who === i && t < q.to)) l.push(SCREAM); return l; }, lit: () => new Set(g.clouds.filter((q) => q.on && !q.done).map((q) => q.who)),

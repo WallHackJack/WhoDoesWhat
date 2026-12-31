@@ -207,7 +207,8 @@ function cutting(c) {
 const asMissed = (node, c) => { if (c.failed) node.classList.add('failed'); else if (c.crit) node.classList.add('crit'); if (c.clash || (c.cut && (c.cut.clip || c.cut.left > WDW.CUT))) node.classList.add('cut'); return node; };
 
 // About how many pixels long the bars are.
-const railWidth = () => (innerWidth > 960 ? Math.max(Math.min(1500, innerWidth - 160), Math.min(1000, innerWidth - 40)) - 380 : innerWidth - 66);
+let rail = 0; // set by whoever shows a report in a page of its own
+const railWidth = () => rail || (innerWidth > 960 ? Math.max(Math.min(1500, innerWidth - 160), Math.min(1000, innerWidth - 40)) - 380 : innerWidth - 66);
 
 // Kept up: solid while it was, as tall as its stacks.
 // Whether this raid could have had Faerie Fire or Curse of Recklessness on the boss: a druid, or
@@ -1440,8 +1441,9 @@ function arrows(list) {
     all[(to + all.length) % all.length].focus();
   });
 }
-arrows($('raider-list'));
-$('raider-list').addEventListener('toggle', (e) => { if (e.newState === 'open') $('raider-list').querySelector('[aria-pressed=true]')?.focus(); });
+// A page that only borrows one raider's report has no list (WDW.raiderReport).
+if ($('raider-list')) arrows($('raider-list'));
+$('raider-list')?.addEventListener('toggle', (e) => { if (e.newState === 'open') $('raider-list').querySelector('[aria-pressed=true]')?.focus(); });
 function reports(index) {
   const { detail } = shown.pulls[index], score = (r) => (r.pulls[index] ? r.pulls[index].score : -1);
   // Whoever has two sheets shows here with the one they were playing.
@@ -1791,6 +1793,15 @@ WDW.tempoGo = function (boss, who) {
   if (!shown || WDW.nothingIn(shown)) return;
   const i = WDW.pullAt(shown.pulls, boss), one = who.replace(RAIDER, '$1 $2');
   WDW.tempoPlace(i >= 0 && who ? { fight: i, first: -1, wanted: '', chosen: one } : { fight: -1, first: i, wanted: one, chosen: one || chosen });
+};
+// One raider's report without the rest of the page, for the end of a fight in game/ (game/ending.js):
+// { look, sheet, grade, parts: what raiderFight draws, pace: damage a second }. `kit` is what they are asked for, `wide` how many pixels long the bars are.
+WDW.raiderReport = function (result, who, kit, wide) {
+  const { detail } = result.pulls[0], sheet = WDW.sheetsFor(result.classes[who], result.specs[who])[0];
+  WDW.lend(result); shown = result; fight = 0; unread = new Set(); kits = { [who]: kit }; rail = wide; played = new Map([[who, result.specs[who]]]);
+  WDW.markCuts(result.pulls);
+  const grade = WDW.grade(sheet, detail, who, kit), parts = raiderFight({ who, sheet, pulls: [grade] }, 0);
+  return { look: WDW.look(detail, who), sheet, grade, parts, pace: pace(detail, who) };
 };
 // Everyone's grade in one pull: [{ name, className, letter, score, who }], `who` as above. No pull of a reset boss has any.
 WDW.pullGrades = function (pull) {

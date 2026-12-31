@@ -2,7 +2,7 @@
 // To add one: put its file in G.SPECFILES (a shared class file first) and G.SPECS.<id> = { ... } in it. The menu lists G.SPECS by itself. Nothing in sim.js, hud.js, view.js or grade.js should name a class.
 //
 // What a spec has to have:
-//   id, cls, spec     'subtlety', 'Rogue', 'Subtlety': the site's own names. role: melee, ranged or healer. body, race: how they look (../replay/raiders.js). hp: their health.
+//   id, cls, spec     'subtlety', 'Rogue', 'Subtlety': the site's own names. role: melee, ranged, healer or tank (a tank gets tank.js, which says at its top what the spec owes it). body, race: how they look (../replay/raiders.js). hp: their health.
 //   powers            { energy: { max, start, gain, label } }: every resource they own; each is P.<name>. gain = how much a second, a number or (P, t) => number, less than 0 drains it. hud.js has colors for energy, mana and rage.
 //   power             the one the big bar shows and abilities cost unless they say otherwise (a.power): a name, or (P) => name for a druid's forms. also: (P) => name of one for the thin bar under it, or ''.
 //   abilities, bars, watch   as in rogue.js. pages: { cat: [44 names] } = other abilities on the same buttons and keys while page(P) says 'cat' (null in the list = the first page's, '' = nothing).
@@ -37,7 +37,7 @@
 'use strict';
 G.SPECFILES = [
   'rogue.js',
-  'warrior.js', 'fury.js',
+  'warrior.js', 'fury.js', 'prot.js',
   'druid.js', 'feral.js',
   'mage.js', 'arcane.js',
   'priest.js', 'holy.js',

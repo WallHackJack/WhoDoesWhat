@@ -15,10 +15,12 @@ G.gradeNeeds = NEEDS;
 G.record = (g) => {
   const now = () => g.t - g.zero, { F, me } = g, { units, raid } = F, white = raid.map((r) => r.role === 'tank' || r.role === 'melee'); let l;
   const stretch = (spans, t) => { const last = spans.at(-1); if (last && t - last[1] <= 4) last[1] = Math.max(last[1], t); else spans.push([t, t + .5]); };
-  const fresh = () => { l = { casts: [], hits: [], auras: [], live: new Map(), gains: [], marks: [], tally: {}, dps: [], units: new Map(), spells: {}, at: 0, press: null, dead: null }; };
+  const fresh = () => { l = { casts: [], hits: [], auras: [], live: new Map(), gains: [], marks: [], tally: {}, dps: [], units: new Map(), spells: {}, at: 0, press: null, dead: null, healing: {}, over: {}, shields: {}, mended: {}, blows: [] }; };
   const idOf = (name) => { const n = (G.spec.called || {})[name] || name, id = potion(n) || n; l.spells[id] = potion(n) ? WDW.SPELLS[id][1] : n; return id; };
   const unit = (i) => { if (!l.units.has(i)) l.units.set(i, { guid: guid(i), name: units[i].name, max: g.plan.pool[i] || units[i].max || 1, damage: 0, hp: [], melee: [], shot: [], from: {}, seen: now() }); return l.units.get(i); };
   fresh();
+  // What landed hardest, for the end's report: the best of every three seconds
+  const blow = (name, n, big, on) => { const t = Math.max(0, now()), k = Math.floor(t / 3), b = l.blows[k]; if (!b || n > b.n) l.blows[k] = { t, name, n, big, on }; };
   const hear = (kind, o) => {
     if (kind === 'reset') return fresh(); const t = now();
     if (kind === 'press') { const a = G.ABILITIES[o.name]; l.press = { now: g.now, who: ME, spell: idOf(o.name), on: o.u >= 0 ? guid(o.u) : '', energy: Math.round(o.energy), cap: g.most(o.kind), cost: o.cost, points: o.points, name: o.name, u: o.u }; l.casts.push(l.press); if (a.ends) l.press.ends = true;
@@ -26,7 +28,8 @@ G.record = (g) => {
     else if (kind === 'pressed') { const p = l.press; l.press = null; if (p && p.name === 'Death Mark') { const m = g.wounds[p.u].mark; if (m) l.marks.push({ now: p.now, who: ME, on: p.on, u: p.u, hits: [], n: p.points, ref: m, power: (m.cap / G.spec.SHARE[p.points] - (p.lit ? 190 : 0) - 2000) / .95 }); } }
     else if (kind === 'miss') { if (l.press && l.press.name === o.name) l.press.failed = true; }
     else if (kind === 'energy') l.gains.push({ who: ME, now: g.now, spell: l.press ? l.press.spell : 0, amount: o.n - o.over, over: o.over });
-    else if (kind === 'hit') { const u = unit(o.u); u.damage += o.n; if (o.name === 'Melee' && !o.extra) { stretch(u.melee, t); stretch(u.from[ME] = u.from[ME] || [], t); }
+    else if (kind === 'healed') { const d = o.shield ? l.shields : l.healing, q = d[o.name] = d[o.name] || [0, 0, 0], w = o.i === me ? ME : raid[o.i].name, by = l.mended[w] = l.mended[w] || {}, m = by[o.name] = by[o.name] || [0, 0, 0]; q[0]++; q[1] += o.n; m[o.shield ? 2 : 0] += o.n; m[1] += o.over || 0; if (o.over) l.over[o.name] = (l.over[o.name] || 0) + o.over; if (!o.tick) blow(o.name, o.n, false, w); }
+    else if (kind === 'hit') { const u = unit(o.u); if (!o.tick && !o.extra) blow(o.name, o.n, o.big, units[o.u].name); u.damage += o.n; if (o.name === 'Melee' && !o.extra) { stretch(u.melee, t); stretch(u.from[ME] = u.from[ME] || [], t); }
       const d = l.tally[o.name] = l.tally[o.name] || [0, 0, 0]; d[0]++; d[1] += o.n; if (o.big) d[2]++; const s = Math.max(0, Math.floor(t)); l.dps[s] = (l.dps[s] || 0) + o.n;
       const m = l.marks.findLast((q) => q.u === o.u && q.landed === undefined); if (m) { if (o.name === 'Death Mark') { m.landed = g.now; m.amount = o.n; } else if (!o.extra) m.hits.push([t, o.name, o.n, o.big ? 1 : 0]); } }
   };
@@ -58,7 +61,9 @@ G.record = (g) => {
     if (g.given.whole) for (const i of l.units.keys()) for (const q of g.given(i)) if (q.name !== 'Judgement of Wisdom') { const id = idOf(q.name); x.spells[id] = l.spells[id]; x.auras.push({ on: guid(i), by: 'The raid', spell: id, from: 0, to: T, steps: [[0, q.n || 1]] }); }
     if (own.detail) own.detail(x, l); return WDW.wholeDetail(x);
   };
-  return { watch, detail, get dps() { return l.dps; }, get tally() { return l.tally; } };
+  // The same with what the live grade has no need of: whom they healed and with what, and their hardest hits.
+  const report = () => { const x = detail(), T = x.seconds; Object.assign(x.tally[ME], { healing: l.healing, over: l.over, shields: l.shields, mended: l.mended }); return { detail: x, blows: l.blows.filter((b) => b && b.t <= T) }; };
+  return { watch, detail, report, get dps() { return l.dps; }, get tally() { return l.tally; } };
 };
 
 // ---- the grade ----
@@ -74,11 +79,12 @@ G.grade = (g) => {
   WDW.readyAt = WDW.readyAt || (() => null); // flasks, food and enchants aren't part of the game, so its points for them are left out
   const awards = G.awards(g); if (!G.spec.grade) return { update() { awards.update(); }, follow: () => awards.update(), verdict: () => null, awards: () => awards.list(), score: () => null, last: () => null, heat: () => 0 };
   // What the player did right when a mechanic was on them comes on top of the site's grade (awards.js).
-  const graded = () => { const l = G.graded(book.detail()); if (!l) return l; const score = Math.min(100, l.score + awards.lift()); return { ...l, plain: l.score, score, letter: WDW.letter(score) }; };
+  const graded = () => { const l = G.graded(book.detail()); if (!l) return l; const own = g.tank ? g.tank.grade() : null /* a tank's own part: who had the boss and what his cones did to the raid */, score = Math.min(100, (own === null ? l.score : l.score * .65 + own * 35) + awards.lift()); return { ...l, plain: l.score, score, letter: WDW.letter(score) }; };
   const { raid, me } = { raid: g.F.raid, me: g.me }, book = G.record(g), stage = document.getElementById('hud'), el = (tag, into, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; into.append(e); return e; };
   const fire = el('canvas', stage), box = el('div', stage), coin = el('div', box, 'badge'), letter = el('b', coin), points = el('span', coin); fire.id = 'gradefire'; box.id = 'grade'; box.setAttribute('role', 'img'); const c = fire.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
+  let past = [], kept = null, went = []; // the grade over time, [[t, score]], and where the player came back to with a rewind
   let next = 0, want = null, score = null, on = '', heat = 0, last = null, turned = 0; const X = {};
-  const wipe = () => { next = 0; want = score = last = null; on = ''; heat = 0; letter.textContent = '–'; points.textContent = ''; coin.className = 'badge'; coin.style.setProperty('--score', 0); }; let held = false; wipe();
+  const wipe = () => { kept = { past, went }; past = []; went = []; next = 0; want = score = last = null; on = ''; heat = 0; letter.textContent = '–'; points.textContent = ''; coin.className = 'badge'; coin.style.setProperty('--score', 0); }; let held = false; wipe();
   // Between two fights at the dummies the last one's grade stands still.
   g.hears.push((k) => { if (k === 'reset') { held = false; wipe(); } if (k === 'again') held = true; if (k === 'rest') { try { last = graded() || last; } catch (e) { console.error(e); } if (last && !last.short && g.time() >= SHOW) want = last.score; if (want !== null) { score = want; on = ''; } } });
   // Damage a second over the last six, against the player's own average and the others' over the whole fight.
@@ -89,8 +95,8 @@ G.grade = (g) => {
   function place() { const m = document.getElementById('meter').getBoundingClientRect(), S = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s')) || 1, k = Math.max(76, 112 * S), x = m.left + k * .5 + 10, y = m.top - k * .5 - 12 * S - 6; box.style.cssText = `left:${x - k / 2}px;top:${y - k / 2}px;--size:${k}px`; const w = k * 2.2, d = Math.min(devicePixelRatio, 2); fire.style.cssText = `left:${x - w / 2}px;top:${y - w * .6}px;width:${w}px;height:${w}px`; if (fire.width !== Math.round(w * d)) fire.width = fire.height = Math.round(w * d); document.getElementById('tags').style.cssText = `left:${x + k / 2 + 12}px;bottom:${innerHeight - m.top + 12 * S + 6}px`; X.k = k; X.w = w; X.d = d; }
   X.update = (dt) => {
     if (!X.k || (X.n = (X.n || 0) + 1) % 30 === 0) place(); if (!held) { book.watch(); awards.update(); }
-    if (!held && g.now >= next && g.fighting() && g.time() > 3 && !X.done) { next = g.now + EVERY; try { last = graded() || last; } catch (e) { console.error(e); next = 1e9; } if (last && g.time() >= SHOW) want = last.short ? lerp(MIDDLE, last.score, cl(g.time() / FULL)) : last.score; }
-    if (g.over && !X.done) { X.done = true; const l = graded(); if (l) { last = l; if (g.t >= SHOW) want = score = l.score; } else want = null; } if (!g.over) X.done = false;
+    if (!held && g.now >= next && g.fighting() && g.time() > 3 && !X.done) { next = g.now + EVERY; try { last = graded() || last; } catch (e) { console.error(e); next = 1e9; } if (last && g.time() >= SHOW) want = last.short ? lerp(MIDDLE, last.score, cl(g.time() / FULL)) : last.score; while (past.length && past.at(-1)[0] >= g.time()) past.pop(); if (last && g.time() >= SHOW) past.push([g.time(), want]); }
+    if (g.over && !X.done) { X.done = true; const l = graded(); if (l) { last = l; if (g.t >= SHOW) { want = score = l.score; past.push([g.P.dead ? g.P.dead.t : g.won || g.t, want]); } } else want = null; } if (!g.over) X.done = false;
     if (want !== null) { score = score === null ? want : lerp(score, want, 1 - Math.exp(-dt / 1.2)); if (Math.abs(score - want) < .05) score = want; }
     if (score !== null) { const q = WDW.letter(score), edge = WDW.LETTERS.find((x) => x[1] === (q < on || q === 'S' ? q : on)) || [0]; // near an edge it keeps the letter it has
       if (!on || g.over || q !== on && Math.abs(score - edge[0]) > .9) { if (q !== on) { const up = on && WDW.LETTERS.findIndex((x) => x[1] === q) < WDW.LETTERS.findIndex((x) => x[1] === on); on = q; coin.className = 'badge q-' + q; letter.textContent = q; if (!still.matches) box.animate([{ transform: 'rotateY(0) scale(1)' }, { transform: `rotateY(180deg) scale(${up ? 1.3 : .9})` }, { transform: 'rotateY(360deg) scale(1)' }], { duration: 620, easing: 'ease-out' }); } }
@@ -110,7 +116,10 @@ G.grade = (g) => {
     if (!still.matches) { c.fillStyle = '#ffe9a0'; for (let j = 0; j < 12; j++) { const life = .8 + hash(j) * .7, q = t / life + hash(j + .4), n = Math.floor(q), u = q - n, s = (1.4 + 2 * hash(j + n)) * (1 - u); c.globalAlpha = heat * (1 - u); c.fillRect(x0 + (hash(j * 7 + n) - .5) * r * 1.8 + Math.sin(u * 7 + j) * 6, y0 - r * .7 - u * r * (.6 + .5 * hash(j + 2)) - high * .3, s, s); } } c.globalAlpha = 1;
   }
   // For the end of a fight: the grade and what cost it the most, in the site's own words.
-  X.verdict = () => (last && !last.short ? { letter: last.letter, score: Math.round(last.score), tips: last.marks.filter((m) => m.lost >= 2 && m.fix).sort((a, b) => b.lost - a.lost).slice(0, 2).map((m) => m.fix(m)) } : null);
+  X.verdict = () => (last && !last.short ? { letter: last.letter, score: Math.round(last.score), tips: [...(g.tank ? g.tank.tips() : []), ...last.marks.filter((m) => m.lost >= 2 && m.fix).sort((a, b) => b.lost - a.lost).slice(0, 2).map((m) => m.fix(m))].slice(0, 3) } : null);
+  // A rewind starts the fight again and plays it up to where it goes back to: what was before that is kept.
+  X.back = () => { if (kept) { past = kept.past.filter(([t]) => t < g.t); went = [...kept.went.filter((t) => t < g.t), g.t]; } };
+  X.report = () => ({ ...book.report(), past, went, events: awards.events(), named: awards.list(), lift: awards.lift(), tips: g.tank ? g.tank.tips() : [] });
   // What the coin shows, also of a fight too short for the site's own grade
   X.shown = () => (want === null || !last ? null : { letter: WDW.letter(want), score: Math.round(want), short: !!last.short });
   // What did how much, most first: [name, sum]

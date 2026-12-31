@@ -2,20 +2,12 @@
 (function (G) {
 'use strict';
 const $ = (id) => document.getElementById(id), R = REPLAY, esc = (n) => n;
-// Bars kept before the wheel and the side buttons were put right (first name) get those keys changed, unless they had been set by hand.
-const FIRST = 'wdw.game-bars', WAS = { 10: 's-KeyT', 11: 'KeyT', 20: 's-M4', 21: 'M4', 32: 's-M5', 33: 'M5', 34: 's-KeyG', 35: 'KeyG' };
-// Bars kept when there were 24 buttons for potions: what was on the ones that are gone moves to a free button, with its key.
-const fewer = (l) => { const n = G.BARS.length, rest = l.slice(n); l = l.slice(0, n); const free = () => { const i = l.findIndex((q, i) => i > 35 && !q[0]); return i < 0 ? l.findIndex((q) => !q[0]) : i; }; for (const [name, key] of rest) { const i = name ? free() : -1; if (i >= 0) l[i] = [name, key || l[i][1]]; } for (const [name] of G.BARS.slice(36)) if (name && !l.some((q) => q[0] === name)) { const i = l.findIndex((q, i) => i > 35 && !q[0]); if (i >= 0) l[i][0] = name; } return l; };
-const load = (KEEP, first) => { const read = (k) => { try { const l = JSON.parse(localStorage.getItem(k)); if (Array.isArray(l) && (l.length === G.BARS.length || l.length === 60)) return l; } catch (_) { } return null; }; let l = read(KEEP); if (!l && first && (l = read(FIRST))) { const mine = Object.keys(WAS).filter((i) => l[i][1] === WAS[i]); for (const i of mine) l[i][1] = ''; for (const i of mine) if (!l.some((q) => q[1] === G.BARS[i][1])) l[i][1] = G.BARS[i][1]; } if (l && l.length > G.BARS.length) l = fewer(l); return l || G.BARS.map((q) => q.slice()); };
-const CODES = { M3: 'M3', M4: 'M4', M5: 'M5', WU: 'W↑', WD: 'W↓', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backquote: '`', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', CapsLock: 'Caps' };
-const shown = (k) => { if (!k) return ''; const [, front, c] = k.match(/^((?:[cs]-)*)(.*)$/); return front + (CODES[c] || c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'N')); };
+// Which ability and key is on which button: bars.js.
+const shown = G.keyName;
 const TAKEN = /^(KeyW|KeyA|KeyS|KeyD|Space|Tab|Escape|F5|F11|F12|Arrow.*|Shift.*|Control.*|Alt.*|Meta.*)$/, KEPT = /^c-(s-)?Key[NT]$/; // the browser never lets go of Ctrl+N and Ctrl+T
-// Rewind goes on a free button of any bars that don't have it yet, with Ctrl+Z; nothing else moves.
-const withBack = (book, pages) => { if ([book.map((q) => q[0]), ...Object.values(pages)].some((l) => l.includes('Rewind'))) return; const l = book.map((_, i) => i).filter((i) => !book[i][0] && Object.values(pages).every((p) => !p[i])), i = l.find((i) => i > 35 && !book[i][1]) ?? l.find((i) => !book[i][1]) ?? l[0]; if (i === undefined) return; for (const p of Object.values(pages)) p[i] = null; book[i][0] = 'Rewind'; if (!book.some((q) => q[1] === 'c-KeyZ')) book[i][1] = 'c-KeyZ'; };
 
 G.hud = (g, view) => {
-  const { F, me } = g, { units, raid } = F, bars = $('bars'), slots = []; const S0 = G.spec, KEEP = S0.id === 'subtlety' ? 'wdw.game-keys' : 'wdw.game-keys.' + S0.id, PAGES = KEEP + '.pages'; let book = load(KEEP, S0.id === 'subtlety'), pages = structuredClone(S0.pages || {}), page = '', drag = null, over = -1, binding = false, paused = false, S = 1;
-  try { const l = S0.pages && JSON.parse(localStorage.getItem(PAGES)); if (l) for (const k in pages) if (Array.isArray(l[k]) && l[k].length === book.length) pages[k] = l[k]; } catch (_) { } withBack(book, pages); G.topKeys(book);
+  const { F, me } = g, { units, raid } = F, bars = $('bars'), slots = []; const S0 = G.spec, { KEEP, PAGES, ...first } = G.layout(S0); let { book, pages } = first, page = '', drag = null, over = -1, binding = false, paused = false, S = 1;
   // What is on a button: a form can have a page of its own on the same keys (null there = as on the first page).
   const on = (i) => { const n = page && pages[page] ? pages[page][i] : null; return n ?? book[i][0]; }, as = (i) => { const n = on(i), a = G.ABILITIES[n]; return a && a.turns && a.turns(g.P, g) || n; } /* what it is right now, like a macro */, put = (i, name) => { if (page && pages[page]) pages[page][i] = name; else book[i][0] = name; };
   const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(book)); if (S0.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } catch (_) { } }, tip = document.createElement('div'); tip.id = 'tip'; tip.hidden = true; document.body.append(tip);
@@ -24,7 +16,7 @@ G.hud = (g, view) => {
   // ---- the bars ----
   book.forEach((_, i) => {
     const b = make('button', bars, 'slot'), o = { b, pic: make('i', b), cd: make('div', b, 'cd'), n: make('div', b, 'n'), key: make('div', b, 'key') }; b.type = 'button'; b.tabIndex = -1; slots.push(o);
-    b.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); if (binding) return; if (e.shiftKey || paused) { if (on(i)) lift(i, e); } else if (on(i)) push(i); }); // while paused nothing goes off, so a plain drag swaps too
+    b.addEventListener('pointerdown', (e) => { if (e.button !== 0 && e.button !== 2) return; e.preventDefault(); e.stopPropagation(); if (binding) return; if (!on(i)) return; if (e.button ? !paused : !e.shiftKey && !paused) push(i); else if (!e.button) lift(i, e); }); // while paused nothing goes off, so a plain drag swaps too
     b.addEventListener('pointerenter', (e) => { over = i; hint(i); }); b.addEventListener('pointerleave', () => { if (over === i) over = -1; tip.hidden = true; }); b.addEventListener('contextmenu', (e) => e.preventDefault());
   });
   const watch = G.WATCH.map((row) => row.map((name) => { const b = make('div', bars, 'slot'); b.classList.add('watch'); b.tipOf = () => ability(name); const o = { name, b, pic: make('i', b), cd: make('div', b, 'cd'), n: make('div', b, 'n') }; picture(o.pic, name); return o; }));
@@ -110,6 +102,6 @@ G.hud = (g, view) => {
     watch.forEach((row, r) => row.forEach((o, i) => place(o, r ? -118 + i * 29.7 : -199 + i * 50, (r ? 442 : 474) - low, r ? 28 : 47))); const m = $('meter'); m.style.right = 'auto'; const wide = Math.max(200, 480 * S); m.style.left = `min(calc(50% + ${450 * S}px),calc(100% - ${wide + 10}px))`; m.style.width = wide + 'px'; m.style.height = Math.max(214, 300 * S) + 'px'; m.style.overflow = 'hidden';
   }
   paint(); size(); addEventListener('resize', size);
-  return { update, numbers, key, at, picture: addressOf, image: pictureOf, own: ours, get binding() { return binding; }, rest(yes) { if (yes === paused) return; paused = yes; $('stage').classList.toggle('paused', yes); drop({}); tip.hidden = true; }, bind(on) { binding = on; bars.classList.toggle('binding', on); }, unset() { book = G.BARS.map((q) => q.slice()); pages = structuredClone(S0.pages || {}); withBack(book, pages); G.topKeys(book); keep(); paint(); } };
+  return { update, numbers, key, at, picture: addressOf, image: pictureOf, own: ours, get binding() { return binding; }, rest(yes) { if (yes === paused) return; paused = yes; $('stage').classList.toggle('paused', yes); drop({}); tip.hidden = true; }, bind(on) { binding = on; bars.classList.toggle('binding', on); }, unset() { ({ book, pages } = G.layout(S0, true)); keep(); paint(); } };
 };
 })(globalThis.GAME);
