@@ -60,6 +60,7 @@ select{font:700 16px Philosopher,Georgia,serif;color:var(--gold);min-height:40px
 .row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:8px}
 button{font:700 16px Philosopher,Georgia,serif;color:var(--gold);min-height:40px;min-width:44px;padding:4px 12px;border-radius:4px;border:1px solid #4a5b7a;background:#16223acc;cursor:pointer}
 button:hover{border-color:#fff}button[aria-pressed=true]{background:linear-gradient(#7d1210,#4d0806 55%,#650d0a);border-color:#8f8468}
+#again{width:42px;padding:0;display:grid;place-items:center;color:var(--gold)}
 #play{width:52px;background:linear-gradient(#7d1210,#4d0806 55%,#650d0a);border-color:#8f8468;display:grid;place-items:center}
 #play::before{content:"";width:16px;height:18px;background:var(--gold);clip-path:polygon(0 0,100% 50%,0 100%)}#play[data-on=true]::before{clip-path:polygon(0 0,35% 0,35% 100%,65% 100%,65% 0,100% 0,100% 100%,0 100%)}
 #speeds,#looks{display:flex;gap:4px}
@@ -70,7 +71,7 @@ label{display:flex;gap:8px;align-items:center;min-height:40px;cursor:pointer}lab
 @media(max-width:640px){select{margin-left:0}#debuffs{margin-left:0;height:46px}#debuffs i{width:21px;height:21px}.frame{grid-template-columns:44px 1fr}.face{width:44px;height:44px}button{padding:4px 9px}.row{gap:6px 8px}}
 #whole{margin-left:auto}
 @media(max-width:912px){#top{top:68px}}
-@media(max-width:640px){#whole{width:44px;font-size:0;display:grid;place-items:center}#whole::before{content:"";width:18px;height:18px;background:linear-gradient(var(--gold) 0 0) 0 0/7px 2px,linear-gradient(var(--gold) 0 0) 0 0/2px 7px,linear-gradient(var(--gold) 0 0) 100% 0/7px 2px,linear-gradient(var(--gold) 0 0) 100% 0/2px 7px,linear-gradient(var(--gold) 0 0) 0 100%/7px 2px,linear-gradient(var(--gold) 0 0) 0 100%/2px 7px,linear-gradient(var(--gold) 0 0) 100% 100%/7px 2px,linear-gradient(var(--gold) 0 0) 100% 100%/2px 7px;background-repeat:no-repeat}}
+@media(max-width:640px){.row{gap:6px}.row button{min-width:36px;padding:4px 5px}#again{width:36px}#play{width:42px}#speeds,#looks{gap:3px}#whole{width:44px;font-size:0;display:grid;place-items:center}#whole::before{content:"";width:18px;height:18px;background:linear-gradient(var(--gold) 0 0) 0 0/7px 2px,linear-gradient(var(--gold) 0 0) 0 0/2px 7px,linear-gradient(var(--gold) 0 0) 100% 0/7px 2px,linear-gradient(var(--gold) 0 0) 100% 0/2px 7px,linear-gradient(var(--gold) 0 0) 0 100%/7px 2px,linear-gradient(var(--gold) 0 0) 0 100%/2px 7px,linear-gradient(var(--gold) 0 0) 100% 100%/7px 2px,linear-gradient(var(--gold) 0 0) 100% 100%/2px 7px;background-repeat:no-repeat}}
 </style></head><body>
 <div id="stage">
 <canvas id="map2d"></canvas><canvas id="map3d" hidden></canvas><canvas id="over" role="img" aria-label="The fight, seen from above"></canvas>
@@ -79,7 +80,7 @@ label{display:flex;gap:8px;align-items:center;min-height:40px;cursor:pointer}lab
 <div id="top"><div class="frame"><img class="face" id="face" alt=""><div><h1><span id="title"></span> <small id="where"></small></h1><div id="bars"></div></div></div><div id="debuffs"></div>
 <div id="cast"><span id="casticon"></span><div><div id="castfill"></div><p><span id="castname"></span><span id="casttime"></span></p></div></div></div>
 <div id="foot"><div id="scrub"><div id="lane"></div><input id="seek" type="range" value="0" aria-label="Moment in the fight"><div id="track"><svg id="curve" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true"></svg><div id="now"></div></div></div>
-<div class="row"><button id="play" aria-label="Play"></button><div id="speeds"><button data-s="0.25" aria-pressed="false">¼×</button><button data-s="0.5" aria-pressed="false">½×</button><button data-s="1" aria-pressed="true">1×</button><button data-s="2" aria-pressed="false">2×</button></div><div id="looks"><button data-v="2d" aria-pressed="true">2D</button><button data-v="3d" aria-pressed="false">3D</button></div><span id="clock"></span><label><input id="fit" type="checkbox" checked>Camera fits everyone</label></div></div>
+<div class="row"><button id="again" aria-label="Restart" title="Restart"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6.2 7.2A8 8 0 1 1 4 12.6" fill="none" stroke="currentColor" stroke-width="2.8"/><path d="M3.2 2.6v7.6h7.6z" fill="currentColor"/></svg></button><button id="play" aria-label="Play"></button><div id="speeds"><button data-s="0.25" aria-pressed="false">¼×</button><button data-s="0.5" aria-pressed="false">½×</button><button data-s="1" aria-pressed="true">1×</button><button data-s="2" aria-pressed="false">2×</button></div><div id="looks"><button data-v="2d" aria-pressed="true">2D</button><button data-v="3d" aria-pressed="false">3D</button></div><span id="clock"></span><label><input id="fit" type="checkbox" checked>Camera fits everyone</label></div></div>
 <div id="load">Loading the fight…</div>
 </div>
 <script src="boot.js"></script>
