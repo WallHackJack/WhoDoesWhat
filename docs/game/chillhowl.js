@@ -15,6 +15,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
 
 (G.BOSSES = G.BOSSES || {}).chillhowl = {
   enc: ENC, id: 'chillhowl', name: 'Chillhowl', raid: 'Barrow Deeps', files: [], reach: 11, dist: 22, // melee hits on him land from up to 11 yards off his middle; he is tall, so the camera begins further back
+  live: /^(Snowlder Toss|Stalagmite Upheaval|Furious Smash)$/, avoid: /^Snowdrift$/, // for healers: aimed by the game itself, and what nobody does who knows better (healing.js)
   colors: { 'Rime Slam': '#58c8e8', 'Furious Smash': '#ff5a3c', 'Frigid Squall': '#7aa8ff', 'Snowlder Toss': '#d5e4f5' },
   art: { 'Snowlder Toss': 1302846, 'Stalagmite Upheaval': 1305105, 'Frigid Squall': 1302882, 'Blizzard': 1279949, 'Furious Smash': 1304936, 'Snowdrift': 12579, 'Rime Slam': 1302623 },
   ground: () => 0,
@@ -32,7 +33,8 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     const main = { Mage: 'Arcane Blast', Warlock: 'Shadow Bolt', Hunter: 'Auto Shot', Priest: 'Smite' }, hits = [], casts = [], hurt = [], cast = (s, e, n) => casts.push([s, 'start', n, 0, null], [e, 'done', n, 0, null]);
     G.CREW.forEach(([cls, , role, dps], i) => { const step = role === 'melee' ? .9 : role === 'tank' ? 1.5 : 1.9, each = (dps || 330) * step * .82; for (let t = 1.5 + i * .13; t < LEN; t += step * (.9 + R.hash(t + i) * .2)) if (!(role === 'melee' || role === 'tank') || !squalls.some((s) => t > s + 2 && t < s + 12)) hits.push([t, i, Math.round(each * (.7 + R.hash(t * 3 + i) * .6)), 1, 0, 0, spell(main[cls] || 'Melee'), 0]); });
     for (const t of rimes) cast(t - 1, t, 'Rime Slam'); for (const t of spikes) casts.push([t, 'done', 'Stalagmite Upheaval', 0, null]); for (const t of tosses) casts.push([t, 'done', 'Snowlder Toss', 0, null]); for (const s of squalls) { casts.push([s, 'done', 'Frigid Squall', 0, null]); cast(s + 10, s + 11, 'Furious Smash'); } casts.sort((a, b) => a[0] - b[0]);
-    for (let t = 2; t < LEN; t += 2.4) if (!out(t)) hurt.push([t, 0, 1800, 0, 0, 0]);
+    for (let t = 2, k = 0; t < LEN; t += 2.8, k++) if (!out(t)) hurt.push(k % 4 === 3 ? [t, 0, 1793, spell('Rime Slam'), 0, 0] : [t, 0, 900 + 700 * R.hash(t), 0, 0, 0]);
+    for (const s of squalls) for (let k = 0; k < 4; k++) G.CREW.forEach((_, i) => hurt.push([s + 3 + k * 2 + i * .02, i, 430, spell('Blizzard'), 0, 0]));
     // whom the stalagmites came for, and who got it wrong: one at every other boulder, two in a Smash
     spikes.forEach((t, i) => { hurt.push([t + .75, 2 + i % 3, 1170, spell('Stalagmite Upheaval'), 0, 0], [t + 2.7, 5 + (i * 2) % 5, 1170, spell('Stalagmite Upheaval'), 0, 0]); }); tosses.forEach((t, i) => { if (i % 2) hurt.push([t + 1.8, 5 + (i * 3) % 5, 3100, spell('Snowlder Toss'), 0, 0]); }); squalls.forEach((s, i) => { for (const n of [3 + i, 9 - i]) hurt.push([s + 11, n, 2600, spell('Furious Smash'), 0, 0]); });
     return { id: 'chillhowl', name: 'Chillhowl', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Chillhowl', max: 533456, from: 0, to: LEN, died: true, at: rows(bossAt, (t) => { const [x, z] = bossAt(t); return Math.atan2(z - 40, -10 - x) + PI; }) }], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras: [] };
@@ -75,7 +77,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
       return p;
     }
     // A raider hit by a stalagmite. Nobody can step out of it, so even the flawless are hit, but it kills none of them.
-    const struck = (i, n) => { if (i === me) return wound(n * soak(), 'Stalagmite Upheaval', true); const m = g.mates[i], k = n * soak(); if (m.dead) return; tell({ mate: i, n: Math.round(k), name: 'Stalagmite Upheaval', big: true }); if (random) m.hurt = Math.min(flawless ? .6 : .97, m.hurt + k / raid[i].max); };
+    const struck = (i, n) => { if (i === me) return wound(n * soak(), 'Stalagmite Upheaval', true); const m = g.mates[i], k = n * soak(); if (m.dead) return; if (g.spec.harm && g.spec.harm(i, k / Math.min(6500, raid[i].max), 'Stalagmite Upheaval', true)) return; tell({ mate: i, n: Math.round(k), name: 'Stalagmite Upheaval', big: true }); if (random) m.hurt = Math.min(flawless ? .6 : .97, m.hurt + k / raid[i].max); };
     function tick(t) {
       const P = g.P, b = g.boss;
       for (const q of g.tosses) {

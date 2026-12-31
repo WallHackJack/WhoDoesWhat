@@ -4,7 +4,7 @@
 //   cast: seconds, 0 = at once. channel: { time, ticks }: it goes off at the start, then tick(g, n) for each tick, n from 1. moves: running doesn't stop it.
 //   begin(g, c) as it starts, cut(g, c) if it is stopped short. When a cast is through, use() gets its target back even if the player has chosen another one since.
 //   What can be pressed during a cast: only what has gcd: false. Another spell cuts a channel short.
-// rules can have: calm(name) = the share of hits taken that leave this cast alone. haste() makes casts quicker too.
+// rules can have: still(c) = a reason to stop this cast or ''. calm(name) = the share of hits taken that leave this cast alone. haste() makes casts quicker too.
 // P.casting = { name, from, to, time, channel, on, foe } meanwhile. g.spans = [{ name, from, to, channel }]: every cast that went off and every channel that ended. g.casted = the last cast that went off.
 // g.stop() = stop casting (true if there was something to stop). g.castTime(a) = seconds now. Others hear 'casting' and 'cut' (g.hears).
 // Mana comes back through the spec's powers: gain: G.regen({ spirit, share, flat }) = spirit a second, only `share` of it for five seconds after something was paid for, and flat always.
@@ -48,7 +48,7 @@ G.caster = (g, s, rules) => {
     },
     tick(t, dt) {
       const P = g.P, c = P.casting;
-      if (c && c.a.foe && !g.up(g.F.units[c.foe])) stop('Your target is gone');
+      const gone = c && rules.still && rules.still(c); if (c && c.a.foe && !g.up(g.F.units[c.foe])) stop('Your target is gone'); else if (gone) stop(gone);
       else if (c && c.channel) { while (P.casting === c && c.n < c.ticks && t >= c.from + (c.n + 1) * c.every - .001 && c.from + (c.n + 1) * c.every <= c.to + .02) { c.n++; const foe = P.foe; P.foe = c.foe; if (c.a.tick) c.a.tick(g, c.n, c); P.foe = foe; } if (P.casting === c && t >= c.to) { end(c, ''); g.spans.push({ name: c.name, from: c.from, to: t, channel: true }); } }
       else if (c && t >= c.to) {
         const no = g.cost(c.a) > P[g.kind(c.a)] ? `Not enough ${g.kind(c.a)}` : ''; if (no) { stop(no); g.error = { s: no, at: performance.now() }; }
