@@ -75,6 +75,7 @@ G.prepare = (P, me) => {
   const place = (t) => { const r = at(D.units[0].at, t); return { x: r[1] - P.c[0], z: P.c[1] - r[2] }; }, victims = (n, a, b) => [...new Set(wrong.filter((h) => name(h) === n && h[0] >= a && h[0] <= b && h[1] !== me).map((h) => h[1]))];
   const plan = { len: LEN, me, hits: hits.filter((h) => h[1] !== me && h[2] > 0).sort((a, b) => a[0] - b[0]), pool: P.units.map((u, i) => P.hits.reduce((s, h) => s + (h[7] === i ? h[2] : 0), 0)), lost: lost.name, power: P.power || [], hurt: wrong, names: S };
   const ours = B.prepare({ P, D, plan, me, LEN, MORE, from, laps, again, all, wrong, name, done, start, place, victims, at });
+  D.units.forEach((u, i) => { if (u.live) { Object.assign(u, { from: 1e9, to: 1e9, died: false, at: [[0, ...P.c, 0, 1]] }); plan.pool[i] = u.max; } }); // adds of the game's own (g.spawn in sim.js)
   // Places and people of what is in `ours` are the game's to choose, so the replay engine isn't told of them.
   D.casts = all.filter((c) => !ours.test(c[2])).sort((a, b) => a[0] - b[0]); D.hurt = wrong.filter((h) => name(h) === 'Melee').sort((a, b) => a[0] - b[0]); D.hits = plan.hits.slice(); D.heals = []; D.press = P.press.filter((p) => p[0] < 0); D.power = D.raid.map(() => ({ k: 0, max: 0, at: [] })); D.summons = P.summons;
   return { D, plan };

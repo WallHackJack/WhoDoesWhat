@@ -39,7 +39,7 @@ G.record = (g) => {
     for (const n in g.P.buffs) { had.add(n); keep(n, n, ME, g.P.buffs[n]); } for (const n of had) if (!g.P.buffs[n]) keep(n, n, ME, null);
     if (g.P.dead && !l.dead) l.dead = { who: ME, t: g.t };
     // who else was near enough to swing at them: that is how a log tells when a boss could be reached
-    const all = g.plan.hits, melee = F.D.spells.indexOf('Melee'); for (; l.at < all.length && all[l.at][0] <= g.t; l.at++) { const h = all[l.at]; if (g.over || !units[h[7]]) continue; const u = unit(h[7]); if (h[6] === melee && white[h[1]]) { stretch(u.melee, h[0]); stretch(u.from[h[1]] = u.from[h[1]] || [], h[0]); } }
+    const all = g.plan.hits, melee = F.D.spells.indexOf('Melee'); for (; l.at < all.length && all[l.at][0] <= g.t; l.at++) { const h = all[l.at], to = h.on ?? h[7] /* whom the game sent it at */; if (g.over || !units[to]) continue; const u = unit(to); if (h[6] === melee && white[h[1]]) { stretch(u.melee, h[0]); stretch(u.from[h[1]] = u.from[h[1]] || [], h[0]); } }
     for (const [i, u] of l.units) { u.damage = g.dealt[i]; const last = u.hp.at(-1); if (!last || g.t - last[0] >= 1) u.hp.push([g.t, g.life(units[i])]); const up = g.up(units[i]); if (i && !up && u.gone === undefined && u.seen < g.t - 1) u.gone = g.t; }
   };
   // The fight up to now, as ../fights.js would have it.
