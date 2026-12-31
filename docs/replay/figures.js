@@ -41,45 +41,63 @@ R.figure = (r) => {
   // A weapon in a hand: `d` = where its blade points, `e` = where its edge looks
   const hold = (w, h, d, e) => { w.g.position.copy(h); ay.set(d[0], d[1], d[2]).normalize(); ax.set(e[0], e[1], e[2]); ax.addScaledVector(ay, -ax.dot(ay)).normalize(); az.crossVectors(ax, ay); w.g.quaternion.setFromRotationMatrix(mb.makeBasis(ax, ay, az)); };
   // A pose of one hand: h = [ahead, up, out] from the shoulder in arm lengths, d = the blade's direction, e = its edge. Right hand's words; the left one mirrors them.
-  const P = (h, d, e) => [...h, ...d, ...e], blend = (a, b, k) => a.map((q, i) => lerp(q, b[i], k)), arm = L1 + L2;
-  const set = (n, w, p, elbow = [-.5, -.8, .5]) => { const s = n ? -1 : 1; hand[n].set(S[n].x + p[0] * arm, S[n].y + p[1] * arm, S[n].z + p[2] * arm * s); reach(n, elbow[0], elbow[1], elbow[2] * s); if (w) hold(w, hand[n], [p[3], p[4], p[5] * s], [p[6], p[7], p[8] * s]); };
-  const ONE = { rest: P([.42, -.6, .2], [.55, .68, .42], [-.6, 0, .8]), won: P([.05, .93, .12], [.05, 1, .12], [1, 0, 0]), cuts: [ // [wound up, landed]
+  const P = (h, d, e) => [...h, ...d, ...e], turned = (a, b, k, o) => { /* directions turn at an even pace, also when they look opposite ways */ const x = Math.hypot(a[o], a[o + 1], a[o + 2]), y = Math.hypot(b[o], b[o + 1], b[o + 2]), w = Math.acos(Math.max(-1, Math.min(1, (a[o] * b[o] + a[o + 1] * b[o + 1] + a[o + 2] * b[o + 2]) / (x * y)))), s = Math.sin(w), p = s < .02 ? 1 - k : Math.sin((1 - k) * w) / s, q = s < .02 ? k : Math.sin(k * w) / s; return [0, 1, 2].map((j) => a[o + j] / x * p + b[o + j] / y * q); }, blend = (a, b, k) => k <= 0 ? a : k >= 1 ? b : a.length < 9 ? a.map((q, i) => lerp(q, b[i], k)) : [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k), ...turned(a, b, k, 3), ...turned(a, b, k, 6)], arm = L1 + L2;
+  const bend = (p) => [-.55, -.8, lerp(.08, .5, cl((p[1] + .62) / .5))], set = (n, w, p, elbow = bend(p)) => { /* a hanging arm keeps its elbow at the ribs, a lifted one lets it out */ const s = n ? -1 : 1; hand[n].set(S[n].x + p[0] * arm, S[n].y + p[1] * arm, S[n].z + p[2] * arm * s); reach(n, elbow[0], elbow[1], elbow[2] * s); if (w) hold(w, hand[n], [p[3], p[4], p[5] * s], [p[6], p[7], p[8] * s]); };
+  const ONE = { rest: P([.42, -.7, .12], [.62, .62, .4], [-.6, 0, .8]), won: P([.05, .93, .12], [.05, 1, .12], [1, 0, 0]), cuts: [ // [wound up, landed]
     [P([-.12, .62, .22], [-.7, .75, .1], [.7, .7, 0]), P([.86, -.28, -.1], [.93, -.38, -.1], [-.4, -1, 0])],      // overhead
     [P([.05, .2, .72], [-.35, .55, .85], [.8, 0, -.6]), P([.78, -.15, -.45], [.75, .05, -.75], [.2, 0, -1])],     // across
     [P([-.3, -.3, .3], [1, .12, 0], [0, -1, 0]), P([.94, -.02, -.12], [1, .02, -.05], [0, -1, 0])]] };            // thrust
-  const TWO = { rest: P([.46, -.5, -.18], [.45, .65, .75], [-.7, 0, .7]), won: P([.1, .8, -.2], [0, 1, .2], [1, 0, 0]), cuts: [[P([.05, .55, -.12], [-.75, .7, .35], [.7, .7, 0]), P([.74, -.4, -.42], [.95, -.3, -.05], [-.3, -1, 0])], [P([-.05, .05, .5], [-.55, .4, .85], [.8, 0, -.6]), P([.66, -.25, -.42], [.8, 0, -.7], [.3, 0, -1])]] };
-  const STAFF = { rest: P([.55, -.42, .2], [.06, 1, .06], [1, 0, 0]), cast: P([.78, .05, .02], [.5, .87, 0], [1, 0, 0]), won: P([.15, .85, .15], [0, 1, .1], [1, 0, 0]) };
-  const swing = (m, wait, gone, i, n) => { // from the last blow back to rest, then up and down again onto the next: it lands exactly on the log's moment
-    const one = (t) => m.cuts[Math.floor(K.hash(t * 3.7 + i + n) * m.cuts.length)]; let p = m.rest; if (gone < .45) p = blend(one(out.lastHit)[1], p, ease((gone - .06) / .39));
-    if (wait < .34) { const q = 1 - wait / .34, c = one(out.nextHit); p = q < .62 ? blend(p, c[0], ease(q / .62)) : blend(c[0], c[1], ((q - .62) / .38) ** 1.6); } return p; };
+  const TWO = { rest: P([.46, -.58, -.16], [.45, .65, .75], [-.7, 0, .7]), won: P([.1, .8, -.2], [0, 1, .2], [1, 0, 0]), cuts: [[P([.05, .55, -.12], [-.75, .7, .35], [.7, .7, 0]), P([.74, -.4, -.42], [.95, -.3, -.05], [-.3, -1, 0])], [P([-.05, .05, .5], [-.55, .4, .85], [.8, 0, -.6]), P([.66, -.25, -.42], [.8, 0, -.7], [.3, 0, -1])]] };
+  // Spells: gather = drawn back while the cast runs, send = thrust out on the very moment the spell leaves
+  const STAFF = { rest: P([.5, -.52, .16], [.06, 1, .06], [1, 0, 0]), gather: P([.26, -.3, .26], [-.2, 1, .1], [1, 0, 0]), send: P([.86, .02, .02], [.6, .8, 0], [1, 0, 0]), won: P([.15, .85, .15], [0, 1, .1], [1, 0, 0]) };
+  const WAND = { gather: P([.12, .06, .34], [-.35, .9, .15], [-.6, 0, .8]), send: P([.9, .08, -.04], [.86, .5, 0], [-.5, .86, 0]) };
+  const FREE = { rest: P([.25, -.94, .1], [1, 0, 0], [0, 1, 0]), gather: P([.5, -.22, -.06], [1, 0, 0], [0, 1, 0]), send: P([.84, .1, .06], [1, 0, 0], [0, 1, 0]) };
+  const BOOK = { rest: P([.48, -.48, .04], [.2, 1, 0], [1, 0, 0]), gather: P([.52, -.3, .02], [.1, 1, 0], [1, 0, 0]), send: P([.58, -.26, .1], [.3, 1, 0], [1, 0, 0]) };
+  // One hand's blows: from the last one back to rest, then up and down again onto the next. It lands exactly on the log's moment.
+  const swing = (m, l, t, i, n) => { const one = (h) => m.cuts[Math.floor(K.hash(Math.round(h * 100) * 3.7 + i + n) * m.cuts.length)], j = after(l, t), a = l[j - 1], b = l[j]; let p = m.rest; if (t - a < .5) p = blend(one(a)[1], p, ease((t - a - .05) / .43));
+    const room = Math.min(.36, b - (a === undefined ? -9 : a)); if (b - t < room) { const q = 1 - (b - t) / room, c = one(b), up = blend(m.rest, c[0], cl(room / .36 + .1)); p = q < .6 ? blend(p, up, ease(q / .6)) : blend(up, c[1], ((q - .6) / .4) ** 1.5); } return p; };
+  // Which hand each blow is for: two weapons take turns. Blows too close together for an arm are one.
+  const thin = (l) => { const o = []; for (const h of l) if (!o.length || h - o[o.length - 1] >= .27) o.push(h); return o; }, isOff = (h) => !!(left && !shield && !left.idle && !two && !staff && Math.floor(Math.round(h * 100) * .37) % 2), split = (l) => [thin(l.filter((h) => !isOff(h))), thin(l.filter(isOff))]; let hands = null;
   const tip = right && right.node || left && left.node; if (tip && (staff || right && right.light || left && left.light)) out.light = (o) => tip.getWorldPosition(o), out.glow = right && right.light || left && left.light || '#ffffff';
   out.archer = bow ? K.archer(out, { J, z, S, hand, reach, left: held[1] || held[0], hold, arm }) : null; const f0 = J.head.rotation;
 
+  // The raider's spells at t: { back, out } = how far drawn back and thrust out. From one spell to the next without a jump, however close they come.
+  const casting = (l, t) => { let back = 0, go = 0; const n = after(l, t, 0), a = l[n - 1], b = l[n]; if (a) go = t < a[2] ? 1 : 1 - ease(cl((t - a[2] - .07) / .55));
+    if (b) { const push = Math.min(.2, a ? (b[1] - a[2]) * .45 : 1), from = Math.max(b[0], a ? a[2] + .07 : -9), long = b[1] - push - from; if (t > from && long > 0) back = ease(cl((t - from) / Math.min(.45, long))) * cl(long / .32); go *= 1 - back; if (t > b[1] - push) { const q = ease(1 - (b[1] - t) / push); go = lerp(go, 1, q); back *= 1 - q; } } return { back, out: go }; };
+  const mixed = (m, c, base) => { let p = base || m.rest; const sum = c.back + c.out; return sum ? p.map((q, i) => q * (1 - sum) + m.gather[i] * c.back + m.send[i] * c.out) : p.slice(); };
+  const caster = staff || (left && left.idle) || r.role === 'healer';
+  // where a spell leaves from: yards ahead and up, before g.scale
+  out.from = caster && right ? (() => { const p = (staff ? STAFF : WAND).send, l = Math.hypot(p[3], p[4]), tip = (right.tip ? right.tip[1] : .6) * right.k; return [S[0].x + p[0] * arm + p[3] / l * tip, S[0].y + p[1] * arm + p[4] / l * tip]; })() : null;
+
   // t; i raider; walk 0..1; step the stride in radians; act 1 fading after a deed; wait and gone = seconds to the next and from the last deed; over = seconds since the kill or -1; fell = since they dropped or -1
-  out.pose = (t, { i, walk, step, act, over, fell, wait = 9, gone = 9 }) => {
-    const won = over > .6, dead = fell >= 0 ? cl(fell / .4) : 0, b = Math.sin(t * 2.1 + i * 1.7), sway = Math.sin(step) * walk; out.lastHit = Math.round((t - gone) * 100); out.nextHit = Math.round((t + wait) * 100);
+  out.pose = (t, { i, walk, step, act, over, fell, wait, gone, cast }) => {
+    const mine = R.deeds && R.fight && R.fight.raid[i] === r ? R.deeds(i) : null, dead = fell >= 0 ? cl(fell / .4) : 0, won = over > .6 ? ease(cl((over - .6) / .35)) : 0, sway = Math.sin(step) * walk, spell = dead ? { back: 0, out: 0 } : cast || (mine && caster ? casting(mine.casts, t) : { back: 0, out: 0 }); let flinch = 0, turns = hands;
+    if (mine && !dead && !out.archer) { const l = caster ? mine.blows : mine.hits, n = after(l, t), wait = n < l.length ? l[n] - t : 9, gone = n ? t - l[n - 1] : 9, h = after(mine.hurt, t) - 1, s = h >= 0 ? t - mine.hurt[h] : 9; if (!hands) turns = hands = split(l); act = Math.max(gone < .45 ? 1 - ease(gone / .45) : 0, wait < .12 ? ease(1 - wait / .12) : 0); if (s < .4) flinch = Math.sin(cl(s / .4) ** .6 * PI);
+      const pull = R.fight.dragged ? R.fight.dragged(i, t) : 0; top.rotation.z = -(.12 * walk + .2 * act + .2 * spell.out - .07 * spell.back - .16 * flinch + .18 * pull * walk) + .1 * won; }
+    if (!turns) turns = split([gone < 9 ? t - gone : -9, wait < 9 ? t + wait : 1e9]); const b = Math.sin(t * 2.1 + i * 1.7); if (caster) act = Math.max(act, spell.out);
     J.leg.forEach((l, j) => { if (!dead) l.rotation.z = Math.sin(step + j * PI) * (long ? .35 : .8) * walk; }); J.torso.scale.y = 1 + b * .012; f0.z = b * .02 - .1 * act + .12 * walk; f0.y = Math.sin(t * .7 + i * 2.3) * .1 * (1 - walk);
     J.cape.rotation.z = -((race.tail ? .3 : .1) + walk * .75 + Math.sin(t * 3 + i) * .04 + walk * Math.sin(step * 2) * .08); if (long) { J.skirt.rotation.z = -.12 * walk; J.skirt.rotation.x = Math.sin(step) * .06 * walk; }
-    top.rotation.y = 0; top.rotation.x = 0;
-    if (dead) { set(0, right, blend(STAFF.rest, P([-.2, .8, .6], [-.5, .3, 1], [1, 0, 0]), dead)); set(1, left, blend(ONE.rest, P([.1, .75, .7], [-.3, .4, 1], [1, 0, 0]), dead)); return; }
+    top.rotation.y = 0; top.rotation.x = 0; const rest0 = (two ? TWO : staff ? STAFF : ONE).rest, rest1 = left ? (left.idle ? BOOK : ONE).rest : FREE.rest;
+    if (dead) { set(0, right, blend(rest0, P([.25, .72, .5], [-.5, .3, 1], [1, 0, 0]), dead)); set(1, left, blend(rest1, P([.3, .7, .6], [-.3, .4, 1], [1, 0, 0]), dead)); return; }
     if (out.archer) return out.archer(t, { i, walk, step, act, over, fell });
-    if (won) { const k = Math.sin(t * 9 + i) * .06; const p = (two ? TWO : staff ? STAFF : ONE).won.slice(); p[1] += k; set(0, right, p, [-.3, 0, 1]); if (two) grip(); else { const q = ONE.won.slice(); q[1] -= k; set(1, left, q, [-.3, 0, 1]); } return; }
-    if (two) { const p = swing(TWO, wait, gone, i, 0); top.rotation.y = (p[2] + .18) * .9; set(0, right, p, [-.3, -.6, .9]); grip(); return; }
-    if (staff) { const wind = wait < .4 ? ease(1 - wait / .4) : 0, k = Math.max(gone < .5 ? 1 - ease(gone / .5) : 0, wind * .8), p = blend(STAFF.rest, STAFF.cast, k); p[1] += sway * .03; set(0, right, p);
-      const l = blend(P([.18 - sway * .3, -.86, .22], [1, .3, 0], [0, 1, 0]), P([.72, .12 + wind * .2, .1], [1, .4, 0], [0, 1, 0]), k); set(1, left, left ? blend(P([.45, -.5, .1], [.3, .95, 0], [1, 0, 0]), P([.6, -.2, .12], [.3, .95, 0], [1, 0, 0]), k) : l); return; }
-    const other = left && !shield && !left.idle && Math.floor(out.nextHit * .37) % 2, both = left && !shield && !left.idle; // two weapons take turns
-    const lastOther = both && Math.floor(out.lastHit * .37) % 2, pr = swing(ONE, both && other ? 9 : wait, both && lastOther ? 9 : gone, i, 0); top.rotation.y = (pr[2] - ONE.rest[2]) * .7; pr[0] -= sway * .12; set(0, right, pr);
-    if (shield) set(1, left, P([.5 + act * .06, -.42 + b * .01, .05], [0, 1, 0], [-.45, 0, .9]), [-.2, -.6, .9]);
-    else if (both) { const pl = swing(ONE, other ? wait : 9, lastOther ? gone : 9, i, 5); top.rotation.y -= (pl[2] - ONE.rest[2]) * .7; pl[0] += sway * .12; set(1, left, pl); }
-    else set(1, left, left ? P([.45, -.42 + act * .2, .05], [.2, 1, 0], [1, 0, 0]) : P([.15 + sway * .3, -.88, .2], [1, 0, 0], [0, 1, 0])); };
+    let pr, pl = null, el, twist = 0; const both = left && !shield && !left.idle;
+    if (two) { pr = swing(TWO, turns[0], t, i, 0).slice(); twist = (pr[2] - TWO.rest[2]) * .9; pr = mixed(WAND, spell, pr); }
+    else if (staff) { pr = mixed(STAFF, spell); pr[1] += sway * .03 + spell.back * Math.sin(t * 7) * .012; twist = .22 * spell.out - .2 * spell.back; }
+    else { pr = swing(ONE, turns[0], t, i, 0).slice(); twist = (pr[2] - ONE.rest[2]) * .7; pr = mixed(WAND, spell, pr); pr[0] -= sway * .12; if (both) { pl = swing(ONE, turns[1], t, i, 5).slice(); twist -= (pl[2] - ONE.rest[2]) * .7; pl[0] += sway * .12; } }
+    if (shield) { pl = P([.5 + act * .06, -.42 + b * .01, .05], [0, 1, 0], [-.45, 0, .9]); el = [-.3, -.7, .6]; } else if (!pl && !two) { pl = mixed(left ? BOOK : FREE, spell); if (!left) pl[0] += sway * .3 * (1 - spell.back - spell.out); }
+    let er = two ? [-.3, -.6, .6] : bend(pr); if (pl && !el) el = bend(pl);
+    if (won) { const k = Math.sin(t * 9 + i) * .06, q = (two ? TWO : staff ? STAFF : ONE).won.slice(), l = ONE.won.slice(), up = [.35, -.1, 1]; q[1] += k; l[1] -= k; pr = blend(pr, q, won); er = blend(er, up, won); if (pl) { pl = blend(pl, l, won); el = blend(el, up, won); } twist *= 1 - won; }
+    top.rotation.y = twist; set(0, right, pr, er); if (two) grip(); else set(1, left, pl, el); };
   // the left hand takes the same handle further down (or up)
-  function grip() { ay.set(0, 1, 0).applyQuaternion(right.g.quaternion); hand[1].copy(hand[0]).addScaledVector(ay, (right.second === undefined ? -.3 : right.second) * right.k); reach(1, -.2, -.7, -.7); }
+  function grip() { ay.set(0, 1, 0).applyQuaternion(right.g.quaternion); hand[1].copy(hand[0]).addScaledVector(ay, (right.second === undefined ? -.3 : right.second) * right.k); reach(1, -.2, -.8, -.35); }
   // Which hand lands the blow at the time `hit`, and how: 'over' (down from above), 'across' (from their right to their left; mirrored for the left hand) or 'thrust'
-  out.cut = (i, hit) => { const n = Math.round(hit * 100), off = left && !shield && !left.idle && !two && !staff && Math.floor(n * .37) % 2, k = off ? 5 : 0, list = two ? ['over', 'across'] : ['over', 'across', 'thrust']; return { left: !!off, how: list[Math.floor(K.hash(n * 3.7 + i + k) * list.length)] }; };
+  out.cut = (i, hit) => { const n = Math.round(hit * 100), off = isOff(hit), k = off ? 5 : 0, list = two ? ['over', 'across'] : ['over', 'across', 'thrust']; return { left: !!off, how: list[Math.floor(K.hash(n * 3.7 + i + k) * list.length)] }; };
   if (K.low) return out; K.low = true; let simple; try { simple = R.figure(r).g; } finally { K.low = false; } const weld = K.weld(g, simple); out.tris = weld.full; out.lite = weld.lite;
   // Up close everything, small on the screen the simple shape: `cam` and the picture's height in pixels
   out.near = (cam, px) => { const d = v.setFromMatrixPosition(cam.matrixWorld).distanceTo(g.position), size = out.tall * g.scale.y / (2 * d * Math.tan(cam.fov * PI / 360) / cam.zoom) * px; weld.show(size > 150); }; out.show = weld.show;
   made.set(r, out); return out; };
+const after = (l, t, k) => { let a = 0, b = l.length; while (a < b) { const m = (a + b) >> 1; if ((k === undefined ? l[m] : l[m][1]) <= t) a = m + 1; else b = m; } return a; }; // how many of l were at or before t
+R.muzzle = (i) => { const f = made.get(R.fight.raid[i]); return f && f.from ? [f.from[0] * f.g.scale.x, f.from[1] * f.g.scale.y] : null; }; // where it leaves: yards ahead, yards up
 R.figOf = (r) => made.get(r); // the last figure made for a raider: .tall and .cut, before its g.scale
 // The bow stands along y with its string towards -x; the string and the arrow move, so they stay out of the oven.
 R.weapons.bow = (K, c, g) => {
@@ -91,7 +109,7 @@ R.weapons.bow = (K, c, g) => {
 // Hunters: the pull of the bow and the shots come from hunters.js (R.hunter.hold), so the arrows leave in time with the log.
 K.archer = (out, { J, z, S, hand, reach, left, arm }) => { if (!left || !left.draw) return null; const { top } = out, k = left.k, y0 = S[0].y;
   return (t, { i, walk, step, act, over }) => { const h = R.hunter.hold(i, t), won = over > .6, up = won ? 0 : h.up, draw = up * h.draw, turn = -.95 * up, back = h.gone < .28 && up ? 1 - h.gone / .28 : 0, c = Math.cos(turn), s = Math.sin(turn), ahead = (x, y, q) => [x * c - q * s, y, x * s + q * c], mix = (o, a, b, w) => o.set(lerp(a[0], b[0], w), lerp(a[1], b[1], w), lerp(a[2], b[2], w)), sway = Math.sin(step) * .3 * walk, side = S[0].z;
-    top.rotation.y = turn; J.head.rotation.y = -turn * .9; const L = ahead(.92 * arm + .06, y0 + .02, -.06), low = [.3 * arm + sway * .6, y0 - .68 * arm, -side * 1.35]; mix(hand[1], low, L, up); if (won) hand[1].set(.1, y0 + .9 * arm + Math.sin(t * 9 + i) * .06, -side * 1.3);
-    const N = ahead(.92 * arm + .06 - (.36 + .5 * draw) * k, y0 + .02, -.06), far = up * (draw > .02 ? 0 : Math.sin(cl((h.gone - .2) / .5) * PI)); mix(hand[0], [.25 * arm - sway * .6 + act * .5 * (1 - up), y0 - .68 * arm + act * .4 * (1 - up), side * 1.3], N, up); if (back) { const B = ahead(-.4 * arm, y0 + .05, .5 * arm); hand[0].lerp(v.fromArray(B), Math.sin(back * PI * .5)); } if (far > 0) hand[0].lerp(v.set(-.38 * z.wide, y0 + .42 * z.trunk, side * .85), far); if (won) hand[0].set(.15, y0 + .88 * arm, side * 1.3);
-    reach(1, 0, -1, -.3); reach(0, -.8 * up, lerp(-.8, .25, up), .5); left.g.position.copy(hand[1]); left.g.rotation.set(won ? .2 : 0, -turn, up ? lerp(-.95, 0, up) : won ? -.3 : -.95); left.draw(draw, back ? Math.sin(h.gone * 70) * .1 * back : 0, up > .5 && h.armed && draw > .02); }; };
+    top.rotation.y = turn; J.head.rotation.y = -turn * .9; const L = ahead(.92 * arm + .06, y0 + .02, -.06), low = [.36 * arm + sway * .6, y0 - .74 * arm, -side * 1.3]; mix(hand[1], low, L, up); if (won) hand[1].set(.1, y0 + .9 * arm + Math.sin(t * 9 + i) * .06, -side * 1.3);
+    const N = ahead(.92 * arm + .06 - (.36 + .5 * draw) * k, y0 + .02, -.06), far = up * (draw > .02 ? 0 : Math.sin(cl((h.gone - .2) / .5) * PI)); mix(hand[0], [.24 * arm - sway * .6 + act * .5 * (1 - up), y0 - .93 * arm + act * .4 * (1 - up), side * 1.16], N, up); if (back) { const B = ahead(-.4 * arm, y0 + .05, .5 * arm); hand[0].lerp(v.fromArray(B), Math.sin(back * PI * .5)); } if (far > 0) hand[0].lerp(v.set(-.38 * z.wide, y0 + .42 * z.trunk, side * .85), far); if (won) hand[0].set(.15, y0 + .88 * arm, side * 1.3);
+    reach(1, won ? .35 : -.45 * (1 - up), won ? -.1 : -1, won ? -1 : -.15 - .15 * up); reach(0, won ? .35 : lerp(-.55, -.8, up), won ? -.1 : lerp(-.8, .25, up), won ? 1 : lerp(.12, .5, up)); left.g.position.copy(hand[1]); left.g.rotation.set(won ? .2 : 0, -turn, up ? lerp(-.95, 0, up) : won ? -.3 : -.95); left.draw(draw, back ? Math.sin(h.gone * 70) * .1 * back : 0, up > .5 && h.armed && draw > .02); }; };
 })(globalThis.REPLAY);

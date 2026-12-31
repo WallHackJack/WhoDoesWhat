@@ -8,7 +8,8 @@
 const $ = (id) => document.getElementById(id);
 const { el } = WDW, VERSION = new URL(document.currentScript.src).searchParams.get('v') || '';
 // The raid shown: { result, id, kind, all: its replays, once asked for }, which pull, and whether the tab is open.
-let shown = null, at = -1, isOpen = false, frame = null, playing = null;
+// `back`: where a fight was when the page was left, for the player to go back to.
+let shown = null, at = -1, isOpen = false, frame = null, playing = null, back = null;
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const playable = () => shown.result.pulls.map((p, i) => [p, i]).filter(([p]) => shown.all[WDW.pullKey(p)] && WDW.hasReplay(p.enc));
@@ -17,6 +18,7 @@ WDW.showReplay = function (result, raid) {
   clear();
   shown = { result, id: raid && raid.id, all: null };
   at = -1;
+  back = null;
   $('replay').replaceChildren();
   if (isOpen) draw();
 };
@@ -33,10 +35,19 @@ WDW.replayTab = function (on) {
   if (on && !frame) draw();
   else if (!on) { try { frame.contentWindow.REPLAY.debug.play(false); } catch { /* Not there yet. */ } }
 };
-// Which pull is on, for a saved file or a reload to come back to.
+// Which pull is on, who is watched and the moment, for a saved file or a reload to come back to.
+// Older saved files have just the pull's number.
 WDW.replayPlace = function (place) {
-  if (place === undefined) return at;
-  if (Number.isInteger(place) && place !== at) { at = place; if (isOpen) draw(); }
+  if (place === undefined) {
+    let keep = playing ? playing.keep : back;
+    try { keep = frame.contentWindow.REPLAY.place(); } catch { /* Not there yet. */ }
+    return { at, keep };
+  }
+  const to = place && typeof place === 'object' ? place : { at: place };
+  if (!Number.isInteger(to.at) || (to.at === at && frame)) return;
+  at = to.at;
+  back = to.keep || null;
+  if (isOpen) draw();
 };
 
 async function draw() {
@@ -50,7 +61,7 @@ async function draw() {
   }
   const list = playable();
   if (!list.length) { clear(); return $('replay').replaceChildren(missing()); }
-  if (!list.some(([, i]) => i === at)) at = list[0][1];
+  if (!list.some(([, i]) => i === at)) { at = list[0][1]; back = null; }
   if (isOpen) play();
 }
 
@@ -90,7 +101,7 @@ function picker(list) {
   return box;
 }
 // Who is watched, the speed and the camera go along from one fight to the next.
-function carried() { try { return { ...frame.contentWindow.REPLAY.state(), play: true }; } catch { return playing && playing.keep; } }
+function carried() { try { return { ...frame.contentWindow.REPLAY.state(), play: true }; } catch { return playing.keep && { ...playing.keep, t: undefined, foe: 0, play: true }; } }
 // Asked by the player once a fight was watched to its end: on to the raid's next one, a wipe as well.
 WDW.replayOver = function (from) {
   if (!frame || from !== frame.contentWindow || !isOpen) return;
@@ -98,7 +109,8 @@ WDW.replayOver = function (from) {
   if (next) { at = next[1]; play(); }
 };
 function play() {
-  const keep = frame && playing.shown === shown ? carried() : null;
+  const keep = frame && playing.shown === shown ? carried() : back;
+  back = null;
   clear();
   const pull = shown.result.pulls[at], { id } = WDW.REPLAYS[pull.enc], home = $('replay');
   playing = { pull, shown, keep };
