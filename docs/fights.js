@@ -54,7 +54,11 @@ const CURES = new RegExp(`^(?:${WDW.DISPELS.join('|')})$`);
 // What hits an area: how soon after the press its damage can come, and for how long.
 const GROUND = { Consecration: [0.6, 10.7], Hurricane: [0.6, 10.7], Volley: [0.6, 10.7], Blizzard: [0.6, 10.7], 'Rain of Fire': [0.6, 10.7], Hellfire: [0.6, 15.7], Flamestrike: [-0.1, 10], 'Arcane Explosion': [-0.1, 1.5],
   // It waits up to a minute for someone to step on it, then burns for twenty seconds.
-  'Explosive Trap': [0, 82] };
+  'Explosive Trap': [0, 82],
+  // All at once.
+  'Cone of Cold': [-0.1, 1], 'Blast Wave': [-0.1, 1], 'Frost Nova': [-0.1, 1], 'Holy Wrath': [-0.1, 1], 'Holy Nova': [-0.1, 1], 'Cloud of Chained Essence': [0, 22] };
+// The cloud logs a press for every pulse as well, under this number.
+const PULSE = 1300240;
 // Its damage goes by another name.
 const areaOf = (name) => (name === 'Hellfire Effect' ? 'Hellfire' : name);
 const TOTEM_SECONDS = 300, CRUSADER = 15;
@@ -334,7 +338,7 @@ WDW.fightReader = function (gaps = false) {
     const c = same || waiting || latest;
     if (!c) return;
     if (!hitAt.has(c)) hitAt.set(c, { t, on: new Set() });
-    hitAt.get(c).on.add(on);
+    c.foes = hitAt.get(c).on.add(on).size;
     if (!crit) return;
     c.crit = Math.max(c.crit || 0, amount);
     c.crits = (c.crits || 0) + 1;
@@ -536,7 +540,7 @@ WDW.fightReader = function (gaps = false) {
     // What it cured can be logged just ahead of the press.
     if (cured && cured.who === who && cured.spell === spell && cured.on === f[5] && at - cured.at < 0.2) { mine.cured = cured.names; cured = null; }
     recent.push(mine);
-    if (detail && GROUND[f[10]]) (detail.ground[who] = detail.ground[who] || []).push(laid(at - started, f[10]));
+    if (detail && GROUND[f[10]] && spell !== PULSE) (detail.ground[who] = detail.ground[who] || []).push(laid(at - started, f[10]));
     if (detail && f[10] === 'Death Mark') detail.marks.push(marking[who] = { t: at - started, who, on: mine.on, power: +f[16] || 0, hits: [] });
     if (detail && mine.on && detail.units.has(mine.on)) stretch(detail.units.get(mine.on).shot, at - started);
     if (detail) detail.casts.push({ ...mine, t: at - started, begun: since - started });

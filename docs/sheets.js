@@ -289,6 +289,7 @@ WDW.bites = function (look) {
 // as hard with both on as with either, five Sunders under them each time.
 WDW.LESS_ARMOR = { name: 'Faerie Fire / CoR', spells: ['Faerie Fire', 'Curse of Recklessness'], each: true, afar: true, says: 'Faerie Fire or Curse of Recklessness. They take the same armor and do not add up, so either one counts' };
 // Damage a second over these stretches, adds and all.
+WDW.rateOver = rateOver;
 function rateOver(look, spans) {
   const dps = look.detail.dps[look.who] || [];
   let sum = 0;
@@ -316,7 +317,7 @@ WDW.hops = function (look) {
 // The same for those who need no other form for it: { from, to, rate, usual, worth } for every
 // stretch of nothing but area spells, from the first press to the next of anything else, with up
 // to three idle seconds on either side. It has to hit two enemies or more.
-const AREA = ['Hurricane', 'Volley', 'Blizzard', 'Rain of Fire', 'Hellfire', 'Flamestrike', 'Arcane Explosion', 'Explosive Trap', 'Frost Trap'], IDLE = 3;
+const AREA = ['Hurricane', 'Volley', 'Blizzard', 'Rain of Fire', 'Hellfire', 'Flamestrike', 'Arcane Explosion', 'Explosive Trap', 'Frost Trap', 'Cone of Cold', 'Blast Wave', 'Frost Nova', 'Holy Wrath'], IDLE = 3;
 // Frost Traps by whom they slowed, in the same shape as what burns: the ice lasts half a minute
 // from the first to step on it. There is no damage to it.
 WDW.frosted = function (look) {

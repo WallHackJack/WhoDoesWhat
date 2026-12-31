@@ -166,6 +166,15 @@ WDW.hurting = function (detail) {
 };
 const looks = new WeakMap();
 // One raider's view of one fight. Everything is worked out when first asked for.
+// When a raider was channeling area damage: { g, from, to }.
+WDW.channeled = function (look) {
+  if (look.channels) return look.channels;
+  const all = (look.detail.ground || {})[look.who] || [];
+  return look.channels = all.filter((g) => ['Hurricane', 'Volley', 'Blizzard', 'Rain of Fire', 'Hellfire'].includes(g.spell)).map((g) => {
+    const buff = look.auras([g.spell], 'self', 'me').find((a) => Math.abs(a.from - g.t) < 0.5), to = buff ? buff.to : g.hits ? g.last : g.t;
+    return { g, from: Math.max(0, g.t), to: Math.min(to, look.detail.seconds) };
+  }).filter((c) => c.to - c.from > 0.5);
+};
 WDW.look = function (detail, who) {
   if (!looks.has(detail)) looks.set(detail, new Map());
   const known = looks.get(detail);

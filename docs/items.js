@@ -255,8 +255,9 @@ WDW.SPELLS = {
 // holy water, Oil of Immolation, Dragonbreath Chili and Juju Flurry.
 WDW.SPECIAL = [18641, 260814, 18588, 10507, 260798, 4378, 260792, 6714, 4365, 4358, 10646, 16005,
   15993, 260816, 4390, 16040, 8956, 11562, 11563, 11564, 11565, 11566, 11567, 13180, 22151, 12217, 12450];
-// What goes off among the enemies, by spell; the last is the paladins' Holy Hand Grenade.
-WDW.BLASTS = [4068, 12419, 13241, 15239, 19769, 19784, 23000, 23063, 1269264, 1269282, 1269330, 1317268];
+// What goes off among the enemies, by spell; Smokey's Lighter and Greater
+// Cryoblast from items among them; the last is the paladins' Holy Hand Grenade.
+WDW.BLASTS = [4068, 12419, 13241, 15239, 17283, 1302309, 19769, 19784, 23000, 23063, 1269264, 1269282, 1269330, 1317268];
 // Uncommon items, which get a green ring.
 WDW.UNCOMMON = [18262, 20520, 12662, 274273, 274274, 274275, 274276];
 

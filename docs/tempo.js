@@ -85,6 +85,12 @@ function track(look, className = '', reach = false, lasting = false) {
   // Another main target has a row of its own that says so (`whoseLane`): stretches through every
   // row were too much (Jack).
   for (const m of look.marked) box.append(piece(m.look, m.from, m.to, seconds, m.name, `${clock(m.from)} to ${clock(m.to)}, ${m.to - m.from < 0.5 ? 'under a second' : m.to - m.from < 1.5 ? '1 second' : `${Math.round(m.to - m.from)} seconds`}: ${m.says}. Graded as usual`));
+  // Channeled area damage goes through every row too (Jack).
+  for (const { g, from, to } of look.who ? WDW.channeled(look) : []) {
+    const lit = piece('channeled', from, to, seconds, g.spell, `Channeled ${clock(from)} to ${clock(to)}: ${g.hits ? `${g.hits} hit${g.hits === 1 ? '' : 's'} on ${g.foes.size === 1 ? 'one enemy' : g.foes.size + ' enemies'}, ${whole(g.amount)} damage` : 'it hit nothing'}`);
+    lit.style.setProperty('--lit', WDW.spellHue([g.spell]) || '#8aa');
+    box.append(lit);
+  }
   for (const h of look.held) box.append(piece('held', h.from, h.to, seconds, h.says, `${h.spell}, ${clock(h.from)} to ${clock(h.to)}, ${h.graded ? 'and it can be dodged, so this time is graded' : "so this time isn't graded"}`));
   for (const [a, b] of look.brief) box.append(piece('turned brief', a, b, seconds, 'Totems are the main target', `${clock(a)} to ${clock(b)}, so what is kept on the boss isn't counted`));
   return box;
@@ -173,7 +179,7 @@ const withPoints = (c) => (c.points > 0 && !WDW.SPELLS[c.spell] ? ` with ${c.poi
 // A press that came to nothing: gray, smaller and in front of the ones beside it. One that hit
 // critically has a yellow border.
 const FAILED = { MISS: 'Missed', DODGE: 'Dodged', PARRY: 'Parried', IMMUNE: 'Immune', EVADE: 'Evaded', RESIST: 'Resisted', DEFLECT: 'Deflected', REFLECT: 'Reflected' };
-const how = (c) => cutting(c) + (c.clash ? `. Wasted: ${c.clash}` : '') + (c.failed ? `. ${FAILED[c.failed]}` : c.crit ? (c.crits > 1 ? `. ${c.crits} critical hits, the biggest for ${whole(c.crit)}` : `. Critical for ${whole(c.crit)}`) : '');
+const how = (c) => cutting(c) + (c.foes > 1 ? `. Hit ${c.foes} enemies` : '') + (c.clash ? `. Wasted: ${c.clash}` : '') + (c.failed ? `. ${FAILED[c.failed]}` : c.crit ? (c.crits > 1 ? `. ${c.crits} critical hits, the biggest for ${whole(c.crit)}` : `. Critical for ${whole(c.crit)}`) : '');
 // What it cut off of the one before.
 function cutting(c) {
   if (!c.cut) return '';
@@ -286,7 +292,7 @@ function keptRow(look, bar, on, within = bar.afar && on !== 'self' ? look.afarSp
     const press = piece('press', s.t, undefined, seconds, s.name, tells(s));
     if (s.c) asMissed(press, s.c);
     iconed(press);
-    press.append(face, s.n && !missed(s) ? el('b', 'sent', String(s.n)) : '');
+    press.append(face, !missed(s) && (s.n || (s.c && s.c.foes > 1)) ? el('b', 'sent', String(s.n || s.c.foes)) : '');
     box.append(press);
   }
   // Each pip where it can be told from the next, its stacks where there is room to read them.
@@ -370,6 +376,8 @@ const thousands = (n) => n.toLocaleString('en-US');
 const spilt = (m) => (m && m.over ? `. ${thousands(m.over)} of its ${thousands(m.given)} mana went over full${m.lucky ? `, ${m.lucky < m.over ? `${thousands(m.lucky)} of that` : 'but only'} because it gave more than usual` : ''}` : '');
 // Pressed: the press, a full bar only for as long as it left a buff or a debuff, and the time
 // it was ready again.
+// What a Blade Flurry did against the rest of the fight.
+const doubled = (look, c) => { const f = look.name(c.spell) === 'Blade Flurry' && WDW.flurried(look, c.t); return f ? `. ${whole(f.rate)} damage a second while it lasted, ${f.times.toFixed(1)} times the usual ${whole(f.usual)}${f.big ? ': worth it on its own' : ''}` : ''; };
 function pressedLane(look, bar, label = bar.name) {
   const { seconds } = look.detail, box = colored(track(look, bar.potion ? 'pressed potion' : 'pressed'), bar);
   const u = look.uses(bar.spells, bar.cooldown, bar.resets, bar.shared);
@@ -393,7 +401,7 @@ function pressedLane(look, bar, label = bar.name) {
     if (brew) full.style.setProperty('--hue', brew);
     if (full) box.append(full);
     const filled = WDW.overfilled(look, c), mana = WDW.overMana(look, c);
-    const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${onWhom(look, c)}${withPoints(c)}${how(c)}${filled && filled.over ? `. ${filled.over} of its ${filled.given} energy went over the cap` : ''}${spilt(mana)}`);
+    const press = piece('press', from, undefined, seconds, name, c.t < 0 ? `${Math.round(-c.t)} seconds before the pull` : `At ${clock(c.t)}${onWhom(look, c)}${withPoints(c)}${how(c)}${filled && filled.over ? `. ${filled.over} of its ${filled.given} energy went over the cap` : ''}${spilt(mana)}${doubled(look, c)}`);
     asMissed(press, c);
     if ((filled && filled.bad) || (mana && mana.bad)) press.classList.add('over');
     const item = WDW.SPELLS[c.spell];
@@ -533,11 +541,11 @@ const RANKS = [['Poor', 'F'], ['Fine', 'C'], ['Good', 'A'], ['Perfect', 'S']];
 const BURNS = 8;
 function groundLane(look, bar) {
   const { seconds } = look.detail, all = (bar.ice ? WDW.frosted(look) : (look.detail.ground || {})[look.who] || []).filter((g) => bar.spells.includes(g.spell) && (g.t >= 0 || g.hits)), u = bar.cooldown ? look.uses(bar.spells, bar.cooldown) : null;
-  const held = u ? [] : look.auras(bar.spells, 'self', 'me'), ends = (g) => { const a = held.find((x) => Math.abs(x.from - g.t) < 0.5); return /Trap$/.test(bar.name) ? (g.hits ? g.last : g.t + 1.5) : u ? g.t + BURNS : a ? a.to : WDW.CHANNELS.includes(bar.name) && g.hits ? g.last : bar.name === 'Arcane Explosion' ? g.t + 1.5 : g.t + (bar.name === 'Flamestrike' ? 8 : 10); };
+  const held = u ? [] : look.auras(bar.spells, 'self', 'me'), ends = (g) => { const a = held.find((x) => Math.abs(x.from - g.t) < 0.5); return /Trap$|^Cloud/.test(bar.name) ? (g.hits ? g.last : g.t + 1.5) : u ? g.t + BURNS : a ? a.to : WDW.CHANNELS.includes(bar.name) && g.hits ? g.last : ['Arcane Explosion', 'Cone of Cold', 'Blast Wave', 'Frost Nova', 'Holy Wrath', 'Holy Nova'].includes(bar.name) ? g.t + 1.5 : g.t + (bar.name === 'Flamestrike' ? 8 : 10); };
   const box = colored(track(look, 'blocks ground'), bar), most = Math.max(...all.map((g) => g.hits), 1), scale = railWidth() / seconds;
   // Whether it was worth what else they could have done.
   const trips = look.graded && !u ? WDW.trips(look) : [], tripOf = (g) => trips.find((h) => g.t >= h.from - 0.1 && g.t <= h.to), mine = trips.filter((h) => all.some((g) => tripOf(g) === h));
-  const verdict = (g) => { const h = tripOf(g); return bar.ice ? (h && h.worth ? '. Slowing a pack is for the raid, so nothing else is asked for around the press' : '') : h ? `. ${clock(h.from)} to ${clock(h.to)}${h.traps.length ? ', with what the trap burned after it,' : ''} did ${whole(h.rate)} damage a second, against ${whole(h.usual)} on the boss: ${h.worth ? 'worth it, so nothing else is asked for meanwhile' : 'less than that, so graded as usual'}` : ''; };
+  const verdict = (g) => { const h = tripOf(g); return bar.ice ? (h && h.worth ? '. Slowing a pack is for the raid, so nothing else is asked for around the press' : '') : h ? `. ${clock(h.from)} to ${clock(h.to)}${(h.traps || []).length ? ', with what the trap burned after it,' : ''} did ${whole(h.rate)} damage a second, against ${whole(h.usual)} on the boss: ${h.worth ? 'worth it, so nothing else is asked for meanwhile' : 'less than that, so graded as usual'}` : ''; };
   if (u) box.append(...idleLines(look, bar, u));
   all.forEach((g, i) => {
     const from = Math.max(0, g.t), to = Math.min(seconds, ends(g), all[i + 1] ? all[i + 1].t : Infinity), px = (to - from) * scale, foes = g.foes.size;
@@ -625,6 +633,27 @@ function volleyLane(look, bar) {
   });
   const each = bar.spells.map((s) => [s, all.filter((x) => x.name === s)]).filter(([, l]) => l.length);
   return lane(bar.name, `${u.used} of ${u.possible}`, box, `${each.map(([s, l]) => `${s} ${l.length}x, ${whole(Math.round(l.reduce((n, x) => n + did(x), 0) / l.length))} damage each`).join('. ')}${each.length ? '. ' : ''}They share one cooldown, so the thin gold line means neither was pressed. Each block is as tall as the damage it did, and the number is how many a Multi-Shot hit`, bar.spells);
+}
+
+// What hits everything around as part of the rotation: a block a press, as tall as the enemies it hit.
+function crowdLane(look, bar) {
+  const { seconds } = look.detail, u = bar.cooldown ? look.uses(bar.spells, bar.cooldown, bar.resets, bar.shared) : null, all = (u ? u.casts : WDW.pressed(look.casts(bar.spells), (c) => look.name(c.spell))).filter((c) => c.t >= 0);
+  const box = colored(track(look, 'blocks volley'), bar), scale = railWidth() / seconds, foes = (c) => c.foes || 0, most = Math.max(...all.map(foes), 2);
+  if (u) box.append(...idleLines(look, bar, u));
+  all.forEach((c, i) => {
+    const name = look.name(c.spell), px = Math.max(4, Math.min(FACE + 4, (all[i + 1] ? all[i + 1].t - c.t : Infinity) * scale - 1)), size = Math.min(FACE, Math.floor(px)), face = size >= 14 && WDW.spellPicture(name, size), many = foes(c) > 1 && px >= 9;
+    const block = asMissed(piece('block', c.t, undefined, seconds, name, `Pressed at ${clock(c.t)}${how(c)}${foes(c) || c.failed ? '' : '. It hit nothing'}${foes(c) === 1 ? '. One enemy hit' : ''}`), c), foot = (face ? size + 2 : 6) + (many ? 13 : 0);
+    block.style.setProperty('--q', WDW.spellHue([name]) || 'var(--up)');
+    block.style.width = px + 'px';
+    block.style.left = `min(${c.t / seconds * 100}%, 100% - ${Math.ceil(px)}px)`;
+    block.style.height = `calc(${foot}px + (100% - ${foot}px) * ${(Math.max(0, foes(c) - 1) / (most - 1)).toFixed(3)})`;
+    if (!foes(c)) block.classList.add('unhit');
+    if (face) block.append(el('b', 'tile', face));
+    if (many) { const n = el('b', 'many', String(foes(c))); n.style.bottom = (face ? size + 2 : 1) + 'px'; block.append(n); }
+    box.append(block);
+  });
+  const several = all.filter((c) => foes(c) > 1).length;
+  return lane(bar.name, u ? `${u.used} of ${u.possible}` : String(all.length), box, `${bar.says ? bar.says + '. ' : ''}Each block is as tall as the enemies it hit, and the number is how many. ${several} of ${all.length} hit more than one`, bar.spells);
 }
 
 // Everything they blew up: a block for each, as tall as the enemies it hit.
@@ -1145,9 +1174,9 @@ function raiderFight(raider, index) {
   const helps = helpsOf(sheet, look), help = helpLanes(look, helps);
   const drawn = sheet.bars.filter((bar) => has(bar) && !(bar.by === 'anyone' && helps.includes(bar.name)) && !(sheet.melee && bar.on === 'raid') && ((bar.on !== 'self' && !bar.maybe) || (bar.out && !bar.told) || (bar.told && look.detail[bar.told][look.who] !== undefined) || look.up(bar.spells, bar.on, 'anyone').length));
   // Rows that show their own hits need none drawn for them.
-  const low = (sheet.strikes && sheet.strikes.low) || drawn.some((bar) => bar.volley && struck(bar));
+  const low = (sheet.strikes && sheet.strikes.low) || drawn.some((bar) => (bar.volley || bar.crowd) && struck(bar));
   const draws = (bar) =>
-    (bar.volley ? volleyLane(look, bar) : low && struck(bar) ? lowLane(look, sheet, bar) : bar.ground ? groundLane(look, bar) : bar.cures ? curesLane(look, bar) : bar.freed ? freedLane(look, bar) : bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
+    (bar.volley ? volleyLane(look, bar) : bar.crowd ? crowdLane(look, bar) : low && struck(bar) ? lowLane(look, sheet, bar) : bar.ground ? groundLane(look, bar) : bar.cures ? curesLane(look, bar) : bar.freed ? freedLane(look, bar) : bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
   // A proc goes in the row of what it is for, where that has one.
   const onHits = strike && !low && sheet.strikes.all(look).length > 0, hostOf = (proc) => drawn.find((bar) => !bar.tuck && !bar.on && bar.spells.includes(proc.tuck) && look.casts(bar.spells).some((c) => c.t >= 0));
   const behind = drawn.filter((bar) => bar.tuck && onHits && bar.tuck === strike), tucked = drawn.filter((bar) => bar.tuck && !behind.includes(bar) && hostOf(bar));

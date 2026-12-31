@@ -273,7 +273,7 @@ img.spell { border-radius: 3px; flex: none; }
 .block .tile img { display: block; width: 24px; height: 24px; box-sizing: border-box; border: 1px solid #0b0c10; border-radius: 3px; }
 .block .sent { left: 17px; bottom: 1px; padding: 1px 2px; background: #000; border-radius: 3px; }
 .block:not(:has(.tile)) .sent { left: 0; right: 0; bottom: 3px; padding: 0; background: none; text-align: center; font-size: 11px; text-shadow: 0 0 2px #000, 0 0 2px #000; }
-.track.ground .block { --q: var(--hue); }
+.track.ground .block { --q: var(--hue); min-width: 5px; }
 .track > .cure { bottom: auto; display: flex; align-items: center; height: 20px; min-width: 20px; border-radius: 3px; }
 .cure::before { content: ''; position: absolute; left: 0; top: 3px; height: 14px; width: var(--long); background: var(--hue); border-radius: 3px; }
 .cure img { position: relative; width: 18px; height: 18px; border: 1px solid #fffc; border-radius: 3px; box-sizing: border-box; }

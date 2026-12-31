@@ -375,7 +375,7 @@ sheet('fire', 'Mage', 'Fire', 'Fire Mage', 'damage', {
 });
 sheet('frost', 'Mage', 'Frost', 'Frost Mage', 'damage', {
   within: casting, strikes: strikes('Ice Lance', 'Ice Lances', withBuff('Fingers of Frost')),
-  bars: [proc('Fingers of Frost', 'Ice Lance hits as if they were frozen', { stacks: 2, tuck: 'Ice Lance', loose: true }), every('Frostbolt'), own('Cone of Cold', 10), anyones("Winter's Chill", ["Winter's Chill"], { stacks: 5 }), ...MISSILES, onSelf('Ice Barrier'), onSelf('Frigid Power', { says: 'From Ice Barrier' }),
+  bars: [proc('Fingers of Frost', 'Ice Lance hits as if they were frozen', { stacks: 2, tuck: 'Ice Lance', loose: true }), every('Frostbolt'), anyones("Winter's Chill", ["Winter's Chill"], { stacks: 5 }), ...MISSILES, onSelf('Ice Barrier'), onSelf('Frigid Power', { says: 'From Ice Barrier' }),
     EUREKA, BEAST, POTION, GEM, EVOCATION],
   marks: [
     busy(24), rate('frostbolt', 'Frostbolts', 'Frostbolt', 24, 7, 13.6, 'Frostbolt is the filler for everything: cast it more.'),
@@ -671,9 +671,16 @@ sheet('restoshaman', 'Shaman', 'Restoration', 'Restoration Shaman', 'healer', {
 
 WDW.SHEETS.push(...sheets);
 // Any druid may stop for one. Only shown where they did, and never graded.
-const AREAS = { Druid: ['Hurricane'], Hunter: ['Volley', 'Explosive Trap'], Mage: ['Blizzard', 'Flamestrike', 'Arcane Explosion'], Warlock: ['Rain of Fire', 'Hellfire'] };
-for (const s of WDW.SHEETS) for (const name of AREAS[s.className] || []) s.bars.push({ name, spells: [name], ground: true, optional: true });
+const AREAS = { Druid: ['Hurricane'], Hunter: ['Volley', 'Explosive Trap'], Mage: ['Blizzard', 'Flamestrike', 'Arcane Explosion', 'Cone of Cold', 'Blast Wave', 'Frost Nova'], Paladin: ['Holy Wrath'], Priest: ['Holy Nova'], Warlock: ['Rain of Fire', 'Hellfire'] };
+for (const s of WDW.SHEETS) for (const name of [...(AREAS[s.className] || []), 'Cloud of Chained Essence']) s.bars.push({ name, spells: [name], ground: true, optional: true });
 for (const s of WDW.SHEETS) if (s.className === 'Hunter') s.bars.push({ name: 'Frost Trap', spells: ['Frost Trap'], ground: true, optional: true, ice: true }, ...(s.key === 'survival' ? [] : [onBoss('Immolation Trap', { optional: true })]));
+// What hits everything around as part of the usual rotation: as tall as the enemies hit (Jack).
+for (const s of WDW.SHEETS) {
+  if (['fury', 'arms'].includes(s.key)) s.bars.push({ name: 'Thunder Clap', spells: ['Thunder Clap'], ticks: true, optional: true });
+  if (s.key === 'warriortank') s.bars.push({ name: 'Whirlwind', spells: ['Whirlwind'], ticks: true, optional: true });
+  if (s.key === 'enhancement') s.bars.push({ name: 'Chain Lightning', spells: ['Chain Lightning'], ticks: true, optional: true });
+  for (const bar of s.bars) if (!bar.on && ['Whirlwind', 'Cleave', 'Swipe', 'Fire Nova', 'Chain Lightning', 'Thunder Clap'].some((name) => bar.spells.includes(name))) bar.crowd = true;
+}
 // Area damage that did at least as much as their single target is good play (Jack), so nothing
 // else is asked for meanwhile. The cat has its own way of saying so (sheets.js).
 for (const s of WDW.SHEETS) if (AREAS[s.className] && s.role === 'damage' && s.key !== 'cat') {
@@ -702,6 +709,20 @@ const APART = { Recklessness: WASTED, ...Object.fromEntries(WASTED.map((n) => [n
 const LOCKED = ['Eye of the Beast', 'Analyzing Weaknesses'];
 // Waiting longer than this for the other one isn't asked of anybody.
 const PATIENCE = 30;
+
+// A Blade Flurry with a second enemy to hit does close to double their usual damage a second, and
+// is well spent on its own (Jack). In nine logs this many times is what sets those apart: on one
+// target it mostly stays under a time and a half.
+const DOUBLED = 1.7;
+WDW.flurried = function (look, t) {
+  const spans = (look.flurries = look.flurries || look.casts(['Blade Flurry']).filter((c) => c.t >= 0).map((c) => {
+    const aura = look.auras(['Blade Flurry'], 'self', 'me').find((a) => Math.abs(a.from - c.t) < 1.5);
+    return [c.t, Math.min(look.detail.seconds, aura ? aura.to : c.t + 15)];
+  })), mine = spans.find(([from]) => Math.abs(from - t) < 0.1), usual = mine && WDW.rateOver(look, without(look.spans, spans));
+  if (!usual || mine[1] - mine[0] < 5) return null;
+  const rate = WDW.rateOver(look, [mine]);
+  return { rate, usual, times: rate / usual, big: rate >= usual * DOUBLED };
+};
 
 // Every two they pressed in the fight, a press of the one used less against the nearest of the
 // other: how much of the shorter one the two shared. Apart only counts where they could have
@@ -740,7 +761,8 @@ WDW.stacking = function (look) {
       const sooner = second.ready.some(([from, to]) => from <= early.t + 3 && to >= late.t - 1);
       const later = late.t - early.t <= PATIENCE && (!next || next.t >= late.t + first.cooldown);
       if (share < 1 && ((!sooner && !later) || elsewhere(one, b) || elsewhere(other, a) || instead(few.name, b.t) || instead(more.name, a.t))) continue;
-      pairs.push({ weight: Math.max(few.cooldown, more.cooldown), share, presses: [[first.name, early.t], [second.name, late.t]] });
+      const spent = share < 1 && [[few, a], [more, b]].some(([c, p]) => c.name === 'Blade Flurry' && (WDW.flurried(look, p.t) || {}).big);
+      pairs.push({ weight: Math.max(few.cooldown, more.cooldown), share: spent ? 1 : share, presses: [[first.name, early.t], [second.name, late.t]] });
     }
   }
   return pairs;

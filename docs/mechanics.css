@@ -5,6 +5,8 @@
 .track .turned { background: #ffd1000f; border: dashed #ffd100a0; border-width: 0 1px; pointer-events: none; }
 .track .held { background: #ff7fb230; border: dashed #ff8fbcc0; border-width: 0 1px; }
 .track .chased { background: #4f74ff38; border: dashed #7d98ffc0; border-width: 0 1px; }
+/* Channeled area damage, in its spell's color. */
+.track .channeled { background: color-mix(in srgb, var(--lit) 24%, transparent); border: dashed color-mix(in srgb, var(--lit) 70%, transparent); border-width: 0 1px; }
 .track .miasma { background: #8fd13a38; border-color: #b0e45fc0; }
 .track .wrath { background: #38b6ff3d; border-color: #6fcbffc0; }
 .track .splash { overflow: visible; background: none; z-index: 2; display: flex; align-items: center; pointer-events: none; font-size: 12px; white-space: nowrap; }
