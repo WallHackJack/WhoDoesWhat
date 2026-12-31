@@ -27,7 +27,7 @@ G.rewind = (g, also) => {
   g.reset = () => { if (inside) return reset(); const s = seed = chance() * 4294967296 | 0; n = 0; dts = new Float64Array(8192); ts = new Float32Array(8192); ks = new Uint8Array(8192); cams = new Float32Array(16384); notes = [[0, 'seed', s]]; hovered = undefined; back = 0; waiting = false; want = null; mark.className = ''; run(reset); seenNow(); };
   g.step = (dt, keys) => {
     if (inside) return step(dt, keys); if (want && g.why(G.ABILITIES[want[0]], want[1]) !== ' ') g.press(...want); sync(); if (n === dts.length) { dts = more(dts); ts = more(ts); ks = more(ks); cams = more(cams); }
-    dts[n] = dt; ks[n] = KEYS.reduce((s, k, i) => s | (keys[k] ? 1 << i : 0), 0); cams[n * 2] = also.look.yaw; cams[n * 2 + 1] = also.look.pitch; n++; run(step, dt, keys); ts[n - 1] = g.t; seenNow();
+    dts[n] = dt; ks[n] = KEYS.reduce((s, k, i) => s | (keys[k] ? 1 << i : 0), 0); cams[n * 2] = also.look.yaw; cams[n * 2 + 1] = also.look.pitch; n++; run(step, dt, keys); ts[n - 1] = g.t; seenNow(); if (g.turn) g.renew(); // a fight at the dummies is over (dummies.js): everything starts over from here, this too
   };
   // The press that ends the waiting counts. If only the global cooldown is in its way, it goes off as soon as that is over.
   const first = (name, on) => { start(); const a = G.ABILITIES[name]; if (!a || g.over) return false; if (a.aid && g.H) on = g.H.who(on); if (g.why(a, on) !== ' ') return false; want = [name, on]; return true; };

@@ -26,6 +26,7 @@ G.priestSpells = (T) => { const cost = (name, n) => Math.round(n * T.cheap(name)
   'Prayer of Healing': { art: 10961, ...cheap('Prayer of Healing', 1030), cast: 3, aid: 1, group5: 1, far: 40, heals: () => 885, use: (g, _, on) => { for (const i of g.H.group(on)) if (!g.H.dead(i) && g.H.far(i) < 40) mend(g, i, 'Prayer of Healing', 885); } },
   'Power Word: Shield': { art: 10901, ...cheap('Power Word: Shield', 500), cd: 4, aid: 1, far: 40, needs: (g, i) => (g.on[i]['Weakened Soul'] ? 'A more powerful shield has just been there' : ''), use: (g, _, on) => { g.H.aura(on, 'Power Word: Shield', 30, { art: 10901, left: 1000, by: g.me, mine: 1 }); g.H.aura(on, 'Weakened Soul', 15, { art: 6788, bad: 1 }); } },
   'Divine Grace': { art: 1277378, cd: 600, ...heal('Divine Grace', 2030) },
+  'Fade': { art: 10942, ...cheap('Fade', 330), cd: 30, use: (g) => g.buff('Fade', 10) }, // what it does is in threat.js
   'Dispel Magic': { art: 988, ...cheap('Dispel Magic', 248), aid: 1, far: 30, needs: (g, i) => (G.magicOn(g, i).length ? '' : 'Nothing to dispel'), use: (g, _, on) => { for (const k of G.magicOn(g, on).slice(0, 2)) { g.H.off(on, k); if (on === g.me) delete g.P.ills[k]; } } },
   'Inner Focus': { art: 14751, cd: 180, gcd: false, use: (g) => g.buff('Inner Focus', 3600), hush: 1, lit: (P) => !!P.buffs['Inner Focus'] },
   'Inner Fire': { art: 10952, ...cheap('Inner Fire', 315), use: (g) => g.buff('Inner Fire', 600), hush: 1, lit: (P) => !P.buffs['Inner Fire'] },

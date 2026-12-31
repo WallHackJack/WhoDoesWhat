@@ -11,7 +11,7 @@ const T = {
 const WATCH = [['Prayer of Mending', 'Power Word: Shield', 'Divine Grace', 'Inner Focus', 'Major Mana Potion', 'Dark Rune'], []];
 // Nobody's own layout: the heals pressed most on 1 to 4, round W, A, S and D and on the side buttons (rogue.js says how keys are written). They go to whoever the mouse is on in the raid frames.
 const BARS = [
-  ['Smite', 's-KeyQ'], ['Holy Fire', 's-KeyE'], ['Shadow Word: Pain', 's-KeyR'], ['', 's-KeyF'], ['Inner Fire', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['', 's-Digit3'], ['', 's-Digit4'], ['', 'Digit5'], ['', 's-Digit5'], ['', ''], ['', ''],
+  ['Smite', 's-KeyQ'], ['Holy Fire', 's-KeyE'], ['Shadow Word: Pain', 's-KeyR'], ['', 's-KeyF'], ['Inner Fire', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['Fade', 's-Digit3'], ['', 's-Digit4'], ['', 'Digit5'], ['', 's-Digit5'], ['', ''], ['', ''],
   ['Power Word: Shield', 'KeyQ'], ['Renew', 'KeyE'], ['Dispel Magic', 'KeyR'], ['Divine Grace', 'KeyF'], ['Flash Heal', 'Digit1'], ['Greater Heal', 'Digit2'], ['Heal', 'Digit3'], ['Prayer of Healing', 'Digit4'], ['Greater Heal', 's-M5'], ['Flash Heal', 'M5'], ['Prayer of Healing', 's-M3'], ['Prayer of Mending', 'M3'],
   ['Prayer of Mending', 'KeyZ'], ['', 's-KeyZ'], ['Inner Focus', 'KeyC'], ['', 's-KeyC'], ['Major Mana Potion', 'KeyV'], ['Dark Rune', 's-KeyV'], ['Smite', 'KeyB'], ['', 's-KeyB'], ['Power Word: Shield', 's-M4'], ['Renew', 'M4'], ['', ''], ['', ''],
   ['Major Mana Potion', ''], ['Dark Rune', ''], ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['', ''], ['', ''], ['', ''],

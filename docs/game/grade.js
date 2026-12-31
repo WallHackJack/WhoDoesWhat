@@ -13,14 +13,14 @@ G.gradeNeeds = NEEDS;
 
 // ---- writing it down ----
 G.record = (g) => {
-  const { F, me } = g, { units, raid } = F, white = raid.map((r) => r.role === 'tank' || r.role === 'melee'); let l;
+  const now = () => g.t - g.zero, { F, me } = g, { units, raid } = F, white = raid.map((r) => r.role === 'tank' || r.role === 'melee'); let l;
   const stretch = (spans, t) => { const last = spans.at(-1); if (last && t - last[1] <= 4) last[1] = Math.max(last[1], t); else spans.push([t, t + .5]); };
   const fresh = () => { l = { casts: [], hits: [], auras: [], live: new Map(), gains: [], marks: [], tally: {}, dps: [], units: new Map(), spells: {}, at: 0, press: null, dead: null }; };
   const idOf = (name) => { const n = (G.spec.called || {})[name] || name, id = potion(n) || n; l.spells[id] = potion(n) ? WDW.SPELLS[id][1] : n; return id; };
-  const unit = (i) => { if (!l.units.has(i)) l.units.set(i, { guid: guid(i), name: units[i].name, max: g.plan.pool[i] || units[i].max || 1, damage: 0, hp: [], melee: [], shot: [], from: {}, seen: g.t }); return l.units.get(i); };
+  const unit = (i) => { if (!l.units.has(i)) l.units.set(i, { guid: guid(i), name: units[i].name, max: g.plan.pool[i] || units[i].max || 1, damage: 0, hp: [], melee: [], shot: [], from: {}, seen: now() }); return l.units.get(i); };
   fresh();
   const hear = (kind, o) => {
-    if (kind === 'reset') return fresh(); const t = g.t;
+    if (kind === 'reset') return fresh(); const t = now();
     if (kind === 'press') { const a = G.ABILITIES[o.name]; l.press = { now: g.now, who: ME, spell: idOf(o.name), on: o.u >= 0 ? guid(o.u) : '', energy: Math.round(o.energy), cap: g.most(o.kind), cost: o.cost, points: o.points, name: o.name, u: o.u }; l.casts.push(l.press); if (a.ends) l.press.ends = true;
       if (o.name === 'Death Mark') { const buffs = g.P.buffs, lit = !!buffs["Elune's Light"]; l.press.lit = lit; } }
     else if (kind === 'pressed') { const p = l.press; l.press = null; if (p && p.name === 'Death Mark') { const m = g.wounds[p.u].mark; if (m) l.marks.push({ now: p.now, who: ME, on: p.on, u: p.u, hits: [], n: p.points, ref: m, power: (m.cap / G.spec.SHARE[p.points] - (p.lit ? 190 : 0) - 2000) / .95 }); } }
@@ -32,28 +32,33 @@ G.record = (g) => {
   };
   g.hears.push(hear);
   // Buffs and debuffs are looked at every frame: a new one over a running one goes on as the same, as in a log.
-  const keep = (key, name, on, q) => { const a = l.live.get(key); if (q) { if (a) a.ends = q.to; else { const b = { on, by: ME, spell: idOf(name), from: g.t, ends: q.to }; l.live.set(key, b); l.auras.push(b); } } else if (a) { a.to = Math.min(g.t, a.ends); l.live.delete(key); } };
+  const keep = (key, name, on, q) => { const a = l.live.get(key); if (q) { if (a) a.ends = q.to - g.zero; else { const b = { on, by: ME, spell: idOf(name), from: now(), ends: q.to - g.zero }; l.live.set(key, b); l.auras.push(b); } } else if (a) { a.to = Math.min(now(), a.ends); l.live.delete(key); } };
   const own = G.spec.grade || { wounds: {}, gear: [] }, BLEEDS = own.wounds, WISE = !!G.spec.powers.mana; let had = new Set();
   const watch = () => {
-    if (g.t < 0 && !g.over) return; g.wounds.forEach((w, u) => { for (const k in BLEEDS) if (w[k] || l.live.has(k + u)) keep(k + u, BLEEDS[k], guid(u), w[k]); if (WISE && (g.judged(u) || l.live.has('wise' + u))) keep('wise' + u, 'Judgement of Wisdom', guid(u), g.judged(u) ? { to: g.t + 20 } : null); });
+    if (!g.fighting() && !g.over) return; g.wounds.forEach((w, u) => { for (const k in BLEEDS) if (w[k] || l.live.has(k + u)) keep(k + u, BLEEDS[k], guid(u), w[k]); if (WISE && (g.judged(u) || l.live.has('wise' + u))) keep('wise' + u, 'Judgement of Wisdom', guid(u), g.judged(u) ? { to: g.t + 20 } : null); });
     for (const n in g.P.buffs) { had.add(n); keep(n, n, ME, g.P.buffs[n]); } for (const n of had) if (!g.P.buffs[n]) keep(n, n, ME, null);
     if (g.P.dead && !l.dead) l.dead = { who: ME, t: g.t };
     // who else was near enough to swing at them: that is how a log tells when a boss could be reached
     const all = g.plan.hits, melee = F.D.spells.indexOf('Melee'); for (; l.at < all.length && all[l.at][0] <= g.t; l.at++) { const h = all[l.at], to = h.on ?? h[7] /* whom the game sent it at */; if (g.over || !units[to]) continue; const u = unit(to); if (h[6] === melee && white[h[1]]) { stretch(u.melee, h[0]); stretch(u.from[h[1]] = u.from[h[1]] || [], h[0]); } }
-    for (const [i, u] of l.units) { u.damage = g.dealt[i]; const last = u.hp.at(-1); if (!last || g.t - last[0] >= 1) u.hp.push([g.t, g.life(units[i])]); const up = g.up(units[i]); if (up && G.boss.turns) u.gone = undefined; /* its turn again */ if (i && !up && u.gone === undefined && u.seen < g.t - 1) u.gone = g.t; }
+    // A dummy can be reached all the time, with nobody else there to show it.
+    if (G.boss.endless && g.fighting()) for (const u of l.units.values()) stretch(u.melee, now());
+    for (const [i, u] of l.units) { u.damage = g.dealt[i]; const last = u.hp.at(-1); if (!last || now() - last[0] >= 1) u.hp.push([now(), g.life(units[i])]); const up = g.up(units[i]); if (up && G.boss.turns) u.gone = undefined; /* its turn again */ if (i && !up && u.gone === undefined && u.seen < now() - 1) u.gone = now(); }
   };
   // The fight up to now, as ../fights.js would have it.
   const detail = () => {
-    const won = g.over === 'won', T = Math.max(.1, won ? g.won : g.P.dead ? g.P.dead.t : g.t), zero = g.now - g.t, sofar = (n) => n - zero, cut = (spans) => spans.filter(([a]) => a < T).map(([a, b]) => [a, Math.min(b, T)]);
+    const won = g.over === 'won', T = Math.max(.1, won ? g.won : g.P.dead ? g.P.dead.t : g.time()), zero = g.now - now(), sofar = (n) => n - zero, cut = (spans) => spans.filter(([a]) => a < T).map(([a, b]) => [a, Math.min(b, T)]);
     const list = new Map(), foes = new Map(); for (const [i, u] of l.units) { const died = i ? u.gone : won ? T : undefined, x = { ...u, melee: cut(u.melee), from: Object.fromEntries(Object.entries(u.from).map(([k, s]) => [k, cut(s)])) }; if (died !== undefined) x.died = died; list.set(u.guid, x); foes.set(u.guid, { name: u.name, from: u.seen, to: died ?? T, ...(died === undefined ? {} : { died }) }); }
     // A mark still running is no dud, even with her out of reach: it isn't there until it has gone off.
-    const open = new Set(l.marks.filter((m) => m.landed === undefined && m.ref.to > T && !g.over).map((m) => m.now)), waits = (c) => c.name === 'Death Mark' && open.has(c.now);
+    const open = new Set(l.marks.filter((m) => m.landed === undefined && m.ref.to - g.zero > T && !g.over).map((m) => m.now)), waits = (c) => c.name === 'Death Mark' && open.has(c.now);
     const x = { enc: G.boss.enc, seconds: T, kill: won, units: list, foes, spells: { ...l.spells, 1: 'Deepening Shadows' }, spec: { [ME]: G.spec.spec }, gear: { [ME]: own.gear || [] },
       casts: l.casts.filter((c) => !waits(c)).map((c) => ({ ...c, t: sofar(c.now), begun: sofar(c.now) })), marks: l.marks.filter((m) => !open.has(m.now)).map((m) => ({ ...m, t: sofar(m.now), landed: m.landed === undefined ? undefined : sofar(m.landed) })),
-      gains: l.gains.map((q) => ({ ...q, t: sofar(q.now) })), auras: [...l.auras.map((a) => ({ on: a.on, by: a.by, spell: a.spell, from: a.from, to: Math.min(T, a.to ?? a.ends), steps: [[a.from, 1]] })), ...(g.plan.nights || []).filter((q) => q.t < T).map((q) => ({ on: ME, by: guid(0), spell: 1, from: q.t, to: Math.min(q.e, T), steps: [[q.t, 1]] }))],
-      tally: { [ME]: { damage: l.tally } }, dps: { [ME]: l.dps }, deaths: l.dead && l.dead.t < T ? [l.dead] : [] }; if (own.detail) own.detail(x, l); return WDW.wholeDetail(x);
+      gains: l.gains.map((q) => ({ ...q, t: sofar(q.now) })), auras: [...l.auras.map((a) => ({ on: a.on, by: a.by, spell: a.spell, from: a.from, to: Math.min(T, a.to ?? a.ends), steps: [[a.from, 1]] })), ...(g.plan.nights || []).filter((q) => q.t < T).map((q) => ({ on: ME, by: guid(0), spell: 1, from: q.t, to: Math.min(q.e, T), steps: [[q.t, 1]] }))].filter((a) => a.from < T),
+      tally: { [ME]: { damage: l.tally } }, dps: { [ME]: l.dps }, deaths: l.dead && l.dead.t < T ? [l.dead] : [] };
+    // what the raid keeps on the enemies from the first second on (g.given), but for the player's own Judgement of Wisdom above
+    if (g.given.whole) for (const i of l.units.keys()) for (const q of g.given(i)) if (q.name !== 'Judgement of Wisdom') { const id = idOf(q.name); x.spells[id] = l.spells[id]; x.auras.push({ on: guid(i), by: 'The raid', spell: id, from: 0, to: T, steps: [[0, q.n || 1]] }); }
+    if (own.detail) own.detail(x, l); return WDW.wholeDetail(x);
   };
-  return { watch, detail, get dps() { return l.dps; } };
+  return { watch, detail, get dps() { return l.dps; }, get tally() { return l.tally; } };
 };
 
 // ---- the grade ----
@@ -73,16 +78,18 @@ G.grade = (g) => {
   const { raid, me } = { raid: g.F.raid, me: g.me }, book = G.record(g), stage = document.getElementById('hud'), el = (tag, into, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; into.append(e); return e; };
   const fire = el('canvas', stage), box = el('div', stage), coin = el('div', box, 'badge'), letter = el('b', coin), points = el('span', coin); fire.id = 'gradefire'; box.id = 'grade'; box.setAttribute('role', 'img'); const c = fire.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
   let next = 0, want = null, score = null, on = '', heat = 0, last = null, turned = 0; const X = {};
-  const wipe = () => { next = 0; want = score = last = null; on = ''; heat = 0; letter.textContent = '–'; points.textContent = ''; coin.className = 'badge'; coin.style.setProperty('--score', 0); }; g.hears.push((k) => { if (k === 'reset') wipe(); }); wipe();
+  const wipe = () => { next = 0; want = score = last = null; on = ''; heat = 0; letter.textContent = '–'; points.textContent = ''; coin.className = 'badge'; coin.style.setProperty('--score', 0); }; let held = false; wipe();
+  // Between two fights at the dummies the last one's grade stands still.
+  g.hears.push((k) => { if (k === 'reset') { held = false; wipe(); } if (k === 'again') held = true; if (k === 'rest') { try { last = graded() || last; } catch (e) { console.error(e); } if (last && !last.short && g.time() >= SHOW) want = last.score; if (want !== null) { score = want; on = ''; } } });
   // Damage a second over the last six, against the player's own average and the others' over the whole fight.
   const others = raid.map((r, i) => (i !== me && (r.role === 'melee' || r.role === 'ranged') ? i : -1)).filter((i) => i >= 0), usual = others.reduce((s, i) => s + g.plan.hits.reduce((n, h) => n + (h[1] === i && h[0] < g.plan.len ? h[2] : 0), 0), 0) / (others.length || 1) / g.plan.len;
   const HOT = G.HOT = { own: 1.35, all: 1.45, out: .86 }; let lit = false;
-  const burst = () => { if (G.spec.grade.burst) return g.over ? 0 : G.spec.grade.burst(g); const t = g.t, l = book.dps; if (t < 6 || g.over) return 0; let n = 0; const s = Math.floor(t); for (let i = s - 6; i < s; i++) n += l[i] || 0; return Math.min(n / 6 / (g.done[me] / t * HOT.own || 1), n / 6 / (usual * HOT.all || 1)); };
+  const burst = () => { if (G.spec.grade.burst) return g.over ? 0 : G.spec.grade.burst(g); const t = g.time(), l = book.dps; if (held || t < 6 || g.over) return 0; let n = 0; const s = Math.floor(t); for (let i = s - 6; i < s; i++) n += l[i] || 0; return Math.min(n / 6 / (g.done[me] / t * HOT.own || 1), n / 6 / (usual * HOT.all || 1)); };
   X.score = () => last && last.score; X.last = () => last; X.heat = () => heat;
   function place() { const m = document.getElementById('meter').getBoundingClientRect(), S = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s')) || 1, k = Math.max(76, 112 * S), x = m.left + k * .5 + 10, y = m.top - k * .5 - 12 * S - 6; box.style.cssText = `left:${x - k / 2}px;top:${y - k / 2}px;--size:${k}px`; const w = k * 2.2, d = Math.min(devicePixelRatio, 2); fire.style.cssText = `left:${x - w / 2}px;top:${y - w * .6}px;width:${w}px;height:${w}px`; if (fire.width !== Math.round(w * d)) fire.width = fire.height = Math.round(w * d); document.getElementById('tags').style.cssText = `left:${x + k / 2 + 12}px;bottom:${innerHeight - m.top + 12 * S + 6}px`; X.k = k; X.w = w; X.d = d; }
   X.update = (dt) => {
-    if (!X.k || (X.n = (X.n || 0) + 1) % 30 === 0) place(); book.watch(); awards.update();
-    if (g.now >= next && g.t > 3 && !X.done) { next = g.now + EVERY; try { last = graded() || last; } catch (e) { console.error(e); next = 1e9; } if (last && g.t >= SHOW) want = last.short ? lerp(MIDDLE, last.score, cl(g.t / FULL)) : last.score; }
+    if (!X.k || (X.n = (X.n || 0) + 1) % 30 === 0) place(); if (!held) { book.watch(); awards.update(); }
+    if (!held && g.now >= next && g.fighting() && g.time() > 3 && !X.done) { next = g.now + EVERY; try { last = graded() || last; } catch (e) { console.error(e); next = 1e9; } if (last && g.time() >= SHOW) want = last.short ? lerp(MIDDLE, last.score, cl(g.time() / FULL)) : last.score; }
     if (g.over && !X.done) { X.done = true; const l = graded(); if (l) { last = l; if (g.t >= SHOW) want = score = l.score; } else want = null; } if (!g.over) X.done = false;
     if (want !== null) { score = score === null ? want : lerp(score, want, 1 - Math.exp(-dt / 1.2)); if (Math.abs(score - want) < .05) score = want; }
     if (score !== null) { const q = WDW.letter(score), edge = WDW.LETTERS.find((x) => x[1] === (q < on || q === 'S' ? q : on)) || [0]; // near an edge it keeps the letter it has
@@ -104,7 +111,11 @@ G.grade = (g) => {
   }
   // For the end of a fight: the grade and what cost it the most, in the site's own words.
   X.verdict = () => (last && !last.short ? { letter: last.letter, score: Math.round(last.score), tips: last.marks.filter((m) => m.lost >= 2 && m.fix).sort((a, b) => b.lost - a.lost).slice(0, 2).map((m) => m.fix(m)) } : null);
-  X.follow = () => { book.watch(); awards.update(); }; // only writes down, for rewind.js
+  // What the coin shows, also of a fight too short for the site's own grade
+  X.shown = () => (want === null || !last ? null : { letter: WDW.letter(want), score: Math.round(want), short: !!last.short });
+  // What did how much, most first: [name, sum]
+  X.shares = () => Object.entries(book.tally).map(([k, q]) => [k, q[1]]).sort((a, b) => b[1] - a[1]);
+  X.follow = () => { if (held) return; book.watch(); awards.update(); }; // only writes down, for rewind.js
   X.awards = () => awards.list(); addEventListener('resize', () => { X.k = 0; }); X.book = book; return X;
 };
 })(globalThis.GAME);

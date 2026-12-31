@@ -103,9 +103,10 @@ G.mageRules = (g, T) => { const F = G.mageFight; g.talents = T; return {
 }; };
 // The grade reads stacks, casts and channels as a log has them.
 G.mageDetail = (g) => (x) => {
-  for (const a of x.auras) { const n = x.spells[a.spell]; if (a.on === 'You' && (n === 'Arcane Blast' || n === 'Heating Up')) a.steps = g.steps.filter((q) => q[0] === n && q[1] >= a.from - .1 && q[1] <= a.to).map((q) => [q[1], q[2]]); if (!a.steps.length) a.steps = [[a.from, 1]]; }
-  for (const c of x.casts) { const q = g.spans.findLast((q) => !q.channel && q.name === c.name && Math.abs(q.to - c.t) < .2); if (q) c.begun = q.from; }
-  for (const q of g.spans) if (q.channel && q.from < x.seconds) { x.spells[q.name] = q.name; x.auras.push({ on: 'You', by: 'You', spell: q.name, from: q.from, to: Math.min(q.to, x.seconds), steps: [[q.from, 1]] }); }
+  const z = g.zero || 0; // steps and spans are on the game's clock, x on the fight's
+  for (const a of x.auras) { const n = x.spells[a.spell]; if (a.on === 'You' && (n === 'Arcane Blast' || n === 'Heating Up')) a.steps = g.steps.filter((q) => q[0] === n && q[1] - z >= a.from - .1 && q[1] - z <= a.to).map((q) => [q[1] - z, q[2]]); if (!a.steps.length) a.steps = [[a.from, 1]]; }
+  for (const c of x.casts) { const q = g.spans.findLast((q) => !q.channel && q.name === c.name && Math.abs(q.to - z - c.t) < .2); if (q) c.begun = q.from - z; }
+  for (const q of g.spans) { const from = q.from - z; if (q.channel && from > -.01 && from < x.seconds) { x.spells[q.name] = q.name; x.auras.push({ on: 'You', by: 'You', spell: q.name, from, to: Math.min(q.to - z, x.seconds), steps: [[from, 1]] }); } }
 };
 Object.assign(G.mageFight, { on, stacks, heat, pile, hit, send, barrage, price, slow, power, might });
 })(globalThis.GAME);
