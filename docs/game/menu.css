@@ -1,5 +1,5 @@
 /* The opening screen (menu.js): the boss on the left, everything to choose on the right. */
-#menu{--hue:#7a2fd0;position:absolute;inset:0;overflow:auto;background:radial-gradient(60vw 70vh at 27% 42%,color-mix(in srgb,var(--hue) 55%,#0000),#0000 70%),linear-gradient(#0b0912,#07060c)}#menu[data-boss=chillhowl]{--hue:#2374c4}#menu[data-boss=dellynar]{--hue:#5a3fd6}#menu[data-boss=onyxia]{--hue:#b8401c}
+#menu{--hue:#7a2fd0;position:absolute;inset:0;overflow:auto;background:radial-gradient(60vw 70vh at 27% 42%,color-mix(in srgb,var(--hue) 55%,#0000),#0000 70%),linear-gradient(#0b0912,#07060c)}#menu[data-boss=chillhowl]{--hue:#2374c4}#menu[data-boss=dellynar]{--hue:#5a3fd6}#menu[data-boss=khalith]{--hue:#a8481c}#menu[data-boss=onyxia]{--hue:#b8401c}
 #scene{position:fixed;inset:0;pointer-events:none}
 #setup{position:relative;min-height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(50vw,720px));gap:clamp(12px,2vw,40px);padding:clamp(14px,2.6vh,36px) clamp(16px,2.4vw,48px)}
 #boss{align-self:end}#place{margin:0;font:700 clamp(16px,1.5vw,22px) Philosopher,Georgia,serif;color:#d9cfee;text-shadow:0 1px 4px #000}

@@ -48,10 +48,11 @@ const silk = (c) => { c.save(); c.beginPath(); ring(c, (a) => edge(a) + 1.5); c.
 
 return {
   title: 'Khalith', bars: [0, 1],
+  parts: { fix, sick, blight, pierce, cages, falls, high, foot, edge, hung, drop }, // for the game (docs/game/khalith.js), which writes its own webs, looks and poisons into these lists
   hue: { 'Dreadful Pierce': '#b57bff', 'Ruinous Blight': VEN, Fixate: FIX, 'Coiled Gallows': '#f2e2c4' },
   marks: [...cages.map((q) => ({ name: 'Coiled Gallows', from: q.spun, to: q.dies, color: '#f2e2c4' }))],
   shakes: [...pierce.filter((q) => q.hit).map((q) => ({ t: q.t, k: .55, x: A.x, z: A.z })), ...blight.map((q) => ({ t: q.t, k: .35, x: A.x, z: A.z }))],
-  unit: (u) => u.i === 0 ? { model: 'khalith', acts: [...said.map((t) => ({ act: 'hiss', t })), ...cages.map((q) => ({ act: 'spin', t: q.began, to: q.spun })), end(u)] } : u.i === 1 ? { model: 'arrax', acts: [...bites.map((t, i) => ({ act: i % 2 ? 'biteR' : 'biteL', t })), ...pierce.map((q) => ({ act: 'pierce', t: q.t })), ...blight.map((q) => ({ act: 'blight', t: q.t })), end(u)] } : cages.some((q) => q.G === u) ? { model: 'gallows', acts: [] } : null,
+  unit: (u) => u.i === 0 ? { model: 'khalith', acts: [...said.map((t) => ({ act: 'hiss', t })), ...cages.map((q) => ({ act: 'spin', t: q.began, to: q.spun })), end(u)] } : u.i === 1 ? { model: 'arrax', acts: [...bites.map((t, i) => ({ act: i % 2 ? 'biteR' : 'biteL', t })), ...pierce.map((q) => ({ act: 'pierce', t: q.t })), ...blight.map((q) => ({ act: 'blight', t: q.t })), end(u)] } : u.live || cages.some((q) => q.G === u) ? { model: 'gallows', acts: [] } : null,
   // Khalith looks at whoever it is after; while it spins, at the one it spins in
   facing: (u, t, { x, z }) => { if (u) return undefined; const n = said.find((s) => t > s - 1 && t < s + .1), a = hunted(t) || (n !== undefined && hunted(n + .2)), web = cages.find((q) => t > q.began - .3 && t < q.spun + .6), who = web ? web.caught : a ? a.who : -1; if (who < 0) return undefined; const p = spot(who, t); return Math.atan2(-(p.z - z), p.x - x); },
   raised: (i, t) => { const p = spot(i, t); return high(p.x, p.z) + upAt(i, t); }, aloft: (i, t) => upAt(i, t), inside: (i, t) => cages.some((q) => q.caught === i && t > q.spun + .25 && t < q.dies),
