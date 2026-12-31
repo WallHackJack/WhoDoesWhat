@@ -75,11 +75,9 @@ G.mageSpells = (T) => ({
 // ---- the class's own part of the fight; the spec's file hands these on ----
 G.mageFight = {
   reset(g, P) { g.flight = []; g.rings = []; g.fires = []; g.steps = []; P.ward = 0; P.buffs['Mage Armor'] = { from: -60, to: 1740 }; },
-  // What made a spell free or instant is gone with it. A free Missile Barrage leaves Clearcasting for the next (it is looked at before begin() uses it up).
-  cast(g, a) {
-    if (a.harm && on(g, 'Clearcasting') && !(a.name === 'Arcane Missiles' && on(g, 'Missile Barrage')) && on(g, 'Clearcasting').from < g.t) delete g.P.buffs.Clearcasting;
-    if (on(g, 'Presence of Mind') && SLOW.test(a.name)) delete g.P.buffs['Presence of Mind'];
-  },
+  // What made a spell free is gone once it is paid for, what made it instant once it is cast. A free Missile Barrage leaves Clearcasting for the next.
+  paid(g, a) { if (a.harm && on(g, 'Clearcasting') && !(a.name === 'Arcane Missiles' && on(g, 'Missile Barrage'))) delete g.P.buffs.Clearcasting; },
+  cast(g, a) { if (on(g, 'Presence of Mind') && SLOW.test(a.name)) delete g.P.buffs['Presence of Mind']; },
   tick(g, t) {
     for (const q of g.flight) { const u = g.F.units[q.u]; if (!g.up(u)) { q.done = true; continue; } const p = g.state(u, t), d = Math.hypot(p.x - q.x, p.z - q.z), s = q.speed * g.dt; q.k = 1 - d / (q.far || 1); if (d <= s + u.reach * .5) { q.done = true; q.land(q.u); } else { q.x += (p.x - q.x) / d * s; q.z += (p.z - q.z) / d * s; } }
     g.flight = g.flight.filter((q) => !q.done); g.rings = g.rings.filter((q) => t - q.t < .5);
@@ -88,7 +86,7 @@ G.mageFight = {
   },
   // Spells in the air and circles on the floor.
   draw(g, t, ctx, { glow, marks }) {
-    for (const q of g.flight) { const L = LOOKS[q.name] || LOOKS.Fireball, p = ctx.u[q.u]; if (!p) continue; const y = lerp(q.y, 3.6, cl(q.k)), d = Math.hypot(p.x - q.x, p.z - q.z) || 1, X = (p.x - q.x) / d, Z = (p.z - q.z) / d; for (let i = 0; i < L.tail; i++) { const w = i / L.tail, a = t * 9 + i * .7, r = L.swirl * w; glow.put(q.x - X * i * .32 - Z * Math.cos(a) * r, y + Math.sin(a) * r, q.z - Z * i * .32 + X * Math.cos(a) * r, L.size * (1 - w * .75), i % 3 === 1 ? L.also : L.color, .6 * (1 - w)); } glow.put(q.x, y, q.z, L.size * .45, '#ffffff', .7); }
+    for (const q of g.flight) { const L = LOOKS[q.name] || LOOKS.Fireball, p = ctx.u[q.u]; if (!p) continue; const y = lerp(q.y, 3.6, cl(q.k)), d = Math.hypot(p.x - q.x, p.z - q.z) || 1, X = (p.x - q.x) / d, Z = (p.z - q.z) / d; for (let i = 0; i < L.tail; i++) { const w = i / L.tail, a = t * 9 + i * .7, r = L.swirl * w; glow.put(q.x - X * i * .32 - Z * Math.cos(a) * r, y + Math.sin(a) * r, q.z - Z * i * .32 + X * Math.cos(a) * r, L.size * (1 - w * .75), i % 3 === 1 ? L.also : L.color, .3 * (1 - w)); } glow.put(q.x, y, q.z, L.size * .3, '#ffffff', .6); }
     for (const q of g.rings) { const k = (t - q.t) / .5; marks.put(q.x, q.z, q.r * (1 - (1 - k) ** 3), 1, q.color, 1 - k, .25); }
     for (const q of g.fires) { const a = cl((8 - (t - q.t)) * 2); marks.put(q.x, q.z, q.r, 1, '#ff7a1e', .8 * a, .3 * a); for (let i = 0; i < 16; i++) { const u = (t * (.7 + hash(i) * .6) + hash(i + 9)) % 1, b = i * 2.4, r = q.r * Math.sqrt(hash(i + 3)); glow.put(q.x + Math.cos(b) * r, u * 3, q.z + Math.sin(b) * r, 1.1 * (1 - u), i % 2 ? '#ffb23c' : '#ff5a1e', .8 * (1 - u) * a); } }
     // what is being cast gathers in their hands
@@ -99,7 +97,7 @@ const LOOKS = { 'Arcane Missiles': { color: '#c77dff', also: '#ff8af0', size: .9
 // Put to use by the spec's file.
 // What the spec's sim(g, s) gives back, but for casts and mana (caster.js).
 G.mageRules = (g, T) => { const F = G.mageFight; g.talents = T; return {
-  crit: (name) => T.crit(0, name), calm: T.calm, after: (a) => F.cast(g, a), might: () => might(g), reset: (P) => F.reset(g, P), tick: (t) => F.tick(g, t),
+  crit: (name) => T.crit(0, name), calm: T.calm, paid: (a) => F.paid(g, a), after: (a) => F.cast(g, a), might: () => might(g), reset: (P) => F.reset(g, P), tick: (t) => F.tick(g, t),
   // Mana Shield takes what is physical, two mana a point.
   guard(n, by) { const P = g.P, b = P.buffs['Mana Shield']; if (!b || !/^(Melee|Fan of Knives|Forceful Kick|Snowlder Toss|Stalagmite Upheaval|Furious Smash)$/.test(by)) return n; const q = Math.min(n, P.ward, P.mana / 2); P.ward -= q; P.mana -= q * 2; if (P.ward < 1 || P.mana < 1) delete P.buffs['Mana Shield']; return n - q; },
 }; };
