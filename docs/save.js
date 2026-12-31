@@ -279,6 +279,7 @@ WDW.saveGuildFile = (facts, fileName, data, parts) => savePage(facts, fileName, 
 // What to say of a file of `size` bytes. Discord's limit without paying, since Aug 13, 2026.
 const DISCORD_TAKES = 20e6;
 WDW.sizeSaid = (size) => `${size >= 1e6 ? (size / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(size / 1000)) + ' KB'}`;
+WDW.DISCORD_TAKES = DISCORD_TAKES;
 WDW.tooBig = (size) => size > DISCORD_TAKES;
 WDW.BIG = "That's more than Discord's 20 MB limit without Nitro, so send it another way, like Google Drive.";
 

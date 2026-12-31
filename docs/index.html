@@ -7,13 +7,13 @@
 <meta name="referrer" content="no-referrer">
 <title>WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=212">
-<link rel="stylesheet" href="tempo.css?v=212">
-<link rel="stylesheet" href="mechanics.css?v=212">
-<link rel="stylesheet" href="ready.css?v=212">
-<link rel="stylesheet" href="enchants.css?v=212">
-<link rel="stylesheet" href="totals.css?v=212">
-<link rel="stylesheet" href="characters.css?v=212">
+<link rel="stylesheet" href="style.css?v=213">
+<link rel="stylesheet" href="tempo.css?v=213">
+<link rel="stylesheet" href="mechanics.css?v=213">
+<link rel="stylesheet" href="ready.css?v=213">
+<link rel="stylesheet" href="enchants.css?v=213">
+<link rel="stylesheet" href="totals.css?v=213">
+<link rel="stylesheet" href="characters.css?v=213">
 </head>
 <body>
 <header id="top">
@@ -25,7 +25,10 @@
       <a id="to-characters" href="./#characters" hidden>Characters</a>
       <a href="about.html">About</a>
     </nav>
-    <button id="new" class="quiet" type="button" aria-expanded="false" aria-controls="sources">New import</button>
+    <div class="top-buttons">
+      <button id="new" class="quiet" type="button" aria-expanded="false" aria-controls="sources">New import</button>
+      <button id="export" class="opens quiet" type="button" popovertarget="exports">Options</button>
+    </div>
     <p class="guest">Somebody shared this raid with you. <a href="./">Read your own log</a></p>
   </div>
 </header>
@@ -47,9 +50,6 @@
       <button id="whole-sums" role="tab" type="button" aria-controls="guild-sums" aria-selected="true">Consumes</button>
       <button id="whole-raids" role="tab" type="button" aria-controls="guild-raids" aria-selected="false" tabindex="-1">Raids</button>
       <button id="whole-bosses" role="tab" type="button" aria-controls="guild-bosses" aria-selected="false" tabindex="-1">Bosses</button>
-    </div>
-    <div class="bar-buttons">
-      <button id="export" class="opens" type="button" popovertarget="exports">Options</button>
     </div>
   </div>
   <div id="switch" class="bar-row" hidden>
@@ -154,8 +154,11 @@
         <p id="pack-dates"><input id="pack-from" type="date" aria-label="First day"> to <input id="pack-to" type="date" aria-label="Last day"></p>
         <div id="pack-list"></div>
       </div>
-      <p id="pack-count" class="note"></p>
-      <p id="pack-size" class="note" hidden></p>
+      <ul id="pack-holds">
+        <li id="pack-full"></li>
+        <li id="pack-named"></li>
+        <li id="pack-size"><span id="pack-weighs"></span><i id="pack-room"><i></i></i><span id="pack-fits"></span></li>
+      </ul>
       <p id="pack-note" role="status"></p>
       <div class="actions">
         <button id="pack-close" class="quiet" type="button">Close</button>
@@ -292,41 +295,41 @@
   </footer>
 </main>
 <!-- Raise every v= with each change, here and in about.html, or browsers mix old files with new ones for ten minutes. -->
-<script src="top.js?v=212"></script>
-<script src="items.js?v=212"></script>
-<script src="recipes.js?v=212"></script>
-<script src="prices.js?v=212"></script>
-<script src="bosses.js?v=212"></script>
-<script src="classes.js?v=212"></script>
-<script src="fights.js?v=212"></script>
-<script src="lanes.js?v=212"></script>
-<script src="spells.js?v=212"></script>
-<script src="abilities.js?v=212"></script>
-<script src="marks.js?v=212"></script>
-<script src="sheets.js?v=212"></script>
-<script src="specs.js?v=212"></script>
-<script src="raid.js?v=212"></script>
-<script src="wcl.js?v=212"></script>
-<script src="share.js?v=212"></script>
-<script src="squeeze.js?v=212"></script>
-<script src="save.js?v=212"></script>
-<script src="tips.js?v=212"></script>
-<script src="tooltip.js?v=212"></script>
-<script src="report.js?v=212"></script>
-<script src="kept.js?v=212"></script>
-<script src="mechanics.js?v=212"></script>
-<script src="ready.js?v=212"></script>
-<script src="tempo.js?v=212"></script>
-<script src="gear.js?v=212"></script>
-<script src="enchants.js?v=212"></script>
-<script src="stats.js?v=212"></script>
-<script src="totals.js?v=212"></script>
-<script src="characters.js?v=212"></script>
-<script src="pack.js?v=212"></script>
-<script src="request.js?v=212"></script>
-<script src="counter.js?v=212"></script>
-<script src="ingame.js?v=212"></script>
-<script src="app.js?v=212"></script>
-<script src="mass.js?v=212"></script>
+<script src="top.js?v=213"></script>
+<script src="items.js?v=213"></script>
+<script src="recipes.js?v=213"></script>
+<script src="prices.js?v=213"></script>
+<script src="bosses.js?v=213"></script>
+<script src="classes.js?v=213"></script>
+<script src="fights.js?v=213"></script>
+<script src="lanes.js?v=213"></script>
+<script src="spells.js?v=213"></script>
+<script src="abilities.js?v=213"></script>
+<script src="marks.js?v=213"></script>
+<script src="sheets.js?v=213"></script>
+<script src="specs.js?v=213"></script>
+<script src="raid.js?v=213"></script>
+<script src="wcl.js?v=213"></script>
+<script src="share.js?v=213"></script>
+<script src="squeeze.js?v=213"></script>
+<script src="save.js?v=213"></script>
+<script src="tips.js?v=213"></script>
+<script src="tooltip.js?v=213"></script>
+<script src="report.js?v=213"></script>
+<script src="kept.js?v=213"></script>
+<script src="mechanics.js?v=213"></script>
+<script src="ready.js?v=213"></script>
+<script src="tempo.js?v=213"></script>
+<script src="gear.js?v=213"></script>
+<script src="enchants.js?v=213"></script>
+<script src="stats.js?v=213"></script>
+<script src="totals.js?v=213"></script>
+<script src="characters.js?v=213"></script>
+<script src="pack.js?v=213"></script>
+<script src="request.js?v=213"></script>
+<script src="counter.js?v=213"></script>
+<script src="ingame.js?v=213"></script>
+<script src="app.js?v=213"></script>
+<script src="mass.js?v=213"></script>
 </body>
 </html>

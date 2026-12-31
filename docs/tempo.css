@@ -1,10 +1,12 @@
 /* The Tempo and Stats tabs. */
 :root { --up: #338ced; --press: #e76624; --potion: #00a888; --rail: #0f1115; }
-.bar-row > [role=tablist] { display: flex; gap: 2px; align-self: stretch; }
+.bar-row > [role=tablist] { display: flex; gap: 4px; align-items: center; }
 .shared #tabs, .plain #tabs { display: none; }
-.bar-row > [role=tablist] button { background: none; border: 0; box-shadow: none; color: var(--soft); font-size: 18px; padding: 4px 13px 2px; border-bottom: 3px solid transparent; border-radius: 4px 4px 0 0; }
-.bar-row > [role=tablist] button:hover { color: var(--text); background: var(--panel); }
-.bar-row > [role=tablist] button[aria-selected=true] { color: var(--gold); border-color: var(--gold); }
+.bar-row > [role=tablist] button { display: flex; align-items: center; gap: 7px; padding: 6px 14px; font: 600 15px/1.2 system-ui, "Segoe UI", sans-serif; color: var(--soft); text-shadow: none; background: none; border: 0; border-radius: 6px; box-shadow: none; }
+.bar-row > [role=tablist] button:hover { color: var(--text); background: #ffffff12; }
+.bar-row > [role=tablist] button[aria-selected=true] { color: var(--gold); background: #ffd1001f; }
+.bar-row > [role=tablist] small { padding: 1px 6px; font-size: 12px; color: var(--soft); background: #ffffff17; border-radius: 9px; }
+.bar-row > [role=tablist] [aria-selected=true] small { color: inherit; background: #ffd10026; }
 .kill { color: var(--kill); } .wipe { color: var(--wipe); }
 
 /* Grades wear the game's item quality colors. */

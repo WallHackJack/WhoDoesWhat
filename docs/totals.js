@@ -282,7 +282,7 @@ let tab = TABS[0];
 function tabs(raids) {
   $('whole-tabs').hidden = !raids;
   if (WDW.totalsOpen()) $('bar').hidden = !raids;
-  $('whole-raids').textContent = `Raids (${raids})`;
+  $('whole-raids').replaceChildren('Raids', el('small', '', String(raids)));
 }
 function openTab(name) {
   tab = name;

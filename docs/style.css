@@ -21,7 +21,8 @@ h2 { font-size: 18px; line-height: 1.3; }
 /* The header every page has. It scrolls away, so that only the bar under it takes up room. */
 #top { background: linear-gradient(#1a1d23, #121418); border-bottom: 1px solid #000; }
 #top > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 26px; max-width: 1040px; min-height: 58px; margin: 0 auto; padding: 0 16px; }
-#home { display: flex; align-items: center; gap: 10px; font: 700 23px/1 Philosopher, system-ui, sans-serif; color: var(--gold); text-decoration: none; }
+/* As wide as the space before the guild's own tabs (totals.css). */
+#home { display: flex; align-items: center; gap: 10px; width: 196px; font: 700 23px/1 Philosopher, system-ui, sans-serif; color: var(--gold); text-decoration: none; }
 #home img { border-radius: 5px; }
 #home:hover { color: #fff; }
 #pages { display: flex; align-self: stretch; gap: 2px; }
@@ -29,7 +30,10 @@ h2 { font-size: 18px; line-height: 1.3; }
 #pages a:hover { background: #ffffff0d; }
 #pages a[aria-current] { color: var(--gold); border-color: var(--gold); }
 #to-guild { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#top #new { margin: 0 0 0 auto; font-size: 16px; padding: 4px 12px; }
+.top-buttons { display: flex; gap: 8px; margin-left: auto; }
+.top-buttons button { margin: 0; font-size: 16px; padding: 4px 12px; white-space: nowrap; }
+/* Options are a raid's or the guild's, which have the bar under this. */
+body:has(#bar[hidden]) #export { display: none; }
 /* The start page has the places to read from open already. */
 body:not(.loaded) #new { display: none; }
 #start { display: flex; flex-wrap: wrap; gap: 18px 32px; align-items: center; justify-content: space-between; }
@@ -41,7 +45,7 @@ body:not(.loaded) #new { display: none; }
 #start.known h1 { font: 34px/1.15 Philosopher, system-ui, sans-serif; }
 #start.known #start-guild { padding: 15px 28px; font-size: 23px; }
 .known + #wanted + .sources { margin-top: 20px; }
-.guest, .shared .own, .shared .sources, .shared #counts, .shared .bar-buttons, .shared #new, .shared #pages, .shared #back, body:not(.wanted) #wanted, .loaded #wanted, .wanted .sources, .wanted #start, .wanted #kept-here { display: none; }
+.guest, .shared .own, .shared .sources, .shared #counts, .shared .top-buttons, .shared #pages, .shared #back, body:not(.wanted) #wanted, .loaded #wanted, .wanted .sources, .wanted #start, .wanted #kept-here { display: none; }
 .shared .guest { display: block; margin-left: auto; font-size: 14px; }
 .about h2 { margin: 28px 0 8px; font-size: 20px; color: var(--gold); }
 main.about { max-width: 760px; }
@@ -169,10 +173,8 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 #zone { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #counts { min-width: 0; max-width: 230px; overflow: hidden; text-overflow: ellipsis; padding: 0; font: inherit; color: var(--soft); text-shadow: none; background: none; border: 0; box-shadow: none; text-decoration: underline dotted; text-underline-offset: 3px; }
 #counts:hover { color: var(--text); }
-.bar-buttons { display: flex; gap: 8px; margin-left: auto; }
 #made { display: block; color: var(--soft); }
 #made:empty { display: none; }
-.bar-buttons button { font-size: 16px; padding: 4px 12px; white-space: nowrap; }
 .opens::after { content: ""; display: inline-block; flex: none; width: 7px; height: 7px; margin: 0 1px 3px 9px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .drop { position: fixed; inset: calc(var(--bar, 52px) + 4px) auto auto 8px; margin: 0; padding: 10px; max-width: calc(100vw - 16px); max-height: calc(100dvh - var(--bar, 52px) - 16px); overflow-y: auto; color: var(--text); background: var(--panel); border: 1px solid #6b6654; border-radius: 6px; box-shadow: 0 0 0 1px #000, 0 12px 40px #000; }
 #exports { width: 330px; }
@@ -443,7 +445,6 @@ footer .addon { display: flex; flex-wrap: wrap; justify-content: center; gap: 4p
 /* A phone on its side has no height to spare. */
 @media (max-height: 460px) { #bar { position: static; } }
 @media (max-width: 640px) {
-  .bar-buttons button { font-size: 15px; padding: 3px 9px; }
   #day:has(+ #counts:not([hidden]):not(:empty)) { display: none; }
   .mass-row { grid-template-columns: 30px 36px minmax(0, 1fr) auto; padding-bottom: 6px; }
   .mass-guild { grid-column: 3 / -1; }
@@ -453,12 +454,12 @@ footer .addon { display: flex; flex-wrap: wrap; justify-content: center; gap: 4p
   .stretch time { grid-column: 4; padding: 0 8px 4px 0; }
   .stretch label, .stretch > :first-child { grid-row: 1 / 3; }
   .stretch > div { padding-top: 4px; }
-  #top > div { min-height: 48px; padding: 6px 12px 0; }
-  #home { font-size: 20px; }
+  #top > div { gap: 0 8px; min-height: 48px; padding: 6px 12px 0; }
+  #home { width: auto; font-size: 20px; }
   #pages { order: 1; flex: 1 0 100%; height: 40px; }
   #pages a { padding: 3px 9px 0; font-size: 17px; }
   #to-guild { flex: 0 1 auto; min-width: 0; }
-  #top #new { font-size: 15px; padding: 3px 9px; }
+  .top-buttons button { font-size: 14px; padding: 3px 8px; }
   #start.known { padding: 18px; }
   #start.known h1 { font-size: 28px; }
   #total { font-size: 25px; }
