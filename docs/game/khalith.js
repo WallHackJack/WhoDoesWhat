@@ -15,6 +15,7 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
   enc: ENC, id: 'khalith', name: 'Khalith the Dreadspinner', raid: 'Barrow Deeps', files: [], reach: 11, first: 1, pair: true, start: 9, dist: 21, // Arrax is big: they start a little off her middle, and the camera further back
   from: { 'Ruinous Blight': 'Broodweaver Arrax', 'Dreadful Pierce': 'Broodweaver Arrax', 'Melee': 'Broodweaver Arrax' },
   colors: { 'Fixate': '#ff7a1c', 'Coiled Gallows': '#d8c8a8', 'Dreadful Pierce': '#b57bff' }, art: { 'Fixate': FIXED, 'Coiled Gallows': COILED, 'Ruinous Blight': SICK, 'Dreadful Pierce': 1292327 },
+  live: /^Coiled Gallows$/, // for healers: worked out here. Her poison hits everybody as the log has it (healing.js)
   ground: (x, z) => (REPLAY.fight && parts() ? parts().high(x, z) : 0),
 
   // A pull nobody ever did, for a browser without one: their own timings.
@@ -32,7 +33,8 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
     for (const t of pierces) cast(t - 2, t, 'Dreadful Pierce', 1, 0); for (const t of blights) casts.push([t, 'done', 'Ruinous Blight', 1, null]);
     // whom she is after; two of them are caught
     const auras = [[1, 7], [22, 5], [43, 3, 1], [55, 6], [76, 8], [97, 4], [118, 9, 1], [130, 2], [151, 7]].map(([t, who, bad]) => { if (bad) cast(t + 7, t + 11, 'Coiled Gallows', 0, who); return [who, 'Fixate', t, bad ? t + 7 : Math.min(t + 20, LEN), 1, 0, []]; });
-    casts.sort((a, b) => a[0] - b[0]); for (let t = 2; t < LEN; t += 2.2) hurt.push([t, 0, 1100, 0, 0, 1]); for (const t of pierces) hurt.push([t, 0, 2650, spell('Dreadful Pierce'), 0, 1]);
+    casts.sort((a, b) => a[0] - b[0]); for (let t = 2; t < LEN; t += 2.2) hurt.push([t, 0, 600, 0, 0, 1]); for (const t of pierces) hurt.push([t, 0, 1850, spell('Dreadful Pierce'), 0, 1]);
+    for (const t of blights) G.CREW.forEach((_, i) => { for (let k = 0, n = 1 + Math.floor(R.hash(t + i) ** 2 * 5); k <= n; k++) if (t + .5 + k * 3 < LEN) hurt.push([t + .5 + k * 3, i, k ? 210 : 1480, spell('Ruinous Blight'), 0, 1]); }); hurt.sort((a, b) => a[0] - b[0]);
     return { id: 'khalith', name: 'Khalith the Dreadspinner', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Khalith the Dreadspinner', max: 308642, from: 0, to: LEN, died: true, at: still(14.1, -13.2, -1) }, { name: 'Broodweaver Arrax', max: 462964, from: 0, to: LEN, died: true, at: still(...A, LOOK) }], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras };
   },
 
@@ -64,7 +66,7 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
     // ---- Coiled Gallows ----
     const up = (q, t) => .6 * ease((t - q.spun + .3) / .8) + L.hung(q, t);
     function coil(who, t) {
-      const p = pos(who), G = webs.find((u) => !L.cages.some((q) => q.G === u)); fix.to = t; fix = null; if (!G) { calling = t + 1; return; }
+      const p = pos(who), G = webs.find((u) => !L.cages.some((q) => q.G === u)); fix.to = t; fix.caught = !!G; fix = null; if (!G) { calling = t + 1; return; }
       web = { G, who, caught: who, began: t, spun: t + 4, dies: 1e9, died: false, g: { x: p.x, z: p.z }, next: t + 5, cut: [] }; L.cages.push(web); khalith.acts.push({ act: 'spin', t, to: t + 4 });
       if (who === me) { delete g.P.ills.Fixate; g.P.held = { to: 1e9, y: 0 }; } else { const m = g.mates[who]; m.root = 1e9; m.lure = m.fly = null; }
     }
@@ -77,7 +79,7 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
         // two of the others turn to it, whoever is near, those who hit from afar first; a raid that makes mistakes is slower about it, as in the logs
         q.wait = flawless ? 1.5 : 2 + Math.random() * 5; const far = (i) => dist(pos(i), q.g) + (raid[i].role === 'ranged' ? 0 : 9); q.cut = living().filter((i) => i !== me && i !== who && /melee|ranged/.test(raid[i].role) && !cageOf(i)).sort((a, b) => far(a) - far(b)).slice(0, 2); }
       if (!q.up) return; if (who === me) g.P.held.y = up(q, t);
-      if (t >= q.next) { q.next += 1; const n = SQUEEZE * (.94 + Math.random() * .1); if (who === me) wound(n, 'Coiled Gallows'); else { const m = g.mates[who]; tell({ mate: who, n: Math.round(n), name: 'Coiled Gallows' }); if (random) { m.hurt += .11; if (m.hurt >= 1) m.dead = { t }; } } }
+      if (t >= q.next) { q.next += 1; const n = SQUEEZE * (.94 + Math.random() * .1); if (who === me) wound(n, 'Coiled Gallows'); else { const m = g.mates[who]; if (g.H) return g.H.hurt(who, n, 'Coiled Gallows'); tell({ mate: who, n: Math.round(n), name: 'Coiled Gallows' }); if (random) { m.hurt += .11; if (m.hurt >= 1) m.dead = { t }; } } }
     }
     // cut down, or whoever was in it is dead: then their bones drop out
     function open(q, t, died = false) {
@@ -105,7 +107,7 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
         if (!g.called) { const c = choose(); if (!c) return; g.called = { ...c, t }; khalith.acts.push({ act: 'hiss', t: t + 1 }); }
         const c = g.called, p = pos(c.who); K.f = R.turn(K.f, Math.atan2(-(p.z - K.z), p.x - K.x), Math.min(1, g.dt * 6)); if (t < c.t + 1) return;
         g.called = null; if (dead(c.who) || cageOf(c.who)) { calling = t; return; }
-        fix = { who: c.who, bad: c.bad, from: t, to: t + 20 }; last = c.who; L.fix.push(fix); if (c.who === me) g.P.ills.Fixate = { from: t, to: t + 20, art: FIXED }; return; }
+        fix = { who: c.who, bad: c.bad, from: t, to: t + 20 }; last = c.who; L.fix.push(fix); if (c.who === me) { const q = fix; g.P.ills.Fixate = { from: t, to: t + 20, art: FIXED }; g.asked('Fixate', { to: t + 20, ok: () => (q.caught ? false : q.to < t + 19 ? null : true) }); } return; }
       if (t >= fix.to || dead(fix.who)) { fix.to = Math.min(fix.to, t); if (fix.who === me) delete g.P.ills.Fixate; fix = null; calling = t; return; }
       const p = pos(fix.who), d = dist(p, K); if (d <= CATCH) return coil(fix.who, t);
       // somebody keeps a snare on her a good half of the time
@@ -116,7 +118,7 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
         if (!q.out) { q.out = true; if (fallen[1]) { q.done = true; continue; } q.to = raid.map((_, i) => (dead(i) ? null : q.t + .15 + dist(pos(i), a) / 30)); q.hit = raid.map(() => false); L.blight.push({ t: q.t, to: q.to }); arrax.acts.push({ act: 'blight', t: q.t }); g.shake = { at: g.now, k: .3 }; }
         if (q.done) continue; q.done = t > q.t + 3; q.to.forEach((land, i) => { if (land === null || q.hit[i] || t < land) return; q.hit[i] = true; const ends = t + 2 + Math.random() ** 2 * 12;
           if (i === me) { wound(1922 * soak(), 'Ruinous Blight', true); if (!P.dead) P.ills['Ruinous Blight'] = { from: t, to: ends, next: t + 3, every: 3, n: 250, art: SICK }; }
-          else if (!dead(i)) { const n = 1922 * soak(), m = g.mates[i]; tell({ mate: i, n: Math.round(n), name: 'Ruinous Blight' }); if (random) m.hurt = Math.max(m.hurt, Math.min(.6, m.hurt + n / raid[i].max * .7)); }
+          else if (!dead(i) && !g.H) { const n = 1922 * soak(), m = g.mates[i]; tell({ mate: i, n: Math.round(n), name: 'Ruinous Blight' }); if (random) m.hurt = Math.max(m.hurt, Math.min(.6, m.hurt + n / raid[i].max * .7)); }
           L.sick.push({ who: i, from: t, to: ends, stacks: 0 }); }); }
       const s = P.ills['Ruinous Blight'], mine = L.sick.findLast((q) => q.who === me); if (mine && !s && mine.to > t) mine.to = t; // cleansed by the player's own hand
     }
