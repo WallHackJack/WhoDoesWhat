@@ -584,6 +584,16 @@ sheet('restodruid', 'Druid', 'Restoration', 'Restoration Druid', 'healer', {
 
 const SEALS = ['Command', 'Righteousness', 'Fury', 'Wisdom', 'Light', 'the Crusader', 'Justice'].map((s) => 'Seal of ' + s);
 const JUDGED = WDW.JUDGED = ['Judgement of Wisdom', 'Judgement of the Crusader', 'Judgement of Light'];
+// Judged by damage, not time: on whatever the raid is hitting, whichever judgement it is (Jack).
+const judging = (weight, zero, full, by) => ({
+  key: 'judged', name: 'Damage on a judged target', weight, zero, full, show: percent,
+  get(look, within) {
+    // A few seconds to get the first one up.
+    const got = WDW.damageUnder(look.detail, JUDGED, { by: by === 'me' ? look.who : undefined, when: without(look.alive, [[0, 6]]) });
+    return got.all && length(within) ? { value: got.share, missed: got.missed, all: got.all } : null;
+  },
+  fix: (m) => `Keep a judgement on whatever the raid is hitting: ${percent(1 - m.value)} of its damage went into something without ${by === 'me' ? 'one of yours' : 'one'}.` + (m.missed.length ? ` Most of that was on ${m.missed[0][0]}.` : ''),
+});
 const SEAL = { name: 'Seal up', on: 'self', spells: SEALS, each: true, named: ['Seals', 'seal'] };
 const GROUND = own('Consecration', 8, { ground: true }), WRATH = { name: 'Hammer of Wrath', spells: ['Hammer of Wrath'], ticks: true, says: 'Under 20% health' };
 const SEALED = (weight) => worn('seal', 'Seal up', SEALS, weight, 0.6, 0.98), JUDGES = rate('judgement', 'Judgements', 'Judgement', 18, 3.5, 7.4, ready('Judgement'));
@@ -593,7 +603,7 @@ sheet('retribution', 'Paladin', 'Retribution', 'Retribution Paladin', 'damage', 
   bars: [WRATH, press('Judgement', 8), SEAL, onSelf('Echo of Command', { proc: true, stacks: 3, says: 'From swings with Seal of Command up' }), press('Holy Strike', 10, { says: 'Six seconds for a Protection paladin' }), GROUND, own('Holy Shock', 10), onSelf('Vengeance', { stacks: 5 }), FAVOR, ELUNE, BREADTH, POTION],
   marks: [
     JUDGES, rate('strike', 'Holy Strikes', 'Holy Strike', 18, 2.8, 5.9, ready('Holy Strike')), rate('consecration', 'Consecrations', 'Consecration', 16, 2.2, 6.7, ready('Consecration')),
-    SEALED(10), finish('Hammer of Wrath', 10, 1.5, 8.5), worn('vengeance', 'Vengeance', 'Vengeance', 6, 0.6, 0.97, { own: true }), shared('judged', 'Judgement debuff', JUDGED, 6, 0.5, 0.98),
+    SEALED(10), finish('Hammer of Wrath', 10, 1.5, 8.5), worn('vengeance', 'Vengeance', 'Vengeance', 6, 0.6, 0.97, { own: true }), judging(8, 0.3, 0.9),
     rate('shock', 'Holy Shocks', 'Holy Shock', 8, 2, 5.4, ready('Holy Shock'), { only: (look) => look.casts(['Holy Shock']).length >= 3 }), big(12, [FAVOR, ELUNE, POTION]),
   ],
   medals: [['Order in court', 'judgement', 7.4, 'A Judgement every time it was ready']],
@@ -604,7 +614,7 @@ sheet('paladintank', 'Paladin', 'Protection', 'Protection Paladin', 'tank', {
   marks: [
     rate('strike', 'Holy Strikes', 'Holy Strike', 18, 4, 8.7, ready('Holy Strike')), JUDGES, rate('consecration', 'Consecrations', 'Consecration', 16, 2.5, 7, 'Keep Consecration under the boss.'),
     rate('shield', 'Holy Shields', 'Holy Shield', 14, 2, 5.4, ready('Holy Shield'), { only: (look, kit) => tanked(look) && knows('Holy Shield')(look, kit) }), worn('shieldsworn', 'Shieldsworn', 'Shieldsworn', 10, 0.45, 0.85, { own: true }), SEALED(8),
-    shared('judged', 'Judgement debuff', JUDGED, 6, 0.5, 0.98), big(12, [own('Swift Judgement', 60), POTION]),
+    judging(8, 0.3, 0.9), big(12, [own('Swift Judgement', 60), POTION]),
   ],
   medals: [['Holy ground', 'consecration', 7, 'Consecration nearly every time it was ready']],
 });
@@ -612,7 +622,7 @@ sheet('holypaladin', 'Paladin', 'Holy', 'Holy Paladin', 'healer', {
   within: alive,
   bars: [{ name: 'Flash of Light', spells: ['Flash of Light'], ticks: true }, { name: 'Holy Light', spells: ['Holy Light'], ticks: true }, proc('Infusion of Light', 'A quicker Holy Light', { tuck: 'Holy Light', loose: true }), own('Holy Shock', 10), own("Light's Vigil", 10), SEAL, FAVOR, SERENITY, KNOWLEDGE, POTION, RUNE],
   marks: [
-    tending(60, 0.25, 0.54), kept('judged', 'Judgement debuff', JUDGED, 12, 0.1, 0.8, 10), reserves(25, [FAVOR, POTION]),
+    tending(60, 0.25, 0.54), judging(12, 0.1, 0.8, 'me'), reserves(25, [FAVOR, POTION]),
   ],
 });
 
