@@ -1,13 +1,13 @@
 /* The opening screen (menu.js): the boss on the left, everything to choose on the right. */
-#menu{--hue:#7a2fd0;position:absolute;inset:0;overflow:auto;background:radial-gradient(60vw 70vh at 27% 42%,color-mix(in srgb,var(--hue) 55%,#0000),#0000 70%),linear-gradient(#0b0912,#07060c)}#menu[data-boss=chillhowl]{--hue:#2374c4}
+#menu{--hue:#7a2fd0;position:absolute;inset:0;overflow:auto;background:radial-gradient(60vw 70vh at 27% 42%,color-mix(in srgb,var(--hue) 55%,#0000),#0000 70%),linear-gradient(#0b0912,#07060c)}#menu[data-boss=chillhowl]{--hue:#2374c4}#menu[data-boss=dellynar]{--hue:#5a3fd6}#menu[data-boss=khalith]{--hue:#a8481c}
 #scene{position:fixed;inset:0;pointer-events:none}
 #setup{position:relative;min-height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(50vw,720px));gap:clamp(12px,2vw,40px);padding:clamp(14px,2.6vh,36px) clamp(16px,2.4vw,48px)}
 #boss{align-self:end}#place{margin:0;font:700 clamp(16px,1.5vw,22px) Philosopher,Georgia,serif;color:#d9cfee;text-shadow:0 1px 4px #000}
 #menu h2{text-align:left;font-size:clamp(38px,4.7vw,84px);line-height:1;margin:0 0 clamp(10px,2vh,22px);text-shadow:0 3px 0 #000,0 0 28px #000}
 #menu h3{margin:0 0 6px;font-size:17px;line-height:1.2;color:#e6dcc0}
-.picks{display:flex;align-items:center;gap:clamp(12px,1.4vw,24px)}#open-bosses{display:flex;gap:12px}#later-bosses{display:grid;grid-template-columns:repeat(7,clamp(28px,2.7vw,42px));gap:4px}
+.picks{display:flex;flex-direction:column;align-items:start;gap:clamp(10px,1vw,16px)}#open-bosses{display:flex;flex-wrap:wrap;gap:10px}#later-bosses{display:grid;grid-template-columns:repeat(12,clamp(26px,2.3vw,36px));gap:4px}
 #menu input[type=radio]{position:absolute;opacity:0;pointer-events:none}#menu label{position:relative;cursor:pointer}#menu img{display:block}
-#open-bosses img{width:clamp(78px,7.4vw,124px);aspect-ratio:1;border-radius:8px;border:2px solid #000;outline:2px solid #7d6a3c;background:#000;filter:brightness(.62) saturate(.7);transition:transform .15s,filter .15s}
+#open-bosses img{display:block;width:clamp(60px,5.6vw,94px);aspect-ratio:1;border-radius:8px;border:2px solid #000;outline:2px solid #7d6a3c;background:#000;filter:brightness(.62) saturate(.7);transition:transform .15s,filter .15s}
 #open-bosses label:hover img{filter:none}#open-bosses :checked+img{outline:3px solid var(--gold);filter:none;transform:translateY(-6px);box-shadow:0 0 26px 4px var(--hue),0 8px 18px #000}
 /* what can't be played yet: dim, with a padlock in the corner */
 .locked{position:relative;display:block;cursor:not-allowed}.locked img{filter:grayscale(.65) brightness(.6)}.locked:hover img{filter:grayscale(.3) brightness(.8)}#later-bosses img{width:100%;aspect-ratio:1;border-radius:4px;border:1px solid #000;outline:1px solid #4b4558}
@@ -26,5 +26,5 @@
 .two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(10px,1.4vw,24px)}
 #go{min-height:clamp(52px,8vh,76px);font-size:clamp(26px,3.6vh,38px);background:linear-gradient(#b51d17,#6d0c08 55%,#8c1410);border:1px solid #000;outline:2px solid #c9a65a;outline-offset:-3px;text-shadow:0 2px 3px #000}#go:hover:enabled{filter:brightness(1.25)}
 #menu label:has(:focus-visible)>img,#menu :focus-visible+span,#raiders label:has(:focus-visible){outline:2px solid #fff}#go:focus-visible{outline-color:#ffe58a}
-@media (max-width:900px){#setup{grid-template-columns:minmax(0,1fr)}#boss{padding-top:34vh}#scene{position:absolute;height:100dvh}.picks{align-items:start;flex-wrap:wrap}.row{flex-wrap:wrap}.row select,.row .either{flex-basis:100%}.two{grid-template-columns:1fr}#raiders b{font-size:13px}.class b{font-size:0}}
+@media (max-width:900px){#setup{grid-template-columns:minmax(0,1fr)}#boss{padding-top:34vh}#scene{position:absolute;height:100dvh}#later-bosses{grid-template-columns:repeat(9,28px)}.row{flex-wrap:wrap}.row select,.row .either{flex-basis:100%}.two{grid-template-columns:1fr}#raiders b{font-size:13px}.class b{font-size:0}}
 @media (min-width:901px) and (max-height:740px){#setup{padding-block:10px}#panel{gap:8px;padding-block:10px}#menu h3{margin-bottom:3px;font-size:15px}#specs{gap:3px}.class{gap:3px}.class img{width:clamp(26px,4.4vh,32px)}.locked::before{width:5px;height:5px;bottom:7px}.locked::after{width:9px;height:7px}#raiders>*{padding:4px 4px 2px;gap:1px}#raiders img{width:30px}.row{margin-bottom:6px}#menu select,#again,.either span{min-height:34px;font-size:15px}.either span{padding:1px 6px;font-size:15px}#go{min-height:46px;font-size:26px}}
