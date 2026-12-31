@@ -2,7 +2,7 @@
 REPLAY.setup = (F) => {
 'use strict';
 const { cl, ease, lerp, env, hash } = REPLAY, { raid, at, units, spot, done, starts, begun, volleys, hurtBy, D, slice } = F, PI = Math.PI, [cat, syl] = units;
-const BIG = 1.22; // both stand taller than the raid around them
+const BIG = .82; // sized by the melee, who hit both from about 3 yards
 const NEVER = 1e9, aura = F.auras('Lightning Aura')[0] || { from: NEVER, to: NEVER }, mounted = aura.from + 2, n0 = Math.round((mounted + 1) * 20); // two seconds into his Lightning Aura she is on his back: from here on the log has both on the same spot
 for (const k of ['x', 'z', 'd', 'v']) for (let n = n0; n < syl.g[k].length; n++) syl.g[k][n] = cat.g[k][n];
 const R1 = (t) => t > mounted, fist = (t) => R1(t) ? 'R' : '', sort = (a) => a.sort((p, q) => p.t - q.t);
@@ -137,8 +137,8 @@ return {
       marks.put(b.x, b.z, 9, 3, '#2f9dff', .5 * on); marks.put(b.x, b.z, 9, 1, '#62ccff', .55 * on, .16); const f = Math.floor(t * 16);
       for (let k = 0; k < 5; k++) { let r = 9; const a0 = hash(k + f * .37) * 6.283; for (let i = 0; i < 16; i++) { r += (hash(i + k * 9 + f) - .5) * 1.1; const a = a0 + i * .055; glow.put(b.x + Math.cos(a) * r, .4 + hash(i + f) * .7, b.z + Math.sin(a) * r, .75, i % 2 ? '#ffffff' : '#4fc0ff', .9 * on); } }
       for (let i = 0; i < 26; i++) { const u = (t * 1.3 + hash(i)) % 1, a = hash(i + .3) * 6.283, r = 3.6 + hash(i + .8) * 1.5; glow.put(b.x + Math.cos(a) * r, 1 + u * 8 + lc, b.z + Math.sin(a) * r, .5, '#8fdcff', (1 - u) * on); } }
-    for (const z of zaps) { const q = t - z.t; if (q < 0 || q > .42) continue; const a = 1 - q / .42; marks.put(b.x, b.z, 10, 4, '#8fdcff', a, ease(q * 3)); for (const h of z.hits) { bolt([b.x, 6 + lc, b.z], body(h[1]), h[1], a); glow.put(...body(h[1]), 3 * a, '#59c4ff', a); } }
-    if (t > aura.from - .1 && t < aura.from + 1.4) { const q = t - aura.from, a = 1 - cl(q / 1.4); for (let k = 0; k < 4; k++) bolt([b.x + (hash(k) - .5) * 9, 26, b.z + (hash(k + 4) - .5) * 9], [b.x, 6, b.z], k * 7, a, 1); marks.put(b.x, b.z, 18, 4, '#8fdcff', a * 1.3, ease(q)); }
+    for (const z of zaps) { const q = t - z.t; if (q < 0 || q > .42) continue; const a = 1 - q / .42; marks.put(b.x, b.z, 10, 4, '#8fdcff', a, ease(q * 3)); for (const h of z.hits) { bolt([b.x, 4.2 + lc, b.z], body(h[1]), h[1], a); glow.put(...body(h[1]), 3 * a, '#59c4ff', a); } }
+    if (t > aura.from - .1 && t < aura.from + 1.4) { const q = t - aura.from, a = 1 - cl(q / 1.4); for (let k = 0; k < 4; k++) bolt([b.x + (hash(k) - .5) * 9, 26, b.z + (hash(k + 4) - .5) * 9], [b.x, 4.2, b.z], k * 7, a, 1); marks.put(b.x, b.z, 18, 4, '#8fdcff', a * 1.3, ease(q)); }
     // Storm Leap
     for (const q of leaps) { if (t > q.s - .05 && t < q.t + .25) for (let i = 1; i < 26; i++) { const w = t - i * .022; if (w < q.s || w > q.t) continue; const p = at(cat.g, w); for (let j = 0; j < 2; j++) glow.put(p.x + (hash(i + j * 40) - .5) * 4, 4 + F.lift(0, w) + (hash(i + j * 40 + .5) - .5) * 3, p.z + (hash(i + j * 40 + .7) - .5) * 4, 2 - i * .05, j ? '#ffffff' : '#4fb8ff', .75 - i * .026); }
       const w = t - q.t; if (w < 0 || w > 1.5) continue; const a = 1 - w / 1.5; marks.put(q.x, q.z, 11, 4, '#a6e4ff', 1.3 * a, ease(w * 2.2)); marks.put(q.x, q.z, 13, 3, '#3f9dff', a); if (w < .45) for (let k = 0; k < 9; k++) { const an = k / 9 * 6.283 + q.t, l = 9 + hash(k + q.t) * 2; bolt([q.x, .6, q.z], [q.x + Math.cos(an) * l, .5, q.z + Math.sin(an) * l], k * 11, 1 - w / .45, .75); }
