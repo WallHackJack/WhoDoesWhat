@@ -183,7 +183,7 @@ G.sim = (plan, how) => {
     if (P.pushed) { const k = Math.min(1, (t - P.pushed.t) / P.pushed.time); if (k >= 1) P.pushed = null; else { fx = Math.cos(P.pushed.a) * P.pushed.v * (1 - k * .4); fz = -Math.sin(P.pushed.a) * P.pushed.v * (1 - k * .4); } }
     else if (P.root < t && (fwd || side)) { const n = Math.hypot(fwd, side), sp = (fwd < 0 ? 4.5 : RUN) * (P.buffs.Sprint ? 1.7 : 1) * (P.stealth && !P.buffs.Sprint ? .8 : 1) * (night(t) ? 1 : 1); fx = (c * fwd - s * side) / n * sp; fz = (s * fwd + c * side) / n * sp; if (P.stealth === 'Shadowmeld') P.stealth = false; }
     // A jump keeps going where it was going: half the speed it began with, half what the keys said in its first 0.2 seconds.
-    if (P.pushed) P.leap = null; else if (P.leap) { const q = P.leap; if (q.dt < .2) { q.dt += dt; q.sx += fx * dt; q.sz += fz * dt; } const n = q.dt || 1; fx = (q.x + (q.dt ? q.sx / n : q.x)) / 2; fz = (q.z + (q.dt ? q.sz / n : q.z)) / 2; }
+    if (P.pushed) P.leap = null; else if (P.leap) { const q = P.leap; if (q.dt < .2) { q.dt += dt; q.sx += fx * dt; q.sz += fz * dt; } const k = Math.min(1, q.dt / .2) / 2, n = q.dt || 1; fx = lerp(q.x, q.sx / n, k); fz = lerp(q.z, q.sz / n, k); }
     let x = P.x + fx * dt, z = P.z + fz * dt; const r = Math.hypot(x - MX, z - MZ); if (r > RIM) { x = MX + (x - MX) * RIM / r; z = MZ + (z - MZ) * RIM / r; }
     for (const u of statues) { const p = F.at(u.g, t), d = Math.hypot(x - p.x, z - p.z); if (d < 3.2) { x = p.x + (x - p.x) * 3.2 / (d || 1); z = p.z + (z - p.z) * 3.2 / (d || 1); } }
     if (G.ground(x, z) > P.y + 1) { x = P.x; z = P.z; } const step = Math.hypot(x - P.x, z - P.z); P.v = step / (dt || 1); P.back = fwd < 0; P.d += step * (fwd < 0 ? -1 : 1); P.x = x; P.z = z; const y = G.ground(x, z);
