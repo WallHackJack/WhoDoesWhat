@@ -14,10 +14,10 @@ G.awards = (g) => {
   let open, done, missed, luck, away, tags, failed;
   const wipe = () => { open = []; done = []; missed = 0; failed = []; luck = []; away = null; tags = []; box.textContent = ''; }; wipe();
   const tag = (kind, text) => { const e = document.createElement('p'); e.className = kind; e.textContent = text; box.append(e); tags.push({ e, to: g.now + LIVE }); if (tags.length > 3) tags.shift().e.remove(); };
-  const lift = () => Math.min(MOST, done.length), good = (q) => { const was = lift(); done.push({ ...q, t: g.t }); tag('asked', `${q.name}${lift() > was ? ' +1' : ''}`); };
-  const unlucky = (name, line, title) => { luck.push({ name, line, title, t: g.t }); tag('luck', line); };
+  const lift = () => Math.min(MOST, done.length), good = (q) => { const was = lift(); done.push({ ...q, t: g.time() }); tag('asked', `${q.name}${lift() > was ? ' +1' : ''}`); };
+  const unlucky = (name, line, title) => { luck.push({ name, line, title, t: g.time() }); tag('luck', line); };
   g.hears.push((kind, o) => {
-    if (kind === 'reset') wipe();
+    if (kind === 'reset') wipe(); else if (kind === 'again') { tags = []; box.textContent = ''; } // the clock starts over, what the last fight earned stays
     else if (kind === 'asked') { if (o.one && open.some((q) => q.name === o.name)) return; open.push({ by: [o.name], ...o, to: o.to ?? g.t }); }
     else if (kind === 'hurt') { if (o.tick) return; const l = open.filter((q) => !q.lost && q.by.includes(o.name)).sort((a, b) => a.to - b.to)[0]; if (l) l.hit = true; }
     else if (kind === 'unlucky') unlucky(o.name, o.line, o.title);
@@ -32,7 +32,7 @@ G.awards = (g) => {
   return {
     update() {
       if (!g.over || g.over === 'won' && away) watch();
-      open = open.filter((q) => { if (g.over) return false; if (!q.hit && g.t < q.to) return true; const ok = q.hit ? false : q.ok ? q.ok() : true; if (ok) good(q); else if (ok === false) { missed++; failed.push({ name: q.name, t: g.t }); } return false; });
+      open = open.filter((q) => { if (g.over) return false; if (!q.hit && g.t < q.to) return true; const ok = q.hit ? false : q.ok ? q.ok() : true; if (ok) good(q); else if (ok === false) { missed++; failed.push({ name: q.name, t: g.time() }); } return false; });
       tags = tags.filter((q) => { if (g.now < q.to) return true; q.e.remove(); return false; });
     },
     lift,
