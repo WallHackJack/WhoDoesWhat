@@ -14,7 +14,8 @@ globalThis.REPLAY = globalThis.REPLAY || {};
     if (parent === window || !/^[a-z-]+$/.test(fight)) { parent === window && location.replace('../'); return; }
     await load('util.js');
     const { pull, pictures, face, faces, keep } = await parent.WDW.replayPull(window), own = {};
-    R.load = load;
+    // A raid of up to 40 in Onyxia's large lair is too much for the detailed raiders: there the plain ones (raiders.js) stay.
+    R.load = (src) => fight === 'onyxia' && /^fig/.test(src) ? Promise.reject(new Error('plain raiders here')) : load(src);
     R.pull = pull;
     R.keep = keep;
     R.over = () => parent.WDW.replayOver(window);
