@@ -249,17 +249,21 @@ WDW.pricedRaid = async (id, copper) => {
   const raid = raids.find((r) => r.id === id);
   if (raid && raid.copper !== copper) { await amend(raid, { copper }); draw(); }
 };
-// Who was in one and what as (`rosterOf` in tempo.js), worked out once and kept with it. Empty where
-// that can't be told.
-WDW.rosterFor = async function (id) {
+// Who was in one and what as (`rosterOf` in tempo.js), and the codes of its Warcraft Logs reports:
+// { roster, codes }, worked out once and kept with it. Empty where that can't be told.
+WDW.factsOf = async function (id) {
   const raid = raids.find((r) => r.id === id);
-  if (!raid || raid.kind === 'need') return [];
-  if (!raid.roster) {
-    let roster = [];
-    try { roster = WDW.rosterOf((await WDW.unpackRaid(await bytesOf(id))).result); } catch (e) { console.warn(e); }
-    await amend(raid, { roster });
+  if (!raid || raid.kind === 'need') return { roster: [], codes: (raid && raid.codes) || [] };
+  if (!raid.roster || !raid.codes) {
+    let roster = [], codes = [];
+    try {
+      const { result, importText } = await WDW.unpackRaid(await bytesOf(id));
+      roster = WDW.rosterOf(result);
+      codes = lesser(raid) ? await WDW.codesIn(result, importText) : [];
+    } catch (e) { console.warn(e); }
+    await amend(raid, { roster, codes });
   }
-  return raid.roster;
+  return raid;
 };
 WDW.keptBytes = bytesOf;
 // Every raid once, as its copies, the best first.

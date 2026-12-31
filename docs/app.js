@@ -614,7 +614,7 @@ async function readFiles(files) {
 }
 
 // For many logs at once (mass.js).
-WDW.reading = { run, say, importMany, progress, sameFile, isLog, workOut: (raid, range) => workOut([{ raid, range }], undefined, JUJU_NOTE).then(([one]) => one), keep: (one) => keepWorked([one]) };
+WDW.reading = { run, say, importMany, fill, progress, sameFile, isLog, workOut: (raid, range) => workOut([{ raid, range }], undefined, JUJU_NOTE).then(([one]) => one), keep: (one) => keepWorked([one]) };
 
 const alreadyIn = (names) => `${names.join(' and ')} added nothing: the other logs already cover that time.`;
 
@@ -722,6 +722,30 @@ async function readReport(report, again) {
   });
   if (skipped.length) sayHad({ host: report.host, codes: skipped }, [...had], report.codes.length, dungeons > 0);
   else if (ids.length === 1 && !$('link').value) await WDW.openKept(ids[0]);
+}
+// The raids that lack a log (request.js), from their Warcraft Logs reports, for this browser alone:
+// they stay "from Warcraft Logs", so no file made to send has them. What to go back to after signing
+// in waits in FILL.
+const FILL = 'wdw-fill';
+async function fill(codes) {
+  if (busy || !codes.length || !await WDW.askClientId()) return;
+  const report = { host: 'forever', codes };
+  if (WDW.signedIn(report.host)) return fillFrom(report);
+  sessionStorage.setItem(FILL, JSON.stringify({ hash: location.hash, codes }));
+  say('Taking you to Warcraft Logs to sign in…');
+  await WDW.signIn(report);
+}
+async function fillFrom(report) {
+  await run('Reading from Warcraft Logs…', async () => {
+    let n = 0;
+    const failed = await WDW.readReport(report, progress, async (raid) => {
+      if (!raid.pulls.length || !WDW.isAskedFor({ zone: raid.zone, at: raid.pulls[0].at })) return;
+      await keepParts([{ raid }], true, WCL_NOTE);
+      n++;
+    }, (i, all) => say(`Reading report ${i + 1} of ${all} from Warcraft Logs…`));
+    return [n ? `Read ${n} raid${n > 1 ? 's' : ''} from Warcraft Logs. ${n > 1 ? 'They still need' : 'It still needs'} a combat log.` : "The raids asked for weren't in those reports.",
+      ...(failed.length ? [`${failed.length} of ${report.codes.length} reports couldn't be read. ${[...new Set(failed.map((f) => f.error.message))].join(' ')}`] : [])].join(' ');
+  });
 }
 function pressing(text, press) {
   const b = el('button', '', text);
@@ -924,6 +948,14 @@ if (asked) {
   return say('The link is filled in. Press Read reports.');
 }
 const pending = WDW.pendingReport();
+// Signed in for the raids of a request: back to its page first, whatever became of it.
+const filling = JSON.parse(sessionStorage.getItem(FILL) || 'null');
+sessionStorage.removeItem(FILL);
+if (pending && filling && String(filling.codes) === String(pending.codes)) {
+  const back = async () => { history.replaceState(null, '', location.pathname + filling.hash); await openRequest(); };
+  if (!pending.back) { WDW.dropPending(); return back().then(() => say('Signing in to Warcraft Logs was not finished, so nothing was read.', true)); }
+  return WDW.finishSignIn().then(async (report) => { await back(); await fillFrom(report); }, async (error) => { await back(); say(error.message, true); });
+}
 // Whatever becomes of the sign-in, the links aren't lost.
 if (pending) $('link').value = pending.codes.map((code) => linkTo(pending.host, code)).join('\n');
 if (pending && !pending.back) {

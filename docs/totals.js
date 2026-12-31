@@ -57,6 +57,8 @@ async function codesIn(result, importText) {
   return named ? named[1].split(',') : result.codes || [];
 }
 
+WDW.codesIn = codesIn;
+
 // What the totals need of a raid's result, which is a small part of it.
 async function digest({ result, importText }) {
   return { report: WDW.fromReport(result), text: importText || '', codes: await codesIn(result, importText), all: usesOf(result.all), carried: named(result.carried, (a, b) => ({ ...a, ...b })), prices: result.prices || {},
@@ -290,7 +292,7 @@ function asking(guild, raids) {
   if (!guild || !raids.length) return [];
   const button = el('button', '', 'Request Logs Link'), n = raids.length;
   // Worked out ahead: a browser only lets a page copy right after a click.
-  (async () => { for (const raid of raids) await WDW.rosterFor(raid.id); })();
+  (async () => { for (const raid of raids) await WDW.factsOf(raid.id); })();
   button.type = 'button';
   button.addEventListener('click', async () => {
     button.disabled = true;
