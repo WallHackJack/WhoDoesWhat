@@ -186,6 +186,8 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
     scene.traverse((m) => { if (m.isMesh && Object.hasOwn(m, 'onBeforeRender') && !m.calm) { const f = m.onBeforeRender, spot = { position: new T.Vector3() }; m.onBeforeRender = (r, s) => f(r, s, spot); } });
     function draw(t) {
       if (g.over !== 'won') for (const q of L.globs) if (t > q.up && t < q.t) { const u = cl((t - q.up) / (q.t - q.up)); marks.put(q.x, q.z, GLOB, 0, '#c8f04a', .9 * ease((t - q.up) * 4), u); marks.put(q.x, q.z, GLOB, 1, '#c8f04a', .9, .12); }
+      // On her turn he lies about where the melee stand, between them and the camera: thinner for those close by.
+      if (!g.P.dead) g.veil = (g.veil ?? 1) + ((!g.over && g.t > 1 && !g.up(REPLAY.fight.units[0]) && Math.hypot(g.P.x - g.boss.x, g.P.z - g.boss.z) < 16 ? .3 : 1) - (g.veil ?? 1)) * .08;
       const w = g.word, s = w ? t - w.at : 9, on = s >= 0 && s < 1.7 && !g.P.dead && g.over !== 'won'; word.style.visibility = on ? 'visible' : 'hidden'; if (!on) return;
       if (word.textContent !== w.s) word.textContent = w.s; word.style.color = w.c; word.style.fontSize = cl(innerWidth * (w.small ? .026 : .042), 28, w.small ? 38 : 60) + 'px'; word.style.opacity = cl((1.7 - s) / .4); word.style.transform = `scale(${still ? 1 : 1 + (1 - ease(s / .16)) * .8})`;
     }
