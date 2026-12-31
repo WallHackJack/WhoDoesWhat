@@ -7,7 +7,7 @@ const slash = D.casts.filter((c) => c[2] === 'Infernal Slash' && c[1] === 'done'
 const rain = done('Rain of Chaos').map((t) => ({ t, e: t + 6 })), call = done('Marks of the Legion'), hell = units.filter((u) => u.name === 'Infernal');
 const on = (name) => D.auras.filter((a) => a[1] === name && a[0] >= 0 && a[2] > 0).map((a) => ({ who: a[0], from: a[2], to: a[3] })), chaos = on('Mark of Chaos'), doom = on('Mark of Doom'), burn = on('Infernal Slash');
 const boom = hurtBy('Mark of Doom').map((h) => ({ t: h[0], who: h[1] })), melee = hurtBy('Melee', 0).map((h) => h[0]).filter((t, i, a) => !i || t - a[i - 1] > .3);
-const storm = (t) => rain.reduce((m, q) => Math.max(m, env(t, q.t - .4, q.t + .5, q.e - .3, q.e + .9)), 0), G = '#7dff2a', G2 = '#d8ff7a', FALL = .85, WIDE = 1.2, LONG = 36;
+const storm = (t) => rain.reduce((m, q) => Math.max(m, env(t, q.t - .4, q.t + .5, q.e - .3, q.e + .9)), 0), G = '#7dff2a', G2 = '#d8ff7a', FALL = .85, DEMONS = { 'Fel Imp': 'felimp', 'Enraged Felguard': 'felguard', Felhunter: 'felhunter' }, WIDE = 1.2, LONG = 36;
 
 // ---- the real room: outline, doors and floor measured from the raid's map ----
 // Everything on the floor is drawn once, in yards, and used twice: painted on the 2D map and laid on the 3D floor as a picture.
@@ -69,7 +69,8 @@ return {
   casts: [...slash.map((q) => ({ unit: 0, name: 'Infernal Slash', from: q.s, to: q.t })), ...rain.map((q) => ({ unit: 0, name: 'Rain of Chaos', from: q.t, to: q.e, channel: true }))],
   marks: rain.map((q) => ({ name: 'Rain of Chaos', from: q.t, to: q.e })),
   shakes: [...slash.map((q) => ({ t: q.t, k: 1.2 })), ...hell.map((u) => ({ t: u.from, k: .9 })), ...rain.map((q) => ({ t: q.t, k: .5 }))],
-  unit: (u) => u.i ? { model: 'infernal', show: [u.from - FALL, 1e9], acts: [{ act: 'land', t: u.from }, ...done('Hellfire', u.i).map((t) => ({ act: 'flare', t }))] }
+  // the game brings his demons (`live`); a replay has no pictures of them for its map yet
+  unit: (u) => u.live && DEMONS[u.name] ? { model: DEMONS[u.name], acts: [] } : u.i ? { model: 'infernal', show: [u.from - FALL, 1e9], acts: [{ act: 'land', t: u.from }, ...done('Hellfire', u.i).map((t) => ({ act: 'flare', t }))] }
     : { model: 'pitlord', acts: [...melee.map((t, i) => ({ act: i % 2 ? 'swipeL' : 'swipeR', t })), ...slash.map((q) => ({ act: 'slash', t: q.t })), ...call.map((t) => ({ act: 'mark', t })), ...rain.map((q) => ({ act: 'rain', t: q.t, to: q.e }))] },
   // Infernals come out of the sky
   lift: (u, t) => u && t < units[u].from ? 46 * Math.pow((units[u].from - t) / FALL, 1.2) : 0,
