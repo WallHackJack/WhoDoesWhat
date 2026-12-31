@@ -406,6 +406,7 @@ img.spell { border-radius: 3px; flex: none; }
 /* Whose totem it was, or most likely was. */
 .track > .up.likely { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--hue) 80%, #fff0) 0 6px, color-mix(in srgb, var(--hue) 45%, #fff0) 6px 12px); }
 .track .unpressed.blind { color: var(--soft); }
+.marked > .owner { z-index: 3; background: #000000d8; }
 .track > .owner { position: absolute; top: 50%; transform: translateY(-50%); margin-left: 5px; padding: 1px 5px; white-space: nowrap; color: #fff; font: 600 12px/1.3 system-ui, sans-serif; background: #000000b8; border-radius: 3px; pointer-events: none; }
 .track > .gap { position: absolute; top: 0; bottom: 0; }
 .track > .gap:hover { background: #ff3b3026; }

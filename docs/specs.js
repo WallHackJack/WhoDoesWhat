@@ -12,7 +12,7 @@
 (function (WDW) {
 'use strict';
 
-const { percent, clock, marks: { kept, rate, capped, big, opener, upToTheEnd, lastPoints, tea, weaker, innervate, pressed, bark, BARKSKIN, INNERVATE, ELUNE, TEA, FRENZY, BREADTH }, spans: { union, cross, without, settled, length, inside } } = WDW;
+const { percent, clock, marks: { kept, rate, capped, big, opener, upToTheEnd, lastPoints, tea, weaker, clipped, innervate, pressed, bark, BARKSKIN, INNERVATE, ELUNE, TEA, FRENZY, BREADTH }, spans: { union, cross, without, settled, length, inside } } = WDW;
 
 // ---------------------------------------------------------------------------
 // Marks more than one of them uses
@@ -214,7 +214,7 @@ sheet('arms', 'Warrior', 'Arms', 'Arms Warrior', 'damage', {
   marks: [
     // Icy Veins: under 20% never wait for Mortal Strike's rage, and Slam comes after Execute.
     untilExecute(rate('mortal', 'Mortal Strikes', 'Mortal Strike', 20, 3, 7.2, 'Save 30 rage for Mortal Strike as it comes back.')),
-    kept('rend', 'Rend', 'Rend', 16, 0.55, 0.95),
+    kept('rend', 'Rend', 'Rend', 16, 0.55, 0.95), clipped(8),
     rate('overpower', 'Overpowers', 'Overpower', 14, 1.2, 4.7, 'Every Bloodthrill is a cheap Overpower.'),
     rate('spearing', 'Spearing Strikes', 'Spearing Strike', 10, 2, 3.9, 'Spearing Strike gives rage: press it whenever it is ready and rage is under 80.'),
     untilExecute(rate('slam', 'Slams', 'Slam', 8, 1, 3.5, 'Fit in more Slams while you can stand still.')),
@@ -254,7 +254,7 @@ sheet('combat', 'Rogue', 'Combat', 'Combat Rogue', 'damage', {
   melee: true, strikes: eviscerates(5),
   bars: [every('Sinister Strike', ['Sinister Strike', 'Backstab']), SLICE, press('Shank', 8), POISON, onBoss('Garrote', { optional: true }), own('Adrenaline Rush', 300), own('Blade Flurry', 120), COLD, ELUNE, EUREKA, BREADTH, FRENZY, TEA],
   marks: [
-    upToTheEnd(worn('slice', 'Slice and Dice', 'Slice and Dice', 22, 0.55, 0.93, { grace: 8 }), 'Slice and Dice', 'self'), lastPoints(5, 'Eviscerate'), tea(3), weaker(25, ['Rupture', 'Slice and Dice']),
+    upToTheEnd(worn('slice', 'Slice and Dice', 'Slice and Dice', 22, 0.55, 0.93, { grace: 8 }), 'Slice and Dice', 'self'), lastPoints(5, 'Eviscerate'), tea(3), weaker(25, ['Rupture', 'Slice and Dice']), clipped(8),
     rate('sinister', 'Combo builders', ['Sinister Strike', 'Backstab'], 18, 11, 22, 'Press Sinister Strike more.'),
     rate('shank', 'Shanks', 'Shank', 13, 2.5, 6.5, ready('Shank'), { unless: 'Power Overwhelming' }),
     timely(12, 'Eviscerates at 5 points', 0.2, 0.85, 'Eviscerate at 5 points, with Slice and Dice up.'),
@@ -267,7 +267,7 @@ sheet('assassination', 'Rogue', 'Assassination', 'Assassination Rogue', 'damage'
   melee: true, strikes: eviscerates(3),
   bars: [every('Mutilate'), SLICE, press('Shank', 10), onSelf('Venom', { says: 'From Shank' }), POISON, onBoss('Garrote', { optional: true }), COLD, ELUNE, EUREKA, BREADTH, FRENZY, TEA, saved('Vanish', 210)],
   marks: [
-    upToTheEnd(worn('slice', 'Slice and Dice', 'Slice and Dice', 20, 0.5, 0.93, { grace: 8 }), 'Slice and Dice', 'self'), lastPoints(5, 'Eviscerate'), tea(3), weaker(25, ['Rupture', 'Slice and Dice']),
+    upToTheEnd(worn('slice', 'Slice and Dice', 'Slice and Dice', 20, 0.5, 0.93, { grace: 8 }), 'Slice and Dice', 'self'), lastPoints(5, 'Eviscerate'), tea(3), weaker(25, ['Rupture', 'Slice and Dice']), clipped(8),
     rate('mutilate', 'Mutilates', 'Mutilate', 20, 6, 12.5, 'Press Mutilate more.'),
     rate('eviscerate', 'Eviscerates', 'Eviscerate', 12, 3, 8, 'Spend your points: Eviscerate more.'),
     timely(10, 'Eviscerates with Slice and Dice', 0.2, 0.85, 'Eviscerate at 3 points or more, with Slice and Dice up.'),

@@ -202,9 +202,9 @@ const how = (c) => cutting(c) + (c.foes > 1 ? `. Hit ${c.foes} enemies` : '') + 
 function cutting(c) {
   if (!c.cut) return '';
   const n = c.cut.left < 10 ? c.cut.left.toFixed(1) : Math.round(c.cut.left);
-  return `. Replaced the last one with ${n} seconds left${c.cut.was ? `, ${c.cut.was} point${c.cut.was === 1 ? '' : 's'} replaced by ${c.points}` : ''}`;
+  return `. Replaced the last one with ${n} seconds left${c.cut.was ? `, ${c.cut.was} point${c.cut.was === 1 ? '' : 's'} replaced by ${c.points}` : ''}${c.cut.clip ? ', cutting a tick short' : ''}`;
 }
-const asMissed = (node, c) => { if (c.failed) node.classList.add('failed'); else if (c.crit) node.classList.add('crit'); if (c.clash || (c.cut && c.cut.left > WDW.CUT)) node.classList.add('cut'); return node; };
+const asMissed = (node, c) => { if (c.failed) node.classList.add('failed'); else if (c.crit) node.classList.add('crit'); if (c.clash || (c.cut && (c.cut.clip || c.cut.left > WDW.CUT))) node.classList.add('cut'); return node; };
 
 // About how many pixels long the bars are.
 const railWidth = () => (innerWidth > 960 ? Math.max(Math.min(1500, innerWidth - 160), Math.min(1000, innerWidth - 40)) - 380 : innerWidth - 66);
@@ -509,9 +509,10 @@ function freedLane(look, bar) {
 function ticksLane(look, bar) {
   const box = colored(track(look, 'pressed'), bar), casts = WDW.pressed(look.casts(bar.spells), (c) => look.name(c.spell)).filter((c) => c.t >= 0);
   const bare = (c) => bar.wants && !c.failed && bar.wants.spells.includes(spellName(look.detail, c.spell)) && WDW.unbled(look.detail, c) && !(bar.wants.last && WDW.isLast(look, c));
+  const claw = (c) => spellName(look.detail, c.spell) === 'Claw';
   for (const c of casts) {
-    const press = asMissed(piece('press', c.t, undefined, look.detail.seconds, bar.name, `At ${clock(c.t)}` + withPoints(c) + (c.energy === null ? '' : `${spends(bar) && c.points > 0 ? ' and' : ' with'} ${c.energy} energy`) + how(c) + (bare(c) ? '. No bleed on the target' : '')), c);
-    if (bare(c)) press.classList.add('bare');
+    const press = asMissed(piece('press', c.t, undefined, look.detail.seconds, claw(c) ? 'Claw' : bar.name, `At ${clock(c.t)}` + withPoints(c) + (c.energy === null ? '' : `${spends(bar) && c.points > 0 ? ' and' : ' with'} ${c.energy} energy`) + how(c) + (claw(c) ? '. Should have been a Shred' : '') + (bare(c) ? '. No bleed on the target' : '')), c);
+    if (claw(c) || bare(c)) press.classList.add('bare');
     box.append(press);
   }
   if (spends(bar) || bar.charged) [...box.querySelectorAll('.press')].forEach((press, i) => {

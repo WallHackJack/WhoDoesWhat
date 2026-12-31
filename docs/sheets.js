@@ -171,6 +171,26 @@ const weaker = (weight, spells) => ({
   },
   fix: (m) => { const [b, ...rest] = [...m.bad].sort((x, y) => y.lost - x.lost); return `Never put a weaker ${b.name} over a stronger one. At ${clock(b.t)}, ${b.points} point${b.points === 1 ? '' : 's'} replaced ${b.was} with ${Math.round(b.left)} seconds left.${rest.length ? ` Again at ${rest.sort((x, y) => x.t - y.t).slice(0, 3).map((x) => clock(x.t)).join(', ')}.` : ''}`; },
 });
+// A bleed put up again before it ran out, unless a weaker one over a stronger already costs more. How
+// early makes no difference: a good while early wastes a press, the last moments a tick (Jack).
+const clipped = (weight) => ({
+  key: 'clipped', name: 'Bleeds cut short', weight, zero: 0, full: -1, show: (v) => `${Math.max(0, v)}x`,
+  get(look, within) {
+    const bad = look.casts(Object.keys(WDW.CLIPS)).filter((c) => c.t >= 0 && !c.failed && inside(within, c.t) && c.cut && !(c.cut.left > WDW.CUT && c.cut.lost > 0)).map((c) => ({ t: c.t, name: look.name(c.spell), ...c.cut }));
+    return bad.length ? { value: bad.length, weight: Math.min(weight, bad.reduce((sum, b) => sum + b.clip, 0)), bad } : null;
+  },
+  fix: (m) => { const [b] = [...m.bad].sort((x, y) => y.clip - x.clip || x.left - y.left), names = [...new Set(m.bad.map((x) => x.name))].map((n) => { const k = m.bad.filter((x) => x.name === n).length; return `${k} ${n}${k === 1 ? '' : 's'}`; }); return `Let a bleed run out before you put it up again, or the tick it was on is lost. ${m.bad.length > 1 ? `${names.join(names.length > 2 ? ', ' : ' and ')} went up early, like the` : 'You cut off the'} ${b.name} at ${clock(b.t)}, with ${b.left.toFixed(1)} seconds left.`; },
+});
+// Never use Claw (Jack). It costs little: in our logs a Claw did 90 to 100% of the damage a Shred does
+// for the same energy. Half a point for each, whatever else was done.
+const claws = (weight) => ({
+  key: 'claws', name: 'Claws', weight, zero: 0, full: -1, show: (v) => `${Math.max(0, v)}x`,
+  get(look, within) {
+    const bad = look.casts(['Claw']).filter((c) => c.t >= 0 && inside(within, c.t));
+    return bad.length ? { value: bad.length, weight: Math.min(weight, bad.length / 2), bad } : null;
+  },
+  fix: (m) => `Never use Claw: get behind the target and Shred. ${m.bad.length === 1 ? 'There was one' : `There were ${m.bad.length}`}, at ${m.bad.slice(0, 4).map((c) => clock(c.t)).join(', ')}${m.bad.length > 4 ? ' and on' : ''}.`,
+});
 // Every druid has one, whatever else they do, and somebody could always use it (Jack). Only the
 // first is asked for once mana has had time to run down.
 const INNERVATE = { name: 'Innervate', spells: ['Innervate'], cooldown: 360, always: true };
@@ -261,7 +281,7 @@ const subtlety = {
     rate('shank', 'Shanks', 'Shank', 10, 3, 5.3, 'Press Shank as soon as it is ready.', { unless: 'Power Overwhelming' }),
     capped(8),
     big(10, [ELUNE, FRENZY, TEA, { name: 'Premeditation', spells: ['Premeditation'], cooldown: 120, resets: ['Preparation'] }]),
-    lastPoints(5, 'Eviscerate'), tea(3), weaker(25, ['Rupture', 'Slice and Dice']),
+    lastPoints(5, 'Eviscerate'), tea(3), weaker(25, ['Rupture', 'Slice and Dice']), clipped(8),
     opener(5, SUB_OPENER),
   ],
 };
@@ -300,18 +320,16 @@ function rateOver(look, spans) {
 // last press as a cat to the form being back, dips and all, and `rate` is the damage a second
 // over that and the few seconds of getting going again. `usual` is the same over the rest of their
 // time on the boss. Where it did at least as well it was the right thing to do (Jack).
-// Claw is for whoever can't get behind the target. It hit for about 0.7 of the same druid's Shred in
-// our logs, for three quarters of its energy, so it counts as that much of one.
+// A Claw does about 0.72 of a Shred's damage, for three quarters of its energy.
 const CLAW = 0.75;
 const clawed = (weight) => {
-  const mark = rate('shred', 'Shreds and Claws', ['Shred', 'Claw'], weight, 6, 15, ''), few = rate('shred', '', 'Claw', weight, 6, 15, '');
+  const mark = rate('shred', 'Shreds', ['Shred', 'Claw'], weight, 6, 15, ''), few = rate('shred', '', 'Claw', weight, 6, 15, '');
   return { ...mark,
     get(look, within, kit) {
       const all = mark.get(look, within, kit), some = few.get(look, within, kit), count = (name) => look.casts([name]).filter((c) => inside(within, c.t)).length;
       return all === null ? null : { value: all - some * (1 - CLAW), shreds: count('Shred'), claws: count('Claw') };
     },
-    fix: (m) => (m.claws ? `Shred or Claw more. ${m.shreds ? `${m.shreds} Shred${m.shreds === 1 ? '' : 's'} and ` : ''}${m.claws} Claw${m.claws === 1 ? '' : 's'} count as ${m.value.toFixed(1)} Shreds a minute, a Claw being three quarters of one, and ${mark.full} is full marks.${m.claws > m.shreds ? ' From behind the target Shred hits harder.' : ''}`
-      : `Shred more. You got ${m.value.toFixed(1)} a minute, and ${mark.full} is full marks.`) };
+    fix: (m) => `Shred more. You got ${m.value.toFixed(1)} a minute, and ${mark.full} is full marks.${m.claws ? ` That is ${m.shreds} Shred${m.shreds === 1 ? '' : 's'} and ${m.claws} Claw${m.claws === 1 ? '' : 's'}, a Claw being worth three quarters of a Shred.` : ''}` };
 };
 const CAT_PRESSES = ['Shred', 'Rake', 'Rip', 'Shifting Power', 'Ferocious Bite', 'Claw', 'Ravage'], BACK = 4, DIP = 6;
 WDW.hops = function (look) {
@@ -392,7 +410,8 @@ const cat = {
     { name: 'Shifting Power', spells: ['Shifting Power'], cooldown: 8, says: 'A red border where it gave more energy than there was room for' },
     // In our logs Shred and Claw hit for 12 to 16% more with any bleed on the target, whoever's it
     // is, with attack power and slaying potions evened out. Probably 3% a point of a talent.
-    { name: 'Shred', spells: ['Shred', 'Claw'], ticks: true, wants: { spells: ['Shred', 'Claw'] }, says: 'Claw too. Red where nothing was bleeding on the target: with a bleed on it, anyone\'s, both hit up to about 15% harder' },
+    { name: 'Shred', spells: ['Shred'], ticks: true, wants: { spells: ['Shred'] }, says: 'Red where nothing was bleeding on the target: with a bleed on it, anyone\'s, a Shred hits up to about 15% harder' },
+    { name: 'Claw', spells: ['Claw'], ticks: true, optional: true, says: 'All red: each should have been a Shred, from behind the target. A Claw costs 45 energy and does about 72% of the damage of a Shred, which costs 60' },
     { name: 'Clearcasting', on: 'self', spells: ['Clearcasting'], proc: true, freed: true },
     { ...WDW.LESS_ARMOR, on: 'boss', by: 'anyone' },
     { name: 'Dire Bear Form', on: 'self', spells: ['Dire Bear Form', 'Bear Form'], proc: true, says: "Time as a bear isn't graded" },
@@ -403,7 +422,7 @@ const cat = {
     upToTheEnd(kept('rip', 'Rip', 'Rip', 22, 0.45, 0.9, 8), 'Rip', 'boss'),
     kept('rake', 'Rake', 'Rake', 15, 0.5, 0.93),
     rate('shift', 'Shifting Powers', 'Shifting Power', 18, 2.5, 6.5, 'Shift for energy more often.', { grace: 5, unless: 'Power Overwhelming' }),
-    clawed(14),
+    clawed(14), claws(8),
     { key: 'bites', name: 'Bites at the right time', weight: 4, zero: 0.2, full: 0.85, show: percent,
       get: (look, within) => { const all = WDW.bites(look).filter((b) => inside(within, b.t)); return all.length ? { value: all.filter((b) => b.safe).length / all.length, bad: all.filter((b) => !b.safe) } : null; },
       // One with nothing bleeding has no Rip up either, so it is counted here already.
@@ -411,7 +430,7 @@ const cat = {
     capped(8),
     big(10, [ELUNE, FRENZY, TEA]),
     { ...kept('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 4, 0.6, 0.97, 8, 'anyone') },
-    lastPoints(5, 'Ferocious Bite'), tea(3), innervate(8), bark(4), freed(3), weaker(25, ['Rip']),
+    lastPoints(5, 'Ferocious Bite'), tea(3), innervate(8), bark(4), freed(3), weaker(25, ['Rip']), clipped(8),
     opener(5, CAT_OPENER),
   ],
 };
@@ -454,7 +473,7 @@ WDW.medals = function (sheet, look, grade, best) {
 
 WDW.SHEETS = [subtlety, cat];
 // What specs.js builds its sheets from.
-WDW.marks = { kept, rate, capped, big, opener, upToTheEnd, lastPoints, tea, weaker, innervate, pressed, bark, BARKSKIN, INNERVATE, ELUNE, TEA, FRENZY, BREADTH };
+WDW.marks = { kept, rate, capped, big, opener, upToTheEnd, lastPoints, tea, weaker, clipped, innervate, pressed, bark, BARKSKIN, INNERVATE, ELUNE, TEA, FRENZY, BREADTH };
 
 // ---------------------------------------------------------------------------
 // The whole raid's bars
