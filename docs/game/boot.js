@@ -10,10 +10,12 @@ globalThis.REPLAY = globalThis.REPLAY || {};
   const FULL = 'wdw.game-full', page = document.documentElement, likes = () => { try { return localStorage.getItem(FULL) === '1'; } catch (_) { return false; } }, fill = () => { if (!document.fullscreenElement && page.requestFullscreen) page.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); };
   const full = () => { const on = !document.fullscreenElement; try { localStorage.setItem(FULL, on ? '1' : '0'); } catch (_) { } if (on) fill(); else { G.left = true; document.exitFullscreen(); } };
   $('full').addEventListener('click', (e) => { e.currentTarget.blur(); full(); }); addEventListener('keydown', (e) => { if (e.altKey && e.code === 'Enter') { e.preventDefault(); if (!e.repeat) full(); } });
-  const load = (src) => new Promise((ok, no) => { const e = document.createElement('script'); e.src = `${src}?${v}`; e.onload = ok; e.onerror = () => no(new Error('could not load ' + src)); document.body.append(e); });
+  const load = (src) => new Promise((ok, no) => { const e = document.createElement('script'); e.async = false; e.src = `${src}?${v}`; e.onload = ok; e.onerror = () => no(new Error('could not load ' + src)); document.body.append(e); });
+  // Several at once: they come over the net side by side and still run in this order.
+  const loadAll = (list, one = load) => Promise.all(list.map((f) => one(f)));
   // Scripts of the replays that the opening screen has already needed aren't read twice (stage.js); the bosses' models are.
   const once = new Map(), need = (src) => { if (!once.has(src)) once.set(src, load(src)); return once.get(src); };
-  for (const f of ['../classes.js', '../bosses.js', '../spells.js', '../abilities.js', '../replays.js', '../replay/fights.js', '../replay/util.js', '../replay/deaths.js', 'pull.js', 'specs.js']) await load(f); for (const f of [...G.SPECFILES, 'sonya.js', 'chillhowl.js', 'tangleclaw.js', 'dellynar.js', 'onyxia.js', 'khalith.js', 'stage.js', 'menu.js']) await load(f);
+  await loadAll(['../classes.js', '../bosses.js', '../spells.js', '../abilities.js', '../replays.js', '../replay/fights.js', '../replay/util.js', '../replay/deaths.js', 'pull.js', 'specs.js']); await loadAll([...G.SPECFILES, 'sonya.js', 'chillhowl.js', 'tangleclaw.js', 'dellynar.js', 'onyxia.js', 'khalith.js', 'stage.js', 'menu.js']);
   form.addEventListener('submit', () => { if (likes()) fill(); });
   const { pull, me, how } = await G.menu(need), B = G.boss; await new Promise((ok) => setTimeout(ok, 30));
 
@@ -21,8 +23,8 @@ globalThis.REPLAY = globalThis.REPLAY || {};
   try {
     G.ground = B.ground; G.sight = () => 1; $('target').querySelector('img').src = `../art/bosses/${B.enc}.webp`; const { D, plan } = G.prepare(pull, me); R.pull = D; R.file = (p) => `../replay/${p}?${v}`; const E = '../replay/';
     await load(E + 'core.js'); for (const f of ['model.js', 'sprites.js', 'fight.js']) await load(`${E}fights/${B.id}/${f}`); R.fight.start(); await load(E + 'room2d.js'); await load(E + 'raidfx.js');
-    for (const f of ['three.min.js', 'kit3d.js', 'scene.js', 'raiders.js', 'fig-kit.js', 'fig-alliance.js', 'fig-horde.js', 'fig-weapons.js', 'fig-plate.js', 'fig-cloth.js', 'fig-forms.js', 'fig-priest.js', 'figures.js']) await need(E + f);
-    for (const f of ['sim.js', ...(G.spec.files || []), ...B.files, 'view.js', 'hud.js', 'awards.js', 'grade.js', 'mark.js', 'death.js']) await load(f); for (const f of G.gradeNeeds) await load('../' + f); for (const f of G.spec.late || []) await load(f); $('stage').classList.add('spec-' + G.spec.id, 'role-' + G.spec.role); $('hud').hidden = false; $('menu').remove(); play(plan, how);
+    await loadAll(['three.min.js', 'kit3d.js', 'scene.js', 'raiders.js', 'fig-kit.js', 'fig-alliance.js', 'fig-horde.js', 'fig-weapons.js', 'fig-plate.js', 'fig-cloth.js', 'fig-forms.js', 'fig-priest.js', 'figures.js'], (f) => need(E + f));
+    await loadAll(['sim.js', ...(G.spec.files || []), ...B.files, 'view.js', 'hud.js', 'awards.js', 'grade.js', 'mark.js', 'death.js']); for (const f of G.gradeNeeds) await load('../' + f); for (const f of G.spec.late || []) await load(f); $('stage').classList.add('spec-' + G.spec.id, 'role-' + G.spec.role); $('hud').hidden = false; $('menu').remove(); play(plan, how);
   } catch (e) { console.error(e); go.textContent = 'This pull could not start.'; }
 
   function play(plan, how) {

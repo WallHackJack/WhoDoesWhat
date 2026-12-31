@@ -2,49 +2,43 @@
 // Nothing about a raid is in this file: it comes out of the visitor's own browser and stays there.
 (function (G) {
 'use strict';
-const answer = (q) => new Promise((ok, no) => { q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
-let base = null;
-// Only opens what the site has made. A browser without it gets no empty one from here.
-const open = async () => {
-  if (base) return base;
-  const q = indexedDB.open('wdw', 1); let made = false;
-  q.onupgradeneeded = () => { made = true; q.transaction.abort(); };
-  try { base = await answer(q); } catch (e) { if (!made) throw e; return null; }
-  base.onversionchange = () => { base.close(); base = null; };
-  return base;
+// packs.js as a worker, or on the page if the browser won't have that: ask('people', id)
+const VERSION = document.currentScript.src.split('?')[1] || ''; let clerk = null, asked = 0; const waiting = new Map();
+const here = async (what) => { if (!G.packs) await new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'packs.js?' + VERSION; e.onload = ok; e.onerror = no; document.body.append(e); }); return G.packs[what[0]](...what.slice(1)); };
+const ask = (...what) => {
+  if (clerk === null) try { clerk = new Worker('packs.js?' + VERSION); clerk.onmessage = ({ data: [n, got, bad] }) => { const w = waiting.get(n); waiting.delete(n); if (bad) w.no(new Error(bad)); else w.ok(got); }; clerk.onerror = (e) => { e.preventDefault(); clerk = false; for (const w of waiting.values()) here(w.what).then(w.ok, w.no); waiting.clear(); }; } catch (_) { clerk = false; }
+  return clerk ? new Promise((ok, no) => { waiting.set(++asked, { ok, no, what }); clerk.postMessage([asked, ...what]); }) : here(what);
 };
-const get = async (store, work) => { const db = await open(); return db && work(db.transaction(store).objectStore(store)); };
-const unpacked = async (pack) => {
-  const bytes = pack instanceof Blob ? pack : new Blob([pack.bytes || pack]);
-  return JSON.parse(await new Response(bytes.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(), (key, v) => (v && v.$map ? new Map(v.$map) : v && v.$set ? new Set(v.$set) : v));
-};
+G.closePacks = () => { if (clerk) clerk.terminate(); clerk = null; };
 
 // The kept kills of a boss, newest first: [{ raid, key, at }]
 G.kills = async (boss) => {
-  const raids = await get('raids', (s) => answer(s.getAll())) || [], packs = new Set(await get('packs', (s) => answer(s.getAllKeys())) || []), o = [];
+  const raids = await ask('raids'), packs = new Set(await ask('keys')), o = [];
   for (const r of raids) if (packs.has('replays:' + r.id)) for (const [enc, at, kill] of r.pulls || []) if (+enc === boss.enc && kill) o.push({ raid: r.id, key: `${enc}:${at}`, at });
   return o.sort((a, b) => b.at - a.at);
 };
 G.keptPull = async (boss, k) => {
-  const all = await unpacked(await get('packs', (s) => answer(s.get('replays:' + k.raid))));
-  const { c, room } = WDW.REPLAYS[boss.enc]; if (!all[k.key]) throw new Error('not kept');
-  return WDW.wholeReplay(all[k.key], { id: boss.id, name: boss.name, kill: true, c, room, where: '' });
+  const one = await ask('replay', k.raid, k.key);
+  const { c, room } = WDW.REPLAYS[boss.enc]; if (!one) throw new Error('not kept');
+  return WDW.wholeReplay(one, { id: boss.id, name: boss.name, kill: true, c, room, where: '' });
 };
 
 // The visitor's guild's raiders, out of the last raids kept here: { guild, people: [{ name, cls, spec, role }] }. Their own characters are left out, and so is anyone
 // seen in one raid only, if there are enough without. The guild is the one picked on the site, else the one with the most raids, as WDW.myGuild has it.
-const ROLES = { Protection: 'tank', Guardian: 'tank', Restoration: 'healer', Holy: 'healer', Discipline: 'healer', Fury: 'melee', Arms: 'melee', Retribution: 'melee', Enhancement: 'melee', Combat: 'melee', Assassination: 'melee', Subtlety: 'melee', Feral: 'melee' }, BODY = { Warrior: 'plate', Paladin: 'plate', Hunter: 'mail', Shaman: 'mail', Rogue: 'leather' }, SHAPE = { Feral: 'cat', Guardian: 'bear', Balance: 'owl' }, RECENT = 12;
+const ROLES = { Protection: 'tank', Guardian: 'tank', Restoration: 'healer', Holy: 'healer', Discipline: 'healer', Fury: 'melee', Arms: 'melee', Retribution: 'melee', Enhancement: 'melee', Combat: 'melee', Assassination: 'melee', Subtlety: 'melee', Feral: 'melee' }, BODY = { Warrior: 'plate', Paladin: 'plate', Hunter: 'mail', Shaman: 'mail', Rogue: 'leather' }, SHAPE = { Feral: 'cat', Guardian: 'bear', Balance: 'owl' }, RECENT = 12, GUILD = 'wdw.game-guild';
 const read = (key) => { try { return localStorage.getItem(key); } catch (_) { return null; } };
 G.guildies = async () => {
-  const raids = (await get('raids', (s) => answer(s.getAll())) || []).filter((r) => !WDW.isDungeon(r)), count = {}; for (const r of raids) if (r.guild) count[r.guild] = (count[r.guild] || 0) + 1;
+  const raids = (await ask('raids')).filter((r) => !WDW.isDungeon(r)), count = {}; for (const r of raids) if (r.guild) count[r.guild] = (count[r.guild] || 0) + 1;
   const saved = read('wdw.guild'), guild = saved === '' || count[saved] ? saved : Object.keys(count).sort((a, b) => count[b] - count[a])[0] || '';
   const mine = new Set(), own = read('wdw.mine'); try { for (const n of JSON.parse(own) || []) mine.add(plain(n)); } catch (_) { }
   const seen = new Map(), last = raids.filter((r) => !guild || r.guild === guild).sort((a, b) => b.at - a.at).slice(0, RECENT);
+  // Going through them takes a while, so what came of it is kept, in this browser, until one of them or a character changes.
+  const key = JSON.stringify([VERSION, guild, last.map((r) => [r.id, r.opened]), [...mine]]); try { const old = JSON.parse(read(GUILD)); if (old.key === key && old.people.length) return { guild, people: old.people }; } catch (_) { }
   for (const r of last) {
-    try { const { classes = {}, specs = {} } = (await unpacked(await get('packs', (s) => answer(s.get(r.id))))).result; for (const who in classes) { const cls = classes[who], spec = specs[who], name = plain(who); if (!WDW.CLASSES[cls] || !WDW.CLASSES[cls].specs[spec] || mine.has(name)) continue; const p = seen.get(name); if (p) p.times++; else seen.set(name, { name, cls, spec, role: ROLES[spec] || 'ranged', times: 1 }); } } catch (e) { console.warn(e); }
+    try { const { classes = {}, specs = {} } = await ask('people', r.id); for (const who in classes) { const cls = classes[who], spec = specs[who], name = plain(who); if (!WDW.CLASSES[cls] || !WDW.CLASSES[cls].specs[spec] || mine.has(name)) continue; const p = seen.get(name); if (p) p.times++; else seen.set(name, { name, cls, spec, role: ROLES[spec] || 'ranged', times: 1 }); } } catch (e) { console.warn(e); }
   }
   const all = [...seen.values()], often = all.filter((p) => p.times > 1), enough = Object.entries({ tank: 2, healer: 4, melee: 5, ranged: 5 }).every(([role, n]) => often.filter((p) => p.role === role).length >= n);
-  return { guild, people: enough ? often : all };
+  const people = enough ? often : all; try { localStorage.setItem(GUILD, JSON.stringify({ key, people })); } catch (_) { } return { guild, people };
 };
 const plain = (who) => who.split('-')[0];
 // The same pull with other people in it: each place goes to somebody who does the same job, for as long as there are any, then melee and ranged stand in for each other. The same seed gives the same raid.

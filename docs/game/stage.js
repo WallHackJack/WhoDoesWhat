@@ -1,5 +1,5 @@
 // The boss on the opening screen: the replays' own 3D model, alone in the dark, breathing and now and then showing what it does.
-// G.stage(canvas, load) gives { show(boss), end() }. Without WebGL the canvas stays empty and the menu works all the same.
+// G.stage(canvas, load) gives { show(boss), begin(), end() }: nothing is loaded before begin(), so the menu comes first, and a boss is only shown once its shaders are ready, which the browser does beside the page. Without WebGL the canvas stays empty and the menu works all the same.
 (function (G) {
 'use strict';
 const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its light, and what drifts through the air
@@ -16,19 +16,21 @@ G.stage = (cv, load) => {
   const soft = (T, stops) => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128); stops.forEach(([a, s]) => g.addColorStop(a, s)); x.fillStyle = g; x.fillRect(0, 0, 256, 256); return new T.CanvasTexture(c); };
   const size = () => { if (!gl) return; W = innerWidth; H = innerHeight; gl.setPixelRatio(Math.min(2, devicePixelRatio)); gl.setSize(W, H, false); cam.aspect = W / H; const wide = W > 900; /* the menu's own two columns, see menu.css */ if (wide) cam.setViewOffset(W, H, W * .235, H * .075, W, H); else cam.setViewOffset(W, H, 0, H * .3, W, H); cam.updateProjectionMatrix(); };
   const build = async () => {
-    await load('../replay/three.min.js'); await load('../replay/kit3d.js'); if (over) return;
-    const T = THREE; gl = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.15;
+    await load('../replay/three.min.js'); await load('../replay/kit3d.js'); await rest(); if (over) return;
+    const T = THREE; gl = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); gl.debug.checkShaderErrors = false; /* asking for them is a wait of its own */ gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.15;
     scene = new T.Scene(); cam = new T.PerspectiveCamera(30, 1, .5, 200); const dir = (c, k, x, y, z) => { const l = new T.DirectionalLight(c, k); l.position.set(x, y, z); scene.add(l); return l; };
     lights = { key: dir('#fff', 2.3, 14, 20, 12), rim: dir('#fff', 5, -16, 12, -12), side: dir('#fff', 1.1, -4, 6, 20), sky: new T.HemisphereLight('#8a86b8', '#120a1c', .8) }; scene.add(lights.sky);
     const k = lights.key; k.castShadow = true; k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, { left: -16, right: 16, top: 20, bottom: -8, near: 1, far: 70 }); k.shadow.bias = -.0006; k.shadow.normalBias = .06;
     floor = new T.Mesh(new T.CircleGeometry(20, 48), new T.MeshStandardMaterial({ roughness: .75, transparent: true, alphaMap: soft(T, [[0, '#fff'], [.45, '#999'], [1, '#000']]) })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
     const n = 240, at = new Float32Array(n * 3); for (let i = 0; i < n; i++) { at[i * 3] = (Math.random() - .5) * 34; at[i * 3 + 1] = Math.random() * 22; at[i * 3 + 2] = (Math.random() - .5) * 30; }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(at, 3)); air = new T.Points(g, new T.PointsMaterial({ size: .3, map: soft(T, [[0, '#fff'], [.3, '#fffa'], [1, '#fff0']]), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); scene.add(air);
-    size(); addEventListener('resize', size); addEventListener('mousemove', move); requestAnimationFrame(frame);
+    gl.capabilities.getMaxAnisotropy(); await rest(); size(); addEventListener('resize', size); addEventListener('mousemove', move); requestAnimationFrame(frame);
   };
-  let was = 0, ready = null;
+  let was = 0, ready = null, begin; const begun = new Promise((ok) => { begin = ok; }), rest = () => new Promise((ok) => (globalThis.requestIdleCallback ? requestIdleCallback(ok, { timeout: 600 }) : setTimeout(ok, 50)));
+  // A model left behind goes, all but the last one: people go back and forth.
+  const tidy = (last) => { for (const id in made) { const q = made[id]; if (q === now || q === last) continue; delete made[id]; scene.remove(q.o.root); q.o.root.traverse((m) => { if (!m.geometry) return; m.geometry.dispose(); for (const k of [].concat(m.material)) { for (const n in k) if (k[n] && k[n].isTexture) k[n].dispose(); k.dispose(); } }); } };
   const frame = (ms) => {
-    if (over) return; if (!still) requestAnimationFrame(frame); const dt = Math.min(.05, (ms - was) / 1000), t = ms / 1000; was = ms; if (!now) { gl.clear(); return; }
+    if (over) return; if (!still) requestAnimationFrame(frame); if (!now) { was = ms; return; } const dt = Math.min(.05, (ms - was) / 1000), t = ms / 1000; was = ms;
     const { m, o, s, tall } = now, b = { v: 0, d: 0 }, p = m.rest(t, b), mix = (p, q, k) => { if (k > 0) for (const n in q) p[n] = (p[n] || 0) + (q[n] - (p[n] || 0)) * k; }; now.t += dt;
     // One of its acts as it comes in, and another every nine seconds
     const [act, lead, held] = s.acts[now.n % s.acts.length], q = now.t - lead; if (!still) m.acts[act].pose(p, q, held, mix); if (q > held + 7.5) { now.t = 0; now.n++; }
@@ -40,13 +42,20 @@ G.stage = (cv, load) => {
   };
   return {
     async show(boss) {
-      const mine = ++asked, s = SHOWS[boss.id]; if (!s) { if (now) now.o.root.visible = false; now = null; return; }
+      const mine = ++asked, s = SHOWS[boss.id], late = () => over || mine !== asked, last = now; cv.classList.remove('there'); if (!s) { now = null; return; }
       try {
-        await (ready = ready || build()); if (over || !gl) return;
-        if (!made[boss.id]) { R().models = {}; await load(`../replay/fights/${boss.id}/model.js`); if (over) return; const m = R().models[s.model], T = THREE, k = m.scale3d || 1; if (!m) return; const o = m.build(T, R().K, {}); o.root.scale.setScalar(k); o.root.visible = false; scene.add(o.root); made[boss.id] = { m, o, s, tall: m.tall }; }
-        if (mine !== asked) return; if (now) now.o.root.visible = false; now = Object.assign(made[boss.id], { t: 0, n: 0, age: 0 }); now.o.root.visible = true; lights.key.color.set(s.key); lights.rim.color.set(s.rim); lights.side.color.set(s.key); floor.material.color.set(s.floor); air.material.color.set(s.air); if (still) requestAnimationFrame(frame);
+        await begun; await (ready = ready || build()); if (late() || !gl) return;
+        if (!made[boss.id]) {
+          R().models = {}; await load(`../replay/fights/${boss.id}/model.js`); await rest(); if (late()) return; const m = R().models[s.model]; if (!m) return; const o = m.build(THREE, R().K, {}); o.root.scale.setScalar(m.scale3d || 1); o.root.visible = false; scene.add(o.root); const one = { m, o, s, tall: m.tall };
+          await rest(); if (!late()) await gl.compileAsync(o.root, cam, scene); await gl.compileAsync(scene, cam);
+          // A browser that can't say when a shader is ready makes the page wait at its first use: one at a time then, with a breath between.
+          for (const p of gl.info.programs.slice()) { if (late()) break; p.getUniforms(); await rest(); }
+          made[boss.id] = one; if (late()) { if (!over) tidy(last); return; }
+        }
+        for (const id in made) made[id].o.root.visible = false; now = Object.assign(made[boss.id], { t: 0, n: 0, age: 0 }); now.o.root.visible = true; lights.key.color.set(s.key); lights.rim.color.set(s.rim); lights.side.color.set(s.key); floor.material.color.set(s.floor); air.material.color.set(s.air); tidy(last); cv.classList.add('there'); if (still) requestAnimationFrame(frame);
       } catch (e) { console.warn('The boss cannot be shown', e); }
     },
+    begin: () => rest().then(begin),
     // The fight draws with a context of its own, and a browser has only a few.
     end() { over = true; removeEventListener('resize', size); removeEventListener('mousemove', move); if (gl) { gl.dispose(); gl.forceContextLoss(); } if (globalThis.REPLAY) R().models = {}; cv.remove(); },
   };

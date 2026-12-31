@@ -56,8 +56,8 @@ G.menu = async (load) => {
     if (n === 'who') { kept.slot = +form.who.value; kept.name = pull.raid[kept.slot].name; } if (n === 'mates' || n === 'aims') kept[n] = form[n].value; save();
   });
   $('again').addEventListener('click', () => { kept.seed = 1 + Math.floor(Math.random() * 1e6); if (pull) people(); save(); });
-  await face(); go.focus({ preventScroll: true });
-  await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (pull && !go.disabled) ok(); })); save(); go.disabled = true; go.textContent = 'Loading…'; const me = +form.who.value; stage.end();
+  await face(); go.focus({ preventScroll: true }); stage.begin();
+  await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (pull && !go.disabled) ok(); })); save(); go.disabled = true; go.textContent = 'Loading…'; const me = +form.who.value; stage.end(); G.closePacks();
   return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, mates: form.mates.value, aims: form.aims.value } };
 };
 })(globalThis.GAME = globalThis.GAME || {});
