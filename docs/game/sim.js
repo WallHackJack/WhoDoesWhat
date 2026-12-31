@@ -8,8 +8,8 @@ const RUN = 7, LEAD = 3;
 
 G.sim = (plan, how) => {
   const F = R.fight, { units, raid, D } = F, me = plan.me, boss = units[0], flawless = how.mates === 'flawless', random = how.aims === 'random';
-  const B = G.boss, REACH = B.reach, baseActs = boss.acts.slice(); let b = null, s = null; // the boss's own side of the fight and the spec's, each from its file
-  const S = G.spec, NEAR = S.near || 6, powers = Object.entries(S.powers);
+  const B = G.boss, first = B.first || 0, REACH = B.reach, baseActs = boss.acts.slice(); let b = null, s = null; // the boss's own side of the fight and the spec's, each from its file
+  const S = G.spec, START = Math.max(S.near || 6, B.start || 0) /* a big one can't be begun at from inside it */, powers = Object.entries(S.powers);
   const g = { plan, how, F, me, hears: [] }, hear = (kind, o) => { for (const f of g.hears) f(kind, o); }; // what grade.js and mark.js follow the player by
   let hitAt = 0;
   const say = (s) => { g.error = { s, at: performance.now() }; }, went = (name, no) => { if (no) for (let i = g.went.length - 1; i >= 0; i--) { const q = g.went[i]; if (q.name !== name) continue; if (!q.no || g.now - q.at > 4) break; q.no = no; q.at = q.again = g.now; return; } /* failing again shakes the crossed-out icon already there */ g.went.push({ name, no, at: g.now }); if (g.went.length > 8) g.went.shift(); }, alive = (i) => !g.mates[i].dead, tell = (o) => { o.at = g.now; g.floats.push(o); if (g.floats.length > 80) g.floats.shift(); };
@@ -20,9 +20,10 @@ G.sim = (plan, how) => {
     boss.acts = baseActs.slice(); boss.dies = 1e9;
     g.mates = raid.map((r, i) => { const p = F.at(r.g, 0); return { i, x: p.x, z: p.z, ox: 0, oz: 0, f: p.f, d: 0, v: 0, hp: 1, hurt: 0, dead: null, last: -9, next: 9, root: -99, fly: null, melee: r.role === 'tank' || r.role === 'melee' }; });
     // the player starts where the one they stand in for did, but close enough to her to open right away
-    const w = F.at(raid[me].g, -1), o = F.at(boss.g, 0); let dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz) || 1; dx *= NEAR / d; dz *= NEAR / d; let x = o.x + dx, z = o.z + dz; [x, z] = b.keep(x, z, 3.5);
-    g.P = { x, z, y: 0, vy: 0, f: Math.atan2(-(o.z - z), o.x - x), d: 0, v: 0, hp: S.hp, max: S.hp, points: 0, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: false, hidden: 0, foe: 0, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, safe: -99, root: -99, dead: null, air: false };
+    const w = F.at(raid[me].g, -1), o = F.at(units[first].g, 0); let dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz) || 1; dx *= START / d; dz *= START / d; let x = o.x + dx, z = o.z + dz; [x, z] = b.keep(x, z, 3.5);
+    g.P = { x, z, y: 0, vy: 0, f: Math.atan2(-(o.z - z), o.x - x), d: 0, v: 0, hp: S.hp, max: S.hp, points: 0, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: false, hidden: 0, foe: first, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, safe: -99, root: -99, dead: null, air: false };
     for (const [k, q] of powers) g.P[k] = q.start; if (s.reset) s.reset(g.P);
+    for (const u of units) if (u.live) Object.assign(u, { from: 1e9, dies: 1e9, show: [1e9, 1e9], acts: [], spot: null });
     g.nextHeal = 0; b.reset(); g.queued = null; g.shake = null; g.boss = bossAt(-1); hear('reset');
   };
 
@@ -30,21 +31,31 @@ G.sim = (plan, how) => {
   const bossAt = (t) => { const p = F.at(boss.g, t); p.seen = F.seen(boss, t); return b.where(t, p); };
 
   g.state = (u, t) => (u.spot ? u.spot : u.i ? Object.assign(F.at(u.g, t), { seen: 1 }) : g.boss);
-  g.up = (u, t = g.t) => (u.i === 0 ? g.over !== 'won' && !b.away(t) && g.boss.seen > .5 : F.here(u, t) && t >= u.from && b.up(u, t));
+  g.up = (u, t = g.t) => (u.i === 0 ? g.over !== 'won' && !b.away(t) && g.boss.seen > .5 : F.here(u, t) && t >= u.from && (u.live ? t < u.dies : b.up(u, t)));
   g.foes = () => units.filter((u) => u.model && !u.hide && !b.minor(u) && g.up(u));
   g.life = (u) => cl(1 - g.dealt[u.i] / (plan.pool[u.i] || 1), u.i ? .01 : 0, 1);
+
+  // ---- adds that live and die by what happens here, not by the log (`live: true` in D.units) ----
+  g.spawn = (u, spot) => { const t = g.t, m = R.models[u.model]; g.dealt[u.i] = 0; g.wounds[u.i] = {}; u.spot = { f: 0, v: 0, d: 0, h: 1, seen: 1, ...spot }; Object.assign(u, { from: t, dies: 1e9, show: [t, 1e9], acts: m && m.acts.rise ? [{ act: 'rise', t }] : [] }); return u; };
+  g.slay = (u, t = g.t) => { if (t < u.from || u.dies <= t) return; const m = R.models[u.model]; u.dies = t; u.show[1] = t + 1.6; u.spot.v = 0; g.wounds[u.i] = {}; if (m && m.acts.die) u.acts.push({ act: 'die', t, w: [0, 99] }); };
+  // Damage to an enemy, whoever did it. An add whose health is gone dies of it.
+  const harmed = (u, n) => { g.dealt[u] += n; const w = units[u]; if (w.live && g.dealt[u] >= plan.pool[u] && g.up(w)) { g.slay(w); if (b.fell) b.fell(w, g.t); } };
 
   // ---- damage by the player ----
   const crit = (name) => s.crit(name), might = (name) => (s.might ? s.might(name) : 1), roll = () => .9 + Math.random() * .2;
   const deal = (u, n, name, { big = false, tick = false, extra = false } = {}) => {
-    n = Math.round(n * b.takes(u)); if (n < 1) return;
-    g.dealt[u] += n; g.done[me] += n;
-    tell({ u, n, name, big, tick, mine: true }); hear('hit', { u, n, name, big, tick, extra });
+    n = Math.round(n * b.takes(u)); if (n < 1 || units[u].live && !g.up(units[u])) return;
+    g.done[me] += n;
+    tell({ u, n, name, big, tick, mine: true }); hear('hit', { u, n, name, big, tick, extra }); harmed(u, n);
   };
   const miss = (u, name, how) => { tell({ u, word: how, name, mine: true }); hear('miss', { u, name }); };
   const behind = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(g.P.z - b.z), g.P.x - b.x), b.f) > PI / 2; }, facing = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(b.z - g.P.z), b.x - g.P.x), g.P.f) < PI / 2; };
   const far = (u) => { const b = g.state(units[u], g.t); return Math.hypot(b.x - g.P.x, b.z - g.P.z); };
-  g.reach = (a) => (a.far && a.far > 5 ? a.far + REACH - 5 : REACH); g.far = far;
+  // How near one has to be: a boss's size counts, an add has its own (b.size). What hangs in the air (b.high) is out of reach of weapons.
+  const wide = (u) => (b.size ? b.size(units[u]) : REACH), high = (u) => !!b.high && b.high(units[u], g.t), arm = (u) => (high(u) ? -1 : wide(u));
+  g.reach = (a, u = g.P.foe) => (u < 0 ? REACH : a.far && a.far > 5 ? a.far + wide(u) - 5 : arm(u)); g.far = far; g.high = high;
+  // Running in fear for `len` seconds: no key and no ability works (but one with `fearless`), unless the spec can't be frightened just now.
+  g.fear = (len, by, art) => { const P = g.P, t = g.t; if (P.dead || g.over) return false; if (s.fearless && s.fearless()) { tell({ me: true, word: 'Immune', name: by }); return false; } P.fled = t + len; P.flee = null; P.run = null; P.stealth = false; g.queued = null; P.fright = art; P.ills[by] = { from: t, to: t + len, art }; tell({ me: true, word: 'Feared', name: by, big: true }); return true; };
   const act = () => { g.P.last = g.t; };
   Object.assign(g, {
     land(name) { const u = g.P.foe; act(); if (Math.random() < .03) { miss(u, name, Math.random() < .5 ? 'Miss' : 'Dodge'); if (s.missed) s.missed(name, g.paid); return false; } return true; },
@@ -55,14 +66,14 @@ G.sim = (plan, how) => {
     gain(n) { g.P.points = Math.min(5, g.P.points + n); }, energy(n) { g.give('energy', n); }, give(kind, n) { const max = g.most(kind); hear('energy', { kind, n, over: Math.max(0, g.P[kind] + n - max) }); g.P[kind] = cl(g.P[kind] + n, 0, max); },
     buff(name, len, n) { g.P.buffs[name] = { from: g.t, to: g.t + len }; if (n) g.P.buffs[name].n = n; }, heal(n, name = '', by = '') { const was = g.P.hp; g.P.hp = Math.min(g.P.max, g.P.hp + n); tell({ me: true, n: Math.round(n), heal: true }); if (g.P.hp > was) hear('heal', { n: g.P.hp - was, name, by }); },
     hide(name, len) { g.queued = null; /* a press that was still waiting must not break it */ g.P.stealth = name; g.P.hidden = g.t + len; g.P.auto = false; }, show() { g.P.stealth = false; },
-    free() { g.P.root = -99; delete g.P.ills['Trap of Night']; }, act, crit, might, here: (u) => units[u] && (u === 0 ? !g.over : F.here(units[u], g.t)),
+    free() { g.P.root = -99; delete g.P.ills['Trap of Night']; }, act, crit, might, here: (u) => units[u] && (u === 0 ? !g.over : units[u].live ? g.up(units[u]) : F.here(units[u], g.t)),
   });
   // The resource the big bar shows, what an ability costs of which, and how much of one fits
   g.main = () => (typeof S.power === 'function' ? S.power(g.P) : S.power); g.kind = (a) => a.power || g.main(); g.most = (k) => (typeof S.powers[k].max === 'function' ? S.powers[k].max(g.P) : S.powers[k].max);
   const lacks = (a) => g.cost(a) > g.P[g.kind(a)], GCD = g.gcd = () => (S.gcd || 1.5) / (s.haste ? s.haste() : 1);
   // Why something can't be pressed now, or ''
   g.why = (a, on) => {
-    const P = g.P, t = g.t, w = P.foe >= 0 && units[P.foe]; if (P.dead) return 'You are dead'; if (a.dagger) return 'Must have a Dagger equipped in the main hand'; if (a.no) return a.no; if (a.count && (P.used[a.name] || 0) >= a.count) return 'No charges remain';
+    const P = g.P, t = g.t, w = P.foe >= 0 && units[P.foe]; if (P.dead) return 'You are dead'; if (P.held && t < P.held.to) return P.held.why || "Can't do that while incapacitated"; if (P.fled > t && !a.fearless) return 'You are fleeing'; if (a.dagger) return 'Must have a Dagger equipped in the main hand'; if (a.no) return a.no; if (a.count && (P.used[a.name] || 0) >= a.count) return 'No charges remain';
     if (g.left(a.name) > 0 && !(a.name === 'Stealth' && P.stealth)) return 'Ability is not ready yet'; if (a.gcd !== false && P.gcd > t) return ' '; if (a.calm && t >= 0 && !P.stealth) return "You can't do that while in combat"; if (s.why) { const no = s.why(a, on); if (no) return no; }
     if (a.foe) { if (!w || !g.up(w)) return 'You have no target'; if (a.open && !P.stealth && !(s.opens && s.opens(a))) return 'Must be in Stealth'; if (a.ends && !P.points) return 'That ability requires combo points'; }
     if (lacks(a)) return `Not enough ${g.kind(a)}`; if (a.foe) { if (far(P.foe) > g.reach(a)) return 'Out of range'; if (!facing(P.foe)) return 'Target needs to be in front of you'; if (a.back && !behind(P.foe)) return 'You must be behind your target'; }
@@ -70,7 +81,7 @@ G.sim = (plan, how) => {
   };
   // How its button looks: 'no' = can't be used at all now, 'far' = out of range, 'off' = wrong side or not facing, 'poor' = energy, '' = ready (or only waiting for its cooldown)
   g.look = (a) => {
-    const P = g.P, w = P.foe >= 0 && units[P.foe]; if (P.dead || g.over || a.dagger || a.no || a.count && (P.used[a.name] || 0) >= a.count || a.calm && g.t >= 0 && !P.stealth) return 'no';
+    const P = g.P, w = P.foe >= 0 && units[P.foe]; if (P.dead || P.held && g.t < P.held.to || g.over || P.fled > g.t && !a.fearless || a.dagger || a.no || a.count && (P.used[a.name] || 0) >= a.count || a.calm && g.t >= 0 && !P.stealth) return 'no';
     if (a.foe && (!w || !g.up(w)) || a.open && !P.stealth && !(s.opens && s.opens(a)) || a.ends && !P.points) return 'no'; const own = s.look ? s.look(a) : ''; if (own) return own; if (a.foe && far(P.foe) > g.reach(a)) return 'far';
     return lacks(a) ? 'poor' : a.foe && (!facing(P.foe) || a.back && !behind(P.foe)) ? 'off' : '';
   };
@@ -86,7 +97,7 @@ G.sim = (plan, how) => {
   // It goes off: paid, on cooldown, done. gcd = false if the global cooldown was started already.
   g.fire = (a, on, gcd = a.gcd) => {
     const P = g.P, { name } = a, kind = g.kind(a); g.paid = g.cost(a); hear('press', { name, on, kind, energy: P[kind], cost: g.paid, points: P.points, u: a.foe ? P.foe : -1 }); if (g.paid) P[kind] -= g.paid; if (s.paid) s.paid(a); if (gcd !== false) P.gcd = g.t + (gcd || GCD()); if (a.cd) P.cds[a.group || a.name] = { from: g.t, to: g.t + a.cd }; if (a.count) P.used[name] = (P.used[name] || 0) + 1;
-    if (a.immune) { act(); miss(P.foe, name, 'Immune'); } else a.use(g, P.points, on);
+    if (a.fearless && P.fled > g.t) { P.fled = -99; for (const k in P.ills) if (P.ills[k].art === P.fright) delete P.ills[k]; } if (a.immune) { act(); miss(P.foe, name, 'Immune'); } else a.use(g, P.points, on);
     if (s.after) s.after(a);
     if (a.foe && !a.hush) { P.stealth = false; P.auto = true; }
     hear('pressed', { name });
@@ -116,7 +127,7 @@ G.sim = (plan, how) => {
 
   // ---- the others: the log's way, but out of what is bad if they know better ----
   function teammates(t, dt) {
-    const bad = b.dangers(t); // [{ q: a place, r: how near is bad, bad: who stays in it all the same, soft, anyhow: also out of it in a fight with the log's mistakes }]
+    const bad = b.dangers(t); // [{ q: a place, or from(x, z) => the nearest point of something long, r: how near is bad, bad: who stays in it all the same, soft, anyhow: also out of it in a fight with the log's mistakes }]
     const calm = flawless || random, heed = calm ? bad : bad.filter((h) => h.anyhow), round = b.round ? b.round(t) : []; // round: small things to walk round, [{ q, r, free: who walks over it }]
     for (const m of g.mates) {
       const i = m.i; if (i === me) continue; const l = F.at(raid[i].g, t); if (s.health) { /* they live or die by their healers */ } else if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead) m.dead = null;
@@ -125,9 +136,9 @@ G.sim = (plan, how) => {
       if (m.fly) { if (t < m.fly.t + 1.2) { m.ox += m.fly.x * dt; m.oz += m.fly.z * dt; } else m.fly = null; }
       let x = l.x, z = l.z, wx = 0, wz = 0, run = false; const cx = l.x + m.ox, cz = l.z + m.oz; if (m.lure && (t > m.lure.to || m.lure.q.shut)) m.lure = null;
       if (m.lure) { wx = m.lure.q.x - cx; wz = m.lure.q.z - cz; run = true; }
-      else for (const h of heed) { let dx = cx - h.q.x, dz = cz - h.q.z, d = Math.hypot(dx, dz); if (d < .1) { dx = Math.cos(i * 2.4); dz = Math.sin(i * 2.4); d = 1; } if (h.bad.includes(i)) { if (d > h.r * .45 && d < 40) { wx -= dx / d; wz -= dz / d; run = true; } } else if (d < h.r) { const e = b.edge(cx, cz); if (e) { dx -= e[0] * d * 1.2; dz -= e[1] * d * 1.2; d = Math.hypot(dx, dz) || 1; } wx += dx / d; wz += dz / d; run = true; } }
+      else for (const h of heed) { if (h.only !== undefined && h.only !== i) continue; const q = h.from ? h.from(cx, cz) : h.q; let dx = cx - q.x, dz = cz - q.z, d = Math.hypot(dx, dz); if (d < .1) { dx = Math.cos(i * 2.4); dz = Math.sin(i * 2.4); d = 1; } if (h.bad.includes(i)) { if (d > h.r * .45 && d < 40) { wx -= dx / d; wz -= dz / d; run = true; } } else if (d < h.r) { const e = b.edge(cx, cz); if (e) { dx -= e[0] * d * 1.2; dz -= e[1] * d * 1.2; d = Math.hypot(dx, dz) || 1; } wx += dx / d; wz += dz / d; run = true; } }
       if (run) { const n = Math.hypot(wx, wz) || 1; m.ox += wx / n * 8 * dt; m.oz += wz / n * 8 * dt; }
-      else if (!m.fly && (m.ox || m.oz)) { const o = Math.hypot(m.ox, m.oz), k = Math.max(0, 1 - 5 * dt / (o || 1)), nx = l.x + m.ox * k, nz = l.z + m.oz * k; if (!heed.some((h) => !h.bad.includes(i) && Math.hypot(nx - h.q.x, nz - h.q.z) < h.r + .3)) { m.ox *= k; m.oz *= k; } }
+      else if (!m.fly && (m.ox || m.oz)) { const o = Math.hypot(m.ox, m.oz), k = Math.max(0, 1 - 5 * dt / (o || 1)), nx = l.x + m.ox * k, nz = l.z + m.oz * k; if (!heed.some((h) => { if (h.bad.includes(i) || h.only !== undefined && h.only !== i) return false; const q = h.from ? h.from(nx, nz) : h.q; return Math.hypot(nx - q.x, nz - q.z) < h.r + .3; })) { m.ox *= k; m.oz *= k; } }
       if (m.ox || m.oz) {
         if (!m.fly) for (const h of round) if (!(m.lure && m.lure.q === h.q) && !h.free.includes(i)) { const dx = l.x + m.ox - h.q.x, dz = l.z + m.oz - h.q.z, d = Math.hypot(dx, dz) || .01; if (d < h.r) { const k = Math.min(h.r - d, 14 * dt), s = d < h.r - .1 ? 5 * dt : 0; m.ox += dx / d * k - dz / d * s; m.oz += dz / d * k + dx / d * s; } }
         x = l.x + m.ox; z = l.z + m.oz; const [X, Z] = b.keep(x, z, 1.5, l); if (X !== x || Z !== z) { x = X; z = Z; m.ox = x - l.x; m.oz = z - l.z; }
@@ -138,32 +149,35 @@ G.sim = (plan, how) => {
       m.hp = calm ? cl((.55 + .45 * (F.down(i, t) ? 1 : l.h)) - m.hurt) : cl(l.h - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp);
     }
     // what they do to the enemies, as in the log
-    const l = plan.hits; for (; hitAt < l.length && l[hitAt][0] <= t; hitAt++) { const h = l[hitAt], m = g.mates[h[1]]; if (m.dead) continue; g.dealt[h[7]] += h[2]; g.done[h[1]] += h[2]; if (!(h[4] & 2)) { m.last = h[0]; const u = units[h[7]]; if (!m.melee && F.here(u, t)) g.fx.push({ kind: 'bolt', t: h[0], i: h[1], u: h[7] }); } }
+    const l = plan.hits; for (; hitAt < l.length && l[hitAt][0] <= t; hitAt++) { const h = l[hitAt], m = g.mates[h[1]]; if (m.dead) continue; const w = units[h[7]], to = h.on = b.aims ? b.aims(h[1], w, t) : w.live && !g.up(w) ? 0 : h[7]; if (to < 0) continue; harmed(to, h[2]); g.done[h[1]] += h[2]; if (!(h[4] & 2)) { m.last = h[0]; const u = units[to]; if (!m.melee && F.here(u, t)) g.fx.push({ kind: 'bolt', t: h[0], i: h[1], u: to }); } }
     for (const m of g.mates) m.next = 9; for (let k = hitAt; k < l.length && l[k][0] < t + .4; k++) if (!(l[k][4] & 2)) { const m = g.mates[l[k][1]]; m.next = Math.min(m.next, l[k][0] - t); }
     g.fx = g.fx.filter((q) => t - q.t < .5);
   }
 
   // ---- the player ----
   function player(dt, keys) {
-    const P = g.P, t = g.t; if (P.dead) { P.v = 0; return; } let fx = 0, fz = 0; const c = Math.cos(P.f), e = -Math.sin(P.f), fwd = keys.fwd - keys.back, side = keys.right - keys.left;
+    const P = g.P, t = g.t; if (P.dead) { P.v = 0; return; } const held = P.held && t < P.held.to; if (held) { P.pushed = P.run = P.leap = null; P.vy = 0; P.stealth = false; P.next = 9; g.queued = null; keys.jump = false; if (g.stop) g.stop(); } else P.held = null; let fx = 0, fz = 0; const c = Math.cos(P.f), e = -Math.sin(P.f), fwd = keys.fwd - keys.back, side = keys.right - keys.left;
     if (P.pushed) { const k = Math.min(1, (t - P.pushed.t) / P.pushed.time); if (k >= 1) P.pushed = null; else { fx = Math.cos(P.pushed.a) * P.pushed.v * (1 - k * .4); fz = -Math.sin(P.pushed.a) * P.pushed.v * (1 - k * .4); } }
     // a Charge: P.run = { x, z, v: yards a second, done() }, straight there whatever the keys say
     else if (P.run) { const q = P.run, dx = q.x - P.x, dz = q.z - P.z, d = Math.hypot(dx, dz); if (d < Math.max(.3, q.v * dt) || P.root > t || t > (q.until = q.until || t + 3)) { P.run = null; if (q.done) q.done(); } else { fx = dx / d * q.v; fz = dz / d * q.v; P.f = Math.atan2(-dz, dx); } }
-    else if (P.root < t && (fwd || side)) { const n = Math.hypot(fwd, side), sp = (fwd < 0 ? 4.5 : RUN) * (s.speed ? s.speed() : 1); fx = (c * fwd - e * side) / n * sp; fz = (e * fwd + c * side) / n * sp; if (P.stealth === 'Shadowmeld') P.stealth = false; }
+    else if (held) { /* no step */ }
+    else if (P.fled > t) { if (P.root < t) { if (!P.flee || t >= P.flee.to) P.flee = { a: P.flee ? P.flee.a + (Math.random() - .5) * 2.4 : Math.atan2(-(P.z - g.boss.z), P.x - g.boss.x) + (Math.random() - .5) * 3, to: t + .7 + Math.random() * .7 }; P.f = P.flee.a; fx = Math.cos(P.f) * 5.5; fz = -Math.sin(P.f) * 5.5; } }
+    else if (P.root < t && (fwd || side)) { const n = Math.hypot(fwd, side), sp = (fwd < 0 ? 4.5 : RUN) * (s.speed ? s.speed() : 1) * (b.pace ? b.pace() : 1); fx = (c * fwd - e * side) / n * sp; fz = (e * fwd + c * side) / n * sp; if (P.stealth === 'Shadowmeld') P.stealth = false; }
     // A jump keeps going where it was going: half the speed it began with, half what the keys said in its first 0.2 seconds.
     if (P.pushed) P.leap = null; else if (P.leap) { const q = P.leap; if (q.dt < .2) { q.dt += dt; q.sx += fx * dt; q.sz += fz * dt; } const k = Math.min(1, q.dt / .2) / 2, n = q.dt || 1; fx = lerp(q.x, q.sx / n, k); fz = lerp(q.z, q.sz / n, k); }
-    const own = Math.hypot(fx, fz), drag = b.drag(t); if (drag) { fx += drag[0]; fz += drag[1]; }
+    const own = Math.hypot(fx, fz), ax = fx, az = fz, drag = held ? null : b.drag(t); if (drag) { fx += drag[0]; fz += drag[1]; }
     let [x, z] = b.keep(P.x + fx * dt, P.z + fz * dt, 0);
     if (G.ground(x, z) > P.y + 1) { x = P.x; z = P.z; } const step = Math.hypot(x - P.x, z - P.z); P.v = drag ? own : step / (dt || 1); P.back = fwd < 0; P.d += step * (fwd < 0 ? -1 : 1); P.x = x; P.z = z; const y = G.ground(x, z);
-    if (keys.jump && !P.air && P.root < t) { P.vy = 8.6; P.leap = { x: fx, z: fz, dt: 0, sx: 0, sz: 0 }; } keys.jump = false; if (P.vy > 0 || P.y > y + .35) { P.air = true; P.y += P.vy * dt; P.vy -= 24 * dt; if (P.y <= y && P.vy < 0) { P.y = y; P.vy = 0; P.air = false; P.leap = null; } } else { P.y = y; P.vy = 0; P.air = false; P.leap = null; }
+    if (keys.jump && !P.air && P.root < t && !(P.fled > t)) { P.vy = 8.6; P.leap = { x: ax, z: az, /* their own speed, not what drags them */ dt: 0, sx: 0, sz: 0 }; } keys.jump = false; if (held) { P.y = y + (P.held.y || 0); P.air = false; } else if (P.vy > 0 || P.y > y + .35) { P.air = true; P.y += P.vy * dt; P.vy -= 24 * dt; if (P.y <= y && P.vy < 0) { P.y = y; P.vy = 0; P.air = false; P.leap = null; } } else { P.y = y; P.vy = 0; P.air = false; P.leap = null; }
     for (const [k, q] of powers) P[k] = cl(P[k] + (typeof q.gain === 'function' ? q.gain(P, t) : q.gain || 0) * dt, 0, g.most(k)); if (s.moved) s.moved(own); if (P.stealth && t > P.hidden) P.stealth = false; for (const k in P.buffs) if (t >= P.buffs[k].to) delete P.buffs[k];
-    if (P.foe >= 0 && !g.up(units[P.foe])) { const away = P.foe; if (away !== 0 || g.over) { P.foe = 0; } } if (s.tick) s.tick(t, dt); if (g.queued && P.gcd <= t && !(P.busy > t)) { const q = g.queued; g.queued = null; if (t - q.t < .5) g.press(q.name, q.on); }
+    if (P.foe >= 0 && !g.up(units[P.foe])) { const away = P.foe; if (b.next) P.foe = b.next(away); else if (away !== 0 || g.over) { P.foe = 0; } } if (s.tick) s.tick(t, dt); if (g.queued && P.gcd <= t && !(P.busy > t)) { const q = g.queued; g.queued = null; if (t - q.t < .5) g.press(q.name, q.on); }
     // white hits
-    const sw = s.swings && s.swings(), can = sw && P.auto && t >= 0 && !(P.stealth && t < P.safe) && P.foe >= 0 && g.up(units[P.foe]) && far(P.foe) <= REACH && facing(P.foe);
+    const sw = s.swings && s.swings(), can = sw && P.auto && !held && t >= 0 && !(P.stealth && t < P.safe) && P.foe >= 0 && g.up(units[P.foe]) && far(P.foe) <= arm(P.foe) && !(P.fled > t) && facing(P.foe);
     if (can) P.stealth = false; if (can) for (const [k, every, n, off] of sw.hands) if (t >= (P[k] || 0)) { P[k] = t + every / (sw.quick || 1); act(); if (s.swing && s.swing(k, P.foe)) continue; const q = Math.random(), front = !behind(P.foe); if (q < off) miss(P.foe, 'Melee', 'Miss'); else if (q < (front ? .22 : .1)) miss(P.foe, 'Melee', front && Math.random() < .6 ? 'Parry' : 'Dodge'); else { const big = Math.random() < crit('Melee'); deal(P.foe, n * might('Melee') * roll() * (big ? 2 : 1), 'Melee', { big }); if (s.struck) s.struck(k); } }
     P.next = can ? Math.min(...sw.hands.map((q) => P[q[0]] || 0)) - t : 9;
   }
   function wounds(t) {
+    if (b.immune) for (const u of units) if (u.i && g.up(u)) for (const k in g.wounds[u.i]) { const q = g.wounds[u.i][k]; if (!b.immune(u, k, q)) continue; miss(u.i, q && q.name || '', 'Immune'); delete g.wounds[u.i][k]; } // bleeds, poisons and the like don't hold on it
     g.wounds.forEach((w, u) => { for (const k in w) { const q = w[k]; if (!q || !q.own) continue; if (t >= q.next && t <= q.to) { q.next += q.every; if (g.here(u)) { const big = !!q.crit && Math.random() < (q.crit === true ? crit(q.name) : q.crit); deal(u, q.n * (.96 + Math.random() * .08) * (big ? q.times : 1), q.name, { tick: true, big }); } } if (t > q.to) delete w[k]; } });
     if (s.late) s.late(t);
   }
@@ -171,15 +185,15 @@ G.sim = (plan, how) => {
   g.step = (dt, keys) => {
     g.now += dt; g.dt = dt; g.t += dt; const t = g.t; if (g.over === 'won') { player(dt, keys); teammates(Math.min(t, D.len - 2), dt); return; }
     g.boss = bossAt(t); player(dt, keys); if (g.over !== 'lost') mechanics(t); teammates(t, dt); wounds(t);
-    if (g.dealt[0] >= plan.pool[0] && !g.over && t > 5) { g.over = 'won'; g.ended = g.now; g.won = t; boss.dies = t; boss.acts.push({ act: 'die', t, w: [0, 99] }); b.won(); g.P.auto = false; }
+    if ((b.beaten ? b.beaten() : g.dealt[0] >= plan.pool[0]) && !g.over && t > 5) { g.over = 'won'; g.ended = g.now; g.won = t; if (boss.dies > t) { boss.dies = t; boss.acts.push({ act: 'die', t, w: [0, 99] }); } b.won(); for (const u of units) if (u.live) g.slay(u, t); g.P.auto = false; }
     if (!g.over && t > D.len - 2) { g.over = 'lost'; g.ended = g.now; }
   };
   // What she is casting: { name, from, to, color }
-  g.cast = () => { const t = g.t, l = [...b.casts(t), ...F.casts.filter((q) => q.unit === 0)].find((q) => t >= q.from && t < q.to && q.to - q.from > .25); return l && !g.over ? { ...l, color: B.colors[l.name] || '#8a5cff' } : null; };
+  g.cast = () => { const t = g.t, on = B.pair && units[g.P.foe] ? g.P.foe : 0, l = [...b.casts(t).filter((q) => (q.unit || 0) === on), ...F.casts.filter((q) => q.unit === on)].find((q) => t >= q.from && t < q.to && q.to - q.from > .25); return l && !g.over ? { ...l, color: B.colors[l.name] || '#8a5cff' } : null; };
   b = B.sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, roll, any, off, alive, flawless, random });
   Object.assign(g, { deal, miss, roll, facing, behind, near, keep: (x, z, m = 0) => b.keep(x, z, m) });
   g.halt = (t) => !!(b.busy && b.busy(t)); // the healers can't heal just now
   s = S.sim(g, { wound, deal, miss, roll, tell, near, living, pos, any, clamp: cl, units, raid, me, plan, flawless, random });
-  Object.assign(g, { ill: b.ill, lit: b.lit, minor: b.minor, spec: s }); g.reset(); return g;
+  Object.assign(g, { hang: b.hang, ill: b.ill, lit: b.lit, minor: b.minor, spec: s }); g.reset(); return g;
 };
 })(globalThis.GAME);

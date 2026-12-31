@@ -1,6 +1,13 @@
 // Sonya Darkhallow: everything only she does. Her times and who was hit come from the pull, the rest is worked out live.
 // What a boss's file has to have: enc, id, name, raid; files = scripts of its own; reach = how near is melee; art = pictures of what hurts, by number; colors = of its casts; plain, dark (names); from = who does it if not the boss;
 // practice(), lap(), prepare() for the pull (pull.js); sim(g, s) with reset, where, away, up, minor, takes, tick, dangers, round and stepped if there are traps, keep, edge, drag, busy (the healers can't heal just now), casts, ill, lit, won (sim.js); view(g, v) with draw (view.js).
+// Adds one can kill: prepare() puts them in D.units with { live: true, name, max }, as many as can be up at once; replay/fights/<id>/fight.js gives them a model by their name. They come and go by the game alone:
+//   g.spawn(u, { x, z, f }) = here now, whole, nothing on it (the same one can come again), u.spot = its place, moved by tick() (v and d make it walk), g.slay(u) = gone. Without health it dies by itself, then fell(u, t).
+//   What sim() can give back for them: aims(i, u, t) = the number of the enemy that raider i's hit on u in the log goes to now, -1 = nobody (without it: u, or the boss if u isn't up); immune(u, key, wound) = that bleed, poison or curse (as in g.wounds) doesn't hold on it.
+// Also: size(u) = how near is melee for that enemy, reach if left out; high(u, t) = true while it hangs in the air, where no weapon gets to it. g.fear(seconds, name, picture) makes the player run in fear.
+// More that it can have: first = the enemy they start beside and target (0), pair: true = more than one boss, each with its own casts (unit: in casts()). sim() can give back beaten() = the fight is won, next(u) = the target after u is gone,
+//   pace() = what the player's running is multiplied by, hang(i) = { y, inside } for a raider who hangs in the air, unseen if inside something. In dangers(), only: i = it is after raider i alone.
+// Holding the player: g.P.held = { to, why, y } = until then no running, no presses, no white hits; why = the red text (there is one without it), y = how high they hang. Deleting it lets them go, and they fall. A teammate: m.root = to.
 (function (G) {
 'use strict';
 const PI = Math.PI, TAU = PI * 2, V = '#a04dff', KN = '#efe4ff';

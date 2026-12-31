@@ -25,7 +25,7 @@ G.WARRIOR = {
   'Pummel': { art: 6554, cost: 10, cd: 10, foe: 1, stance: ZERK, use: (g) => g.war.hit('Pummel', 42) },
   'Battle Shout': { art: 11551, cost: 10, hush: 1, use: (g) => g.buff('Battle Shout', 180) },
   'Bloodrage': { art: 2687, cd: 60, gcd: false, hush: 1, use: (g) => g.war.bloodrage() },
-  'Berserker Rage': { art: 18499, cd: 30, stance: ZERK, hush: 1, use: (g) => { g.buff('Berserker Rage', 10); if (g.war.T.berserker) g.war.gain(g.war.T.berserker); } },
+  'Berserker Rage': { art: 18499, cd: 30, stance: ZERK, hush: 1, fearless: 1, use: (g) => { g.buff('Berserker Rage', 10); if (g.war.T.berserker) g.war.gain(g.war.T.berserker); } },
   'Recklessness': { art: 1719, cd: 1800, stance: ZERK, hush: 1, use: (g) => g.buff('Recklessness', 15) },
   'Retaliation': { art: 14251, cd: 900, stance: [BATTLE], hush: 1, use: (g) => g.war.retaliate() },
   'Charge': { art: 11578, cd: 15, foe: 1, far: 25, near: 8, gcd: false, stance: [BATTLE], opener: 1, use: (g) => { g.war.dash(); g.war.gain(15); } },
@@ -87,7 +87,7 @@ G.warrior = (g, T, { deal, miss, units, raid, me }) => {
 
   return { crit, might, swing, swings: () => ({ hands: [['mh', T.speed[0]], ['oh', T.speed[1]]], quick: on('Flurry') ? 1 + T.flurry : 1 }),
     reset(P) { drip = null; back = calm = 0; P.blow = ''; P.dodged = null; P.low = false; P.stance = BERSERKER; P.buffs[BERSERKER] = { from: g.t, to: 1e9 }; P.buffs['Battle Shout'] = { from: g.t, to: 100 }; },
-    speed: () => (on('Bloodthirst') ? 1.1 : 1),
+    speed: () => (on('Bloodthirst') ? 1.1 : 1), fearless: () => on('Berserker Rage'),
     // Beyond target, range, cooldown and rage
     why(a) {
       const P = g.P, u = P.foe; if (a.stance && !a.stance.includes(P.stance)) return `Must be in ${a.stance.map((s) => s.replace(' Stance', '')).join(' or ')} Stance`; if (G.STANCES.includes(a.name) && P.stance === a.name) return 'You are in it already';
@@ -100,7 +100,7 @@ G.warrior = (g, T, { deal, miss, units, raid, me }) => {
     guard(n, by) {
       const P = g.P, blade = WEAPON.test(by); n *= (blade ? .78 : 1) * (P.stance === BERSERKER ? 1.1 : P.stance === DEFENSIVE ? .9 : 1) * (on('Death Wish') ? 1.05 : 1) * (on('Recklessness') ? 1.2 : 1);
       W.gain(n * HURT * (blade ? .5 : 1)); if (T.enrage && any() < .3) { angry = T.enrage; g.buff('Enrage', 12); }
-      if (blade && on('Retaliation') && back > 0 && up(0) && g.far(0) <= G.boss.reach) { back--; const big = any() < crit(); deal(0, 228 * might() * rnd() * (big ? 2 : 1), 'Retaliation', { big }); } return n;
+      if (blade && on('Retaliation') && back > 0 && up(0) && g.far(0) <= G.boss.reach && !g.high(0)) { back--; const big = any() < crit(); deal(0, 228 * might() * rnd() * (big ? 2 : 1), 'Retaliation', { big }); } return n;
     },
     tick(t) {
       const P = g.P; if (drip && t >= drip.next) { W.gain(1); drip.next++; if (--drip.n <= 0) drip = null; } if (T.calm && t > 0 && t >= calm) { calm = t + 5; W.gain(T.calm); }

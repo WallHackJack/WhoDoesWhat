@@ -30,12 +30,15 @@
 // What an ability can call on g: strike(name, n, o) = a hit on the target that can miss and crit (o: sure, school, on, times = how much a crit does, 2), land(name) = only whether it hits, dot(key, name, len, every, n, o) = damage over time that sim.js runs (o: crit, times),
 //   bleed(...) = the same, run by the spec's own late(). mark(key, len), gain(n) points, energy(n), give(kind, n) any resource, buff(name, len, n), heal(n, name) yourself, hide(name, len) and show() stealth, free() out of a root, act() = the figure swings,
 //   deal(u, n, name, { big, tick, extra }) and miss(u, name, 'Resist') plain, far(u), facing(u), behind(u), state(units[u], t) = where it is, keep(x, z, m) = a place inside the walls, life(units[u]) 0 to 1.
+//   high(u) = it hangs in the air, out of reach of weapons. fear(len, name, picture) = the player runs in fear (sim's fearless(): true = can't be frightened now; an ability with fearless: 1 can be pressed in fear and ends it).
 //   P.busy = until when presses wait although the global cooldown is over, P.casting = { from, to } holds the figure's hands up, P.run = { x, z, v, done } runs them there in a straight line, P.body = 'cat' is another figure.
 (function (G) {
 'use strict';
 G.SPECFILES = [
   'rogue.js',
   'warrior.js', 'fury.js',
+  'druid.js', 'feral.js',
+  'mage.js', 'arcane.js',
   'priest.js', 'holy.js',
 ];
 G.SPECS = {};
@@ -43,13 +46,13 @@ G.SPECS = {};
 G.KIT = {
   'Shadowmeld': { art: 9913, cd: 120, gcd: false, use: (g) => g.hide('Shadowmeld', 1e9), hush: 1 },
   "Elune's Light": { art: 24907, cd: 180, gcd: false, use: (g) => g.buff("Elune's Light", 15), hush: 1 },
-  "Blackhand's Breadth": { art: 1318944, cd: 120, gcd: false, tag: 'T1', use: (g) => g.buff("Blackhand's Breadth", 20), hush: 1 },
+  "Blackhand's Breadth": { art: 1318944, cd: 300, gcd: false, tag: 'T1', use: (g) => g.buff("Blackhand's Breadth", 20), hush: 1 },
   'Healing Potion': { icon: 'inv_potion_54', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.heal(1050 + Math.random() * 700, 'Healing Potion'), hush: 1 },
   'Major Healthstone': { icon: 'inv_stone_04', cd: 120, gcd: false, count: 1, use: (g) => g.heal(1200, 'Major Healthstone'), hush: 1 },
   'Greater Shadow Protection Potion': { icon: 'inv_potion_23', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => { g.buff('Greater Shadow Protection Potion', 3600); g.P.shield = 1950 + Math.random() * 1300; }, hush: 1 },
   'Major Frenzy Potion': { art: 1251940, cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.buff('Major Frenzy Potion', 30), hush: 1 },
   'Crystal Charge': { art: 15239, cd: 60, foe: 1, far: 30, gcd: false, group: 'bomb', count: 10, use: (g) => g.strike('Crystal Charge', 450, { sure: true, school: 4 }) },
-  'SAF-T Clever Dynamite': { art: 4068, cd: 60, foe: 1, far: 30, gcd: false, group: 'bomb', count: 5, use: (g) => g.strike('SAF-T Clever Dynamite', 400, { sure: true, school: 4 }) },
+  'SAF-T Clever Dynamite': { icon: 'inv_misc_bomb_06', cd: 60, foe: 1, far: 30, gcd: false, group: 'bomb', count: 5, use: (g) => g.strike('SAF-T Clever Dynamite', 400, { sure: true, school: 4 }) },
   'Find Herbs': { art: 2383, gcd: false, use: () => 0, hush: 1 }, 'Find Minerals': { art: 1302279, gcd: false, use: () => 0, hush: 1 },
 };
 // What those of them do to every hit: more crits, more damage.
