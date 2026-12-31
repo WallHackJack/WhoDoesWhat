@@ -332,9 +332,11 @@ const dying = () => { if (pick >= 0) { const d = raid[pick].dead.find((d) => t >
 const waste1 = (dt) => { if (!wasted) { const d = dying(); if (d) startWaste(d.i, d.t); return; } const w = wasted, dead = t >= w.at; w.r += dt; w.u = cl((t - w.at + LEAD) / LEAD); w.k = cl(w.k + (w.s || dead || (dying() || {}).i === w.i ? dt : -dt) * 2.5); if (!w.k && w.r > .1) return stopWaste(); if (dead && w.k > .3) { if (!w.s) { stage.classList.add('grey'); waste.className = 'on'; } w.s += dt; } if (w.s > 3.5) stopWaste(); };
 // After a teleport (g.hop) the camera sets off gently instead of whipping across the room.
 const after = (g) => { let k = 1; if (g.hop) for (const n of g.hop) { const s = t - A - (n + 1) / 20 /* samples a second */; if (s >= -.05 && s < .8) k = Math.min(k, .04 + .96 * Math.max(0, s) / .8); } return k; }, hopped = () => units.reduce((k, u) => Math.min(k, after(u.g)), 1);
+// The end always plays at normal speed at most, however fast the fight went by.
+const pace = () => speed > 1 ? lerp(speed, 1, ease((t - LEN + 1) / 1.2)) : speed;
 function frame(n) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (n - prev) / 1000); prev = n;
-  if (on) { t += dt * speed * tempo(); ran += dt; waste1(dt); if (t >= B) { t = B; on = false; stopWaste(); if (R.over && ran > 1.5) R.over(); }
+  if (on) { t += dt * pace() * tempo(); ran += dt; waste1(dt); if (t >= B) { t = B; on = false; stopWaste(); if (R.over && ran > 1.5) R.over(); }
     const g = pick < 0 ? units[-1 - pick].g : raid[pick].g, p = at(g, t), k = 1 - Math.exp(-dt * 7 * after(g)); eye.move = true; eye.x += (p.x - eye.x) * k; eye.z += (p.z - eye.z) * k; pair(1 - Math.exp(-dt * 6 * hopped())); dirty = true; }
   else if (eye.set) { const p = pick < 0 ? at(units[-1 - pick].g, t) : at(raid[pick].g, t), d = Math.hypot(p.x - eye.x, p.z - eye.z); eye.move = true; if (pair(1 - Math.exp(-dt * 6))) dirty = true; if (d > .02) { const k = 1 - Math.exp(-dt * 9); eye.x += (p.x - eye.x) * k; eye.z += (p.z - eye.z) * k; if (fitK < 1) dirty = true; } }
   wander(dt);
