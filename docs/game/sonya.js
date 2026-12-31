@@ -6,6 +6,7 @@
 //   What sim() can give back for them: aims(i, u, t) = the number of the enemy that raider i's hit on u in the log goes to now, -1 = nobody (without it: u, or the boss if u isn't up); immune(u, key, wound) = that bleed, poison or curse (as in g.wounds) doesn't hold on it.
 // Also: size(u) = how near is melee for that enemy, reach if left out; high(u, t) = true while it hangs in the air, where no weapon gets to it. g.fear(seconds, name, picture) makes the player run in fear.
 // More that it can have: first = the enemy they start beside and target (0), pair: true = more than one boss, each with its own casts (unit: in casts()). sim() can give back beaten() = the fight is won, next(u) = the target after u is gone,
+// tank: { blows ... } = who hits a player who tanks and how hard; with it goes what tank.js says at its top. g.tank is null for everybody else. Take F.at(boss.g, t) through g.base(t), and whom he is on from g.holder(u).
 //   lead = seconds before the fight starts (3 if left out). trim(P) = the pull with its first seconds cut off, for a boss whose fight begins later than the log.
 //   In sim(): march(t) = { x, z, f } while t < 0: the game runs the player in, their keys work from 0 on. whence(i, t) = where raider i is while t < 0 (the replay knows places from -1 on only). onyxia.js has all of these.
 //   home = the folder of its model.js and fight.js if it is none of the replays', face = its picture then, seat() = whose place the player takes, so that the opening screen doesn't ask, go = what the start button says. endless, given(u), life(u), tabs(list), starts(ability), again(): one fight after another without an end, dummies.js.
@@ -30,6 +31,7 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
 
 (G.BOSSES = G.BOSSES || {}).sonya = {
   // for healers (healing.js): live = what the game aims itself and so isn't taken from the log (or (calm) => that, calm = flawless or random), sure = what of that nobody gets out of, so the other healers reckon with it, after = what is left on a raider who was hit
+  tank: { blows: { 'Sonya Darkhallow': { every: 2, n: 4000 }, 'Avatar of Vengeance': { every: 2, n: 1795 } }, magic: /^(Shadow|Mark of the Raven|Deepening)/ },
   live: /^(Shadow Barrage|Shadow Pool|Fan of Knives|Mark of the Raven)$/, after: { 'Fan of Knives': { n: 1150, every: 3, len: 15 } },
   enc: 3490, id: 'sonya', name: 'Sonya Darkhallow', raid: 'Barrow Deeps', files: ['fog.js'], reach: 6.5, plain: /Guardian/, dark: /^(Shadow|Mark of the Raven|Deepening)/, from: { 'Shadow Sphere': 'Spirit of Vengeance', 'Mark of the Raven': 'Guardian Effigy' },
   colors: { 'Shadow Barrage': '#e04dff', 'Enveloping Shadows': '#6a4dff', 'Fan of Knives': '#ff4a5e', 'Forceful Kick': '#ffb14a', 'Shadow Strike': '#b04dff' },
@@ -106,10 +108,10 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
       for (const q of g.barrages || []) if (q.set && t >= q.s && t < q.t + 3) { p.x = q.x; p.z = q.z; p.v = 0; p.seen = 1 - ease((t - q.t - .4) / 1.6); if (t < q.t + 2) return p; }
       if (n) return p;
       // A Fan of Knives: she stands still, blinks, and runs back to where the log has her once it is over. The log's own blink is never seen, she may have gone elsewhere.
-      for (const q of g.fans || []) if (q.set && t >= q.s - .35 && t < q.t + 4) { if (t < q.s || !q.gone) return Object.assign(F.at(boss.g, q.s - .35), { seen: p.seen, v: 0 }); const b = F.at(boss.g, Math.max(t, q.t + 2.6)), k = t < q.t + .5 ? 1 : Math.max(0, 1 - (t - q.t - .5) * 16 / (Math.hypot(q.x - b.x, q.z - b.z) || 1)), go = k > 0 && k < 1; Object.assign(p, { x: lerp(b.x, q.x, k), z: lerp(b.z, q.z, k), f: go ? Math.atan2(-(b.z - q.z), b.x - q.x) : b.f, v: go ? 16 : k ? 0 : b.v, d: go ? t * 16 : b.d }); return p; }
+      for (const q of g.fans || []) if (q.set && t >= q.s - .35 && t < q.t + 4) { if (g.tank) { /* from there she goes back to whoever has her */ if (q.gone && !q.off && t >= q.s && t < q.t + .5) { p.x = q.x; p.z = q.z; p.v = 0; } return p; } if (t < q.s || !q.gone) return Object.assign(F.at(boss.g, q.s - .35), { seen: p.seen, v: 0 }); const b = F.at(boss.g, Math.max(t, q.t + 2.6)), k = t < q.t + .5 ? 1 : Math.max(0, 1 - (t - q.t - .5) * 16 / (Math.hypot(q.x - b.x, q.z - b.z) || 1)), go = k > 0 && k < 1; Object.assign(p, { x: lerp(b.x, q.x, k), z: lerp(b.z, q.z, k), f: go ? Math.atan2(-(b.z - q.z), b.x - q.x) : b.f, v: go ? 16 : k ? 0 : b.v, d: go ? t * 16 : b.d }); return p; }
       return p;
     }
-    const bossAt = (t) => where(t, Object.assign(F.at(boss.g, t), { seen: F.seen(boss, t) }));
+    const bossAt = (t) => where(t, Object.assign(g.base(t), { seen: F.seen(boss, t) }));
     // A beam burns the clumsy as often as it did in the log; then they get out of it.
     function tick(t) {
       const P = g.P;
@@ -127,6 +129,8 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
         if (!q.hit && t >= q.t) { q.hit = true; if (near(P, q, FAN)) { wound(1850 * roll(), 'Fan of Knives', true); if (!P.dead) P.ills['Fan of Knives'] = { from: t, to: t + 15.1, next: t + 3, n: 1230, art: 1292396 }; } for (const i of q.bad) wrong(i, .32, 'Fan of Knives'); }
       }
       for (const q of g.kicks) if (!q.hit && t >= q.t) { q.hit = true; const b = g.boss, d = Math.hypot(P.x - b.x, P.z - b.z), a = Math.atan2(-(P.z - b.z), P.x - b.x); if (d < 8 && off(a, b.f) < 1) { wound(970 * roll(), 'Forceful Kick', true); thrown(b, 20, .8, a); } }
+      // and then a Shadow Strike, on the tank
+      if (g.tank) for (const q of g.kicks) if (!q.stab && t >= q.t + 1.2) { q.stab = true; if (g.holder() === me && g.up(boss) && g.far(0) < 12) P.ills['Shadow Strike'] = { from: t, to: t + 8.1, next: t + 2, every: 2, n: 1220, art: 603 }; }
       for (const q of g.calls) {
         if (!q.set && t >= q.t) { q.set = true; const w = random || q.who < 0 ? any(living().filter((i) => raid[i].role !== 'tank').concat(random ? [] : [])) : q.who; q.who = w === undefined ? me : w; const p = pos(q.who); q.x = p.x; q.z = p.z; q.path = []; q.bad = flawless ? [] : clumsy(q, q.bad.length); q.s = q.t + 3; q.e = q.s + 10; if (q.who === me) { P.ills['Mark of the Raven'] = { from: t, to: q.e, art: 1310753, long: 13 }; g.asked('Mark of the Raven', { to: q.e }); }
           R.rays.push({ u: q.u, s: q.s, e: q.e, who: q.who, end: (at) => q.path[cl(Math.round((at - q.s) * 20), 0, q.path.length - 1)] || { x: q.x, z: q.z } }); }

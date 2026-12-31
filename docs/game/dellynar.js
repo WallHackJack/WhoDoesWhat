@@ -18,6 +18,7 @@ const lane = (d, k, n) => { const s = (n - 2) * STEP, w = [0, -2, -1, 1, 2][k] *
 const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58, z = -44.7 + i * 18.57; return [[x, -44.7], [x, 66.7], [-47.2, z], [64.3, z]]; }).filter(([x, z]) => Math.hypot(x - 9, z - 66.7) > 8.5);
 
 (G.BOSSES = G.BOSSES || {}).dellynar = {
+  tank: { blows: { "Del'lynar Songwood": { every: 1.5, n: 2520 } }, magic: /Arcane|Mana|Runic|Inexorable/ },
   enc: ENC, id: 'dellynar', finale: true, name: "Del'lynar Songwood", raid: 'Barrow Deeps', files: [], reach: 6.5, dist: 20, plain: /Arcane Image/, from: { 'Arcane Cascade': 'Arcane Image' },
   colors: { 'Arcane Orb': '#c58bff' },
   // for healers: aimed by the game itself, so not taken from the log (healing.js). calm = the raid plays its own fight, not the log's
@@ -96,13 +97,13 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
       const l = (g.runs || []).findLast((r) => t >= r.a + 10 + STAY && t < r.a + 17); if (l) { const o = lane(l.d, 0, 3), far = Math.hypot(o.x - p.x, o.z - p.z), k = 1 - (t - l.a - 10 - STAY) * 14 / (far || 1); if (k > 0) Object.assign(p, { x: lerp(p.x, o.x, k), z: lerp(p.z, o.z, k), f: Math.atan2(-(p.z - o.z), p.x - o.x), v: 14, d: t * 14 }); }
       const c = (g.orbs || []).find((r) => t > r.s && t < r.t + .4), w = c && tankOf(c); if (c && w !== undefined) p.f = R.turn(p.f, Math.atan2(-(pos(w).z - p.z), pos(w).x - p.x), cl((t - c.s) * 2)); return p;
     }
-    const tankOf = (q) => { if (q.tank !== undefined && !(q.tank !== me && g.mates[q.tank].dead)) return q.tank; const l = living().filter((i) => i !== me), t = l.filter((i) => raid[i].role === 'tank'), b = g.boss; q.tank = (t.length ? t : l).sort((a, c) => dist(pos(a), b) - dist(pos(c), b))[0] ?? me; return q.tank; };
+    const tankOf = (q) => { if (g.tank && !q.mine) { q.mine = true; q.tank = g.holder(); } if (q.tank !== undefined && !(q.tank !== me && g.mates[q.tank].dead)) return q.tank; const l = living().filter((i) => i !== me), t = l.filter((i) => raid[i].role === 'tank'), b = g.boss; q.tank = (t.length ? t : l).sort((a, c) => dist(pos(a), b) - dist(pos(c), b))[0] ?? me; return q.tank; };
 
     // ---- the images ----
     const beside = (k) => ({ x: g.boss.x + Math.cos(k * PI / 2 + PI / 4) * 2.6, z: g.boss.z - Math.sin(k * PI / 2 + PI / 4) * 2.6 });
     // Four raiders of the ten, each image its own. The log's boss walks where he walked, so nobody is picked who stands where he will be: the tank would have led him elsewhere.
     function pick(c) {
-      const l = living(), stops = []; for (let t = c.t + 5; t < Math.min(c.to, c.t + 20); t += 2) stops.push(plan.home(t)); const block = (i) => stops.filter((p) => dist(p, pos(i)) < BURN + 4).length, order = l.map((i) => ({ i, k: block(i) * 10 + Math.random() })).sort((a, b) => a.k - b.k).map((q) => q.i);
+      const l = living(), stops = g.tank ? [{ x: g.boss.x, z: g.boss.z }] : []; for (let t = c.t + (g.tank ? 1e9 : 5); t < Math.min(c.to, c.t + 20); t += 2) stops.push(plan.home(t)); const block = (i) => stops.filter((p) => dist(p, pos(i)) < BURN + 4).length, order = l.map((i) => ({ i, k: block(i) * 10 + Math.random() })).sort((a, b) => a.k - b.k).map((q) => q.i);
       c.who = [null, null, null, null]; if (!random) for (const h of c.hurt) if (h.k >= 0 && h.k < 4 && c.who[h.k] === null && l.includes(h.who) && !c.who.includes(h.who)) c.who[h.k] = h.who;
       for (let k = 0; k < 4; k++) if (c.who[k] === null) c.who[k] = order.find((i) => !c.who.includes(i)) ?? any(l.length ? l : [me]);
       if (c.who.includes(me)) g.asked('Arcane Cascade', { to: c.t + 2.1 });
@@ -128,7 +129,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
         if (!q.out && t >= q.t) { q.out = true; q.x = q.ox = b.x; q.z = q.oz = b.z; }
         if (q.out && !q.hit) {
           const w = pos(tankOf(q)), d = dist(w, q), s = Math.min(d, FLY * g.dt); if (d > .01) { q.x += (w.x - q.x) / d * s; q.z += (w.z - q.z) / d * s; } q.fly = cl(1 - d / Math.max(1, dist(w, { x: q.ox, z: q.oz })));
-          if (!P.dead && !q.got.some((h) => h.i === me) && near(P, q, TOUCH)) { const again = weakAt(me, t); q.got.push({ i: me, t, again }); wound((again ? 5520 : 930) * soak(), 'Arcane Orb', again); if (!P.dead) P.ills['Arcane Vulnerability'] = { from: t, to: t + WEAK, art: 1298674 }; }
+          if (!P.dead && !(g.tank && q.tank === me) && !q.got.some((h) => h.i === me) && near(P, q, TOUCH)) { const again = weakAt(me, t); q.got.push({ i: me, t, again }); wound((again ? 5520 : 930) * soak(), 'Arcane Orb', again); if (!P.dead) P.ills['Arcane Vulnerability'] = { from: t, to: t + WEAK, art: 1298674 }; }
           for (const i of q.go) if (!g.mates[i].dead && !q.got.some((h) => h.i === i) && near(g.mates[i], q, TOUCH + .6)) { q.got.push({ i, t }); g.weak[i] = t + WEAK; calm ? wrong(i, .14, 'Arcane Orb', true) : tell({ mate: i, n: Math.round(930 * soak()), name: 'Arcane Orb' }); }
           if (dist(w, q) < 2.6 || t > q.t + 5) { q.hit = t; q.left = Math.max(1, 4 - q.got.length); if (q.tank !== undefined) g.weak[q.tank] = t + WEAK; g.shake = { at: g.now, k: .3 + .3 * q.left }; wound(1489 * q.left * soak(), 'Arcane Orb', true); for (const i of l) if (i !== me) { const n = 1489 * q.left * soak(); if (calm) wrong(i, n / raid[i].max, 'Arcane Orb', true); else tell({ mate: i, n: Math.round(n), name: 'Arcane Orb', big: true }); } }
         }
@@ -163,7 +164,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
       const e = 1.2 + m; if (!m) for (const [a, b] of POSTS) { const d = Math.hypot(x - a, z - b); if (d < 3.7) { x = a + (x - a) * 3.7 / (d || 1); z = b + (z - b) * 3.7 / (d || 1); } }
       return [cl(x, HALL[0] + e, HALL[1] - e), cl(z, HALL[2] + e, HALL[3] - e)];
     }
-    return { reset, where, tick, dangers, keep, drag: () => null, away: () => false, up: () => false /* nothing can hurt his images */, minor: () => false, takes: () => 1,
+    return { reset, where, tick, dangers, keep, led: (t) => !(g.runs || []).some((q) => t > q.a - 1.5 && t < q.a + DRY) /* his charge is his own */, drag: () => null, away: () => false, up: () => false /* nothing can hurt his images */, minor: () => false, takes: () => 1,
       edge: (x, z) => { const a = x < HALL[0] + 7 ? -1 : x > HALL[1] - 7 ? 1 : 0, b = z < HALL[2] + 7 ? -1 : z > HALL[3] - 7 ? 1 : 0, d = Math.hypot(a, b); return d ? [a / d, b / d] : null; },
       ill: (i, t) => { const l = []; if (i !== me && g.weak[i] > t) l.push(1298674); if (i !== me && g.runes.some((q) => q.set && q.who === i && t < q.t + 12)) l.push(1295659); return l; },
       lit: (t) => new Set(g.runes.filter((q) => q.set && q.who >= 0 && t < q.t + 12).map((q) => q.who)), casts: () => g.orbs.map((q) => ({ name: 'Arcane Orb', from: q.s, to: q.t })),
