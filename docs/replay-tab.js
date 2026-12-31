@@ -154,7 +154,7 @@ function play() {
   watch.observe($('bar'));
 }
 
-// Each raider's letter for the pull, and the address of their report on it: null without one.
+// Each raider's grade for the pull, and the address of their report on it: null without one.
 function gradesIn(pull, raid) {
   try {
     const all = WDW.pullGrades(pull), { result } = shown;
@@ -162,7 +162,7 @@ function gradesIn(pull, raid) {
     const hue = (letter) => { const e = el('i', `q-${letter}`); document.body.append(e); const c = getComputedStyle(e).getPropertyValue('--q'); e.remove(); return c; };
     return raid.map((r) => {
       const g = all.find((o) => o.name.split(' ')[0] === r.name && o.className === r.cls);
-      return g ? { letter: g.letter, color: hue(g.letter), href: new URL(WDW.raidAddress(result, { tab: 'tempo', pull, who: g.who }), location.href).href } : null;
+      return g ? { letter: g.letter, score: +g.score.toFixed(1), color: hue(g.letter), href: new URL(WDW.raidAddress(result, { tab: 'tempo', pull, who: g.who }), location.href).href } : null;
     });
   } catch (e) { console.error('No grades for the replay', e); return null; }
 }

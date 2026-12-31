@@ -1790,11 +1790,11 @@ WDW.tempoGo = function (boss, who) {
   const i = WDW.pullAt(shown.pulls, boss), one = who.replace(RAIDER, '$1 $2');
   WDW.tempoPlace(i >= 0 && who ? { fight: i, first: -1, wanted: '', chosen: one } : { fight: -1, first: i, wanted: one, chosen: one || chosen });
 };
-// Everyone's grade in one pull: [{ name, className, letter, who }], `who` as above. No pull of a reset boss has any.
+// Everyone's grade in one pull: [{ name, className, letter, score, who }], `who` as above. No pull of a reset boss has any.
 WDW.pullGrades = function (pull) {
   const i = shown ? shown.pulls.indexOf(pull) : -1;
   return i < 0 ? [] : graded.filter((r) => r.pulls[i]).sort((a, b) => b.pulls[i].seconds - a.pulls[i].seconds)
-    .map((r) => ({ name: WDW.displayName(r.who), className: r.sheet.className, letter: r.pulls[i].letter, who: idOf(r).replace(/ (\w+)$/, '.$1') }));
+    .map((r) => ({ name: WDW.displayName(r.who), className: r.sheet.className, letter: r.pulls[i].letter, score: r.pulls[i].score, who: idOf(r).replace(/ (\w+)$/, '.$1') }));
 };
 
 WDW.showTempo = function (all) {

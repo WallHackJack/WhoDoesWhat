@@ -320,9 +320,11 @@ function pullOf(ev, LEN, pull) {
     if (a.length < 11 || t < -3 || t > LEN + 0.5) continue;
     const i = [9, 12].find((k) => a.length > k + 15 && idx.has(a[k]) && (a[k] === a[1] || a[k] === a[5]));
     if (!i) continue;
-    const who = idx.get(a[i]), w = power[who], [k, v0, m0, c0] = a.slice(i + 10, i + 14).map((x) => x.split('|')[0]), d = k === '1' ? 10 : 1;
+    const who = idx.get(a[i]), [k, v0, m0, c0] = a.slice(i + 10, i + 14).map((x) => x.split('|')[0]), d = k === '1' ? 10 : 1; let w = power[who];
     if (k === '1' && w.k !== 1 && raid[who].cls === 'Druid') (w.rage = w.rage || { at: [], max: [[-3, num(m0) / 10]] }).at.push([t, num(v0) / 10]);
-    if (k !== String(w.k)) continue;
+    // A druid has a power for each form: the ones that aren't their spec's own (rage is kept above).
+    if (k !== String(w.k) && (raid[who].cls !== 'Druid' || (k !== '0' && k !== '3'))) continue;
+    if (k !== String(w.k)) { w.more = w.more || []; w = w.more.find((q) => q.k === +k) || (w.more.push({ k: +k, at: [], max: [] }), w.more.at(-1)); }
     const v = num(v0) / d, m = num(m0) / d, c = num(c0) / d;
     if (!w.max.length || w.max.at(-1)[1] !== m) w.max.push([t, m]);
     if (a[0].includes('ENERGIZE') && a.at(-2) === k && num(a.at(-4)) >= 5 && w.at.length && k !== '1') w.at.push([t, Math.max(0, v - num(a.at(-4)))]);
@@ -443,7 +445,7 @@ function tight(D) {
     summons: D.summons.map((s) => [s[0], nameOf(s[2]), s[3], s[4]]),
     auras: [column(auras, 0), auras.map((a) => nameOf(a[1])), ...spans(auras, 2, 3), column(auras, 4), column(auras, 5)],
     steps: auras.flatMap((a, i) => (a[6].length > 0 ? [[i, away(column(a[6], 0), COARSE), column(a[6], 1)]] : [])), again: auras.flatMap((a, i) => (a[7] ? [[i, away(a[7], COARSE)]] : [])),
-    power: D.power.map((w) => { const top = Math.max(1, ...column(w.max, 1)); return [w.k, w.max, levels(w.at, top * (w.k === 0 ? 0.02 : 0.03)), ...(w.cp || w.rage || w.lost ? [w.cp ? unzip(w.cp) : 0, w.rage ? [w.rage.max, levels(w.rage.at, 3)] : 0, w.lost || 0] : [])]; }) };
+    power: D.power.map((w) => { const kept = (q) => [q.k, q.max, levels(q.at, Math.max(1, ...column(q.max, 1)) * (q.k === 0 ? 0.02 : 0.03))]; return [...kept(w), ...(w.cp || w.rage || w.lost || w.more ? [w.cp ? unzip(w.cp) : 0, w.rage ? [w.rage.max, levels(w.rage.at, 3)] : 0, w.lost || 0] : []), ...(w.more ? [w.more.map(kept)] : [])]; }) };
   const pressers = [...new Set(column(D.press, 0))];
   out.press = pressers.map((w) => { const mine = D.press.filter((p) => p[0] === w); return [w, ...spans(mine, 1, 2), mine.map((p) => nameOf(p[3])), column(mine, 4), column(mine, 5), mine.map((p) => (p[6] === undefined ? 99 : p[6]))]; });
   out.names = names;
@@ -466,7 +468,7 @@ WDW.wholeReplay = function (c, about, spells = {}) {
   for (const [i, t, n] of c.steps) auras[i][6] = back(t, COARSE).map((at, j) => [at, n[j]]);
   for (const [i, t] of c.again) auras[i][7] = back(t, COARSE);
   const press = c.press.flatMap(([w, t, d, n, how, amount, on]) => back(t, TICKS).map((at, j) => [w, at, at + d[j] / TICKS, N[n[j]], how[j], amount[j], ...(on[j] === 99 ? [] : [on[j]])]));
-  const power = c.power.map(([k, max, at, cp, rage, lost]) => ({ k, max, at: unlevel(at), ...(cp && { cp: back(cp[0], COARSE).map((q, j) => [q, cp[1][j]]) }), ...(rage && { rage: { max: rage[0], at: unlevel(rage[1]) } }), ...(lost && { lost }) }));
+  const power = c.power.map(([k, max, at, cp, rage, lost, more]) => ({ k, max, at: unlevel(at), ...(more && { more: more.map(([k, max, at]) => ({ k, max, at: unlevel(at) })) }), ...(cp && { cp: back(cp[0], COARSE).map((q, j) => [q, cp[1][j]]) }), ...(rage && { rage: { max: rage[0], at: unlevel(rage[1]) } }), ...(lost && { lost }) }));
   return { ...about, len: c.len, raid, units, spells: S, hits, heals, hurt, casts, summons: c.summons.map(([t, n, u, on]) => [t, 'summon', N[n], u, on]), auras: auras.filter((a) => a[1][0] !== '#'), press, power };
 };
 WDW.replayParts.tight = tight;

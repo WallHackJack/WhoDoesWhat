@@ -1,5 +1,5 @@
 // The raiders as 3D figures: nine races, both genders, nine classes. This file puts a figure together from a race (fig-alliance.js, fig-horde.js), an outfit (fig-plate.js, fig-cloth.js)
-// and weapons (fig-weapons.js), and moves it. FIGURES.md says what each part may use. Figures face +x and stand on y = 0. Animal forms stay in raiders.js.
+// and weapons (fig-weapons.js), and moves it. FIGURES.md says what each part may use. Figures face +x and stand on y = 0. Animal forms are in fig-forms.js.
 (function (R) {
 'use strict';
 const T = THREE, K = R.figKit, PI = Math.PI, animals = R.figure, cl = (x) => Math.max(0, Math.min(1, x)), ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); }, lerp = (a, b, k) => a + (b - a) * k;
@@ -20,7 +20,7 @@ const plainRace = { size: {}, skins: ['#e0aa82'], hairs: ['#5a3b22'], head(K, c,
 const plainSuit = (K, c, J) => { const m = K.matte(K.shade(c.color, .6)), d = K.matte('#4a3626'); K.put(J.torso, K.lathe([[.3, -.05], [.34, .3], [.44, .8], [.3, 1], [.12, 1.05]]), m); J.leg.forEach((g) => { K.put(g, K.cyl(.17, .14, .8), d, [0, -.4, 0]); K.foot(c, g, '#3a2a1e'); }); J.upper.forEach((g) => K.put(g, K.cyl(.14, .12, .5), m, [0, -.25, 0])); J.fore.forEach((g) => { K.put(g, K.cyl(.12, .1, .42), m, [0, -.22, 0]); K.hand(c, g); }); return {}; };
 
 R.figure = (r) => {
-  if (r.body === 'cat' || r.body === 'bear' || r.body === 'wolf' || r.body === 'owl') return animals(r);
+  if (r.body === 'cat' || r.body === 'bear' || r.body === 'wolf' || r.body === 'owl') return (R.beast || animals)(r);
   const look = R.lookOf(r), race = R.races[look.race] || plainRace, z = Object.assign({}, SIZE, race.size && (race.size[look.sex] || race.size)), seed = look.seed;
   const c = { race, sex: look.sex, female: look.sex === 'F', cls: r.cls, spec: r.spec, role: r.role, color: r.color, seed, skin: K.pick(race.skins, seed + .3), hair: K.pick(race.hairs, seed + .4), cover: 'none', raceName: look.race };
   const g = new T.Group(), top = new T.Group(), at = (p, x, y, q) => { const o = new T.Group(); o.position.set(x, y, q); p.add(o); return o; }; g.add(top);
@@ -61,9 +61,6 @@ R.figure = (r) => {
   const tip = right && right.node || left && left.node; if (tip && (staff || right && right.light || left && left.light)) out.light = (o) => tip.getWorldPosition(o), out.glow = right && right.light || left && left.light || '#ffffff';
   out.archer = bow ? K.archer(out, { J, z, S, hand, reach, left: held[1] || held[0], hold, arm }) : null; const f0 = J.head.rotation;
 
-  // The raider's spells at t: { back, out } = how far drawn back and thrust out. From one spell to the next without a jump, however close they come.
-  const casting = (l, t) => { let back = 0, go = 0; const n = after(l, t, 0), a = l[n - 1], b = l[n]; if (a) go = t < a[2] ? 1 : 1 - ease(cl((t - a[2] - .07) / .55));
-    if (b) { const push = Math.min(.2, a ? (b[1] - a[2]) * .45 : 1), from = Math.max(b[0], a ? a[2] + .07 : -9), long = b[1] - push - from; if (t > from && long > 0) back = ease(cl((t - from) / Math.min(.45, long))) * cl(long / .32); go *= 1 - back; if (t > b[1] - push) { const q = ease(1 - (b[1] - t) / push); go = lerp(go, 1, q); back *= 1 - q; } } return { back, out: go }; };
   const mixed = (m, c, base) => { let p = base || m.rest; const sum = c.back + c.out; return sum ? p.map((q, i) => q * (1 - sum) + m.gather[i] * c.back + m.send[i] * c.out) : p.slice(); };
   const caster = staff || (left && left.idle) || r.role === 'healer';
   // where a spell leaves from: yards ahead and up, before g.scale
@@ -71,7 +68,7 @@ R.figure = (r) => {
 
   // t; i raider; walk 0..1; step the stride in radians; act 1 fading after a deed; wait and gone = seconds to the next and from the last deed; over = seconds since the kill or -1; fell = since they dropped or -1
   out.pose = (t, { i, walk, step, act, over, fell, wait, gone, cast }) => {
-    const mine = R.deeds && R.fight && R.fight.raid[i] === r ? R.deeds(i) : null, dead = fell >= 0 ? cl(fell / .4) : 0, won = over > .6 ? ease(cl((over - .6) / .35)) : 0, sway = Math.sin(step) * walk, spell = dead ? { back: 0, out: 0 } : cast || (mine && caster ? casting(mine.casts, t) : { back: 0, out: 0 }); let flinch = 0, turns = hands;
+    const mine = R.deeds && R.fight && R.fight.raid[i] === r ? R.deeds(i) : null, dead = fell >= 0 ? cl(fell / .4) : 0, won = over > .6 ? ease(cl((over - .6) / .35)) : 0, sway = Math.sin(step) * walk, spell = dead ? { back: 0, out: 0 } : cast || (mine && caster ? K.casting(mine.casts, t) : { back: 0, out: 0 }); let flinch = 0, turns = hands;
     if (mine && !dead && !out.archer) { const l = caster ? mine.blows : mine.hits, n = after(l, t), wait = n < l.length ? l[n] - t : 9, gone = n ? t - l[n - 1] : 9, h = after(mine.hurt, t) - 1, s = h >= 0 ? t - mine.hurt[h] : 9; if (!hands) turns = hands = split(l); act = Math.max(gone < .45 ? 1 - ease(gone / .45) : 0, wait < .12 ? ease(1 - wait / .12) : 0); if (s < .4) flinch = Math.sin(cl(s / .4) ** .6 * PI);
       const pull = R.fight.dragged ? R.fight.dragged(i, t) : 0; top.rotation.z = -(.12 * walk + .2 * act + .2 * spell.out - .07 * spell.back - .16 * flinch + .18 * pull * walk) + .1 * won; }
     if (!turns) turns = split([gone < 9 ? t - gone : -9, wait < 9 ? t + wait : 1e9]); const b = Math.sin(t * 2.1 + i * 1.7); if (caster) act = Math.max(act, spell.out);
@@ -97,7 +94,10 @@ R.figure = (r) => {
   out.near = (cam, px) => { const d = v.setFromMatrixPosition(cam.matrixWorld).distanceTo(g.position), size = out.tall * g.scale.y / (2 * d * Math.tan(cam.fov * PI / 360) / cam.zoom) * px; weld.show(size > 150); }; out.show = weld.show;
   made.set(r, out); return out; };
 const after = (l, t, k) => { let a = 0, b = l.length; while (a < b) { const m = (a + b) >> 1; if ((k === undefined ? l[m] : l[m][1]) <= t) a = m + 1; else b = m; } return a; }; // how many of l were at or before t
-R.muzzle = (i) => { const f = made.get(R.fight.raid[i]); return f && f.from ? [f.from[0] * f.g.scale.x, f.from[1] * f.g.scale.y] : null; }; // where it leaves: yards ahead, yards up
+R.muzzle = (i) => { const r = R.fight.raid[i], f = R.beastOf && R.beastOf(r) || made.get(r); return f && f.from ? [f.from[0] * f.g.scale.x, f.from[1] * f.g.scale.y] : null; }; // where it leaves: yards ahead, yards up
+// The raider's spells at t: { back, out } = how far drawn back and thrust out. From one spell to the next without a jump, however close they come.
+K.casting = (l, t) => { let back = 0, go = 0; const n = after(l, t, 0), a = l[n - 1], b = l[n]; if (a) go = t < a[2] ? 1 : 1 - ease(cl((t - a[2] - .07) / .55));
+  if (b) { const push = Math.min(.2, a ? (b[1] - a[2]) * .45 : 1), from = Math.max(b[0], a ? a[2] + .07 : -9), long = b[1] - push - from; if (t > from && long > 0) back = ease(cl((t - from) / Math.min(.45, long))) * cl(long / .32); go *= 1 - back; if (t > b[1] - push) { const q = ease(1 - (b[1] - t) / push); go = lerp(go, 1, q); back *= 1 - q; } } return { back, out: go }; };
 R.figOf = (r) => made.get(r); // the last figure made for a raider: .tall and .cut, before its g.scale
 // The bow stands along y with its string towards -x; the string and the arrow move, so they stay out of the oven.
 R.weapons.bow = (K, c, g) => {
