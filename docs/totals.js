@@ -267,7 +267,7 @@ function logsSwitch(on) {
 }
 
 // The tabs in the bar, over the parts of the page that are each a panel. `raids`: how many, none hides them.
-const TABS = ['sums', 'raids', 'bosses'];
+const TABS = ['sums', 'raids', 'bosses', 'week', 'worn'];
 let tab = TABS[0];
 function tabs(raids) {
   $('whole-tabs').hidden = !raids;
@@ -282,6 +282,9 @@ function openTab(name) {
     button.tabIndex = on ? 0 : -1;
     if (panel) panel.hidden = !on;
   }
+  // These are only worked out when they are looked at (week.js, worn.js).
+  if (name === 'week') WDW.showWeek();
+  if (name === 'worn') WDW.showWorn();
 }
 // Goes to one, the first unless said, and returns what the address calls it: nothing for the first.
 WDW.totalsTab = (name) => { openTab(TABS.includes(name) ? name : TABS[0]); return tab === TABS[0] ? '' : tab; };
@@ -401,14 +404,14 @@ async function draw(again) {
     return;
   }
 
-  const raids = [], sumsOf = new Map();
+  const raids = [], sumsOf = new Map(), every = [];
   forFile = null;
   for (const [i, raid] of ofGuild.entries()) {
     const sums = digests.get(raid.id) || await digestOf(raid.id);
     if (mine !== turn) return;
     $('progress').hidden = false;
     $('progress').value = (i + 1) / ofGuild.length;
-    if (sums) sumsOf.set(raid.id, sums);
+    if (sums) { sumsOf.set(raid.id, sums); every.push({ raid, sums }); }
     if (sums && counted.includes(raid)) raids.push({ raid, sums });
   }
   $('progress').hidden = true;
@@ -444,7 +447,7 @@ async function draw(again) {
     return;
   }
   const less = raids.filter((r) => lesser(r.raid)).length;
-  paint(raids, WDW.PRICES, { whose, asks, notes, only, all: everyone.length }, [
+  paint(raids, WDW.PRICES, { whose, asks, notes, only, all: everyone.length, every, needs: everyone.filter((raid) => raid.kind === 'need') }, [
     "Every raid goes by the same prices here, so one from somebody's file can cost something else on its own page.",
     less && `${some(less, 'raid')} here came from Warcraft Logs, which misses some of what was used between fights.`]);
 }
@@ -519,8 +522,9 @@ function heading(guild, raids, guilds) {
 let shownGuild = '';
 WDW.totalsGuild = () => shownGuild;
 
-// The page: `raids` added up at `prices`, in three panels. `all`: how many the guild has, counted or not.
-function paint(raids, prices, { whose, asks, notes, only, all }, words) {
+// The page: `raids` added up at `prices`, in a panel each. `all`: how many the guild has, counted or not.
+// `every` and `needs`: those that can be read and those that can't, for the week.
+function paint(raids, prices, { whose, asks, notes, only, all, every, needs }, words) {
   const sum = together(raids, prices), total = el('div', 'total'), gone = el('div', 'gone');
   sum.tallyOf = (who, copper) => [hourly(sum, who, copper), tally(sum, raids, who)];
   sum.averageOf = (who, copper) => {
@@ -536,17 +540,20 @@ function paint(raids, prices, { whose, asks, notes, only, all }, words) {
   tabs(all);
   bosses?.querySelector('.note')?.remove();
   bosses?.querySelector('.card')?.before(el('div', 'columns of-bosses', ...['Boss', 'First kill', 'Kills', 'Wipes', 'Gold spent', 'Used most'].map((text) => el('span', { Kills: 'killed', Wipes: 'wiped' }[text] || '', text))));
+  const week = panel('week'), worn = panel('worn');
+  WDW.giveWorn({ box: worn, raids: every });
+  WDW.giveWeek({ box: week, raids: every, needs, asks: (some) => asking(shownGuild, some) });
   $('guild').replaceChildren(whose,
     panel('sums', ...asks(), el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...figures)), ...notes, used, raiders,
       el('p', 'note', WDW.finePrint(WDW.priceLine(), [...words, WDW.unpriced(unknown)]))),
-    panel('raids', ...asks(), WDW.guildList(shownGuild || '')), panel('bosses', ...(bosses ? [bosses] : [])));
+    panel('raids', ...asks(), WDW.guildList(shownGuild || '')), panel('bosses', ...(bosses ? [bosses] : [])), week, worn);
   openTab(tab);
 }
 
 WDW.totalsOpen = () => document.body.classList.contains('whole');
 WDW.drawTotals = draw;
-// For the Characters page (characters.js).
-Object.assign(WDW, { bestCopy: best, raidSums: async (id) => digests.get(id) || digestOf(id), raidSeconds: lengthOf });
+// For the Characters page (characters.js) and the week (week.js).
+Object.assign(WDW, { addRaids: together, bestCopy: best, raidSums: async (id) => digests.get(id) || digestOf(id), raidSeconds: lengthOf });
 
 // ---------------------------------------------------------------------------
 // Files that go around the guild

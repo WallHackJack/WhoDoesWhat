@@ -90,7 +90,7 @@ addEventListener('pagehide', () => safely(() => {
 }));
 
 // The address says which raid is on the page and what is open of it (address.js), so that loading it
-// again, Back and Forward go where they should, and others who have the raid can be sent it: #raid=, #totals for the guild (#totals=raids and #totals=bosses are its other
+// again, Back and Forward go where they should, and others who have the raid can be sent it: #raid=, #totals for the guild (#totals=raids, #totals=bosses, #totals=week and #totals=worn are its other
 // tabs), #characters or #characters=name (characters.js), #raids for the list of them all, or nothing for the start page.
 const TOTALS = '#totals', PEOPLE = '#characters', RAIDS = '#raids', inAddress = () => WDW.readAddress(location.hash);
 // `arrived`: the raid that the address has already. `written`: the last address this page gave itself.

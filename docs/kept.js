@@ -464,8 +464,9 @@ function build(place) {
 const built = new Map();
 
 // Those an older version of the page read, with a way to read them all again: their logs, or their reports.
-function outdated(groups) {
-  const old = groups.map(([top]) => top).filter(isOld), logs = old.filter(surely), n = old.length;
+const outdated = (groups) => askReimport(groups.map(([top]) => top).filter(isOld));
+const askReimport = WDW.askReimport = function (old) {
+  const logs = old.filter(surely), n = old.length;
   if (!n) return [];
   const press = (text, title, act) => { const b = button('', act, text); b.title = title; return b; };
   const say = el('p', '', el('b', '', `${n} ${n > 1 ? 'raids need' : 'raid needs'} reimport.`), ` An older version of this site read ${n > 1 ? 'them' : 'it'}, so parts are crossed out.`);
@@ -478,7 +479,7 @@ function outdated(groups) {
       e.target.disabled = false;
       WDW.reading.again([...new Set(codes)]);
     })] : []))];
-}
+};
 
 function draw() {
   const every = grouped(), names = guilds(), ours = (WDW.myGuild && WDW.myGuild()) || names[0];

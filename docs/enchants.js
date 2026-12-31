@@ -115,20 +115,26 @@ WDW.showEnchants = function (all) {
   if (nothing) { panel.replaceChildren(el('p', 'note', nothing)); return; }
   const pulls = result.pulls.filter((p) => p.detail), raiders = enchantsOf(result, pulls);
   if (!raiders.length) { panel.replaceChildren(el('p', 'note', "This log doesn't say what anybody was wearing.")); return; }
+  for (const r of raiders) r.pulls = pulls.filter((p) => p.detail.gear[r.who]).length;
+  panel.replaceChildren(...WDW.enchantTable(raiders, (r) => [WDW.raiderLabel(r.who)]));
+};
+
+// The table with its key, most to fix first. Every raider has `pulls`, how many their gear is from, and
+// `nameOf(raider)` is what stands in front of their row. The guild's page (worn.js) has it too.
+WDW.enchantTable = function (raiders, nameOf) {
   raiders.sort(WDW.mostToFix);
   const shown = slotsShown(raiders);
   const heading = (name, count) => { const th = el('th', '', name, el('small', count ? 'bad' : '', count ? `${count} missing` : ' ')); th.scope = 'col'; return th; };
   const rows = raiders.map((r) => {
-    const name = el('th', '', WDW.raiderLabel(r.who));
+    const name = el('th', '', ...nameOf(r));
     name.scope = 'row';
     const have = el('td', 'have' + (r.bare ? ' bad' : ''), `${r.able - r.bare} of ${r.able}`);
-    const worn = pulls.filter((p) => p.detail.gear[r.who]).length;
-    return el('tr', '', name, have, ...shown.map(([, slotName, i]) => cell(r.slots[i], slotName, worn)));
+    return el('tr', '', name, have, ...shown.map(([, slotName, i]) => cell(r.slots[i], slotName, r.pulls)));
   });
   const key = (state, text, says) => el('li', '', el('span', 'enchant ' + state, text), says);
-  panel.replaceChildren(
+  return [
     el('ul', 'enchant-key', key('best', '+9 Agi', 'Best for the spec'), key('weak', '+7 Agi', 'Something better exists'), key('bare', 'None', 'Missing')),
     el('div', 'enchant-table', el('table', '', el('thead', '', el('tr', '', el('td'), heading('Enchanted', 0), ...shown.map(([, slotName, i]) => heading(slotName, raiders.filter((r) => r.slots[i] && r.slots[i].state === 'bare').length)))),
-      el('tbody', '', ...rows))));
+      el('tbody', '', ...rows)))];
 };
 })(globalThis.WDW = globalThis.WDW || {});
