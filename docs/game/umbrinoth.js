@@ -21,6 +21,7 @@ const DUMPS = [-60, 28, -47, 15, -34, 2, -21, -9].map((z) => [-28, z]).concat([-
 const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 (G.BOSSES = G.BOSSES || {}).umbrinoth = {
+  tank: { blows: { Umbrinoth: { every: 2, n: 5954 } }, heal: 1.6, magic: /Slash|Rain|Doom|Chaos|Flame|Hellfire|Fel Blast|Explosion|Cave/ },
   enc: ENC, id: 'umbrinoth', name: 'Umbrinoth', raid: 'Barrow Deeps', files: [], reach: 13, start: 9.5, dist: 25, dark: /^Mark of Doom$/,
   from: { Hellfire: ROCK, 'Fel Blast': IMP, 'Phase Explosion': IMP, 'Leeching Strike': GUARD, Bite: HOUND },
   colors: { 'Infernal Slash': '#ff6a2a', 'Rain of Chaos': '#8dff3a', 'Nether Tear': '#b45aff', 'Cave In': '#c99a5a' },
@@ -65,7 +66,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
     for (const u of rocks) if (!u.whole) { u.whole = true; u.scale /= .6; } // `minor` draws them smaller, these are not
     const role = (i) => raid[i].role, tanks = () => living().filter((i) => role(i) === 'tank'), soft = () => living().filter((i) => role(i) !== 'tank'), curing = raid.some((r, i) => i !== me && /Druid|Mage/.test(r.cls)), cures = () => living().some((i) => i !== me && (curing ? /Druid|Mage/.test(raid[i].cls) : role(i) === 'healer')), frees = () => living().some((i) => i !== me && (/Priest|Paladin/.test(raid[i].cls) || role(i) === 'healer'));
     // Who has him: the first tank alive (g.holder, once there is one, knows better), else nobody
-    const holder = () => { const h = g.holder && g.holder(boss); return h ?? tanks()[0]; };
+    const holder = () => { return g.tank ? g.holder(0) : tanks()[0]; };
     const reset = () => { g.slashes = plan.slashes.map((q) => ({ ...q })); g.rains = plan.rains.map((q) => ({ ...q, n: 0, aid: 0 })); g.marks = plan.marks.map((q) => ({ ...q })); g.flames = []; g.blasts = []; g.booms = []; g.tears = []; g.stage = 0; g.queue = []; g.spell = null; g.cave = null; g.loose = null; g.wild = false; g.dumped = 0; g.mine = {}; g.hunted = {}; for (const u of units) if (u.live) Object.assign(u, { who: undefined, last: false, boom: 0, stun: 0, dazed: 0, next: 0, shot: null, drains: false }); boss.acts.push(...g.slashes.map((q) => ({ act: 'slash', t: q.t })), ...g.marks.map((q) => ({ act: 'mark', t: q.t }))); boss.acts.sort((a, b) => a.t - b.t); };
 
     // What is done to a raider. For a healer it is real; else a teammate shows it, and can fall of it only where the log's mistakes are to be made at random (wrong() in sim.js).
@@ -146,7 +147,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
     const walk = (u, p, v, stop) => { const s = u.spot, d = dist(p, s), dt = g.dt || 0; s.v = 0; if (d > stop) { const k = Math.min(1, v * dt / d); [s.x, s.z] = keep(s.x + (p.x - s.x) * k, s.z + (p.z - s.z) * k, 0); s.v = v; s.d += v * dt; } s.f = R.turn(s.f, turnTo(s, p), Math.min(1, dt * 8)); return d; };
     function demons(t) {
       const l = living(), h = holder(), T = tanks(), spare = T.find((i) => i !== h && i !== me) ?? h; /* a second tank takes the demons */ if (!l.length) return; const lost = (u) => u.who === undefined || !l.includes(u.who) || u.who === me && g.P.stealth;
-      const bite = (u, n, by, act = 'hit') => { u.acts.push({ act, t }); if (u.acts.length > 14) u.acts.splice(0, 5); const heavy = role(u.who) === 'tank'; if (u.who === me) wound(n * (.9 + luck() * .2) * (heavy ? .38 : .7), by, true); else if (g.H) g.H.hurt(u.who, n * (heavy ? .38 : .7), by); else if (n > 5000 && !heavy) wrong(u.who, n * .7 / raid[u.who].max, by); };
+      const bite = (u, n, by, act = 'hit') => { u.acts.push({ act, t }); if (u.acts.length > 14) u.acts.splice(0, 5); const heavy = role(u.who) === 'tank'; if (u.who === me) wound(n * (.9 + luck() * .2) * (heavy && !g.tank ? .38 : .7), by, true); else if (g.H) g.H.hurt(u.who, n * (heavy ? .38 : .7), by); else if (n > 5000 && !heavy) wrong(u.who, n * .7 / raid[u.who].max, by); };
       up(imps).forEach((u, n) => {
         if (u.last) { u.spot.v = 0; if (u.boom && t >= u.boom) { u.boom = 0; g.booms.push({ t, x: u.spot.x, z: u.spot.z, imp: true }); if (near(g.P, u.spot, BURST)) wound(3000 * fire(), 'Phase Explosion', true); for (const i of u.bad) if (g.H) g.H.hurt(i, 3000 * fire(), 'Phase Explosion'); else wrong(i, .4, 'Phase Explosion'); u.dies = 1e9; g.slay(u, t); } else if (u.cut && t > u.stun + 6) g.slay(u, t); return; }
         if (u.stun > t) { u.spot.v = 0; return; } if (lost(u) || T.length && role(u.who) !== 'tank' && t > u.since + 6 + n % 4) { u.who = T.length ? (n % 3 ? spare : any(T)) : any(l); u.since = t; }
@@ -176,7 +177,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
       if (d < 12 && t >= b.next) { b.next = t + (g.wild ? .8 : g.stage > 3 ? 1.7 : 2); boss.acts.push({ act: luck() < .5 ? 'swipeL' : 'swipeR', t }); const n = 3400 + luck() * 1500; if (who === me) wound(n, 'Melee', true); else if (g.H) g.H.hurt(who, n, 'Melee'); else { const m = g.mates[who]; tell({ mate: who, n: Math.round(n), name: 'Melee', big: true }); m.hurt += n / raid[who].max; if (m.hurt >= 1) slay(who, 'Melee'); } }
     }
     // He looks at whoever has him, and so the Slash goes to where they are
-    function where(t, p) { const l = g.loose; if (l) return Object.assign(p, { x: l.x, z: l.z, f: l.f, v: l.v, d: l.d }); const h = g.mates && holder(); if (h !== undefined && dist(pos(h), p) > 1) p.f = turnTo(p, pos(h)); return p; }
+    function where(t, p) { if (g.tank) return p; const l = g.loose; if (l) return Object.assign(p, { x: l.x, z: l.z, f: l.f, v: l.v, d: l.d }); const h = g.mates && holder(); if (h !== undefined && dist(pos(h), p) > 1) p.f = turnTo(p, pos(h)); return p; }
 
     // ---- the others ----
     const shooter = (i) => role(i) === 'ranged' || role(i) === 'healer', clear = (p) => !up(rocks).some((u) => near(p, u.spot, BURN + 1.5)) && !up(imps).some((u) => u.last && u.boom && near(p, u.spot, BURST + 1.5));
@@ -191,7 +192,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
     function dangers(t) { const l = []; for (const u of up(rocks).concat(rocks.filter((r) => r.from < 1e8 && t < r.from))) l.push({ q: u.spot, r: BURN + 1.2, bad: [], anyhow: true }); for (const u of up(imps)) if (u.last && u.boom) l.push({ q: u.spot, r: BURST + 1.2, bad: u.bad, anyhow: true }); for (const q of g.flames) if (t > q.t + .4) l.push({ q, r: FLAME + .7, bad: [], anyhow: true }); return l; }
     function keep(x, z, m) { const e = 2.6 + m; return [cl(x, HALL.x0 + e, HALL.x1 - e), cl(z, HALL.z0 + e, HALL.z1 - e)]; }
     function tick(t) { if (t < 0) return; casts(t); fires(t); demons(t); chase(t); rage(t); g.booms = g.booms.filter((q) => t < q.t + 2.2); }
-    return { reset, where, tick, keep, fell, aims, stun, dangers, drag: () => null, away: () => false, up: () => false, minor: (u) => u.name === ROCK, takes: (u) => (u ? 1 : Math.pow(.85, up(hounds).filter((q) => q.drains).length)), size: (u) => (u.name === GUARD ? 6 : u.i ? 5 : 13), immune: () => false,
+    return { reset, where, tick, keep, fast: () => (g.wild ? 2.5 : g.stage > 3 ? 1.15 : 1), grab: (u) => { if (u.i && u.name !== ROCK) { u.who = me; u.since = g.t; } }, fell, aims, stun, dangers, drag: () => null, away: () => false, up: () => false, minor: (u) => u.name === ROCK, takes: (u) => (u ? 1 : Math.pow(.85, up(hounds).filter((q) => q.drains).length)), size: (u) => (u.name === GUARD ? 6 : u.i ? 5 : 13), immune: () => false,
       won: () => { g.flames = []; g.blasts = []; g.booms = []; g.tears = []; g.queue = []; g.spell = null; for (const q of g.marks) q.gone = q.over = true; }, edge: (x, z) => { const a = x < HALL.x0 + 9 ? -1 : x > HALL.x1 - 9 ? 1 : 0, b = z < HALL.z0 + 9 ? -1 : z > HALL.z1 - 9 ? 1 : 0, n = Math.hypot(a, b); return n ? [a / n, b / n] : null; },
       lit: () => new Set(g.marks.filter((q) => q.set && !q.gone).map((q) => q.who)), ill: (i, t) => { if (i === me) return []; const l = []; for (const q of g.marks) { if (q.set && !q.over && q.doom === i) l.push(603); if (q.set && !q.gone && q.who === i && !g.H) l.push(24389); } if (g.hunted[i] && g.hunted[i].to > t) l.push(1313148); return l; },
       casts: () => [...g.slashes.filter((q) => q.set).map((q) => ({ name: 'Infernal Slash', from: q.s, to: q.t })), ...(g.spell ? [g.spell] : [])] };

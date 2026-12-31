@@ -18,6 +18,7 @@ const OWN = /^(Melee|Ravish|Passion Nova|Out With a Bang|Wicked Discharge|Heartb
 const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind': 8, 'Bash': 4, 'Pounce': 3, 'Entangling Roots': 8, 'Frost Nova': 8, 'Intercept': 3, 'Charge': 1, 'Concussion Blow': 5 }, SLOWS = /^(Hamstring|Cone of Cold|Frostbolt|Piercing Howl|Thunder Clap|Slow)$/;
 
 (G.BOSSES = G.BOSSES || {}).sayaad = {
+  tank: { blows: { Darlissa: { every: 1.8, n: 2250 }, Ravus: { every: 1.8, n: 2250 } }, slams: { Ravish: { by: 'Darlissa', every: 13, n: 7000, first: 8 }, 'Ravish of Ravus': { name: 'Ravish', by: 'Ravus', every: 13, n: 7000, first: 14 } }, magic: /Nova|Bang|Discharge/, heal: 1.4 },
   enc: ENC, id: 'sayaad', name: 'Torment of the Sayaad', raid: 'Barrow Deeps', files: [], reach: 7, pair: true, start: 7,
   from: { 'Out With a Bang': 'The Sayaad', 'Passion Nova': 'The Sayaad', 'Wicked Discharge': 'The Sayaad' },
   colors: { 'Passion Nova': '#ff4f9a', 'Primal Attraction': '#ff8ad0', 'Ravish': '#ff3b5f' }, art: ART, dark: /^(Out With a Bang|Wicked Discharge|Passion Nova)$/,
@@ -66,7 +67,7 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
     const R = REPLAY, { cl } = R, { F, plan, me } = g, { units, raid } = F, L = parts(), shells = units.filter((u) => u.live), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .72 + Math.random() * .2, dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead);
     const X = L.hall.map((p) => p[0]), Z = L.hall.map((p) => p[1]), W = [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)], novas = [0, 1].flatMap((u) => F.done('Passion Nova', u).map((t) => ({ u, t }))).sort((a, b) => a.t - b.t);
     let bang = 0, charm = 0, nova = 0, warned = 0, main = 0, shift = [], calls = [];
-    const at = (u) => (u ? units[1].spot || F.at(units[1].g, g.t) : g.boss), home = (u, t) => F.at(units[u].g, t); // where the log (or whoever plays the tank) has them
+    const at = (u) => (u ? units[1].spot || F.at(units[1].g, g.t) : g.boss), home = (u, t) => g.base(t, u); // where the log (or whoever plays the tank) has them
     const charmed = (i) => L.charms.find((q) => q.who === i && q.to > 1e8), carrying = (i) => L.bangs.find((q) => q.who === i && g.t < q.t);
     const place = (u, t, p) => { const o = shift[u]; return o && (o.x || o.z) ? { ...p, x: p.x + o.x, z: p.z + o.z } : p; };
     function reset() { bang = charm = nova = warned = main = 0; calls = []; shift = [0, 1].map(() => ({ x: 0, z: 0, X: 0, Z: 0 })); L.bangs.length = 0; L.charms.length = 0; for (const u of shells) u.name = 'Charmed'; units[1].spot = { ...F.at(units[1].g, -1), seen: 1 }; units[1].dies = 1e9; for (const m of g.mates) m.led = 0; }
@@ -128,7 +129,7 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
     const fell = (u, t) => { const q = L.charms.find((c) => c.G === u && c.to > 1e8); if (q) free(q, t); };
 
     function tick(t) {
-      if (g.P.foe === 0 || g.P.foe === 1) main = g.P.foe; for (const o of shift) { const dx = o.X - o.x, dz = o.Z - o.z, d = Math.hypot(dx, dz), s = Math.min(d, 4 * g.dt); if (d > .01) { o.x += dx / d * s; o.z += dz / d * s; } } units[1].spot = { ...place(1, t, home(1, t)), seen: 1 };
+      if (g.P.foe === 0 || g.P.foe === 1) main = g.P.foe; for (const o of shift) { const dx = o.X - o.x, dz = o.Z - o.z, d = Math.hypot(dx, dz), s = Math.min(d, 4 * g.dt); if (d > .01) { o.x += dx / d * s; o.z += dz / d * s; } } if (!g.tank) units[1].spot = { ...place(1, t, home(1, t)), seen: 1 };
       for (; bang < plan.bangs.length && plan.bangs[bang].t <= t; bang++) mark(plan.bangs[bang], t); for (; charm < plan.charms.length && plan.charms[charm].t <= t; charm++) take(plan.charms[charm], t);
       circles(t); for (const q of L.charms) walk(q, t);
       for (; warned < novas.length && novas[warned].t - 2 <= t; warned++) { const n = novas[warned]; if (dist(g.P, at(n.u)) < NOVA && !charmed(me)) { n.hit = false; g.asked('Passion Nova', { to: n.t + .1, by: [], ok: () => (n.hit ? null : true) }); } }

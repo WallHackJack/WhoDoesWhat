@@ -24,7 +24,7 @@ G.hud = (g, view) => {
   // ---- the bars ----
   book.forEach((_, i) => {
     const b = make('button', bars, 'slot'), o = { b, pic: make('i', b), cd: make('div', b, 'cd'), n: make('div', b, 'n'), key: make('div', b, 'key') }; b.type = 'button'; b.tabIndex = -1; slots.push(o);
-    b.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); if (binding) return; if (e.shiftKey || paused) { if (on(i)) lift(i, e); } else if (on(i)) push(i); }); // while paused nothing goes off, so a plain drag swaps too
+    b.addEventListener('pointerdown', (e) => { if (e.button !== 0 && e.button !== 2) return; e.preventDefault(); e.stopPropagation(); if (binding) return; if (!on(i)) return; if (e.button ? !paused : !e.shiftKey && !paused) push(i); else if (!e.button) lift(i, e); }); // while paused nothing goes off, so a plain drag swaps too
     b.addEventListener('pointerenter', (e) => { over = i; hint(i); }); b.addEventListener('pointerleave', () => { if (over === i) over = -1; tip.hidden = true; }); b.addEventListener('contextmenu', (e) => e.preventDefault());
   });
   const watch = G.WATCH.map((row) => row.map((name) => { const b = make('div', bars, 'slot'); b.classList.add('watch'); b.tipOf = () => ability(name); const o = { name, b, pic: make('i', b), cd: make('div', b, 'cd'), n: make('div', b, 'n') }; picture(o.pic, name); return o; }));

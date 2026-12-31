@@ -72,7 +72,7 @@ G.ending = (g, grade) => {
     const n = M && M.mine ? M.mine(g) : g.done[g.me], pill = (kind, title, line, what) => { const e = el('li', kind, title); W.tip(e, { name: title, line: what || line }); return e; };
     const pills = el('ul', 'pills', ...[...head.querySelectorAll('.medals li')].map((m) => pill('medal', m.firstChild.textContent, m.lastChild.textContent)), ...said.named.map((q) => pill(q.kind, q.title, q.line)));
     const top = el('header', '', el('b', '', clock(seconds)), el('span', '', el('b', '', whole(n / Math.max(1, seconds))), ` ${M && M.word || 'damage'} a second`), ...(said.went.length ? [el('span', '', el('b', '', String(said.went.length)), said.went.length > 1 ? ' rewinds' : ' rewind')] : []), pills);
-    const fixes = [...head.querySelectorAll('.fixes li')].slice(0, 2), list = head.querySelector('.marks'), heals = boxes.find((b) => b.matches('.heals')); if (heals) { heals.classList.remove('wide'); for (const e of [...heals.children].slice([...heals.children].findIndex((e, i) => i && e.matches('h5')))) e.remove(); }
+    const fixes = [...said.tips.map((s) => el('li', '', s)), ...head.querySelectorAll('.fixes li')].slice(0, said.tips.length ? 3 : 2), list = head.querySelector('.marks'), heals = boxes.find((b) => b.matches('.heals')); if (heals) { heals.classList.remove('wide'); for (const e of [...heals.children].slice([...heals.children].findIndex((e, i) => i && e.matches('h5')))) e.remove(); }
     return el('article', 'mini', top, timed(rep.look, row('grade', [coin], [], chart), big, moments, ...turns), ...(heals ? [heals] : []), ...(fixes.length ? [el('ol', 'first', ...fixes)] : []), ...(list ? [list] : []));
   }
 

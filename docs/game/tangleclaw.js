@@ -15,6 +15,7 @@ const SOLID = [[425.5, -54, 6], [362, 39.5, 5.6], [436.2, -30.2, 1.6], [434.8, -
 const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.split(' ')[0];
 
 (G.BOSSES = G.BOSSES || {}).tangleclaw = {
+  tank: { blows: { 'Elder Tangleclaw': { every: 1.45, n: 2900 }, 'Raging Rumbler': { every: 1.8, n: 345, own: true } }, magic: /Chain Lightning|Flame Nova|Crushing/ },
   enc: ENC, id: 'tangleclaw', name: 'Elder Tangleclaw', raid: 'Barrow Deeps', files: [], reach: 6.5, dist: 20, from: { 'Raging Rumbler': 'Raging Rumbler', 'Flame Nova': 'Fire Totem', 'Crushing Waters': 'Water Totem' },
   colors: { 'Chain Lightning': '#6fd0ff', 'Totemic Resurgence': '#ffb347' },
   art: { 'Chain Lightning': 10605, 'Flame Nova': 1298920, 'Crushing Waters': 1301177, 'Raging Rumbler': 1299020 },
@@ -49,7 +50,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
 
   sim(g, { wound, living, pos, tell, any, flawless, random }) {
     const R = REPLAY, { cl } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .74 + Math.random() * .26;
-    const totems = units.filter((u) => u.live && / Totem$/.test(u.name)), rocks = units.filter((u) => u.name === 'Raging Rumbler'), bubbles = units.filter((u) => u.name === 'Crushing Waters'), up = (l) => l.filter((u) => g.up(u)), tanks = () => living().filter((i) => raid[i].role === 'tank' && i !== me);
+    const totems = units.filter((u) => u.live && / Totem$/.test(u.name)), rocks = units.filter((u) => u.name === 'Raging Rumbler'), bubbles = units.filter((u) => u.name === 'Crushing Waters'), up = (l) => l.filter((u) => g.up(u)), tanks = () => living().filter((i) => raid[i].role === 'tank' && (i !== me || !!g.tank));
     const reset = () => { g.chains = plan.chains.map((q) => ({ ...q })); g.novas = []; g.gales = 0; g.loose = null; g.call = null; g.called = []; g.nth = 0; g.risen = false; g.nextCall = plan.summons[0] ? plan.summons[0].t : 14.2; for (const u of units) u.inside = u.who = undefined; free(me); };
     const free = (i) => { if (i === me) { delete g.P.held; delete g.P.ills['Crushing Waters']; } else if (g.mates[i]) g.mates[i].root = -99; };
     // Harm that comes to a teammate because something was left standing too long: that one is real, whatever the log says.
@@ -75,21 +76,21 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
     }
 
     // ---- the rocks ----
-    function rise(totem, j) { const u = rocks.find((q) => !g.up(q) && (q.from > 1e8 || g.t > q.dies + 1.7)); if (!u) return; const a = Math.random() * TAU + j * 1.6, r = 2.5 + Math.random() * 3, [x, z] = keep(totem.spot.x + Math.cos(a) * r, totem.spot.z + Math.sin(a) * r, 1), l = living(), t = tanks(); g.spawn(u, { x, z, f: a }); const luck = Math.random(); u.who = luck < YOU && l.includes(me) && !g.P.stealth ? me : luck < .7 && t.length ? any(t) : l.length ? any(l) : me; u.since = g.t; u.mad = 0; u.next = g.t + 1.6 + Math.random(); if (u.who === me) g.asked('Raging Rumbler', { to: g.t + 8, one: true }); }
+    function rise(totem, j) { const u = rocks.find((q) => !g.up(q) && (q.from > 1e8 || g.t > q.dies + 1.7)); if (!u) return; const a = Math.random() * TAU + j * 1.6, r = 2.5 + Math.random() * 3, [x, z] = keep(totem.spot.x + Math.cos(a) * r, totem.spot.z + Math.sin(a) * r, 1), l = living(), t = tanks(); g.spawn(u, { x, z, f: a }); const luck = Math.random(); u.who = luck < YOU && l.includes(me) && !g.P.stealth ? me : luck < .7 && t.length ? any(t) : l.length ? any(l) : me; u.since = g.t; u.mad = 0; u.next = g.t + 1.6 + Math.random(); if (u.who === me && !g.tank) g.asked('Raging Rumbler', { to: g.t + 8, one: true }); }
     function roll(t) {
       const dt = g.dt || 0, l = up(rocks); l.forEach((u, n) => {
-        const s = u.spot, all = living(); s.v = 0; if (!all.length || t < u.from + .9) return; const gone = u.who === undefined || !all.includes(u.who) || u.who === me && g.P.stealth, T = tanks();
+        const s = u.spot, all = living(); s.v = 0; if (!all.length || t < u.from + .9) return; if (g.wounds[u.i].stun) return; const gone = u.who === undefined || !all.includes(u.who) || u.who === me && g.P.stealth, T = tanks();
         // the tanks pick up what runs loose, but not at once; what is after the player only if it is brought to them
-        if (gone || u.who !== me && raid[u.who].role !== 'tank' && T.length && t > u.since + (g.how.tanks === 1 ? 9 : 7) /* one tank alone is busy with the Elder */ || u.who === me && t > u.since + 6 && T.some((i) => dist(pos(i), u.spot) < 5)) { u.who = T.length ? any(T) : any(all.filter((i) => i !== me || !g.P.stealth)) ?? all[0]; u.since = t; u.mad = 0; }
+        if (gone || u.who !== me && raid[u.who].role !== 'tank' && T.length && t > u.since + (g.how.tanks === 1 ? 9 : 7) /* one tank alone is busy with the Elder */ || u.who === me && t > u.since + 6 && T.some((i) => dist(pos(i), u.spot) < 5)) { u.who = T.length ? any(T.length > 1 ? T.filter((i) => i !== me) : T) : any(all.filter((i) => i !== me || !g.P.stealth)) ?? all[0]; u.since = t; u.mad = 0; }
         const p = pos(u.who), a = n * 2.4, gx = p.x + Math.cos(a) * 1.7, gz = p.z + Math.sin(a) * 1.7, d = dist(p, s); if (d > 3) { const w = Math.hypot(gx - s.x, gz - s.z) || 1, k = Math.min(w, 6 * dt) / w; [s.x, s.z] = keep(s.x + (gx - s.x) * k, s.z + (gz - s.z) * k, 0); s.v = 6; s.d += 6 * dt; } s.f = R.turn(s.f, Math.atan2(-(p.z - s.z), p.x - s.x), Math.min(1, dt * 8));
-        if (d < 4.5 && t >= u.next) { u.next = t + 1.8; u.acts.push({ act: 'hit', t }); if (u.acts.length > 12) u.acts.splice(1, 4); if (u.who === me) wound(370 * (.9 + Math.random() * .2), 'Raging Rumbler'); else if (raid[u.who].role !== 'tank' && !flawless) worn(u.who, .03, 'Raging Rumbler', 370); }
+        if (d < 4.5 && t >= u.next) { u.next = t + 1.8; u.acts.push({ act: 'hit', t }); if (u.acts.length > 12) u.acts.splice(1, 4); if (u.who === me) g.tank ? g.tank.hit(u.i, 345, 'Raging Rumbler') : wound(370 * (.9 + Math.random() * .2), 'Raging Rumbler'); else if (raid[u.who].role !== 'tank' && !flawless) worn(u.who, .03, 'Raging Rumbler', 370); }
       });
     }
-    g.hears.push((kind, o) => { if (kind !== 'hit') return; const u = units[o.u]; if (u && u.name === 'Raging Rumbler') { u.mad = (u.mad || 0) + o.n; if (u.mad > 900 && u.who !== me) { u.who = me; u.since = g.t; } } });
+    g.hears.push((kind, o) => { if (kind !== 'hit') return; const u = units[o.u]; if (u && u.name === 'Raging Rumbler') { u.mad = (u.mad || 0) + o.n; if (u.mad > (g.tank ? 200 : 900) && u.who !== me) { u.who = me; u.since = g.t; } } });
 
     // ---- the bubbles ----
     function bubble(t) {
-      const u = bubbles.find((q) => !g.up(q) && (q.from > 1e8 || t > q.dies + 1)), full = up(bubbles).map((q) => q.inside), l = living().filter((i) => !full.includes(i)); if (!u || !l.length) return;
+      const u = bubbles.find((q) => !g.up(q) && (q.from > 1e8 || t > q.dies + 1)), full = up(bubbles).map((q) => q.inside), l = living().filter((i) => !full.includes(i) && !(g.tank && raid[i].role === 'tank')); if (!u || !l.length) return;
       const log = random ? null : plan.bubbles.find((q) => Math.abs(q[0] - t) < 5), who = log && l.includes(log[1]) ? log[1] : any(l), p = pos(who); g.spawn(u, { x: p.x, z: p.z }); u.inside = who; u.next = t + 1.5;
       if (who === me) { const P = g.P; P.held = { to: t + 60, why: "You can't do that while stunned", y: 1.2 }; P.pushed = P.run = null; P.stealth = false; P.ills['Crushing Waters'] = { from: t, to: t + 60, art: 1301177, bare: true }; tell({ me: true, word: 'Held', name: 'Crushing Waters', big: true }); } else { g.mates[who].root = t + 60; tell({ mate: who, word: 'Held', name: 'Crushing Waters' }); }
     }
@@ -109,7 +110,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
     // ---- the Elder himself ----
     // Wind makes him swing faster and faster until the tank falls. Without a tank he goes for whoever is closest.
     function rage(t) {
-      const dt = g.dt || 0, T = tanks(); if (T.length) { g.loose = null; if (g.gales > 14) worn(T.sort((a, b) => dist(pos(a), g.boss) - dist(pos(b), g.boss))[0], (g.gales - 14) * .012 * dt); return; }
+      const dt = g.dt || 0, T = tanks(); if (T.length) { g.loose = null; const near = T.sort((a, b) => dist(pos(a), g.boss) - dist(pos(b), g.boss))[0]; if (g.gales > 14 && near !== me) worn(near, (g.gales - 14) * .012 * dt); return; }
       const l = living().filter((i) => i !== me || !g.P.stealth); if (!l.length) return; const b = g.loose || (g.loose = { x: g.boss.x, z: g.boss.z, f: g.boss.f, d: 0, v: 0, next: t + 1 }), who = l.reduce((m, i) => (dist(pos(i), b) < dist(pos(m), b) ? i : m)), p = pos(who), d = dist(p, b); b.v = 0;
       if (d > 4) { const k = Math.min(1, 8 * dt / d); [b.x, b.z] = keep(b.x + (p.x - b.x) * k, b.z + (p.z - b.z) * k, 1); b.v = 8; b.d += 8 * dt; } b.f = R.turn(b.f, Math.atan2(-(p.z - b.z), p.x - b.x), Math.min(1, dt * 8));
       if (d < 6 && t >= b.next) { b.next = t + 1.8 / (1 + g.gales * .06); boss.acts.push({ act: Math.random() < .5 ? 'swipeL' : 'swipeR', t }); if (who === me) wound(2400 * (.9 + Math.random() * .2), 'Melee', true); else { tell({ mate: who, n: 2400, name: 'Melee', big: true }); worn(who, .4, 'Melee', 2400); } }
@@ -129,7 +130,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
       for (const [a, b, r] of SOLID) { const d = Math.hypot(x - a, z - b), w = r + .7; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
       const d = Math.hypot(x, z), max = den(x, z) - 2 - m; return d > max ? [x * max / d, z * max / d] : [x, z];
     }
-    return { reset, where, tick, keep, fell, aims, dangers: () => [], drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, size: (u) => (u.i ? 5 : 6.5), immune: (u, key) => / Totem$/.test(u.name) && key !== 'mark', lit: () => new Set(up(bubbles).map((u) => u.inside)),
+    return { reset, where, tick, keep, fell, aims, fast: () => 1 + g.gales * .06, grab: (u) => { if (u.name === 'Raging Rumbler') { u.who = me; u.since = g.t; } }, dangers: () => [], drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, size: (u) => (u.i ? 5 : 6.5), immune: (u, key) => / Totem$/.test(u.name) && key !== 'mark', lit: () => new Set(up(bubbles).map((u) => u.inside)),
       won: () => { for (const u of up(bubbles)) free(u.inside); }, edge: (x, z) => { const d = Math.hypot(x, z); return d > den(x, z) - 7 ? [x / d, z / d] : null; },
       ill: (i) => (i !== me && up(bubbles).some((u) => u.inside === i) ? [1301177] : []),
       casts: () => g.chains.filter((q) => q.set && !q.off).map((q) => ({ name: 'Chain Lightning', from: q.s, to: q.t })) };

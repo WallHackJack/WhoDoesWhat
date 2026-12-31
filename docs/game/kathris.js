@@ -23,6 +23,7 @@ const KICKS = /^(Kick|Pummel|Shield Bash|Skull Bash|Counterspell|Earth Shock|Win
 const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () => 4, Blind: () => 10, 'Concussion Blow': () => 5, Bash: () => 4, Intercept: () => 3, Charge: () => 1, 'Hammer of Justice': () => 6 };
 
 (G.BOSSES = G.BOSSES || {}).kathris = {
+  tank: { blows: { 'Kathris the Haunted': { every: 2, n: 5000 } }, magic: /^(Shrouding Bolt|Haunt|Shriek|Tortured Mind|Shadow Vent|Aura of Fear|Fractured Soul|Malady)$/ },
   enc: ENC, id: 'kathris', name: 'Kathris the Haunted', raid: 'Hyjal Summit', files: [], reach: 8.5, start: 8, dist: 20, dark: /^(Shrouding Bolt|Haunt|Tortured Mind|Aura of Fear|Fractured Soul|Shadow Vent|Malady)$/,
   from: { Malady: 'Fragmented Soul' }, colors: { [BOLT]: '#a45cff', Haunt: '#6fe8ff', Shriek: '#ffffff', [TETHER]: '#48b8ff' },
   art: { [BOLT]: 11661, Haunt: 1269554, Shriek: 1269546, [TETHER]: 1270498, 'Soul Rip': 1286299, [OUT]: 1269557, [VENT]: 1270427, Malady: 1270427, [MIND]: 6215, [FRIGHT]: 6215, 'Soul Vigor': 1270187 },
@@ -68,7 +69,7 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
 
     // ---- whom, where, when ----
     // The tank she is on: the nearest one alive, the player too if they are one
-    const tank = () => { const h = g.holder ? g.holder(boss) : undefined; if (h !== undefined && h >= 0) return h; const l = living().filter((i) => raid[i].role === 'tank'); return l.length ? l.reduce((m, i) => (dist(pos(i), g.boss) < dist(pos(m), g.boss) ? i : m)) : -1; };
+    const tank = () => { if (g.tank) return g.holder(0); const l = living().filter((i) => raid[i].role === 'tank'); return l.length ? l.reduce((m, i) => (dist(pos(i), g.boss) < dist(pos(m), g.boss) ? i : m)) : -1; };
     // Real harm to a teammate, whatever the log says
     const worn = (i, n, by) => { const m = g.mates[i]; if (m.dead) return; if (g.H) return g.H.hurt(i, n, by); m.hurt += n * .6 / raid[i].max; if (m.hurt >= 1) m.dead = { t: g.t, kept: true }; };
     const struck = (i, n, by, big = true) => { const k = n * soak(); if (i === me) return wound(k, by, big); const m = g.mates[i]; if (m.dead) return; if (g.H) return g.H.hurt(i, k, by); if (big) tell({ mate: i, n: Math.round(k), name: by, big }); if (raid[i].role !== 'tank') m.hurt = Math.min(flawless ? .6 : random ? .97 : .4, m.hurt + k / raid[i].max); };
@@ -153,6 +154,7 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
       if (d < 8 && t >= b.next) { b.next = t + 2; boss.acts.push({ act: Math.random() < .5 ? 'clawL' : 'clawR', t }); if (who === me) wound(3300 * (.9 + Math.random() * .2), 'Melee', true); else { tell({ mate: who, n: 3300, name: 'Melee', big: true }); worn(who, 3300, 'Melee'); } }
     }
     function where(t, p) {
+      if (g.tank && !g.tether) return p; // she goes where the player takes her
       const l = g.loose; if (l) return Object.assign(p, { x: l.x, z: l.z, f: l.f, v: l.v, d: l.d }); const was = g.boss || p, q = g.tether; let to;
       if (q) { const k = ease((t - q.s) / .5); p.x = lerp(q.from.x, HX, k); p.z = lerp(q.from.z, HZ, k); p.v = 0; const on = [...g.rips.filter((w) => !w.done).map((w) => pos(w.i)), ...up().map((u) => u.spot)]; if (on.length) to = { x: on.reduce((a, e) => a + e.x, 0) / on.length, z: on.reduce((a, e) => a + e.z, 0) / on.length }; }
       else if (t > 0 && g.boss) { const i = tank(); if (i >= 0) to = pos(i); }
@@ -176,7 +178,7 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
     function keep(x, z, m) { const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz), max = RIM - 2 - m; return d > max ? [CX + dx * max / d, CZ + dz * max / d] : [x, z]; }
     const dangers = (t) => { const l = g.pools.filter((v) => t > v.from - 2.6).map((v) => ({ q: v, r: POOL + .5, bad: [], anyhow: true })); if (g.tether && t > g.tether.s + .5) l.push({ q: g.boss, r: FEAR + .8, bad: [], anyhow: true }); for (const w of g.rips) if (!w.done && w.i !== me && !w.lazy) for (const i of all) if (i !== me && i !== w.i && dist(pos(i), pos(w.i)) < BURST + 3) l.push({ q: pos(w.i), r: BURST + .7, bad: [], only: i }); return l; };
     const calmed = () => { g.rips = []; g.spell = g.tether = g.malady = null; g.minds = {}; g.haunts = []; g.bolts = []; g.shrieks = []; g.pools = []; g.silence = -9; };
-    return { reset, where, tick, keep, aims, dangers, seat, stun: daze, life: () => FULL * cl(1 - g.dealt[0] / (plan.pool[0] || 1)), drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, size: (u) => (u.i ? 5 : 8.5), lit: () => new Set(g.rips.filter((w) => !w.done).map((w) => w.i)), won: calmed, busy: (t) => t < g.silence, resting: () => !!g.tether,
+    return { reset, where, tick, keep, aims, dangers, seat, holds: () => !!g.tether, home: (u, t) => F.at(boss.g, clock(t)), stun: daze, life: () => FULL * cl(1 - g.dealt[0] / (plan.pool[0] || 1)), drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, size: (u) => (u.i ? 5 : 8.5), lit: () => new Set(g.rips.filter((w) => !w.done).map((w) => w.i)), won: calmed, busy: (t) => t < g.silence, resting: () => !!g.tether,
       mute: (a) => g.t < g.silence && g.kind(a) === 'mana' && g.cost(a) > 0,
       edge: (x, z) => { const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz); return d > RIM - 9 ? [dx / d, dz / d] : null; },
       ill: (i) => (i === me) ? [] /* theirs are in P.ills */ : [...(g.rips.some((w) => w.i === i && !w.done) ? [1286299] : []), ...(g.minds[i] ? [6215] : [])],

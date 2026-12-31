@@ -49,6 +49,7 @@ const HZ = 20, EARLY = -LEAD - .5, course = (rows, c) => {
 const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EARLY) * HZ)), i = u | 0, k = u - i, a = l[i], b = l[i + 1], m = (n) => a[n] + (b[n] - a[n]) * k; return { x: m('x'), z: m('z'), f: REPLAY.turn(a.f, b.f, k), d: m('d'), v: m('v') }; };
 
 (G.BOSSES = G.BOSSES || {}).onyxia = {
+  tank: { blows: { Onyxia: { every: 2.4, n: 5850 } }, magic: /Breath|Fireball|Flames|Lava|Ignite|Nova/, front: 44, flank: [1.3, 1.85], heal: 1.9 /* a raid of forty */ },
   enc: ENC, id: 'onyxia', name: 'Onyxia', raid: "Onyxia's Lair", files: [], reach: REACH, lead: LEAD, start: 15, dist: 27, from: { 'Whelp Bite': 'Onyxian Whelp', 'Ignite Weapon': 'Onyxian Lair Guard', 'Blast Nova': 'Onyxian Lair Guard' },
   colors: { Breath: '#ff3d12', Fireball: '#ff9a2e', 'Flame Breath': '#ff7a1f', 'Bellowing Roar': '#c07bff', 'Wing Buffet': '#9a86d0' },
   live: /^(Fireball|Breath|Tail Sweep)$/, // for healers: aimed by the game itself, so not taken from the log (healing.js)
@@ -116,7 +117,7 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
 
   sim(g, { wound, wrong, thrown, living, clumsy, pos, tell, any, off, flawless, random }) {
     const R = REPLAY, { cl, lerp } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], soak = (low = .75) => low + Math.random() * (1 - low), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), roll = () => .9 + Math.random() * .2; lay();
-    const spares = units.filter((u) => u.spare), tanks = raid.map((r, i) => i).filter((i) => i !== me && raid[i].role === 'tank'), shaman = raid.some((r) => r.cls === 'Shaman'), lift = (t) => F.lift(0, Math.min(t, F.LEN - 1)), flies = (t) => lift(t) > 3, whelp = (u) => u.npc === WHELP, info = new Map(plan.adds.map((q) => [q.i, q])), up = (u) => u.live && g.up(u);
+    const spares = units.filter((u) => u.spare), all = raid.map((r, i) => i).filter((i) => raid[i].role === 'tank'), help = all.filter((i) => i !== me), tanks = help.length ? help : all /* whelps and guards are the other tank's if there is one */, T = () => g.tank, shaman = raid.some((r) => r.cls === 'Shaman'), lift = (t) => F.lift(0, Math.min(t, F.LEN - 1)), flies = (t) => lift(t) > 3, whelp = (u) => u.npc === WHELP, info = new Map(plan.adds.map((q) => [q.i, q])), up = (u) => u.live && g.up(u);
     const reset = () => {
       const copy = (l) => l.map((q) => ({ ...q })); for (const k of ['cleaves', 'flames', 'buffets', 'tails', 'balls', 'roars', 'novas', 'ignites']) g[k] = copy(plan[k]); g.breaths = plan.breaths.map((q) => lane({ ...q, met: false, singed: [] }, F.at(boss.g, q.t), F.at(boss.g, q.t + 5.9)));
       g.lavas = []; g.cracked = []; g.nests = []; g.stirred = 0; g.wing = false; boss.acts.push(...g.balls.map((q) => ({ act: 'spit', t: q.t }))); boss.acts.sort((a, b) => a.t - b.t); for (const u of units) u.mind = null; for (const q of plan.adds) q.out = false;
@@ -128,7 +129,7 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
     // The player: an even run that slows to their own speed by the end
     const quick = (RUN_IN - OWN * .5) / (LEAD - .5), gone = (t) => { const s = t + LEAD, e = s - (LEAD - 1); return e < 0 ? quick * s : quick * s - (quick - OWN) * e * e / 2; };
     const march = (t) => { const d = LONG - RUN_IN + gone(t), [x, z] = round(d), [a, b] = round(d - .5), [u, w] = round(d + .5); return { x, z, f: Math.atan2(-(w - b), u - a) }; };
-    function where(t, p) { if (t < 0) { const q = across(plan.runup.her, p, t); q.d += hers; return q; } for (const q of g.flames || []) if (t > q.t - 2.1 && t < q.t + .3) p.f = R.turn(p.f, F.at(boss.g, q.t).f, cl((t - q.t + 2.1) / .5) * cl((q.t + .3 - t) / .2)); /* she turns to where the Flame Breath will go as she draws it */ for (const q of g.balls || []) if (q.aim && t > q.s && t < q.t + .4) { const w = q.out ? q : pos(q.who); p.f = R.turn(p.f, Math.atan2(-(w.z - p.z), w.x - p.x), cl((t - q.s) / .8) * cl((q.t + .4 - t) / .3)); } return p; }
+    function where(t, p) { if (t < 0 && T()) return Object.assign(p, on(plan.runup.her, -LEAD), { v: 0 }); /* a player who tanks fetches her from the middle */ if (t < 0) { const q = across(plan.runup.her, p, t); q.d += hers; return q; } if (!T()) for (const q of g.flames || []) if (t > q.t - 2.1 && t < q.t + .3) p.f = R.turn(p.f, F.at(boss.g, q.t).f, cl((t - q.t + 2.1) / .5) * cl((q.t + .3 - t) / .2)); /* she turns to where the Flame Breath will go as she draws it */ for (const q of g.balls || []) if (q.aim && t > q.s && t < q.t + .4) { const w = q.out ? q : pos(q.who); p.f = R.turn(p.f, Math.atan2(-(w.z - p.z), w.x - p.x), cl((t - q.s) / .8) * cl((q.t + .4 - t) / .3)); } return p; }
     // How far off her nose somebody stands, in radians, and how far away
     const seen = (p) => { const b = g.boss; return { a: off(Math.atan2(-(p.z - b.z), p.x - b.x), b.f), d: dist(p, b) }; };
     const sting = (l, share, by) => { if (!flawless) for (const i of l) wrong(i, share, by); };
@@ -142,17 +143,24 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
     function chase(u, t) {
       const s = u.spot, m = u.mind, b = pos(m.who), gone = m.who === me ? g.P.dead : g.mates[m.who].dead; if (gone) { m.who = goal(t, u); m.since = t; return; }
       // a tank who is near takes it off whoever it bites, sooner or later
-      if (!tanks.includes(m.who) && t > m.since + (g.how.tanks === 1 ? 8 : 5)) { const k = tanks.find((i) => !g.mates[i].dead && dist(g.mates[i], s) < 13); if (k !== undefined || t > m.since + 14) { m.who = k ?? goal(t, u); m.since = t; return; } }
-      if (tanks.includes(m.who) && t > m.since + 16) { m.who = goal(t, u); m.since = t; return; }
+      if (!tanks.includes(m.who) && t > m.since + (g.how.tanks === 1 ? 8 : 5)) { const k = tanks.find((i) => (i === me ? !g.P.dead : !g.mates[i].dead) && dist(pos(i), s) < 13); if (k !== undefined || t > m.since + 14) { m.who = k ?? goal(t, u); m.since = t; return; } }
+      if (g.wounds[u.i].stun) return; if (m.who !== me && tanks.includes(m.who) && t > m.since + 16) { m.who = goal(t, u); m.since = t; return; }
       const to = m.way ? { x: m.way[0], z: m.way[1] } : { x: b.x + Math.cos(m.turn) * 1.7, z: b.z + Math.sin(m.turn) * 1.7 }, d = dist(s, to), v = d > .4 ? Math.min(8.5, d / g.dt) : 0; if (m.way && d < 3) { m.way = null; return; }
       if (v) { s.x += (to.x - s.x) / d * v * g.dt; s.z += (to.z - s.z) / d * v * g.dt; } s.v = v > 1 ? v : 0; s.d += v * g.dt; const eye = m.way ? to : b; s.f = R.turn(s.f, Math.atan2(-(eye.z - s.z), eye.x - s.x), Math.min(1, g.dt * 9));
-      if (t >= m.next && dist(s, b) < 3.6) { m.next = t + 2; u.acts.push({ act: 'nip', t }); if (u.acts.length > 6) u.acts.shift(); if (m.who === me) wound(400 * roll(), 'Whelp Bite'); }
+      if (t >= m.next && dist(s, b) < 3.6) { m.next = t + 2; u.acts.push({ act: 'nip', t }); if (u.acts.length > 6) u.acts.shift(); if (m.who === me) T() ? T().hit(u.i, 540, 'Whelp Bite') : wound(400 * roll(), 'Whelp Bite'); }
     }
     function stand(u, t) { // a guard goes where the log had it and hits whoever is in front
-      const q = info.get(u.i), s = u.spot, m = u.mind; let i = m.at; while (i < q.at.length - 1 && q.at[i + 1].t <= t) i++; m.at = i; const a = q.at[i], b = q.at[Math.min(i + 1, q.at.length - 1)], k = b.t > a.t ? cl((t - a.t) / (b.t - a.t)) : 0, x = lerp(a.x, b.x, k), z = lerp(a.z, b.z, k), d = Math.hypot(x - s.x, z - s.z), v = Math.min(9, d / g.dt * .3); if (d > .05) { s.x += (x - s.x) / d * v * g.dt; s.z += (z - s.z) / d * v * g.dt; } s.v = v > 1.5 ? v : 0; s.d += v * g.dt;
+      if (T() && held(u, t)) return; const q = info.get(u.i), s = u.spot, m = u.mind; let i = m.at; while (i < q.at.length - 1 && q.at[i + 1].t <= t) i++; m.at = i; const a = q.at[i], b = q.at[Math.min(i + 1, q.at.length - 1)], k = b.t > a.t ? cl((t - a.t) / (b.t - a.t)) : 0, x = lerp(a.x, b.x, k), z = lerp(a.z, b.z, k), d = Math.hypot(x - s.x, z - s.z), v = Math.min(9, d / g.dt * .3); if (d > .05) { s.x += (x - s.x) / d * v * g.dt; s.z += (z - s.z) / d * v * g.dt; } s.v = v > 1.5 ? v : 0; s.d += v * g.dt;
       if (!m.nova) s.f = R.turn(s.f, s.v > 3 ? Math.atan2(-(z - s.z), x - s.x) : a.f, Math.min(1, g.dt * 6)); // it faces whom it faced in the log, a tank nearly always
       if (t >= m.next && !m.nova) { m.next = t + (t < m.lit ? 3 : 2.2); u.acts.push({ act: 'slash', t }); const P = g.P, a = off(Math.atan2(-(P.z - s.z), P.x - s.x), s.f), d = dist(P, s); if (t < m.lit && d < 8 && a < .85) wound(2749 * soak(.7), 'Ignite Weapon', true); }
     }
+    // A guard the player has: it follows them. Without another tank it comes by itself.
+    function held(u, t) {
+      const m = u.mind, s = u.spot, P = g.P; if (!help.some((i) => !g.mates[i].dead) && t > m.next + 1) m.who = me; if (m.who !== me) return false; if (g.wounds[u.i].stun) return true;
+      const d = dist(P, s), a = Math.atan2(-(P.z - s.z), P.x - s.x); if (m.nova) { s.v = 0; return true; } s.v = d > 5 ? 8 : 0; if (s.v) { const k = Math.min(d - 4.5, 8 * g.dt) / d; s.x += (P.x - s.x) * k; s.z += (P.z - s.z) * k; s.d += 8 * g.dt; } s.f = R.turn(s.f, a, Math.min(1, g.dt * 6));
+      if (t >= m.next && d < 7) { const lit = t < m.lit; m.next = t + (lit ? 3 : 2.1); u.acts.push({ act: 'slash', t }); if (lit) { wound(2749 * soak(.7), 'Ignite Weapon', true); for (const i of living()) if (i !== me && raid[i].role !== 'tank' && dist(g.mates[i], s) < 8 && off(Math.atan2(-(g.mates[i].z - s.z), g.mates[i].x - s.x), s.f) < .85) T().burn(i, .4, 'Ignite Weapon'); } else T().hit(u.i, 2100, 'Melee'); } return true;
+    }
+    g.hears.push((kind, o) => { if (kind === 'hit' && T() && units[o.u].mind && whelp(units[o.u])) units[o.u].mind.who = me; });
     function brood(t) {
       for (const q of plan.adds) { const u = units[q.i]; if (q.npc === GUARD) { if (!q.out && t >= q.from) { q.out = true; g.spawn(u, { x: q.at[0].x, z: q.at[0].z }); u.mind = { at: 0, next: t + 3, lit: -9 }; } }
         // the log sees a whelp only once it fights, so it sets out from the eggs some seconds earlier
@@ -167,10 +175,10 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
 
     function tick(t) {
       const P = g.P, b = g.boss, low = !flies(t); brood(t);
-      for (const q of g.cleaves) if (!q.hit && t >= q.t) { q.hit = true; const s = seen(P); if (low && s.a < .8 && s.d < 22) wound(3700 * soak(), 'Cleave', true); sting(q.bad, .42, 'Cleave'); }
-      for (const q of g.flames) if (!q.told && t >= q.t - 2) { q.told = true; const s = seen(P); if (low && s.a < .7 && s.d < 42) g.asked('Flame Breath', { to: q.t + .05 }); }
-      for (const q of g.flames) if (!q.hit && t >= q.t) { q.hit = true; const s = seen(P); if (low && s.a < .7 && s.d < 42) wound(7900 * soak(.7), 'Flame Breath', true); sting(q.bad, .8, 'Flame Breath'); }
-      for (const q of g.buffets) if (!q.hit && t >= q.t) { q.hit = true; const s = seen(P); if (low && s.a < .9 && s.d < 28) { wound(1400 * roll(), 'Wing Buffet', true); thrown(b, 12, .8); } sting(q.bad, .2, 'Wing Buffet'); }
+      for (const q of g.cleaves) if (!q.hit && t >= q.t) { q.hit = true; const s = seen(P); if (low && s.a < .8 && s.d < 22) T() ? T().hit(0, 6200, 'Cleave') : wound(3700 * soak(), 'Cleave', true); if (low && T()) T().sweep('Cleave', .8, 20, .8); sting(q.bad, .42, 'Cleave'); }
+      for (const q of g.flames) if (!q.told && t >= q.t - 2) { q.told = true; const s = seen(P); if (low && !T() && s.a < .7 && s.d < 42) g.asked('Flame Breath', { to: q.t + .05 }); }
+      for (const q of g.flames) if (!q.hit && t >= q.t) { q.hit = true; const s = seen(P); if (low && s.a < .7 && s.d < 42) wound(T() ? 6600 * soak(.8) : 7900 * soak(.7), 'Flame Breath', true); if (low && T()) T().sweep('Flame Breath', .7, 42, .8); sting(q.bad, .8, 'Flame Breath'); }
+      for (const q of g.buffets) if (!q.hit && t >= q.t) { q.hit = true; const s = seen(P); if (low && s.a < .9 && s.d < 28) { wound(1400 * roll(), 'Wing Buffet', true); thrown(b, 12, .8); } if (low && T()) T().sweep('Wing Buffet', .9, 26, .2); sting(q.bad, .2, 'Wing Buffet'); }
       for (const q of g.tails) if (!q.hit && t >= q.t) { q.hit = true; const s = seen(P); if (low && s.a > TAIL && s.d < 36) { wound(680 * roll(), 'Tail Sweep', true); if (!P.dead) { thrown(b, 28 + Math.random() * 14, 1.3); P.swept = true; } }
         for (const i of random && !flawless ? living().filter((i) => i !== me && raid[i].role !== 'tank' && seen(g.mates[i]).a > TAIL && seen(g.mates[i]).d < 36) : q.bad) { wrong(i, .1, 'Tail Sweep'); const m = g.mates[i], d = dist(m, b) || 1; if (random && !m.dead) m.fly = { t, x: (m.x - b.x) / d * 24, z: (m.z - b.z) / d * 24 }; } }
       for (const q of g.balls) {
@@ -192,7 +200,7 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
       }
       for (const q of g.lavas) if (!q.hit && t >= q.t) { q.hit = true; if (dist(P, q) < LAVA) wound(3780 * soak(.65), 'Lava Eruption', true); sting(q.bad, .45, 'Lava Eruption'); }
       if (g.lavas.length && t > g.lavas[0].t + 6) g.lavas.shift();
-      for (const q of g.ignites) if (!q.done && t >= q.s) { q.done = true; const u = units[q.u]; if (up(u)) { u.acts.push({ act: 'ignite', t: q.t }, { act: 'burn', t: q.t, to: q.t + 10 }); u.mind.lit = q.t + 10; const s = u.spot; if (dist(P, s) < 8 && off(Math.atan2(-(P.z - s.z), P.x - s.x), s.f) < .85) g.asked('Ignite Weapon', { to: q.t + 3.3 }); } }
+      for (const q of g.ignites) if (!q.done && t >= q.s) { q.done = true; const u = units[q.u]; if (up(u)) { u.acts.push({ act: 'ignite', t: q.t }, { act: 'burn', t: q.t, to: q.t + 10 }); u.mind.lit = q.t + 10; const s = u.spot; if (!T() && dist(P, s) < 8 && off(Math.atan2(-(P.z - s.z), P.x - s.x), s.f) < .85) g.asked('Ignite Weapon', { to: q.t + 3.3 }); } }
       for (const q of g.novas) { const u = units[q.u]; if (!q.on && t >= q.s) { q.on = true; q.off = !up(u); if (!q.off) { u.acts.push({ act: 'nova', t: q.t }); u.mind.nova = q; if (dist(P, u.spot) < NOVA) g.asked('Blast Nova', { to: q.t + .05, ok: () => (q.off ? null : true) }); } } if (q.off || q.hit || !q.on) continue; if (!up(u)) { q.off = true; continue; } q.x = u.spot.x; q.z = u.spot.z; if (t >= q.t) { q.hit = true; u.mind.nova = null; if (dist(P, q) < NOVA) wound(3530 * soak(.8), 'Blast Nova', true); sting(caught(q, q.bad), .45, 'Blast Nova'); g.shake = { at: g.now, k: .35 }; } }
     }
     function dangers(t) {
@@ -203,7 +211,7 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
     function keep(x, z, m, l) { const need = .9 + m; if (l && wall(l.x, l.z) < need) return [x, z]; for (let k = 0; k < 4; k++) { const d = wall(x, z); if (d >= need) break; const [a, b] = inward(x, z); x += a * (need - d + .02); z += b * (need - d + .02); } return [x, z]; }
     // The log's blow goes to the same whelp or guard. If it is dead already or not here yet: to another one; and some of what is meant for her goes to those the log knows nothing of.
     const aims = (i, u, t) => { if (u.i === 0) { const l = units.filter((w) => up(w) && w.mind && (w.spare ? t > w.mind.since + 4 : t > (info.get(w.i) || { to: 1e9 }).to + 2)); return l.length && raid[i].role !== 'tank' && (u.i + i + Math.floor(t)) % 3 === 0 ? l[0].i : 0; } if (!u.live) return -1; if (up(u)) return u.i; const l = units.filter(up); return l.length ? l.sort((a, b) => g.life(a) - g.life(b))[0].i : g.mates[i].melee && flies(t) ? -1 : 0; };
-    return { reset, march, whence, where, tick, dangers, keep, aims, drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, won: () => { for (const k of ['balls', 'lavas', 'novas']) g[k] = g[k].filter((q) => q.hit); }, casts: () => [], busy: (t) => g.roars.some((q) => t > q.t && t < q.t + 3),
+    return { reset, march, whence, where, tick, holds: (u, t) => !u.i && ((g.flames || []).some((q) => t > q.t - 2 && t < q.t + .3) || (g.roars || []).some((q) => t >= q.s && t < q.t + .3)), grab: (u) => { if (u.mind) { u.mind.who = me; u.mind.way = null; u.mind.since = g.t; } }, dangers, keep, aims, drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, won: () => { for (const k of ['balls', 'lavas', 'novas']) g[k] = g[k].filter((q) => q.hit); }, casts: () => [], busy: (t) => g.roars.some((q) => t > q.t && t < q.t + 3),
       size: (u) => (!u.i ? REACH : u.npc === GUARD ? 7 : 5), high: (u, t) => !u.i && flies(t), edge: (x, z) => { if (wall(x, z) > 7) return null; const [a, b] = inward(x, z); return [-a, -b]; },
       lit: (t) => new Set(g.balls.filter((q) => q.aim && !q.hit && t < q.t + 2).map((q) => q.who)),
       ill: (i, t) => { if (i === me) return []; const l = [], m = g.mates[i]; if (g.roars.some((q) => q.hit && t < q.t + 3) && dist(m, g.boss) < ROAR && raid[i].role !== 'tank') l.push(1259718); if (g.breaths.some((q) => q.singed.includes(i) && t < q.e + 5)) l.push(FIRE); return l; } };
