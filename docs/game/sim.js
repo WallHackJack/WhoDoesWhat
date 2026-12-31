@@ -111,7 +111,7 @@ G.sim = (plan, how) => {
   // It goes off: paid, on cooldown, done. gcd = false if the global cooldown was started already.
   g.fire = (a, on, gcd = a.gcd) => {
     const P = g.P, { name } = a, kind = g.kind(a); g.paid = g.cost(a); hear('press', { name, on, kind, energy: P[kind], cost: g.paid, points: P.points, u: a.foe ? P.foe : -1 }); if (g.paid) P[kind] -= g.paid; if (s.paid) s.paid(a); if (gcd !== false) P.gcd = g.t + (gcd || GCD()); if (a.cd) P.cds[a.group || a.name] = { from: g.t, to: g.t + a.cd }; if (a.count) P.used[name] = (P.used[name] || 0) + 1;
-    if (a.fearless && P.fled > g.t) { P.fled = -99; for (const k in P.ills) if (P.ills[k].art === P.fright) delete P.ills[k]; } if (a.immune) { act(); if (b.stun && units[P.foe] && b.stun(units[P.foe], name, P.points)) { if (a.ends) P.points = 0; } else miss(P.foe, name, 'Immune'); } else a.use(g, P.points, on);
+    if (a.fearless && P.fled > g.t) { P.fled = -99; for (const k in P.ills) if (P.ills[k].art === P.fright) delete P.ills[k]; } if (a.immune) { act(); if (b.stun && units[P.foe] && b.stun(units[P.foe], name, P.points)) { if (a.ends) P.points = 0; } else if (a.holds && units[P.foe].live) g.wounds[P.foe].stun = { from: g.t, to: g.t + a.holds }; else miss(P.foe, name, 'Immune'); } else a.use(g, P.points, on);
     if (s.after) s.after(a);
     if (a.foe && !a.hush) { P.stealth = false; P.auto = true; }
     hear('pressed', { name });

@@ -20,7 +20,7 @@ const LONG = { [BOLT]: 1.5, Shriek: 2, Haunt: 1.5, [MIND]: .4 }, AGAIN = { [BOLT
 // Seconds after the start and after each tether at which each comes first
 const FIRST = [{ [BOLT]: 3.2, Shriek: 7.5, [MIND]: 16, Haunt: 19 }, { [MIND]: 0, Haunt: .8, [BOLT]: 6.7, Shriek: 10.2 }, { [BOLT]: 0, Haunt: 2.1, [MIND]: 9.4, Shriek: 11 }, { Shriek: 0, Haunt: 8.2, [MIND]: 15.5, [BOLT]: 17.5 }];
 const KICKS = /^(Kick|Pummel|Shield Bash|Skull Bash|Counterspell|Earth Shock|Wind Shear|Silence|Spell Lock|Rebuke|Bash)$/, CURES = /^Remove (Lesser )?Curse$/;
-const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () => 4, Blind: () => 10, 'Concussion Blow': () => 5, Bash: () => 4, Intercept: () => 3, Charge: () => 1, 'Hammer of Justice': () => 6 };
+const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () => 4, Blind: () => 10, 'Concussion Blow': () => 5, 'Freezing Trap': () => 6, Bash: () => 4, Intercept: () => 3, Charge: () => 1, 'Hammer of Justice': () => 6 };
 
 (G.BOSSES = G.BOSSES || {}).kathris = {
   tank: { blows: { 'Kathris the Haunted': { every: 2, n: 5000 } }, magic: /^(Shrouding Bolt|Haunt|Shriek|Tortured Mind|Shadow Vent|Aura of Fear|Fractured Soul|Malady)$/ },

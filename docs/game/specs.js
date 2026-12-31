@@ -17,7 +17,7 @@
 // An ability: turns: (P, g) => the name of another one its button is for now, like a macro (Shred is Ravage while prowling). art = a spell's picture by number, or icon = one by name (face: a letter instead). cost, power (which resource, if not the main one), cd (seconds), group (shares its cooldown), count (how many one has), tag, says (the tooltip's 'Instant' in other words).
 //   gcd: false = off the global cooldown, a number = its own. foe: 1 = needs an enemy, far: yards (5 = melee). back: from behind. open: needs stealth. ends: needs combo points. calm: not in combat. hush: neither breaks stealth nor starts the fight.
 //   aid: 1 = goes to a raider (healing.js). cast, channel: caster.js.
-//   immune: bosses are. dagger, no: 'text' = never goes off. lit: (P, g) => its button is lit. use(g, points, on) = what it does; on = the raider it goes to, if g.press got one.
+//   immune: bosses are; holds: seconds = such a one stuns adds. dagger, no: 'text' = never goes off. lit: (P, g) => its button is lit. use(g, points, on) = what it does; on = the raider it goes to, if g.press got one.
 //
 // sim(g, s) gives back (all but crit can be left out), s = { wound (a hit on the player), deal, miss, roll, tell, near, living, pos, any, clamp, units, raid, me, plan, flawless, random }:
 //   reset(P): their own fields of P. crit(name): the chance of one. might(name): what all damage is multiplied by. speed(): running speed, 1 = as everybody. haste(): the global cooldown is divided by it.
@@ -32,7 +32,7 @@
 //   bleed(...) = the same, run by the spec's own late(). mark(key, len), gain(n) points, energy(n), give(kind, n) any resource, buff(name, len, n), heal(n, name) yourself, hide(name, len) and show() stealth, free() out of a root, act() = the figure swings,
 //   deal(u, n, name, { big, tick, extra }) and miss(u, name, 'Resist') plain, far(u), facing(u), behind(u), state(units[u], t) = where it is, keep(x, z, m) = a place inside the walls, life(units[u]) 0 to 1.
 //   high(u) = it hangs in the air, out of reach of weapons. fear(len, name, picture) = the player runs in fear (sim's fearless(): true = can't be frightened now; an ability with fearless: 1 can be pressed in fear and ends it).
-//   P.busy = until when presses wait although the global cooldown is over, P.casting = { from, to } holds the figure's hands up, P.run = { x, z, v, done } runs them there in a straight line, P.body = 'cat' is another figure.
+//   P.busy = until when presses wait although the global cooldown is over, P.casting = { from, to } holds the figure's hands up, P.run = { x, z, v, done } runs them there in a straight line, P.body = 'cat' is another figure, P.lying = they lie on the floor without being dead.
 (function (G) {
 'use strict';
 G.SPECFILES = [
@@ -41,6 +41,7 @@ G.SPECFILES = [
   'druid.js', 'feral.js',
   'mage.js', 'arcane.js',
   'priest.js', 'holy.js',
+  'hunter.js', 'marksman.js',
 ];
 G.SPECS = {};
 // What anybody can have on their bars.

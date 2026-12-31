@@ -15,7 +15,7 @@ const PI = Math.PI, ENC = 3485, FUSE = 6, WIDE = 10, BURN = 732, NOVA = 30, PACE
 const ART = { 'Out With a Bang': 1292406, 'Wicked Discharge': 1292412, 'Primal Attraction': 1292376, 'Heartbreak': 1308991, 'Passion Nova': 1293180, 'Ravish': 1292465 }, NAME = ['Darlissa', 'Ravus'], parts = () => REPLAY.fight.parts;
 const OWN = /^(Melee|Ravish|Passion Nova|Out With a Bang|Wicked Discharge|Heartbreak)$/;
 // What stops a charmed raider, in seconds, and what slows them
-const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind': 8, 'Bash': 4, 'Pounce': 3, 'Entangling Roots': 8, 'Frost Nova': 8, 'Intercept': 3, 'Charge': 1, 'Concussion Blow': 5 }, SLOWS = /^(Hamstring|Cone of Cold|Frostbolt|Piercing Howl|Thunder Clap|Slow)$/;
+const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind': 8, 'Bash': 4, 'Pounce': 3, 'Entangling Roots': 8, 'Frost Nova': 8, 'Intercept': 3, 'Charge': 1, 'Concussion Blow': 5, 'Freezing Trap': 6 }, SLOWS = /^(Hamstring|Cone of Cold|Frostbolt|Piercing Howl|Thunder Clap|Slow)$/;
 
 (G.BOSSES = G.BOSSES || {}).sayaad = {
   tank: { blows: { Darlissa: { every: 1.8, n: 2250 }, Ravus: { every: 1.8, n: 2250 } }, slams: { Ravish: { by: 'Darlissa', every: 13, n: 7000, first: 8 }, 'Ravish of Ravus': { name: 'Ravish', by: 'Ravus', every: 13, n: 7000, first: 14 } }, magic: /Nova|Bang|Discharge/, heal: 1.4 },
