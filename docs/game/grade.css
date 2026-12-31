@@ -20,3 +20,4 @@
 #stage.dead.reported #wasted{z-index:4;padding-top:10px}#stage.dead.reported #wasted b{animation:none;opacity:1;font-size:72px;line-height:84px;transition:font-size .3s}
 @media(min-width:1100px){#stage.dead #ending{left:14px;right:352px}#stage.dead.reported #card>div{right:338px}#stage.dead.reported #wasted b{padding-left:0}#stage.dead #deaths{z-index:4}}@media(max-width:1099px){#stage.dead.reported #deaths{visibility:hidden}#stage.dead.reported #wasted b{padding:0}#ending{inset-inline:8px}}
 @media(prefers-reduced-motion:reduce){#ending.on{animation:none}}
+#card a.full{display:inline-block;color:#ffe08a;text-decoration:underline;text-underline-offset:4px;font:700 18px/1 Philosopher,Georgia,serif;align-self:center;padding:10px 14px;text-shadow:0 1px 3px #000;pointer-events:auto}#card a.full:hover{color:#fff}

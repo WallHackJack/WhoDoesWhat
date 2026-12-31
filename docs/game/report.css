@@ -1,0 +1,4 @@
+/* The full report on a fight of the game: the site's looks, with a head of its own. */
+#fight{display:flex;align-items:center;gap:14px;width:min(1500px,max(100vw - 160px,min(1008px,100vw - 32px)));margin:0 auto;padding:18px 0 14px}#fight h1{margin:0;font-size:32px}#fight p{margin:2px 0 0}#fight img{width:56px;height:56px;border-radius:8px}
+body>main{padding-top:0}
+.medals .asked{--a:#4fe3c1}.medals .luck{--a:#ff8ad8}.medals :is(.asked,.luck) b{color:var(--a)}
