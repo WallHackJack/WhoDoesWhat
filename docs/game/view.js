@@ -22,7 +22,7 @@ G.view = (cv, g) => {
 
   // What the ranged raiders send at the enemies.
   function bolts(t, ctx) {
-    for (const q of g.fx) { const p = ctx.p[q.i], o = ctx.u[q.u], u = (t - q.t) / .3 + .15, c = raid[q.i].color; if (u < 1) for (let i = 0; i < 4; i++) { const w = u - i * .06; if (w > 0) glow.put(lerp(p.x, o.x, w), lerp(2.2, 4, w) + Math.sin(w * PI) * .6, lerp(p.z, o.z, w), .9 - i * .18, c, .8 - i * .18); } else if (u < 1.5) glow.put(o.x, 4, o.z, 2.2 * (1.5 - u) * 2, c, .4); }
+    for (const q of g.fx) { const p = ctx.p[q.i], o = ctx.u[q.u], u = (t - q.t) / .3 + .15, c = raid[q.i].color; if (u < 1) for (let i = 0; i < 4; i++) { const w = u - i * .06; if (w > 0) glow.put(lerp(p.x, o.x, w), lerp(2.2, 4 + (q.u ? 0 : F.lift(0, t)), w) + Math.sin(w * PI) * .6, lerp(p.z, o.z, w), .9 - i * .18, c, .8 - i * .18); } else if (u < 1.5) glow.put(o.x, 4 + (q.u ? 0 : F.lift(0, t)), o.z, 2.2 * (1.5 - u) * 2, c, .4); }
   }
 
   // things on an enemy by the player: the mark, and the blood of the bleeds
@@ -61,7 +61,7 @@ G.view = (cv, g) => {
     if (!api.portrait && ++drawn > 2) api.portrait = shoot();
     if (fog) fog(g, look, cam, H * gl.getPixelRatio()); arena.view(cam); gl.render(scene, cam); G.ctx = ctx;
   }
-  const api = { draw, look, gl, scene, portrait: null, proj(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, v3.z < 1]; }, tall: (u) => u.tall * (g.minor(u) ? .6 : 1),
+  const api = { draw, look, gl, scene, portrait: null, proj(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, v3.z < 1]; }, lift: (u) => (u.i ? 0 : F.lift(0, Math.min(g.t, F.LEN - .5))), tall: (u) => u.tall * (g.minor(u) ? .6 : 1),
     size(w, h) { W = w; H = h; gl.setPixelRatio(Math.min(devicePixelRatio, 1.5)); gl.setSize(w, h, false); cam.aspect = w / h; cam.setViewOffset(w, h, 0, h * .13, w, h); for (const s of [glow, dust]) s.m.uniforms.h.value = h * gl.getPixelRatio(); } };
   return api;
 };
