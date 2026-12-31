@@ -42,13 +42,12 @@ const A = { ...base, ...own }, SWIFT = new Set(['Healing Touch', 'Regrowth', 'Wi
 // WallhackJack's own caster bar (feral.js) with a healer's spells where he had what does nothing for one here: Swiftmend for Hibernate, Nature's Swiftness for Entangling Roots, Wild Growth for Starfire, which moved to the
 // free middle button, and the two heals pressed most a second time on the side buttons instead of Travel and Aquatic Form.
 const SWAP = { Digit4: 'Swiftmend', KeyR: NS, KeyF: 'Wild Growth', M3: 'Starfire', M5: 'Rejuvenation', M4: 'Regrowth', 's-Digit3': 'Demonic Rune', 's-Digit1': 'Major Mana Potion', 's-M3': 'Wild Growth' };
-const BARS = G.SPECS.feral.bars.map(([n, k]) => [SWAP[k] ?? n, k]);
+const BARS = G.DRUID.bars.map(([n, k]) => [SWAP[k] ?? n, k]);
 for (const [i, n] of [[36, 'Major Mana Potion'], [37, 'Demonic Rune'], [38, 'Healing Potion'], [39, 'Major Healthstone'], [40, 'Greater Shadow Protection Potion'], [41, ''], [42, ''], [43, '']]) BARS[i] = [n, ''];
 const WATCH = [['Swiftmend', 'Wild Growth', NS, 'Clearcasting', 'Innervate', 'Barkskin', 'Major Mana Potion', 'Demonic Rune'], []]; // no second row: it would lie over the raid frames
 
 G.SPECS.resto = G.druidSpec({
-  id: 'resto', spec: 'Restoration', role: 'healer', body: 'leather', near: 24, hp: HP, abilities: A, bars: BARS, pages: G.DRUID.pages, watch: WATCH, files: ['caster.js', 'healing.js', 'frames.js'], hots: HOTS,
-  powers: { ...G.SPECS.feral.powers, mana: { max: MANA, start: MANA, gain: (P, t) => (P.buffs.Innervate ? REGEN.spirit * 5 + REGEN.flat : G.regen(REGEN)(P, t)), label: 'Mana' } },
+  id: 'resto', spec: 'Restoration', role: 'healer', body: 'leather', near: 24, hp: HP, mana: MANA, gain: (P, t) => (P.buffs.Innervate ? REGEN.spirit * 5 + REGEN.flat : G.regen(REGEN)(P, t)), abilities: A, bars: BARS, pages: structuredClone(G.DRUID.pages), watch: WATCH, files: ['caster.js', 'healing.js', 'frames.js'], hots: HOTS,
   ready: (P) => [P.buffs.Clearcasting && ['The next spell is free', 'Clearcasting', '#7fd8ff', P.buffs.Clearcasting], P.buffs[NS] && ['The next heal is instant', NS, '#7df0c0', null]].filter(Boolean),
   meter: { get title() { return G.healMeter.title; }, get word() { return G.healMeter.word; }, mine: (g) => G.healMeter.mine(g), rows: (g) => G.healMeter.rows(g) },
   grade: { kit: new Set(['Innervate', NS, 'Barkskin']), gear: [], wounds: { faerie: 'Faerie Fire' }, detail: (x) => G.healerDetail(G.game, x), burst: (g) => G.healBurst(g) },

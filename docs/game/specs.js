@@ -39,7 +39,7 @@
 G.SPECFILES = [
   'rogue.js',
   'warrior.js', 'fury.js', 'prot.js',
-  'druid.js', 'feral.js', 'resto.js',
+  'druid.js', 'feral.js', 'balance.js', 'resto.js',
   'mage.js', 'arcane.js',
   'priest.js', 'holy.js',
 ];

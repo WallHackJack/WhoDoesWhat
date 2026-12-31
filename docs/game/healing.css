@@ -23,6 +23,6 @@
 .heal .hots i u{inset:0 1px max(3px,18%) auto;display:flex;align-items:center;font:700 calc(var(--hh)*.66)/1 system-ui;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.heal .hots i.late u{color:#ffd83a}
 .heal.timed .gap{bottom:auto;top:calc(max(30px,var(--rh))*.36)}
 .heal.timed.flat .one .nm{font-size:max(11px,calc(var(--rh)*.36));line-height:1.2}.heal.timed.flat .gap{top:2px;left:auto;right:4px;font-size:max(11px,calc(var(--rh)*.33))}.heal.timed.flat .hots{bottom:2px;left:2px;right:2px;--hh:calc(max(30px,var(--rh))*.42)}.heal.timed.flat .tank{height:max(10px,calc(var(--rh)*.3));right:auto;left:50%}
-#raid.heal.dense{gap:3px}.heal.dense .one{height:max(20px,var(--rh))}.heal.dense .one .nm{font-size:max(11px,calc(14px*var(--s)));line-height:max(20px,var(--rh));right:40%;overflow:hidden}.heal.dense .gap{bottom:3px}
-.heal.timed.dense .gap{top:0;bottom:0;right:44%;line-height:max(20px,var(--rh));font-size:11px;opacity:0}.heal.timed.dense .hots{left:46%;top:3px;bottom:3px;right:2px;gap:2px;--hh:100%}
+#raid.heal.dense{gap:2px}.heal.dense .one{height:max(18px,var(--rh))}.heal.dense .one .nm{font-size:max(11px,calc(14px*var(--s)));line-height:max(18px,var(--rh));right:40%;overflow:hidden}.heal.dense .gap{bottom:3px}
+.heal.timed.dense .gap{top:0;bottom:0;right:44%;line-height:max(18px,var(--rh));font-size:11px;opacity:0}.heal.timed.dense .hots{left:46%;top:3px;bottom:3px;right:2px;gap:2px;--hh:100%}
 .heal.timed.dense .hots i{background-image:none!important;background-color:color-mix(in srgb,var(--h) 45%,#000)}.heal.timed.dense .hots i b{height:3px}.heal.timed.dense .hots i u{inset:0 0 2px;justify-content:center;font-size:11px}.heal.timed.dense .tank{left:36%;top:3px}
