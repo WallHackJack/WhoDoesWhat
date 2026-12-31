@@ -30,10 +30,10 @@ G.view = (cv, g) => {
 
   // The player's own face for their frame: one picture of the figure alone, taken from the front before the fight is drawn over it.
   let drawn = 0; function shoot() {
-    const N = 192, f = figs[me].g, eye = new T.PerspectiveCamera(21, 1, .1, 60), was = [scene.background, gl.toneMappingExposure], pr = gl.getPixelRatio(), a = g.P.f - .45, y = f.position.y + 2.62 * SIZE, out = document.createElement('canvas'); out.width = out.height = N;
+    const N = 192, now = figs[me].g, f = (wardrobe[G.spec.body] || figs[me]).g, eye = new T.PerspectiveCamera(21, 1, .1, 60), was = [scene.background, gl.toneMappingExposure], pr = gl.getPixelRatio(), a = g.P.f - .45, y = f.position.y + 2.62 * SIZE, out = document.createElement('canvas'); out.width = out.height = N;
     const mark = (on) => { f.traverse((o) => (on ? o.layers.enable(1) : o.layers.disable(1))); scene.traverse((o) => { if (o.isLight) { if (on) o.layers.enable(1); else o.layers.disable(1); } }); };
-    mark(true); eye.layers.set(1); eye.position.set(f.position.x + Math.cos(a) * 3.6, y + .15, f.position.z - Math.sin(a) * 3.6); eye.lookAt(f.position.x, y, f.position.z); scene.background = new T.Color('#33244f'); gl.toneMappingExposure *= 1.5;
-    gl.setViewport(0, 0, N / pr, N / pr); gl.render(scene, eye); out.getContext('2d').drawImage(gl.domElement, 0, gl.domElement.height - N, N, N, 0, 0, N, N); gl.setViewport(0, 0, W, H); [scene.background, gl.toneMappingExposure] = was; mark(false); return out;
+    if (f !== now) { f.position.copy(now.position); f.rotation.copy(now.rotation); f.visible = true; now.visible = false; } /* a druid's face, not the cat's */ mark(true); eye.layers.set(1); eye.position.set(f.position.x + Math.cos(a) * 3.6, y + .15, f.position.z - Math.sin(a) * 3.6); eye.lookAt(f.position.x, y, f.position.z); scene.background = new T.Color('#33244f'); gl.toneMappingExposure *= 1.5;
+    gl.setViewport(0, 0, N / pr, N / pr); gl.render(scene, eye); out.getContext('2d').drawImage(gl.domElement, 0, gl.domElement.height - N, N, N, 0, 0, N, N); gl.setViewport(0, 0, W, H); [scene.background, gl.toneMappingExposure] = was; mark(false); if (f !== now) { f.visible = false; now.visible = true; } return out;
   }
 
   function draw(dt) {
