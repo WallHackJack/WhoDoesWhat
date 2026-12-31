@@ -102,7 +102,7 @@ function intro(c, t) {
 const strip = $('debuffs'), cast = $('cast'), rows = []; let hud = '';
 $('face').src = R.file(`fights/${D.id}/face.webp`); $('title').textContent = F.title || D.name; $('where').textContent = D.where + (D.kill ? '' : ', wipe'); document.title = (F.title || D.name) + ' replay';
 for (const i of main) { const e = document.createElement('div'); e.className = main.length > 1 ? 'row2' : ''; e.innerHTML = '<div class="bar"><div class="hp"></div><div class="hptext"></div></div>' + (main.length > 1 ? '<div class="mini"><div></div><span></span></div>' : ''); $('bars').append(e); rows.push(e); }
-if (main.length > 1) document.body.classList.add('many');
+if (main.length > 1) { document.body.classList.add('many'); cast.style.display = 'none'; }
 function bars(t, ctx) {
   main.forEach((i, n) => { const u = units[i], e = rows[n], hp = t >= u.dies ? 0 : ctx.u[i].h, on = t >= u.show[0]; e.style.opacity = on ? t >= u.dies ? .5 : 1 : .35; e.querySelector('.hp').style.width = (on ? hp * 100 : 100) + '%'; e.querySelector('.hptext').textContent = main.length > 1 ? `${u.name}  ${(hp * 100).toFixed(hp < .1 ? 1 : 0)}%` : `${fmt(Math.round(hp * u.max))}  (${(hp * 100).toFixed(hp < .1 ? 1 : 0)}%)`;
     if (main.length > 1) { const m = e.querySelector('.mini'), q = F.casts.find((x) => x.unit === i && t >= x.from && t < x.to + .2); m.style.visibility = q && t < u.dies ? 'visible' : 'hidden'; if (q) { const k = cl((t - q.from) / (q.to - q.from)); m.children[0].style.width = (q.channel ? 1 - k : k) * 100 + '%'; m.children[0].style.background = F.hue[q.name] || (D.icons[q.name] || [0, '#c9a227'])[1]; m.children[1].textContent = q.name; } } });

@@ -98,7 +98,7 @@ if(o*a<.004)discard;gl_FragColor=vec4(q,min(1.,o)*a);
 };
 
 // Soft sprites. Every effect fills these again each frame from the time alone, so dragging through the fight always shows the same thing.
-R.sprites = function (scene, n, add) {
+R.motes = function (scene, n, add) {
   const g = new T.BufferGeometry(), pos = new Float32Array(n * 3), col = new Float32Array(n * 4), siz = new Float32Array(n), A = (a, k) => { const b = new T.BufferAttribute(a, k); b.setUsage(T.DynamicDrawUsage); return b; };
   g.setAttribute('position', A(pos, 3)); g.setAttribute('color', A(col, 4)); g.setAttribute('size', A(siz, 1));
   const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending, uniforms: { h: { value: 800 } },
