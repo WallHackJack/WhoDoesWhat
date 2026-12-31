@@ -5,7 +5,7 @@
 (function (G) {
 'use strict';
 const FIGHTS = { Priest: ['Shadow', 'ranged'], Druid: ['Balance', 'ranged'], Paladin: ['Retribution', 'melee'], Shaman: ['Elemental', 'ranged'], Warrior: ['Fury', 'melee'] }, TANKS = { Warrior: 'Protection', Paladin: 'Protection', Druid: 'Guardian' }, HEALS = { Priest: 'Holy', Paladin: 'Holy', Druid: 'Restoration', Shaman: 'Restoration' };
-const SHAPE = { Feral: 'cat', Guardian: 'bear', Balance: 'owl' }, BODY = { Warrior: 'plate', Paladin: 'plate', Shaman: 'mail', Hunter: 'mail', Rogue: 'leather' }, TURN = 35; // TURN: seconds until the other of two tanks takes over
+const SHAPE = { Feral: 'cat', Guardian: 'bear', Balance: 'owl' }, BODY = { Warrior: 'plate', Paladin: 'plate', Shaman: 'mail', Hunter: 'mail', Rogue: 'leather' }, TURN = 35, SPARE = .5, MOST = 700; // TURN: seconds until the other of two tanks takes over. SPARE: what somebody in their second set of gear does of a real one's damage; with all of it two of them kill Sonya before her Avatar rises
 const near = (p, q) => Math.hypot(p[1] - q[1], p[2] - q[2]);
 // A track read at a time, between its rows
 const reader = (rows) => { let i = 0; return (t) => { if (!rows.length) return null; if (rows[i][0] > t) i = 0; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; const a = rows[i], b = rows[Math.min(i + 1, rows.length - 1)], k = b[0] > a[0] ? Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))) : 0; return [t, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3], a[4]]; }; };
@@ -25,7 +25,7 @@ G.muster = (P, want, me, role) => {
     const r = raid[i], [spec, how] = FIGHTS[r.cls] || ['Fury', 'melee'], cls = FIGHTS[r.cls] ? r.cls : 'Warrior', m = model(how) ?? model(how === 'melee' ? 'ranged' : 'melee'); drop(i); const side = turns++ % 2 ? -2 : 2;
     if (m === undefined) { raid[i] = respec(r, cls, spec, how, r.max); changed.add(i); return; }
     raid[i] = respec(r, cls, spec, how, was === 'tank' ? raid[m].max : r.max); if (how === 'melee' || was === 'tank') { raid[i].at = beside(raid[m].at, side); raid[i].dead = undefined; }
-    hits = hits.concat(hits.filter((h) => h[1] === m && h[8] !== 2).map((h) => [h[0] + .35 + .1 * (turns % 5), i, h[2], h[3], h[4], h[5], h[6], h[7], 1])); changed.add(i); moved = true;
+    hits = hits.concat(hits.filter((h) => h[1] === m && h[8] !== 2).map((h) => [h[0] + .35 + .1 * (turns % 5), i, Math.round(h[2] * SPARE), h[3], h[4], h[5], h[6], h[7], 1])); changed.add(i); moved = true;
   };
 
   // ---- the healers: those who healed most stay ----
@@ -52,7 +52,10 @@ G.muster = (P, want, me, role) => {
       raid.forEach((r, i) => { if (r.role !== 'melee' && !gone.has(i) || i === me || !old[i].length) return; let any = false; const rows = times.filter((t) => t >= old[i][0][0]).map((t) => { const p = read[i](t).slice(); ways.forEach((m, j) => { const w = m.get(t); if (w && near(p, w.a) < 9 && near(p, boss(t)) > 7) { p[1] += w.x; p[2] += w.y; any = true; } }); return p; }); if (any) raid[i] = { ...raid[i], at: smooth(rows) }; });
     }
     raid[main] = { ...raid[main], at: track }; for (const i of go) fight(i, 'tank');
-    hurt = hurt.map((h) => (gone.has(h[1]) && forTanks(h) ? [h[0], h[5] === 0 ? main : add, ...h.slice(2)] : h)); moved = true;
+    // What adds did to the others comes on top of the boss for a tank alone, who keeps the cooldowns for it: some of it is taken off, and more where it would be over MOST a second.
+    const extra = (h) => gone.has(h[1]) && forTanks(h) && h[5] !== 0 && add === main, bin = (t) => Math.floor(t / 10), own = {}, more = {}; for (const h of hurt) if (extra(h)) more[bin(h[0])] = (more[bin(h[0])] || 0) + h[2] * .6; else if (h[1] === main || gone.has(h[1]) && forTanks(h)) own[bin(h[0])] = (own[bin(h[0])] || 0) + h[2];
+    const part = (h) => .6 * Math.min(1, Math.max(.1, (MOST * 10 - (own[bin(h[0])] || 0)) / more[bin(h[0])]));
+    hurt = hurt.map((h) => (gone.has(h[1]) && forTanks(h) ? [h[0], h[5] === 0 ? main : add, extra(h) ? Math.round(h[2] * part(h)) : h[2], ...h.slice(3)] : h)); moved = true;
   }
   for (let k = T.length; k < n; k++) {
     const c = [...others('melee'), ...others('ranged')].filter((i) => !changed.has(i)).sort((a, b) => !!TANKS[raid[b].cls] - !!TANKS[raid[a].cls] || dealt[a] - dealt[b])[0], main = T[0]; if (c === undefined || main === undefined) break; const cls = TANKS[raid[c].cls] ? raid[c].cls : 'Warrior', r = respec(raid[c], cls, TANKS[cls], 'tank', raid[main].max);
