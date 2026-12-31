@@ -16,7 +16,7 @@ G.sim = (plan, how) => {
   const F = R.fight, { units, raid, D } = F, me = plan.me, boss = units[0], flawless = how.mates === 'flawless', random = how.aims === 'random';
   const avatar = units.find((u) => u.name === 'Avatar of Vengeance'), statues = units.filter((u) => u.name === 'Guardian Effigy'), spirits = units.filter((u) => u.name === 'Spirit of Vengeance');
   const gone = D.casts.filter((c) => c[2] === 'Assimilate' && c[1] === 'done').map((c) => c[0])[0] || 1e9, baseActs = boss.acts.slice(), traps = R.traps, late = traps.map((w) => w.traps.map((q) => q.late));
-  const g = { plan, how, F, me };
+  const g = { plan, how, F, me, hears: [] }, hear = (kind, o) => { for (const f of g.hears) f(kind, o); }; // what grade.js and mark.js follow the player by
   let hitAt = 0;
   const say = (s) => { g.error = { s, at: performance.now() }; }, went = (name, no) => { g.went.push({ name, no, at: g.now }); if (g.went.length > 8) g.went.shift(); }, alive = (i) => !g.mates[i].dead, tell = (o) => { o.at = g.now; g.floats.push(o); if (g.floats.length > 80) g.floats.shift(); };
   const pos = (i) => (i === me ? g.P : g.mates[i]);
@@ -29,7 +29,7 @@ G.sim = (plan, how) => {
     const s = F.at(raid[me].g, -1), b = F.at(boss.g, 0); let dx = s.x - b.x, dz = s.z - b.z, d = Math.hypot(dx, dz) || 1; if (d < 22) { dx *= 22 / d; dz *= 22 / d; } let x = b.x + dx, z = b.z + dz; { const r = Math.hypot(x - MX, z - MZ), k = Math.min(1, 48 / r); x = MX + (x - MX) * k; z = MZ + (z - MZ) * k; }
     g.P = { x, z, y: 0, vy: 0, f: Math.atan2(-(b.z - z), b.x - x), d: 0, v: 0, hp: 7178, max: 7178, energy: 100, points: 0, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: false, hidden: 0, foe: 0, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, knife: false, safe: -99, root: -99, dead: null, air: false };
     g.barrages = plan.blasts.map((q) => ({ ...q, set: false })); g.fans = plan.fans.map((q) => ({ ...q, set: false })); g.kicks = plan.kicks.map((q) => ({ ...q })); g.calls = plan.rays.map((q) => ({ ...q }));
-    g.nextHeal = 0; g.poolAt = 0; g.spheres = []; for (const u of spirits) { u.acts = []; u.spot = null; } g.gnaw = 0; g.queued = null; g.shake = null; g.boss = bossAt(-1);
+    g.nextHeal = 0; g.poolAt = 0; g.spheres = []; for (const u of spirits) { u.acts = []; u.spot = null; } g.gnaw = 0; g.queued = null; g.shake = null; g.boss = bossAt(-1); hear('reset');
   };
   const night = (t) => plan.nights.find((q) => t >= q.t && t < q.e);
   g.night = night;
@@ -53,9 +53,9 @@ G.sim = (plan, how) => {
   const deal = (u, n, name, { big = false, tick = false, extra = false } = {}) => {
     if (u === 0 && avatar && g.t > avatar.from && g.t < gone) n *= .01; n = Math.round(n); if (n < 1) return;
     g.dealt[u] += n; g.done[me] += n; const w = g.wounds[u], m = w.mark; if (m && !extra) m.sum = Math.min(m.cap, m.sum + n * .12 * 1.2 * m.n * (name === 'Rupture' || name === 'Garrote' ? 2 : 1));
-    tell({ u, n, name, big, tick, mine: true });
+    tell({ u, n, name, big, tick, mine: true }); hear('hit', { u, n, name, big, tick, extra });
   };
-  const miss = (u, name, how) => tell({ u, word: how, name, mine: true });
+  const miss = (u, name, how) => { tell({ u, word: how, name, mine: true }); hear('miss', { u, name }); };
   const poison = (u) => { if (Math.random() < .11) { const big = Math.random() < .13; deal(u, 124 * roll() * (big ? 1.5 : 1), 'Instant Poison VI', { big, extra: true }); } if (Math.random() < .3) { const w = g.wounds[u]; w.deadly = { n: Math.min(5, (w.deadly ? w.deadly.n : 0) + 1), to: g.t + 12, next: w.deadly ? w.deadly.next : g.t + 3, from: g.t }; } };
   const behind = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(g.P.z - b.z), g.P.x - b.x), b.f) > PI / 2; }, facing = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(b.z - g.P.z), b.x - g.P.x), g.P.f) < PI / 2; };
   const far = (u) => { const b = g.state(units[u], g.t); return Math.hypot(b.x - g.P.x, b.z - g.P.z); };
@@ -67,7 +67,7 @@ G.sim = (plan, how) => {
     bleed(key, name, len, every, n) { g.wounds[g.P.foe][key] = { name, from: g.t, to: g.t + len + .05, next: g.t + every, every, n: n * might() }; },
     mark(key, len) { g.wounds[g.P.foe][key] = { from: g.t, to: g.t + len }; },
     deathMark(n, cap) { act(); g.wounds[g.P.foe].mark = { from: g.t, to: g.t + 6, n, sum: 0, cap: cap * (g.P.buffs["Elune's Light"] ? 1.08 : 1) * might() }; },
-    gain(n) { g.P.points = Math.min(5, g.P.points + n); }, spent() { g.P.points = Math.random() < .6 ? 1 : 0; }, energy(n) { g.P.energy = cl(g.P.energy + n, 0, 100); },
+    gain(n) { g.P.points = Math.min(5, g.P.points + n); }, spent() { g.P.points = Math.random() < .6 ? 1 : 0; }, energy(n) { hear('energy', { n, over: Math.max(0, g.P.energy + n - 100) }); g.P.energy = cl(g.P.energy + n, 0, 100); },
     buff(name, len) { g.P.buffs[name] = { from: g.t, to: g.t + len }; }, heal(n) { g.P.hp = Math.min(g.P.max, g.P.hp + n); tell({ me: true, n: Math.round(n), heal: true }); },
     hide(name, len) { g.queued = null; /* a press that was still waiting must not break it */ if (name === 'Vanish') { g.P.safe = g.t + 1; /* in his logs hits in the first second leave stealth alone */ g.P.root = -99; delete g.P.ills['Trap of Night']; } g.P.stealth = name; g.P.hidden = g.t + len; g.P.auto = false; }, show() { g.P.stealth = false; },
     refresh(but) { for (const n in g.P.cds) if (n !== but && G.ABILITIES[n] && G.ABILITIES[n].art && !/Shadowmeld|Elune|Breadth|Potion|Charge|Dynamite/.test(n)) delete g.P.cds[n]; },
@@ -92,10 +92,11 @@ G.sim = (plan, how) => {
     const a = G.ABILITIES[name], P = g.P; if (!a || g.over) return; const no = g.why(a);
     if (no) { if (no === ' ' && P.gcd - g.t < .5) { g.queued = { name, t: g.t }; return; } const why = no === ' ' ? 'Ability is not ready yet' : no; say(why); went(name, why); return; }
     went(name, false); const early = a.foe && !a.hush && g.t < 0; if (early) g.t = 0; // opening on her starts the fight
-    g.paid = g.cost(a); P.energy -= g.paid; if (a.ends) P.knife = false; if (a.gcd !== false) P.gcd = g.t + 1; if (a.cd) P.cds[a.group || a.name] = { from: g.t, to: g.t + a.cd }; if (a.count) P.used[name] = (P.used[name] || 0) + 1;
+    g.paid = g.cost(a); hear('press', { name, energy: P.energy, cost: g.paid, points: P.points, u: a.foe ? P.foe : -1 }); P.energy -= g.paid; if (a.ends) P.knife = false; if (a.gcd !== false) P.gcd = g.t + 1; if (a.cd) P.cds[a.group || a.name] = { from: g.t, to: g.t + a.cd }; if (a.count) P.used[name] = (P.used[name] || 0) + 1;
     if (a.immune) { act(); miss(P.foe, name, 'Immune'); } else { g.ABIL = a; a.use(g, P.points); }
     if (a.open && P.buffs['Ghostly Strike'] && !P.stealth) delete P.buffs['Ghostly Strike'];
     if (a.foe && !a.hush) { P.stealth = false; P.auto = true; }
+    hear('pressed', { name });
   };
   g.tab = () => { const l = g.foes().sort((a, b) => far(a.i) - far(b.i)); if (!l.length) return; g.P.foe = l[(l.findIndex((u) => u.i === g.P.foe) + 1) % l.length].i; };
 
