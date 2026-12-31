@@ -175,8 +175,8 @@ dd{margin:0;font-size:30px;font-weight:600;line-height:1.25}
 dd img{width:.8em;height:.8em;margin:0 .2em 0 .12em;vertical-align:-.06em}
 .does{margin:36px 0 0;padding:34px 28px 28px;background:#16181d;border:1px solid #6b6654;border-radius:8px}
 .does .what{font-size:20px}
-button{display:block;width:100%;max-width:520px;margin:26px auto 18px;padding:26px 20px;font:700 34px/1.2 system-ui,"Segoe UI",sans-serif;color:#ffd100;background:linear-gradient(#8d1512,#560906 55%,#700f0b);border:1px solid #a89b70;border-radius:8px;box-shadow:0 0 0 1px #000,inset 0 1px 0 #ffffff26;text-shadow:1px 1px 0 #000;cursor:pointer}
-button:hover{color:#fff;background:linear-gradient(#a91d19,#6d0d0a 55%,#8a1410)}
+button{display:block;width:100%;max-width:520px;margin:26px auto 18px;padding:26px 20px;font:700 34px/1.2 system-ui,"Segoe UI",sans-serif;color:#fff;background:linear-gradient(#2a8a3a,#17602a 55%,#1e7431);border:1px solid #7fc98b;border-radius:8px;box-shadow:0 0 0 1px #000,inset 0 1px 0 #ffffff26;text-shadow:1px 1px 0 #000;cursor:pointer}
+button:hover{background:linear-gradient(#33a146,#1c7333 55%,#248a3b)}
 .does p+p{margin-top:10px;font-size:15px}
 details{margin:28px 0 0;text-align:left}
 summary{width:fit-content;margin:0 auto 10px;color:#a5a29a;cursor:pointer}
@@ -277,8 +277,8 @@ WDW.saveFile = async function (result, note, place, importText, named, replays) 
   const facts = {
     title, about: [title !== own && own, guild && `<${guild}>`, day.toLocaleDateString([], { dateStyle: 'full' })].filter(Boolean).join(', '),
     stats: [[Object.keys(result.classes).length, 'Raiders'], [kills, kills === 1 ? 'Boss kill' : 'Boss kills'], [result.pulls.length - kills, 'Wipes'], [{ copper: WDW.raidCost(result) }, 'Spent on consumables']],
-    what: 'This file holds a raid to import into the WhoDoesWhat website: every fight, grade, consumable and enchant.',
-    button: 'Import this raid', says: 'It opens in a new tab, with nothing to upload. The raid is kept in your own browser and nowhere else.',
+    what: 'This file has a raid in it, ready to see on the WhoDoesWhat website: every fight, grade, consumable and enchant.',
+    button: 'Add this raid', says: 'The raid is already in this file, so you need nothing of your own. It opens in a new tab, and is kept in your own browser and nowhere else.',
     listed: `See the ${some(bosses.size, 'boss').replace('bosss', 'bosses')}`, list: [...bosses].map(([name, b]) => [name, '', [b.kills && (b.kills > 1 ? `Killed ${b.kills} times` : 'Killed'), b.wipes && some(b.wipes, 'wipe')].filter(Boolean).join(', ')]),
   };
   const parts = await Promise.all([await WDW.packRaid(result, note, null, importText), replays].filter(Boolean).map((bytes) => WDW.squeezing('squeeze', bytes)));
