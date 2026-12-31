@@ -112,6 +112,7 @@ WDW.raidName = (result) => (labelIn(result.label).name || plainName(result.zone)
 WDW.isKept = (id) => raids.some((r) => r.id === id);
 WDW.keptLabel = (id) => labelIn(raids.find((r) => r.id === id));
 
+WDW.isWcl = (raid) => lesser(raid);
 const lesser = (raid) => raid.wcl ?? raid.kind === 'wcl', surely = (raid) => raid.wcl === false || raid.kind === 'log';
 WDW.betterCopy = function (id) {
   const raid = raids.find((r) => r.id === id);
@@ -373,6 +374,10 @@ function groupBox(group, ours) {
   return box;
 }
 const setGuild = (raid, guild) => name(raid.id, { ...labelIn(raid), guild });
+// The guild of those that have none set.
+WDW.markGuild = async function (ids, guild) {
+  if (guild) for (const raid of raids.filter((r) => ids.includes(r.id) && r.guild === undefined)) await setGuild(raid, guild);
+};
 
 // What both lists are narrowed to: words, a guild ("=Name", "pug", "unset" or "" for all), and
 // whether dungeons are in (`WDW.isDungeon` in bosses.js).

@@ -64,6 +64,13 @@
 #wanted-list p button { margin-left: 6px; padding: 2px 10px; font-size: 14px; }
 #wanted-list .found { border-color: var(--kill); }
 #wanted-list .found span { color: var(--kill); }
+#wanted-more .note { margin-bottom: 8px; }
+#wanted-more-list { margin: 0; padding: 0; list-style: none; }
+#wanted-more-list label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 140px; gap: 12px; align-items: baseline; margin-bottom: 4px; padding: 8px 12px; background: var(--panel); border-left: 3px solid var(--line); cursor: pointer; }
+#wanted-more-list label:hover { background: var(--raised); }
+#wanted-more-list b { font-weight: 400; }
+#wanted-more-list small, #wanted-more-list span { color: var(--soft); }
+#wanted-more-list span { text-align: right; }
 
 @media (max-width: 860px) {
   .tallied .row:first-of-type { grid-template-columns: 1fr auto auto; }
@@ -79,6 +86,8 @@
   .asking { flex-direction: column; align-items: stretch; }
   #wanted-list li { grid-template-columns: minmax(0, 1fr) auto; }
   #wanted-list small { grid-row: 2; grid-column: 1 / -1; }
+  #wanted-more-list label { grid-template-columns: auto minmax(0, 1fr) auto; }
+  #wanted-more-list small { grid-row: 2; grid-column: 2 / -1; }
 }
 #guild .all { display: block; margin: 10px auto 0; }
 .plainly { padding: 0; font: inherit; color: var(--gold); text-decoration: underline; background: none; border: 0; box-shadow: none; text-shadow: none; }
