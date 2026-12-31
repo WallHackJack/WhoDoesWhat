@@ -80,8 +80,8 @@ G.healing = (g, s, rules) => {
 };
 const a40 = (a) => (a.far ? { ...a, far: a.far + 5 } : a); // walking a little too far during a cast is forgiven
 // What the live grade needs to know of a healer: the raid's health and the player's mana (`grade.detail` in the spec's file calls it)
-G.healerDetail = (g, x) => { const T = x.seconds, name = (i) => (i === g.me ? 'You' : g.F.raid[i].name); x.health = {}; g.healthLog.forEach((l, i) => { x.health[name(i)] = l.filter((q) => q[0] <= T); });
-  for (const q of g.lost) x.deaths.push({ who: name(q.i), t: q.t }); for (const c of x.casts) { const q = g.spans.findLast((q) => q.name === c.name && Math.abs(q.to - c.t) < .1); if (q && !q.channel) c.begun = q.from; } };
+G.healerDetail = (g, x) => { const T = x.seconds, z = g.zero || 0, name = (i) => (i === g.me ? 'You' : g.F.raid[i].name); x.health = {}; g.healthLog.forEach((l, i) => { x.health[name(i)] = l.filter((q) => q[0] >= z && q[0] - z <= T).map((q) => [q[0] - z, q[1]]); });
+  for (const q of g.lost) x.deaths.push({ who: name(q.i), t: q.t - z }); for (const c of x.casts) { const q = g.spans.findLast((q) => q.name === c.name && Math.abs(q.to - z - c.t) < .1); if (q && !q.channel) c.begun = q.from - z; } };
 // The healing meter, and how hot the coin burns: the last six seconds against the player's own average.
 G.healMeter = { title: 'Healing done', word: 'healing', mine: (g) => g.mended[g.me], rows: (g) => g.F.raid.map((_, i) => [g.mended[i], i]) };
 G.healBurst = (g) => { const now = Math.floor(g.t), l = g.mendLog = g.mendLog && g.mendLog.g === g && g.mendLog.from <= g.t ? g.mendLog : Object.assign([], { g, from: g.t }); l.from = g.t; l[now] = g.mended[g.me]; let k = now - 6; while (k > 0 && l[k] === undefined) k--; if (now < 8 || l[k] === undefined) return 0; return (l[now] - l[k]) / (now - k) / (g.mended[g.me] / now * 1.45 || 1); };

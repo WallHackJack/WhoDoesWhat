@@ -17,7 +17,7 @@ G.awards = (g) => {
   const lift = () => Math.min(MOST, done.length), good = (q) => { const was = lift(); done.push(q); tag('asked', `${q.name}${lift() > was ? ' +1' : ''}`); };
   const unlucky = (name, line, title) => { luck.push({ name, line, title }); tag('luck', line); };
   g.hears.push((kind, o) => {
-    if (kind === 'reset') wipe();
+    if (kind === 'reset') wipe(); else if (kind === 'again') { tags = []; box.textContent = ''; } // the clock starts over, what the last fight earned stays
     else if (kind === 'asked') { if (o.one && open.some((q) => q.name === o.name)) return; open.push({ by: [o.name], ...o, to: o.to ?? g.t }); }
     else if (kind === 'hurt') { if (o.tick) return; const l = open.filter((q) => !q.lost && q.by.includes(o.name)).sort((a, b) => a.to - b.to)[0]; if (l) l.hit = true; }
     else if (kind === 'unlucky') unlucky(o.name, o.line, o.title);

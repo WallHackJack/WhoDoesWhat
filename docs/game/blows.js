@@ -11,7 +11,7 @@ G.blows = (g, view) => {
   const cv = document.createElement('canvas'), c = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)'), { hash } = g.F; cv.id = 'blows'; cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; const over = document.getElementById('over'); over.parentNode.insertBefore(cv, over);
   let cuts = [], big = [], spin = -9, rush = -9, W = 0, H = 0, n = 0, drew = false;
   g.hears.push((kind, o) => {
-    if (kind === 'reset') { cuts = []; big = []; spin = rush = -9; return; }
+    if (kind === 'reset' || kind === 'again') { cuts = []; big = []; spin = rush = -9; return; }
     if (kind === 'pressed') { if (o.name === 'Whirlwind') spin = g.now; if (o.name === 'Charge' || o.name === 'Intercept') rush = g.now; return; }
     if (kind !== 'hit' || o.tick) return;
     if (o.name === 'Execute') { const k = hard(o.n); big.push({ at: g.now, u: o.u, k, seed: ++n }); g.shake = { at: g.now, k: still.matches ? 0 : .15 + 1.05 * k * k }; if (big.length > 6) big.shift(); }

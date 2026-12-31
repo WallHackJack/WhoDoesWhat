@@ -8,6 +8,7 @@ const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its 
   chillhowl: { model: 'yeti', acts: [['roar', .4, 2.4], ['slam', 1.1, 0]], key: '#f2f8ff', rim: '#4fb4ff', floor: '#2a6ab8', air: '#e8f6ff', rise: -1.1, turn: -.95, size: 3.5 },
   onyxia: { model: 'onyxia', acts: [['roar', 1.2, 2.2], ['flame', 2, 1.2], ['buffet', 1, 0]], key: '#ffe3c4', rim: '#ff5a1c', floor: '#8a2a10', air: '#ff9a4a', rise: 1, turn: -.95, size: 6.8 },
   dellynar: { model: 'archmage', acts: [['channel', .3, 2.4], ['burst', .7, 0], ['portal', .3, 2.4]], key: '#ece6ff', rim: '#8f6bff', floor: '#4a35c0', air: '#c9a8ff', rise: .7, turn: -.95, size: 2.75 },
+  dummies: { model: 'bigdummy', acts: [['hit', .3, .6], ['spin', .2, 1.6]], key: '#ffe9c4', rim: '#ffb04a', floor: '#7a5426', air: '#ffd98a', rise: .4, turn: -.95, size: 2.9 },
   tangleclaw: { model: 'elder', acts: [['summon', 1.1, 0], ['gather', .4, 2.4], ['swipeR', .5, 0]], key: '#ffe6c8', rim: '#5fe07a', floor: '#6a4a26', air: '#ffb46a', rise: .6, turn: -.95, size: 3.9 },
 };
 G.stage = (cv, load) => {
@@ -43,7 +44,7 @@ G.stage = (cv, load) => {
   };
   // One boss at a time, however fast somebody clicks: a second one begun, or a model thrown away, while three.js waits for shaders leaves it waiting for good.
   // Each is finished once begun and kept for a moment, then the one asked for last is next.
-  let want = null, busy = false; const read = {}, model = (id) => (read[id] = read[id] || load(`../replay/fights/${id}/model.js`).catch((e) => { delete read[id]; throw e; }));
+  let want = null, busy = false; const read = {}, model = (id) => (read[id] = read[id] || load(`${G.BOSSES[id] && G.BOSSES[id].home || `../replay/fights/${id}/`}model.js`).catch((e) => { delete read[id]; throw e; }));
   const make = async (id) => {
     const s = SHOWS[id]; await model(id); await rest(); if (over || want !== id) return; const m = R().models[s.model], o = m.build(THREE, R().K, {}); o.root.scale.setScalar(m.scale3d || 1); o.root.visible = false; await rest(); if (over) return; scene.add(o.root);
     // Not its compileAsync: that throws where nobody can catch it, and never ends, if anything is thrown away meanwhile.
