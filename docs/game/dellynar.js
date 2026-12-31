@@ -18,8 +18,10 @@ const lane = (d, k, n) => { const s = (n - 2) * STEP, w = [0, -2, -1, 1, 2][k] *
 const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58, z = -44.7 + i * 18.57; return [[x, -44.7], [x, 66.7], [-47.2, z], [64.3, z]]; }).filter(([x, z]) => Math.hypot(x - 9, z - 66.7) > 8.5);
 
 (G.BOSSES = G.BOSSES || {}).dellynar = {
-  enc: ENC, id: 'dellynar', name: "Del'lynar Songwood", raid: 'Barrow Deeps', files: [], reach: 6.5, dist: 20, plain: /Arcane Image/, from: { 'Arcane Cascade': 'Arcane Image' },
+  enc: ENC, id: 'dellynar', finale: true, name: "Del'lynar Songwood", raid: 'Barrow Deeps', files: [], reach: 6.5, dist: 20, plain: /Arcane Image/, from: { 'Arcane Cascade': 'Arcane Image' },
   colors: { 'Arcane Orb': '#c58bff' },
+  // for healers: aimed by the game itself, so not taken from the log (healing.js). calm = the raid plays its own fight, not the log's
+  live: (calm) => (calm ? /^(Arcane Orb|Arcane Cascade|Runic Tempest|Inexorable Advance|Overflowing Mana)$/ : /^(Arcane Cascade|Runic Tempest)$/),
   art: { 'Arcane Orb': 1297881, 'Arcane Vulnerability': 1298674, 'Arcane Cascade': 1295641, 'Runic Tempest': 1295659, 'Overflowing Mana': 1297905, 'Inexorable Advance': 1297898, 'Time Stop': 1297966 },
   ground: () => 0,
   // He gives up instead of dying, and the log goes on through his talk and his portal. The fight is over when time stops.
@@ -51,7 +53,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
     orbs.forEach(([, t, n], i) => { for (let k = 0; k < n; k++) hurt.push([t + .3, i % 2 ? 5 + k : 2 + k, 930, spell('Arcane Orb'), 0, 0]); G.CREW.forEach((_, k) => hurt.push([t + 2, k, 1400 * (n < 3 ? 2 : 1), spell('Arcane Orb'), 0, 0])); });
     hurt.push([6.3, 3, 1370, spell('Arcane Cascade'), 0, 2], [67.1, 7, 1370, spell('Arcane Cascade'), 0, 3], [113.3, 5, 3000, spell('Inexorable Advance'), 0, 0], [114.2, 5, 700, spell('Overflowing Mana'), 0, 0]);
     for (let t = 2; t < LEN; t += 1.6) if (!out(t)) hurt.push([t, 0, 1300, 0, 0, 0]); hurt.sort((a, b) => a[0] - b[0]);
-    return { id: 'dellynar', name: "Del'lynar Songwood", where: '', kill: true, len: LEN, c, room, units: [{ name: "Del'lynar Songwood", max: 666820, from: 0, to: LEN, died: false, at: rows(bossAt) }, ...images], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras };
+    return { id: 'dellynar', finale: true, name: "Del'lynar Songwood", where: '', kill: true, len: LEN, c, room, units: [{ name: "Del'lynar Songwood", max: 666820, from: 0, to: LEN, died: false, at: rows(bossAt) }, ...images], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras };
   },
 
   // A slow kill: the last minute with a charge in it comes again.
@@ -94,7 +96,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
       const l = (g.runs || []).findLast((r) => t >= r.a + 10 + STAY && t < r.a + 17); if (l) { const o = lane(l.d, 0, 3), far = Math.hypot(o.x - p.x, o.z - p.z), k = 1 - (t - l.a - 10 - STAY) * 14 / (far || 1); if (k > 0) Object.assign(p, { x: lerp(p.x, o.x, k), z: lerp(p.z, o.z, k), f: Math.atan2(-(p.z - o.z), p.x - o.x), v: 14, d: t * 14 }); }
       const c = (g.orbs || []).find((r) => t > r.s && t < r.t + .4), w = c && tankOf(c); if (c && w !== undefined) p.f = R.turn(p.f, Math.atan2(-(pos(w).z - p.z), pos(w).x - p.x), cl((t - c.s) * 2)); return p;
     }
-    const tankOf = (q) => { if (q.tank !== undefined && !(q.tank !== me && g.mates[q.tank].dead)) return q.tank; const l = living().filter((i) => i !== me), t = l.filter((i) => raid[i].role === 'tank'), b = g.boss; q.tank = (t.length ? t : l).sort((a, c) => dist(pos(a), b) - dist(pos(c), b))[0]; return q.tank; };
+    const tankOf = (q) => { if (q.tank !== undefined && !(q.tank !== me && g.mates[q.tank].dead)) return q.tank; const l = living().filter((i) => i !== me), t = l.filter((i) => raid[i].role === 'tank'), b = g.boss; q.tank = (t.length ? t : l).sort((a, c) => dist(pos(a), b) - dist(pos(c), b))[0] ?? me; return q.tank; };
 
     // ---- the images ----
     const beside = (k) => ({ x: g.boss.x + Math.cos(k * PI / 2 + PI / 4) * 2.6, z: g.boss.z - Math.sin(k * PI / 2 + PI / 4) * 2.6 });

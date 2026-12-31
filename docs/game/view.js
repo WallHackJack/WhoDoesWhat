@@ -37,12 +37,16 @@ G.view = (cv, g) => {
     gl.setViewport(0, 0, N / pr, N / pr); gl.render(scene, eye); out.getContext('2d').drawImage(gl.domElement, 0, gl.domElement.height - N, N, N, 0, 0, N, N); gl.setViewport(0, 0, W, H); [scene.background, gl.toneMappingExposure] = was; mark(false); return out;
   }
 
+  // Once the fight is won, what the enemies had in the air is gone in half a second.
+  let left = 1; for (const m of [marks, glow, dust]) { const put = m.put; m.put = (...a) => { if (left < 1) { if (left <= 0) return; a[5] = (a[5] ?? 1) * left; } put.apply(m, a); }; }
+  const lift = (i, t) => (g.over === 'won' ? F.lift(i, g.won) * (1 - ease((g.now - g.ended) / .35)) : F.lift(i, t));
+
   function draw(dt) {
     const t = Math.min(g.t, F.LEN - .5), P = g.P, cam3 = look, dead = P.dead, sinceEnd = g.over === 'won' ? g.now - g.ended : -1;
     const ctx = { u: units.map((u) => g.state(u, t)), p: raid.map((r, i) => (i === me ? { x: P.x, z: P.z, f: P.f, h: P.hp / P.max, d: P.d, v: P.v } : { x: g.mates[i].x, z: g.mates[i].z, f: g.mates[i].f, h: g.mates[i].hp, d: g.mates[i].d, v: g.mates[i].v })) };
     dress(P.body || raid[me].body); marks.start(); glow.start(); dust.start();
     for (const u of units) { const b = ctx.u[u.i], seen = u.i ? 1 : b.seen * (g.veil ?? 1), on = F.here(u, t) && seen > .01; if (!on) { if (bodies[u.i]) bodies[u.i].root.visible = false; continue; } const o = bodyOf(u); o.root.visible = true; if (o.skins && o.was !== seen) { o.was = seen; o.skins.forEach((a, q) => { q.opacity = a * seen; }); }
-      o.root.position.set(b.x, (u.i ? -2.5 * cl(t - u.dies - .5) : 0) + F.lift(u.i, t), b.z); o.root.rotation.y = b.f; o.pose(F.pose(u, t, b), t, b); if (g.up(u) || u.i && !u.idle && !g.minor(u) && !G.boss.plain?.test(u.name)) { const picked = P.foe === u.i, r = u.reach * .85; marks.put(b.x, b.z, r, 1, '#ff3b30', (picked ? .95 : .45) * seen, picked ? .3 : .14); if (picked) for (let i = 0; i < 3; i++) glow.put(b.x + Math.cos(b.f) * (r + .2 + i * .5), .2, b.z - Math.sin(b.f) * (r + .2 + i * .5), 1.2 - i * .3, '#ff4a38', .7 * seen); } }
+      o.root.position.set(b.x, (u.i ? -2.5 * cl(t - u.dies - .5) : 0) + lift(u.i, t), b.z); o.root.rotation.y = b.f; o.pose(F.pose(u, t, b), t, b); if (g.up(u) || u.i && !u.idle && !g.minor(u) && !G.boss.plain?.test(u.name)) { const picked = P.foe === u.i, r = u.reach * .85; marks.put(b.x, b.z, r, 1, '#ff3b30', (picked ? .95 : .45) * seen, picked ? .3 : .14); if (picked) for (let i = 0; i < 3; i++) glow.put(b.x + Math.cos(b.f) * (r + .2 + i * .5), .2, b.z - Math.sin(b.f) * (r + .2 + i * .5), 1.2 - i * .3, '#ff4a38', .7 * seen); } }
     raid.forEach((r, i) => {
       const f = figs[i], p = ctx.p[i], you = i === me, m = you ? P : g.mates[i], fell = m.dead ? t - m.dead.t : -1, hang = g.hang && g.hang(i), y = hang ? G.ground(p.x, p.z) + hang.y : you ? P.y : G.ground(p.x, p.z), walk = cl(p.v / 4), ph = p.d * 1.6, gone = Math.max(0, t - m.last), wait = m.next === undefined ? 9 : m.next, act = gone < .45 ? 1 - ease(gone / .45) : 0, over = sinceEnd, hop = over > .6 && !m.dead ? Math.abs(Math.sin((over + i * .37) * 5)) * .8 : 0;
       f.g.visible = !(hang && hang.inside);
@@ -53,17 +57,17 @@ G.view = (cv, g) => {
       if (you) { const a = P.stealth ? .38 : 1; if (f.shown !== a) { f.shown = a; f.skins.forEach((q, old) => { q.transparent = a < 1 || old.transparent; q.opacity = old.opacity * a; q.depthWrite = old.depthWrite; q.needsUpdate = true; }); } marks.put(p.x, p.z, 1.3, 1, r.color, .8, .16, 0, { y }); }
       else marks.put(p.x, p.z, .95, 1, r.color, .55, .12, 0, { y }); if (m.root > t && !hang) marks.put(p.x, p.z, 2.6, 3, '#ff4fd8', 1);
     });
-    if (g.t > -1.2) try { F.effects(t, ctx, kit); } catch (e) { if (!draw.said) console.error(draw.said = e); }
-    own.draw(t, ctx); bolts(t, ctx); mine(t, ctx); if (ours) ours.draw(t, ctx); marks.end(); glow.end(); dust.end(); scene.fog.near = 60; scene.fog.far = 170; if (arena.more) arena.more(t, ctx);
+    if (g.t > -1.2) try { if (sinceEnd >= 0) left = 1 - cl(sinceEnd / .5); F.effects(sinceEnd >= 0 ? Math.min(t, g.won) : t, ctx, kit); } catch (e) { if (!draw.said) console.error(draw.said = e); }
+    if (G.boss.finale) left = 1; own.draw(t, ctx); left = 1; bolts(t, ctx); mine(t, ctx); if (ours) ours.draw(t, ctx); marks.end(); glow.end(); dust.end(); scene.fog.near = 60; scene.fog.far = 170; if (arena.more) arena.more(t, ctx);
     const tint = F.tint(t), dark = tint && g.over !== 'won' ? tint[1] : 0; arena.hemi.intensity = Q.sky[2] * (1 - dark * .75); arena.sun.intensity = Q.sun[1] * (1 - dark * 1.2);
     // the camera hangs behind the player's shoulders and never goes under the floor
     const near = 1 - Math.exp(-dt * 18); look.x = lerp(look.x, P.x, near); look.z = lerp(look.z, P.z, near); look.y = lerp(look.y, P.y, 1 - Math.exp(-dt * 10)); look.d = lerp(look.d, look.dist, 1 - Math.exp(-dt * 12)); const c = Math.cos(look.yaw), s = -Math.sin(look.yaw), h = 2.7; let d = look.d; if (look.pitch < 0) d = Math.min(d, (h - .5) / Math.sin(-look.pitch)); if (own.reach) d = own.reach(look, c, s, d);
-    let sx = 0, sy = 0; for (const e of [g.shake && { t: g.shake.at, k: g.shake.k, now: g.now }, ...F.shakes.map((e) => ({ t: e.t, k: e.k || 1, now: t }))]) if (e) { const q = e.now - e.t; if (q >= 0 && q < .6) { sx += Math.sin(q * 70) * .3 * e.k * (1 - q / .6); sy += Math.cos(q * 83) * .3 * e.k * (1 - q / .6); } }
+    let sx = 0, sy = 0; for (const e of [g.shake && { t: g.shake.at, k: g.shake.k, now: g.now }, ...F.shakes.filter((e) => !(e.t > g.won && g.over === 'won')).map((e) => ({ t: e.t, k: e.k || 1, now: t }))]) if (e) { const q = e.now - e.t; if (q >= 0 && q < .6) { sx += Math.sin(q * 70) * .3 * e.k * (1 - q / .6); sy += Math.cos(q * 83) * .3 * e.k * (1 - q / .6); } }
     cam.position.set(look.x - c * Math.cos(look.pitch) * d + sx, look.y + h + Math.sin(look.pitch) * d + sy, look.z - s * Math.cos(look.pitch) * d); cam.lookAt(look.x + sx * .6, look.y + h + .6, look.z); cam.updateMatrixWorld();
     const worn = P.body || raid[me].body; if (faces[worn]) api.portrait = faces[worn]; else if (++drawn > 2 && !P.stealth && !P.dead && t - P.last > .5) api.portrait = faces[worn] = shoot(); // not see-through, not in mid-swing, not lying down
     if (fog) fog(g, look, cam, H * gl.getPixelRatio()); arena.view(cam); gl.render(scene, cam); G.ctx = ctx;
   }
-  const api = { draw, look, gl, scene, portrait: null, proj(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, v3.z < 1]; }, lift: (u) => (u.i ? 0 : F.lift(0, Math.min(g.t, F.LEN - .5))), tall: (u) => u.tall * (g.minor(u) ? .6 : 1),
+  const api = { draw, look, gl, scene, portrait: null, proj(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, v3.z < 1]; }, lift: (u) => (u.i ? 0 : lift(0, Math.min(g.t, F.LEN - .5))), tall: (u) => u.tall * (g.minor(u) ? .6 : 1),
     size(w, h) { W = w; H = h; gl.setPixelRatio(Math.min(devicePixelRatio, 1.5)); gl.setSize(w, h, false); cam.aspect = w / h; cam.setViewOffset(w, h, 0, h * .13, w, h); for (const s of [glow, dust]) s.m.uniforms.h.value = h * gl.getPixelRatio(); } };
   return api;
 };
