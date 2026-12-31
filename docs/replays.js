@@ -186,7 +186,12 @@ function pullOf(ev, LEN, pull) {
         const school = swing ? 1 : Number(a[11]) || 0;
         hits.push([t, from, amount - Math.max(0, Math.trunc(num(a[o + 2]))), [64, 32, 16, 8, 4, 2, 1].find((k) => school & k) || 1, (swing ? 0 : e === 'SPELL_PERIODIC_DAMAGE' || e === 'DAMAGE_SHIELD' ? 2 : 1) + (idx.has(s) ? 0 : 4), isBad(a[o + 7]) ? 1 : 0, spell(name), uix.get(d)]);
       }
-      if (idx.has(d) && !idx.has(s)) hurt.push([t, idx.get(d), amount, spell(name), 0, uix.get(s) ?? -1]);
+      // Raiders hurt each other only while one of them is mind controlled.
+      if (idx.has(d) && s !== d) hurt.push([t, idx.get(d), amount, spell(name), 0, uix.get(s) ?? -1]);
+    } else if (e === 'ENVIRONMENTAL_DAMAGE' && idx.has(d)) {
+      hurt.push([t, idx.get(d), Math.trunc(num(a[29])), spell(a[28]), 0, -1]);
+    } else if (e === 'SPELL_INSTAKILL' && idx.has(d)) {
+      hurt.push([t, idx.get(d), 0, spell(name), 'Killed', uix.get(s) ?? -1]);
     } else if ((e === 'SWING_MISSED' || e === 'SPELL_MISSED' || e === 'RANGE_MISSED') && idx.has(d) && uix.has(s)) {
       const how = a[swing ? 9 : 12];
       hurt.push([t, idx.get(d), 0, spell(name), MISSED[how] || how, uix.get(s)]);

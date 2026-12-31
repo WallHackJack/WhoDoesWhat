@@ -115,7 +115,7 @@ function play() {
 
 // Asked by the player (replay/boot.js) for what it plays: { pull, pictures: the ability icons in
 // order, face, faces: { [spec icon] = its address } }. Addresses are from the root of the site's folder.
-const DRINKS = { 'Thistle Tea': 'inv_drink_milk_05', 'Major Mana Potion': 'inv_potion_76', 'Superior Mana Potion': 'inv_potion_74', 'Greater Mana Potion': 'inv_potion_73', 'Mana Potion': 'inv_potion_72' };
+const DRINKS = { 'Healing Potion': 'inv_potion_54', 'Thistle Tea': 'inv_drink_milk_05', 'Major Mana Potion': 'inv_potion_76', 'Superior Mana Potion': 'inv_potion_74', 'Greater Mana Potion': 'inv_potion_73', 'Mana Potion': 'inv_potion_72' };
 WDW.replayPull = function (from) {
   if (!frame || from !== frame.contentWindow) throw new Error('not the one on the page');
   const { pull, shown: { all, result } } = playing, { id, c, room } = WDW.REPLAYS[pull.enc], root = new URL('.', document.baseURI).href;
@@ -127,7 +127,7 @@ WDW.replayPull = function (from) {
     const number = DRINKS[name] ? 0 : WDW.spellNumber(name), file = DRINKS[name] ? `art/icons/${DRINKS[name]}.webp` : number ? `art/spells/${number}.webp` : '';
     if (!file) continue;
     if (!fileAt.has(file)) { fileAt.set(file, files.length); files.push(root + file); }
-    icons[name] = [fileAt.get(file), name === 'Thistle Tea' ? '#ffe23d' : DRINKS[name] ? '#3f8cff' : WDW.spellHue(name) || '#8b95a6'];
+    icons[name] = [fileAt.get(file), name === 'Thistle Tea' ? '#ffe23d' : name === 'Healing Potion' ? '#ff5a4d' : DRINKS[name] ? '#3f8cff' : WDW.spellHue(name) || '#8b95a6'];
   }
   return { pull: { ...got, icons, rows: Math.max(1, Math.ceil(files.length / 16)) }, pictures: files, face: root + WDW.bossFace(pull.enc),
     faces: Object.fromEntries(got.raid.map((r) => [r.icon, `${root}art/icons/${r.icon}.webp`])) };
