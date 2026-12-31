@@ -116,7 +116,7 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might }) => {
     fallen: () => g.mates.findIndex((m, i) => i !== me && m.dead), raise() { const m = g.mates[g.fallen()]; if (m) { m.dead = null; m.hurt = .6; } },
   });
   const flows = () => { if (Math.random() < 1 / 15 * (g.P.form === 'bear' ? 2.5 : 1) / 2 && g.t >= g.P.omen) { g.P.omen = g.t + 10; g.buff('Clearcasting', 15); } };
-  const free = (a) => a.clear && g.P.buffs.Clearcasting, poised = (a) => a.power === 'energy' && g.P.buffs.Poised, physical = (by) => !(G.boss.dark && G.boss.dark.test(by)) && !/Blizzard|Snowdrift/.test(by);
+  const free = (a) => a.clear && g.P.buffs.Clearcasting, poised = (a) => a.power === 'energy' && g.P.buffs.Poised, physical = (by) => !(G.boss.dark && G.boss.dark.test(by)) && !/Blizzard|Snowdrift|Geode Pulse|Unstable Amethyst/.test(by);
   return G.caster(g, s, {
     crit, might, reset(P) { P.form = ''; P.kept = null; P.maul = false; P.omen = -99; P.turned = -99; g.hots = []; g.storm = null; P.buffs['Gift of the Wild'] = { from: g.t, to: g.t + 3600 }; if (start) g.shift(start); P.turned = -99; },
     speed: () => (g.P.stealth === 'Prowl' ? .7 : 1) * (g.P.buffs.Dash ? 1.6 : g.P.form === 'cat' ? 1 + T.swift : 1),

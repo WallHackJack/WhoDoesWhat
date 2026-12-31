@@ -36,7 +36,7 @@ G.sim = (plan, how) => {
   g.state = (u, t) => (u.spot ? u.spot : u.i ? Object.assign(F.at(u.g, t), { seen: 1 }) : g.boss);
   g.up = (u, t = g.t) => (u.i === 0 ? g.over !== 'won' && !b.away(t) && g.boss.seen > .5 : F.here(u, t) && t >= u.from && (u.live ? t < u.dies : b.up(u, t)));
   g.foes = () => units.filter((u) => u.model && !u.hide && !b.minor(u) && g.up(u));
-  g.life = (u) => cl(1 - g.dealt[u.i] / (plan.pool[u.i] || 1), u.i ? .01 : 0, 1);
+  g.life = (u) => b.life && !u.live ? b.life(u) : cl(1 - g.dealt[u.i] / (plan.pool[u.i] || 1), u.i ? .01 : 0, 1);
 
   // ---- adds that live and die by what happens here, not by the log (`live: true` in D.units) ----
   g.spawn = (u, spot) => { const t = g.t, m = R.models[u.model]; g.dealt[u.i] = 0; g.wounds[u.i] = {}; u.spot = { f: 0, v: 0, d: 0, h: 1, seen: 1, ...spot }; Object.assign(u, { from: t, dies: 1e9, show: [t, 1e9], acts: m && m.acts.rise ? [{ act: 'rise', t }] : [] }); return u; };
@@ -105,7 +105,7 @@ G.sim = (plan, how) => {
   // It goes off: paid, on cooldown, done. gcd = false if the global cooldown was started already.
   g.fire = (a, on, gcd = a.gcd) => {
     const P = g.P, { name } = a, kind = g.kind(a); g.paid = g.cost(a); hear('press', { name, on, kind, energy: P[kind], cost: g.paid, points: P.points, u: a.foe ? P.foe : -1 }); if (g.paid) P[kind] -= g.paid; if (s.paid) s.paid(a); if (gcd !== false) P.gcd = g.t + (gcd || GCD()); if (a.cd) P.cds[a.group || a.name] = { from: g.t, to: g.t + a.cd }; if (a.count) P.used[name] = (P.used[name] || 0) + 1;
-    if (a.fearless && P.fled > g.t) { P.fled = -99; for (const k in P.ills) if (P.ills[k].art === P.fright) delete P.ills[k]; } if (a.immune) { act(); if (b.stuns && b.stuns(P.foe, name)) tell({ u: P.foe, word: 'Stunned', name, mine: true }); else miss(P.foe, name, 'Immune'); } else a.use(g, P.points, on);
+    if (a.fearless && P.fled > g.t) { P.fled = -99; for (const k in P.ills) if (P.ills[k].art === P.fright) delete P.ills[k]; } if (a.immune) { act(); if (b.stun && units[P.foe] && b.stun(units[P.foe], name, P.points)) { if (a.ends) P.points = 0; } else miss(P.foe, name, 'Immune'); } else a.use(g, P.points, on);
     if (s.after) s.after(a);
     if (a.foe && !a.hush) { P.stealth = false; P.auto = true; }
     hear('pressed', { name });
@@ -140,12 +140,12 @@ G.sim = (plan, how) => {
     for (const m of g.mates) {
       const i = m.i; if (i === me) continue; const l = b.whence && t < 0 ? b.whence(i, t) : F.at(raid[i].g, t); if (s.health) { /* they live or die by their healers */ } else if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead && !m.dead.kept) m.dead = null; // kept: the boss's file says so, whatever the log does
       if (m.dead) { m.v = 0; continue; }
-      if (m.root > t) { m.v = 0; m.ox = m.x - l.x; m.oz = m.z - l.z; m.hurt = Math.max(0, m.hurt - .07 / THIN * dt); m.hp = cl((flawless || random ? .55 + .45 * (F.down(i, t) ? 1 : l.h) : l.h) - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp); continue; }
+      if (m.root > t) { m.v = m.led || 0; /* the boss's file walks them */ m.ox = m.x - l.x; m.oz = m.z - l.z; m.hurt = Math.max(0, m.hurt - .07 / THIN * dt); m.hp = cl((flawless || random ? .55 + .45 * (F.down(i, t) ? 1 : l.h) : l.h) - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp); continue; }
       if (m.fly) { if (t < m.fly.t + 1.2) { m.ox += m.fly.x * dt; m.oz += m.fly.z * dt; } else m.fly = null; }
       let x = l.x, z = l.z, wx = 0, wz = 0, run = false; const cx = l.x + m.ox, cz = l.z + m.oz; if (m.lure && (t > m.lure.to || m.lure.q.shut)) m.lure = null;
       if (m.lure) { wx = m.lure.q.x - cx; wz = m.lure.q.z - cz; run = true; }
       else for (const h of heed) { if (h.only !== undefined && h.only !== i) continue; const q = h.from ? h.from(cx, cz) : h.q; let dx = cx - q.x, dz = cz - q.z, d = Math.hypot(dx, dz); if (d < .1) { dx = Math.cos(i * 2.4); dz = Math.sin(i * 2.4); d = 1; } if (h.bad.includes(i)) { if (d > h.r * .45 && d < 40) { wx -= dx / d; wz -= dz / d; run = true; } } else if (d < h.r) { const e = b.edge(cx, cz); if (e) { dx -= e[0] * d * 1.2; dz -= e[1] * d * 1.2; d = Math.hypot(dx, dz) || 1; } wx += dx / d; wz += dz / d; run = true; } }
-      if (run) { const n = Math.hypot(wx, wz) || 1; m.ox += wx / n * 8 * dt; m.oz += wz / n * 8 * dt; }
+      if (run) { const n = Math.hypot(wx, wz) || 1; const v = m.lure && m.lure.v || 8; m.ox += wx / n * v * dt; m.oz += wz / n * v * dt; }
       else if (!m.fly && (m.ox || m.oz)) { const o = Math.hypot(m.ox, m.oz), k = Math.max(0, 1 - 5 * dt / (o || 1)), nx = l.x + m.ox * k, nz = l.z + m.oz * k; if (!heed.some((h) => { if (h.bad.includes(i) || h.only !== undefined && h.only !== i) return false; const q = h.from ? h.from(nx, nz) : h.q; return Math.hypot(nx - q.x, nz - q.z) < h.r + .3; })) { m.ox *= k; m.oz *= k; } }
       if (m.ox || m.oz) {
         if (!m.fly) for (const h of round) if (!(m.lure && m.lure.q === h.q) && !h.free.includes(i)) { const dx = l.x + m.ox - h.q.x, dz = l.z + m.oz - h.q.z, d = Math.hypot(dx, dz) || .01; if (d < h.r) { const k = Math.min(h.r - d, 14 * dt), s = d < h.r - .1 ? 5 * dt : 0; m.ox += dx / d * k - dz / d * s; m.oz += dz / d * k + dx / d * s; } }

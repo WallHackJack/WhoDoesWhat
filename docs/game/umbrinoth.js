@@ -133,9 +133,9 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
     const daze = (u, len) => { u.stun = Math.max(u.stun || 0, g.t + len); u.acts.push({ act: 'dazed', t: g.t, to: g.t + len, w: [-.1, len + .1] }); };
     // What a stun does to them; bosses are immune, these aren't. Each one after the first holds half as long, and the fourth not at all.
     const STUNS = { 'Kidney Shot': 5, 'Cheap Shot': 4, Gouge: 4, Blind: 8, Sap: 0, 'Concussion Blow': 5, 'Hammer of Justice': 5, Bash: 4, Pounce: 3, 'Intimidating Shout': 6, 'Psychic Scream': 6 };
-    function stuns(u, name) {
-      const w = units[u]; if (!w || !w.live || w.name === ROCK || !g.up(w)) return false; const cut = /^(Kick|Pummel|Shield Bash|Counterspell|Feral Charge|Silence)$/.test(name), len = STUNS[name] || 0; if (!cut && !len) return false; if (w.name === HOUND && !w.drains && cut) return false; if (w.name === GUARD && cut) return false;
-      if (w.boom && !w.cut) { w.cut = true; w.boom = 0; } w.shot = null; if (w.drains) loosen(w); const n = len * [1, .5, .25, 0][Math.min(3, w.dazed++)]; if (n) daze(w, n); else if (cut) w.next = g.t + 4; return true;
+    function stun(w, name) {
+      if (!w.live || w.name === ROCK || !g.up(w)) return false; const cut = /^(Kick|Pummel|Shield Bash|Counterspell|Feral Charge|Silence)$/.test(name), len = STUNS[name] || 0; if (!cut && !len) return false; if (w.name === HOUND && !w.drains && cut) return false; if (w.name === GUARD && cut) return false;
+      if (w.boom && !w.cut) { w.cut = true; w.boom = 0; } w.shot = null; w.acts = w.acts.filter((a) => a.act !== 'cast'); if (w.drains) loosen(w); const n = len * [1, .5, .25, 0][Math.min(3, w.dazed++)]; if (n) daze(w, n); else if (cut) w.next = g.t + 4; tell({ u: w.i, word: n ? 'Stunned' : 'Interrupted', name, mine: true }); return true;
     }
     const loosen = (u) => { u.drains = false; u.acts = u.acts.filter((a) => a.act !== 'drain'); u.next = g.t + 1.5; };
     // An imp whose health is gone blinks to somebody, with next to nothing left, and bursts there
@@ -191,7 +191,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
     function dangers(t) { const l = []; for (const u of up(rocks).concat(rocks.filter((r) => r.from < 1e8 && t < r.from))) l.push({ q: u.spot, r: BURN + 1.2, bad: [], anyhow: true }); for (const u of up(imps)) if (u.last && u.boom) l.push({ q: u.spot, r: BURST + 1.2, bad: u.bad, anyhow: true }); for (const q of g.flames) if (t > q.t + .4) l.push({ q, r: FLAME + .7, bad: [], anyhow: true }); return l; }
     function keep(x, z, m) { const e = 2.6 + m; return [cl(x, HALL.x0 + e, HALL.x1 - e), cl(z, HALL.z0 + e, HALL.z1 - e)]; }
     function tick(t) { if (t < 0) return; casts(t); fires(t); demons(t); chase(t); rage(t); g.booms = g.booms.filter((q) => t < q.t + 2.2); }
-    return { reset, where, tick, keep, fell, aims, stuns, dangers, drag: () => null, away: () => false, up: () => false, minor: (u) => u.name === ROCK, takes: (u) => (u ? 1 : Math.pow(.85, up(hounds).filter((q) => q.drains).length)), size: (u) => (u.name === GUARD ? 6 : u.i ? 5 : 13), immune: () => false,
+    return { reset, where, tick, keep, fell, aims, stun, dangers, drag: () => null, away: () => false, up: () => false, minor: (u) => u.name === ROCK, takes: (u) => (u ? 1 : Math.pow(.85, up(hounds).filter((q) => q.drains).length)), size: (u) => (u.name === GUARD ? 6 : u.i ? 5 : 13), immune: () => false,
       won: () => { g.flames = []; g.blasts = []; g.booms = []; g.tears = []; g.queue = []; g.spell = null; for (const q of g.marks) q.gone = q.over = true; }, edge: (x, z) => { const a = x < HALL.x0 + 9 ? -1 : x > HALL.x1 - 9 ? 1 : 0, b = z < HALL.z0 + 9 ? -1 : z > HALL.z1 - 9 ? 1 : 0, n = Math.hypot(a, b); return n ? [a / n, b / n] : null; },
       lit: () => new Set(g.marks.filter((q) => q.set && !q.gone).map((q) => q.who)), ill: (i, t) => { if (i === me) return []; const l = []; for (const q of g.marks) { if (q.set && !q.over && q.doom === i) l.push(603); if (q.set && !q.gone && q.who === i && !g.H) l.push(24389); } if (g.hunted[i] && g.hunted[i].to > t) l.push(1313148); return l; },
       casts: () => [...g.slashes.filter((q) => q.set).map((q) => ({ name: 'Infernal Slash', from: q.s, to: q.t })), ...(g.spell ? [g.spell] : [])] };

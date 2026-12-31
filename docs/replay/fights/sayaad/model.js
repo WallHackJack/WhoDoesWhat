@@ -55,5 +55,8 @@ const demon = (he) => ({
     } };
   },
 });
+// Over a raider under Primal Attraction, in the game only: there they are an enemy one can aim at
+R.models.charmed = { reach: 1.2, tall: 5.6, stride: 3, idle: 2, px: 60, grow: 1, rest: (t) => ({ y: Math.sin(t * 5) * .12, s: 1 + Math.max(0, Math.sin(t * 7)) * .16, turn: t * 1.5 }), acts: {}, above: { pose() { } },
+  build(TH, K) { const { V, glowing, group, put, ball, cone } = K, root = new K.T.Group(), o = group(root, 0, 4.7, 0), m = glowing('#ff4f9a', 2.4); for (const s of [1, -1]) { const q = put(o, ball(.34, .34, .24, 12), m, 0, .16, s * .24); q.scale.x *= .7; } const c = put(o, cone(.52, .85, 14), m, 0, -.36, 0, PI, 0, 0); c.scale.x = .5; o.traverse((q) => { q.castShadow = false; }); return { root, pose(p) { o.position.y = 4.7 + (p.y || 0); o.scale.setScalar(p.s || 1); o.rotation.y = p.turn || 0; } }; } };
 R.models.darlissa = demon(false); R.models.ravus = demon(true);
 })(globalThis.REPLAY);
