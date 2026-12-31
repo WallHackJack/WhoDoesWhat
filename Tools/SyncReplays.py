@@ -27,6 +27,10 @@ page, n = re.subn(r'<script src="util\.js">.*</body>', '<script src="boot.js"></
 page = re.sub(r'<select id="fights".*?</select>', '', page)
 page = re.sub(r'<meta name="claude:search".*?>\n', f'<meta http-equiv="Content-Security-Policy" content="{POLICY}">\n<meta name="robots" content="noindex">\n', page)
 page = page.replace('art/philosopher-bold.woff2', '../philosopher-bold.woff2')
+# The player is as large as the window leaves it, and on narrow ones the fights to pick from are a row over it (docs/replay.css).
+page, m = re.subn(r'min-height:420px;(?=overflow:hidden\})', '', page)
+page = page.replace('</style>', '#whole{margin-left:auto}\n@media(max-width:912px){#top{top:68px}}\n@media(max-width:640px){#whole{width:44px;font-size:0;display:grid;place-items:center}#whole::before{content:"";width:18px;height:18px;background:linear-gradient(var(--gold) 0 0) 0 0/7px 2px,linear-gradient(var(--gold) 0 0) 0 0/2px 7px,linear-gradient(var(--gold) 0 0) 100% 0/7px 2px,linear-gradient(var(--gold) 0 0) 100% 0/2px 7px,linear-gradient(var(--gold) 0 0) 0 100%/7px 2px,linear-gradient(var(--gold) 0 0) 0 100%/2px 7px,linear-gradient(var(--gold) 0 0) 100% 100%/7px 2px,linear-gradient(var(--gold) 0 0) 100% 100%/2px 7px;background-repeat:no-repeat}}\n</style>', 1)
+assert m == 1, 'the stage has changed'
 assert n == 1 and 'Content-Security-Policy' in page and 'woff2' in page, 'index.html has changed'
 write('index.html', page)
 for f in SHARED: write(f, read(f))
