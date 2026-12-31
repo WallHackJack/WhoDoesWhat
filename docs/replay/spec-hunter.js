@@ -19,4 +19,4 @@ REPLAY.spec('Hunter', (me) => {
       extra: hawks.length ? [{ name: 'Summon Hawk', spans, wait: 6, used: [...hawks, ...arcane].sort((a, b) => a - b) }] : [],
     },
   };
-});
+}, { hide: ['Auto Shot'] }); // drawn as small circles, like swings

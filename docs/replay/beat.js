@@ -3,11 +3,11 @@
 (function (R) {
 'use strict';
 const { cl, ease } = R, { D, hash } = R.fight, AHEAD = 5.5, SPOT = .25, lists = {}, hidden = {};
-const listOf = (who) => { if (lists[who]) return lists[who]; const skip = who >= 0 && hidden[D.raid[who].cls] || [], l = D.press.filter((p) => p[0] === who && !skip.includes(p[3])).map(([, s, e, name, res, amt, to]) => ({ s, e: Math.max(s, e), name, res, amt, to: who >= 0 ? to : undefined, up: false })); let main = -9; for (const n of l) { if (n.s < main - .02 || main > -9 && l.some((q) => q !== n && !q.up && Math.abs(q.s - n.s) < .42 && q.s <= n.s)) n.up = true; else main = Math.max(n.s, n.e - .1); } return lists[who] = l; };
+const listOf = (who) => { if (lists[who]) return lists[who]; const skip = who >= 0 ? R.unseen(D.raid[who].cls) : [], l = D.press.filter((p) => p[0] === who && !skip.includes(p[3])).map(([, s, e, name, res, amt, to]) => ({ s, e: Math.max(s, e), name, res, amt, to: who >= 0 ? to : undefined, up: false })); let main = -9; for (const n of l) { if (n.s < main - .02 || main > -9 && l.some((q) => q !== n && !q.up && Math.abs(q.s - n.s) < .42 && q.s <= n.s)) n.up = true; else main = Math.max(n.s, n.e - .1); } return lists[who] = l; };
 // What a class adds to the bar (spec-<class>.js, see ENGINE.md): procs that light up, marks on presses, stretches of time behind the lane, charges, squares of its own.
 // Worked out once per raider, from the log alone. A class file that fails adds nothing.
 const mean = {}, makers = {}, NONE = { procs: [], marks: new Map(), windows: [], pips: null, squares: {} };
-R.spec = (cls, make, { hide = [] } = {}) => { makers[cls] = make; hidden[cls] = hide; for (const k in lists) delete lists[k]; }; R.unseen = (cls) => hidden[cls] || [];
+R.spec = (cls, make, { hide = [] } = {}) => { makers[cls] = make; hidden[cls] = hide; for (const k in lists) delete lists[k]; }; R.unseen = (cls) => ['Shoot', 'Auto Shot', ...(hidden[cls] || [])]; // wands and bows are auto attacks: small circles, not presses
 const helper = (i) => { const r = R.fight.raid[i], S = D.spells, LEN = R.fight.LEN, l = listOf(i), dies = r.dead.map((d) => d[0]);
   const me = { i, cls: r.cls, spec: r.spec, role: r.role, len: LEN, dies, presses: l, power: D.power[i] || null, has: (n) => !!D.icons[n],
     pressed: (...n) => l.filter((p) => n.includes(p.name) && p.res !== 4),
@@ -46,7 +46,7 @@ function beads(c, t, who, X, Y, still, step) {
 }
 // The squares: a light edge and a number run down what is up on the enemy, a dark clock what still has to come back. Each tick of damage shakes its square and jumps out of it.
 function squares(c, t, kit, { x, y, right, left, still, icon, say }) {
-  const GAP = 16, a = kit.list.filter((q) => q.side < 0), b = kit.list.filter((q) => q.side > 0), z = Math.min(40, (right - left - GAP) / Math.max(1, a.length + b.length) - 5), Y0 = y + (40 - z) / 2, nums = [], sums = [];
+  const GAP = 16, a = kit.list.filter((q) => q.side < 0), b = kit.list.filter((q) => q.side > 0 && !q.big), top = kit.list.filter((q) => q.big), nums = [], sums = []; let z = Math.min(40, (right - left - GAP) / Math.max(1, a.length + b.length) - 5), Y0 = y + (40 - z) / 2;
   const one = (q, X) => { let dx = 0, dy = 0, s = 1; const k = q.ticks[q.ticks.length - 1]; if (k && !still) { const e = t - k[0], m = Math.max(0, 1 - e / (k[2] ? .42 : .28)); dx = Math.sin(e * 70) * m * (k[2] ? 5 : 2.6); dy = Math.cos(e * 57) * m * (k[2] ? 3 : 1.4); s = 1 + m * (k[2] ? .22 : .08); } if (!still && q.hit < .2) s = Math.max(s, 1 + .16 * (1 - q.hit / .2));
     const mx = X + z / 2, my = Y0 + z / 2, off = q.side < 0 || q.stand ? !q.up : false, h = z / 2; c.save(); c.translate(mx + dx, my + dy); c.scale(s, s); c.fillStyle = '#04070d99'; c.fillRect(-h - 1.5, -h - 1.5, z + 3, z + 3); c.globalAlpha = off && !q.back ? .4 : 1; if (off) c.filter = 'grayscale(1)'; icon(c, q.name, -h, -h, z); c.filter = 'none'; c.globalAlpha = 1;
     const clock = (part, col) => { c.save(); c.beginPath(); c.rect(-h, -h, z, z); c.clip(); c.fillStyle = col; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, z, -Math.PI / 2 + (1 - part) * 6.283, Math.PI * 1.5); c.closePath(); c.fill(); c.restore(); };
@@ -54,7 +54,8 @@ function squares(c, t, kit, { x, y, right, left, still, icon, say }) {
     if (q.up) { const part = q.whole ? cl(q.left / q.whole) : 1, col = q.side > 0 ? '#ffd23c' : q.whole && q.left < 3 ? '#ff6350' : '#7dff8a', P = z * 4; c.strokeStyle = '#04070d'; c.lineWidth = 3; c.strokeRect(-h, -h, z, z); c.strokeStyle = col; c.lineWidth = 2.5; c.setLineDash([P * part, P]); c.beginPath(); c.moveTo(h, -h); c.lineTo(-h, -h); c.lineTo(-h, h); c.lineTo(h, h); c.closePath(); c.stroke(); c.setLineDash([]); }
     if (!still && q.ready < .35) { c.globalAlpha = 1 - q.ready / .35; c.fillStyle = '#fff'; c.fillRect(-h, -h, z, z); c.globalAlpha = 1; }
     const v = q.up && q.whole ? q.left : q.back, low = q.up && q.side < 0 && q.left < 3, f = z * (v >= 100 ? .4 : .5); if (v > .05) say(c, v >= 100 ? Math.ceil(v / 60) + 'm' : v < 3 ? v.toFixed(1) : Math.ceil(v) + '', 0, f * .35, q.up ? low ? '#ff8a78' : '#fff' : '#ffe98a', f, 'center', 4); if (q.n > 1) say(c, String(q.n), h + 1, h, '#fff', 13, 'right', 3); c.restore();
-    for (const k of q.ticks) nums.push([k, mx]); if (q.sum) sums.push([q.sum, mx, hue(q)]); };
+    if (!q.big) for (const k of q.ticks) nums.push([k, mx]); if (q.sum) sums.push([q.sum, mx, hue(q)]); };
+  if (top.length) { const z0 = z, y0 = Y0; z = Math.min(29, (right - left) / top.length - 4); Y0 = y - z - 6; top.forEach((q, i) => one(q, left + i * (z + 4))); z = z0; Y0 = y0; }
   a.forEach((q, i) => one(q, left + i * (z + 5))); b.forEach((q, i) => one(q, left + (a.length ? a.length * (z + 5) + GAP : 0) + i * (z + 5)));
   for (const [k, X] of nums) { const e = t - k[0], big = k[2], p = ease(e / .5); if (big && !still && e < .4) { const g = e / .4; c.fillStyle = '#ffd23c'; c.globalAlpha = 1 - g; for (let j = 0; j < 12; j++) { const r = j / 12 * 6.283 + hash(k[0]) * 6, d = z * .55 + g * (14 + hash(j + k[0]) * 20); c.beginPath(); c.arc(X + Math.cos(r) * d, Y0 + z / 2 + Math.sin(r) * d, 2.8 * (1 - g * .7), 0, 7); c.fill(); } } c.globalAlpha = cl((.95 - e) * 3); say(c, fmt(k[1]) + (big ? '!' : ''), X, Y0 + z * .55 - (still ? 6 : p * 14), big ? '#ffd23c' : '#fff', (big ? 21 : 15) * (big && !still ? 1 + .5 * (1 - ease(e / .16)) : 1), 'center', 4.5); }
   // a bleed is over: everything it did, in one number on a plate over its square

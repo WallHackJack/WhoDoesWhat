@@ -6,12 +6,13 @@ const SCHOOL = { 1: '#fff2d8', 2: '#ffd95e', 4: '#ff7a2a', 8: '#7be04a', 16: '#6
 const CHANNEL = new Set(['Mind Flay', 'Drain Life', 'Drain Soul', 'Drain Mana'].map(S).filter((i) => i >= 0)), SKY = new Set(['Moonfire', 'Starfall', 'Hurricane', 'Blizzard'].map(S).filter((i) => i >= 0)), HOLYFLOOR = S('Consecration'), CLAP = S('Thunder Clap');
 // In a big raid only some of the hits are drawn, or nobody could see the boss.
 const busy = raid.length > 12 ? raid.length > 24 ? .3 : .5 : 1, skip = (h) => busy < 1 && hash(h[0] * 7 + h[1]) > busy * (h[5] ? 1.6 : 1);
-R.raidFx = function (t, ctx, pick, { marks, glow }) {
+R.raidFx = function (t, ctx, pick, { marks, glow, ...more }) {
   const ps = ctx.p;
   // the raid's own spells
   const crowd = slice(D.hits, t - .3, t + .1).length, soft = pick < 0 ? Math.min(1, 7 / Math.max(1, crowd)) : 1; // many hits at once would add up to a white blob
   for (const h of slice(D.hits, t - .45, t + 1)) {
     const r = raid[h[1]], p = ps[h[1]], c = SCHOOL[h[3]], u = units[h[7]], b = ctx.u[h[7]], hx = b.x + Math.cos(b.f) * u.reach * .28, hz = b.z - Math.sin(b.f) * u.reach * .28, d = Math.hypot(p.x - b.x, p.z - b.z), s = t - h[0], sel = pick < 0 ? .35 + .65 * soft : pick === h[1] ? 1 : Math.min(.35, 3 / Math.max(1, crowd)), big = h[5] ? 1.5 : 1, wide = Math.min(2.4, u.reach * .4), ty = Math.max(1.2, u.tall * (.29 + hash(h[0]) * .2)) + F.lift(h[7], t), sx = hx + (hash(h[0] + .3) - .5) * wide, sz = hz + (hash(h[0] + .6) - .5) * wide;
+    if (R.hunter && R.hunter.takes(h)) continue;
     if (u.hide || h[4] > 3 || h[1] !== pick && skip(h)) continue;
     if (h[6] === HOLYFLOOR) { if (s > -.4 && s < .45) marks.put(p.x, p.z, 8, 3, '#ffc93c', .22 * sel * (1 - Math.abs(s) * 2)); continue; }
     if (h[6] === CLAP && s > 0 && s < .5) marks.put(p.x, p.z, 8, 4, '#9fd4ff', 1 - s * 2, ease(s * 2.4));
@@ -21,6 +22,7 @@ R.raidFx = function (t, ctx, pick, { marks, glow }) {
     if (d > 10) { const D2 = cl(d / 32, .3, .95), u = (s + D2) / D2; if (u > 0 && u < 1) for (let i = 0; i < 11; i++) { const w = u - i * .022; if (w > 0) glow.put(lerp(p.x, sx, w), lerp(3.2, ty, w) + Math.sin(w * PI) * 1.6, lerp(p.z, sz, w), (1.7 - i * .12) * big, i ? c : '#ffffff', (1 - i * .08) * sel); } if (s >= 0 && s < .35) { glow.put(sx, ty, sz, (4.4 - s * 7) * big, c, (1 - s / .35) * sel); for (let i = 0; i < 9; i++) { const a = hash(i + h[0]) * 6.283; glow.put(sx + Math.cos(a) * s * 8, ty + Math.sin(a) * s * 8, sz + Math.sin(a * 3) * s * 5, .55, c, (1 - s / .35) * sel); } } }
     else if (s > -.1 && s < .24) { const a0 = Math.atan2(b.z - p.z, b.x - p.x), dir = hash(h[0]) > .5 ? 1 : -1; for (let i = 0; i < 15; i++) { const w = i / 14, lead = cl((s + .1) / .17); if (w > lead) continue; const a = a0 + dir * (w - .5) * 2; glow.put(p.x + Math.cos(a) * 3.1, 1.9 + dir * (w - .5) * 2.4, p.z + Math.sin(a) * 3.1, (.45 + .75 * Math.sin(w * PI)) * big, h[5] ? '#ffd04a' : h[3] === 1 ? r.color : c, .85 * sel * (1 - cl(s / .24))); } }
   }
+  if (R.hunter) R.hunter.arrows(t, ctx, pick, { marks, glow, ...more });
   for (const h of slice(D.heals, t - .8, t + .7)) { if (h[3] < 90) continue; const p = ps[h[2]], o = ps[h[1]], s = t - h[0], sel = pick < 0 || pick === h[1] || pick === h[2] ? 1 : .35;
     if (h[1] !== h[2] && s < 0 && s > -.55) for (let i = 0; i < 7; i++) { const u = (s + .55) / .55 - i * .03; if (u > 0) glow.put(lerp(o.x, p.x, u), 3 + Math.sin(u * PI) * 3, lerp(o.z, p.z, u), 1.1 - i * .1, '#c8ff9a', .7 * sel); }
     if (s >= 0 && s < .8) for (let i = 0; i < 9; i++) { const a = hash(i + h[0]) * 6.283; glow.put(p.x + Math.cos(a) * 1.1, .4 + s * 4 + hash(i) * 1.4, p.z + Math.sin(a) * 1.1, .55, '#d6ff8a', .8 * sel * (1 - s / .8)); } }
@@ -29,4 +31,30 @@ R.raidFx = function (t, ctx, pick, { marks, glow }) {
   // Power Word: Shield
   for (const a of D.auras) if (a[1] === 'Power Word: Shield' && a[0] >= 0 && a[2] <= t && a[3] > t) { const p = ps[a[0]]; for (let i = 0; i < 16; i++) { const q = i / 16 * 6.283 + t; glow.put(p.x + Math.cos(q) * 1.7, 2 + Math.sin(q * 2 + t * 2) * .9, p.z + Math.sin(q) * 1.7, .5, '#ffe9a6', .4); } }
 };
+
+// ---- what stays on the ground ----
+// Everybody who is hurt leaves a splatter, bright and flat like in a cartoon, and it stays to the end of the fight. The whole list is worked out once, by time, so any moment shows what had fallen by then.
+// Things that don't bleed leave what fits them: sap, water, slime, light, grit. A fight can say so itself: F.blood = (unit) => color, or null for nothing.
+const RED = '#c4141c', DRY = /Totem|Effigy|Cannon|Gallows|Trap|^Wind$|Tomb|Cocoon|Egg/, KINDS = [[/Amethrax/, '#8f5bd0', 1], [/Basaltus|Rumbler|Elemental|Golem/, '#7d746a', 1], [/Infernal|Umbrinoth/, '#6fc52a'], [/^Ancient|Treant|Bramble|Nythus|Sapling|Fung/, '#5c9a2c'], [/Well of Sorrow|Tear|Waters|Gharalis/, '#2a86b4'], [/Khalith|Arrax|Broodweaver|Gloomlurker|Foglurker/, '#7fae2e'], [/Soul|Spirit|Avatar|Image|wraith|Void|Horror|Haunted|^Kathris/, '#7d68cf']];
+const kindOf = (u) => { if (F.blood) { const q = F.blood(u); if (q !== undefined) return q && [0, q, 0]; } return DRY.test(u.name) ? null : KINDS.find((k) => k[0].test(u.name)) || [0, RED, 0]; };
+let stains = null; F.stains = () => { if (stains) return stains; const all = [], { at, LEN } = F, full = new Map();
+  const put = (t, x, z, r, col, grit, most) => { if (t > LEN + 3 || !(r > 0)) return; if (most) { const k = Math.round(x / 1.7) + ',' + Math.round(z / 1.7), n = full.get(k) || 0; if (n >= most) return; full.set(k, n + 1); } const h = hash(all.length * 1.37 + t); all.push({ t, x, z, r, col, turn: h * 6.283, shape: grit ? 5 : Math.floor(hash(h * 91 + t) * 5) }); };
+  for (const u of units) { const kind = u.hide ? null : kindOf(u); if (!kind) continue; const l = D.hits.filter((h) => h[7] === u.i && (h[4] & 3) !== 2 && h[2] > 0), sum = l.reduce((a, h) => a + h[2], 0), each = sum / Math.min(u.main ? 170 : 5, Math.max(1, l.length / 3)); let got = 0;
+    for (const h of l) { got += h[2]; if (got < each) continue; got = 0; const p = at(u.g, h[0]), a = hash(h[0] * 3.1 + u.i) * 6.283, d = u.reach * (.35 + hash(h[0] * 5.7) * .85); put(h[0] + .12, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, (h[5] ? 1.25 : .75) + hash(h[0]) * .6, kind[1], kind[2], 2); }
+    if (u.dies < 1e8) { const p = at(u.g, u.dies), big = Math.min(8, Math.max(1.6, u.reach * 1.15)); put(u.dies + .25, p.x, p.z, big, kind[1], kind[2]); for (let j = 0; j < 4; j++) { const a = hash(u.i + j * .7 + u.dies) * 6.283; put(u.dies + .3, p.x + Math.cos(a) * big * 1.15, p.z + Math.sin(a) * big * 1.15, big * (.18 + hash(j + u.i) * .2), kind[1], kind[2]); } } }
+  for (const h of D.hurt) { const part = h[2] / raid[h[1]].max; if (part < .12) continue; const p = at(raid[h[1]].g, h[0]), a = hash(h[0] * 7.3 + h[1]) * 6.283, d = .6 + hash(h[0] + h[1]) * 1.6; put(h[0] + .12, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, Math.min(1.5, .5 + part * 1.6), RED, 0, 2); }
+  raid.forEach((q, i) => q.dead.forEach((d) => { const p = at(q.g, d[0]); put(d[0] + .01, p.x, p.z, 5.6, RED); for (let j = 0; j < 7; j++) { const a = j * .9 + hash(i + j) * .8, m = 4.9 + hash(i * 3 + j) * 3.2; put(d[0] + .04 + j * .02, p.x + Math.cos(a) * m, p.z + Math.sin(a) * m, .55 + hash(j + i * 1.7) * 1, RED); } }));
+  return stains = all.sort((a, b) => a.t - b.t); };
+// six splatters in grey, to be tinted: a fat blob with runners and loose drops, dark rim, one light patch; the last is grit
+let shapes = null; F.splats = () => shapes || (shapes = [0, 1, 2, 3, 4, 5].map((n) => { const k = document.createElement('canvas'), c = k.getContext('2d'); k.width = k.height = 256; c.translate(128, 128); const h = (i) => hash(n * 37.3 + i * 1.91), p = new Path2D();
+  if (n === 5) for (let i = 0; i < 26; i++) { const a = h(i) * 6.283, d = Math.sqrt(h(i + 40)) * 96, q = 5 + h(i + 80) * 15 * (1.2 - d / 110), x = Math.cos(a) * d, y = Math.sin(a) * d; for (let j = 0; j <= 5; j++) p[j ? 'lineTo' : 'moveTo'](x + Math.cos(a + j * 1.257) * q * (.8 + h(i + j) * .4), y + Math.sin(a + j * 1.257) * q * (.8 + h(i + j) * .4)); p.closePath(); }
+  else { const m = [9, 7, 11, 6, 8][n], pt = []; for (let i = 0; i < m * 2; i++) { const a = i / m * Math.PI, d = i % 2 ? 50 + h(i) * 12 : 58 + h(i) ** 2 * 58; pt.push([Math.cos(a) * d, Math.sin(a) * d, a, d]); } const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; p.moveTo(...mid(pt[m * 2 - 1], pt[0])); pt.forEach((q, i) => p.quadraticCurveTo(q[0], q[1], ...mid(q, pt[(i + 1) % (m * 2)]))); p.closePath();
+    for (let i = 0; i < m * 2; i += 2) { const [, , a, d] = pt[i], tip = d * .74, e = Math.min(108, d + 4 + h(i + 60) * 14), q = 3 + h(i + 20) * 9; if (h(i + 7) < .5) continue; if (d > 84) { p.moveTo(Math.cos(a) * tip + q, Math.sin(a) * tip); p.arc(Math.cos(a) * tip, Math.sin(a) * tip, q * 1.2, 0, 7); } p.moveTo(Math.cos(a) * e + q, Math.sin(a) * e); p.arc(Math.cos(a) * e, Math.sin(a) * e, q, 0, 7); } }
+  c.lineJoin = 'round'; c.lineWidth = 9; c.strokeStyle = '#5a5a5a'; c.stroke(p); c.fillStyle = '#c4c4c4'; c.fill(p); c.save(); c.clip(p); c.strokeStyle = '#ffffff'; c.lineCap = 'round'; c.lineWidth = 9; c.beginPath(); c.arc(-2, -2, 38, 3.5, 4.5); c.stroke(); c.beginPath(); c.arc(-2, -2, 38, 4.8, 4.95); c.stroke(); c.restore(); return k; }));
+const tinted = new Map(); F.splat = (n, col) => { const id = n + col; let k = tinted.get(id); if (!k) { const g = F.splats()[n]; k = document.createElement('canvas'); k.width = k.height = 256; const c = k.getContext('2d'); c.drawImage(g, 0, 0); c.globalCompositeOperation = 'multiply'; c.fillStyle = col; c.fillRect(0, 0, 256, 256); c.globalCompositeOperation = 'destination-in'; c.drawImage(g, 0, 0); tinted.set(id, k); } return k; };
+// how many had fallen by t, and how far one has spread: quick, a little too far, then back
+F.fallen = (t) => { const l = F.stains(); let lo = 0, hi = l.length; while (lo < hi) { const m = (lo + hi) >> 1; if (l[m].t <= t) lo = m + 1; else hi = m; } return lo; };
+F.spread = (s) => s >= .3 ? 1 : ease(s / .16) * (1 + .22 * Math.sin(cl((s - .1) / .2) * PI));
+// where somebody's bones lie at t, and for how long: from when the body is gone until they are back on their feet
+F.bones = (i, t) => { const d = raid[i].dead.find((d) => t >= d[0] + 2.4 && t < d[1]); return d ? { s: t - d[0] - 2.4, at: d[0] } : null; };
 })(globalThis.REPLAY);
