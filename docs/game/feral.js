@@ -1,0 +1,41 @@
+// The Feral druid who fights as a cat: talents, how hard they hit, bars. All that druids share is in druid.js.
+// The sizes are averages out of the logs (Shred 613, a tick of a 5 point Rip 337, of Rake 209, a Bite 1,275, crits on about 4 in 10), so what the
+// talents add to every hit is in them already; attack power moves them the way the game's own data says.
+(function (G) {
+'use strict';
+const AP = 2500;
+// The standard cat build: its talents that do more than raise a number (Feral Charge and Shifting Power are simply there). In the logs a Shred costs 60, a Rake 40 and a Claw 45, so without Shredding Attacks and Ferocity.
+const T = G.druidTalents({ 'Furor': 3, 'Feral Swiftness': 2, 'Sharpened Claws': 2, 'Predatory Discipline': 1, 'Blood Frenzy': 2, 'Leader of the Pack': 1, 'Rend and Tear': 5, 'Naturalist': 5 });
+const H = {
+  shred: 533, claw: 302, ravage: 778, swipe: 83, rake: () => 76 + .061 * AP, raked: () => (42 + .065 * AP) * 1.02, rip: (n) => (19 + 31.9 * n + .0114 * Math.min(n, 4) * AP) * 1.15,
+  bite: (n) => (102 + 181 * n + .037 * n * AP) * .75, // less armor and the bleed's share, which blow() adds
+  spell: 1.1, heal: 1,
+};
+const A = G.druidSpells(T, H);
+
+// His bars, read off his screenshots of Dec 31: rows and keys as in rogue.js. The second row is another one in each form; a bear's is not in his pictures and is ours.
+// What we couldn't make out is left empty (two trinkets, Juju Flurry, a macro on the middle button), and so are his mount and /follow.
+const BARS = [
+  ['Remove Curse', 's-KeyQ'], ['Abolish Poison', 's-KeyE'], ["Nature's Grasp", 's-KeyR'], ['Innervate', 's-KeyF'], ['Thistle Tea', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Revive', 'Digit5'], ['Rebirth', 's-Digit5'], ['Gift of the Wild', 's-WU'], ['Crystal Charge', 'WU'],
+  ['Moonfire', 'KeyQ'], ['Wrath', 'KeyE'], ['Entangling Roots', 'KeyR'], ['Starfire', 'KeyF'], ['Healing Touch', 'Digit1'], ['Rejuvenation', 'Digit2'], ['Regrowth', 'Digit3'], ['Hibernate', 'Digit4'], ['Cat Form', 's-M5'], ['Travel Form', 'M5'], ['Gift of the Wild', 's-M3'], ['', 'M3'],
+  ['Growl', 'KeyZ'], ['Challenging Roar', 's-KeyZ'], ['Faerie Fire', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Hurricane', 'KeyV'], ['Tranquility', 's-KeyV'], ['Barkskin', 'KeyB'], ['', 's-KeyB'], ['Dire Bear Form', 's-M4'], ['Aquatic Form', 'M4'], ['Thorns', 's-WD'], ['', 'WD'],
+  ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['Major Frenzy Potion', ''], ['Major Mana Potion', ''], ['Demonic Rune', ''], ['', ''], ['', ''],
+];
+const page = (o) => BARS.map((q) => (q[1] in o ? o[q[1]] : null));
+const PAGES = {
+  cat: page({ 's-KeyE': 'Prowl', KeyQ: 'Ferocious Bite', KeyE: 'Claw', KeyR: 'Rake', KeyF: 'Feral Charge (Cat)', Digit1: 'Ravage', Digit2: 'Cower', Digit3: 'Rip', Digit4: 'Dash', 's-M5': 'Cat Form', M5: 'Shred', 's-M3': 'Prowl', M3: '', M4: 'Shifting Power' }),
+  bear: page({ KeyQ: 'Maul', KeyE: 'Swipe', KeyR: 'Demoralizing Roar', KeyF: 'Feral Charge (Bear)', Digit1: 'Frenzied Regeneration', Digit2: 'Enrage', Digit3: 'Bash', Digit4: '', M5: 'Maul', 's-M3': '', M3: '', M4: 'Cat Form' }),
+};
+// The big and the small row of his cooldown display, with Rip first.
+const WATCH = [['Rip', 'Rake', 'Shifting Power', 'Faerie Fire', 'Barkskin', 'Dash', "Elune's Light", 'Thistle Tea'], ['Feral Charge (Cat)', 'Bash', 'Growl', 'Challenging Roar', 'Frenzied Regeneration', 'Tranquility', 'Innervate', 'Rebirth']];
+
+G.SPECS.feral = G.druidSpec({
+  id: 'feral', spec: 'Feral', role: 'melee', body: 'leather', points: true, abilities: A, bars: BARS, pages: PAGES, watch: WATCH, called: { 'Thistle Tea': 'Restore Energy' },
+  ready: (P) => [P.buffs.Clearcasting && ['Next ability is free: Shred', 'Shred', '#7fd8ff', P.buffs.Clearcasting], P.form === 'cat' && P.points === 5 && ['5 combo points', 'Rip', '#ff5a3c', null]].filter(Boolean),
+  grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [], wounds: { rip: 'Rip', rake: 'Rake', faerie: 'Faerie Fire' } },
+  sim(g, s) {
+    const crit = (name) => (name === 'Ferocious Bite' ? .46 : name === 'Wrath' || name === 'Starfire' || name === 'Moonfire' ? .1 : g.P.form === 'bear' ? .24 : .37) + G.kitCrit(g.P), might = () => 1 + G.kitMight(g.P);
+    return G.druidSim(g, s, { talents: T, start: 'cat', crit, might });
+  },
+});
+})(globalThis.GAME);

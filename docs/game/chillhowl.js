@@ -2,12 +2,12 @@
 // Out of four pulls in three nights of logs, before a raider's resistances (they took off about an eighth):
 //   Snowlder Toss 3,535 to everybody within 5 yards of where it lands, thrown 11 yards. Two boulders 1.5 seconds apart, 15 yards a second, at raiders well away from him.
 //   Stalagmite Upheaval: two at once, each at one raider, 10 yards a second; nothing shows whom. 1,340 to that raider, 1,675 to everybody else within 5 yards.
-//   Frigid Squall: 10 seconds, everybody within 35 yards is dragged to him at about 4.3 yards a second, and its Blizzard does 584 every 2 seconds.
+//   Frigid Squall: 10 seconds, everybody within 35 yards is dragged to him at about 4.3 yards a second (3.6 if they run), and its Blizzard does 584 every 2 seconds.
 //   Furious Smash a second later: 2,977 within 20 yards, and a Snowdrift there for the rest of the fight: 1,375 after every 2 seconds in it.
 //   Rime Slam and Bitter Cold are the tank's. All of it comes round every 51 seconds. He has 533,456 health.
 (function (G) {
 'use strict';
-const PI = Math.PI, ENC = 3491, ROUND = 51.1, BLAST = 5, SPIKE = 5, PULL = 35, DRAG = 4.3, SMASH = 20;
+const PI = Math.PI, ENC = 3491, ROUND = 51.1, BLAST = 5, SPIKE = 5, PULL = 35, DRAG = 4.3, AGAINST = 3.6, SMASH = 20;
 // What stands in the den: x, z, radius. As in replay/fights/chillhowl/fight.js (pillars, boulders, the temple's columns and birds, the bear lodge).
 const SOLID = [[-58.4, 7.7, 11], [-77, -45, 4.8], [-83, -50, 3.8], [-73, -51.5, 3.6], [-39, -79, 6.2], [-34, -86, 3], [-45, -85.5, 3.2], [3.7, -35.9, 6.8], [91, -53, 11], [80, -6.4, 5], [-66, -23.5, 4.6], [26, 17.5, 5], [28, 25, 2.5], [28.3, 38.8, 2.6], [22, 28, 4.4], [-32, -78, 2.6], [-81, -40, 2.6], [-104, 40, 4.5], [-92, -7, 3.4], [6, 51.3, 8.4], [-56.2, 51.5, 8.4], [-9.3, 66, 3.4], [-41, 66, 3.4], [-103, -85, 17]];
 const NORTH = -99; // the lake begins there
@@ -102,8 +102,9 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
       for (const [a, b, r] of SOLID) { const d = Math.hypot(x - a, z - b), w = r + .7; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
       const d = Math.hypot(x, z), max = den(x, z) - 2.5 - m; if (d > max) { x *= max / d; z *= max / d; } return [x, Math.max(z, NORTH + m)];
     }
-    // Frigid Squall drags whoever is near towards him, a little slower than they can run.
-    const drag = (t) => { const s = squall(t), b = g.boss, d = dist(g.P, b); return s && d < PULL && d > 1.5 ? [(b.x - g.P.x) / d * DRAG, (b.z - g.P.z) / d * DRAG] : null; };
+    // Frigid Squall drags whoever is near towards him: less against somebody who runs (in the logs the best runs gain 3.4 yards a second), and not at all in a jump.
+    // That last is how it plays in the game; one raider in the logs kept gaining 4 to 6 yards a second, which running alone can't do.
+    const drag = (t) => { const s = squall(t), P = g.P, b = g.boss, d = dist(P, b), k = P.v > 1 ? AGAINST : DRAG; return s && !P.air && d < PULL && d > 1.5 ? [(b.x - P.x) / d * k, (b.z - P.z) / d * k] : null; };
     return { reset, where, tick, dangers, keep, drag, away: () => false, up: () => false, minor: () => false, busy: (t) => g.squalls.some((q) => t > q.t + 1 && t < q.e + 1.2), /* healers run from the Squall too, and nobody casts while running */ takes: () => 1, won: () => 0, lit: () => new Set(),
       edge: (x, z) => { const d = Math.hypot(x, z); return d > den(x, z) - 9 || z < NORTH + 6 ? [x / d, z / d] : null; },
       ill: (i, t) => { if (i === me) return []; const m = g.mates[i], l = []; if (g.smashes.some((q) => q.hit && near(m, q, SMASH))) l.push(12579); if (squall(t) && near(m, g.boss, PULL)) l.push(1279949); if (raid[i].role === 'tank') l.push(1302609); return l; },
