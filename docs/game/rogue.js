@@ -34,6 +34,8 @@ const A = {
   "Blackhand's Breadth": { art: 1318944, cd: 120, gcd: false, tag: 'T1', use: (g) => g.buff("Blackhand's Breadth", 20), hush: 1 },
   'Thistle Tea': { icon: 'inv_drink_milk_05', cd: 300, gcd: false, count: 1, use: (g) => g.energy(100), hush: 1 },
   'Healing Potion': { icon: 'inv_potion_54', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.heal(1050 + Math.random() * 700), hush: 1 },
+  'Major Healthstone': { icon: 'inv_stone_04', cd: 120, gcd: false, count: 1, use: (g) => g.heal(1200), hush: 1 },
+  'Greater Shadow Protection Potion': { icon: 'inv_potion_23', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => { g.buff('Greater Shadow Protection Potion', 3600); g.P.shield = 1950 + Math.random() * 1300; }, hush: 1 },
   'Major Frenzy Potion': { art: 1251940, cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.buff('Major Frenzy Potion', 30), hush: 1 },
   'Crystal Charge': { art: 15239, cd: 60, foe: 1, far: 30, gcd: false, group: 'bomb', count: 10, use: (g) => g.strike('Crystal Charge', 450, { sure: true, school: 4 }) },
   'SAF-T Clever Dynamite': { art: 4068, cd: 60, foe: 1, far: 30, gcd: false, group: 'bomb', count: 5, use: (g) => g.strike('SAF-T Clever Dynamite', 400, { sure: true, school: 4 }) },
@@ -44,11 +46,11 @@ G.ABILITIES = A;
 G.art = (n) => { const a = A[n] || {}; return a.art ? `../art/spells/${a.art}.webp` : a.icon && !a.face ? `../art/icons/${a.icon}.webp` : ''; };
 // The big and the small row of his cooldown display.
 G.WATCH = [['Shank', 'Ghostly Strike', 'Premeditation', 'Preparation', 'Death Mark', 'Slice and Dice', 'Garrote', 'Rupture'], ['Sprint', 'Blind', 'Gouge', 'Kidney Shot', 'Kick', 'Feint', 'Evasion', 'Vanish']];
-// 3 x 12 buttons, then 3 x 8: [ability, key]. s- = with Shift, M3 = the middle button, M4 and M5 = the side buttons (back, forward), WU and WD = the wheel.
+// 3 x 12 buttons, then 8 for potions and the like right above them: [ability, key]. s- = with Shift, M3 = the middle button, M4 and M5 = the side buttons (back, forward), WU and WD = the wheel.
 G.BARS = [
   ['Expose Armor', 's-KeyQ'], ['Stealth', 's-KeyE'], ['Kick', 's-KeyR'], ['Kidney Shot', 's-KeyF'], ['Thistle Tea', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Vanish', 'Digit5'], ['', 's-Digit5'], ['Find Herbs', 's-WU'], ['Crystal Charge', 'WU'],
   ['Eviscerate', 'KeyQ'], ['Ghostly Strike', 'KeyE'], ['Garrote', 'KeyR'], ['Gouge', 'KeyF'], ['Death Mark', 'Digit1'], ['Feint', 'Digit2'], ['Rupture', 'Digit3'], ['Sprint', 'Digit4'], ['Ambush', 's-M5'], ['Hemorrhage', 'M5'], ['Preparation', 's-M3'], ['Cheap Shot', 'M3'],
   ['Backstab', 'KeyZ'], ['Sinister Strike', 's-KeyZ'], ['Premeditation', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Slice and Dice', 'KeyV'], ['Evasion', 's-KeyV'], ['Blind', 'KeyB'], ['Sap', 's-KeyB'], ['Distract', 's-M4'], ['Shank', 'M4'], ['Find Minerals', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
-  ['Healing Potion', ''], ['', ''], ['', ''], ['Major Frenzy Potion', ''], ...Array(20).fill(['', '']),
+  ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['Major Frenzy Potion', ''], ['', ''], ['', ''], ['', ''], ['', ''],
 ];
 })(globalThis.GAME);

@@ -99,7 +99,9 @@ G.sim = (plan, how) => {
   g.tab = () => { const l = g.foes().sort((a, b) => far(a.i) - far(b.i)); if (!l.length) return; g.P.foe = l[(l.findIndex((u) => u.i === g.P.foe) + 1) % l.length].i; };
 
   // ---- damage to the player and the others ----
-  const wound = (n, by, crush) => { const P = g.P; if (P.dead || g.over === 'won') return; P.hp -= n; if (g.t >= P.safe) P.stealth = false; tell({ me: true, n: Math.round(n), name: by, big: crush }); if (P.hp <= 0) { P.hp = 0; P.dead = { t: g.t, by }; P.auto = false; g.over = 'lost'; g.ended = g.now; } };
+  const DARK = /^(Shadow|Mark of the Raven|Deepening)/, wound = (n, by, crush) => { const P = g.P, guard = 'Greater Shadow Protection Potion'; if (P.dead || g.over === 'won') return;
+    if (P.buffs[guard] && DARK.test(by)) { const q = Math.min(n, P.shield); P.shield -= q; n -= q; if (P.shield < 1) delete P.buffs[guard]; if (n < 1) { tell({ me: true, word: 'Absorb', name: by }); return; } }
+    P.hp -= n; if (g.t >= P.safe) P.stealth = false; tell({ me: true, n: Math.round(n), name: by, big: crush }); if (P.hp <= 0) { P.hp = 0; P.dead = { t: g.t, by }; P.auto = false; g.over = 'lost'; g.ended = g.now; } };
   const wrong = (i, share, by, mine) => { const m = g.mates[i]; if (m.dead || flawless && !mine) return; tell({ mate: i, n: Math.round(share * raid[i].max), name: by, big: true }); if (!random && !mine) return; m.hurt += share; if (m.hurt >= 1) { if (random) m.dead = { t: g.t }; else m.hurt = .95; } };
   // Thrown away from a place: `far` yards in `time` seconds, through the air
   const thrown = (q, far, time, a = Math.atan2(-(g.P.z - q.z), g.P.x - q.x)) => { const P = g.P; if (P.dead || P.root > g.t) return; P.pushed = { a, t: g.t, time, v: far / time / .8 }; P.vy = 12 * time; P.air = true; };
