@@ -1,14 +1,15 @@
 // The fight itself: the player, the boss's mechanics, the teammates. No drawing here (view.js, hud.js).
-// The boss goes through the log's fight on the log's clock; what hits whom is worked out live. What one boss does is in a file of its own (sonya.js, chillhowl.js).
+// The boss goes through the log's fight on the log's clock; what hits whom is worked out live. What one boss does is in a file of its own (sonya.js, chillhowl.js), and so is what one class does (rogue.js; specs.js says what such a file has).
 (function (G) {
 'use strict';
 const R = REPLAY, { cl, ease, lerp } = R, PI = Math.PI, TAU = PI * 2, any = (l) => l[Math.random() * l.length | 0], off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-const RUN = 7, LEAD = 3, NEAR = 6;
+const RUN = 7, LEAD = 3;
 // Healers gave whoever had been hit some 100 to 350 health a second.
 
 G.sim = (plan, how) => {
   const F = R.fight, { units, raid, D } = F, me = plan.me, boss = units[0], flawless = how.mates === 'flawless', random = how.aims === 'random';
-  const B = G.boss, REACH = B.reach, baseActs = boss.acts.slice(); let b = null; // b = the boss's own side of the fight, from its file
+  const B = G.boss, REACH = B.reach, baseActs = boss.acts.slice(); let b = null, s = null; // the boss's own side of the fight and the spec's, each from its file
+  const S = G.spec, NEAR = S.near || 6, powers = Object.entries(S.powers);
   const g = { plan, how, F, me, hears: [] }, hear = (kind, o) => { for (const f of g.hears) f(kind, o); }; // what grade.js and mark.js follow the player by
   let hitAt = 0;
   const say = (s) => { g.error = { s, at: performance.now() }; }, went = (name, no) => { if (no) for (let i = g.went.length - 1; i >= 0; i--) { const q = g.went[i]; if (q.name !== name) continue; if (!q.no || g.now - q.at > 4) break; q.no = no; q.at = q.again = g.now; return; } /* failing again shakes the crossed-out icon already there */ g.went.push({ name, no, at: g.now }); if (g.went.length > 8) g.went.shift(); }, alive = (i) => !g.mates[i].dead, tell = (o) => { o.at = g.now; g.floats.push(o); if (g.floats.length > 80) g.floats.shift(); };
@@ -19,8 +20,9 @@ G.sim = (plan, how) => {
     boss.acts = baseActs.slice(); boss.dies = 1e9;
     g.mates = raid.map((r, i) => { const p = F.at(r.g, 0); return { i, x: p.x, z: p.z, ox: 0, oz: 0, f: p.f, d: 0, v: 0, hp: 1, hurt: 0, dead: null, last: -9, next: 9, root: -99, fly: null, melee: r.role === 'tank' || r.role === 'melee' }; });
     // the player starts where the one they stand in for did, but close enough to her to open right away
-    const s = F.at(raid[me].g, -1), o = F.at(boss.g, 0); let dx = s.x - o.x, dz = s.z - o.z, d = Math.hypot(dx, dz) || 1; dx *= NEAR / d; dz *= NEAR / d; let x = o.x + dx, z = o.z + dz; [x, z] = b.keep(x, z, 3.5);
-    g.P = { x, z, y: 0, vy: 0, f: Math.atan2(-(o.z - z), o.x - x), d: 0, v: 0, hp: 7178, max: 7178, energy: 100, points: 0, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: false, hidden: 0, foe: 0, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, knife: false, safe: -99, root: -99, dead: null, air: false };
+    const w = F.at(raid[me].g, -1), o = F.at(boss.g, 0); let dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz) || 1; dx *= NEAR / d; dz *= NEAR / d; let x = o.x + dx, z = o.z + dz; [x, z] = b.keep(x, z, 3.5);
+    g.P = { x, z, y: 0, vy: 0, f: Math.atan2(-(o.z - z), o.x - x), d: 0, v: 0, hp: S.hp, max: S.hp, points: 0, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: false, hidden: 0, foe: 0, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, safe: -99, root: -99, dead: null, air: false };
+    for (const [k, q] of powers) g.P[k] = q.start; if (s.reset) s.reset(g.P);
     g.nextHeal = 0; b.reset(); g.queued = null; g.shake = null; g.boss = bossAt(-1); hear('reset');
   };
 
@@ -33,53 +35,59 @@ G.sim = (plan, how) => {
   g.life = (u) => cl(1 - g.dealt[u.i] / (plan.pool[u.i] || 1), u.i ? .01 : 0, 1);
 
   // ---- damage by the player ----
-  // Sizes, crits and how often things go off: his own pulls of her on Dec 28 (Hemorrhage 402 and 26% crits, a Rupture tick 194, a Garrote tick 249, both 27%, Death Mark 3,200).
-  const crit = () => .255 + (g.P.buffs["Elune's Light"] ? .1 : 0) + (g.P.buffs["Blackhand's Breadth"] ? .05 : 0), might = () => 1 + (g.P.buffs['Major Frenzy Potion'] ? .05 : 0), roll = () => .9 + Math.random() * .2;
+  const crit = (name) => s.crit(name), might = (name) => (s.might ? s.might(name) : 1), roll = () => .9 + Math.random() * .2;
   const deal = (u, n, name, { big = false, tick = false, extra = false } = {}) => {
     n = Math.round(n * b.takes(u)); if (n < 1) return;
-    g.dealt[u] += n; g.done[me] += n; const w = g.wounds[u], m = w.mark; if (m && !extra) m.sum = Math.min(m.cap, m.sum + n * .12 * 1.2 * m.n * (name === 'Rupture' || name === 'Garrote' ? 2 : 1));
+    g.dealt[u] += n; g.done[me] += n;
     tell({ u, n, name, big, tick, mine: true }); hear('hit', { u, n, name, big, tick, extra });
   };
   const miss = (u, name, how) => { tell({ u, word: how, name, mine: true }); hear('miss', { u, name }); };
-  const poison = (u) => { if (Math.random() < .11) { const big = Math.random() < .13; deal(u, 124 * roll() * (big ? 1.5 : 1), 'Instant Poison VI', { big, extra: true }); } if (Math.random() < .3) { const w = g.wounds[u]; w.deadly = { n: Math.min(5, (w.deadly ? w.deadly.n : 0) + 1), to: g.t + 12, next: w.deadly ? w.deadly.next : g.t + 3, from: g.t }; } };
   const behind = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(g.P.z - b.z), g.P.x - b.x), b.f) > PI / 2; }, facing = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(b.z - g.P.z), b.x - g.P.x), g.P.f) < PI / 2; };
   const far = (u) => { const b = g.state(units[u], g.t); return Math.hypot(b.x - g.P.x, b.z - g.P.z); };
   g.reach = (a) => (a.far && a.far > 5 ? a.far + REACH - 5 : REACH); g.far = far;
   const act = () => { g.P.last = g.t; };
   Object.assign(g, {
-    land(name) { const u = g.P.foe; act(); if (Math.random() < .03) { miss(u, name, Math.random() < .5 ? 'Miss' : 'Dodge'); g.energy(g.paid * .8 | 0); return false; } return true; },
-    strike(name, n, o = {}) { const u = g.P.foe; act(); if (!o.sure && !g.land(name)) return false; const big = Math.random() < crit(); g.hold = null; deal(u, n * might() * roll() * (big ? 2 : 1), name, { big }); if (!o.school) poison(u); return true; },
-    bleed(key, name, len, every, n) { g.wounds[g.P.foe][key] = { name, from: g.t, to: g.t + len + .05, next: g.t + every, every, n: n * might() }; },
+    land(name) { const u = g.P.foe; act(); if (Math.random() < .03) { miss(u, name, Math.random() < .5 ? 'Miss' : 'Dodge'); if (s.missed) s.missed(name, g.paid); return false; } return true; },
+    strike(name, n, o = {}) { const u = o.on ?? g.P.foe; act(); if (!o.sure && !g.land(name)) return false; const big = Math.random() < crit(name); deal(u, n * might(name) * roll() * (big ? o.times || 2 : 1), name, { big }); if (s.landed) s.landed(u, name, o); return true; },
+    bleed(key, name, len, every, n) { g.wounds[g.P.foe][key] = { name, from: g.t, to: g.t + len + .05, next: g.t + every, every, n: n * might(name) }; },
+    dot(key, name, len, every, n, o = {}) { g.bleed(key, name, len, every, n); Object.assign(g.wounds[g.P.foe][key], { own: true, crit: o.crit, times: o.times || 2 }); return g.wounds[g.P.foe][key]; },
     mark(key, len) { g.wounds[g.P.foe][key] = { from: g.t, to: g.t + len }; },
-    deathMark(n, cap) { act(); g.wounds[g.P.foe].mark = { from: g.t, to: g.t + 6, n, sum: 0, cap: cap * (g.P.buffs["Elune's Light"] ? 1.08 : 1) * might() }; },
-    gain(n) { g.P.points = Math.min(5, g.P.points + n); }, spent() { g.P.points = Math.random() < .6 ? 1 : 0; }, energy(n) { hear('energy', { n, over: Math.max(0, g.P.energy + n - 100) }); g.P.energy = cl(g.P.energy + n, 0, 100); },
-    buff(name, len) { g.P.buffs[name] = { from: g.t, to: g.t + len }; }, heal(n, name = '', by = '') { const was = g.P.hp; g.P.hp = Math.min(g.P.max, g.P.hp + n); tell({ me: true, n: Math.round(n), heal: true }); if (g.P.hp > was) hear('heal', { n: g.P.hp - was, name, by }); },
-    hide(name, len) { g.queued = null; /* a press that was still waiting must not break it */ if (name === 'Vanish') { g.P.safe = g.t + 1; /* in his logs hits in the first second leave stealth alone */ g.P.root = -99; delete g.P.ills['Trap of Night']; } g.P.stealth = name; g.P.hidden = g.t + len; g.P.auto = false; }, show() { g.P.stealth = false; },
-    refresh(but) { for (const n in g.P.cds) if (n !== but && G.ABILITIES[n] && G.ABILITIES[n].art && !/Shadowmeld|Elune|Breadth|Potion|Charge|Dynamite/.test(n)) delete g.P.cds[n]; },
+    gain(n) { g.P.points = Math.min(5, g.P.points + n); }, energy(n) { g.give('energy', n); }, give(kind, n) { const max = g.most(kind); hear('energy', { kind, n, over: Math.max(0, g.P[kind] + n - max) }); g.P[kind] = cl(g.P[kind] + n, 0, max); },
+    buff(name, len, n) { g.P.buffs[name] = { from: g.t, to: g.t + len }; if (n) g.P.buffs[name].n = n; }, heal(n, name = '', by = '') { const was = g.P.hp; g.P.hp = Math.min(g.P.max, g.P.hp + n); tell({ me: true, n: Math.round(n), heal: true }); if (g.P.hp > was) hear('heal', { n: g.P.hp - was, name, by }); },
+    hide(name, len) { g.queued = null; /* a press that was still waiting must not break it */ g.P.stealth = name; g.P.hidden = g.t + len; g.P.auto = false; }, show() { g.P.stealth = false; },
+    free() { g.P.root = -99; delete g.P.ills['Trap of Night']; }, act, crit, might, here: (u) => units[u] && (u === 0 ? !g.over : F.here(units[u], g.t)),
   });
+  // The resource the big bar shows, what an ability costs of which, and how much of one fits
+  g.main = () => (typeof S.power === 'function' ? S.power(g.P) : S.power); g.kind = (a) => a.power || g.main(); g.most = (k) => (typeof S.powers[k].max === 'function' ? S.powers[k].max(g.P) : S.powers[k].max);
+  const lacks = (a) => g.cost(a) > g.P[g.kind(a)], GCD = () => (S.gcd || 1.5) / (s.haste ? s.haste() : 1);
   // Why something can't be pressed now, or ''
-  g.why = (a) => {
+  g.why = (a, on) => {
     const P = g.P, t = g.t, w = P.foe >= 0 && units[P.foe]; if (P.dead) return 'You are dead'; if (a.dagger) return 'Must have a Dagger equipped in the main hand'; if (a.no) return a.no; if (a.count && (P.used[a.name] || 0) >= a.count) return 'No charges remain';
-    if (g.left(a.name) > 0 && !(a.name === 'Stealth' && P.stealth)) return 'Ability is not ready yet'; if (a.gcd !== false && P.gcd > t) return ' '; if (a.calm && t >= 0 && !P.stealth) return "You can't do that while in combat";
-    if (a.foe) { if (!w || !g.up(w)) return 'You have no target'; if (a.open && !P.stealth && !(a.name === 'Garrote' || a.name === 'Ambush' ? P.buffs['Ghostly Strike'] : 0)) return 'Must be in Stealth'; if (a.ends && !P.points) return 'That ability requires combo points'; }
-    if (P.energy < g.cost(a)) return 'Not enough energy'; if (a.foe) { if (far(P.foe) > g.reach(a)) return 'Out of range'; if (!facing(P.foe)) return 'Target needs to be in front of you'; if (a.back && !behind(P.foe)) return 'You must be behind your target'; }
+    if (g.left(a.name) > 0 && !(a.name === 'Stealth' && P.stealth)) return 'Ability is not ready yet'; if (a.gcd !== false && P.gcd > t) return ' '; if (a.calm && t >= 0 && !P.stealth) return "You can't do that while in combat"; if (s.why) { const no = s.why(a, on); if (no) return no; }
+    if (a.foe) { if (!w || !g.up(w)) return 'You have no target'; if (a.open && !P.stealth && !(s.opens && s.opens(a))) return 'Must be in Stealth'; if (a.ends && !P.points) return 'That ability requires combo points'; }
+    if (lacks(a)) return `Not enough ${g.kind(a)}`; if (a.foe) { if (far(P.foe) > g.reach(a)) return 'Out of range'; if (!facing(P.foe)) return 'Target needs to be in front of you'; if (a.back && !behind(P.foe)) return 'You must be behind your target'; }
     return '';
   };
   // How its button looks: 'no' = can't be used at all now, 'far' = out of range, 'off' = wrong side or not facing, 'poor' = energy, '' = ready (or only waiting for its cooldown)
   g.look = (a) => {
     const P = g.P, w = P.foe >= 0 && units[P.foe]; if (P.dead || g.over || a.dagger || a.no || a.count && (P.used[a.name] || 0) >= a.count || a.calm && g.t >= 0 && !P.stealth) return 'no';
-    if (a.foe && (!w || !g.up(w)) || a.open && !P.stealth && !(a.name === 'Garrote' && P.buffs['Ghostly Strike']) || a.ends && !P.points) return 'no'; if (a.foe && far(P.foe) > g.reach(a)) return 'far';
-    return P.energy < g.cost(a) ? 'poor' : a.foe && (!facing(P.foe) || a.back && !behind(P.foe)) ? 'off' : '';
+    if (a.foe && (!w || !g.up(w)) || a.open && !P.stealth && !(s.opens && s.opens(a)) || a.ends && !P.points) return 'no'; const own = s.look ? s.look(a) : ''; if (own) return own; if (a.foe && far(P.foe) > g.reach(a)) return 'far';
+    return lacks(a) ? 'poor' : a.foe && (!facing(P.foe) || a.back && !behind(P.foe)) ? 'off' : '';
   };
-  g.cost = (a) => (a.cost || 0) - (a.ends && g.P.knife ? 10 : 0);
+  g.cost = (a) => { const n = typeof a.cost === 'function' ? a.cost(g) : a.cost || 0; return s.cost ? s.cost(a, n) : n; };
   g.left = (name) => { const a = G.ABILITIES[name], c = g.P.cds[a && a.group || name]; return c ? Math.max(0, c.to - g.t) : 0; };
-  g.press = (name) => {
-    const a = G.ABILITIES[name], P = g.P; if (!a || g.over) return; const no = g.why(a);
-    if (no) { if (no === ' ' && P.gcd - g.t < .5) { g.queued = { name, t: g.t }; return; } const why = no === ' ' ? 'Ability is not ready yet' : no; say(why); went(name, why); return; }
+  // on = the raider it is for (a heal), if the one who presses says so
+  g.press = (name, on) => {
+    const a = G.ABILITIES[name], P = g.P; if (!a || g.over) return; const no = g.why(a, on);
+    if (no) { if (no === ' ' && Math.max(P.gcd, P.busy || 0) - g.t < .5) { g.queued = { name, on, t: g.t }; return; } const why = no === ' ' ? 'Ability is not ready yet' : no; say(why); went(name, why); return; }
     went(name, false); const early = a.foe && !a.hush && g.t < 0; if (early) g.t = 0; // opening on her starts the fight
-    g.paid = g.cost(a); hear('press', { name, energy: P.energy, cost: g.paid, points: P.points, u: a.foe ? P.foe : -1 }); P.energy -= g.paid; if (a.ends) P.knife = false; if (a.gcd !== false) P.gcd = g.t + 1; if (a.cd) P.cds[a.group || a.name] = { from: g.t, to: g.t + a.cd }; if (a.count) P.used[name] = (P.used[name] || 0) + 1;
-    if (a.immune) { act(); miss(P.foe, name, 'Immune'); } else { g.ABIL = a; a.use(g, P.points); }
-    if (a.open && P.buffs['Ghostly Strike'] && !P.stealth) delete P.buffs['Ghostly Strike'];
+    if (s.press && s.press(a, on)) return; g.fire(a, on);
+  };
+  // It goes off: paid, on cooldown, done. gcd = false if the global cooldown was started already.
+  g.fire = (a, on, gcd = a.gcd) => {
+    const P = g.P, { name } = a, kind = g.kind(a); g.paid = g.cost(a); hear('press', { name, on, kind, energy: P[kind], cost: g.paid, points: P.points, u: a.foe ? P.foe : -1 }); if (g.paid) P[kind] -= g.paid; if (s.paid) s.paid(a); if (gcd !== false) P.gcd = g.t + (gcd || GCD()); if (a.cd) P.cds[a.group || a.name] = { from: g.t, to: g.t + a.cd }; if (a.count) P.used[name] = (P.used[name] || 0) + 1;
+    if (a.immune) { act(); miss(P.foe, name, 'Immune'); } else a.use(g, P.points, on);
+    if (s.after) s.after(a);
     if (a.foe && !a.hush) { P.stealth = false; P.auto = true; }
     hear('pressed', { name });
   };
@@ -89,8 +97,9 @@ G.sim = (plan, how) => {
   const HEALS = { Priest: 'Flash Heal', Paladin: 'Flash of Light', Druid: 'Regrowth', Shaman: 'Healing Wave' }; // what a healer heals with, for death.js
   const wound = (n, by, crush) => { const P = g.P, guard = 'Greater Shadow Protection Potion'; if (P.dead || g.over === 'won') return;
     if (P.buffs[guard] && B.dark && B.dark.test(by)) { const q = Math.min(n, P.shield); P.shield -= q; n -= q; if (P.shield < 1) delete P.buffs[guard]; if (n < 1) { tell({ me: true, word: 'Absorb', name: by }); return; } }
-    P.hp = Math.max(0, P.hp - n); if (g.t >= P.safe) P.stealth = false; hear('hurt', { n, name: by, by: B.from && B.from[by] }); if (P.hp > 0) tell({ me: true, n: Math.round(n), name: by, big: crush }); /* death.js draws the blow that kills */ else { P.dead = { t: g.t, by }; P.auto = false; g.over = 'lost'; g.ended = g.now; } };
-  const wrong = (i, share, by, mine) => { const m = g.mates[i]; if (m.dead || flawless && !mine) return; tell({ mate: i, n: Math.round(share * raid[i].max), name: by, big: true }); if (!random && !mine) return; m.hurt += share; if (m.hurt >= 1) { if (random) m.dead = { t: g.t }; else m.hurt = .95; } };
+    if (s.guard) { n = s.guard(n, by); if (n < 1) { tell({ me: true, word: 'Absorb', name: by }); return; } }
+    P.hp = Math.max(0, P.hp - n); if (g.t >= P.safe) P.stealth = false; hear('hurt', { n, name: by, by: B.from && B.from[by] }); if (!P.hp && s.dying && s.dying(by)) return; if (P.hp > 0) tell({ me: true, n: Math.round(n), name: by, big: crush }); /* death.js draws the blow that kills */ else { P.dead = { t: g.t, by }; P.auto = false; g.over = 'lost'; g.ended = g.now; } };
+  const wrong = (i, share, by, mine) => { const m = g.mates[i]; if (m.dead || flawless && !mine || s.harm && s.harm(i, share, by, mine)) return; tell({ mate: i, n: Math.round(share * raid[i].max), name: by, big: true }); if (!random && !mine) return; m.hurt += share; if (m.hurt >= 1) { if (random) m.dead = { t: g.t }; else m.hurt = .95; } };
   // Thrown away from a place: `far` yards in `time` seconds, through the air
   const thrown = (q, far, time, a = Math.atan2(-(g.P.z - q.z), g.P.x - q.x)) => { const P = g.P; if (P.dead || P.root > g.t) return; P.pushed = { a, t: g.t, time, v: far / time / .8 }; P.vy = 12 * time; P.air = true; };
   const near = (p, q, r) => Math.hypot(p.x - q.x, p.z - q.z) < r, living = () => raid.map((_, i) => i).filter((i) => (i === me ? !g.P.dead : alive(i)));
@@ -101,7 +110,7 @@ G.sim = (plan, how) => {
     const P = g.P; b.tick(t);
     for (const k in P.ills) { const q = P.ills[k]; if (t >= q.to) delete P.ills[k]; else if (q.next && t >= q.next) { q.next += q.every || 3; wound(q.n * roll(), k); } }
     // the healers
-    if (!P.dead && P.hp < P.max) { if (P.hp < P.max * .85 && !g.nextHeal) g.nextHeal = t + (P.hp < P.max * .4 ? 2 : 3) + Math.random() * 2; if (g.nextHeal && t >= g.nextHeal && !(b.busy && b.busy(t))) { g.nextHeal = 0; const h = any(living().filter((i) => i !== me && raid[i].role === 'healer')); if (h !== undefined) g.heal(950 * roll(), HEALS[raid[h].cls], raid[h].name); } }
+    if (!(s.heals && s.heals(t)) && !P.dead && P.hp < P.max) { if (P.hp < P.max * .85 && !g.nextHeal) g.nextHeal = t + (P.hp < P.max * .4 ? 2 : 3) + Math.random() * 2; if (g.nextHeal && t >= g.nextHeal && !(b.busy && b.busy(t))) { g.nextHeal = 0; const h = any(living().filter((i) => i !== me && raid[i].role === 'healer')); if (h !== undefined) g.heal(950 * roll(), HEALS[raid[h].cls], raid[h].name); } }
   }
 
 
@@ -126,7 +135,7 @@ G.sim = (plan, how) => {
       const step = Math.hypot(x - m.x, z - m.z), v = step / (dt || 1e-3); m.v = lerp(m.v, Math.min(v, 14), Math.min(1, dt * 12)); m.d += Math.min(step, 1);
       const face = m.v > 2.5 && step > .001 ? Math.atan2(-(z - m.z), x - m.x) : l.f; m.f = R.turn(m.f, face, Math.min(1, dt * 12)); m.x = x; m.z = z; m.hurt = Math.max(0, m.hurt - .07 * dt);
       if (b.stepped) b.stepped(m, t);
-      m.hp = calm ? cl((.55 + .45 * (F.down(i, t) ? 1 : l.h)) - m.hurt) : cl(l.h - m.hurt);
+      m.hp = calm ? cl((.55 + .45 * (F.down(i, t) ? 1 : l.h)) - m.hurt) : cl(l.h - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp);
     }
     // what they do to the enemies, as in the log
     const l = plan.hits; for (; hitAt < l.length && l[hitAt][0] <= t; hitAt++) { const h = l[hitAt], m = g.mates[h[1]]; if (m.dead) continue; g.dealt[h[7]] += h[2]; g.done[h[1]] += h[2]; if (!(h[4] & 2)) { m.last = h[0]; const u = units[h[7]]; if (!m.melee && F.here(u, t)) g.fx.push({ kind: 'bolt', t: h[0], i: h[1], u: h[7] }); } }
@@ -136,27 +145,27 @@ G.sim = (plan, how) => {
 
   // ---- the player ----
   function player(dt, keys) {
-    const P = g.P, t = g.t; if (P.dead) { P.v = 0; return; } let fx = 0, fz = 0; const c = Math.cos(P.f), s = -Math.sin(P.f), fwd = keys.fwd - keys.back, side = keys.right - keys.left;
+    const P = g.P, t = g.t; if (P.dead) { P.v = 0; return; } let fx = 0, fz = 0; const c = Math.cos(P.f), e = -Math.sin(P.f), fwd = keys.fwd - keys.back, side = keys.right - keys.left;
     if (P.pushed) { const k = Math.min(1, (t - P.pushed.t) / P.pushed.time); if (k >= 1) P.pushed = null; else { fx = Math.cos(P.pushed.a) * P.pushed.v * (1 - k * .4); fz = -Math.sin(P.pushed.a) * P.pushed.v * (1 - k * .4); } }
-    else if (P.root < t && (fwd || side)) { const n = Math.hypot(fwd, side), sp = (fwd < 0 ? 4.5 : RUN) * (P.buffs.Sprint ? 1.7 : 1) * (P.stealth && !P.buffs.Sprint ? .8 : 1); fx = (c * fwd - s * side) / n * sp; fz = (s * fwd + c * side) / n * sp; if (P.stealth === 'Shadowmeld') P.stealth = false; }
+    // a Charge: P.run = { x, z, v: yards a second, done() }, straight there whatever the keys say
+    else if (P.run) { const q = P.run, dx = q.x - P.x, dz = q.z - P.z, d = Math.hypot(dx, dz); if (d < Math.max(.3, q.v * dt) || P.root > t || t > (q.until = q.until || t + 3)) { P.run = null; if (q.done) q.done(); } else { fx = dx / d * q.v; fz = dz / d * q.v; P.f = Math.atan2(-dz, dx); } }
+    else if (P.root < t && (fwd || side)) { const n = Math.hypot(fwd, side), sp = (fwd < 0 ? 4.5 : RUN) * (s.speed ? s.speed() : 1); fx = (c * fwd - e * side) / n * sp; fz = (e * fwd + c * side) / n * sp; if (P.stealth === 'Shadowmeld') P.stealth = false; }
     // A jump keeps going where it was going: half the speed it began with, half what the keys said in its first 0.2 seconds.
     if (P.pushed) P.leap = null; else if (P.leap) { const q = P.leap; if (q.dt < .2) { q.dt += dt; q.sx += fx * dt; q.sz += fz * dt; } const k = Math.min(1, q.dt / .2) / 2, n = q.dt || 1; fx = lerp(q.x, q.sx / n, k); fz = lerp(q.z, q.sz / n, k); }
     const own = Math.hypot(fx, fz), drag = b.drag(t); if (drag) { fx += drag[0]; fz += drag[1]; }
     let [x, z] = b.keep(P.x + fx * dt, P.z + fz * dt, 0);
     if (G.ground(x, z) > P.y + 1) { x = P.x; z = P.z; } const step = Math.hypot(x - P.x, z - P.z); P.v = drag ? own : step / (dt || 1); P.back = fwd < 0; P.d += step * (fwd < 0 ? -1 : 1); P.x = x; P.z = z; const y = G.ground(x, z);
     if (keys.jump && !P.air && P.root < t) { P.vy = 8.6; P.leap = { x: fx, z: fz, dt: 0, sx: 0, sz: 0 }; } keys.jump = false; if (P.vy > 0 || P.y > y + .35) { P.air = true; P.y += P.vy * dt; P.vy -= 24 * dt; if (P.y <= y && P.vy < 0) { P.y = y; P.vy = 0; P.air = false; P.leap = null; } } else { P.y = y; P.vy = 0; P.air = false; P.leap = null; }
-    P.energy = Math.min(100, P.energy + 10 * dt); if (P.stealth && t > P.hidden) P.stealth = false; for (const k in P.buffs) if (t >= P.buffs[k].to) delete P.buffs[k];
-    if (P.foe >= 0 && !g.up(units[P.foe])) { const away = P.foe; if (away !== 0 || g.over) { P.foe = 0; } } if (g.queued && P.gcd <= t) { const q = g.queued; g.queued = null; if (t - q.t < .5) g.press(q.name); }
-    // auto attack, both hands
-    const quick = P.buffs['Slice and Dice'] ? 1.3 : 1, can = P.auto && t >= 0 && !(P.stealth && t < P.safe) && P.foe >= 0 && g.up(units[P.foe]) && far(P.foe) <= REACH && facing(P.foe);
-    if (can) P.stealth = false; if (can) for (const [k, every, n] of [['mh', 2.6, 236], ['oh', 1.5, 65]]) if (t >= P[k]) { P[k] = t + every / quick; act(); const q = Math.random(), front = !behind(P.foe); if (q < (k === 'oh' ? .13 : .08)) miss(P.foe, 'Melee', 'Miss'); else if (q < (front ? .22 : .1)) miss(P.foe, 'Melee', front && Math.random() < .6 ? 'Parry' : 'Dodge'); else { const big = Math.random() < crit(); deal(P.foe, n * might() * roll() * (big ? 2 : 1), 'Melee', { big }); poison(P.foe); if (Math.random() < .025) g.energy(20); /* his armor's set bonus */ if (k === 'mh' && shaman && Math.random() < .2) { const big = Math.random() < .4; deal(P.foe, 326 * roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } } }
-    P.next = can ? Math.min(P.mh, P.oh) - t : 9;
+    for (const [k, q] of powers) P[k] = cl(P[k] + (typeof q.gain === 'function' ? q.gain(P, t) : q.gain || 0) * dt, 0, g.most(k)); if (s.moved) s.moved(own); if (P.stealth && t > P.hidden) P.stealth = false; for (const k in P.buffs) if (t >= P.buffs[k].to) delete P.buffs[k];
+    if (P.foe >= 0 && !g.up(units[P.foe])) { const away = P.foe; if (away !== 0 || g.over) { P.foe = 0; } } if (s.tick) s.tick(t, dt); if (g.queued && P.gcd <= t && !(P.busy > t)) { const q = g.queued; g.queued = null; if (t - q.t < .5) g.press(q.name, q.on); }
+    // white hits
+    const sw = s.swings && s.swings(), can = sw && P.auto && t >= 0 && !(P.stealth && t < P.safe) && P.foe >= 0 && g.up(units[P.foe]) && far(P.foe) <= REACH && facing(P.foe);
+    if (can) P.stealth = false; if (can) for (const [k, every, n, off] of sw.hands) if (t >= (P[k] || 0)) { P[k] = t + every / (sw.quick || 1); act(); if (s.swing && s.swing(k, P.foe)) continue; const q = Math.random(), front = !behind(P.foe); if (q < off) miss(P.foe, 'Melee', 'Miss'); else if (q < (front ? .22 : .1)) miss(P.foe, 'Melee', front && Math.random() < .6 ? 'Parry' : 'Dodge'); else { const big = Math.random() < crit('Melee'); deal(P.foe, n * might('Melee') * roll() * (big ? 2 : 1), 'Melee', { big }); if (s.struck) s.struck(k); } }
+    P.next = can ? Math.min(...sw.hands.map((q) => P[q[0]] || 0)) - t : 9;
   }
-  const shaman = raid.some((r, i) => i !== me && r.cls === 'Shaman' && r.role !== 'ranged');
   function wounds(t) {
-    g.wounds.forEach((w, u) => { const up = units[u] && (u === 0 ? !g.over : F.here(units[u], t)); for (const k of ['rupture', 'garrote']) { const q = w[k]; if (!q) continue; if (t >= q.next && t <= q.to) { q.next += q.every; if (up) { const big = Math.random() < crit() + .01; deal(u, q.n * (w.hemo ? 1.4 : 1) * (.96 + Math.random() * .08) * (big ? 2 : 1), q.name, { tick: true, big }); } } if (t > q.to) delete w[k]; }
-      if (w.deadly) { if (t >= w.deadly.next) { w.deadly.next += 3; if (up) deal(u, 29 * w.deadly.n * roll(), 'Deadly Poison IV', { tick: true, extra: true }); } if (t > w.deadly.to) delete w.deadly; } if (w.hemo && t > w.hemo.to) delete w.hemo;
-      if (w.mark && t >= w.mark.to) { const m = w.mark; delete w.mark; if (up && m.sum) deal(u, m.sum, 'Death Mark', { extra: true, big: m.sum > m.cap * .8 }); } });
+    g.wounds.forEach((w, u) => { for (const k in w) { const q = w[k]; if (!q || !q.own) continue; if (t >= q.next && t <= q.to) { q.next += q.every; if (g.here(u)) { const big = !!q.crit && Math.random() < (q.crit === true ? crit(q.name) : q.crit); deal(u, q.n * (.96 + Math.random() * .08) * (big ? q.times : 1), q.name, { tick: true, big }); } } if (t > q.to) delete w[k]; } });
+    if (s.late) s.late(t);
   }
 
   g.step = (dt, keys) => {
@@ -168,6 +177,8 @@ G.sim = (plan, how) => {
   // What she is casting: { name, from, to, color }
   g.cast = () => { const t = g.t, l = [...b.casts(t), ...F.casts.filter((q) => q.unit === 0)].find((q) => t >= q.from && t < q.to && q.to - q.from > .25); return l && !g.over ? { ...l, color: B.colors[l.name] || '#8a5cff' } : null; };
   b = B.sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, roll, any, off, alive, flawless, random });
-  Object.assign(g, { ill: b.ill, lit: b.lit, minor: b.minor }); g.reset(); return g;
+  Object.assign(g, { deal, miss, roll, facing, behind, near, keep: (x, z, m = 0) => b.keep(x, z, m) });
+  s = S.sim(g, { deal, miss, roll, tell, near, living, pos, any, clamp: cl, units, raid, me, plan, flawless, random });
+  Object.assign(g, { ill: b.ill, lit: b.lit, minor: b.minor, spec: s }); g.reset(); return g;
 };
 })(globalThis.GAME);

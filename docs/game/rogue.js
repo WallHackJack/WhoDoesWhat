@@ -1,12 +1,10 @@
-// The Subtlety rogue: what the player can press, what it costs and what it does. Damage, costs and
+// The Subtlety rogue: what they can press, what it costs, what it does and their rules (what a spec's file has to have: specs.js). Damage, costs and
 // times were worked out from combat logs; the bars and their keys are laid out as WallhackJack's are in game.
 (function (G) {
 'use strict';
 const SHARE = [0, .28, .46, .64, .82, 1], RUP = [0, .72, .79, .86, .93, 1];
 // Costs and ranges are from the game's own data with his talents on top, checked against his energy before and after each press in two logs.
 // Boot Knife: a Shank makes the next finishing move 10 cheaper (g.cost). Dirty Deeds: Garrote and Cheap Shot cost 20 less, and Garrote works from the front.
-// art: a spell's picture by number, or an icon by name. cost: energy. cd: seconds. gcd: false = off the global cooldown.
-// open: needs stealth. back: from behind. ends: a finishing move. foe: needs a target within `far` yards (5, melee, if not said).
 const A = {
   'Hemorrhage': { art: 16511, cost: 30, foe: 1, points: 1, use: (g) => { if (g.strike('Hemorrhage', 402)) { g.gain(1); g.mark('hemo', 15); } } },
   'Shank': { art: 1329549, cost: 5, cd: 10, foe: 1, use: (g) => { g.strike('Shank', 45, { sure: true, off: true }); g.gain(2); g.energy(25); g.P.knife = true; } },
@@ -17,10 +15,9 @@ const A = {
   'Slice and Dice': { art: 6774, cost: 25, foe: 1, far: 100, ends: 1, use: (g, n) => { g.buff('Slice and Dice', [0, 14, 18, 22, 26, 30][n]); g.spent(); } },
   'Ghostly Strike': { art: 14278, cost: 40, cd: 20, foe: 1, use: (g) => { if (g.strike('Ghostly Strike', 311)) { g.gain(1); g.buff('Ghostly Strike', 7); } } },
   'Premeditation': { art: 6215, cd: 120, foe: 1, far: 20, gcd: false, use: (g) => g.gain(2), hush: 1 },
-  'Preparation': { art: 11740, cd: 600, use: (g) => g.refresh('Preparation'), hush: 1 },
-  'Vanish': { art: 1857, cd: 210, gcd: false, use: (g) => g.hide('Vanish', 10), hush: 1 },
-  'Shadowmeld': { art: 9913, cd: 120, gcd: false, use: (g) => g.hide('Shadowmeld', 1e9), hush: 1 },
-  'Stealth': { art: 1787, cd: 10, gcd: false, calm: 1, use: (g) => (g.P.stealth ? g.show() : g.hide('Stealth', 1e9)), hush: 1 },
+  'Preparation': { art: 11740, cd: 600, use: (g) => g.refresh(), hush: 1 },
+  'Vanish': { art: 1857, cd: 210, gcd: false, use: (g) => { g.P.safe = g.t + 1; /* in his logs hits in the first second leave stealth alone */ g.free(); g.hide('Vanish', 10); }, hush: 1 },
+  'Stealth': { art: 1787, cd: 10, gcd: false, calm: 1, use: (g) => (g.P.stealth ? g.show() : g.hide('Stealth', 1e9)), lit: (P) => !!P.stealth, hush: 1 },
   'Sinister Strike': { art: 11294, cost: 40, foe: 1, points: 1, use: (g) => { if (g.strike('Sinister Strike', 380)) g.gain(1); } },
   'Backstab': { art: 16551, cost: 60, foe: 1, dagger: 1 }, 'Ambush': { art: 11269, cost: 60, foe: 1, open: 1, dagger: 1 },
   'Kick': { art: 1767, cost: 25, cd: 10, foe: 1, use: (g) => g.strike('Kick', 95) },
@@ -30,27 +27,49 @@ const A = {
   'Feint': { art: 11303, cost: 20, cd: 10, foe: 1, use: () => 0 },
   'Sprint': { art: 11305, cd: 300, gcd: false, use: (g) => g.buff('Sprint', 15), hush: 1 },
   'Evasion': { art: 5277, cd: 300, gcd: false, use: (g) => g.buff('Evasion', 15) },
-  "Elune's Light": { art: 24907, cd: 180, gcd: false, use: (g) => g.buff("Elune's Light", 15), hush: 1 },
-  "Blackhand's Breadth": { art: 1318944, cd: 120, gcd: false, tag: 'T1', use: (g) => g.buff("Blackhand's Breadth", 20), hush: 1 },
   'Thistle Tea': { icon: 'inv_drink_milk_05', cd: 300, gcd: false, count: 1, use: (g) => g.energy(100), hush: 1 },
-  'Healing Potion': { icon: 'inv_potion_54', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.heal(1050 + Math.random() * 700, 'Healing Potion'), hush: 1 },
-  'Major Healthstone': { icon: 'inv_stone_04', cd: 120, gcd: false, count: 1, use: (g) => g.heal(1200, 'Major Healthstone'), hush: 1 },
-  'Greater Shadow Protection Potion': { icon: 'inv_potion_23', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => { g.buff('Greater Shadow Protection Potion', 3600); g.P.shield = 1950 + Math.random() * 1300; }, hush: 1 },
-  'Major Frenzy Potion': { art: 1251940, cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.buff('Major Frenzy Potion', 30), hush: 1 },
-  'Crystal Charge': { art: 15239, cd: 60, foe: 1, far: 30, gcd: false, group: 'bomb', count: 10, use: (g) => g.strike('Crystal Charge', 450, { sure: true, school: 4 }) },
-  'SAF-T Clever Dynamite': { art: 4068, cd: 60, foe: 1, far: 30, gcd: false, group: 'bomb', count: 5, use: (g) => g.strike('SAF-T Clever Dynamite', 400, { sure: true, school: 4 }) },
-  'Find Herbs': { art: 2383, gcd: false, use: () => 0, hush: 1 }, 'Find Minerals': { art: 1302279, gcd: false, use: () => 0, hush: 1 },
 };
-for (const n in A) A[n].name = n;
-G.ABILITIES = A; G.SHARE = SHARE;
-G.art = (n) => { const a = A[n] || {}; return a.art ? `../art/spells/${a.art}.webp` : a.icon && !a.face ? `../art/icons/${a.icon}.webp` : ''; };
 // The big and the small row of his cooldown display.
-G.WATCH = [['Shank', 'Ghostly Strike', 'Premeditation', 'Preparation', 'Death Mark', 'Slice and Dice', 'Garrote', 'Rupture'], ['Sprint', 'Blind', 'Gouge', 'Kidney Shot', 'Kick', 'Feint', 'Evasion', 'Vanish']];
+const WATCH = [['Shank', 'Ghostly Strike', 'Premeditation', 'Preparation', 'Death Mark', 'Slice and Dice', 'Garrote', 'Rupture'], ['Sprint', 'Blind', 'Gouge', 'Kidney Shot', 'Kick', 'Feint', 'Evasion', 'Vanish']];
 // 3 x 12 buttons, then 8 for potions and the like right above them: [ability, key]. s- = with Shift, M3 = the middle button, M4 and M5 = the side buttons (back, forward), WU and WD = the wheel.
-G.BARS = [
+const BARS = [
   ['Expose Armor', 's-KeyQ'], ['Stealth', 's-KeyE'], ['Kick', 's-KeyR'], ['Kidney Shot', 's-KeyF'], ['Thistle Tea', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Vanish', 'Digit5'], ['', 's-Digit5'], ['Find Herbs', 's-WU'], ['Crystal Charge', 'WU'],
   ['Eviscerate', 'KeyQ'], ['Ghostly Strike', 'KeyE'], ['Garrote', 'KeyR'], ['Gouge', 'KeyF'], ['Death Mark', 'Digit1'], ['Feint', 'Digit2'], ['Rupture', 'Digit3'], ['Sprint', 'Digit4'], ['Ambush', 's-M5'], ['Hemorrhage', 'M5'], ['Preparation', 's-M3'], ['Cheap Shot', 'M3'],
   ['Backstab', 'KeyZ'], ['Sinister Strike', 's-KeyZ'], ['Premeditation', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Slice and Dice', 'KeyV'], ['Evasion', 's-KeyV'], ['Blind', 'KeyB'], ['Sap', 's-KeyB'], ['Distract', 's-M4'], ['Shank', 'M4'], ['Find Minerals', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
   ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['Major Frenzy Potion', ''], ['', ''], ['', ''], ['', ''], ['', ''],
 ];
+
+G.SPECS.subtlety = {
+  id: 'subtlety', cls: 'Rogue', spec: 'Subtlety', role: 'melee', body: 'leather', race: 'Night Elf', hp: 7178, gcd: 1, points: true, power: 'energy', powers: { energy: { max: 100, start: 100, gain: 10, label: 'Energy' } },
+  abilities: A, bars: BARS, watch: WATCH, late: ['../replay/spec-rogue.js'], SHARE, called: { 'Thistle Tea': 'Restore Energy' }, pics: { 'Instant Poison VI': 11337, 'Deadly Poison IV': 11354 },
+  dots: [['hemo', 16511], ['garrote', 11290], ['rupture', 11275], ['mark', 1325758], ['deadly', 11354]],
+  ready: (P) => [P.buffs['Ghostly Strike'] && ['Garrote without stealth', 'Garrote', '#c9b8ff', P.buffs['Ghostly Strike']], P.knife && ['Next finisher costs 10 less', 'Shank', '#ffd23c', null]].filter(Boolean),
+  grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [[13965, 0, 0, 0]], wounds: { rupture: 'Rupture', garrote: 'Garrote', hemo: 'Hemorrhage', mark: 'Death Mark' } },
+
+  // Sizes, crits and how often things go off: his own pulls of Sonya on Dec 28 (Hemorrhage 402 and 26% crits, a Rupture tick 194, a Garrote tick 249, both 27%, Death Mark 3,200).
+  sim(g, { deal, roll, units, raid, me }) {
+    const shaman = raid.some((r, i) => i !== me && r.cls === 'Shaman' && r.role !== 'ranged'), crit = () => .255 + G.kitCrit(g.P), might = () => 1 + G.kitMight(g.P);
+    const poison = (u) => { if (Math.random() < .11) { const big = Math.random() < .13; deal(u, 124 * roll() * (big ? 1.5 : 1), 'Instant Poison VI', { big, extra: true }); } if (Math.random() < .3) { const w = g.wounds[u]; w.deadly = { n: Math.min(5, (w.deadly ? w.deadly.n : 0) + 1), to: g.t + 12, next: w.deadly ? w.deadly.next : g.t + 3, from: g.t }; } };
+    Object.assign(g, {
+      deathMark(n, cap) { g.act(); g.wounds[g.P.foe].mark = { from: g.t, to: g.t + 6, n, sum: 0, cap: cap * (g.P.buffs["Elune's Light"] ? 1.08 : 1) * might() }; },
+      spent() { g.P.points = Math.random() < .6 ? 1 : 0; }, // Ruthlessness
+      refresh() { for (const n in g.P.cds) if (n !== 'Preparation' && G.ABILITIES[n] && G.ABILITIES[n].art && !/Shadowmeld|Elune|Breadth|Potion|Charge|Dynamite/.test(n)) delete g.P.cds[n]; },
+    });
+    // a mark stores what is done to its target meanwhile, bleeds twice
+    g.hears.push((kind, o) => { if (kind !== 'hit' || o.extra) return; const m = g.wounds[o.u].mark; if (m) m.sum = Math.min(m.cap, m.sum + o.n * .12 * 1.2 * m.n * (o.name === 'Rupture' || o.name === 'Garrote' ? 2 : 1)); });
+    return { crit, might, reset(P) { P.knife = false; },
+      speed: () => (g.P.buffs.Sprint ? 1.7 : 1) * (g.P.stealth && !g.P.buffs.Sprint ? .8 : 1),
+      cost: (a, n) => n - (a.ends && g.P.knife ? 10 : 0), paid(a) { if (a.ends) g.P.knife = false; }, opens: (a) => (a.name === 'Garrote' || a.name === 'Ambush') && !!g.P.buffs['Ghostly Strike'],
+      after(a) { if (a.open && !g.P.stealth) delete g.P.buffs['Ghostly Strike']; }, // an opener without stealth uses it up
+      missed: (name, paid) => g.energy(paid * .8 | 0), landed: (u, name, o) => { if (!o.school) poison(u); },
+      swings: () => ({ hands: [['mh', 2.6, 236, .08], ['oh', 1.5, 65, .13]], quick: g.P.buffs['Slice and Dice'] ? 1.3 : 1 }),
+      struck(k) { const u = g.P.foe; poison(u); if (Math.random() < .025) g.energy(20); /* his armor's set bonus */ if (k === 'mh' && shaman && Math.random() < .2) { const big = Math.random() < .4; deal(u, 326 * roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } },
+      late(t) {
+        g.wounds.forEach((w, u) => { const up = g.here(u); for (const k of ['rupture', 'garrote']) { const q = w[k]; if (!q) continue; if (t >= q.next && t <= q.to) { q.next += q.every; if (up) { const big = Math.random() < crit() + .01; deal(u, q.n * (w.hemo ? 1.4 : 1) * (.96 + Math.random() * .08) * (big ? 2 : 1), q.name, { tick: true, big }); } } if (t > q.to) delete w[k]; }
+          if (w.deadly) { if (t >= w.deadly.next) { w.deadly.next += 3; if (up) deal(u, 29 * w.deadly.n * roll(), 'Deadly Poison IV', { tick: true, extra: true }); } if (t > w.deadly.to) delete w.deadly; } if (w.hemo && t > w.hemo.to) delete w.hemo;
+          if (w.mark && t >= w.mark.to) { const m = w.mark; delete w.mark; if (up && m.sum) deal(u, m.sum, 'Death Mark', { extra: true, big: m.sum > m.cap * .8 }); } });
+      },
+      running: (w) => ({ 'Death Mark': w.mark, Rupture: w.rupture, Garrote: w.garrote, 'Slice and Dice': g.P.buffs['Slice and Dice'], 'Ghostly Strike': g.P.buffs['Ghostly Strike'], Sprint: g.P.buffs.Sprint, Evasion: g.P.buffs.Evasion }) };
+  },
+};
 })(globalThis.GAME);

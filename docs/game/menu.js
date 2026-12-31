@@ -4,7 +4,7 @@
 const KEEP = 'wdw.game', $ = (id) => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 // Bosses to come, in the order of their raids.
 const LATER = [[3483, 'Well of Sorrow'], [3484, 'Amethrax'], [3485, 'Torment of the Sayaad'], [3486, 'Elder Tangleclaw'], [3487, "Del'lynar Songwood"], [3488, 'Umbrinoth'], [3489, 'Khalith the Dreadspinner'], [3337, 'Bandalar, Summit Guardian'], [3338, 'Old Gloomlurker'], [3339, 'Time-Lost Battalion'], [3340, 'Sylvestris and Stormwraith'], [3341, 'Priestess of the Eclipse'], [3342, "The Restoration of Ala'ro"], [3343, 'Tracker Stillwind'], [3344, 'Ancient of Decay'], [3345, 'Gharalis the Abyssal'], [3346, 'Kathris the Haunted'], [3347, 'Council of Thorns'], [3348, 'Nythus the Dreambound'], [3349, 'The Wild King'], [1084, 'Onyxia']];
-const PLAYABLE = { Rogue: ['Subtlety'] }, icon = (cls, spec) => `../art/icons/${WDW.CLASSES[cls].specs[spec]}.webp`, img = (src) => Object.assign(el('img'), { src, alt: '', draggable: false });
+const icon = (cls, spec) => `../art/icons/${WDW.CLASSES[cls].specs[spec]}.webp`, img = (src) => Object.assign(el('img'), { src, alt: '', draggable: false });
 
 // Shows it and waits for Pull: { pull, me, how }
 G.menu = async (load) => {
@@ -15,17 +15,19 @@ G.menu = async (load) => {
   for (const B of Object.values(G.BOSSES)) { const l = el('label'), r = Object.assign(el('input'), { type: 'radio', name: 'boss', value: B.id }); r.setAttribute('aria-label', B.name); l.title = B.name; l.append(r, img(`../art/bosses/${B.enc}.webp`)); $('open-bosses').append(l); }
   for (const [enc, name] of LATER) if (!Object.values(G.BOSSES).some((B) => B.enc === enc)) { const l = el('span', 'locked'); l.title = `${name}: locked`; l.append(img(`../art/bosses/${enc}.webp`)); $('later-bosses').append(l); }
 
-  // ---- the specs ----
+  // ---- the specs: those in G.SPECS can be played ----
+  G.use(kept.spec || 'subtlety');
   for (const [cls, { color, specs }] of Object.entries(WDW.CLASSES)) {
     const c = el('div', 'class'); c.style.setProperty('--c', color); c.append(el('b', '', cls));
-    for (const spec of Object.keys(specs)) { const can = (PLAYABLE[cls] || []).includes(spec), l = el(can ? 'label' : 'span', can ? '' : 'locked'); l.title = WDW.specName(cls, spec) + (can ? '' : ': locked'); if (can) { const r = Object.assign(el('input'), { type: 'radio', name: 'spec', value: `${cls} ${spec}`, checked: true }); r.setAttribute('aria-label', l.title); l.append(r); } l.append(img(icon(cls, spec))); c.append(l); }
+    for (const spec of Object.keys(specs)) { const id = Object.keys(G.SPECS).find((q) => G.SPECS[q].cls === cls && G.SPECS[q].spec === spec), can = !!id, l = el(can ? 'label' : 'span', can ? '' : 'locked'); l.title = WDW.specName(cls, spec) + (can ? '' : ': locked'); if (can) { const r = Object.assign(el('input'), { type: 'radio', name: 'spec', value: id, checked: id === G.spec.id }); r.setAttribute('aria-label', l.title); l.append(r); } l.append(img(icon(cls, spec))); c.append(l); }
     $('specs').append(c);
   }
 
   // ---- the raid ----
   let kills = [], own = null, pull = null, asked = 0, guild = null;
   const day = (at) => new Date(at * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const rank = (r) => (r.role === 'tank' ? 9 : r.cls === 'Rogue' ? (r.spec === 'Subtlety' ? 0 : 1) : { melee: 2, ranged: 3 }[r.role] || 4);
+  // The place offered first: of one of the same spec, else class and role, else role
+  const rank = (r) => { const s = G.spec, role = r.role === s.role; return role && r.cls === s.cls ? (r.spec === s.spec ? 0 : 1) : role ? 2 : r.role === 'healer' || s.role === 'healer' ? 4 : 3; };
   // The raiders as they will be, with the one whose place it is in gold
   const people = () => {
     pull = form.fill.value === 'guild' && guild && guild.people.length ? G.fillWith(own, guild.people, kept.seed) : own;
@@ -48,12 +50,13 @@ G.menu = async (load) => {
   form.pull.addEventListener('change', () => { kept.pulls = { ...kept.pulls, [G.boss.id]: kills[form.pull.value] ? kills[form.pull.value].key : 'none' }; save(); pick(); });
   form.addEventListener('change', (e) => {
     const n = e.target.name; if (n === 'boss') { kept.boss = form.boss.value; face(); }
+    if (n === 'spec') { kept.spec = G.use(form.spec.value).id; delete kept.name; delete kept.slot; if (own && !go.disabled) people(); }
     if (n === 'fill') { kept.fill = form.fill.value; const mine = ++asked; if (form.fill.value === 'guild') { go.disabled = true; members().then(() => { if (mine === asked) own ? people() : pick(); }); } else if (own) people(); else pick(); }
     if (n === 'who') { kept.slot = +form.who.value; kept.name = pull.raid[kept.slot].name; } if (n === 'mates' || n === 'aims') kept[n] = form[n].value; save();
   });
   $('again').addEventListener('click', () => { kept.seed = 1 + Math.floor(Math.random() * 1e6); if (pull) people(); save(); });
   await face(); go.focus({ preventScroll: true });
   await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (pull && !go.disabled) ok(); })); save(); go.disabled = true; go.textContent = 'Loading…'; const me = +form.who.value; stage.end();
-  return { pull, me, how: { boss: G.boss.id, mates: form.mates.value, aims: form.aims.value } };
+  return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, mates: form.mates.value, aims: form.aims.value } };
 };
 })(globalThis.GAME = globalThis.GAME || {});

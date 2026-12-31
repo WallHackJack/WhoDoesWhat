@@ -13,7 +13,7 @@ globalThis.REPLAY = globalThis.REPLAY || {};
   const load = (src) => new Promise((ok, no) => { const e = document.createElement('script'); e.src = `${src}?${v}`; e.onload = ok; e.onerror = () => no(new Error('could not load ' + src)); document.body.append(e); });
   // Scripts of the replays that the opening screen has already needed aren't read twice (stage.js); the bosses' models are.
   const once = new Map(), need = (src) => { if (!once.has(src)) once.set(src, load(src)); return once.get(src); };
-  for (const f of ['../classes.js', '../bosses.js', '../spells.js', '../abilities.js', '../replays.js', '../replay/fights.js', '../replay/util.js', '../replay/deaths.js', 'pull.js', 'rogue.js', 'sonya.js', 'chillhowl.js', 'stage.js', 'menu.js']) await load(f);
+  for (const f of ['../classes.js', '../bosses.js', '../spells.js', '../abilities.js', '../replays.js', '../replay/fights.js', '../replay/util.js', '../replay/deaths.js', 'pull.js', 'specs.js']) await load(f); for (const f of [...G.SPECFILES, 'sonya.js', 'chillhowl.js', 'stage.js', 'menu.js']) await load(f);
   form.addEventListener('submit', () => { if (likes()) fill(); });
   const { pull, me, how } = await G.menu(need), B = G.boss; await new Promise((ok) => setTimeout(ok, 30));
 
@@ -22,7 +22,7 @@ globalThis.REPLAY = globalThis.REPLAY || {};
     G.ground = B.ground; G.sight = () => 1; $('target').querySelector('img').src = `../art/bosses/${B.enc}.webp`; const { D, plan } = G.prepare(pull, me); R.pull = D; R.file = (p) => `../replay/${p}?${v}`; const E = '../replay/';
     await load(E + 'core.js'); for (const f of ['model.js', 'sprites.js', 'fight.js']) await load(`${E}fights/${B.id}/${f}`); R.fight.start(); await load(E + 'room2d.js'); await load(E + 'raidfx.js');
     for (const f of ['three.min.js', 'kit3d.js', 'scene.js', 'raiders.js', 'fig-kit.js', 'fig-alliance.js', 'fig-horde.js', 'fig-weapons.js', 'fig-plate.js', 'fig-cloth.js', 'fig-forms.js', 'fig-priest.js', 'figures.js']) await need(E + f);
-    for (const f of ['sim.js', ...B.files, 'view.js', 'hud.js', 'grade.js', 'mark.js', 'death.js']) await load(f); for (const f of G.gradeNeeds) await load('../' + f); await load(E + 'spec-rogue.js'); $('hud').hidden = false; $('menu').remove(); play(plan, how);
+    for (const f of ['sim.js', ...(G.spec.files || []), ...B.files, 'view.js', 'hud.js', 'grade.js', 'mark.js', 'death.js']) await load(f); for (const f of G.gradeNeeds) await load('../' + f); for (const f of G.spec.late || []) await load(f); $('stage').classList.add('spec-' + G.spec.id, 'role-' + G.spec.role); $('hud').hidden = false; $('menu').remove(); play(plan, how);
   } catch (e) { console.error(e); go.textContent = 'This pull could not start.'; }
 
   function play(plan, how) {

@@ -11,10 +11,13 @@ G.view = (cv, g) => {
   const bodies = {}, bodyOf = (u) => { if (bodies[u.i]) return bodies[u.i]; const m = R.models[u.model]; R.fewFur = 6; const o = m.build(T, R.K, u); R.fewFur = 0; o.root.scale.setScalar((m.scale3d || 1) * u.scale * (g.minor(u) ? .6 : 1)); scene.add(o.root); if (!u.i) { o.skins = new Map(); o.root.traverse((m) => { if (m.isMesh) for (const q of [].concat(m.material)) if (!o.skins.has(q)) { o.skins.set(q, q.opacity); q.transparent = true; } }); } return bodies[u.i] = o; };
   const figs = raid.map((r) => { const f = R.figure(r); f.body = r.body; f.g.scale.setScalar(r.body === 'bear' ? SIZE * 1.23 : SIZE); scene.add(f.g); return f; });
   // the player's own skin fades in stealth; no other figure shares it
-  const skins = new Map(); figs[me].g.traverse((m) => { if (!m.isMesh) return; const own = (q) => { if (!skins.has(q)) skins.set(q, q.clone()); return skins.get(q); }; m.material = Array.isArray(m.material) ? m.material.map(own) : own(m.material); });
+  const skinsOf = (f) => { const skins = new Map(); f.g.traverse((m) => { if (!m.isMesh) return; const own = (q) => { if (!skins.has(q)) skins.set(q, q.clone()); return skins.get(q); }; m.material = Array.isArray(m.material) ? m.material.map(own) : own(m.material); }); return skins; };
+  // P.body = another figure for the player (cat, bear, owl), built when it is first needed
+  const wardrobe = { [raid[me].body]: figs[me] }; figs[me].skins = skinsOf(figs[me]);
+  const dress = (body) => { let f = wardrobe[body]; if (!f) { f = wardrobe[body] = R.figure({ ...raid[me], body }); f.body = body; f.g.scale.setScalar(body === 'bear' ? SIZE * 1.23 : SIZE); f.skins = skinsOf(f); scene.add(f.g); } if (figs[me] !== f) { figs[me].g.visible = false; f.g.visible = true; figs[me] = f; } };
   const spare = () => 0, kit = { marks, glow, dust, much: .6, label: spare, flat: null, three: scene, T, proj: null, ball: spare, chunk: spare, spike: spare };
   const fog = G.fog ? G.fog(scene, arena) : null, own = G.boss.view(g, { scene, arena, marks, glow, dust, raid, units }); // fog.js hides what is far off in the shadow phase
-  const flash = new T.PointLight('#8fd8ff', 0, 60, 1.6); scene.add(flash);
+  const ours = G.spec.view ? G.spec.view(g, { scene, marks, glow, dust, figs, raid, units, SIZE }) : null; const flash = new T.PointLight('#8fd8ff', 0, 60, 1.6); scene.add(flash);
   let W = 1, H = 1; const look = { yaw: 0, pitch: .34, dist: G.boss.dist || 17, x: 0, y: 0, z: 0, d: G.boss.dist || 17 };
 
   // What the ranged raiders send at the enemies.
@@ -36,7 +39,7 @@ G.view = (cv, g) => {
   function draw(dt) {
     const t = Math.min(g.t, F.LEN - .5), P = g.P, cam3 = look, dead = P.dead, sinceEnd = g.over === 'won' ? g.now - g.ended : -1;
     const ctx = { u: units.map((u) => g.state(u, t)), p: raid.map((r, i) => (i === me ? { x: P.x, z: P.z, f: P.f, h: P.hp / P.max, d: P.d, v: P.v } : { x: g.mates[i].x, z: g.mates[i].z, f: g.mates[i].f, h: g.mates[i].hp, d: g.mates[i].d, v: g.mates[i].v })) };
-    marks.start(); glow.start(); dust.start();
+    dress(P.body || raid[me].body); marks.start(); glow.start(); dust.start();
     for (const u of units) { const b = ctx.u[u.i], seen = u.i ? 1 : b.seen * (g.veil ?? 1), on = F.here(u, t) && seen > .01; if (!on) { if (bodies[u.i]) bodies[u.i].root.visible = false; continue; } const o = bodyOf(u); o.root.visible = true; if (o.skins && o.was !== seen) { o.was = seen; o.skins.forEach((a, q) => { q.opacity = a * seen; }); }
       o.root.position.set(b.x, u.i ? -2.5 * cl(t - u.dies - .5) : F.lift(0, t), b.z); o.root.rotation.y = b.f; o.pose(F.pose(u, t, b), t, b); if (g.up(u) || u.i && !u.idle && !g.minor(u) && !G.boss.plain?.test(u.name)) { const picked = P.foe === u.i, r = u.reach * .85; marks.put(b.x, b.z, r, 1, '#ff3b30', (picked ? .95 : .45) * seen, picked ? .3 : .14); if (picked) for (let i = 0; i < 3; i++) glow.put(b.x + Math.cos(b.f) * (r + .2 + i * .5), .2, b.z - Math.sin(b.f) * (r + .2 + i * .5), 1.2 - i * .3, '#ff4a38', .7 * seen); } }
     raid.forEach((r, i) => {
@@ -44,12 +47,12 @@ G.view = (cv, g) => {
       if (fell >= 0) { const k = cl(fell / .24); f.g.position.set(p.x, y + .4 * k + Math.sin(k * PI) * .3, p.z); f.g.rotation.set(0, p.f, 1.5 * k, 'YXZ'); if (f.pose) f.pose(t, { i, walk: 0, step: 0, act: 0, over: -1, fell, wait: 9, gone: 9 }); return; }
       f.g.rotation.set(0, p.f, 0); f.g.position.set(p.x, y + hop + Math.abs(Math.sin(ph)) * .1 * walk, p.z); f.top.rotation.z = -(.1 * walk + .22 * act);
       if (f.tail) { f.legs.forEach((l, j) => { l.rotation.z = Math.sin(ph * 1.2 + (j % 3 ? PI : 0)) * .8 * walk + (j < 2 ? act * 1.1 : 0); }); f.tail.rotation.y = Math.sin(t * 2.4) * .5; } else f.legs.forEach((l, j) => { l.rotation.z = Math.sin(ph + j * PI) * .8 * walk; });
-      if (f.pose) f.pose(t, { i, walk, step: ph, act, over, fell: -1, wait, gone: Math.min(gone, 9), ...(m.melee || you ? {} : { cast: { back: wait < .4 ? 1 - wait / .4 : 0, out: act } }) }); if (f.near) f.near(cam, H * gl.getPixelRatio());
-      if (you) { const a = P.stealth ? .38 : 1; if (f.shown !== a) { f.shown = a; skins.forEach((q, old) => { q.transparent = a < 1 || old.transparent; q.opacity = old.opacity * a; q.depthWrite = old.depthWrite; q.needsUpdate = true; }); } marks.put(p.x, p.z, 1.3, 1, '#fff468', .8, .16, 0, { y }); }
+      if (f.pose) f.pose(t, { i, walk, step: ph, act, over, fell: -1, wait, gone: Math.min(gone, 9), ...(m.melee || you && G.spec.role === 'melee' ? {} : { cast: { back: you ? (P.casting ? cl((t - P.casting.from) / .4) : 0) : wait < .4 ? 1 - wait / .4 : 0, out: act } }) }); if (f.near) f.near(cam, H * gl.getPixelRatio());
+      if (you) { const a = P.stealth ? .38 : 1; if (f.shown !== a) { f.shown = a; f.skins.forEach((q, old) => { q.transparent = a < 1 || old.transparent; q.opacity = old.opacity * a; q.depthWrite = old.depthWrite; q.needsUpdate = true; }); } marks.put(p.x, p.z, 1.3, 1, r.color, .8, .16, 0, { y }); }
       else marks.put(p.x, p.z, .95, 1, r.color, .55, .12, 0, { y }); if (m.root > t) marks.put(p.x, p.z, 2.6, 3, '#ff4fd8', 1);
     });
     if (g.t > -1.2) try { F.effects(t, ctx, kit); } catch (e) { if (!draw.said) console.error(draw.said = e); }
-    own.draw(t, ctx); bolts(t, ctx); mine(t, ctx); marks.end(); glow.end(); dust.end(); scene.fog.near = 60; scene.fog.far = 170; if (arena.more) arena.more(t, ctx);
+    own.draw(t, ctx); bolts(t, ctx); mine(t, ctx); if (ours) ours.draw(t, ctx); marks.end(); glow.end(); dust.end(); scene.fog.near = 60; scene.fog.far = 170; if (arena.more) arena.more(t, ctx);
     const tint = F.tint(t), dark = tint && g.over !== 'won' ? tint[1] : 0; arena.hemi.intensity = Q.sky[2] * (1 - dark * .75); arena.sun.intensity = Q.sun[1] * (1 - dark * 1.2);
     // the camera hangs behind the player's shoulders and never goes under the floor
     const near = 1 - Math.exp(-dt * 18); look.x = lerp(look.x, P.x, near); look.z = lerp(look.z, P.z, near); look.y = lerp(look.y, P.y, 1 - Math.exp(-dt * 10)); look.d = lerp(look.d, look.dist, 1 - Math.exp(-dt * 12)); const c = Math.cos(look.yaw), s = -Math.sin(look.yaw), h = 2.7; let d = look.d; if (look.pitch < 0) d = Math.min(d, (h - .5) / Math.sin(-look.pitch)); if (own.reach) d = own.reach(look, c, s, d);
