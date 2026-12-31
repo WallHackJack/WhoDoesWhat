@@ -3,26 +3,28 @@
 (function (G) {
 'use strict';
 const SHARE = [0, .28, .46, .64, .82, 1], RUP = [0, .72, .79, .86, .93, 1];
+// Costs and ranges are from the game's own data with his talents on top, checked against his energy before and after each press in two logs.
+// Boot Knife: a Shank makes the next finishing move 10 cheaper (g.cost). Dirty Deeds: Garrote and Cheap Shot cost 20 less, and Garrote works from the front.
 // art: a spell's picture by number, or an icon by name. cost: energy. cd: seconds. gcd: false = off the global cooldown.
 // open: needs stealth. back: from behind. ends: a finishing move. foe: needs a target within `far` yards (5, melee, if not said).
 const A = {
-  'Hemorrhage': { art: 16511, cost: 35, foe: 1, points: 1, use: (g) => { if (g.strike('Hemorrhage', 430)) { g.gain(1); g.mark('hemo', 15); } } },
-  'Shank': { art: 1329549, cost: 5, cd: 10, foe: 1, use: (g) => { g.strike('Shank', 45, { sure: true, off: true }); g.gain(2); g.energy(25); } },
-  'Death Mark': { art: 1325758, cost: 25, cd: 10, foe: 1, ends: 1, use: (g, n) => { g.deathMark(n, 3950 * SHARE[n]); g.spent(); } },
+  'Hemorrhage': { art: 16511, cost: 30, foe: 1, points: 1, use: (g) => { if (g.strike('Hemorrhage', 430)) { g.gain(1); g.mark('hemo', 15); } } },
+  'Shank': { art: 1329549, cost: 5, cd: 10, foe: 1, use: (g) => { g.strike('Shank', 45, { sure: true, off: true }); g.gain(2); g.energy(25); g.P.knife = true; } },
+  'Death Mark': { art: 1325758, cost: 25, cd: 10, foe: 1, far: 20, ends: 1, use: (g, n) => { g.deathMark(n, 3950 * SHARE[n]); g.spent(); } },
   'Rupture': { art: 11275, cost: 25, foe: 1, ends: 1, use: (g, n) => { if (g.land('Rupture')) { g.bleed('rupture', 'Rupture', 10 + n * 2, 2, 151 * RUP[n]); g.spent(); } } },
-  'Garrote': { art: 11290, cost: 50, foe: 1, open: 1, back: 1, use: (g) => { if (g.land('Garrote')) { g.bleed('garrote', 'Garrote', 27, 3, 188); g.gain(Math.random() < .85 ? 2 : 1); } } },
+  'Garrote': { art: 11290, cost: 30, foe: 1, open: 1, use: (g) => { if (g.land('Garrote')) { g.bleed('garrote', 'Garrote', 27, 3, 188); g.gain(Math.random() < .85 ? 2 : 1); } } },
   'Eviscerate': { art: 11300, cost: 35, foe: 1, ends: 1, use: (g, n) => { if (g.strike('Eviscerate', [0, 331, 532, 734, 936, 1137][n] * .9)) g.spent(); } },
-  'Slice and Dice': { art: 6774, cost: 25, foe: 1, far: 30, ends: 1, use: (g, n) => { g.buff('Slice and Dice', [0, 14, 18, 22, 26, 30][n]); g.spent(); } },
+  'Slice and Dice': { art: 6774, cost: 25, foe: 1, far: 100, ends: 1, use: (g, n) => { g.buff('Slice and Dice', [0, 14, 18, 22, 26, 30][n]); g.spent(); } },
   'Ghostly Strike': { art: 14278, cost: 40, cd: 20, foe: 1, use: (g) => { if (g.strike('Ghostly Strike', 357)) { g.gain(1); g.buff('Ghostly Strike', 7); } } },
-  'Premeditation': { art: 6215, cd: 120, foe: 1, far: 30, gcd: false, use: (g) => g.gain(2), hush: 1 },
+  'Premeditation': { art: 6215, cd: 120, foe: 1, far: 20, gcd: false, use: (g) => g.gain(2), hush: 1 },
   'Preparation': { art: 11740, cd: 600, use: (g) => g.refresh('Preparation'), hush: 1 },
   'Vanish': { art: 1857, cd: 210, gcd: false, use: (g) => g.hide('Vanish', 10), hush: 1 },
   'Shadowmeld': { art: 9913, cd: 120, gcd: false, use: (g) => g.hide('Shadowmeld', 1e9), hush: 1 },
   'Stealth': { art: 1787, cd: 10, gcd: false, calm: 1, use: (g) => (g.P.stealth ? g.show() : g.hide('Stealth', 1e9)), hush: 1 },
-  'Sinister Strike': { art: 11294, cost: 45, foe: 1, points: 1, use: (g) => { if (g.strike('Sinister Strike', 380)) g.gain(1); } },
+  'Sinister Strike': { art: 11294, cost: 40, foe: 1, points: 1, use: (g) => { if (g.strike('Sinister Strike', 380)) g.gain(1); } },
   'Backstab': { art: 16551, cost: 60, foe: 1, dagger: 1 }, 'Ambush': { art: 11269, cost: 60, foe: 1, open: 1, dagger: 1 },
-  'Kick': { art: 1767, cost: 25, cd: 10, foe: 1, gcd: false, use: (g) => g.strike('Kick', 95) },
-  'Gouge': { art: 1777, cost: 45, cd: 10, foe: 1, immune: 1 }, 'Kidney Shot': { art: 8643, cost: 25, cd: 20, foe: 1, ends: 1, immune: 1 }, 'Cheap Shot': { art: 1833, cost: 60, foe: 1, open: 1, immune: 1 },
+  'Kick': { art: 1767, cost: 25, cd: 10, foe: 1, use: (g) => g.strike('Kick', 95) },
+  'Gouge': { art: 1777, cost: 45, cd: 10, foe: 1, immune: 1 }, 'Kidney Shot': { art: 8643, cost: 25, cd: 20, foe: 1, ends: 1, immune: 1 }, 'Cheap Shot': { art: 1833, cost: 40, foe: 1, open: 1, immune: 1 },
   'Sap': { art: 11297, cost: 65, foe: 1, open: 1, immune: 1 }, 'Blind': { icon: 'spell_shadow_mindsteal', face: '◉', cost: 30, cd: 300, foe: 1, far: 10, immune: 1 }, 'Distract': { art: 1725, cost: 30, cd: 30, foe: 1, far: 30, immune: 1, hush: 1 },
   'Expose Armor': { art: 11198, cost: 25, foe: 1, ends: 1, no: 'A more powerful spell is already active' },
   'Feint': { art: 11303, cost: 20, cd: 10, foe: 1, use: () => 0 },
