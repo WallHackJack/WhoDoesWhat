@@ -65,6 +65,14 @@ button.char-boss:hover:enabled { background: #1c1f25; }
 .char-boss .boss { font: 700 18px/1.2 Philosopher, system-ui, sans-serif; }
 .char-boss .badge { --size: 38px; justify-self: center; }
 .char-boss .won b { margin: 0 4px; font-size: 19px; font-weight: 600; color: var(--shade); }
+.char-boss .raid small { display: block; margin-top: 2px; font-size: 13px; color: var(--soft); }
+/* Two headings to pick between. */
+.char-tabs { display: flex; gap: 4px; margin-bottom: 8px; border-bottom: 1px solid #5b5236; }
+.char-tabs button { margin: 0 0 -1px; padding: 7px 16px 8px; font-size: 19px; color: var(--soft); background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; box-shadow: none; }
+.char-tabs button:hover:enabled { color: var(--text); background: none; }
+.char-tabs button[aria-selected=true] { color: var(--gold); border-bottom-color: var(--gold); }
+#char-panel > .note { margin-bottom: 8px; }
+#char-panel > .all { margin-top: 6px; }
 .char-boss .none { color: var(--soft); }
 
 .char-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 0 28px; }

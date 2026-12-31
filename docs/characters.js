@@ -15,6 +15,8 @@ const VERSION = new URL(document.currentScript.src).searchParams.get('v') || '';
 const FIRST = 48;
 // What to work on goes by the last raids only.
 const LATELY = 5;
+// Raids listed until the rest are asked for.
+const RECENT = 10;
 
 const box = () => document.getElementById('characters');
 const some = (n, one, more = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : more}`;
@@ -249,6 +251,59 @@ function bars(list, className) {
 }
 const topOf = (count, n) => Object.entries(count).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n);
 
+// Their raids, the latest first. What a raid without its fights can't tell is a dash.
+function raidRows(name, nights, rate, cell, amount, heads) {
+  const prices = Object.assign({}, ...nights.map((n) => n.sums.prices), WDW.PRICES);
+  const rows = [...nights].reverse().map(({ raid, sums, pulls }) => {
+    const there = sums.pulls.filter((p) => !p.there || p.there.has(name)), kills = there.filter((p) => p.kill).length, score = scoreOf(pulls), usual = pulls.filter((p) => p.sheet).sort((a, b) => b.graded - a.graded)[0];
+    const gold = WDW.costIn({ prices }, { [name]: sums.all[name] || {} }, sums.carried), fast = average(pulls, (p) => p[rate], (p) => p.seconds);
+    const line = press('char-boss', () => openRaid(raid, name, -1, usual && usual.sheet), WDW.keptIcon(raid, 48), el('span', 'raid', el('b', 'boss', nameOf(raid)), el('small', '', day(raid.at))),
+      el('span', 'won', el('b', 'killed', String(kills)), ' ', el('b', 'wiped', String(there.length - kills))),
+      score === null ? el('span', 'none', '–') : WDW.badge(WDW.letter(score), score), cell(amount, fast === null ? '–' : whole(fast)), cell('Gold', WDW.money(gold)), cell('Deaths', pulls.length ? String(pulls.reduce((sum, p) => sum + p.deaths.length, 0)) : '–'));
+    line.title = 'Open this raid';
+    return line;
+  });
+  const rest = rows.slice(RECENT);
+  for (const line of rest) line.hidden = true;
+  const more = press('quiet all', () => { for (const line of rest) line.hidden = false; more.remove(); rest[0].focus({ preventScroll: true }); }, `Show all ${rows.length} raids`);
+  return [el('p', 'note', 'The grade and the rest are for the whole raid. Click one to open it.'), heads('Raid', 'Kills, wipes', 'Grade', `${amount} a second`, 'Gold spent', 'Deaths'), ...rows, ...(rest.length ? [more] : [])];
+}
+
+// `tabs` are [key, title, what draws it], one shown at a time. The one picked stays from character to character.
+let picked = '';
+function tabbed(tabs) {
+  const box = el('section', 'part'), panel = el('div'), row = el('div', 'char-tabs');
+  row.setAttribute('role', 'tablist');
+  row.setAttribute('aria-label', 'Raids or bosses');
+  panel.id = 'char-panel';
+  panel.setAttribute('role', 'tabpanel');
+  const buttons = tabs.map(([key, title]) => {
+    const b = press('', () => { picked = key; open(key); }, title);
+    b.id = 'char-tab-' + key;
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-controls', panel.id);
+    return b;
+  });
+  const open = (key) => {
+    tabs.forEach(([own, , draw], i) => {
+      buttons[i].setAttribute('aria-selected', own === key);
+      buttons[i].tabIndex = own === key ? 0 : -1;
+      if (own === key) { panel.replaceChildren(...draw()); panel.setAttribute('aria-labelledby', buttons[i].id); }
+    });
+  };
+  row.addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    const next = buttons[(buttons.indexOf(document.activeElement) + step + buttons.length) % buttons.length];
+    next.click();
+    next.focus();
+  });
+  row.append(...buttons);
+  box.append(row, panel);
+  open(tabs.some(([key]) => key === picked) ? picked : tabs[0][0]);
+  return box;
+}
+
 function hero(name, face, raids, nights) {
   const isMine = mine().includes(name), guild = guildOf(raids), score = nights && scoreOf(nights.flatMap((n) => n.pulls)), color = face ? (WDW.CLASSES[face.className] || {}).color : '';
   const title = el('h2', 'who', name), icon = face && WDW.specIcon(face.className, face.spec), level = nights && nights.map((n) => n.gear).filter(Boolean).at(-1);
@@ -297,22 +352,26 @@ function sections(name, nights, looks) {
   }
   if (records.length) out.push(WDW.section('Records', '', el('div', 'char-records', ...records)));
 
-  // Bosses
+  // The raids they were in, and their best on each boss, one of the two at a time
+  const cell = (label, text) => { const c = el('span', '', text); c.dataset.of = label; return c; }, amount = healer ? 'Healing' : 'Damage';
+  const heads = (...names) => el('div', 'char-boss heads', el('span'), ...names.map((text) => el('span', '', text)));
+  const tabs = [['raids', 'Recent raids', () => raidRows(name, nights, rate, cell, amount, heads)]];
   const bosses = new Map();
   for (const p of pulls) { const key = p.enc || p.boss; if (!bosses.has(key)) bosses.set(key, []); bosses.get(key).push(p); }
   if (bosses.size) {
     const rows = [...bosses.values()].map((own) => {
       const won = own.filter((p) => p.kill), known = own.filter((p) => p.score !== undefined), best = known.length ? top(known, 'score') : null, quick = won.length ? Math.min(...won.map((p) => p.seconds)) : null;
       const most = top(won.length ? won : own, rate), died = own.reduce((sum, p) => sum + p.deaths.length, 0), open = best || most;
-      const cell = (label, text) => { const c = el('span', '', text); c.dataset.of = label; return c; };
       const line = press('char-boss', () => openRaid(open.raid, name, open.i, open.sheet), WDW.faceOf(own[0].enc), el('b', 'boss', own[0].boss),
         el('span', 'won', el('b', 'killed', String(won.length)), ' ', el('b', 'wiped', String(own.length - won.length))),
-        best ? WDW.badge(WDW.letter(best.score), best.score) : el('span', 'none', '–'), cell(healer ? 'Healing' : 'Damage', whole(most[rate])), cell('Fastest', quick === null ? '–' : WDW.clock(quick)), cell('Deaths', String(died)));
+        best ? WDW.badge(WDW.letter(best.score), best.score) : el('span', 'none', '–'), cell(amount, whole(most[rate])), cell('Fastest', quick === null ? '–' : WDW.clock(quick)), cell('Deaths', String(died)));
       line.title = best ? 'Open the best graded pull' : 'Open the pull';
       return { line, kills: won.length, pulls: own.length, last: own.at(-1).at };
     }).sort((a, b) => b.kills - a.kills || b.pulls - a.pulls || b.last - a.last);
-    out.push(WDW.section('Bosses', 'Your best on each. Click one for the pull with the best grade.', el('div', 'char-boss heads', el('span'), el('span', '', 'Boss'), el('span', '', 'Kills, wipes'), el('span', '', 'Grade'), el('span', '', healer ? 'Healing a second' : 'Damage a second'), el('span', '', 'Fastest kill'), el('span', '', 'Deaths')), ...rows.map((r) => r.line)));
+    tabs.push(['bosses', 'Bosses', () => [el('p', 'note', 'Your best on each. Click one for the pull with the best grade.'),
+      heads('Boss', 'Kills, wipes', 'Grade', `${amount} a second`, 'Fastest kill', 'Deaths'), ...rows.map((r) => r.line)]]);
   }
+  out.push(tabbed(tabs));
 
   // What to work on, beside what kills them
   const pair = [], recent = rated.slice(-LATELY), sheet = recent.length ? recent.at(-1).sheet : '';
