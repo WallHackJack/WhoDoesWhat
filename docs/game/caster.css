@@ -1,5 +1,5 @@
 /* The player's own cast bar, and the mana bar's color. */
-#mycast{left:50%;transform:translateX(-50%);bottom:var(--castat,calc(620px*var(--s)));width:max(230px,calc(420px*var(--s)));height:max(24px,calc(32px*var(--s)));display:flex;gap:4px;opacity:0;pointer-events:none;filter:drop-shadow(0 2px 5px #000c)}
+#mycast{left:50%;transform:translateX(-50%);bottom:calc((var(--castat,620px) - var(--low)*1px)*var(--s));width:max(230px,calc(420px*var(--s)));height:max(24px,calc(32px*var(--s)));display:flex;gap:4px;opacity:0;pointer-events:none;filter:drop-shadow(0 2px 5px #000c)}
 #mycast i{flex:none;aspect-ratio:1;height:100%;background:#1a1228 center/114%;outline:1px solid #a58a52;border:1px solid #000}
 #mycast div{position:relative;flex:1;background:#0b0714e0;border:1px solid #000;outline:1px solid #a58a52;overflow:hidden}
 #mycast s{position:absolute;inset:0 auto 0 0;background:linear-gradient(#ffe58a,#f0a81c 45%,#a8620a 90%,#d08a18)}#mycast.channel s{background:linear-gradient(#b6f5b0,#48c455 45%,#1c7a2b 90%,#35a044)}#mycast.done s{background:linear-gradient(#d6ffd0,#5fe070 45%,#2a9a3c)}#mycast.bad s{background:linear-gradient(#ff8a7a,#d02a20 45%,#7a0f0c)}
