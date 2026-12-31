@@ -6,7 +6,7 @@
 'use strict';
 const BASE = 1244; // base mana, which most druid costs are a share of
 const D = G.DRUID = {
-  hp: 7318, mana: 4804, base: BASE, gain: 23, wisdom: 59, // mana a second in a fight, and what a Judgement of Wisdom gives
+  hp: 7318, mana: 4804, base: BASE, gain: 23, // mana a second in a fight, without Judgement of Wisdom (sim.js)
   bear: { hp: 2395, soak: .68, white: 200, every: 2.5 }, cat: { white: 154, every: 1 }, // soak: what its armor (7,477) lets through of what leather does
   crits: 2.12, ticks: 2.22, // how much a crit does, of a hit and of a bleed's tick
   frenzied: 175, // health of each rage of Frenzied Regeneration (1,175 a second in the logs with 10 at most)
@@ -98,7 +98,7 @@ G.druidSpec = (s) => ({
 });
 const FORMS = { cat: 'Cat Form', bear: 'Dire Bear Form' };
 G.druidSim = (g, s, { talents: T, start = '', crit, might }) => {
-  const { raid, me, units, living } = s, wise = raid.some((r, i) => i !== me && r.cls === 'Paladin'), stormy = raid.some((r, i) => i !== me && r.cls === 'Shaman' && r.role !== 'ranged'), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const { raid, me, units, living } = s, stormy = raid.some((r, i) => i !== me && r.cls === 'Shaman' && r.role !== 'ranged'), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   g.talents = T; g.living = living; g.hears.push((kind, o) => { if (kind === 'hit' && !o.tick) g.critted = o.big; });
   Object.assign(g, {
     // Into a form, or '' = out of all. Any shift frees them from a root. Furor keeps part of the energy a cat had, and of what would have come back since.
@@ -115,7 +115,7 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might }) => {
     grow(name, len, every, n, on) { const i = on === undefined ? me : on; g.hots = g.hots.filter((q) => q.name !== name || q.i !== i); g.hots.push({ name, i, next: g.t + every, every, to: g.t + len + .05, n }); if (i === me) g.buff(name, len); },
     fallen: () => g.mates.findIndex((m, i) => i !== me && m.dead), raise() { const m = g.mates[g.fallen()]; if (m) { m.dead = null; m.hurt = .6; } },
   });
-  const flows = () => { if (Math.random() < 1 / 15 * (g.P.form === 'bear' ? 2.5 : 1) / 2 && g.t >= g.P.omen) { g.P.omen = g.t + 10; g.buff('Clearcasting', 15); } if (wise && Math.random() < .3) g.P.mana = Math.min(D.mana, g.P.mana + D.wisdom); };
+  const flows = () => { if (Math.random() < 1 / 15 * (g.P.form === 'bear' ? 2.5 : 1) / 2 && g.t >= g.P.omen) { g.P.omen = g.t + 10; g.buff('Clearcasting', 15); } };
   const free = (a) => a.clear && g.P.buffs.Clearcasting, poised = (a) => a.power === 'energy' && g.P.buffs.Poised, physical = (by) => !(G.boss.dark && G.boss.dark.test(by)) && !/Blizzard|Snowdrift/.test(by);
   return G.caster(g, s, {
     crit, might, reset(P) { P.form = ''; P.kept = null; P.maul = false; P.omen = -99; P.turned = -99; g.hots = []; g.storm = null; P.buffs['Gift of the Wild'] = { from: g.t, to: g.t + 3600 }; if (start) g.shift(start); P.turned = -99; },
@@ -129,7 +129,6 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might }) => {
     swings: () => (g.P.casting ? null : g.P.form === 'cat' ? { hands: [['mh', D.cat.every, D.cat.white, .08]] } : g.P.form === 'bear' ? { hands: [['mh', D.bear.every, D.bear.white, .08]] } : { hands: [['mh', 3, 120, .08]] }),
     swing(k, u) { if (g.P.form !== 'bear' || !g.P.maul) return false; g.P.maul = false; g.strike('Maul', g.maul || 428, { times: 2.3 }); g.give('rage', 5); return true; },
     struck() { flows(); if (g.P.form === 'bear') g.give('rage', 12 + (g.critted && T.frenzy ? 5 : 0)); /* a guess, 12 a swing */ if (stormy && Math.random() < .13) { const big = Math.random() < .4; g.deal(g.P.foe, 182 * g.roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } },
-    landed(u, name, o) { if (!o.school && wise && Math.random() < .3) g.P.mana = Math.min(D.mana, g.P.mana + D.wisdom); },
     tick(t) {
       const P = g.P; if (t < 0 && P.form === 'cat' && P.energy >= 100 && !P.buffs.Poised) g.buff('Poised', 1e9); for (const w of g.wounds) { for (const k of ['rip', 'rake']) if (w[k]) w[k].n = w[k].size() * might(w[k].name); for (const k of ['faerie', 'roar']) if (w[k] && t > w[k].to) delete w[k]; }
       for (const q of g.hots) if (t >= q.next && t <= q.to) { q.next += q.every; to(g, q.i, q.n, q.name); } g.hots = g.hots.filter((q) => t <= q.to); if (g.storm && t > g.storm.to) g.storm = null;

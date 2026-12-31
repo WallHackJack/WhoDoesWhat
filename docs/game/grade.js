@@ -33,9 +33,9 @@ G.record = (g) => {
   g.hears.push(hear);
   // Buffs and debuffs are looked at every frame: a new one over a running one goes on as the same, as in a log.
   const keep = (key, name, on, q) => { const a = l.live.get(key); if (q) { if (a) a.ends = q.to; else { const b = { on, by: ME, spell: idOf(name), from: g.t, ends: q.to }; l.live.set(key, b); l.auras.push(b); } } else if (a) { a.to = Math.min(g.t, a.ends); l.live.delete(key); } };
-  const own = G.spec.grade || { wounds: {}, gear: [] }, BLEEDS = own.wounds; let had = new Set();
+  const own = G.spec.grade || { wounds: {}, gear: [] }, BLEEDS = own.wounds, WISE = !!G.spec.powers.mana; let had = new Set();
   const watch = () => {
-    if (g.t < 0 && !g.over) return; g.wounds.forEach((w, u) => { for (const k in BLEEDS) if (w[k] || l.live.has(k + u)) keep(k + u, BLEEDS[k], guid(u), w[k]); });
+    if (g.t < 0 && !g.over) return; g.wounds.forEach((w, u) => { for (const k in BLEEDS) if (w[k] || l.live.has(k + u)) keep(k + u, BLEEDS[k], guid(u), w[k]); if (WISE && (g.judged(u) || l.live.has('wise' + u))) keep('wise' + u, 'Judgement of Wisdom', guid(u), g.judged(u) ? { to: g.t + 20 } : null); });
     for (const n in g.P.buffs) { had.add(n); keep(n, n, ME, g.P.buffs[n]); } for (const n of had) if (!g.P.buffs[n]) keep(n, n, ME, null);
     if (g.P.dead && !l.dead) l.dead = { who: ME, t: g.t };
     // who else was near enough to swing at them: that is how a log tells when a boss could be reached

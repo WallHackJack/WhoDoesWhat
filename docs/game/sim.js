@@ -48,8 +48,11 @@ G.sim = (plan, how) => {
   const deal = (u, n, name, { big = false, tick = false, extra = false } = {}) => {
     n = Math.round(n * b.takes(u)); if (n < 1 || units[u].live && !g.up(units[u])) return;
     g.done[me] += n;
-    tell({ u, n, name, big, tick, mine: true }); hear('hit', { u, n, name, big, tick, extra }); harmed(u, n);
+    tell({ u, n, name, big, tick, mine: true }); hear('hit', { u, n, name, big, tick, extra }); if (!tick && !extra && S.powers.mana && g.judged(u) && Math.random() < WISDOM.often) g.P.mana = Math.min(g.most('mana'), g.P.mana + WISDOM.mana); harmed(u, n);
   };
+  // Judgement of Wisdom is on a boss from a few seconds in, for as long as a paladin of the raid lives: about every other direct hit gives mana back.
+  const paladins = raid.map((r, i) => i).filter((i) => i !== me && raid[i].cls === 'Paladin'), WISDOM = { often: .5, mana: 59, from: 3 }; // 48% to 54% of the hits in two evenings' logs, nothing for damage over time
+  g.judged = (u) => g.t > WISDOM.from && (!u || !!units[u].main) && paladins.some((i) => !g.mates[i].dead);
   const miss = (u, name, how) => { tell({ u, word: how, name, mine: true }); hear('miss', { u, name, how }); };
   const behind = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(g.P.z - b.z), g.P.x - b.x), b.f) > PI / 2; }, facing = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(b.z - g.P.z), b.x - g.P.x), g.P.f) < PI / 2; };
   const far = (u) => { const b = g.state(units[u], g.t); return Math.hypot(b.x - g.P.x, b.z - g.P.z); };

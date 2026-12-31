@@ -31,8 +31,9 @@ G.menu = async (load) => {
   const rank = (r) => { const s = G.spec, role = r.role === s.role; return role && r.cls === s.cls ? (r.spec === s.spec ? 0 : 1) : role ? 2 : r.role === 'healer' || s.role === 'healer' ? 4 : 3; };
   // The raiders as they will be, with the one whose place it is in gold
   const people = () => {
-    pull = form.fill.value === 'guild' && guild && guild.people.length ? G.fillWith(own, guild.people, kept.seed) : own;
-    const l = pull.raid, free = l.map((r, i) => i).filter((i) => l[i].role !== 'tank'), named = free.find((i) => l[i].name === kept.name), at = named ?? (kept.name && free.includes(kept.slot) ? kept.slot : free.slice().sort((a, b) => rank(l[a]) - rank(l[b]))[0]);
+    const mixed = form.fill.value === 'guild' && guild && guild.people.length, free = own.raid.map((r, i) => i).filter((i) => own.raid[i].role !== 'tank'), first = free.slice().sort((a, b) => rank(own.raid[a]) - rank(own.raid[b]))[0];
+    pull = mixed ? G.fillWith(own, guild.people, kept.seed, first) : own; // the raid of guild members is made around the player in that place, so it is offered first there
+    const l = pull.raid, named = free.find((i) => l[i].name === kept.name && (!mixed || i === kept.slot)), at = named ?? (kept.name && !mixed && free.includes(kept.slot) ? kept.slot : first);
     const box = $('raiders'); box.textContent = ''; box.classList.toggle('many', l.length > 10);
     l.forEach((r, i) => { const tank = r.role === 'tank', t = el(tank ? 'span' : 'label', tank ? 'tank' : ''); t.style.setProperty('--c', r.color); t.title = tank ? `${r.name}, ${WDW.specName(r.cls, r.spec)}: a tank stays` : `${r.name}, ${WDW.specName(r.cls, r.spec)}`; if (!tank) { const q = Object.assign(el('input'), { type: 'radio', name: 'who', value: i, checked: i === at }); q.setAttribute('aria-label', `Replace ${t.title}`); t.append(q); } t.append(img(WDW.CLASSES[r.cls].specs[r.spec] ? icon(r.cls, r.spec) : `../art/icons/${WDW.specIcon(r.cls, Object.keys(WDW.CLASSES[r.cls].specs)[0])}.webp`), el('b', '', r.name)); if (tank) t.append(img('../art/ui/tank.webp')); box.append(t); });
     $('again').hidden = form.fill.value !== 'guild'; go.disabled = false;
