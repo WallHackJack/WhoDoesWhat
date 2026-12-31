@@ -17,7 +17,7 @@ const deeds = () => { const F = R.fight, D = F.D; if (known && known.F === F) re
   const from = (m, name, t, most, to) => { const l = m.press.get(name) || []; for (let n = l.length - 1; n >= 0; n--) { const q = l[n]; if (to !== undefined && q.to !== undefined && q.to !== null && q.to >= 0 && q.to !== to) continue; if (q.held ? t >= q.s && t <= q.e + 1 : !q.cut && q.e <= t + .06 && t - q.e < most) return q; } return null; }, beside = (m, t) => m.all.find((q) => !q.cut && !q.held && Math.abs(q.e - t) < .12);
   for (const h of D.hits) { const m = per[h[1]]; if (!m || h[4] > 3) continue; const name = D.spells[h[6]], blow = R.slashes && R.slashes.takes(h), tick = h[4] & 2; m.did.add(name); if (!tick) m.hits.push(h[0]); if (blow) { m.blows.push(h[0]); const q = from(m, name, h[0], .5); if (q) q.blow = true; continue; }
     const q = from(m, name, h[0], 1.7) || (tick ? null : beside(m, h[0])); if (!q || tick && !q.held) { if (!tick) air.set(h, 0); continue; } const a = F.at(F.raid[h[1]].g, h[0]), b = F.at(F.units[h[7]].g, h[0]), d = Math.hypot(a.x - b.x, a.z - b.z);
-    const fly = q.held ? Math.max(.2, Math.min(Math.max(.3, Math.min(.95, d / 32)), h[0] - q.s - .1)) : h[0] - q.e > .25 ? h[0] - q.e : d > 10 ? .16 : .1; air.set(h, fly); if (h[0] < q.first) { q.first = h[0]; q.air = fly; } }
+    const toss = R.gadgets && R.gadgets.flight(h), fly = toss ? toss : q.held ? Math.max(.2, Math.min(Math.max(.3, Math.min(.95, d / 32)), h[0] - q.s - .1)) : h[0] - q.e > .25 ? h[0] - q.e : d > 10 ? .16 : .1; air.set(h, fly); if (h[0] < q.first) { q.first = h[0]; q.air = fly; } }
   for (const h of D.heals) { const m = per[h[1]]; if (!m) continue; const name = D.spells[h[4]] || h[4], q = from(m, name, h[0], .3, h[2]) || from(m, name, h[0], .06); m.did.add(name); air.set(h, q ? .24 : 0); if (q && h[0] < q.first) { q.first = h[0]; q.air = .24; } }
   for (const h of D.hurt) if (per[h[1]] && h[2] > F.raid[h[1]].max * .12) per[h[1]].hurt.push(h[0]);
   for (const m of per) { const l = []; for (const q of m.all) { if (q.blow || q.cut && !q.held) continue; const slow = q.e - q.s > .3; if (q.held) { const r = BEAM.test(q.name) && q.first < 1e9 ? Math.max(q.s + .1, q.first - .7) : q.s + .15; if (q.e > r) l.push([q.s - .2, r, q.e]); continue; } if (q.air === null && !slow && !m.did.has(q.name) && !(q.to >= 0)) continue; const r = q.air === null ? q.e : q.first - q.air; l.push([Math.min(slow ? q.s : 1e9, r - .42), r, r]); }
@@ -35,6 +35,7 @@ R.raidFx = function (t, ctx, pick, { marks, glow, ...more }) {
     const r = raid[h[1]], p = ps[h[1]], c = SCHOOL[h[3]], u = units[h[7]], b = ctx.u[h[7]], hx = b.x + Math.cos(b.f) * u.reach * .28, hz = b.z - Math.sin(b.f) * u.reach * .28, d = Math.hypot(p.x - b.x, p.z - b.z), s = t - h[0], sel = pick < 0 ? .35 + .65 * soft : pick === h[1] ? 1 : Math.min(.35, 3 / Math.max(1, crowd)), big = h[5] ? 1.5 : 1, wide = Math.min(2.4, u.reach * .4), ty = Math.max(1.2, u.tall * (.29 + hash(h[0]) * .2)) + F.lift(h[7], t), sx = hx + (hash(h[0] + .3) - .5) * wide, sz = hz + (hash(h[0] + .6) - .5) * wide;
     if (R.hunter && R.hunter.takes(h)) continue;
     if (R.slashes && R.slashes.takes(h)) continue;
+    if (R.gadgets && R.gadgets.takes(h)) continue;
     if (u.hide || h[4] > 3 || h[1] !== pick && skip(h)) continue;
     if (h[6] === HOLYFLOOR) { if (!R.patches && s > -.4 && s < .45) marks.put(p.x, p.z, 8, 3, '#ffc93c', .22 * sel * (1 - Math.abs(s) * 2)); continue; }
     if (h[6] === CLAP && s > 0 && s < .5) marks.put(p.x, p.z, 8, 4, '#9fd4ff', 1 - s * 2, ease(s * 2.4));
@@ -46,6 +47,7 @@ R.raidFx = function (t, ctx, pick, { marks, glow, ...more }) {
   }
   if (R.hunter) R.hunter.arrows(t, ctx, pick, { marks, glow, ...more });
   if (R.slashes) R.slashes.run(t, ctx, pick, { marks, glow, ...more });
+  if (R.gadgets) R.gadgets.run(t, ctx, pick, { marks, glow, ...more });
   for (const h of slice(D.heals, t - .8, t + .7)) { if (h[3] < 90) continue; const p = ps[h[2]], o = ps[h[1]], s = t - h[0], sel = pick < 0 || pick === h[1] || pick === h[2] ? 1 : .35;
     const air = airOf(h, .55), a = h[1] !== h[2] && s < 0 && s > -air && leaves(h[1], o, p.x, p.z); if (a) for (let i = 0; i < 7; i++) { const u = (s + air) / air - i * .03; if (u > 0) glow.put(lerp(a[0], p.x, u), lerp(a[1], 2.4, u) + Math.sin(u * PI) * 2.4, lerp(a[2], p.z, u), 1.1 - i * .1, '#c8ff9a', .7 * sel); }
     if (s >= 0 && s < .8) for (let i = 0; i < 9; i++) { const a = hash(i + h[0]) * 6.283; glow.put(p.x + Math.cos(a) * 1.1, .4 + s * 4 + hash(i) * 1.4, p.z + Math.sin(a) * 1.1, .55, '#d6ff8a', .8 * sel * (1 - s / .8)); } }

@@ -97,6 +97,7 @@ R.view2d = async function (cv) {
       for (const [x, y, z, s, r, col] of bits) { const [px, py] = proj(x, y, z); if (s > .02) rock(px, py, s * K * .9, r, col); }
       for (const [, x, y, z, s, tt, col] of balls) { const [gx, gy] = proj(x, 0, z), [px, py] = proj(x, y, z); c.fillStyle = '#04102a77'; c.beginPath(); c.ellipse(gx, gy, s * K, s * K * .8, 0, 0, 7); c.fill(); rock(px, py, s * K * (.9 + y * .035), tt * 5, col); }
       const tint = F.tint(t); if (tint && tint[1] > .003) { c.globalAlpha = tint[1]; c.fillStyle = tint[0]; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+      if (R.gadgets) R.gadgets.flat(c, t, ctx, pick, proj, (i) => rad * (i === pick ? 1.36 : 1));
       if (R.slashes) R.slashes.flat(c, t, ctx, pick, proj, (i) => rad * (i === pick ? 1.36 : 1));
       dust.end(); glow.end();
       // which way north is, and how far ten yards are

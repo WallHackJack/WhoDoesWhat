@@ -61,7 +61,7 @@ globalThis.REPLAY = globalThis.REPLAY || {};
     // A mistake in one picture must not stop the rest.
     const said = new Set(), careful = (name, otherwise) => { const f = R.fight[name]; if (f) R.fight[name] = (...a) => { try { return f(...a); } catch (e) { if (!said.has(name + e.message)) { said.add(name + e.message); console.error(`${fight}, ${name}:`, e); } return otherwise; } }; };
     for (const [name, otherwise] of [['effects', undefined], ['tint', null], ['lift', 0], ['dragged', false], ['raised', 0]]) careful(name, otherwise);
-    for (const file of ['ground.js', 'hunters.js', 'owed.js', 'slashes.js', 'shields.js', 'pump.js', 'warn.js']) await load(file).catch(console.error);
+    for (const file of ['ground.js', 'hunters.js', 'owed.js', 'slashes.js', 'gadgets.js', 'shields.js', 'pump.js', 'warn.js']) await load(file).catch(console.error);
     for (const file of ['beat.js', 'raidfx.js', 'room2d.js', 'view2d.js', 'main.js']) await load(file);
     if (!R.debug) throw new Error('main.js did not run');
     // How far down the fights to pick from reach, for what the player puts in the same corner (deaths.js).
