@@ -15,6 +15,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
 
 (G.BOSSES = G.BOSSES || {}).chillhowl = {
   enc: ENC, id: 'chillhowl', name: 'Chillhowl', raid: 'Barrow Deeps', files: [], reach: 11, dist: 22, // melee hits on him land from up to 11 yards off his middle; he is tall, so the camera begins further back
+  live: /^(Snowlder Toss|Stalagmite Upheaval|Furious Smash)$/, avoid: /^Snowdrift$/, // for healers: aimed by the game itself, and what nobody does who knows better (healing.js)
   colors: { 'Rime Slam': '#58c8e8', 'Furious Smash': '#ff5a3c', 'Frigid Squall': '#7aa8ff', 'Snowlder Toss': '#d5e4f5' },
   art: { 'Snowlder Toss': 1302846, 'Stalagmite Upheaval': 1305105, 'Frigid Squall': 1302882, 'Blizzard': 1279949, 'Furious Smash': 1304936, 'Snowdrift': 12579, 'Rime Slam': 1302623 },
   ground: () => 0,
@@ -32,7 +33,8 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     const main = { Mage: 'Arcane Blast', Warlock: 'Shadow Bolt', Hunter: 'Auto Shot', Priest: 'Smite' }, hits = [], casts = [], hurt = [], cast = (s, e, n) => casts.push([s, 'start', n, 0, null], [e, 'done', n, 0, null]);
     G.CREW.forEach(([cls, , role, dps], i) => { const step = role === 'melee' ? .9 : role === 'tank' ? 1.5 : 1.9, each = (dps || 330) * step * .82; for (let t = 1.5 + i * .13; t < LEN; t += step * (.9 + R.hash(t + i) * .2)) if (!(role === 'melee' || role === 'tank') || !squalls.some((s) => t > s + 2 && t < s + 12)) hits.push([t, i, Math.round(each * (.7 + R.hash(t * 3 + i) * .6)), 1, 0, 0, spell(main[cls] || 'Melee'), 0]); });
     for (const t of rimes) cast(t - 1, t, 'Rime Slam'); for (const t of spikes) casts.push([t, 'done', 'Stalagmite Upheaval', 0, null]); for (const t of tosses) casts.push([t, 'done', 'Snowlder Toss', 0, null]); for (const s of squalls) { casts.push([s, 'done', 'Frigid Squall', 0, null]); cast(s + 10, s + 11, 'Furious Smash'); } casts.sort((a, b) => a[0] - b[0]);
-    for (let t = 2; t < LEN; t += 2.4) if (!out(t)) hurt.push([t, 0, 1800, 0, 0, 0]);
+    for (let t = 2, k = 0; t < LEN; t += 2.8, k++) if (!out(t)) hurt.push(k % 4 === 3 ? [t, 0, 1793, spell('Rime Slam'), 0, 0] : [t, 0, 900 + 700 * R.hash(t), 0, 0, 0]);
+    for (const s of squalls) for (let k = 0; k < 4; k++) G.CREW.forEach((_, i) => hurt.push([s + 3 + k * 2 + i * .02, i, 430, spell('Blizzard'), 0, 0]));
     // whom the stalagmites came for, and who got it wrong: one at every other boulder, two in a Smash
     spikes.forEach((t, i) => { hurt.push([t + .75, 2 + i % 3, 1170, spell('Stalagmite Upheaval'), 0, 0], [t + 2.7, 5 + (i * 2) % 5, 1170, spell('Stalagmite Upheaval'), 0, 0]); }); tosses.forEach((t, i) => { if (i % 2) hurt.push([t + 1.8, 5 + (i * 3) % 5, 3100, spell('Snowlder Toss'), 0, 0]); }); squalls.forEach((s, i) => { for (const n of [3 + i, 9 - i]) hurt.push([s + 11, n, 2600, spell('Furious Smash'), 0, 0]); });
     return { id: 'chillhowl', name: 'Chillhowl', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Chillhowl', max: 533456, from: 0, to: LEN, died: true, at: rows(bossAt, (t) => { const [x, z] = bossAt(t); return Math.atan2(z - 40, -10 - x) + PI; }) }], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras: [] };
@@ -75,19 +77,19 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
       return p;
     }
     // A raider hit by a stalagmite. Nobody can step out of it, so even the flawless are hit, but it kills none of them.
-    const struck = (i, n) => { if (i === me) return wound(n * soak(), 'Stalagmite Upheaval', true); const m = g.mates[i], k = n * soak(); if (m.dead) return; tell({ mate: i, n: Math.round(k), name: 'Stalagmite Upheaval', big: true }); if (random) m.hurt = Math.min(flawless ? .6 : .97, m.hurt + k / raid[i].max); };
+    const struck = (i, n) => { if (i === me) return wound(n * soak(), 'Stalagmite Upheaval', true); const m = g.mates[i], k = n * soak(); if (m.dead) return; if (g.spec.harm && g.spec.harm(i, k / Math.min(6500, raid[i].max), 'Stalagmite Upheaval', true)) return; tell({ mate: i, n: Math.round(k), name: 'Stalagmite Upheaval', big: true }); if (random) m.hurt = Math.min(flawless ? .6 : .97, m.hurt + k / raid[i].max); };
     function tick(t) {
       const P = g.P, b = g.boss;
       for (const q of g.tosses) {
         if (!q.aim && t >= q.t - .7) { q.aim = true; const l = living(), far = l.filter((i) => dist(pos(i), b) > 12); if (random || !l.includes(q.who)) q.who = l.length ? any(far.length ? far : l) : me; }
-        if (!q.out && t >= q.t) { q.out = true; const p = pos(q.who); q.x = p.x; q.z = p.z; q.from = { x: b.x + Math.cos(b.f) * 1.5, z: b.z - Math.sin(b.f) * 1.5 }; q.land = q.t + cl(dist(p, b) / 15, .9, 3); q.bad = flawless ? [] : clumsy(q, q.bad.length); }
+        if (!q.out && t >= q.t) { q.out = true; const p = pos(q.who); q.x = p.x; q.z = p.z; q.from = { x: b.x + Math.cos(b.f) * 1.5, z: b.z - Math.sin(b.f) * 1.5 }; q.land = q.t + cl(dist(p, b) / 15, .9, 3); q.bad = flawless ? [] : clumsy(q, q.bad.length); if (near(P, q, BLAST)) g.asked('Snowlder Toss', { to: q.land + .05 }); }
         if (q.out && !q.hit && t >= q.land) { q.hit = true; if (near(P, q, BLAST)) { wound(3535 * soak(), 'Snowlder Toss', true); thrown(q, 11, .8); } for (const i of q.bad) { wrong(i, .55, 'Snowlder Toss'); const m = g.mates[i]; if (random && !m.dead) { const d = dist(m, q) || 1; m.fly = { t, x: (m.x - q.x) / d * 9, z: (m.z - q.z) / d * 9 }; } } g.shake = { at: g.now, k: .45 }; }
       }
       for (const q of g.spikes) {
         if (!q.up && t >= q.t) { const l = living(), picks = []; for (const i of q.who) { const free = l.filter((k) => !picks.includes(k)); if (!free.length) break; picks.push(random || !free.includes(i) ? any(free) : i); } q.up = picks.map((who) => ({ who, from: { x: b.x, z: b.z }, to: q.t + .15 + dist(pos(who), b) / 10 })); }
         for (const u of q.up || []) if (!u.hit && t >= u.to) { u.hit = true; const p = pos(u.who); u.x = p.x; u.z = p.z; for (const i of living()) if (i === u.who) struck(i, 1340); else if (near(pos(i), u, SPIKE)) struck(i, 1675); }
       }
-      const s = squall(t); if (s) { const cold = near(P, b, PULL); if (cold) P.ills.Blizzard = { from: s.t, to: s.e, art: 1279949 }; else delete P.ills.Blizzard; if (s.n < 4 && t >= s.t + 2 + s.n * 2) { s.n++; if (cold) wound(584 * soak(), 'Blizzard'); } }
+      const s = squall(t); if (s) { const cold = near(P, b, PULL); if (cold && !s.asked) { s.asked = true; const q = g.smashes.find((w) => w.t > s.t); if (q) g.asked('Frigid Squall', { to: q.t + .05, by: ['Furious Smash'] }); } if (cold) P.ills.Blizzard = { from: s.t, to: s.e, art: 1279949 }; else delete P.ills.Blizzard; if (s.n < 4 && t >= s.t + 2 + s.n * 2) { s.n++; if (cold) wound(584 * soak(), 'Blizzard'); } }
       for (const q of g.smashes) {
         if (!q.hit && t >= q.t) { q.hit = true; q.x = b.x; q.z = b.z; if (near(P, q, SMASH)) wound(2977 * soak(), 'Furious Smash', true); for (const i of flawless ? [] : clumsy(q, q.bad.length)) wrong(i, .42, 'Furious Smash'); }
       }
