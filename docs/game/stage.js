@@ -5,7 +5,7 @@
 const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its light, and what drifts through the air
   sonya: { model: 'sonya', acts: [['veil', .2, 2.2], ['slashR', .5, 0], ['fan', .6, 0]], key: '#e9dcff', rim: '#c04dff', floor: '#6a2ac0', air: '#d58aff', rise: .5, turn: -.95, size: 2.75 },
   chillhowl: { model: 'yeti', acts: [['roar', .4, 2.4], ['slam', 1.1, 0]], key: '#f2f8ff', rim: '#4fb4ff', floor: '#2a6ab8', air: '#e8f6ff', rise: -1.1, turn: -.95, size: 3.5 },
-  tangleclaw: { model: 'elder', acts: [['summon', 1.1, 0], ['gather', .4, 2.4], ['swipeR', .5, 0]], key: '#ffe6c8', rim: '#5fe07a', floor: '#6a4a26', air: '#ffb46a', rise: .6, turn: -.95, size: 2.6 },
+  tangleclaw: { model: 'elder', acts: [['summon', 1.1, 0], ['gather', .4, 2.4], ['swipeR', .5, 0]], key: '#ffe6c8', rim: '#5fe07a', floor: '#6a4a26', air: '#ffb46a', rise: .6, turn: -.95, size: 3.9 },
 };
 G.stage = (cv, load) => {
   let gl = null, scene, cam, air, lights, floor, now = null, asked = 0, over = false, W = 0, H = 0; const made = {}, mouse = { x: 0, y: 0, a: 0, b: 0 }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
