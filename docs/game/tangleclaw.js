@@ -18,6 +18,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
   enc: ENC, id: 'tangleclaw', name: 'Elder Tangleclaw', raid: 'Barrow Deeps', files: [], reach: 6.5, dist: 20, from: { 'Raging Rumbler': 'Raging Rumbler', 'Flame Nova': 'Fire Totem', 'Crushing Waters': 'Water Totem' },
   colors: { 'Chain Lightning': '#6fd0ff', 'Totemic Resurgence': '#ffb347' },
   art: { 'Chain Lightning': 10605, 'Flame Nova': 1298920, 'Crushing Waters': 1301177, 'Raging Rumbler': 1299020 },
+  live: /^(Chain Lightning|Flame Nova|Crushing Waters)$/, // for healers: aimed by the game itself (healing.js)
   ground: () => 0,
 
   // A pull nobody ever did, for a browser without one: his own timings.
@@ -52,8 +53,8 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
     const reset = () => { g.chains = plan.chains.map((q) => ({ ...q })); g.novas = []; g.gales = 0; g.loose = null; g.call = null; g.called = []; g.nth = 0; g.risen = false; g.nextCall = plan.summons[0] ? plan.summons[0].t : 14.2; for (const u of units) u.inside = u.who = undefined; free(me); };
     const free = (i) => { if (i === me) { delete g.P.held; delete g.P.ills['Crushing Waters']; } else if (g.mates[i]) g.mates[i].root = -99; };
     // Harm that comes to a teammate because something was left standing too long: that one is real, whatever the log says.
-    const worn = (i, share) => { const m = g.mates[i]; if (m.dead) return; m.hurt += share; if (m.hurt >= 1) m.dead = { t: g.t, kept: true }; };
-    const struck = (i, n, by) => { if (i === me) return wound(n * soak(), by, true); const m = g.mates[i], k = n * soak(); if (m.dead) return; tell({ mate: i, n: Math.round(k), name: by, big: true }); if (random) m.hurt = Math.min(flawless ? .6 : .97, m.hurt + k / raid[i].max); };
+    const worn = (i, share, by = 'Melee', n = share * raid[i].max) => { const m = g.mates[i]; if (m.dead) return; if (g.H) return g.H.hurt(i, n, by); /* a healer plays: real health (healing.js) */ m.hurt += share; if (m.hurt >= 1) m.dead = { t: g.t, kept: true }; };
+    const struck = (i, n, by) => { if (i === me) return wound(n * soak(), by, true); const m = g.mates[i], k = n * soak(); if (m.dead) return; if (g.H) return g.H.hurt(i, k, by); tell({ mate: i, n: Math.round(k), name: by, big: true }); if (random) m.hurt = Math.min(flawless ? .6 : .97, m.hurt + k / raid[i].max); };
 
     // ---- totems ----
     function summon(kinds, t) {
@@ -66,7 +67,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
       const c = g.call; if (c && !c.shown) { c.shown = true; boss.acts.push({ act: 'summon', t: c.t }); } if (c && t >= c.t) { g.call = null; summon(c.kinds, t); }
       for (const u of up(totems)) {
         const k = kindOf(u); if (k === 'Wind') { u.n = Math.max(0, Math.floor((t - u.from - 4) / 1.6)); continue; } if (t < u.next) continue; const n = u.n++;
-        if (k === 'Fire') { u.next += 3; u.acts.push({ act: 'pulse', t }); g.novas.push({ t, x: u.spot.x, z: u.spot.z, n }); for (const i of living()) if (i === me) wound((515 + 103 * n) * soak(), 'Flame Nova', n > 4); else worn(i, (515 + 103 * n) * .6 / raid[i].max); }
+        if (k === 'Fire') { u.next += 3; u.acts.push({ act: 'pulse', t }); g.novas.push({ t, x: u.spot.x, z: u.spot.z, n }); for (const i of living()) if (i === me) wound((515 + 103 * n) * soak(), 'Flame Nova', n > 4); else worn(i, (515 + 103 * n) * .6 / raid[i].max, 'Flame Nova', (515 + 103 * n) * soak()); }
         if (k === 'Earth') { u.next += 5; for (let j = 0; j < (n ? 1 : 4); j++) rise(u, j + n); }
         if (k === 'Water') { u.next += 12.2; bubble(t); }
       }
@@ -81,7 +82,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
         // the tanks pick up what runs loose, but not at once; what is after the player only if it is brought to them
         if (gone || u.who !== me && raid[u.who].role !== 'tank' && T.length && t > u.since + 7 || u.who === me && t > u.since + 6 && T.some((i) => dist(pos(i), u.spot) < 5)) { u.who = T.length ? any(T) : any(all.filter((i) => i !== me || !g.P.stealth)) ?? all[0]; u.since = t; u.mad = 0; }
         const p = pos(u.who), a = n * 2.4, gx = p.x + Math.cos(a) * 1.7, gz = p.z + Math.sin(a) * 1.7, d = dist(p, s); if (d > 3) { const w = Math.hypot(gx - s.x, gz - s.z) || 1, k = Math.min(w, 6 * dt) / w; [s.x, s.z] = keep(s.x + (gx - s.x) * k, s.z + (gz - s.z) * k, 0); s.v = 6; s.d += 6 * dt; } s.f = R.turn(s.f, Math.atan2(-(p.z - s.z), p.x - s.x), Math.min(1, dt * 8));
-        if (d < 4.5 && t >= u.next) { u.next = t + 1.8; u.acts.push({ act: 'hit', t }); if (u.acts.length > 12) u.acts.splice(1, 4); if (u.who === me) wound(370 * (.9 + Math.random() * .2), 'Raging Rumbler'); else if (raid[u.who].role !== 'tank' && !flawless) worn(u.who, .03); }
+        if (d < 4.5 && t >= u.next) { u.next = t + 1.8; u.acts.push({ act: 'hit', t }); if (u.acts.length > 12) u.acts.splice(1, 4); if (u.who === me) wound(370 * (.9 + Math.random() * .2), 'Raging Rumbler'); else if (raid[u.who].role !== 'tank' && !flawless) worn(u.who, .03, 'Raging Rumbler', 370); }
       });
     }
     g.hears.push((kind, o) => { if (kind !== 'hit') return; const u = units[o.u]; if (u && u.name === 'Raging Rumbler') { u.mad = (u.mad || 0) + o.n; if (u.mad > 900 && u.who !== me) { u.who = me; u.since = g.t; } } });
@@ -92,7 +93,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
       const log = random ? null : plan.bubbles.find((q) => Math.abs(q[0] - t) < 5), who = log && l.includes(log[1]) ? log[1] : any(l), p = pos(who); g.spawn(u, { x: p.x, z: p.z }); u.inside = who; u.next = t + 1.5;
       if (who === me) { const P = g.P; P.held = { to: t + 60, why: "You can't do that while stunned", y: 1.2 }; P.pushed = P.run = null; P.stealth = false; P.ills['Crushing Waters'] = { from: t, to: t + 60, art: 1301177, bare: true }; tell({ me: true, word: 'Held', name: 'Crushing Waters', big: true }); } else { g.mates[who].root = t + 60; tell({ mate: who, word: 'Held', name: 'Crushing Waters' }); }
     }
-    function drown(t) { for (const u of up(bubbles)) { const i = u.inside; if (!living().includes(i)) { g.slay(u); free(i); continue; } const p = pos(i); u.spot.x = p.x; u.spot.z = p.z; if (t >= u.next) { u.next += 1.5; if (i === me) wound(515 * soak(), 'Crushing Waters'); else if (t > u.from + 9) worn(i, .08); } } }
+    function drown(t) { for (const u of up(bubbles)) { const i = u.inside; if (!living().includes(i)) { g.slay(u); free(i); continue; } const p = pos(i); u.spot.x = p.x; u.spot.z = p.z; if (t >= u.next) { u.next += 1.5; if (i === me) wound(515 * soak(), 'Crushing Waters'); else if (g.H || t > u.from + 9) worn(i, .08, 'Crushing Waters', 515 * soak()); } } }
 
     // ---- Chain Lightning ----
     function chain(t) {
@@ -111,7 +112,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
       const dt = g.dt || 0, T = tanks(); if (T.length) { g.loose = null; if (g.gales > 14) worn(T.sort((a, b) => dist(pos(a), g.boss) - dist(pos(b), g.boss))[0], (g.gales - 14) * .012 * dt); return; }
       const l = living().filter((i) => i !== me || !g.P.stealth); if (!l.length) return; const b = g.loose || (g.loose = { x: g.boss.x, z: g.boss.z, f: g.boss.f, d: 0, v: 0, next: t + 1 }), who = l.reduce((m, i) => (dist(pos(i), b) < dist(pos(m), b) ? i : m)), p = pos(who), d = dist(p, b); b.v = 0;
       if (d > 4) { const k = Math.min(1, 8 * dt / d); [b.x, b.z] = keep(b.x + (p.x - b.x) * k, b.z + (p.z - b.z) * k, 1); b.v = 8; b.d += 8 * dt; } b.f = R.turn(b.f, Math.atan2(-(p.z - b.z), p.x - b.x), Math.min(1, dt * 8));
-      if (d < 6 && t >= b.next) { b.next = t + 1.8 / (1 + g.gales * .06); boss.acts.push({ act: Math.random() < .5 ? 'swipeL' : 'swipeR', t }); if (who === me) wound(2400 * (.9 + Math.random() * .2), 'Melee', true); else { tell({ mate: who, n: 2400, name: 'Melee', big: true }); worn(who, .4); } }
+      if (d < 6 && t >= b.next) { b.next = t + 1.8 / (1 + g.gales * .06); boss.acts.push({ act: Math.random() < .5 ? 'swipeL' : 'swipeR', t }); if (who === me) wound(2400 * (.9 + Math.random() * .2), 'Melee', true); else { tell({ mate: who, n: 2400, name: 'Melee', big: true }); worn(who, .4, 'Melee', 2400); } }
     }
     const where = (t, p) => { const l = g.loose; if (l) return Object.assign(p, { x: l.x, z: l.z, f: l.f, v: l.v, d: l.d }); const q = (g.chains || []).find((q) => q.set && !q.off && t > q.s && t < q.t + .4); if (q && q.who !== undefined) { const w = pos(q.who); p.f = R.turn(p.f, Math.atan2(-(w.z - p.z), w.x - p.x), cl((t - q.t + .5) / .4) * cl((q.t + .4 - t) / .25)); } return p; };
     function tick(t) { if (t < 0) return; calls(t); roll(t); drown(t); chain(t); rage(t); if (g.novas.length && t > g.novas[0].t + 2) g.novas.shift(); }

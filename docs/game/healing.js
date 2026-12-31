@@ -13,7 +13,7 @@
 const HEALS = { Priest: 'Flash Heal', Paladin: 'Flash of Light', Druid: 'Regrowth', Shaman: 'Lesser Healing Wave' };
 const EACH = 900, CAST = 1.8, SPARE = .95; // the other healers: a heal, how long it takes, how much of an even share of the damage they heal
 G.healing = (g, s, rules) => {
-  const { raid, me, plan, flawless, roll } = s, P = () => g.P, S = plan.names || [], LIVE = G.boss.live, AVOID = G.boss.avoid, healers = raid.map((_, i) => i).filter((i) => raid[i].role === 'healer' && i !== me), H = g.H = {};
+  const { raid, me, plan, flawless, roll } = s, P = () => g.P, S = plan.names || [], LIVE = typeof G.boss.live === 'function' ? G.boss.live(flawless || s.random) : G.boss.live, AVOID = G.boss.avoid, healers = raid.map((_, i) => i).filter((i) => raid[i].role === 'healer' && i !== me), H = g.H = {};
   const rows = (plan.hurt || []).filter((r) => r[2] > 0 && r[1] !== me && !(LIVE && LIVE.test(S[r[3]])) && !(flawless && AVOID && AVOID.test(S[r[3]]))).sort((a, b) => a[0] - b[0]);
   // What the others can heal: their share of what an even fight does to the raid
   const LEN = plan.len || 1, each = (flawless ? rows : plan.hurt || []).reduce((n, r) => n + (r[0] < LEN && r[1] !== me ? r[2] : 0), 0) / LEN * SPARE / (healers.length + 1); let at = 0, busy = [], sample = 0, cared = 0;

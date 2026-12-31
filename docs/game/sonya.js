@@ -18,7 +18,7 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
 // and five bleeds of 1,230, a beam 1,700 a second, a kick 970, the dark 142 a second, a Spirit's Sphere 475. A trap itself does nothing but root everybody within 4 yards for 6 seconds.
 
 (G.BOSSES = G.BOSSES || {}).sonya = {
-  // for healers (healing.js): live = what the game aims itself and so isn't taken from the log, after = what is left on a raider who was hit
+  // for healers (healing.js): live = what the game aims itself and so isn't taken from the log (or (calm) => that, calm = flawless or random), after = what is left on a raider who was hit
   live: /^(Shadow Barrage|Shadow Pool|Fan of Knives|Mark of the Raven)$/, after: { 'Fan of Knives': { n: 1150, every: 3, len: 15 } },
   enc: 3490, id: 'sonya', name: 'Sonya Darkhallow', raid: 'Barrow Deeps', files: ['fog.js'], reach: 6.5, plain: /Guardian/, dark: /^(Shadow|Mark of the Raven|Deepening)/, from: { 'Shadow Sphere': 'Spirit of Vengeance', 'Mark of the Raven': 'Guardian Effigy' },
   colors: { 'Shadow Barrage': '#e04dff', 'Enveloping Shadows': '#6a4dff', 'Fan of Knives': '#ff4a5e', 'Forceful Kick': '#ffb14a', 'Shadow Strike': '#b04dff' },
