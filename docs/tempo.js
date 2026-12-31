@@ -92,7 +92,6 @@ function track(look, className = '', reach = false, lasting = false) {
     box.append(lit);
   }
   for (const h of look.held) box.append(piece('held', h.from, h.to, seconds, h.says, `${h.spell}, ${clock(h.from)} to ${clock(h.to)}, ${h.graded ? 'and it can be dodged, so this time is graded' : "so this time isn't graded"}`));
-  for (const [a, b] of look.brief) box.append(piece('turned brief', a, b, seconds, 'Totems are the main target', `${clock(a)} to ${clock(b)}, so what is kept on the boss isn't counted`));
   return box;
 }
 
@@ -1430,10 +1429,10 @@ function whoseLane(look, says) {
     : look.bosses.flatMap((b) => look.main(b).map(([from, to]) => ({ name: b.name, kind: kindOf(b), from, to }))).sort((x, y) => x.from - y.from);
   // Adds the raid turns to for a while cut into the boss's own time.
   const cut = visits.length ? [...parts.flatMap((p) => WDW.spans.without([[p.from, p.to]], visits.map((v) => [v.from, v.to])).map(([from, to]) => ({ ...p, from, to }))), ...visits.map((v) => ({ ...v, kind: ' add' }))].sort((x, y) => x.from - y.from) : parts;
-  for (const { name, kind, from, to, short, says: about } of cut) {
+  for (const { name, kind, from, to, short, faces = [], says: about } of cut) {
     const part = piece('turn' + kind, from, to, seconds, name, about || `The main target ${clock(from)} to ${clock(to)}`);
-    // Short enough to fit: which Huntress it is, or just Avatar.
-    part.append(el('span', '', short || name.replace(/^Huntress | of Vengeance$/, '')));
+    // Short enough to fit: which Huntress it is, or just Avatar or Tangleclaw.
+    part.append(...faces.map((face) => WDW.addFace(face, 16)), el('span', '', short || name.replace(/^Huntress |^Elder (?=Tangle)| of Vengeance$/, '')));
     rail.append(part);
   }
   return [lane('Main target', '', rail, says)];

@@ -33,6 +33,16 @@ const TURNS = { 3342: ['Huntress Sylandris', 'Huntress Aelandra'], 3345: ['Ghara
 // row and that is all: grades still go by the boss (Jack, of Onyxia's guards).
 const VISITS = { 1084: { name: 'Onyxian Lair Guard', short: 'Lair Guards', says: 'Those with weapons go to them. Spells and arrows still reach Onyxia, so what is kept on a target is judged on her' } };
 WDW.visitsOf = function (detail) {
+  // The short-lived ones: a tank has no business leaving the boss for them, and nothing that works
+  // over time does anything to them (Jack; in three pulls every poison, bleed and Ignite was IMMUNE).
+  if (detail.enc in BRIEF) {
+    const all = WDW.focusOf(detail).filter((f) => f.brief).sort((a, b) => a.from - b.from), boss = (WDW.bossesOf(detail)[0] || { name: 'the boss' }).name;
+    return WDW.spans.union(all.map((f) => [f.from, f.to])).map(([from, to]) => {
+      const here = all.filter((f) => f.from >= from && f.to <= to);
+      return { name: BRIEF[detail.enc], short: BRIEF[detail.enc], from, to, faces: [...new Set(here.map((f) => f.name))].filter((name) => FACES[name]),
+        says: `${here.map((f) => `${f.name} ${clock(f.from)} to ${clock(f.to)}`).join(', ')}. They are immune to bleeds, poisons and other damage over time, and tanks stay on ${boss}. Nobody loses anything for what is on ${boss} meanwhile` };
+    });
+  }
   const v = VISITS[detail.enc], all = v ? [...detail.foes.values()].filter((f) => f.name === v.name).map((f) => ({ from: Math.max(0, f.from), to: f.died ?? detail.seconds, died: f.died })) : [];
   return WDW.spans.union(all.map((f) => [f.from, f.to])).map(([from, to]) => {
     const here = all.filter((f) => f.from >= from && f.to <= to), dead = here.filter((f) => f.died !== undefined).map((f) => clock(f.died)).sort();
@@ -44,6 +54,8 @@ WDW.visitsOf = function (detail) {
 // is on them): whoever hasn't got it is the main target, and with it on neither, both are, where
 // what is kept on either counts (Jack, of Sylvestris and Stormwraith).
 const TOGETHER = { 3340: { aura: "Elune's Grace", names: ['Sylvestris Dusksong', 'Stormwraith'] } };
+
+WDW.unbleedable = (detail, guid) => detail.enc in BRIEF && FOCUS[detail.enc].includes((detail.foes.get(guid) || {}).name);
 
 // Adds with a picture of their own (art/adds, by creature id), taken with the game's screenshots.
 const FACES = {
@@ -98,8 +110,8 @@ const MECHANICS = {
   ],
   // Elder Tangleclaw
   3486: [
-    add('Fire Totem', 'Pulses fire, harder every time: kill it first', { ...key, hue: '#d9512c' }), add('Wind Totem', 'He swings faster and faster while it stands', { ...key, hue: '#a678e0' }), add('Water Totem', 'Locks raiders in bubbles', { ...key, hue: '#3f93d4' }), add('Earth Totem', 'Calls Raging Rumblers', { ...key, hue: '#5f9e3d' }),
-    cast('Totemic Resurgence', 'All four totems at once, at 30%', key), boss('Furious Assault', "His attack speed from the Wind Totem", { on: 'Elder Tangleclaw', stacks: 21 }), on('Crushing Waters', 'In a bubble: break it'), add('Raging Rumbler', 'From the Earth Totem'), cast('Chain Lightning', 'Jumps to anyone within 5 yards'),
+    add('Fire Totem', 'Pulses fire, harder every time: kill it first', { ...key, hue: '#d9512c' }), add('Wind Totem', 'He swings faster and faster while it stands', { ...key, hue: '#a678e0' }), add('Water Totem', 'Locks raiders in bubbles', { ...key, hue: '#3f93d4' }), add('Earth Totem', 'Calls Raging Rumblers', { ...key, hue: '#5f9e3d' }), add('Raging Rumbler', 'The rock adds: four with each Earth Totem and one more every 5 seconds, until it dies and takes them all with it. The number is how many are up', { ...key, brood: 'Earth Totem', hue: '#b58a55' }),
+    cast('Totemic Resurgence', 'All four totems at once, at 30%', key), boss('Furious Assault', "His attack speed from the Wind Totem", { on: 'Elder Tangleclaw', stacks: 21 }), on('Crushing Waters', 'In a bubble: break it'), cast('Chain Lightning', 'Jumps to anyone within 5 yards'),
   ],
   // Del'lynar Songwood
   3487: [
@@ -445,6 +457,39 @@ function ownLane(look, r, who, label) {
   return lane(label || r.name, most ? plural(top, 'stack') : plural(mine.length, 'time'), box, r.says, r.spells);
 }
 
+// When something was summoned, in whole seconds of the server's clock: the end of its guid says so.
+// Null where a guid isn't the game's own.
+const born = (guid) => { const id = /^(?:Creature|Vehicle)-.*-([0-9A-F]{10})$/.exec(guid); return id ? parseInt(id[1].slice(-6), 16) & 0x7fffff : null; };
+// Those another add calls for as long as it stands: [[from, to]]. The log first names one when it
+// first hits or is hit, seconds late, so its guid counts from its parent's; and they go when it goes.
+function broodOf(detail, r) {
+  const parents = [...detail.foes].filter(([, f]) => f.name === r.brood);
+  return [...detail.foes].filter(([, f]) => f.name === r.name).map(([guid, f]) => {
+    const [id, parent] = parents.filter(([, p]) => p.from <= f.from + 1).sort((a, b) => b[1].from - a[1].from)[0] || [], after = parent && born(guid) !== null && born(id) !== null ? born(guid) - born(id) : -1;
+    const from = after >= 0 && after <= f.from - parent.from + 1.5 ? Math.min(f.from, parent.from + after) : f.from;
+    return [from, Math.max(f.died ?? (parent ? parent.died ?? detail.seconds : f.to), from + 0.5), f];
+  }).sort((a, b) => a[0] - b[0]);
+}
+function broodLane(look, r) {
+  const { piece, track, lane, colored, railWidth } = WDW.pieces, { detail } = look, { seconds } = detail, spans = broodOf(detail, r);
+  if (!spans.length) return [];
+  const box = colored(track(look, 'spawned crowd'), r), up = (t) => spans.filter(([a, b]) => a <= t && b > t).length, times = [...new Set(spans.map(([a]) => a))], most = Math.max(...times.map(up));
+  piled(box, look, spans, 'up', 0, (a, b, now) => [r.name, `${now.length} up, ${clock(a)} to ${clock(b)}`]);
+  // Every new count where there is room, and always the last before they go.
+  let next = Infinity;
+  for (const t of times.reverse()) {
+    const x = t / seconds * railWidth();
+    if (next - x < 18) continue;
+    const count = el('b', 'sent count', String(up(t)));
+    count.style.left = `${t / seconds * 100}%`;
+    box.append(count);
+    next = x;
+  }
+  return [lane(r.name, `${most} at most`, box, r.says, r.spells)];
+}
+
+// An add's picture.
+WDW.addFace = (name, size) => WDW.picture('../adds/' + FACES[name], '', size);
 function faced(name) {
   const img = WDW.picture('../adds/' + FACES[name], '', 20);
   img.classList.add('spell');
@@ -534,6 +579,7 @@ const DRAW = {
     return [lane(r.name, r.stop ? `${ticks.filter((c) => !done(c)).length} of ${ticks.length} stopped` : plural(ticks.length, 'time'), box, r.says + (most.length ? `. Hit: ${some(most, 20)}` : ''), r.spells)];
   },
   add(look, r) {
+    if (r.brood) return broodLane(look, r);
     const { piece, track, lane, colored } = WDW.pieces, { detail } = look, all = [...detail.foes.values()].filter((f) => f.name === r.name).sort((a, b) => a.from - b.from);
     if (!all.length) return [];
     // One that nobody was seen to kill lasted at least until it was last seen.

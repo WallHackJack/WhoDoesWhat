@@ -270,8 +270,8 @@ const subtlety = {
 // Feral cat
 // ---------------------------------------------------------------------------
 
-// Whether nothing was bleeding on what a press hit, whoever's bleed it might have been.
-WDW.unbled = (detail, c) => !!c.on && !detail.auras.some((a) => a.on === c.on && a.from <= c.t + 0.05 && a.to >= c.t - 0.05 && WDW.BLEEDS.includes(detail.spells[a.spell]));
+// Whether nothing was bleeding on what a press hit, whoever's bleed it might have been. Totems can't.
+WDW.unbled = (detail, c) => !!c.on && !WDW.unbleedable(detail, c.on) && !detail.auras.some((a) => a.on === c.on && a.from <= c.t + 0.05 && a.to >= c.t - 0.05 && WDW.BLEEDS.includes(detail.spells[a.spell]));
 
 // Every Ferocious Bite: [{ t, points, energy, rip, burst, crit, safe, good }]. The
 // rule is five points and three seconds of Rip left, which is graded, and 70 energy (40 on
@@ -279,10 +279,10 @@ WDW.unbled = (detail, c) => !!c.on && !detail.auras.some((a) => a.on === c.on &&
 WDW.bites = function (look) {
   const bursts = look.detail.hits.filter((h) => h.who === look.who && h.spell === 'Ferocious Bite');
   return look.casts(['Ferocious Bite']).filter((c) => c.t >= 0 && !c.failed).map((c) => {
-    const { t, points, energy, cost, on } = c, last = WDW.isLast(look, c);
+    const { t, points, energy, cost, on } = c, last = WDW.isLast(look, c), stone = !!on && WDW.unbleedable(look.detail, on);
     const rip = Math.max(0, ...look.auras(['Rip'], on || 'boss', 'me').filter((a) => a.from <= t && a.to >= t).map((a) => a.to - t));
     const clear = look.isUp(['Clearcasting'], 'self', 'anyone', t - 0.1), hit = bursts.find((h) => Math.abs(h.t - t) < 0.6);
-    return { t, points, energy, rip, clear, dry: !last && WDW.unbled(look.detail, c), burst: hit ? hit.amount : 0, crit: !!hit && hit.crit, last, safe: last || (points >= 5 && rip >= 3), good: last || (points >= 5 && rip >= 3 && (energy === null || energy >= (clear ? 40 : cost ? 70 : 0))) };
+    return { t, points, energy, rip, clear, stone, dry: !last && WDW.unbled(look.detail, c), burst: hit ? hit.amount : 0, crit: !!hit && hit.crit, last, safe: last || (points >= 5 && (stone || rip >= 3)), good: last || (points >= 5 && (stone || rip >= 3) && (energy === null || energy >= (clear ? 40 : cost ? 70 : 0))) };
   });
 };
 // Both take 505 armor, and only one of them counts: in our logs swings on Sonya hit exactly
@@ -365,7 +365,7 @@ const cat = {
   key: 'cat', className: 'Druid', specs: ['Feral', 'Guardian'], title: 'Feral Cat', role: 'damage', melee: true,
   short: 'Too little time as a cat to grade.',
   strikes: { spell: 'Ferocious Bite', name: 'Bites', low: true, all: (look) => WDW.bites(look).map((b) => ({ ...b, rank: b.good ? 3 : b.safe ? 1 : 0,
-    has: [`${b.points} points`, b.energy === null ? 'free' : `${b.energy} energy${b.clear ? ' on Clearcasting' : ''}`, b.rip ? `${b.rip.toFixed(1)} seconds of Rip left` : b.dry ? 'nothing bleeding on the target, where any bleed would add 10 to 16%' : 'no Rip up', ...(b.last ? ['the boss about to die'] : [])] })) },
+    has: [`${b.points} points`, b.energy === null ? 'free' : `${b.energy} energy${b.clear ? ' on Clearcasting' : ''}`, b.rip ? `${b.rip.toFixed(1)} seconds of Rip left` : b.stone ? 'on a totem, which can\'t bleed' : b.dry ? 'nothing bleeding on the target, where any bleed would add 10 to 16%' : 'no Rip up', ...(b.last ? ['the boss about to die'] : [])] })) },
   opener: CAT_OPENER,
   // Only the time in cat form is a cat's to answer for, and not a Hurricane that was worth it.
   whole: (look) => (look.casts(CAT_PRESSES).length < 8 ? [] : WDW.spans.without(look.spans, look.up(['Dire Bear Form', 'Bear Form'], 'self', 'anyone'))),
