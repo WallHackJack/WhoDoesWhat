@@ -6,7 +6,7 @@ const R = REPLAY, { cl, ease, lerp } = R, PI = Math.PI, TAU = PI * 2, any = (l) 
 const MX = -10, MZ = 12, RIM = 51.5, SEAM = 1.832, FLAT = PI - .2, RI = 35.8, IX = MX - 2; // the platform and its two ramps, as in replay/fights/sonya/fight.js
 const ramp = (x, z) => Math.hypot(x - IX, z - MZ) > RI && Math.abs(Math.atan2(z - MZ, x - MX)) > SEAM;
 G.ground = (x, z) => (ramp(x, z) ? -8 * cl((Math.abs(Math.atan2(z - MZ, x - MX)) - SEAM) / (FLAT - SEAM)) : 0);
-const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, REACH = 6.5, RUN = 7, LEAD = 6, TRAP = 4;
+const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, REACH = 6.5, RUN = 7, LEAD = 3, NEAR = 6, TRAP = 4;
 // What each thing did to a raider in leather in three nights of logs, after armor: a Barrage 3,540 and thrown about 38 yards unless rooted, its pool 515 a second, a Fan 1,850
 // and five bleeds of 1,230, a beam 1,700 a second, a kick 970, the dark 142 a second, a Spirit's Sphere 475. A trap itself does nothing but root everybody within 4 yards for 6 seconds.
 // Healers gave whoever had been hit some 100 to 350 health a second.
@@ -25,8 +25,8 @@ G.sim = (plan, how) => {
     hitAt = 0; g.t = -LEAD; g.now = 0; g.over = null; g.floats = []; g.went = []; g.error = null; g.fx = []; g.dealt = units.map(() => 0); g.done = raid.map(() => 0); g.wounds = units.map(() => ({}));
     boss.acts = baseActs.slice(); boss.dies = 1e9; R.rays.length = 0; traps.forEach((w, k) => w.traps.forEach((q, n) => { q.late = late[k][n]; }));
     g.mates = raid.map((r, i) => { const p = F.at(r.g, 0); return { i, x: p.x, z: p.z, ox: 0, oz: 0, f: p.f, d: 0, v: 0, hp: 1, hurt: 0, dead: null, last: -9, next: 9, root: -99, fly: null, melee: r.role === 'tank' || r.role === 'melee' }; });
-    // the player starts where the one they stand in for did, but never on top of the boss
-    const s = F.at(raid[me].g, -1), b = F.at(boss.g, 0); let dx = s.x - b.x, dz = s.z - b.z, d = Math.hypot(dx, dz) || 1; if (d < 22) { dx *= 22 / d; dz *= 22 / d; } let x = b.x + dx, z = b.z + dz; { const r = Math.hypot(x - MX, z - MZ), k = Math.min(1, 48 / r); x = MX + (x - MX) * k; z = MZ + (z - MZ) * k; }
+    // the player starts where the one they stand in for did, but close enough to her to open right away
+    const s = F.at(raid[me].g, -1), b = F.at(boss.g, 0); let dx = s.x - b.x, dz = s.z - b.z, d = Math.hypot(dx, dz) || 1; dx *= NEAR / d; dz *= NEAR / d; let x = b.x + dx, z = b.z + dz; { const r = Math.hypot(x - MX, z - MZ), k = Math.min(1, 48 / r); x = MX + (x - MX) * k; z = MZ + (z - MZ) * k; }
     g.P = { x, z, y: 0, vy: 0, f: Math.atan2(-(b.z - z), b.x - x), d: 0, v: 0, hp: 7178, max: 7178, energy: 100, points: 0, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: false, hidden: 0, foe: 0, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, knife: false, safe: -99, root: -99, dead: null, air: false };
     g.barrages = plan.blasts.map((q) => ({ ...q, set: false })); g.fans = plan.fans.map((q) => ({ ...q, set: false })); g.kicks = plan.kicks.map((q) => ({ ...q })); g.calls = plan.rays.map((q) => ({ ...q }));
     g.nextHeal = 0; g.poolAt = 0; g.spheres = []; for (const u of spirits) { u.acts = []; u.spot = null; } g.gnaw = 0; g.queued = null; g.shake = null; g.boss = bossAt(-1); hear('reset');
@@ -182,10 +182,12 @@ G.sim = (plan, how) => {
     const P = g.P, t = g.t; if (P.dead) { P.v = 0; return; } let fx = 0, fz = 0; const c = Math.cos(P.f), s = -Math.sin(P.f), fwd = keys.fwd - keys.back, side = keys.right - keys.left;
     if (P.pushed) { const k = Math.min(1, (t - P.pushed.t) / P.pushed.time); if (k >= 1) P.pushed = null; else { fx = Math.cos(P.pushed.a) * P.pushed.v * (1 - k * .4); fz = -Math.sin(P.pushed.a) * P.pushed.v * (1 - k * .4); } }
     else if (P.root < t && (fwd || side)) { const n = Math.hypot(fwd, side), sp = (fwd < 0 ? 4.5 : RUN) * (P.buffs.Sprint ? 1.7 : 1) * (P.stealth && !P.buffs.Sprint ? .8 : 1) * (night(t) ? 1 : 1); fx = (c * fwd - s * side) / n * sp; fz = (s * fwd + c * side) / n * sp; if (P.stealth === 'Shadowmeld') P.stealth = false; }
+    // A jump keeps going where it was going: half the speed it began with, half what the keys said in its first 0.2 seconds.
+    if (P.pushed) P.leap = null; else if (P.leap) { const q = P.leap; if (q.dt < .2) { q.dt += dt; q.sx += fx * dt; q.sz += fz * dt; } const n = q.dt || 1; fx = (q.x + (q.dt ? q.sx / n : q.x)) / 2; fz = (q.z + (q.dt ? q.sz / n : q.z)) / 2; }
     let x = P.x + fx * dt, z = P.z + fz * dt; const r = Math.hypot(x - MX, z - MZ); if (r > RIM) { x = MX + (x - MX) * RIM / r; z = MZ + (z - MZ) * RIM / r; }
     for (const u of statues) { const p = F.at(u.g, t), d = Math.hypot(x - p.x, z - p.z); if (d < 3.2) { x = p.x + (x - p.x) * 3.2 / (d || 1); z = p.z + (z - p.z) * 3.2 / (d || 1); } }
     if (G.ground(x, z) > P.y + 1) { x = P.x; z = P.z; } const step = Math.hypot(x - P.x, z - P.z); P.v = step / (dt || 1); P.back = fwd < 0; P.d += step * (fwd < 0 ? -1 : 1); P.x = x; P.z = z; const y = G.ground(x, z);
-    if (keys.jump && !P.air && P.root < t) { P.vy = 8.6; } keys.jump = false; if (P.vy > 0 || P.y > y + .35) { P.air = true; P.y += P.vy * dt; P.vy -= 24 * dt; if (P.y <= y && P.vy < 0) { P.y = y; P.vy = 0; P.air = false; } } else { P.y = y; P.vy = 0; P.air = false; }
+    if (keys.jump && !P.air && P.root < t) { P.vy = 8.6; P.leap = { x: fx, z: fz, dt: 0, sx: 0, sz: 0 }; } keys.jump = false; if (P.vy > 0 || P.y > y + .35) { P.air = true; P.y += P.vy * dt; P.vy -= 24 * dt; if (P.y <= y && P.vy < 0) { P.y = y; P.vy = 0; P.air = false; P.leap = null; } } else { P.y = y; P.vy = 0; P.air = false; P.leap = null; }
     P.energy = Math.min(100, P.energy + 10 * dt); if (P.stealth && t > P.hidden) P.stealth = false; for (const k in P.buffs) if (t >= P.buffs[k].to) delete P.buffs[k];
     if (P.foe >= 0 && !g.up(units[P.foe])) { const away = P.foe; if (away !== 0 || g.over) { P.foe = 0; } } if (g.queued && P.gcd <= t) { const q = g.queued; g.queued = null; if (t - q.t < .5) g.press(q.name); }
     // auto attack, both hands
