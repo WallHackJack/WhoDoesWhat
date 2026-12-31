@@ -11,6 +11,7 @@ const breaths = done('Breath').map((t, i) => { const a = at(boss.g, t), b = at(b
 const front = (q, t) => { const s = t - q.t; return s < 1.6 ? lerp(q.x0, at(boss.g, q.t + 1.6).x + q.d * 20, ease(s / 1.6)) : at(boss.g, t).x + q.d * 20; };
 const roars = done('Bellowing Roar'), cleaves = done('Cleave'), tails = done('Tail Sweep'), buffets = done('Wing Buffet'), knocks = done('Knock Away'), busy = [...flames.map((q) => q.t), ...roars, ...cleaves, ...tails, ...buffets, ...knocks];
 const bites = hurtBy('Melee', 0).map((h) => h[0]).filter((t, i, a) => (!i || t - a[i - 1] > .5) && !busy.some((b) => t > b - 1.2 && t < b + .8));
+const whelps = units.filter((u) => u.npc === 11262);
 const guards = units.filter((u) => u.name === 'Onyxian Lair Guard').map((u) => u.i), novas = guards.flatMap((u) => done('Blast Nova', u).map((t) => ({ u, t, s: begun('Blast Nova', t, u) })));
 
 // Lays a painted picture on the 3D floor; lit = it glows by itself
@@ -64,6 +65,8 @@ return {
       const em = K.mat('#ffffff', { roughness: .45, vertexColors: true, emissive: '#5a1408', emissiveIntensity: .5 }), im = new T.InstancedMesh(eg, em, eggs.length), m4 = new T.Matrix4(); eggs.forEach((e, i) => { m4.compose(new T.Vector3(e.x, e.s * 1.05, e.z), new T.Quaternion().setFromEuler(new T.Euler(hash(i) * .5, e.r, hash(i + .5) * .5)), new T.Vector3(e.s, e.s, e.s)); im.setMatrixAt(i, m4); }); im.castShadow = im.receiveShadow = true; scene.add(im);
       const a = new T.Color('#7a1e06'), b = new T.Color('#ff8a20'); return (t) => { const h = hot(t); lava.color.copy(a).lerp(b, h * .8 + sin(t * 1.7) * .08).multiplyScalar(1 + h); haze.opacity = .06 + h * .45 + sin(t * 1.3) * .02; core.color.set('#e8641c').lerp(b, h).multiplyScalar(1 + h * 2); em.emissiveIntensity = .35 + sin(t * 2) * .15 + h * .5; }; } },
   effects(t, ctx, { marks, glow, dust, chunk, much, three }) {
+    // from straight above the whelps are drawn smaller than in 3D, rings and all
+    { const sp = REPLAY.sprites && REPLAY.sprites.whelp, k = three ? 1 : .6; for (const u of whelps) { u.full = u.full || u.reach; u.reach = u.full * k; } if (sp) { sp.full = sp.full || sp.grow; sp.grow = sp.full * k; } }
     const b = ctx.u[0], hi = height(t), k3 = three ? 1 : 0, big = k3 ? 1 : 1 + hi * .042, mouth = (fwd, y) => [b.x + cos(b.f) * fwd * big, hi + (k3 ? y : .4), b.z - sin(b.f) * fwd * big], FIRE = ['#fff0a0', '#ffc23c', '#ff8a1e', '#ff4a10', '#c0200a'], tone = (u) => FIRE[Math.min(4, u * 5 | 0)];
     // embers over the cracks, and lava bursting out of them with every Bellowing Roar from the landing on
     const h = hot(t); for (let i = 0; i < 90; i++) { const p = seams[Math.floor(hash(i + .13) * seams.length)], u = (t * .28 + hash(i)) % 1; glow.put(p[0] + sin(t + i) * .6, u * 5, p[1] + cos(t * .8 + i) * .6, .32, '#ff8a2a', .7 * (1 - u)); }
