@@ -32,7 +32,7 @@ const byWho = new Map(); for (const a of D.auras) { if (a[0] >= 0 && a[2] < 0 &&
 const upAt = (who, t) => { const m = new Map(); for (const a of byWho.get(who) || []) { if (a[2] > t || a[3] <= t) continue; let n = 0; for (const s of a[6]) if (s[0] <= t) n = s[1]; const o = m.get(a[1]), full = a[2] < -5 && a[3] > LEN; if (!o) m.set(a[1], { name: a[1], from: a[2], to: a[3], bad: a[4], n, full }); else { o.n = Math.max(o.n, n); o.to = Math.max(o.to, a[3]); } } return [...m.values()].sort((a, b) => b.bad - a.bad || a.full - b.full || a.from - b.from); };
 // The beat bar sits just above the timeline, in the middle of what the raid frames leave free.
 let inK = 0, frames = false; const FW = raid.length > 10 ? 5 * 52 + 8 : 2 * 70 + 6, leftOf = () => W > 760 ? (FW + 4) * ease(inK) : 0;
-const LOW = 28, laneBox = () => { const l = leftOf(), w = Math.min(940, W - l - 16); return { x: l + (W - l - w) / 2, y: H - padB - R.beat.height(w) + LOW, w }; };
+const LOW = 28, laneBox = () => { const l = leftOf(), w = Math.min(940, W - l - 16); return { x: l + (W - l - w) / 2, y: H - padB - R.beat.height(w) + LOW, w, free: Math.max(0, (W - l - w) / 2 - 8) }; };
 // The raider's own debuffs on whoever they are fighting: how long each lasts when nobody puts it up again (measured over two raids' logs).
 const LASTS = { Rip: 14, Rake: 9, Rupture: 22, Garrote: 27, Rend: 21, 'Deep Wound': 12, 'Shadow Word: Pain': 24, 'Devouring Plague': 24, 'Vampiric Embrace': 30, Corruption: 18, 'Bane of Agony': 24, 'Bane of Doom': 60, 'Siphon Life': 30, Wrack: 8, Moonfire: 15, 'Insect Swarm': 16, 'Serpent Sting': 15, 'Flame Shock': 21, Pyroblast: 12, Ignite: 4, 'Deadly Poison IV': 12, Hemorrhage: 15, 'Sunder Armor': 30, 'Thunder Clap': 30, 'Demoralizing Shout': 45, 'Faerie Fire': 40, 'Shadow Weaving': 15, 'Explosive Trap': 20 }, ORDER = Object.keys(LASTS);
 const aims = raid.map(() => []); for (const h of D.hits) if (h[4] < 2) aims[h[1]].push([h[0], h[7]]);
@@ -101,20 +101,15 @@ const brands = (c, t, lab, k, quiet, sizeOf) => {
     if (!branded[i].length) continue; const up = []; for (const a of branded[i]) if (t >= a.from && t < a.to && up.length < 2 && !up.some((q) => q.name === a.name)) up.push(a);
     if (!up.length || down(i, t) || raid[i].role !== 'tank' && !(tanks = tanks || tanking(t)).has(i)) continue;
     const coin = view.badges && view.badges[i], z = sizeOf(i); if (view.badges && !coin) continue;
-    const now = up.map((a) => { let j = a.put.length - 1; while (j > 0 && a.put[j] > t) j--; const more = j < a.put.length - 1, left = more || a.to > LEN ? a.put[j] + a.len - t : a.to - t; return { a, s: t - a.put[j], n: a.n[j], left, part: a.len ? cl(left / a.len) : 0 }; }), fresh = Math.min(...now.map((q) => q.s));
-    const R0 = (coin ? Math.max(coin[2] * 1.45, 23 * k) : 25 * k) * (up.length > 1 ? 1.12 : 1), R1 = R0 * (still ? 1 : 1 + .45 * Math.max(0, 1 - fresh / .35) ** 2), x = coin ? coin[0] : lab[i][0] - 23 * 1.25 * z - R0 - 9 * k, y = coin ? coin[1] : lab[i][1] + R0 * .35;
-    if (coin) { coin[2] = R0; lab[i][1] = Math.min(lab[i][1], y - R0 - 9 * z); } // the bar over it, the name under it
-    out.set(i, () => { c.globalAlpha = quiet; const disc = (r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
-    disc(R1 + 5.5, '#04070d'); disc(R1 + 1, raid[i].color); disc(R1 * .82 + 1, '#04070d');
-    now.forEach((q, j) => {
-      const two = now.length > 1, side = two ? j ? 1 : -1 : 0, r = R1 * .82, X = x + side * r * .5;
-      c.save(); c.beginPath(); if (two) c.arc(x, y, r, side < 0 ? Math.PI / 2 : -Math.PI / 2, side < 0 ? Math.PI * 1.5 : Math.PI / 2); else c.arc(x, y, r, 0, 7); c.clip(); icon(c, q.a.name, X - r, y - r, r * 2); if (q.s < .25) { c.globalAlpha = quiet * (1 - q.s / .25) * .7; c.fillStyle = '#fff'; c.fillRect(x - r, y - r, r * 2, r * 2); } c.restore();
-      // round the rim: the time left, for two from the top down on each one's own side
-      if (q.left > 0 && q.part > 0 && q.left < 60) { c.strokeStyle = q.left < 3 ? '#ff4a3d' : '#fff'; c.lineWidth = 3; c.beginPath(); const top = -Math.PI / 2; if (two) c.arc(x, y, R1 + 3.2, Math.PI / 2, Math.PI / 2 - side * Math.PI * q.part, side > 0); else c.arc(x, y, R1 + 3.2, top - Math.PI * 2 * q.part, top); c.stroke(); say(c, span(q.left), X, y + r * (coin ? .12 : .3), '#fff', r * (two ? .62 : .85), 'center', 4); }
-      if (q.n > 1) { const b = r * .42 * (still ? 1 : 1 + .8 * Math.max(0, 1 - q.s / .3)), bx = x + (side || 1) * R1 * .8, by = y - R1 * .74; c.fillStyle = '#04070d'; c.beginPath(); c.arc(bx, by, b + 2, 0, 7); c.fill(); c.fillStyle = '#d4231a'; c.beginPath(); c.arc(bx, by, b, 0, 7); c.fill(); say(c, String(q.n), bx, by + b * .5, '#fff', b * 1.45, 'center', 2.5); }
-    });
-    if (now.length > 1) { c.fillStyle = '#04070d'; c.fillRect(x - 1.25, y - R1 * .82, 2.5, R1 * 1.64); }
-    c.globalAlpha = 1; });
+    // on the coin's upper right edge, the second beside the first; in 3D left of the bar
+    const R = coin ? Math.max(coin[2] * .44, 6.5 * k) : 11 * k, gap = R * 2 + 5, X0 = coin ? coin[0] + coin[2] * 1.02 : lab[i][0] - 23 * 1.25 * z - R - 6 * k - (up.length - 1) * gap, y = coin ? coin[1] - coin[2] * .6 : lab[i][1];
+    out.set(i, () => { up.forEach((a, n) => {
+      let j = a.put.length - 1; while (j > 0 && a.put[j] > t) j--; const s = t - a.put[j], left = j < a.put.length - 1 || a.to > LEN ? a.put[j] + a.len - t : a.to - t, part = a.len ? cl(left / a.len) : 0, x = X0 + n * gap, r = R * (still ? 1 : 1 + .5 * Math.max(0, 1 - s / .35) ** 2), disc = (q, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, q, 0, 7); c.fill(); };
+      c.globalAlpha = quiet; disc(r + 2.5, '#04070d'); c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.clip(); icon(c, a.name, x - r, y - r, r * 2); if (s < .25) { c.globalAlpha = quiet * (1 - s / .25) * .7; disc(r, '#fff'); } c.restore();
+      const big = Math.max(9.5, r * 1.1);
+      if (left > 0 && part > 0 && left < 60) { c.strokeStyle = left < 3 ? '#ff4a3d' : '#fff'; c.lineWidth = 1.75; c.beginPath(); c.arc(x, y, r + 1, -Math.PI / 2 - Math.PI * 2 * part, -Math.PI / 2); c.stroke(); say(c, span(left), x, y + big * .36, '#fff', big, 'center', 3); }
+      if (a.n[j] > 1) say(c, String(a.n[j]), x + r + 4, y + r * 1.35, '#ffd23f', big, 'center', 3);
+    }); c.globalAlpha = 1; });
   }
   return out;
 };
@@ -169,15 +164,16 @@ function overlay(t, ctx, focus) {
   const bossPlates = () => { for (const u of boss) { const b = ctx.u[u.i], big = u.main ? 1 : .7, z = cl(k * 1.05, .8, 1.15) * big, w = 128 * z, h = 9 * z, mine = (kitOf(pick) || []).filter((q) => q.side < 0 && !NOT_MINE.test(q.name)).map((q) => [q, (byWho.get(-1 - u.i) || []).find((a) => a[5] === pick && a[4] && a[1] === q.name && t >= a[2] && t < a[3])]).filter((q) => q[1]), s = 17 * z; let [x, y] = proj(b.x, plateOf(u) + F.lift(u.i, t), b.z);
     x = cl(x, leftOf() + w / 2 + 10, W - w / 2 - 10); y = cl(y, padT - 34 + (u.main ? 26 : 48) * z, laneBox().y - 100); { const mk = sizeOf(pick), top = lab[pick][1] - (coin ? 9 : 27) * mk, room = 8 + (mine.length ? s + 6 : 0), hits = Math.abs(lab[pick][0] - x) < w / 2 + 40 * mk && y + room > top && y - h - 18 * z < lab[pick][1] + 8 * mk; glide(tops[u.i], 'up', hits ? y + room - top : 0, 6, .4); y = Math.max(padT - 34 + 26 * z, y - tops[u.i].up); } c.globalAlpha = quiet; c.fillStyle = '#04070d'; c.fillRect(x - w / 2 - 2, y - h - 2, w + 4, h + 4); c.fillStyle = u.friend ? '#45d054' : '#e0352b'; c.fillRect(x - w / 2, y - h, w * cl(b.h), h); say(c, u.name, x, y - h - 5 * z, u.friend ? '#9be88f' : '#ff9a8c', 14 * z, 'center', 3.5);
     mine.forEach(([q, a], n) => { const [left, whole] = leftOn(a, q.last, t, Math.min(u.dies, LEN)), X = x - w / 2 + n * (s + 4), Y = y + 5; icon(c, q.name, X, Y, s); if (whole > 0) { c.fillStyle = '#04070d'; c.fillRect(X - 1, Y + s + 1, s + 2, 4); c.fillStyle = left < 3 ? '#ff4a3d' : '#ffd100'; c.fillRect(X, Y + s + 1.5, s * cl(left / whole), 2.5); } }); c.globalAlpha = 1; } };
-  const brand = brands(c, t, lab, k, quiet, sizeOf); if (brand.size) order.sort((a, b2) => (a === pick) - (b2 === pick) || brand.has(a) - brand.has(b2));
+  const brand = brands(c, t, lab, k, quiet, sizeOf);
   for (const i of order) {
-    if (i === pick) bossPlates(); if (brand.has(i)) brand.get(i)();
+    if (i === pick) bossPlates();
     const r = raid[i], p = ps[i], sel = i === pick, [x, y] = lab[i], [fx, fy] = proj(p.x, 1.4, p.z); places[i] = view.badges ? view.badges[i] || [fx, fy, 14] : [fx, fy]; const dead = down(i, t), idle = t < r.wake || dead, foe = !dead && foeNow(i, t);
-    const nk = sizeOf(i), out = plates[i].n, sm = plates[i].sm, w = (28 + 18 * out) * (coin ? .86 : 1) * (foe ? 1.25 : 1) * (1 - .16 * sm) * nk, h = (4.5 + 1.5 * out) * (1 - .2 * sm) * nk, ny = coin ? places[i][1] + (places[i][2] || 14) * (brand.has(i) ? 1 : .42) + (brand.has(i) ? 16 : 3) * nk   : y - (h + 4.5 * nk) * (1 - plates[i].fo), nx = coin ? places[i][0] : x, ns = Math.max(12.5, (coin ? 13.5 : 14) * nk) * (1 + .3 * plates[i].tk), base = quiet * (idle ? .55 : pick < 0 || sel || foe ? 1 : .85); c.globalAlpha = base * (1 - plates[i].fo); names[i] = named(i) ? coin ? [nx, ny, r.name.length * 3.9 * nk, ns] : [x, y, Math.max(w / 2, r.name.length * 3.9 * nk), h + 20 * nk] : null;
+    const nk = sizeOf(i), out = plates[i].n, sm = plates[i].sm, w = (28 + 18 * out) * (coin ? .86 : 1) * (foe ? 1.25 : 1) * (1 - .16 * sm) * nk, h = (4.5 + 1.5 * out) * (1 - .2 * sm) * nk, ny = coin ? places[i][1] + (places[i][2] || 14) * .9 + 3 * nk   : y - (h + 4.5 * nk) * (1 - plates[i].fo), nx = coin ? places[i][0] : x, ns = Math.max(12.5, (coin ? 13.5 : 14) * nk) * (1 + .3 * plates[i].tk), base = quiet * (idle ? .55 : pick < 0 || sel || foe ? 1 : .85); c.globalAlpha = base * (1 - plates[i].fo); names[i] = named(i) ? coin ? [nx, ny, r.name.length * 3.9 * nk, ns] : [x, y, Math.max(w / 2, r.name.length * 3.9 * nk), h + 20 * nk] : null;
     if (!dead && plates[i].fo < .98) { c.fillStyle = '#04070d'; c.fillRect(x - w / 2 - 1.5, y - h - 1.5, w + 3, h + 3); c.fillStyle = foe ? '#e0352b' : idle ? '#8b95a6' : p.h > .5 ? '#45d054' : p.h > .25 ? '#ffb327' : '#ff4a3d'; c.fillRect(x - w / 2, y - h, w * cl(p.h), h);
       const pw = named(i) && powerAt(i, t), ph = 3 * nk * (1 - .3 * sm); if (pw) { c.fillStyle = '#04070d'; c.fillRect(x - w / 2 - 1.5, y, w + 3, ph + 1.5); c.fillStyle = idle ? '#8b95a6' : pw.col; c.fillRect(x - w / 2, y, w * cl(pw.v / pw.max), ph); if (pw.cp > 0 && sm < .5) for (let j = 0; j < pw.cp; j++) { const X = x - w / 2 + (j + .5) * w / 5, Y = y + ph + 4 * nk; c.fillStyle = '#04070d'; c.beginPath(); c.arc(X, Y, 3.4 * nk, 0, 7); c.fill(); c.fillStyle = pw.cp === 5 ? '#ff4a3d' : '#ffb327'; c.beginPath(); c.arc(X, Y, 2.4 * nk, 0, 7); c.fill(); } } }
     if (out > .02) { c.globalAlpha = lerp(base * lerp(1, .38, plates[i].fo), quiet, plates[i].tk) * out; if (plates[i].tk > .02) { c.font = `700 ${ns}px Philosopher,Georgia,serif`; const l = c.measureText(r.name).width, a = c.globalAlpha; c.globalAlpha = a * plates[i].tk; shield(c, nx - l / 2 - ns * .6, ny - ns * .33, ns * .42); c.globalAlpha = a; } say(c, r.name, nx, ny, foe ? '#ff9a8c' : idle ? '#aab3c2' : coin ? '#fff' : r.color, ns, 'center', 3.5); } c.globalAlpha = 1;
   }
+  for (const f of brand.values()) f();
   // the numbers: what hits the raid is large and red for everybody, clicked or not, with the ability beside it
   blows(c, t, tall, k);
   // words the fight itself puts on the floor

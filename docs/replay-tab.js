@@ -172,7 +172,26 @@ function gradesIn(pull, raid) {
 
 // Asked by the player (replay/boot.js) for what it plays: { pull, pictures: the ability icons in
 // order, face, keep: how the fight before was watched, grades, faces: { [spec icon] = its address } }. Addresses are from the root of the site's folder.
-const DRINKS = { 'Healing Potion': 'inv_potion_54', 'Thistle Tea': 'inv_drink_milk_05', 'Major Mana Potion': 'inv_potion_76', 'Superior Mana Potion': 'inv_potion_74', 'Greater Mana Potion': 'inv_potion_73', 'Mana Potion': 'inv_potion_72' };
+// Used items whose name in the log has no ability picture: [picture in art/icons, color].
+const USED = {
+  "Healing Potion": ['inv_potion_54', '#ff5a4d'],
+  "Thistle Tea": ['inv_drink_milk_05', '#ffe23d'],
+  "Major Mana Potion": ['inv_potion_76', '#3f8cff'],
+  "Superior Mana Potion": ['inv_potion_74', '#3f8cff'],
+  "Greater Mana Potion": ['inv_potion_73', '#3f8cff'],
+  "Mana Potion": ['inv_potion_72', '#3f8cff'],
+  "Whipper Root Tuber": ['inv_misc_food_55', '#d9a05a'],
+  "Stratholme Holy Water": ['inv_potion_75', '#ffe08a'],
+  "Lesser Mana Oil": ['inv_potion_99', '#3f8cff'],
+  "Wizard Oil": ['inv_potion_104', '#b07af0'],
+  "Frost Oil": ['inv_potion_20', '#8fc4ff'],
+  "Sharpen Blade V": ['inv_stone_sharpeningstone_05', '#a9b3c0'],
+  "Enhance Blunt Weapon V": ['inv_stone_weightstone_05', '#a9b3c0'],
+  "Sharpen Weapon - Critical": ['inv_stone_02', '#ff9a4a'],
+  "Great Rage": ['inv_potion_21', '#e0632b'],
+  "Invulnerability": ['inv_potion_62', '#e0c04a'],
+  "Elixir of the Sages": ['inv_potion_165', '#7aa8e0'],
+};
 WDW.replayPull = function (from) {
   if (!frame || from !== frame.contentWindow) throw new Error('not the one on the page');
   const { pull, keep, shown: { all, result } } = playing, { id, c, room } = WDW.REPLAYS[pull.enc], root = new URL('.', document.baseURI).href;
@@ -194,10 +213,10 @@ WDW.replayPull = function (from) {
   // A Subtlety rogue's Vanish has its square in a fight where it was never pressed too (spec-rogue.js).
   const shown = got.raid.some((r) => r.cls === 'Rogue' && r.spec === 'Subtlety') ? ['Vanish'] : [];
   for (const name of new Set([...got.auras.map((a) => a[1]), ...got.casts.map((a) => a[2]), ...got.press.map((p) => p[3]), ...got.spells, ...shown])) {
-    const number = DRINKS[name] ? 0 : WDW.spellNumber(name), file = DRINKS[name] ? `art/icons/${DRINKS[name]}.webp` : number ? `art/spells/${number}.webp` : '';
+    const number = USED[name] ? 0 : WDW.spellNumber(name), file = USED[name] ? `art/icons/${USED[name][0]}.webp` : number ? `art/spells/${number}.webp` : '';
     if (!file) continue;
     if (!fileAt.has(file)) { fileAt.set(file, files.length); files.push(root + file); }
-    icons[name] = [fileAt.get(file), name === 'Thistle Tea' ? '#ffe23d' : name === 'Healing Potion' ? '#ff5a4d' : DRINKS[name] ? '#3f8cff' : WDW.spellHue(name) || '#8b95a6'];
+    icons[name] = [fileAt.get(file), USED[name] ? USED[name][1] : WDW.spellHue(name) || '#8b95a6'];
   }
   return { pull: { ...got, icons, rows: Math.max(1, Math.ceil(files.length / 16)) }, pictures: files, face: root + WDW.bossFace(pull.enc),
     keep, grades: gradesIn(pull, got.raid), faces: Object.fromEntries(got.raid.map((r) => [r.icon, `${root}art/icons/${r.icon}.webp`])) };
