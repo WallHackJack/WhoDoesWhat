@@ -48,9 +48,9 @@ G.record = (g) => {
     const list = new Map(), foes = new Map(); for (const [i, u] of l.units) { const died = i ? u.gone : won ? T : undefined, x = { ...u, melee: cut(u.melee), from: Object.fromEntries(Object.entries(u.from).map(([k, s]) => [k, cut(s)])) }; if (died !== undefined) x.died = died; list.set(u.guid, x); foes.set(u.guid, { name: u.name, from: u.seen, to: died ?? T, ...(died === undefined ? {} : { died }) }); }
     // A mark still running is no dud, even with her out of reach: it isn't there until it has gone off.
     const open = new Set(l.marks.filter((m) => m.landed === undefined && m.ref.to > T && !g.over).map((m) => m.now)), waits = (c) => c.name === 'Death Mark' && open.has(c.now);
-    return WDW.wholeDetail({ enc: 3490, seconds: T, kill: won, units: list, foes, spells: { ...l.spells, 1: 'Deepening Shadows' }, spec: { [ME]: 'Subtlety' }, gear: { [ME]: [[13965, 0, 0, 0]] },
+    return WDW.wholeDetail({ enc: G.boss.enc, seconds: T, kill: won, units: list, foes, spells: { ...l.spells, 1: 'Deepening Shadows' }, spec: { [ME]: 'Subtlety' }, gear: { [ME]: [[13965, 0, 0, 0]] },
       casts: l.casts.filter((c) => !waits(c)).map((c) => ({ ...c, t: sofar(c.now), begun: sofar(c.now) })), marks: l.marks.filter((m) => !open.has(m.now)).map((m) => ({ ...m, t: sofar(m.now), landed: m.landed === undefined ? undefined : sofar(m.landed) })),
-      gains: l.gains.map((q) => ({ ...q, t: sofar(q.now) })), auras: [...l.auras.map((a) => ({ on: a.on, by: a.by, spell: a.spell, from: a.from, to: Math.min(T, a.to ?? a.ends), steps: [[a.from, 1]] })), ...g.plan.nights.filter((q) => q.t < T).map((q) => ({ on: ME, by: guid(0), spell: 1, from: q.t, to: Math.min(q.e, T), steps: [[q.t, 1]] }))],
+      gains: l.gains.map((q) => ({ ...q, t: sofar(q.now) })), auras: [...l.auras.map((a) => ({ on: a.on, by: a.by, spell: a.spell, from: a.from, to: Math.min(T, a.to ?? a.ends), steps: [[a.from, 1]] })), ...(g.plan.nights || []).filter((q) => q.t < T).map((q) => ({ on: ME, by: guid(0), spell: 1, from: q.t, to: Math.min(q.e, T), steps: [[q.t, 1]] }))],
       tally: { [ME]: { damage: l.tally } }, dps: { [ME]: l.dps }, deaths: l.dead && l.dead.t < T ? [l.dead] : [] });
   };
   return { watch, detail, get dps() { return l.dps; } };

@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="game.css?v=16"><link rel="stylesheet" href="grade.css?v=16">
+<link rel="stylesheet" href="game.css?v=17"><link rel="stylesheet" href="grade.css?v=17">
 </head><body>
 <div id="stage">
 <canvas id="world"></canvas><canvas id="over" aria-hidden="true"></canvas>
@@ -19,7 +19,7 @@
 </div>
 <div id="shade" hidden><div id="card"></div></div>
 <div id="menu"><form id="setup" autocomplete="off">
-  <img src="../art/bosses/3490.webp" alt=""><h2>Sonya Darkhallow</h2>
+  <div class="faces"><label><input type="radio" name="boss" value="sonya" checked aria-label="Sonya Darkhallow"><img src="../art/bosses/3490.webp" alt=""></label><label><input type="radio" name="boss" value="chillhowl" aria-label="Chillhowl"><img src="../art/bosses/3491.webp" alt=""></label></div><h2 id="title">Sonya Darkhallow</h2>
   <label>Pull<select id="pull"></select></label>
   <label>You take the place of<select id="who"></select></label>
   <fieldset><legend>Teammates</legend><label><input type="radio" name="mates" value="flawless">Flawless</label><label><input type="radio" name="mates" value="log">Same mistakes as the log</label></fieldset>
@@ -28,5 +28,5 @@
 </form></div>
 <div id="corner"><span id="version"></span><button id="full" type="button" title="Full screen" aria-label="Full screen"></button><button id="open" type="button" title="Menu" aria-label="Menu" hidden></button></div>
 </div>
-<script src="boot.js?v=16"></script>
+<script src="boot.js?v=17"></script>
 </body></html>

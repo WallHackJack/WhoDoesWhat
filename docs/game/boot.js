@@ -12,28 +12,32 @@ globalThis.REPLAY = globalThis.REPLAY || {};
   $('full').addEventListener('click', (e) => { e.currentTarget.blur(); full(); }); addEventListener('keydown', (e) => { if (e.altKey && e.code === 'Enter') { e.preventDefault(); if (!e.repeat) full(); } });
   const load = (src) => new Promise((ok, no) => { const e = document.createElement('script'); e.src = `${src}?${v}`; e.onload = ok; e.onerror = () => no(new Error('could not load ' + src)); document.body.append(e); });
   let kept = {}; try { kept = JSON.parse(localStorage.getItem(KEEP)) || {}; } catch (_) { }
-  form.mates.value = kept.mates || 'flawless'; form.aims.value = kept.aims || 'log';
-  for (const f of ['../classes.js', '../spells.js', '../abilities.js', '../replays.js', '../replay/fights.js', '../replay/util.js', 'pull.js', 'rogue.js']) await load(f);
+  form.mates.value = kept.mates || 'flawless'; form.aims.value = kept.aims || 'log'; form.boss.value = kept.boss || 'sonya';
+  for (const f of ['../classes.js', '../spells.js', '../abilities.js', '../replays.js', '../replay/fights.js', '../replay/util.js', 'pull.js', 'rogue.js', 'sonya.js', 'chillhowl.js']) await load(f);
 
   // ---- the menu ----
-  let kills = [], pull = null, asked = 0; try { kills = await G.kills(); } catch (e) { console.error(e); }
+  let kills = [], pull = null, asked = 0;
   const day = (at) => new Date(at * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  kills.forEach((k, i) => form.pull.add(new Option(`Barrow Deeps, ${day(k.at)}`, i))); form.pull.add(new Option('Practice pull', 'none'));
   const pick = async () => {
-    const mine = ++asked, k = kills[form.pull.value]; go.disabled = true; let got; try { got = k ? await G.keptPull(k) : G.practice(); } catch (e) { console.error(e); if (mine === asked && k) { form.pull.value = 'none'; return pick(); } return null; } if (mine !== asked) return null; pull = got;
+    const mine = ++asked, k = kills[form.pull.value]; go.disabled = true; let got; try { got = k ? await G.keptPull(G.boss, k) : G.boss.practice(); } catch (e) { console.error(e); if (mine === asked && k) { form.pull.value = 'none'; return pick(); } return null; } if (mine !== asked) return null; pull = got;
     form.who.textContent = ''; const l = pull.raid.map((r, i) => ({ r, i })).filter((q) => q.r.role !== 'tank'), rank = ({ r }) => (r.cls === 'Rogue' ? r.spec === 'Subtlety' ? 0 : 1 : r.role === 'melee' ? 2 : r.role === 'ranged' ? 3 : 4); l.sort((a, b) => rank(a) - rank(b)); for (const { r, i } of l) { const s = `${r.spec} ${r.cls}`; form.who.add(new Option(r.name.includes(r.cls) ? r.name : `${r.name}, ${s}`, i)); } go.disabled = false; return pull;
   };
-  form.pull.addEventListener('change', pick); await pick();
+  // Another boss: its face, its name and its kills
+  const face = async () => {
+    const mine = ++asked, B = G.boss = G.BOSSES[form.boss.value] || G.BOSSES.sonya; go.disabled = true; document.title = $('title').textContent = B.name; let l = []; try { l = await G.kills(B); } catch (e) { console.error(e); } if (mine !== asked) return;
+    kills = l; form.pull.textContent = ''; kills.forEach((k, i) => form.pull.add(new Option(`${B.raid}, ${day(k.at)}`, i))); form.pull.add(new Option('Practice pull', 'none')); await pick();
+  };
+  form.pull.addEventListener('change', pick); for (const e of form.boss) e.addEventListener('change', face); await face();
   await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (!pull) return; if (likes()) fill(); ok(); }));
-  const how = { mates: form.mates.value, aims: form.aims.value }, me = +form.who.value; try { localStorage.setItem(KEEP, JSON.stringify(how)); } catch (_) { }
+  const B = G.boss, how = { boss: B.id, mates: form.mates.value, aims: form.aims.value }, me = +form.who.value; try { localStorage.setItem(KEEP, JSON.stringify(how)); } catch (_) { }
   go.disabled = true; go.textContent = 'Loading…'; await new Promise((ok) => setTimeout(ok, 30));
 
   // ---- the engine, as the replays load it ----
   try {
-    const { D, plan } = G.prepare(pull, me); R.pull = D; R.file = (p) => `../replay/${p}?${v}`; const E = '../replay/';
-    await load(E + 'core.js'); for (const f of ['model.js', 'sprites.js', 'fight.js']) await load(`${E}fights/sonya/${f}`); R.fight.start(); await load(E + 'room2d.js');
+    G.ground = B.ground; G.sight = () => 1; $('target').querySelector('img').src = `../art/bosses/${B.enc}.webp`; const { D, plan } = G.prepare(pull, me); R.pull = D; R.file = (p) => `../replay/${p}?${v}`; const E = '../replay/';
+    await load(E + 'core.js'); for (const f of ['model.js', 'sprites.js', 'fight.js']) await load(`${E}fights/${B.id}/${f}`); R.fight.start(); await load(E + 'room2d.js');
     for (const f of ['three.min.js', 'kit3d.js', 'scene.js', 'raiders.js', 'fig-kit.js', 'fig-alliance.js', 'fig-horde.js', 'fig-weapons.js', 'fig-plate.js', 'fig-cloth.js', 'fig-forms.js', 'fig-priest.js', 'figures.js']) await load(E + f);
-    for (const f of ['sim.js', 'fog.js', 'view.js', 'hud.js', 'grade.js', 'mark.js']) await load(f); for (const f of G.gradeNeeds) await load('../' + f); await load(E + 'spec-rogue.js'); $('hud').hidden = false; $('menu').remove(); play(plan, how);
+    for (const f of ['sim.js', ...B.files, 'view.js', 'hud.js', 'grade.js', 'mark.js']) await load(f); for (const f of G.gradeNeeds) await load('../' + f); await load(E + 'spec-rogue.js'); $('hud').hidden = false; $('menu').remove(); play(plan, how);
   } catch (e) { console.error(e); go.textContent = 'This pull could not start.'; }
 
   function play(plan, how) {

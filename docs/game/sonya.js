@@ -1,0 +1,157 @@
+// Sonya Darkhallow: everything only she does. Her times and who was hit come from the pull, the rest is worked out live.
+// What a boss's file has to have: enc, id, name, raid; files = scripts of its own; reach = how near is melee; art = pictures of what hurts, by number; colors = of its casts; plain, dark (names);
+// practice(), lap(), prepare() for the pull (pull.js); sim(g, s) with reset, where, away, up, minor, takes, tick, dangers, keep, edge, drag, casts, ill, lit, won (sim.js); view(g, v) with draw (view.js).
+(function (G) {
+'use strict';
+const PI = Math.PI, TAU = PI * 2, V = '#a04dff', KN = '#efe4ff';
+const MX = -10, MZ = 12, RIM = 51.5, SEAM = 1.832, FLAT = PI - .2, RI = 35.8, IX = MX - 2; // the platform and its two ramps, as in replay/fights/sonya/fight.js
+const ramp = (x, z) => Math.hypot(x - IX, z - MZ) > RI && Math.abs(Math.atan2(z - MZ, x - MX)) > SEAM;
+const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = .4; // YOU: how often her Barrages in the dark come for the player, whatever the log says
+// What each thing did to a raider in leather in three nights of logs, after armor: a Barrage 3,540 and thrown about 38 yards unless rooted, its pool 515 a second, a Fan 1,850
+// and five bleeds of 1,230, a beam 1,700 a second, a kick 970, the dark 142 a second, a Spirit's Sphere 475. A trap itself does nothing but root everybody within 4 yards for 6 seconds.
+
+(G.BOSSES = G.BOSSES || {}).sonya = {
+  enc: 3490, id: 'sonya', name: 'Sonya Darkhallow', raid: 'Barrow Deeps', files: ['fog.js'], reach: 6.5, plain: /Guardian/, dark: /^(Shadow|Mark of the Raven|Deepening)/,
+  colors: { 'Shadow Barrage': '#e04dff', 'Enveloping Shadows': '#6a4dff', 'Fan of Knives': '#ff4a5e', 'Forceful Kick': '#ffb14a', 'Shadow Strike': '#b04dff' },
+  art: { 'Shadow Barrage': 1305053, 'Shadow Pool': 1305053, 'Fan of Knives': 1292396, 'Mark of the Raven': 1310753, 'Forceful Kick': 1292753, 'Deepening Shadows': 603, 'Shadow Sphere': 1292604, 'Trap of Night': 1305350 },
+  ground: (x, z) => (ramp(x, z) ? -8 * REPLAY.cl((Math.abs(Math.atan2(z - MZ, x - MX)) - SEAM) / (FLAT - SEAM)) : 0),
+
+  // A pull nobody ever did, for a browser without one: the boss's own timings.
+  practice() {
+    const { c, room } = WDW.REPLAYS[3490], LEN = 305, C = { x: c[0] - 10, y: c[1] - 12 }, put = (x, z) => [C.x + x, C.y - z], S = ['Melee', 'Garrote'], spell = (n) => { let i = S.indexOf(n); if (i < 0) i = S.push(n) - 1; return i; };
+    const kicks = [15.5, 31.3, 81, 102, 146.5, 167, 209.6, 230, 251, 272, 292.5], blinks = [20.3, 86.3, 151.4, 214.9, 246, 276.8], nights = [[41, 44, 66], [105.7, 108.7, 130.7], [169.6, 172.6, 194.6]], blasts = [48.7, 54.7, 60.7, 112.9, 119, 125, 177.3, 184.5, 190.6], ravens = [[77.7, 0], [102.9, 1], [142.3, 0], [142.3, 1], [167.8, 0], [206.8, 1], [234.2, 0], [266.2, 1], [291.6, 0], [291.6, 1]];
+    const who = G.CREW, R = REPLAY, spot = (t) => { const k = nights.findIndex((q) => t < q[0]) < 0 ? 3 : nights.findIndex((q) => t < q[0]); return [[4, 0], [-8, -14], [10, 12], [-4, 4]][k]; };
+    const away = (n) => { const a = R.hash(n) * 6.283, r = 8 + R.hash(n + .4) * 26; return [Math.cos(a) * r, Math.sin(a) * r]; };
+    const bossAt = (t) => { const b = blasts.findIndex((e) => t >= e - .3 && t < e + 3); if (b >= 0) return away(b + 5); const f = blinks.findIndex((e) => t >= e && t < e + 1.6); if (f >= 0) return away(f + 40); return spot(t); };
+    const rows = (at, f = () => 0) => { const o = []; for (let t = -1; t <= LEN; t += .5) o.push([t, ...put(...at(t)), f(t), 1]); return o; };
+    const raid = G.crew((i, role) => { const n = i, home = (t) => { const [x, z] = spot(t), run = R.cl((4 - t) / 5), a = role === 'tank' ? 2.4 + i * .5 : role === 'melee' ? -.75 + (i - 3) * .5 : (n * 1.13) % 6.283, r = role === 'tank' ? 4 : role === 'melee' ? 4.2 : 19 + (n % 3) * 4, dark = nights.some((q) => t > q[1] && t < q[2]), px = x + Math.cos(a) * (dark && r < 6 ? 11 : r), pz = z + Math.sin(a) * (dark && r < 6 ? 11 : r); return [R.lerp(px, 24 + (n % 4) * 3, run), R.lerp(pz, (n - 4.5) * 2.4, run)]; };
+      return rows(home, (t) => { const [x, z] = home(t), [X, Z] = spot(t); return Math.atan2(-(Z - z), X - x); }); });
+    const units = [{ name: 'Sonya Darkhallow', max: 799954, from: 0, to: LEN, died: true, at: rows(bossAt) }, { name: 'Avatar of Vengeance', max: 228624, from: 200.25, to: 254.5, died: false, at: rows((t) => [spot(t)[0] + 9, spot(t)[1] + 5]) }];
+    for (const [x, y] of [[1068.6, -492], [1068.7, -402.5]]) units.push({ name: 'Guardian Effigy', max: 1, from: 0, to: LEN, died: false, at: [[-1, x, y, 0, 1], [LEN, x, y, 0, 1]] });
+    const main = { Mage: 'Arcane Blast', Warlock: 'Shadow Bolt', Hunter: 'Auto Shot', Priest: 'Smite' }, hits = [], out = (t) => nights.some((q) => t > q[1] && t < q[2]);
+    who.forEach(([cls, , role, dps], i) => { const step = role === 'melee' ? .9 : role === 'tank' ? 1.5 : 1.9, each = (dps || 330) * step * .8; for (let t = 1.5 + i * .13; t < LEN; t += step * (.9 + R.hash(t + i) * .2)) { if (out(t)) continue; const av = t > 201 && t < 254; hits.push([t, i, Math.round(each * (.7 + R.hash(t * 3 + i) * .6)), 1, 0, 0, spell(main[cls] || 'Melee'), av ? 1 : 0]); } });
+    const casts = [], cast = (s, e, n, u = 0, on = null) => { casts.push([s, 'start', n, u, on], [e, 'done', n, u, on]); }, hurt = [];
+    for (const t of kicks) { cast(t - .5, t, 'Forceful Kick'); cast(t + .8, t + 1.2, 'Shadow Strike', 0, 0); }
+    blinks.forEach((t) => { casts.push([t, 'done', 'Blink', 0, null]); cast(t + .5, t + 1, 'Fan of Knives'); }); for (const [s, t] of nights) cast(s, t, 'Enveloping Shadows'); for (const t of blasts) cast(t - 3, t, 'Shadow Barrage');
+    for (const [t, k] of ravens) casts.push([t, 'start', 'Mark of the Raven', 2 + k, null], [t + 3, 'done', 'Mark of the Raven', 2 + k, null]);
+    casts.push([254.5, 'done', 'Assimilate', 1, null]); casts.sort((a, b) => a[0] - b[0]);
+    for (let t = 2.2; t < LEN; t += 1.8) if (!out(t)) hurt.push([t, 0, 2400, 0, 0, 0]);
+    // who got it wrong: two in every other barrage, one in each beam and fan
+    blasts.forEach((t, i) => { for (let j = 0; j < i % 3; j++) hurt.push([t, 2 + (i * 3 + j * 4) % 8, 3535, spell('Shadow Barrage'), 0, 0]); }); blinks.forEach((t, i) => hurt.push([t + 1, 2 + (i * 5 + 1) % 8, 2100, spell('Fan of Knives'), 0, 0]));
+    const chase = ravens.map(([t, k], i) => [t, 2 + k, 2 + (i * 3 + 1) % 8]);
+    return { id: 'sonya', name: 'Sonya Darkhallow', where: '', kill: true, len: LEN, c, room, units, raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase, press: [], power: [],
+      auras: [...nights.map((q) => [0, 'Deepening Shadows', q[1], q[2], 0, 0, []]), [-1, 'Assimilate', 254.5, 266, 0, -2, []]] };
+  },
+
+  lap(P, end) { const stun = P.auras.find((a) => a[1] === 'Assimilate' && a[0] === -1); return { from: Math.max(stun ? stun[3] + 1 : 0, P.len - 63, P.len * .5), gap: 4 }; },
+  prepare({ P, D, plan, me, LEN, MORE, from, laps, again, all, wrong, name, done, start, place, victims, at }) {
+    D.units = P.units.map((u, i) => i === 0 || u.name === 'Guardian Effigy' ? { ...u, to: LEN + MORE, died: false, at: again(u.at, true) } : u.name === 'Spirit of Vengeance' ? { ...u, name: 'left out', hide: true } : u);
+    // The Avatar calls a Spirit 7.6 seconds after it rises, then one every 4.9, until she takes them all back (three nights of logs). Where they stood isn't in a log, so the game puts them near a raider.
+    const avatar = P.units.find((u) => u.name === 'Avatar of Vengeance'), back = P.casts.filter((c) => c[2] === 'Assimilate' && c[1] === 'done').map((c) => c[0])[0] || (avatar ? avatar.to : 0);
+    if (avatar) for (let t = avatar.from + 7.6; t < back - 1; t += 4.9) D.units.push({ name: 'Spirit of Vengeance', max: 1, from: t, to: back, died: false, at: [[t, ...P.c, 0, 1]] });
+    // Whom she blinked to: the raider she came out beside.
+    const whose = (t) => { const b = at(D.units[0].at, t), l = D.raid.map((r, i) => { const q = at(r.at, t - .8); return { i, d: Math.hypot(q[1] - b[1], q[2] - b[2]) }; }).filter((q) => D.raid[q.i].role !== 'tank').sort((x, y) => x.d - y.d)[0]; return l && l.d < 6 ? l.i : -1; };
+    Object.assign(plan, { blasts: done('Shadow Barrage').map((t) => ({ s: start('Shadow Barrage', t), t, ...place(t - .1), bad: victims('Shadow Barrage', t - .4, t + .6) })),
+      fans: done('Fan of Knives').map((t) => ({ s: Math.min(t - .3, done('Blink').findLast((b) => b <= t && b > t - 2) || t - .8), t, ...place(t), who: whose(t), bad: victims('Fan of Knives', t - .4, t + .4) })),
+      kicks: done('Forceful Kick').map((t) => ({ t })), rays: all.filter((c) => c[2] === 'Mark of the Raven' && c[1] === 'start').map((c) => { const lap = laps.findLast((s) => c[0] >= from + s) || 0, q = (P.chase || []).find((k) => k[1] === c[3] && Math.abs(k[0] - c[0] + lap) < 1); return { t: c[0], u: c[3], who: q ? q[2] : -1, bad: victims('Mark of the Raven', c[0] + 2.8, c[0] + 13.5), burns: wrong.filter((h) => name(h) === 'Mark of the Raven' && h[0] > c[0] + 2.8 && h[0] < c[0] + 13.5 && h[1] !== me).length }; }),
+      nights: done('Enveloping Shadows').map((t) => { const a = P.auras.filter((q) => q[1] === 'Deepening Shadows' && Math.abs(q[2] - t) < 2); return { s: start('Enveloping Shadows', t), t, e: a.length ? Math.max(...a.map((q) => q[3])) : t + 22 }; }) });
+    D.auras = P.auras.filter((a) => /^(Deepening Shadows|Assimilate)$/.test(a[1]) && (a[0] < 0 || a[0] !== me));
+    if (!D.auras.some((a) => a[1] === 'Deepening Shadows')) for (const q of plan.nights) D.auras.push([me, 'Deepening Shadows', q.t, q.e, 0, 0, []]);
+    return /^(Shadow Barrage|Fan of Knives|Blink|Shadow Sphere)$/;
+  },
+
+  sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, roll, any, off, flawless, random }) {
+    const R = REPLAY, { cl, ease, lerp } = R, { F, plan, me } = g, { units, raid, D } = F, boss = units[0];
+    const avatar = units.find((u) => u.name === 'Avatar of Vengeance'), statues = units.filter((u) => u.name === 'Guardian Effigy'), spirits = units.filter((u) => u.name === 'Spirit of Vengeance');
+    const gone = D.casts.filter((c) => c[2] === 'Assimilate' && c[1] === 'done').map((c) => c[0])[0] || 1e9, traps = R.traps, late = traps.map((w) => w.traps.map((q) => q.late));
+    const night = (t) => plan.nights.find((q) => t >= q.t && t < q.e);
+    const reset = () => {
+      R.rays.length = 0; traps.forEach((w, k) => w.traps.forEach((q, n) => { q.late = late[k][n]; }));
+      g.barrages = plan.blasts.map((q) => ({ ...q, set: false })); g.fans = plan.fans.map((q) => ({ ...q, set: false })); g.kicks = plan.kicks.map((q) => ({ ...q })); g.calls = plan.rays.map((q) => ({ ...q }));
+      g.poolAt = 0; g.spheres = []; for (const u of spirits) { u.acts = []; u.spot = null; } g.gnaw = 0;
+    };
+    function where(t, p) {
+      const n = night(t);
+      for (const q of g.barrages || []) if (q.set && t >= q.s && t < q.t + 3) { p.x = q.x; p.z = q.z; p.v = 0; p.seen = 1 - ease((t - q.t - .4) / 1.6); if (t < q.t + 2) return p; }
+      if (n) return p;
+      // A Fan of Knives: she stands still, blinks, and runs back to where the log has her once it is over. The log's own blink is never seen, she may have gone elsewhere.
+      for (const q of g.fans || []) if (q.set && t >= q.s - .35 && t < q.t + 4) { if (t < q.s || !q.gone) return Object.assign(F.at(boss.g, q.s - .35), { seen: p.seen, v: 0 }); const b = F.at(boss.g, Math.max(t, q.t + 2.6)), k = t < q.t + .5 ? 1 : Math.max(0, 1 - (t - q.t - .5) * 16 / (Math.hypot(q.x - b.x, q.z - b.z) || 1)), go = k > 0 && k < 1; Object.assign(p, { x: lerp(b.x, q.x, k), z: lerp(b.z, q.z, k), f: go ? Math.atan2(-(b.z - q.z), b.x - q.x) : b.f, v: go ? 16 : k ? 0 : b.v, d: go ? t * 16 : b.d }); return p; }
+      return p;
+    }
+    const bossAt = (t) => where(t, Object.assign(F.at(boss.g, t), { seen: F.seen(boss, t) }));
+    // A beam burns the clumsy as often as it did in the log; then they get out of it.
+    function tick(t) {
+      const P = g.P;
+      for (const q of g.barrages) {
+        if (!q.set && t >= q.s - .05) { q.set = true; const h = bossAt(q.s - .35), l = living().filter((i) => !near(pos(i), h, HOP)), you = l.includes(me) && Math.random() < YOU, p = you ? P : random ? pos(any(l.length ? l : living())) : null; if (p) { q.x = p.x; q.z = p.z; } q.bad = flawless || you && !random ? [] : clumsy(q, q.bad.length); boss.acts.push({ act: 'barrage', t: q.s, to: q.t + .15 }); }
+        if (!q.hit && t >= q.t) { q.hit = true; if (near(P, q, BLAST)) { wound(3540 * roll(), 'Shadow Barrage', true); thrown(q, 38, 1.25); } for (const i of living()) if (i !== me && !q.bad.includes(i) && g.mates[i].root > t && near(g.mates[i], q, BLAST)) wrong(i, .5, 'Shadow Barrage', true); for (const i of q.bad) { wrong(i, .55, 'Shadow Barrage'); const m = g.mates[i]; if (random && !flawless && m.root < t) { const d = Math.hypot(m.x - q.x, m.z - q.z) || 1; m.fly = { t, x: (m.x - q.x) / d * 30, z: (m.z - q.z) / d * 30 }; } } g.shake = { at: g.now, k: .55 }; }
+      }
+      // the puddles her Barrages leave stay for the whole fight
+      if (!P.air && g.barrages.some((q) => q.hit && t > q.t + .6 && near(P, q, POOL))) { P.ills['Shadow Pool'] = { from: t, to: t + .2, art: 1305053, bare: true }; if (t >= g.poolAt) { g.poolAt = t + 1; wound(515, 'Shadow Pool'); } }
+      for (const q of g.fans) {
+        // She blinks to a raider at least 10 yards from her: the log's if they are far enough now, else any who is. With everybody closer she can't (80 Fans in three nights: never one closer).
+        const aim = () => { const h = q.from, l = living().filter((i) => raid[i].role !== 'tank' && Math.hypot(pos(i).x - h.x, pos(i).z - h.z) >= HOP), as = !random && l.includes(q.who); q.off = !l.length; if (q.off) { q.x = h.x; q.z = h.z; q.bad = []; return; } if (!as) q.who = any(l); q.x = pos(q.who).x; q.z = pos(q.who).z; q.bad = flawless ? [] : as ? q.bad : random ? clumsy(q, q.bad.length) : q.who === me ? [] : [q.who]; };
+        if (!q.set && t >= q.s - 1.2) { q.set = true; q.from = { x: g.boss.x, z: g.boss.z }; aim(); }
+        if (!q.gone && t >= q.s) { q.gone = true; q.from = { x: g.boss.x, z: g.boss.z }; if (q.off || q.who === me || Math.hypot(q.x - g.boss.x, q.z - g.boss.z) < HOP) aim(); if (q.off) q.hit = true; else { boss.acts.push({ act: 'fan', t: q.t }); g.boss = bossAt(t); } }
+        if (!q.hit && t >= q.t) { q.hit = true; if (near(P, q, FAN)) { wound(1850 * roll(), 'Fan of Knives', true); if (!P.dead) P.ills['Fan of Knives'] = { from: t, to: t + 15.1, next: t + 3, n: 1230, art: 1292396 }; } for (const i of q.bad) wrong(i, .32, 'Fan of Knives'); }
+      }
+      for (const q of g.kicks) if (!q.hit && t >= q.t) { q.hit = true; const b = g.boss, d = Math.hypot(P.x - b.x, P.z - b.z), a = Math.atan2(-(P.z - b.z), P.x - b.x); if (d < 8 && off(a, b.f) < 1) { wound(970 * roll(), 'Forceful Kick', true); thrown(b, 20, .8, a); } }
+      for (const q of g.calls) {
+        if (!q.set && t >= q.t) { q.set = true; const w = random || q.who < 0 ? any(living().filter((i) => raid[i].role !== 'tank').concat(random ? [] : [])) : q.who; q.who = w === undefined ? me : w; const p = pos(q.who); q.x = p.x; q.z = p.z; q.path = []; q.bad = flawless ? [] : clumsy(q, q.bad.length); q.s = q.t + 3; q.e = q.s + 10; if (q.who === me) P.ills['Mark of the Raven'] = { from: t, to: q.e, art: 1310753, long: 13 };
+          R.rays.push({ u: q.u, s: q.s, e: q.e, who: q.who, end: (at) => q.path[cl(Math.round((at - q.s) * 20), 0, q.path.length - 1)] || { x: q.x, z: q.z } }); }
+        if (q.set && t >= q.s && t < q.e) { const gone = q.who === me ? P.dead : g.mates[q.who].dead, p = pos(q.who); if (!gone) { const d = Math.hypot(p.x - q.x, p.z - q.z), k = Math.min(1, 4 * g.dt / (d || 1)); if (d > .3) { q.x += (p.x - q.x) * k; q.z += (p.z - q.z) * k; } } const n = Math.round((t - q.s) * 20); while (q.path.length <= n) q.path.push({ x: q.x, z: q.z });
+          if (t >= (q.burn || q.s)) { q.burn = t + 1; if (near(P, q, BEAM)) wound(1700 * roll(), 'Mark of the Raven', true); for (const i of q.bad) if (q.burns > 0 && near(g.mates[i], q, BEAM + 1.5)) { q.burns--; wrong(i, .26, 'Mark of the Raven'); } if (random && q.burns <= 0) q.bad = []; } }
+      }
+      const n = night(t); if (n && t >= (g.gnaw || 0) || g.gnaw > t + 2) { g.gnaw = t + 1; if (n) wound(138 + Math.random() * 7, 'Deepening Shadows'); } if (n) P.ills['Deepening Shadows'] = { from: n.t, to: n.e, art: 603 };
+      const w = traps.find((q) => t >= q.from + .8 && t < q.to - .6); if (w && !P.air && P.root < t) for (const q of w.traps) if (q.late < 9 && near(P, q, 1.3)) { q.late = 1e9; P.root = t + 6; P.pushed = null; if (t >= P.safe) P.stealth = false; P.ills['Trap of Night'] = { from: t, to: t + 6, art: 1305350 }; tell({ me: true, word: 'Rooted', name: 'Trap of Night', big: true }); for (const m of g.mates) if (m.i !== me && !m.dead && near(m, P, TRAP)) { m.root = t + 6; tell({ mate: m.i, word: 'Rooted', name: 'Trap of Night' }); } break; }
+      ghosts(t);
+    }
+
+    // The Avatar's Spirits: each comes up beside a raider and sends a Shadow Sphere at whoever is closest to it, every 2.4 seconds.
+    function ghosts(t) {
+      for (const u of spirits) { if (t < u.from - 1.2 || t >= gone) continue;
+        if (!u.spot) { const l = living(), p = pos(l.length ? any(l) : me); let x = p.x, z = p.z; for (let k = 0; k < 12; k++) { const a = Math.random() * TAU, r = 4 + Math.random() * 4; x = p.x + Math.cos(a) * r; z = p.z + Math.sin(a) * r; if (Math.hypot(x - MX, z - MZ) < 34 && !statues.some((s) => { const o = F.at(s.g, t); return Math.hypot(x - o.x, z - o.z) < 4; })) break; } u.spot = { x, z, f: Math.atan2(-(p.z - z), p.x - x), d: 0, v: 0, h: 1, seen: 1 }; u.next = u.from + .4; }
+        const s = u.spot, l = living(); if (!l.length) continue; const who = l.reduce((a, b) => (Math.hypot(pos(b).x - s.x, pos(b).z - s.z) < Math.hypot(pos(a).x - s.x, pos(a).z - s.z) ? b : a)), p = pos(who); s.f = R.turn(s.f, Math.atan2(-(p.z - s.z), p.x - s.x), Math.min(1, g.dt * 6));
+        if (t >= u.next) { u.next = t + 2.4; u.acts.push({ act: 'cast', t }); g.spheres.push({ u: u.i, who, t, x: s.x, z: s.z, to: t + Math.max(.25, Math.hypot(p.x - s.x, p.z - s.z) / 22) }); } }
+      for (const q of g.spheres) if (!q.hit && t >= q.to) { q.hit = true; if (q.who === me) wound(475 * (.85 + Math.random() * .3), 'Shadow Sphere'); }
+      if (g.spheres.length && t > g.spheres[0].to + 1) g.spheres.shift();
+    }
+
+    function dangers(t) {
+      const bad = []; for (const q of g.barrages) if (q.set && t < q.t) bad.push({ q, r: BLAST + 1.5, bad: q.bad }); else if (q.hit) bad.push({ q, r: POOL + .7, bad: [] });
+      for (const q of g.fans) if (q.set && !q.off && t < q.t) bad.push({ q, r: FAN + 1, bad: q.bad }); for (const q of g.calls) if (q.set && t < q.e) bad.push({ q, r: BEAM + 2.5, bad: q.bad, soft: t < q.s });
+      return bad;
+    }
+    // The platform has a rim; who isn't the player (l = where the log has them) may be past it if the log says so. And nobody walks through a statue.
+    function keep(x, z, m, l) {
+      const r = Math.hypot(x - MX, z - MZ), max = RIM - m; if (r > max && !(l && Math.hypot(l.x - MX, l.z - MZ) >= max)) { x = MX + (x - MX) * max / r; z = MZ + (z - MZ) * max / r; } if (m) return [x, z];
+      for (const u of statues) { const p = F.at(u.g, g.t), d = Math.hypot(x - p.x, z - p.z); if (d < 3.2) { x = p.x + (x - p.x) * 3.2 / (d || 1); z = p.z + (z - p.z) * 3.2 / (d || 1); } }
+      return [x, z];
+    }
+    return { reset, where, tick, dangers, keep, night, away: (t) => !!night(t), up: (u, t) => u.name !== 'Guardian Effigy' && t < gone, minor: (u) => u.name === 'Spirit of Vengeance', takes: (u) => (u === 0 && avatar && g.t > avatar.from && g.t < gone ? .01 : 1), drag: () => null,
+      edge: (x, z) => { const c = Math.hypot(x - MX, z - MZ); return c > 42 ? [(x - MX) / c, (z - MZ) / c] : null; },
+      ill: (i, t) => (i === me ? [] : (g.calls.some((q) => q.set && q.who === i && t < q.e) ? [1310753] : []).concat(night(t) ? [603] : [])), lit: (t) => new Set(g.calls.filter((q) => q.set && t < q.e).map((q) => q.who)),
+      casts: () => [...g.barrages.filter((q) => q.set).map((q) => ({ name: 'Shadow Barrage', from: q.s, to: q.t })), ...g.fans.filter((q) => q.gone && !q.off).map((q) => ({ name: 'Fan of Knives', from: Math.min(q.t - .4, q.s + .4), to: q.t }))], won: () => { R.rays.length = 0; } };
+  },
+
+  view(g, { marks, glow, dust }) {
+    const { cl, ease, lerp, hash } = REPLAY;
+    const knife = (x, y, z, dx, dz, a, size = 1) => { for (let j = 0; j < 5; j++) glow.put(x - dx * j * .32, y, z - dz * j * .32, (.75 - j * .11) * size, j ? '#b46bff' : KN, a * (1 - j * .17)); };
+    // What the game aims itself: her Barrages, her Fan and the pools, drawn as in the replay.
+    function draw(t, ctx) {
+      const b = ctx.u[0];
+      for (const q of g.barrages) { if (!q.set || t < q.s) continue; const s = t - q.t, u = (t - q.s) / (q.t - q.s);
+        if (u < 1) { marks.put(q.x, q.z, 10, 0, '#e04dff', ease(u * 8), u); for (let i = 0; i < 70; i++) { const a = i * 2.4 + t * 9, r = 1.8 + (i % 7) * .5 * (1 + u); knife(b.x + Math.cos(a) * r, 2 + (i % 5) * 1.1, b.z + Math.sin(a) * r, -Math.sin(a), Math.cos(a), .5 * u, .8); } if (t - q.s < .5) { const w = 1 - (t - q.s) / .5; glow.put(q.x, 4, q.z, 12 * w, '#e9d4ff', w); } }
+        if (s >= 0 && s < .75) { for (let i = 0; i < 90; i++) { const a = i / 90 * 6.283 * 3 + hash(i) * .3, r = 1.5 + Math.min(1, s / (.28 + hash(i + .2) * .2)) * (6 + hash(i + .5) * 4.2); knife(q.x + Math.cos(a) * r, lerp(4.5, .4, cl(s * 2.4)), q.z + Math.sin(a) * r, Math.cos(a), Math.sin(a), 1 - s / .75, 1.2); } marks.put(q.x, q.z, 11.5, 4, '#e6a8ff', 1.3 * (1 - s / .75), ease(s * 2.2)); }
+        if (s >= .4 && s < 2.2) for (let i = 0; i < 20; i++) { const w = cl((s - .4) / 1.8 * 1.4 - hash(i) * .4), c = hash(i + q.t) * 6.283; dust.put(q.x + Math.cos(c + w) * 1.6, .8 + hash(i + .6) * 5 + w * 3.5, q.z + Math.sin(c + w) * 1.6, 1.9, '#4a1a90', .55 * Math.sin(w * PI)); }
+        if (s >= 0) { marks.put(q.x, q.z, 5.8, 2, '#5a1fb0', .85, ease(s * 2.2), t, { light: '#c88bff' }); for (let i = 0; i < 8; i++) { const w = (t * .22 + hash(i + q.t)) % 1, a = hash(i + .3 + q.t) * 6.283 + t * .2, r = Math.sqrt(hash(i + .6)) * 5; dust.put(q.x + Math.cos(a) * r, .3 + w * 2.2, q.z + Math.sin(a) * r, 1.2, '#2a0d54', .35 * Math.sin(w * PI)); if (i < 4) glow.put(q.x + Math.sin(a) * r, .3 + w * 3, q.z + Math.cos(a) * r, .45, V, .6 * Math.sin(w * PI)); } } }
+      for (const q of g.fans) { if (!q.gone || q.off) continue; const s = t - q.t, w = t - q.s; if (w >= 0 && w < .9 && q.from) for (const p of [q.from, q]) { const fade = 1 - w / .9; for (let i = 0; i < 36; i++) { const a = hash(i + q.t) * 6.283, v = (.6 + hash(i + .4) * 3.4) * (.35 + ease(w * 2)); dust.put(p.x + Math.cos(a) * v, .9 + hash(i + .6) * 7 + w * 2, p.z + Math.sin(a) * v, 2.6 * (1 - w * .5), i % 3 ? '#4a1a90' : '#8f4cf5', .8 * fade); } marks.put(p.x, p.z, 4.5, 4, V, .8 * (1 - cl(w / .5)), ease(w * 2.4)); }
+        if (s >= 0 && s < .8) { marks.put(q.x, q.z, 11, 4, '#ff6a8a', 1.2 * (1 - s / .8), ease(s * 2)); for (let i = 0; i < 64; i++) { const a = i / 64 * 6.283 + hash(i) * .08, r = 1 + Math.min(1, s / .34) * (8.6 + hash(i + .3) * 1.6); knife(q.x + Math.cos(a) * r, 3.6 - cl(s / .34) * 2.6, q.z + Math.sin(a) * r, Math.cos(a), Math.sin(a), 1 - cl((s - .3) / .5), 1.25); } } }
+      for (const q of g.spheres) { const p = ctx.p[q.who], u = (t - q.t) / (q.to - q.t), s = t - q.to; if (u > 0 && u < 1) for (let i = 0; i < 8; i++) { const w = u - i * .05; if (w > 0) glow.put(lerp(q.x, p.x, w), lerp(4, 2.6, w), lerp(q.z, p.z, w), 1.9 - i * .18, i ? V : '#f0d8ff', 1 - i * .11); } if (s > 0 && s < .3) glow.put(p.x, 2.6, p.z, 4 * (1 - s / .3), V, .8); }
+      // whoever a statue is after
+      for (const q of g.calls) if (q.set && t < q.e) { const p = ctx.p[q.who]; marks.put(p.x, p.z, 2.4, 1, '#7cc4ff', .9, .25); }
+    }
+    return { draw };
+  },
+};
+})(globalThis.GAME = globalThis.GAME || {});

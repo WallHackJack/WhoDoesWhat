@@ -1,0 +1,140 @@
+// Chillhowl: everything only he does (what a boss's file has to have is said in sonya.js). His times and who was hit come from the pull, the rest is worked out live.
+// Out of four pulls in three nights of logs, before a raider's resistances (they took off about an eighth):
+//   Snowlder Toss 3,535 to everybody within 5 yards of where it lands, thrown 11 yards. Two boulders 1.5 seconds apart, 15 yards a second, at raiders well away from him.
+//   Stalagmite Upheaval: two at once, each at one raider, 10 yards a second; nothing shows whom. 1,340 to that raider, 1,675 to everybody else within 5 yards.
+//   Frigid Squall: 10 seconds, everybody within 35 yards is dragged to him at about 4.3 yards a second, and its Blizzard does 584 every 2 seconds.
+//   Furious Smash a second later: 2,977 within 20 yards, and a Snowdrift there for the rest of the fight: 1,375 after every 2 seconds in it.
+//   Rime Slam and Bitter Cold are the tank's. All of it comes round every 51 seconds. He has 533,456 health.
+(function (G) {
+'use strict';
+const PI = Math.PI, ENC = 3491, ROUND = 51.1, BLAST = 5, SPIKE = 5, PULL = 35, DRAG = 4.3, SMASH = 20;
+// What stands in the den: x, z, radius. As in replay/fights/chillhowl/fight.js (pillars, boulders, the temple's columns and birds, the bear lodge).
+const SOLID = [[-58.4, 7.7, 11], [-77, -45, 4.8], [-83, -50, 3.8], [-73, -51.5, 3.6], [-39, -79, 6.2], [-34, -86, 3], [-45, -85.5, 3.2], [3.7, -35.9, 6.8], [91, -53, 11], [80, -6.4, 5], [-66, -23.5, 4.6], [26, 17.5, 5], [28, 25, 2.5], [28.3, 38.8, 2.6], [22, 28, 4.4], [-32, -78, 2.6], [-81, -40, 2.6], [-104, 40, 4.5], [-92, -7, 3.4], [6, 51.3, 8.4], [-56.2, 51.5, 8.4], [-9.3, 66, 3.4], [-41, 66, 3.4], [-103, -85, 17]];
+const NORTH = -99; // the lake begins there
+const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
+
+(G.BOSSES = G.BOSSES || {}).chillhowl = {
+  enc: ENC, id: 'chillhowl', name: 'Chillhowl', raid: 'Barrow Deeps', files: [], reach: 11, dist: 22, // melee hits on him land from up to 11 yards off his middle; he is tall, so the camera begins further back
+  colors: { 'Rime Slam': '#58c8e8', 'Furious Smash': '#ff5a3c', 'Frigid Squall': '#7aa8ff', 'Snowlder Toss': '#d5e4f5' },
+  art: { 'Snowlder Toss': 1302846, 'Stalagmite Upheaval': 1305105, 'Frigid Squall': 1302882, 'Blizzard': 1279949, 'Furious Smash': 1304936, 'Snowdrift': 12579, 'Rime Slam': 1302623 },
+  ground: () => 0,
+
+  // A pull nobody ever did, for a browser without one: his own timings.
+  practice() {
+    const { c, room } = WDW.REPLAYS[ENC], LEN = 108, R = REPLAY, put = (x, z) => [c[0] + x, c[1] - z], S = ['Melee'], spell = (n) => { let i = S.indexOf(n); if (i < 0) i = S.push(n) - 1; return i; };
+    const squalls = [31.4, 82.5], rimes = [9.2, 19, 28.7, 45.8, 55.5, 65.3, 77.4, 95.9], spikes = [11.9, 21.7, 30.2, 43.6, 52.1, 60.6, 70.3, 80.1, 96], tosses = [15.6, 17.1, 49.6, 51.2, 74, 75.5, 100.5, 102];
+    const SPOTS = [[1, -16], [-31, -8], [-5, 14]], STEPS = [0, 43, 94.5], bossAt = (t) => { let i = STEPS.findLastIndex((s) => t >= s); if (i < 0) i = 0; const k = i ? R.ease((t - STEPS[i]) / 5) : 1, a = SPOTS[Math.max(0, i - 1)], b = SPOTS[i]; return [R.lerp(a[0], b[0], k), R.lerp(a[1], b[1], k)]; };
+    const out = (t) => squalls.some((s) => t > s && t < s + 13), rows = (at, f = () => 0) => { const o = []; for (let t = -1; t <= LEN; t += .5) o.push([t, ...put(...at(t)), f(t), 1]); return o; };
+    const raid = G.crew((i, role) => {
+      const home = (t) => { const [x, z] = bossAt(t), s = squalls.find((q) => t >= q && t < q + 14), away = s === undefined ? 0 : R.cl((t - s) / 9) * (1 - R.cl((t - s - 11.5) / 2.5)), a = role === 'tank' ? 2.4 + i * .5 : role === 'melee' ? -.9 + (i - 3) * .75 : (i * 1.13) % 6.283, near = role === 'tank' ? 5.5 : role === 'melee' ? 7.5 : 25 + (i % 3) * 3, r = Math.max(near, R.lerp(near, 26, away)), run = R.cl((3 - t) / 4); return [R.lerp(x + Math.cos(a) * r, x + 16 + (i % 4) * 3, run), R.lerp(z + Math.sin(a) * r, z + 14 + (i - 4.5) * 2.2, run)]; };
+      return rows(home, (t) => { const [x, z] = home(t), [X, Z] = bossAt(t); return Math.atan2(-(Z - z), X - x); });
+    });
+    const main = { Mage: 'Arcane Blast', Warlock: 'Shadow Bolt', Hunter: 'Auto Shot', Priest: 'Smite' }, hits = [], casts = [], hurt = [], cast = (s, e, n) => casts.push([s, 'start', n, 0, null], [e, 'done', n, 0, null]);
+    G.CREW.forEach(([cls, , role, dps], i) => { const step = role === 'melee' ? .9 : role === 'tank' ? 1.5 : 1.9, each = (dps || 330) * step * .82; for (let t = 1.5 + i * .13; t < LEN; t += step * (.9 + R.hash(t + i) * .2)) if (!(role === 'melee' || role === 'tank') || !squalls.some((s) => t > s + 2 && t < s + 12)) hits.push([t, i, Math.round(each * (.7 + R.hash(t * 3 + i) * .6)), 1, 0, 0, spell(main[cls] || 'Melee'), 0]); });
+    for (const t of rimes) cast(t - 1, t, 'Rime Slam'); for (const t of spikes) casts.push([t, 'done', 'Stalagmite Upheaval', 0, null]); for (const t of tosses) casts.push([t, 'done', 'Snowlder Toss', 0, null]); for (const s of squalls) { casts.push([s, 'done', 'Frigid Squall', 0, null]); cast(s + 10, s + 11, 'Furious Smash'); } casts.sort((a, b) => a[0] - b[0]);
+    for (let t = 2; t < LEN; t += 2.4) if (!out(t)) hurt.push([t, 0, 1800, 0, 0, 0]);
+    // whom the stalagmites came for, and who got it wrong: one at every other boulder, two in a Smash
+    spikes.forEach((t, i) => { hurt.push([t + .75, 2 + i % 3, 1170, spell('Stalagmite Upheaval'), 0, 0], [t + 2.7, 5 + (i * 2) % 5, 1170, spell('Stalagmite Upheaval'), 0, 0]); }); tosses.forEach((t, i) => { if (i % 2) hurt.push([t + 1.8, 5 + (i * 3) % 5, 3100, spell('Snowlder Toss'), 0, 0]); }); squalls.forEach((s, i) => { for (const n of [3 + i, 9 - i]) hurt.push([s + 11, n, 2600, spell('Furious Smash'), 0, 0]); });
+    return { id: 'chillhowl', name: 'Chillhowl', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Chillhowl', max: 533456, from: 0, to: LEN, died: true, at: rows(bossAt, (t) => { const [x, z] = bossAt(t); return Math.atan2(z - 40, -10 - x) + PI; }) }], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras: [] };
+  },
+
+  // A slow kill: his last round of 51 seconds comes again from where he stands, turned so that he is taken to clean ground.
+  lap(P, end, at) {
+    const from = Math.max(5, end - ROUND), rows = P.units[0].at, A = at(rows, from), E = at(rows, end), snow = P.casts.filter((q) => q[2] === 'Furious Smash' && q[1] === 'done' && q[0] <= end).map((q) => at(rows, q[0])), laps = [], path = rows.filter((r) => r[0] >= from && r[0] <= end);
+    const put = (o, a, r) => { const c = Math.cos(a), s = Math.sin(a), x = r[1] - A[1], y = r[2] - A[2]; return [r[0], o[0] + x * c - y * s, o[1] + x * s + y * c]; }, own = snow.filter((r) => r[0] >= from), old = snow.map((r) => [r[1], r[2]]);
+    const tight = (X, Y) => { const x = X - P.c[0], z = P.c[1] - Y; return Math.max(0, Math.hypot(x, z) - 36) + SOLID.reduce((s, [a, b, r]) => s + Math.max(0, r + 12 - Math.hypot(x - a, z - b)), 0); };
+    for (let k = 0, o = [E[1], E[2]], was = 0; k < 9; k++) {
+      let best = null; for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * PI, last = put(o, a, E), turn = Math.abs(Math.atan2(Math.sin(a - was), Math.cos(a - was))), cost = turn * .4 + path.reduce((s, r, n) => (n % 4 ? s : s + tight(...put(o, a, r).slice(1))), 0) / path.length * 4 + tight(last[1], last[2]) + old.reduce((s, q) => s + Math.max(0, 28 - Math.hypot(q[0] - last[1], q[1] - last[2])), 0); if (!best || cost < best.cost) best = { cost, a, last }; }
+      laps.push({ o, a: best.a }); for (const r of own) old.push(put(o, best.a, r).slice(1)); o = [best.last[1], best.last[2]]; was = best.a;
+    }
+    return { from, gap: 0, move: (r, k) => { const { o, a } = laps[Math.min(k, laps.length - 1)], q = put(o, a, r); return [q[0], q[1], q[2], r[3] + a, ...r.slice(4)]; } };
+  },
+  prepare({ P, D, plan, me, LEN, MORE, again, wrong, name, done, start, victims }) {
+    D.units = P.units.map((u, i) => (i ? { ...u, name: 'left out', hide: true } : { ...u, to: LEN + MORE, died: false, at: again(u.at, true) })); D.auras = [];
+    const row = (l, t) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= t) i++; return l[i]; }, off = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+    // A boulder that hit nobody was meant for whoever he looked at: the log doesn't say.
+    const throws = done('Snowlder Toss'), landed = wrong.filter((h) => name(h) === 'Snowlder Toss'), facing = (t) => { const b = row(D.units[0].at, t); let best = 0, low = 9; D.raid.forEach((r, i) => { const p = row(r.at, t), x = p[1] - b[1], y = p[2] - b[2], a = off(Math.atan2(y, x) - b[3]); if (Math.hypot(x, y) > 9 && a < low) { low = a; best = i; } }); return best; };
+    plan.tosses = throws.map((t) => { const l = landed.filter((h) => throws.findLast((q) => q < h[0] - .9) === t && h[0] < t + 4).map((h) => h[1]); return { t, who: l.includes(me) ? me : l.length ? l[0] : facing(t), bad: l.filter((i) => i !== me) }; });
+    // Stalagmites that hit at the same moment are one; two belong to a cast.
+    const ups = done('Stalagmite Upheaval'), bursts = []; for (const h of wrong.filter((q) => name(q) === 'Stalagmite Upheaval').sort((a, b) => a[0] - b[0])) { const l = bursts.at(-1); if (l && h[0] - l.t < .08) l.who.push(h[1]); else bursts.push({ t: h[0], who: [h[1]] }); }
+    plan.spikes = ups.map((t, n) => { const l = bursts.filter((q) => q.t > t + .3 && q.t < t + 5.5 && !(ups[n + 1] < q.t - .3)).slice(0, 2).map((q) => q.who.find((i) => i !== me) ?? me); while (l.length < 2) l.push(-1); return { t, who: l }; });
+    plan.smashes = done('Furious Smash').map((t) => ({ s: start('Furious Smash', t), t, bad: victims('Furious Smash', t - .3, t + .4) })); plan.squalls = done('Frigid Squall').map((t) => ({ t, e: Math.min(t + 10.2, plan.smashes.find((q) => q.s > t)?.s ?? 1e9) }));
+    return /^Snowlder Toss$/;
+  },
+
+  sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, any, flawless, random }) {
+    const R = REPLAY, { cl, lerp } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], soak = () => .74 + Math.random() * .26, dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+    const reset = () => {
+      g.tosses = plan.tosses.map((q) => ({ ...q })); g.spikes = plan.spikes.map((q) => ({ ...q, up: null })); g.smashes = plan.smashes.map((q) => ({ ...q })); g.squalls = plan.squalls.map((q) => ({ ...q, n: 0 }));
+      boss.acts.push(...g.tosses.map((q, i) => ({ act: i % 2 ? 'throwL' : 'throwR', t: q.t }))); boss.acts.sort((a, b) => a.t - b.t);
+    };
+    const squall = (t) => g.squalls.find((q) => t >= q.t && t < q.e);
+    // he turns to whom he throws at
+    function where(t, p) {
+      for (const q of g.tosses || []) if (q.aim && t > q.t - .6 && t < q.t + .4) { const w = q.out ? q : pos(q.who); p.f = R.turn(p.f, Math.atan2(-(w.z - p.z), w.x - p.x), cl((t - q.t + .6) / .35) * cl((q.t + .4 - t) / .25)); }
+      return p;
+    }
+    // A raider hit by a stalagmite. Nobody can step out of it, so even the flawless are hit, but it kills none of them.
+    const struck = (i, n) => { if (i === me) return wound(n * soak(), 'Stalagmite Upheaval', true); const m = g.mates[i], k = n * soak(); if (m.dead) return; tell({ mate: i, n: Math.round(k), name: 'Stalagmite Upheaval', big: true }); if (random) m.hurt = Math.min(flawless ? .6 : .97, m.hurt + k / raid[i].max); };
+    function tick(t) {
+      const P = g.P, b = g.boss;
+      for (const q of g.tosses) {
+        if (!q.aim && t >= q.t - .7) { q.aim = true; const l = living(), far = l.filter((i) => dist(pos(i), b) > 12); if (random || !l.includes(q.who)) q.who = l.length ? any(far.length ? far : l) : me; }
+        if (!q.out && t >= q.t) { q.out = true; const p = pos(q.who); q.x = p.x; q.z = p.z; q.from = { x: b.x + Math.cos(b.f) * 1.5, z: b.z - Math.sin(b.f) * 1.5 }; q.land = q.t + cl(dist(p, b) / 15, .9, 3); q.bad = flawless ? [] : clumsy(q, q.bad.length); }
+        if (q.out && !q.hit && t >= q.land) { q.hit = true; if (near(P, q, BLAST)) { wound(3535 * soak(), 'Snowlder Toss', true); thrown(q, 11, .8); } for (const i of q.bad) { wrong(i, .55, 'Snowlder Toss'); const m = g.mates[i]; if (random && !m.dead) { const d = dist(m, q) || 1; m.fly = { t, x: (m.x - q.x) / d * 9, z: (m.z - q.z) / d * 9 }; } } g.shake = { at: g.now, k: .45 }; }
+      }
+      for (const q of g.spikes) {
+        if (!q.up && t >= q.t) { const l = living(), picks = []; for (const i of q.who) { const free = l.filter((k) => !picks.includes(k)); if (!free.length) break; picks.push(random || !free.includes(i) ? any(free) : i); } q.up = picks.map((who) => ({ who, from: { x: b.x, z: b.z }, to: q.t + .15 + dist(pos(who), b) / 10 })); }
+        for (const u of q.up || []) if (!u.hit && t >= u.to) { u.hit = true; const p = pos(u.who); u.x = p.x; u.z = p.z; for (const i of living()) if (i === u.who) struck(i, 1340); else if (near(pos(i), u, SPIKE)) struck(i, 1675); }
+      }
+      const s = squall(t); if (s) { const cold = near(P, b, PULL); if (cold) P.ills.Blizzard = { from: s.t, to: s.e, art: 1279949 }; else delete P.ills.Blizzard; if (s.n < 4 && t >= s.t + 2 + s.n * 2) { s.n++; if (cold) wound(584 * soak(), 'Blizzard'); } }
+      for (const q of g.smashes) {
+        if (!q.hit && t >= q.t) { q.hit = true; q.x = b.x; q.z = b.z; if (near(P, q, SMASH)) wound(2977 * soak(), 'Furious Smash', true); for (const i of flawless ? [] : clumsy(q, q.bad.length)) wrong(i, .42, 'Furious Smash'); }
+      }
+      if (g.smashes.some((q) => q.hit && near(P, q, SMASH))) { const w = P.ills.Snowdrift || (P.ills.Snowdrift = { from: t, next: t + 2, every: 2, n: 1200, art: 12579, bare: true }); w.to = t + .08; }
+    }
+    function dangers(t) {
+      const l = []; for (const q of g.tosses) if (q.out && !q.hit) l.push({ q, r: BLAST + 1.5, bad: q.bad });
+      for (const q of g.smashes) if (q.hit) l.push({ q, r: SMASH + 1, bad: [] }); else { const s = g.squalls.find((w) => w.t < q.t && w.t > q.t - 13); if (s && t >= s.t) l.push({ q: g.boss, r: lerp(5, SMASH + 2, cl((t - s.t) / 8.5)), bad: flawless ? [] : q.bad }); }
+      return l;
+    }
+    function keep(x, z, m) {
+      for (const [a, b, r] of SOLID) { const d = Math.hypot(x - a, z - b), w = r + .7; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
+      const d = Math.hypot(x, z), max = den(x, z) - 2.5 - m; if (d > max) { x *= max / d; z *= max / d; } return [x, Math.max(z, NORTH + m)];
+    }
+    // Frigid Squall drags whoever is near towards him, a little slower than they can run.
+    const drag = (t) => { const s = squall(t), b = g.boss, d = dist(g.P, b); return s && d < PULL && d > 1.5 ? [(b.x - g.P.x) / d * DRAG, (b.z - g.P.z) / d * DRAG] : null; };
+    return { reset, where, tick, dangers, keep, drag, away: () => false, up: () => false, minor: () => false, takes: () => 1, won: () => 0, lit: () => new Set(),
+      edge: (x, z) => { const d = Math.hypot(x, z); return d > den(x, z) - 9 || z < NORTH + 6 ? [x / d, z / d] : null; },
+      ill: (i, t) => { if (i === me) return []; const m = g.mates[i], l = []; if (g.smashes.some((q) => q.hit && near(m, q, SMASH))) l.push(12579); if (squall(t) && near(m, g.boss, PULL)) l.push(1279949); if (raid[i].role === 'tank') l.push(1302609); return l; },
+      casts: () => g.tosses.filter((q, i, l) => !i || q.t - l[i - 1].t > 2.5).map((q) => ({ name: 'Snowlder Toss', from: q.t - .5, to: q.t + 1.5 })) };
+  },
+
+  // The boulders and the stalagmites, whose places are the game's; the Squall, the Smash, its Snowdrift and Rime Slam are drawn by the replay's own fight.js.
+  view(g, { scene, marks, glow, dust }) {
+    const T = THREE, { cl, ease, lerp, hash } = REPLAY, m4 = new T.Matrix4(), q4 = new T.Quaternion(), e3 = new T.Euler(), v3 = new T.Vector3(), s3 = new T.Vector3(), nothing = new T.Matrix4().makeScale(0, 0, 0);
+    // In a replay whatever is between the camera and the middle of the room sinks away. Here one walks among it, so it stands, and the camera keeps in front of it.
+    scene.traverse((m) => { if (m.isMesh && Object.hasOwn(m, 'onBeforeRender') && !m.calm) { const f = m.onBeforeRender, spot = { position: new T.Vector3() }; m.onBeforeRender = (r, s) => f(r, s, spot); } });
+    const rock = new T.IcosahedronGeometry(1, 2); { const p = rock.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = .88 + .16 * Math.sin(x * 5 + y * 7) * Math.cos(z * 6 + x * 3); p.setXYZ(i, x * k, y * k, z * k); } rock.computeVertexNormals(); }
+    const lot = (geo, color, n, o = {}) => { const m = new T.InstancedMesh(geo, new T.MeshStandardMaterial({ color, roughness: .9, flatShading: true, ...o }), n); m.castShadow = true; m.frustumCulled = false; scene.add(m); let at = 0; return { start() { at = 0; }, put(x, y, z, rx, ry, rz, sx, sy = sx) { if (at < n) m.setMatrixAt(at++, m4.compose(v3.set(x, y, z), q4.setFromEuler(e3.set(rx, ry, rz)), s3.set(sx, sy, sx))); }, end() { for (let i = at; i < n; i++) m.setMatrixAt(i, nothing); m.instanceMatrix.needsUpdate = true; } }; };
+    const cone = new T.ConeGeometry(.55, 1, 6); cone.translate(0, .5, 0); const snow = lot(rock, '#e8f1fa', 150), spikes = lot(cone, '#8b93ff', 100, { emissive: '#241a66', emissiveIntensity: .75, roughness: .2 });
+    function draw(t, ctx) {
+      snow.start(); spikes.start(); const b = ctx.u[0];
+      g.tosses.forEach((q, i) => {
+        if (t < q.t - .6 || t > (q.land || 1e9) + 2.4) return; const o = q.from || { x: b.x + Math.cos(b.f) * 1.5, z: b.z - Math.sin(b.f) * 1.5 }, to = q.out ? q : o, u = q.out ? (t - q.t) / (q.land - q.t) : 0, k = cl(u);
+        if (u < 1) { snow.put(lerp(o.x, to.x, k), lerp(9.5, .8, k) + Math.sin(k * PI) * 9 - (t < q.t ? 3 * cl((q.t - t) * 1.5) : 0), lerp(o.z, to.z, k), t * 5, 0, t * 4, 1.75 * ease((t - q.t + .6) / .35)); if (u > 0) { marks.put(q.x, q.z, BLAST, 0, '#ff5a36', ease((t - q.t) * 5), k); for (let j = 1; j < 14; j++) { const w = k - j * .012; if (w > 0) dust.put(lerp(o.x, q.x, w), lerp(9.5, .8, w) + Math.sin(w * PI) * 9 + (hash(j) - .5), lerp(o.z, q.z, w) + (hash(j + .5) - .5), 1.8 - j * .08, '#f0f7ff', .4 - j * .025); } } return; }
+        const s = t - q.land; for (let j = 0; j < 18; j++) { const a = hash(j + i * 9) * 6.283, v = 3 + hash(j + .3) * 7, y = (4 + hash(j + .6) * 7) * s - 11 * s * s, r = s < .95 ? s * 8 + j : j; snow.put(q.x + Math.cos(a) * v * Math.min(s, .95), Math.max(.15, y), q.z + Math.sin(a) * v * Math.min(s, .95), r, r * 1.7, 0, (.25 + hash(j + .8) * .45) * (1 - ease((s - 1.6) / .8))); }
+        if (s < 1.1) { marks.put(q.x, q.z, 7, 4, '#ffffff', 1.1 * (1 - s / 1.1), ease(s * 1.6)); for (let j = 0; j < 120; j++) { const a = hash(j) * 6.283, v = 3 + hash(j + .3) * 9; dust.put(q.x + Math.cos(a) * v * s, .4 + (2 + hash(j + .6) * 8) * s - 8 * s * s, q.z + Math.sin(a) * v * s, .7 + hash(j + .1) * 1.2, '#f2f8ff', .8 * (1 - s / 1.1)); } }
+      });
+      // Nothing warns of the stalagmites in the game, so nothing does here.
+      for (const c of g.spikes) for (const q of c.up || []) { if (!q.hit) continue; const s = t - q.to; if (s < 0 || s > 2.6) continue; const up = ease(s / .13) * (1 + .15 * Math.exp(-s * 6) * Math.sin(s * 30)) * (1 - ease((s - 1.7) / .8));
+        for (let i = 0; i < 11; i++) { const a = i * 2.4 + q.to, r = i ? 1 + (i % 5) * .75 : 0, h = i ? 2 + hash(i + q.to) * 2.4 : 5.6; spikes.put(q.x + Math.cos(a) * r, -.1, q.z + Math.sin(a) * r, Math.sin(a) * r * .13, 0, -Math.cos(a) * r * .13, 1 + h * .12, Math.max(.001, h * up)); }
+        if (s < .8) { marks.put(q.x, q.z, 6.5, 4, '#cdb0ff', 1.2 * (1 - s / .8), ease(s * 2)); for (let i = 0; i < 60; i++) { const a = hash(i) * 6.283, v = 2 + hash(i + .3) * 6; glow.put(q.x + Math.cos(a) * v * s, (4 + hash(i + .5) * 9) * s - 11 * s * s, q.z + Math.sin(a) * v * s, .55, '#c9b2ff', 1 - s / .8); } } }
+      snow.end(); spikes.end();
+    }
+    // How far behind the player the camera can go before a pillar or the wall of the den is in the way.
+    const reach = (look, c, s, d) => { const h = Math.cos(look.pitch); for (let k = 1; k <= 16; k++) { const w = d * k / 16, x = look.x - c * h * w, z = look.z - s * h * w; if (Math.hypot(x, z) > den(x, z) - 1 || z < NORTH - 3 || SOLID.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 1)) return Math.max(2.5, d * (k - 1) / 16); } return d; };
+    return { draw, reach };
+  },
+};
+})(globalThis.GAME = globalThis.GAME || {});
