@@ -412,10 +412,56 @@ function choose() {
   $('range').showModal();
   $('stretches').scrollTop = 0;
 }
-for (const [button, window] of [['how', 'how-to'], ['how-id', 'how-client']]) {
-  $(button).addEventListener('click', () => $(window).showModal());
-  $(window).querySelector('.actions button').addEventListener('click', () => $(window).close());
+$('how').addEventListener('click', () => $('how-to').showModal());
+$('how-close').addEventListener('click', () => $('how-to').close());
+
+// The visitor's Warcraft Logs client ID: put in, changed and forgotten in its window, and kept
+// only in this browser. The field never shows the one that is there.
+const SAFE = 'It stays in this browser and is sent only to Warcraft Logs.';
+function clientNote(text, bad) {
+  $('client-note').textContent = text;
+  $('client-note').classList.toggle('bad', !!bad);
 }
+function showClient() {
+  const id = WDW.clientId();
+  $('how-id').textContent = id ? 'My client ID' : 'How to get my client ID?';
+  $('client').value = '';
+  $('client').placeholder = id ? 'Saved. Paste another to change it' : '';
+  $('client-forget').hidden = !id;
+  clientNote(SAFE);
+}
+function openClient() {
+  $('redirect').textContent = WDW.redirectUrl();
+  showClient();
+  $('how-client').showModal();
+}
+// The client ID there is, or the one put in once asked for; '' if the window is closed instead.
+WDW.askClientId = function () {
+  if (WDW.clientId()) return Promise.resolve(WDW.clientId());
+  return new Promise((done) => {
+    $('how-client').addEventListener('close', () => done(WDW.clientId()), { once: true });
+    openClient();
+  });
+};
+$('how-id').addEventListener('click', openClient);
+$('client-close').addEventListener('click', () => $('how-client').close());
+$('client-forget').addEventListener('click', () => {
+  WDW.setClientId('');
+  showClient();
+  clientNote('Forgotten.');
+});
+$('client-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const id = $('client').value.trim();
+  if (!id && WDW.clientId()) return $('how-client').close();
+  if (!id) return clientNote('Paste your client ID first.', true);
+  if (/^[A-Za-z0-9]{40}$/.test(id)) return clientNote("That looks like a client secret, which this page never needs. Paste the client ID instead.", true);
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(id)) return clientNote("That doesn't look like a client ID.", true);
+  WDW.setClientId(id);
+  showClient();
+  $('how-client').close();
+});
+showClient();
 $('counts').addEventListener('click', choose);
 $('choose').addEventListener('click', choose);
 $('range').addEventListener('close', () => {
@@ -707,7 +753,8 @@ $('read-again').addEventListener('click', async () => {
   const named = current.text ? /^R\t.*source=wcl:(\S+)$/m.exec(await WDW.decodeLines(current.text)) : null, codes = named ? named[1].split(',') : current.result.codes || [];
   const report = { host: 'forever', codes, again: true };
   $('link').value = codes.map((code) => linkTo(report.host, code)).join('\n');
-  if (!codes.length || !WDW.clientId()) { importing(true); scrollTo(0, 0); return say(codes.length ? 'Put in your client ID to read it again.' : 'Paste the link of its report to read it again.'); }
+  if (!codes.length) { importing(true); scrollTo(0, 0); return say('Paste the link of its report to read it again.'); }
+  if (!await WDW.askClientId()) return;
   if (WDW.signedIn(report.host)) return readReport(report, true);
   say('Taking you to Warcraft Logs to sign in…');
   await WDW.signIn(report);
@@ -739,13 +786,9 @@ document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) for (const
 $('report').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (busy) return;
-  const report = WDW.parseReport($('link').value), client = $('client').value.trim();
+  const report = WDW.parseReport($('link').value);
   if (!report) return say('Paste a link to a report, like https://forever.warcraftlogs.com/reports/ and its code. You can paste several at once.', true);
-  if (!client) {
-    $('client').focus();
-    return say('Reading a report needs your own Warcraft Logs client ID. Press "How to get my client ID?" for the steps.', true);
-  }
-  WDW.setClientId(client);
+  if (!await WDW.askClientId()) return say('Reading a report needs your own Warcraft Logs client ID.', true);
   if (WDW.signedIn(report.host)) return readReport(report);
   say('Taking you to Warcraft Logs to sign in…');
   await WDW.signIn(report);
@@ -862,8 +905,6 @@ if (location.hash.startsWith('#r=')) {
     'That link is damaged or was cut short. Ask for it again.');
 }
 showPrices();
-$('client').value = WDW.clientId();
-$('redirect').textContent = WDW.redirectUrl();
 // Handed over by a saved file's button.
 if (location.hash === '#keep') {
   history.replaceState(null, '', location.pathname);
@@ -880,7 +921,7 @@ if (asked) {
   history.replaceState(null, '', location.pathname);
   $('link').value = asked[1].split('+').map((code) => linkTo('forever', code)).join('\n');
   $('report').scrollIntoView({ block: 'center' });
-  return say(`The link is filled in. ${WDW.clientId() ? 'Press' : 'Add your client ID, then press'} Read reports.`);
+  return say('The link is filled in. Press Read reports.');
 }
 const pending = WDW.pendingReport();
 // Whatever becomes of the sign-in, the links aren't lost.

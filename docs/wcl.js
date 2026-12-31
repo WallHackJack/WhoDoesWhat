@@ -14,7 +14,11 @@ const PAGE_LIMIT = 10000;
 // The address Warcraft Logs sends you back to, which the client has to name exactly.
 WDW.redirectUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
 WDW.clientId = () => localStorage.getItem(CLIENT) || '';
-WDW.setClientId = (id) => (id ? localStorage.setItem(CLIENT, id) : localStorage.removeItem(CLIENT));
+// A sign-in belongs to the client it was made with, so it goes with it.
+WDW.setClientId = function (id) {
+  if (id !== WDW.clientId()) for (const key of Object.keys(sessionStorage)) if (key.startsWith(TOKEN)) sessionStorage.removeItem(key);
+  if (id) localStorage.setItem(CLIENT, id); else localStorage.removeItem(CLIENT);
+};
 
 // { host, codes } out of one or more report links, or null. Each game version is its
 // own host (forever, fresh, www) with its own sign-in, so the first link picks it.
@@ -74,7 +78,7 @@ WDW.finishSignIn = async function () {
   const got = await answer.json().catch(() => ({}));
   if (!got.access_token) {
     throw new Error('Warcraft Logs refused the sign-in. Check that the client ID is right and that '
-      + 'the client was made with "Public Client" ticked.');
+      + 'the client was made with "Public Client" ticked. To change the ID, press My client ID.');
   }
   sessionStorage.setItem(TOKEN + pending.host, JSON.stringify({
     token: got.access_token, until: Date.now() + (got.expires_in || 3600) * 1000 }));
