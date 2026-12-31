@@ -142,12 +142,14 @@ WDW.readMany = async function (files) {
 // Puts those in the list. The ones it had already are read again now.
 async function keep(picked, bad, onBad) {
   const count = { filled: 0, added: 0, again: 0 };
+  let back = null;
   await reading.run(`Adding ${picked.length} raid${picked.length > 1 ? 's' : ''}…`, async () => {
     const put = async (one, worked) => {
       if (one.guild !== undefined) worked.result.label = { guild: one.guild };
       const [{ id }] = await reading.keep(worked);
       if (!id) throw new Error("A raid couldn't be kept.");
       count[one.had || one.copies.some((c) => c.sure && c.all) ? 'again' : one.copies.length ? 'filled' : 'added']++;
+      if (one.copies.some((c) => c.id === WDW.askedFrom)) back = id;
       // The Warcraft Logs copy has nothing that this one lacks.
       await WDW.dropRaids(one.copies.filter((c) => c.wcl && !c.more).map((c) => c.id));
     };
@@ -164,6 +166,9 @@ async function keep(picked, bad, onBad) {
       await put(one, await reading.workOut(raid, 'The whole raid'));
     }, (i, log) => reading.say(`Reading log ${i + 1} of ${logs.length} again, ${log.file.name}…`), onBad);
   });
+  // To the raid whose Replay tab asked for its log, there now.
+  WDW.askedFrom = null;
+  if (back && !WDW.requestHash() && await WDW.openKept(back)) return WDW.openTab('replay');
   // To the list with them in it, but not off the page of who asked for them.
   if (!WDW.requestHash() && Object.values(count).some(Boolean)) WDW.toRaids();
   tellHow({ count, bad });

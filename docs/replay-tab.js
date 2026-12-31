@@ -61,7 +61,7 @@ function missing() {
     if (b) { b.type = 'button'; b.addEventListener('click', act); }
     return el('div', 'no-replay', el('h3', '', title), el('p', '', text), ...(b ? [b] : []));
   };
-  const read = () => $('many').click();
+  const read = () => { WDW.askedFrom = shown.id; $('many').click(); };
   if (!result.pulls.some((p) => WDW.hasReplay(p.enc))) return box('No replays here', "There are replays for the bosses of the Barrow Deeps, Hyjal Summit and Onyxia's Lair.");
   if (WDW.fromReport(result)) return box('Needs a combat log', "Replays are made from the raid's combat log file. This raid came from Warcraft Logs.", 'Choose its log', read);
   if (WDW.lacking(result).some((r) => r.replays)) return box('Needs reimport', 'This raid was read before the site had boss replays. Read its combat log again to watch them.', 'Choose its log', read);

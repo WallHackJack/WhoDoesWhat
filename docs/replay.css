@@ -2,7 +2,7 @@
 #replay { margin-inline: calc((100% - 100vw) / 2 + 8px); }
 #replay:has(iframe):not([hidden]) { display: flex; flex-direction: column; height: calc(100dvh - var(--bar, 50px) - 14px); }
 #replay > .strip { flex: none; margin: 0 0 4px; }
-#replay .faces { justify-content: center; }
+#replay .faces { justify-content: safe center; }
 #replay iframe { display: block; flex: 1; width: 100%; min-height: 440px; border: 0; background: #0b1424; }
 .replaying main { padding-top: 6px; overflow-x: clip; }
 .replaying main > footer { margin-top: 60px; }
@@ -13,3 +13,9 @@
 #pack-holds #pack-extra { padding-left: 14px; }
 #pack-holds #pack-extra::before { display: none; }
 #pack-extra input { width: 17px; height: 17px; margin: 0 9px 0 0; vertical-align: -3px; }
+
+/* Five tabs on a phone. */
+@media (max-width: 480px) {
+  #tabs { max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none; }
+  #tabs button { flex: none; padding-inline: 8px; font-size: 14px; }
+}
