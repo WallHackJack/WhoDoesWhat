@@ -8,6 +8,8 @@ const bolts = done('Shrouding Bolt', 0).map((t, i) => ({ t, s: begun('Shrouding 
 const haunts = done('Haunt', 0).map((t, i) => ({ t, s: begun('Haunt', t, 0), to: (auras('Haunt').find((a) => Math.abs(a.from - t) < 1) || { to: t + 5 }).to })), pulses = hurtBy('Haunt');
 const tethers = done('Soul Tether', 0).map((t, i) => ({ t, s: begun('Soul Tether', t, 0), to: (auras('Soul Tether').find((a) => Math.abs(a.from - t) < 1) || { to: t + 30 }).to }));
 const rips = auras('Soul Rip'), minds = auras('Tortured Mind'), fears = auras('Aura of Fear'), whispers = done('Tortured Mind', 0);
+// Whose soul each one is: that of the raider who was closest to where it was born as the rip on them ended. They go by that raider's name and class color (called, tone).
+for (const { u, m } of souls.flatMap((u) => { const p = at(u.g, u.from); return rips.filter((m) => Math.abs(m.to - u.from) < 1.5).map((m) => { const q = spot(m.who, m.to); return { u, m, d: Math.hypot(q.x - p.x, q.z - p.z) }; }); }).sort((a, b) => a.d - b.d)) if (!u.called && !m.soul) { m.soul = u; u.called = raid[m.who].name; u.tone = raid[m.who].color; }
 // Shriek never went off: both were interrupted, the second one at once (the log has the kicks at 9.4 and 27.7).
 const shrieks = starts('Shriek', 0).map((s, i) => ({ s, to: Math.min(...done('Shriek', 0).filter((t) => t > s), ...D.press.filter((p) => p[0] >= 0 && /Shield Bash|Kick|Pummel|Counterspell|Earth Shock|Silence/.test(p[3])).map((p) => p[1]).filter((t) => t > s + .2), s + 2) }));
 // Puddles: the log only says who stood in one. Everybody close together in time and place shared one; it lies there as long as somebody was seen in it, and a little more.

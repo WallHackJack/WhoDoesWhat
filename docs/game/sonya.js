@@ -20,6 +20,7 @@
 //   g.unlucky(name, line, title) = bad luck: only shown, never graded.
 // A boss who doesn't follow the log's clock (kathris.js, who goes by her own health): sim() can give back seat(i, t) = where raider i is then, instead of where the log has them at t; resting(t) = it isn't swinging, so the log's white hits on the tank are left out;
 //   mute(a) = the player can't use that ability just now (silence).
+// An enemy that goes by another name than its own on plates and in the target's frame: u.called, in the color u.tone (Kathris's souls have their raider's). from(name) in sim() = who did it, for the death report, if that changes during the fight.
 (function (G) {
 'use strict';
 const PI = Math.PI, TAU = PI * 2, V = '#a04dff', KN = '#efe4ff';

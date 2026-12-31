@@ -4,7 +4,7 @@
 //   She begins with 40% of her health (`life`). Soul Tether at 30%, 20% and 10%: she goes to the middle, 3 seconds of casting, then 30 of holding on, without a swing or another cast.
 //   Soul Tether: 5, 8 and 10 raiders have their soul ripped out over 5 seconds. Then each of them bursts (Fractured Soul): 2,100 to everybody within 8 yards, themselves too. A soul of 9,258 health is born there and walks to her at 3.7 yards a second;
 //     it can be stunned, not slowed. 3 seconds later there is a puddle (Shadow Vent, about 7 yards), 515 a second. One that reaches her, or is left when she lets go, is Malady for the whole raid: 625 a second for 5 seconds, and as much again for each more.
-//     Whoever is within about 6.7 yards of her meanwhile is frightened for 3 seconds, 515 a second, and again 2 seconds later (Aura of Fear). Melee reach her from up to 8.5.
+//     Whoever is within about 6 yards of her meanwhile is frightened for 3 seconds, 515 a second, and again 2 seconds later (Aura of Fear). None of 48 fears began outside of a tether. Melee reach her from up to 8.5: hundreds of blows from 6 to 8 yards without a fear.
 //   Soul Vigor: each soul that was born makes all her shadow damage 2% greater for good.
 //   Shrouding Bolt: every 25 to 30 seconds, 1.5 seconds of casting. 6,500 to the tank, 40% of that to the next raider within 10 yards, 40% again to the one after. It leaves 15 seconds in which the next one does as much more (tanks swapped in one raid, in two they didn't).
 //   Haunt: every 45 seconds, 1.5 seconds of casting, then each second for 5 seconds 690 to half of the raid, whoever, wherever. Shriek: every 19 seconds, 2 seconds of casting: 2,800 to all and 6 seconds without spells, if nobody interrupts it.
@@ -15,7 +15,7 @@
 (function (G) {
 'use strict';
 const PI = Math.PI, TAU = PI * 2, ENC = 3346, CX = -2, CZ = 27, RIM = 95, HX = -1, HZ = 20.5 /* where she holds them from */, SOULS = [5, 8, 10], AT = [.3, .2, .1], FULL = .4, SOUL = 9258;
-const BURST = 8, POOL = 7, FEAR = 6.7, WALK = 3.7, YOU = .4, CAST = 3, RIP = 5, HOLD = 30, BOLT = 'Shrouding Bolt', TETHER = 'Soul Tether', MIND = 'Tortured Mind', FRIGHT = 'Aura of Fear', OUT = 'Fractured Soul', VENT = 'Shadow Vent'; // YOU: how often she takes the player's soul too
+const BURST = 8, POOL = 7, FEAR = 6, WALK = 3.7, YOU = .4, CAST = 3, RIP = 5, HOLD = 30, BOLT = 'Shrouding Bolt', TETHER = 'Soul Tether', MIND = 'Tortured Mind', FRIGHT = 'Aura of Fear', OUT = 'Fractured Soul', VENT = 'Shadow Vent'; // YOU: how often she takes the player's soul too
 const LONG = { [BOLT]: 1.5, Shriek: 2, Haunt: 1.5, [MIND]: .4 }, AGAIN = { [BOLT]: [25, 29], Shriek: [18, 20], Haunt: [42, 48], [MIND]: [50, 54] };
 // Seconds after the start and after each tether at which each comes first
 const FIRST = [{ [BOLT]: 3.2, Shriek: 7.5, [MIND]: 16, Haunt: 19 }, { [MIND]: 0, Haunt: .8, [BOLT]: 6.7, Shriek: 10.2 }, { [BOLT]: 0, Haunt: 2.1, [MIND]: 9.4, Shriek: 11 }, { Shriek: 0, Haunt: 8.2, [MIND]: 15.5, [BOLT]: 17.5 }];
@@ -64,7 +64,7 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
     let ids = 0;
     const reset = () => {
       Object.assign(g, { part: { kind: 'P', k: 0, s: 0 }, nth: 0, spell: null, idle: 0, due: { ...FIRST[0] }, tether: null, rips: [], pools: [], born: 0, malady: null, haunts: [], bolts: [], shrieks: [], minds: {}, dread: {}, silence: -9, lostMinds: {}, loose: null, seats: raid.map(() => ({ x: 0, z: 0, k: -1 })), shroud: {}, vent: 0 });
-      souls.forEach((u, i) => { u.g.x.set ? (u.g.x.set(trail[i].x), u.g.z.set(trail[i].z)) : 0; u.still = 0; u.stuns = 0; u.nap = 1e9; }); delete g.P.held; ids = 0;
+      souls.forEach((u, i) => { u.g.x.set ? (u.g.x.set(trail[i].x), u.g.z.set(trail[i].z)) : 0; u.still = 0; u.stuns = 0; u.nap = 1e9; u.called = u.tone = undefined; }); delete g.P.held; ids = 0;
     };
 
     // ---- whom, where, when ----
@@ -126,12 +126,13 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
       for (const w of g.rips) { if (w.done || t < w.to) continue; w.done = true; const l = living(); if (!l.includes(w.i)) continue; const { x, z } = pos(w.i), near = l.filter((i) => dist(pos(i), { x, z }) < BURST); w.x = x; w.z = z;
         for (const i of near) { if (i !== me && w.i === me) { w.bad = true; wrong(i, 2100 * vigor() / raid[i].max, OUT, true); } else struck(i, 2100 * vigor(), OUT); } if (w.i === me && g.rips.some((o) => o !== w && o.to === w.to && dist(pos(o.i), { x, z }) < BURST)) w.bad = true;
         g.born++; const u = souls.find((q) => !g.up(q) && (q.from > 1e8 || t > q.dies + 1.8)); g.pools.push({ x, z, from: t + 3, n: g.pools.length });
-        if (u) { g.spawn(u, { x, z, f: Math.atan2(-(HZ - z), HX - x) }); u.acts.push({ act: 'born', t }); u.still = t + .8; u.stuns = 0; u.nap = Math.random() < (flawless ? .95 : .8) ? t + (flawless ? 60 : 1.5 + Math.random() * 6.5) : 1e9; const k = Math.max(0, Math.floor((t + 1) * 20) - 40); for (let i = k; i < Math.min(k + 46, u.g.x.length); i++) { u.g.x[i] = x; u.g.z[i] = z; } } }
+        if (u) { g.spawn(u, { x, z, f: Math.atan2(-(HZ - z), HX - x) }); u.called = raid[w.i].name; u.tone = raid[w.i].color; u.acts.push({ act: 'born', t }); u.still = t + .8; u.stuns = 0; u.nap = Math.random() < (flawless ? .95 : .8) ? t + (flawless ? 60 : 1.5 + Math.random() * 6.5) : 1e9; const k = Math.max(0, Math.floor((t + 1) * 20) - 40); for (let i = k; i < Math.min(k + 46, u.g.x.length); i++) { u.g.x[i] = x; u.g.z[i] = z; } } }
     }
-    function sick(n, t) { const m = g.malady; g.malady = { n: (m && m.to > t ? m.n : 0) + n, to: t + 5.05, next: m && m.to > t ? m.next : t + 1 }; if (!g.P.dead) g.P.ills.Malady = { from: t, to: t + 5, art: 1270427, bare: true }; g.shake = { at: g.now, k: .6 }; }
+    const eaten = (l) => (l.length > 2 ? `${l.length} souls consumed` : `${l.map((u) => (u.called === 'You' ? 'Your' : u.called + "'s")).join(' and ')} soul${l.length > 1 ? 's' : ''} consumed`);
+    function sick(n, t, whose) { const m = g.malady; g.malady = { whose, n: (m && m.to > t ? m.n : 0) + n, to: t + 5.05, next: m && m.to > t ? m.next : t + 1 }; if (!g.P.dead) g.P.ills.Malady = { from: t, to: t + 5, art: 1270427, bare: true }; g.shake = { at: g.now, k: .6 }; }
     function walk(t) {
       const dt = g.dt || 0, b = g.boss; for (const u of up()) { const s = u.spot; if (t >= u.nap || u.nap < 1e9 && dist(s, b) < 14 /* now it matters */) { u.nap = 1e9; stun(u, 4); } s.v = 0; const d = dist(s, b); if (t >= u.still) { const k = Math.min(d, WALK * dt) / (d || 1); s.x += (b.x - s.x) * k; s.z += (b.z - s.z) * k; s.v = WALK; s.d += WALK * dt; } s.f = Math.atan2(-(b.z - s.z), b.x - s.x); const i = Math.floor((t + 1) * 20); for (let k = i; k < Math.min(i + 6, u.g.x.length); k++) { u.g.x[k] = s.x; u.g.z[k] = s.z; }
-        if (d < 4) { g.slay(u); tell({ u: 0, word: 'Soul consumed', name: 'Malady' }); sick(1, t); } }
+        if (d < 4) { g.slay(u); tell({ u: 0, word: eaten([u]), name: 'Malady' }); sick(1, t, u.called); } }
     }
     // A stun holds half as long each time
     const stun = (u, n) => { const k = n / 2 ** (u.stuns || 0); if (u.stuns > 2) return 0; // the fourth does nothing
@@ -139,7 +140,7 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
     function hold(t) {
       const q = g.tether; if (q) { if (!q.on && t >= q.t) { q.on = true; g.shake = { at: g.now, k: .6 }; rip(q, t); }
         if (q.on) for (const i of living()) { if (t < (g.dread[i] || q.t + .4) || dist(pos(i), g.boss) > FEAR) continue; g.dread[i] = t + 5; if (i === me) { if (g.fear(3, FRIGHT, 6215)) Object.assign(g.P.ills[FRIGHT], { n: 515 * vigor() * .87, next: t + 1, every: 1 }); } else for (let k = 0; k < 3; k++) worn(i, 515 * vigor() * soak(), FRIGHT); }
-        if (t >= q.to) { const l = up(); for (const u of l) g.slay(u); if (l.length) { tell({ u: 0, word: `${l.length} soul${l.length > 1 ? 's' : ''} consumed`, name: 'Malady' }); sick(l.length, t); } g.tether = null; g.dread = {}; g.idle = t + .3; part('P', q.k + 1); } }
+        if (t >= q.to) { const l = up(); for (const u of l) g.slay(u); if (l.length) { tell({ u: 0, word: eaten(l), name: 'Malady' }); sick(l.length, t, l[0].called); } g.tether = null; g.dread = {}; if (g.P.ills[FRIGHT]) { delete g.P.ills[FRIGHT]; g.P.fled = -99; } /* the fear goes with it, for who is still running too */ g.idle = t + .3; part('P', q.k + 1); } }
       bursts(t); walk(t); if (g.rips.length && t > g.rips[0].to + 4) g.rips.shift();
       const m = g.malady; if (m && t >= m.next && m.next <= m.to) { m.next += 1; const n = 625 * vigor() * m.n; for (const i of living()) if (i === me) wound(n * soak(), 'Malady', m.n > 1, true); else worn(i, n * soak(), 'Malady'); } if (m && t > m.to) g.malady = null;
       // the puddles
@@ -178,7 +179,7 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
     function keep(x, z, m) { const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz), max = RIM - 2 - m; return d > max ? [CX + dx * max / d, CZ + dz * max / d] : [x, z]; }
     const dangers = (t) => { const l = g.pools.filter((v) => t > v.from - 2.6).map((v) => ({ q: v, r: POOL + .5, bad: [], anyhow: true })); if (g.tether && t > g.tether.s + .5) l.push({ q: g.boss, r: FEAR + .8, bad: [], anyhow: true }); for (const w of g.rips) if (!w.done && w.i !== me && !w.lazy) for (const i of all) if (i !== me && i !== w.i && dist(pos(i), pos(w.i)) < BURST + 3) l.push({ q: pos(w.i), r: BURST + .7, bad: [], only: i }); return l; };
     const calmed = () => { g.rips = []; g.spell = g.tether = g.malady = null; g.minds = {}; g.haunts = []; g.bolts = []; g.shrieks = []; g.pools = []; g.silence = -9; };
-    return { reset, where, tick, keep, aims, dangers, seat, holds: () => !!g.tether, home: (u, t) => F.at(boss.g, clock(t)), stun: daze, life: () => FULL * cl(1 - g.dealt[0] / (plan.pool[0] || 1)), drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, size: (u) => (u.i ? 5 : 8.5), lit: () => new Set(g.rips.filter((w) => !w.done).map((w) => w.i)), won: calmed, busy: (t) => t < g.silence, resting: () => !!g.tether,
+    return { reset, where, tick, keep, aims, dangers, seat, holds: () => !!g.tether, home: (u, t) => F.at(boss.g, clock(t)), stun: daze, from: (name) => (name === 'Malady' && g.malady ? (g.malady.whose === 'You' ? 'Your soul' : `${g.malady.whose}'s soul`) : ''), life: () => FULL * cl(1 - g.dealt[0] / (plan.pool[0] || 1)), drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, size: (u) => (u.i ? 5 : 8.5), lit: () => new Set(g.rips.filter((w) => !w.done).map((w) => w.i)), won: calmed, busy: (t) => t < g.silence, resting: () => !!g.tether,
       mute: (a) => g.t < g.silence && g.kind(a) === 'mana' && g.cost(a) > 0,
       edge: (x, z) => { const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz); return d > RIM - 9 ? [dx / d, dz / d] : null; },
       ill: (i) => (i === me) ? [] /* theirs are in P.ills */ : [...(g.rips.some((w) => w.i === i && !w.done) ? [1286299] : []), ...(g.minds[i] ? [6215] : [])],
@@ -204,7 +205,7 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
       for (const i in g.minds) { const m = g.minds[i], p = at(i), u = (t - m.from) / .35; if (u < 1) for (let j = 0; j < 12; j++) { const w = u - j * .03; if (w > 0) glow.put(lerp(b.x, p.x, w), lerp(7, 4, w), lerp(b.z, p.z, w), 1.5 - j * .09, '#d06cff', .9 - j * .07); } else for (let i = 0; i < 20; i++) { const a = i / 20 * TAU * 2 + t * 4, r = 1.1 + Math.sin(i + t * 3) * .25; glow.put(p.x + Math.cos(a) * r, 3.2 + i * .1, p.z + Math.sin(a) * r, .6, i % 3 ? '#c05cff' : '#ffd6ff', .8); } }
       const q = g.tether; if (q) { const k = cl((t - q.s) / CAST); if (t < q.t) { for (let i = 0; i < 90; i++) { const a = i / 90 * TAU + t * 2, r = 5 + 10 * (1 - k); glow.put(b.x + Math.cos(a) * r, .4 + Math.sin(a * 5 + t * 6) * .3, b.z + Math.sin(a) * r, .8, '#5fd0ff', k); } glow.put(b.x, 6, b.z, 8 * k, '#4fb8ff', .6); }
         // how near to her the fear begins
-        marks.put(b.x, b.z, FEAR, t < q.t ? 0 : 3, '#a02cff', .7, k, t); marks.put(b.x, b.z, FEAR, 1, '#d58cff', .9 * k, .12); if (t >= q.t) for (let i = 0; i < 40; i++) { const u = (t * .8 + hash(i)) % 1, a = hash(i + .3) * TAU; dust.put(b.x + Math.cos(a) * FEAR * .9, .3 + u * 4, b.z + Math.sin(a) * FEAR * .9, 1.4 * (1 - u) + .3, '#2a0a45', .5 * (1 - u)); } const s = t - q.t; if (s >= 0 && s < .8) marks.put(b.x, b.z, 26, 4, '#6fd0ff', 1.2 * (1 - s / .8), ease(s * 1.3)); }
+        marks.put(b.x, b.z, FEAR, 0, '#a02cff', t < q.t ? .7 : .95, k, t); marks.put(b.x, b.z, FEAR, 1, '#e4a8ff', k, .22); if (t >= q.t) for (let i = 0; i < 40; i++) { const u = (t * .8 + hash(i)) % 1, a = hash(i + .3) * TAU; dust.put(b.x + Math.cos(a) * FEAR * .9, .3 + u * 4, b.z + Math.sin(a) * FEAR * .9, 1.4 * (1 - u) + .3, '#2a0a45', .5 * (1 - u)); } const s = t - q.t; if (s >= 0 && s < .8) marks.put(b.x, b.z, 26, 4, '#6fd0ff', 1.2 * (1 - s / .8), ease(s * 1.3)); }
       for (const m of g.rips) { if (m.done) { const s = t - m.to; if (m.x !== undefined && s < .7) { marks.put(m.x, m.z, BURST, 4, '#d9f8ff', 1.4 * (1 - s / .7), ease(s * 1.8)); for (let i = 0; i < 40; i++) { const a = hash(i + m.id) * TAU, v = 5 + hash(i + .3) * 7; glow.put(m.x + Math.cos(a) * v * s, 1.5 + hash(i + .6) * 4 * s, m.z + Math.sin(a) * v * s, 1, i % 3 ? '#8fe2ff' : '#ffffff', 1 - s / .7); } } continue; }
         const p = at(m.i), k = cl((t - m.s) / RIP), on = ease((t - m.s) * 4); thread(b, p, 2.5 + k * 2.4, .9 * on, .95); marks.put(p.x, p.z, BURST, 0, m.i === g.me ? '#ff5a6e' : '#5fc8ff', .55 * on, k, t); marks.put(p.x, p.z, BURST, 1, m.i === g.me ? '#ff8a9a' : '#9fe4ff', .8 * on, .1); for (let i = 0; i < 24; i++) { const a = i * 2.4 + t * 5, y = 1 + (i / 24) * (1.5 + 4 * k); glow.put(p.x + Math.cos(a) * .7, y, p.z + Math.sin(a) * .7, 1.1, i % 3 ? '#a8ecff' : '#ffffff', .3 + .6 * k); } }
       // souls that are stunned: stars round their heads
