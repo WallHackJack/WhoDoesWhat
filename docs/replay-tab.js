@@ -170,6 +170,24 @@ function gradesIn(pull, raid) {
   } catch (e) { console.error('No grades for the replay', e); return null; }
 }
 
+// What each death cost, [[raider, seconds, copper]]: the buffs the report counts as lost to deaths in this fight, at its prices.
+// The report has them by raider. For one who died more than once, a buff goes with the death that ended it.
+function lostIn(pull, got, result) {
+  const out = [], spells = pull.detail ? pull.detail.spells : {};
+  got.raid.forEach((r, i) => {
+    const who = Object.keys(pull.lost || {}).find((w) => WDW.displayName(w).split(' ')[0] === r.name && result.classes[w] === r.cls), times = (r.dead || []).map((d) => d[0]);
+    if (!who || !times.length) return;
+    const took = times.map(() => ({}));
+    for (const [spell, count] of Object.entries(pull.lost[who])) {
+      const names = [spells[spell], (WDW.SPELLS[spell] || [])[1]], ends = got.auras.filter((a) => a[0] === i && names.includes(a[1])).map((a) => a[3]);
+      const order = times.map((t, n) => [ends.some((e) => Math.abs(e - t) < 2) ? 0 : 1, n]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      for (let n = 0; n < count; n++) { const at = took[order[n % order.length][1]]; at[spell] = (at[spell] || 0) + 1; }
+    }
+    took.forEach((uses, n) => { const copper = WDW.raidCost({ all: { [who]: uses }, prices: result.prices }); if (copper) out.push([i, times[n], copper]); });
+  });
+  return out;
+}
+
 // Asked by the player (replay/boot.js) for what it plays: { pull, pictures: the ability icons in
 // order, face, keep: how the fight before was watched, grades, faces: { [spec icon] = its address } }. Addresses are from the root of the site's folder.
 // Used items whose name in the log has no ability picture: [picture in art/icons, color].
@@ -199,6 +217,7 @@ WDW.replayPull = function (from) {
   // What only the raid itself can tell. The replay does without it too.
   got.take = result.pulls.filter((p) => p.enc === pull.enc && p.at <= pull.at).length; // the intro says "(Take 2)" from the second pull of a boss on
   try { if (pull.detail) got.marks = WDW.marksFor(pull.detail, got.raid); } catch (e) { console.error('No Death Marks for the replay', e); }
+  try { got.lost = lostIn(pull, got, result); } catch (e) { console.error('No gold lost for the replay', e); }
   // What everyone pressed in all of the raid's replays: racial abilities tell the player their race (replay/figures.js).
   try {
     got.pressed = {};
