@@ -256,6 +256,7 @@ function importing(on) {
 function loaded(on) {
   $('results').hidden = $('bar').hidden = !on;
   document.body.classList.toggle('loaded', on);
+  if (on) WDW.closeRequest();
 }
 $('new').addEventListener('click', () => {
   importing(!document.body.classList.contains('importing'));
@@ -501,6 +502,7 @@ async function run(message, work) {
   $('unmade').hidden = true;
   say(message);
   progress(0);
+  if (WDW.requestHash()) $('doing').scrollIntoView({ block: 'nearest' });
   try {
     // What it has to say for itself, if anything.
     say(await work() || '');

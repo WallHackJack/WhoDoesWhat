@@ -73,8 +73,10 @@ WDW.fillOwn = (link) => {
 WDW.requestHash = () => (asked ? address : '');
 WDW.isRequest = (hash) => hash.startsWith(START);
 WDW.closeRequest = function () {
+  if (!asked) return;
   asked = null;
   document.body.classList.remove('wanted');
+  $('sources').after($('doing'));
 };
 
 const isLog = (raid) => raid.kind === 'log' && !raid.brief;
@@ -214,6 +216,7 @@ WDW.openRequest = async function (hash) {
   $('wanted-more').open = false;
   me = $('wanted-me').value = '';
   document.body.classList.add('wanted');
+  $('wanted-drop').after($('doing'));
   // They are in the list as well, by name, which is how Mass import knows they are needed.
   await WDW.keepNeeded(asked.raids.map(({ roster, ...raid }) => (raid)));
   before = new Set(WDW.keptGroups().flat().map((raid) => raid.id));

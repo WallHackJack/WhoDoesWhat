@@ -54,6 +54,13 @@
 #wanted h3 { margin: 24px 0 8px; font-size: 17px; color: var(--gold); }
 #wanted > p { max-width: 75ch; }
 #wanted-drop { margin-top: 18px; }
+#wanted #status { margin-top: 14px; }
+/* While something is read: how far along, in a box that can't be missed, and nothing more to add. */
+#wanted #doing:has(#progress:not([hidden])) { margin-top: 14px; padding: 14px 16px 16px; background: var(--panel); border: 1px solid var(--gold); border-radius: 6px; }
+#wanted #doing:has(#progress:not([hidden])) #status { margin: 0; font-size: 18px; color: var(--gold); }
+#wanted #progress { display: block; height: 14px; margin-top: 10px; }
+#wanted #progress[hidden] { display: none; }
+#wanted:has(#progress:not([hidden])) :is(.pick, #wanted-send button, #wanted-fill button) { opacity: .4; pointer-events: none; }
 #wanted-send { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; margin-top: 16px; padding: 12px 16px; background: var(--panel); border: 1px solid var(--gold); border-radius: 6px; }
 #wanted-send[hidden] { display: none; }
 #wanted-send span { display: flex; flex-wrap: wrap; gap: 8px; }
