@@ -341,7 +341,7 @@ function iconOf(raid, size) {
     return el('div', 'face', img);
   }
   const last = raid.pulls.findLast((p) => p[2]) || raid.pulls.at(-1);
-  return WDW.faceOf(kind === 'boss' ? +value : last ? last[0] : 0);
+  return WDW.faceOf(kind === 'boss' ? +value : last ? last[0] : WDW.lastBoss(raid.zone));
 }
 
 // The guilds in the list, the one with the most raids first.
