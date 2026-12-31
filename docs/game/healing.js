@@ -47,7 +47,7 @@ G.healing = (g, s, rules) => {
   // ---- the other healers: the one worst off, tanks a little sooner, and not two of them on the same scratch ----
   function others(t, dt) {
     for (const h of healers) {
-      const q = busy.find((q) => q.by === h); if (dead(h)) { if (q) busy = busy.filter((x) => x !== q); continue; } g.purse[h] = Math.min(EACH * 4, (g.purse[h] || 0) + each * dt);
+      const q = busy.find((q) => q.by === h); if (dead(h)) { if (q) busy = busy.filter((x) => x !== q); continue; } g.purse[h] = Math.min(EACH * 4, (g.purse[h] || 0) + each * (plan.mend ? plan.mend[h] : 1) * dt);
       const pause = g.halt(t); if (q) { if (pause) q.to += dt; if (t >= q.to) { busy = busy.filter((x) => x !== q); if (!dead(q.on)) H.heal(q.on, q.n * roll(), HEALS[raid[h].cls] || 'Heal', { by: h, big: false }); } continue; }
       if (pause || t < g.wait[h] || g.purse[h] < EACH) continue;
       let on = -1, low = .9; for (const i of living()) { if (i !== h && apart(h, i) > 60) continue; const k = ((i === me ? P().hp : g.hp[i]) + H.coming(i)) / max(i) - (raid[i].role === 'tank' ? .06 : 0); if (k < low) { low = k; on = i; } }
