@@ -18,7 +18,7 @@ const lane = (d, k, n) => { const s = (n - 2) * STEP, w = [0, -2, -1, 1, 2][k] *
 const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58, z = -44.7 + i * 18.57; return [[x, -44.7], [x, 66.7], [-47.2, z], [64.3, z]]; }).filter(([x, z]) => Math.hypot(x - 9, z - 66.7) > 8.5);
 
 (G.BOSSES = G.BOSSES || {}).dellynar = {
-  enc: ENC, id: 'dellynar', name: "Del'lynar Songwood", raid: 'Barrow Deeps', files: [], reach: 6.5, dist: 20, plain: /Arcane Image/, from: { 'Arcane Cascade': 'Arcane Image' },
+  enc: ENC, id: 'dellynar', finale: true, name: "Del'lynar Songwood", raid: 'Barrow Deeps', files: [], reach: 6.5, dist: 20, plain: /Arcane Image/, from: { 'Arcane Cascade': 'Arcane Image' },
   colors: { 'Arcane Orb': '#c58bff' },
   art: { 'Arcane Orb': 1297881, 'Arcane Vulnerability': 1298674, 'Arcane Cascade': 1295641, 'Runic Tempest': 1295659, 'Overflowing Mana': 1297905, 'Inexorable Advance': 1297898, 'Time Stop': 1297966 },
   ground: () => 0,
@@ -51,7 +51,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
     orbs.forEach(([, t, n], i) => { for (let k = 0; k < n; k++) hurt.push([t + .3, i % 2 ? 5 + k : 2 + k, 930, spell('Arcane Orb'), 0, 0]); G.CREW.forEach((_, k) => hurt.push([t + 2, k, 1400 * (n < 3 ? 2 : 1), spell('Arcane Orb'), 0, 0])); });
     hurt.push([6.3, 3, 1370, spell('Arcane Cascade'), 0, 2], [67.1, 7, 1370, spell('Arcane Cascade'), 0, 3], [113.3, 5, 3000, spell('Inexorable Advance'), 0, 0], [114.2, 5, 700, spell('Overflowing Mana'), 0, 0]);
     for (let t = 2; t < LEN; t += 1.6) if (!out(t)) hurt.push([t, 0, 1300, 0, 0, 0]); hurt.sort((a, b) => a[0] - b[0]);
-    return { id: 'dellynar', name: "Del'lynar Songwood", where: '', kill: true, len: LEN, c, room, units: [{ name: "Del'lynar Songwood", max: 666820, from: 0, to: LEN, died: false, at: rows(bossAt) }, ...images], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras };
+    return { id: 'dellynar', finale: true, name: "Del'lynar Songwood", where: '', kill: true, len: LEN, c, room, units: [{ name: "Del'lynar Songwood", max: 666820, from: 0, to: LEN, died: false, at: rows(bossAt) }, ...images], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras };
   },
 
   // A slow kill: the last minute with a charge in it comes again.

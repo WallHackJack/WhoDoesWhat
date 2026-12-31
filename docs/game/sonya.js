@@ -6,6 +6,7 @@
 //   What sim() can give back for them: aims(i, u, t) = the number of the enemy that raider i's hit on u in the log goes to now, -1 = nobody (without it: u, or the boss if u isn't up); immune(u, key, wound) = that bleed, poison or curse (as in g.wounds) doesn't hold on it.
 // Also: size(u) = how near is melee for that enemy, reach if left out; high(u, t) = true while it hangs in the air, where no weapon gets to it. g.fear(seconds, name, picture) makes the player run in fear.
 // More that it can have: first = the enemy they start beside and target (0), pair: true = more than one boss, each with its own casts (unit: in casts()). sim() can give back beaten() = the fight is won, next(u) = the target after u is gone,
+//   finale: true = view().draw goes on after the win instead of fading out, for a boss with an ending of its own.
 //   pace() = what the player's running is multiplied by, hang(i) = { y, inside } for a raider who hangs in the air, unseen if inside something. In dangers(), only: i = it is after raider i alone.
 // Holding the player: g.P.held = { to, why, y } = until then no running, no presses, no white hits; why = the red text (there is one without it), y = how high they hang. Deleting it lets them go, and they fall. A teammate: m.root = to.
 (function (G) {
@@ -157,7 +158,7 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
     return { reset, where, tick, dangers, round, stepped, keep, night, away: (t) => !!night(t), up: (u, t) => u.name !== 'Guardian Effigy' && t < gone, minor: (u) => u.name === 'Spirit of Vengeance', takes: (u) => (u === 0 && avatar && g.t > avatar.from && g.t < gone ? .01 : 1), drag: () => null,
       edge: (x, z) => { const c = Math.hypot(x - MX, z - MZ); return c > 42 ? [(x - MX) / c, (z - MZ) / c] : null; },
       ill: (i, t) => (i === me ? [] : (g.calls.some((q) => q.set && q.who === i && t < q.e) ? [1310753] : []).concat(night(t) ? [603] : [])), lit: (t) => new Set(g.calls.filter((q) => q.set && t < q.e).map((q) => q.who)),
-      casts: () => [...g.barrages.filter((q) => q.set).map((q) => ({ name: 'Shadow Barrage', from: q.s, to: q.t })), ...g.fans.filter((q) => q.gone && !q.off).map((q) => ({ name: 'Fan of Knives', from: Math.min(q.t - .4, q.s + .4), to: q.t }))], won: () => { R.rays.length = 0; } };
+      casts: () => [...g.barrages.filter((q) => q.set).map((q) => ({ name: 'Shadow Barrage', from: q.s, to: q.t })), ...g.fans.filter((q) => q.gone && !q.off).map((q) => ({ name: 'Fan of Knives', from: Math.min(q.t - .4, q.s + .4), to: q.t }))], won: () => { R.rays.length = 0; g.spheres = []; } };
   },
 
   view(g, { marks, glow, dust }) {
