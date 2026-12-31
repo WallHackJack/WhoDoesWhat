@@ -9,7 +9,7 @@ G.death = (g, view, hud) => {
   document.getElementById('shade').before(waste, box);
   // everything that hurt or healed the player, newest last: { t, name, by, n: below 0 for a hit, x: 1, h: the health it left }
   let rows = [], d = null, parts = [], shown = 0, blood = null;
-  g.hears.push((kind, o) => { if (kind === 'reset') return clear(); if (kind !== 'hurt' && kind !== 'heal') return; rows.push({ t: g.t, name: o.name, by: o.by || (kind === 'hurt' ? units[0].name : ''), n: kind === 'hurt' ? -Math.round(o.n) : Math.round(o.n), x: 1, h: g.P.hp / g.P.max }); while (rows.length && rows[0].t < g.t - BACK - 1) rows.shift(); });
+  g.hears.push((kind, o) => { if (kind === 'reset' || kind === 'again') return clear(); if (kind !== 'hurt' && kind !== 'heal') return; rows.push({ t: g.t, name: o.name, by: o.by || (kind === 'hurt' ? units[0].name : ''), n: kind === 'hurt' ? -Math.round(o.n) : Math.round(o.n), x: 1, h: g.P.hp / g.P.max }); while (rows.length && rows[0].t < g.t - BACK - 1) rows.shift(); });
   function clear() { rows = []; if (!d) return; view.look.dist = view.look.d = d.dist; d = null; g.veil = 1; stage.classList.remove('dead'); waste.className = ''; box.classList.remove('on'); if (blood) for (const m of blood) m.visible = false; }
 
   const icon = (name) => { const e = el('i'), u = hud.picture(name); if (u) e.style.backgroundImage = `url(${u})`; else { e.className = 'none'; e.textContent = '?'; } return e; }, minus = (n) => el('b', 'bad', '−' + fmt(n)), plus = (n) => el('b', 'good', '+' + fmt(n));

@@ -9,6 +9,7 @@
 // tank: { blows ... } = who hits a player who tanks and how hard; with it goes what tank.js says at its top. g.tank is null for everybody else. Take F.at(boss.g, t) through g.base(t), and whom he is on from g.holder(u).
 //   lead = seconds before the fight starts (3 if left out). trim(P) = the pull with its first seconds cut off, for a boss whose fight begins later than the log.
 //   In sim(): march(t) = { x, z, f } while t < 0: the game runs the player in, their keys work from 0 on. whence(i, t) = where raider i is while t < 0 (the replay knows places from -1 on only). onyxia.js has all of these.
+//   home = the folder of its model.js and fight.js if it is none of the replays', face = its picture then, seat() = whose place the player takes, so that the opening screen doesn't ask, go = what the start button says. endless, given(u), life(u), tabs(list), starts(ability), again(): one fight after another without an end, dummies.js.
 //   finale: true = view().draw goes on after the win instead of fading out, for a boss with an ending of its own.
 //   pace() = what the player's running is multiplied by, hang(i) = { y, inside } for a raider who hangs in the air, unseen if inside something. In dangers(), only: i = it is after raider i alone.
 // Holding the player: g.P.held = { to, why, y } = until then no running, no presses, no white hits; why = the red text (there is one without it), y = how high they hang. Deleting it lets them go, and they fall. A teammate: m.root = to.

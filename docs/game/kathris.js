@@ -181,7 +181,7 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
     return { reset, where, tick, keep, aims, dangers, seat, holds: () => !!g.tether, home: (u, t) => F.at(boss.g, clock(t)), stun: daze, life: () => FULL * cl(1 - g.dealt[0] / (plan.pool[0] || 1)), drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, size: (u) => (u.i ? 5 : 8.5), lit: () => new Set(g.rips.filter((w) => !w.done).map((w) => w.i)), won: calmed, busy: (t) => t < g.silence, resting: () => !!g.tether,
       mute: (a) => g.t < g.silence && g.kind(a) === 'mana' && g.cost(a) > 0,
       edge: (x, z) => { const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz); return d > RIM - 9 ? [dx / d, dz / d] : null; },
-      ill: (i) => [...(g.rips.some((w) => w.i === i && !w.done) ? [1286299] : []), ...(g.minds[i] ? [6215] : [])],
+      ill: (i) => (i === me) ? [] /* theirs are in P.ills */ : [...(g.rips.some((w) => w.i === i && !w.done) ? [1286299] : []), ...(g.minds[i] ? [6215] : [])],
       casts: () => [...(g.spell && !g.spell.quiet ? [{ name: g.spell.name, from: g.spell.s, to: g.spell.to }] : []), ...(g.tether ? [{ name: TETHER, from: g.tether.s, to: g.tether.t }, { name: TETHER, from: g.tether.t, to: g.tether.to, channel: true }] : [])] };
   },
 

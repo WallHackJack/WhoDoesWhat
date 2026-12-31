@@ -16,7 +16,7 @@ G.mark = (g) => {
   const power = document.getElementById('power'), hud = power.parentNode, low = document.createElement('canvas'), top = document.createElement('canvas'), procs = document.createElement('div'), a = low.getContext('2d'), b = top.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)'), PAD = 170;
   hud.insertBefore(low, power); hud.append(top, procs); procs.id = 'procs'; for (const e of [low, top]) e.style.pointerEvents = 'none'; let m = null, look = null, box = null, n = 0, drew = false, was = '';
   const hear = (kind, o) => {
-    if (kind === 'reset') { m = look = null; return; }
+    if (kind === 'reset' || kind === 'again') { m = look = null; return; }
     if (kind === 'pressed' && make && o.name === 'Death Mark') { const w = g.wounds[g.P.foe].mark; if (w) { m = { ref: w, u: g.P.foe, t: w.from, points: w.n, cap: w.cap, most: w.cap / G.spec.SHARE[w.n], fed: [], landed: null, did: 0 }; look = drawn(m); } }
     if (kind !== 'hit' || !m || m.landed !== null || o.u !== m.u) return;
     if (o.name === 'Death Mark') { m.landed = g.t; m.did = o.n; m.capped = o.n >= m.cap - 1; look = drawn(m); } else if (!o.extra) { m.fed.push([g.t, o.n, o.name === 'Rupture' || o.name === 'Garrote']); look = drawn(m); }

@@ -24,7 +24,7 @@ G.rewind = (g, also) => {
   g.reset = () => { if (inside) return reset(); const s = seed = chance() * 4294967296 | 0; n = 0; dts = new Float64Array(8192); ts = new Float32Array(8192); ks = new Uint8Array(8192); cams = new Float32Array(16384); notes = [[0, 'seed', s]]; hovered = undefined; still = back = 0; run(reset); seenNow(); };
   g.step = (dt, keys) => {
     if (inside) return step(dt, keys); sync(); if (n === dts.length) { dts = more(dts); ts = more(ts); ks = more(ks); cams = more(cams); }
-    dts[n] = dt; ks[n] = KEYS.reduce((s, k, i) => s | (keys[k] ? 1 << i : 0), 0); cams[n * 2] = also.look.yaw; cams[n * 2 + 1] = also.look.pitch; n++; run(step, dt, keys); ts[n - 1] = g.t; seenNow();
+    dts[n] = dt; ks[n] = KEYS.reduce((s, k, i) => s | (keys[k] ? 1 << i : 0), 0); cams[n * 2] = also.look.yaw; cams[n * 2 + 1] = also.look.pitch; n++; run(step, dt, keys); ts[n - 1] = g.t; seenNow(); if (g.turn) g.renew(); // a fight at the dummies is over (dummies.js): everything starts over from here, this too
   };
   for (const name of DEEP) { const f = g[name]; if (!f) continue; g[name] = (...a) => { if (inside) return f(...a); if (name === 'press' && a[0] === 'Rewind') return go(); sync(); if (name === 'press' && g.hovered !== hovered) note('over', hovered = g.hovered); note(name, ...a); const o = run(f, ...a); seenNow(); return o; }; g[name].bare = f; }
 

@@ -88,12 +88,12 @@ G.warrior = (g, T, { deal, miss, units, raid, me }) => {
   };
 
   return { crit, might, swing, swings: () => ({ hands: [['mh', T.speed[0]], ['oh', T.speed[1]]].slice(0, T.speed.length), quick: on('Flurry') ? 1 + T.flurry : 1 }),
-    reset(P) { drip = null; back = calm = 0; P.blow = ''; P.dodged = null; P.low = false; P.stance = T.stance || BERSERKER; P.buffs[P.stance] = { from: g.t, to: 1e9 }; P.buffs['Battle Shout'] = { from: g.t, to: 100 }; },
+    reset(P) { drip = null; back = calm = 0; P.blow = ''; P.dodged = null; P.low = false; P.stance = g.carry ? g.carry.was.stance : T.stance || BERSERKER; P.buffs[P.stance] = { from: g.t, to: 1e9 }; P.buffs['Battle Shout'] = { from: g.t, to: 100 }; },
     speed: () => (on('Bloodthirst') ? 1.1 : 1), fearless: () => on('Berserker Rage'),
     // Beyond target, range, cooldown and rage
     why(a) {
       const P = g.P, u = P.foe; if (a.stance && !a.stance.includes(P.stance)) return `Must be in ${a.stance.map((s) => s.replace(' Stance', '')).join(' or ')} Stance`; if (G.STANCES.includes(a.name) && P.stance === a.name) return 'You are in it already';
-      if (a.opener && g.t >= 0) return "You can't do that while in combat"; if (a.dodged && !P.dodged) return 'Only after your target dodges'; if (a.needs) { const no = a.needs(P, g); if (no) return no; } if (u < 0 || !up(u)) return ''; if (a.low && g.life(units[u]) > LEAST) return 'Only below 20% health'; return a.near && g.far(u) < a.near + G.boss.reach - 5 ? 'Target too close' : '';
+      if (a.opener && g.fighting()) return "You can't do that while in combat"; if (a.dodged && !P.dodged) return 'Only after your target dodges'; if (a.needs) { const no = a.needs(P, g); if (no) return no; } if (u < 0 || !up(u)) return ''; if (a.low && g.life(units[u]) > LEAST) return 'Only below 20% health'; return a.near && g.far(u) < a.near + G.boss.reach - 5 ? 'Target too close' : '';
     },
     look(a) { const no = this.why(a); return !no || G.STANCES.includes(a.name) ? '' : /close/.test(no) ? 'far' : 'no'; },
     // Heroic Strike and Cleave wait for the next swing; a second press takes them back.
@@ -106,7 +106,7 @@ G.warrior = (g, T, { deal, miss, units, raid, me }) => {
       if (blade && on('Retaliation') && back > 0 && up(0) && g.far(0) <= G.boss.reach && !g.high(0)) { back--; const big = any() < crit(); deal(0, 228 * might() * rnd() * (big ? 2 : 1), 'Retaliation', { big }); } return n;
     },
     tick(t) {
-      const P = g.P; if (drip && t >= drip.next) { W.gain(1); drip.next++; if (--drip.n <= 0) drip = null; } if (T.calm && t > 0 && t >= calm) { calm = t + 5; W.gain(T.calm); }
+      const P = g.P; if (drip && t >= drip.next) { W.gain(1); drip.next++; if (--drip.n <= 0) drip = null; } if (T.calm && g.fighting() && t >= calm) { calm = t + 5; W.gain(T.calm); }
       if (P.dodged && t > P.dodged.to) P.dodged = null; if (P.blow && P.rage < g.cost(G.ABILITIES[P.blow])) P.blow = ''; P.low = P.foe >= 0 && up(P.foe) && !g.over && g.life(units[P.foe]) <= LEAST;
     },
     late(t) { g.wounds.forEach((w, u) => { for (const k of ['deep', 'rend']) { const q = w[k]; if (!q) continue; if (t >= q.next && t <= q.to) { q.next += 3; if (q.ticks) q.ticks--; if (g.here(u)) deal(u, q.n, q.name, { tick: true, extra: true }); if (q.ticks === 0) { delete w[k]; continue; } } if (t > q.to) delete w[k]; } if (w.sunder && t > w.sunder.to) delete w.sunder; }); },
