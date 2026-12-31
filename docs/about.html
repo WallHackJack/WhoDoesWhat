@@ -3,22 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>About WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=207">
+<link rel="stylesheet" href="style.css?v=208">
 </head>
 <body>
+<header id="top">
+  <div>
+    <a id="home" href="./" title="Start page"><img src="logo.png" alt="" width="34" height="34">WhoDoesWhat</a>
+    <nav id="pages" aria-label="Pages">
+      <a id="to-guild" href="./#totals">Guild</a>
+      <a id="to-characters" href="./#characters" hidden>Characters</a>
+      <a href="about.html" aria-current="page">About</a>
+    </nav>
+  </div>
+</header>
 <main class="about">
-  <header>
-    <a href="./"><img src="logo.png" alt="WhoDoesWhat" width="88" height="88"></a>
-    <div>
-      <h1>WhoDoesWhat</h1>
-      <p>A website for looking back at your raid, and a free World of Warcraft addon for buffs, consumables and assignments.</p>
-    </div>
-    <a class="top-link" href="./">Home</a>
-  </header>
+  <h1>About WhoDoesWhat</h1>
+  <p>A website for looking back at your raid, and a free World of Warcraft addon for buffs, consumables and assignments.</p>
 
   <p class="links">
     <a class="button" href="https://www.curseforge.com/wow/addons/whodoeswhat" target="_blank" rel="noopener noreferrer"><img class="cf" src="curseforge.svg" alt="" width="24" height="24">Get the Addon on CurseForge</a>
@@ -45,17 +49,17 @@
   <h3>List the raids</h3>
   <ol>
     <li><b>List every raid.</b> On the <a href="./">front page</a>, paste all your guild's Warcraft Logs links into the <b>Report links</b> box. This shows which raids still need a combat log.</li>
-    <li><b>Add your combat logs.</b> Press <b>Mass import</b> above your raids and choose every <code>WoWCombatLog</code> file in your Logs folder, old ones too. If you have no raids listed yet, drop them all on the front page instead. Pick the raids you want and check the guild on the new ones.</li>
+    <li><b>Add your combat logs.</b> Press <b>Mass import</b> on the start page and choose every <code>WoWCombatLog</code> file in your Logs folder, old ones too. Pick the raids you want and check the guild on the new ones.</li>
     <li><b>Check the guilds.</b> Raids without one can be marked <b>Ours</b> or <b>Pug</b> in the raid list. If those buttons aren't there yet, set the guild on one raid with <b>Edit</b>.</li>
   </ol>
   <h3>Ask for the missing logs</h3>
   <ol>
-    <li><b>Send the link.</b> Press <b>Guild totals</b> above the raid list, then press <b>Request Logs Link</b> and paste it on your guild's Discord. It names the raids that need a combat log and who was in them, so everybody can look for their own name. <b>Add my logs</b> beside it opens the same page for you. Whoever has no log of a raid can read its Warcraft Logs report there with their own client ID, to look at in their own browser.</li>
+    <li><b>Send the link.</b> Open your guild's page, the tab with its name at the top, then press <b>Request Logs Link</b> and paste it on your guild's Discord. It names the raids that need a combat log and who was in them, so everybody can look for their own name. <b>Add my logs</b> beside it opens the same page for you. Whoever has no log of a raid can read its Warcraft Logs report there with their own client ID, to look at in their own browser.</li>
     <li><b>Guildmates open it</b> and add all their combat logs at once. The page finds the raids you asked for and gives them a small file to send back to you. Other raids they have are folded away, to add only if they want to.</li>
     <li><b>Drop their files</b> on the front page, as many as you like. No raid is lost or counted twice.</li>
   </ol>
   <h3>Share the result</h3>
-  <p>On <b>Guild totals</b>, choose <b>Options</b> and <b>Save as a file</b>. Give it a name, take every raid or just a month's, and post the <code>.htm</code>. Whoever opens it gets a few numbers and a button that imports every raid here, in full. Somebody who has the file and adds more logs can choose <b>Save only the raids you added</b> to send those back.</p>
+  <p>On your guild's page, choose <b>Options</b> and <b>Save as a file</b>. Give it a name, take every raid or just a month's, and post the <code>.htm</code>. Whoever opens it gets a few numbers and a button that imports every raid here, in full. Somebody who has the file and adds more logs can choose <b>Save only the raids you added</b> to send those back.</p>
   <h3>How imports are sorted out</h3>
   <ul>
     <li><b>What counts as the same raid:</b> a boss pull in common, within a minute, with at least half the same raiders. Two groups in one night stay two raids.</li>
@@ -85,5 +89,6 @@
     <p>Not affiliated with Warcraft Logs or Blizzard Entertainment. World of Warcraft, its item text and its pictures are © Blizzard Entertainment, Inc.</p>
   </footer>
 </main>
+<script src="top.js?v=208"></script>
 </body>
 </html>

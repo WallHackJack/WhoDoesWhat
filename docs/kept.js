@@ -285,9 +285,9 @@ WDW.takeRaid = async function (id) {
 // The list, under the raid's name and on the start page
 // ---------------------------------------------------------------------------
 
-const places = [document.getElementById('kept-list'), document.getElementById('kept-here')];
+const places = [document.getElementById('kept-here')];
 let current = null, removed = null;
-WDW.markRaid = (id) => { current = id; if (narrowed && !document.body.classList.contains('whole')) narrow(''); draw(); };
+WDW.markRaid = (id) => { current = id; draw(); };
 
 // The copies of each raid, the last opened first, but one from Warcraft Logs after the combat
 // log's; the latest raid on top.
@@ -404,20 +404,10 @@ WDW.markGuild = async function (ids, guild) {
 // What both lists are narrowed to: words, a guild ("=Name", "pug", "unset" or "" for all), and
 // whether dungeons are in (`WDW.isDungeon` in bosses.js).
 const want = { text: '', guild: '', dungeons: false };
-// Over the guild totals the list opens on the guild they are of, until the totals are left.
-let narrowed = false, asked = null;
-function narrow(guild) {
-  narrowed = !!guild;
-  Object.assign(want, { guild, text: '' });
-}
-places[0].addEventListener('beforetoggle', (e) => {
-  if (e.newState !== 'open' || !document.body.classList.contains('whole') || !WDW.totalsGuild) return;
-  narrow(asked ?? (WDW.totalsGuild() ? '=' + WDW.totalsGuild() : ''));
-  asked = null;
-  draw();
-});
-// Opens it on the raids without a guild.
-WDW.listUnset = () => { asked = 'unset'; places[0].showPopover(); };
+// For what leads to the list from elsewhere.
+WDW.narrowList = (guild) => { Object.assign(want, { guild, text: '' }); draw(); };
+// The raids without a guild.
+WDW.listUnset = () => WDW.toRaids('unset');
 function wanted([top], anywhere) {
   if (!want.dungeons && WDW.isDungeon(top) && !anywhere) return false;
   if (want.guild && (want.guild === 'pug' ? top.guild !== '' : want.guild === 'unset' ? top.guild !== undefined : '=' + top.guild !== want.guild)) return false;
@@ -438,39 +428,25 @@ function build(place) {
   const box = el('label', 'kept-dungeons', dungeons, 'Dungeons');
   box.title = "Also show everything that isn't the Barrow Deeps, Hyjal Summit or Onyxia's Lair";
   const head = el('div', 'kept-head', ...['', 'Date', 'Raid', 'Guild', 'Kills', 'Wipes', 'Raiders', 'Total', ''].map((text) => el('span', '', text)));
-  // A page of its own (totals.js).
-  // Of the guild the list is narrowed to, which is how to get from one guild's to another's.
-  const totals = button('quiet', () => {
-    if (want.guild.startsWith('=')) WDW.pickGuild(want.guild.slice(1));
-    else if (document.body.classList.contains('whole')) WDW.pickGuild('');
-    WDW.openTotals();
-  });
-  // Many logs at once, for new raids and the ones that lack theirs (mass.js).
-  const mass = button('quiet', () => document.getElementById('many').click(), 'Mass import');
-  mass.title = 'Choose many combat logs at once. You see which raids are in them and which of yours need them, and pick what to add.';
-  const parts = { totals, search, guild, dungeons, box, head, list: el('ul'), rest: el('div', 'kept-rest') };
-  place.replaceChildren(el('div', 'kept-top', el('h2', '', 'Your raids'), mass, totals, box, guild, search), head, parts.list, parts.rest);
+  const parts = { search, guild, dungeons, box, head, list: el('ul'), rest: el('div', 'kept-rest') };
+  place.replaceChildren(el('div', 'kept-top', el('h2', '', 'Your raids'), box, guild, search), head, parts.list, parts.rest);
   return parts;
 }
 const built = new Map();
 
 function draw() {
-  const groups = grouped(), names = guilds(), ours = names[0], anyDungeon = groups.some(([top]) => WDW.isDungeon(top));
+  const groups = grouped(), names = guilds(), ours = (WDW.myGuild && WDW.myGuild()) || names[0], anyDungeon = groups.some(([top]) => WDW.isDungeon(top));
   if (want.guild.startsWith('=') && !names.includes(want.guild.slice(1))) want.guild = '';
   // Nothing but dungeons: hiding them would only puzzle.
   const only = groups.every(([top]) => WDW.isDungeon(top)), rows = groups.filter((g) => wanted(g, only));
   for (const place of places) {
     if (!built.has(place)) built.set(place, build(place));
-    const { totals, search, guild, dungeons, box, head, list, rest } = built.get(place);
-    place.hidden = place.id === 'kept-here' && !groups.length && !removed;
+    const { search, guild, dungeons, box, head, list, rest } = built.get(place);
+    place.hidden = !groups.length && !removed;
     if (search !== document.activeElement) search.value = want.text;
     guild.replaceChildren(new Option('Every guild', ''), ...names.map((n) => new Option(guildText(n), '=' + n)), new Option('Pugs', 'pug'), new Option('No guild set', 'unset'));
     guild.value = want.guild;
     dungeons.checked = want.dungeons;
-    const over = document.body.classList.contains('whole'), one = want.guild.startsWith('=');
-    totals.textContent = one ? `<${want.guild.slice(1)}> totals` : over ? 'Totals of every guild' : 'Guild totals';
-    // The one that is on the screen already has no button, nor has a filter there are no totals of.
-    totals.hidden = !groups.length || (over && want.guild === (WDW.totalsGuild() ? '=' + WDW.totalsGuild() : '')) || want.guild === 'pug' || want.guild === 'unset';
     box.hidden = !anyDungeon || only;
     head.hidden = !rows.length;
     list.replaceChildren(...rows.map((g) => groupBox(g, ours)));
@@ -497,7 +473,7 @@ const ICONS = ['inv_misc_bone_humanskull_01', 'spell_shadow_deathcoil', 'spell_s
 const $ = (id) => document.getElementById(id), OTHER = '+';
 
 function edit(raid) {
-  const dialog = $('edit-raid'), back = $('kept-list').matches(':popover-open'), pick = $('edit-guild'), other = $('edit-other');
+  const dialog = $('edit-raid'), pick = $('edit-guild'), other = $('edit-other');
   let icon = raid.icon;
   $('edit-of').textContent = `${plainName(raid.zone)}, ${day(raid)}`;
   $('edit-name').value = raid.name || '';
@@ -528,8 +504,6 @@ function edit(raid) {
     await name(raid.id, { name: $('edit-name').value, guild, icon });
   };
   $('edit-cancel').onclick = () => dialog.close();
-  // The list made way for the window.
-  dialog.onclose = () => { if (back) $('kept-list').showPopover(); };
   dialog.showModal();
 }
 

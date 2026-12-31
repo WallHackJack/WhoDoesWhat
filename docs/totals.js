@@ -16,7 +16,7 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-const { el, displayName } = WDW, ALL = '', PICKED = 'wdw.guild', LOGS = 'wdw.logsOnly', TAB = 'wdw.totalsTab';
+const { el, displayName } = WDW, ALL = '', PICKED = 'wdw.guild', LOGS = 'wdw.logsOnly';
 // With more raids than this, attendance is one bar instead of a piece for each.
 const PIECES = 40;
 // The raiders shown until the rest are asked for: pugs can make it hundreds.
@@ -133,7 +133,7 @@ function together(raids, prices = WDW.PRICES) {
     prices: Object.assign({}, ...raids.map((r) => r.sums.prices), prices) };
   const bosses = new Map();
   const add = (into, key, uses) => { into[key] = WDW.mergeUses(into[key], uses); };
-  raids.forEach(({ sums }, n) => {
+  raids.forEach(({ raid, sums }, n) => {
     const seconds = lengthOf(sums);
     out.seconds += seconds;
     add(out, 'all', sums.all);
@@ -152,11 +152,13 @@ function together(raids, prices = WDW.PRICES) {
     }
     for (const p of sums.pulls) {
       const key = p.enc || p.boss;
-      if (!bosses.has(key)) bosses.set(key, { enc: p.enc, boss: p.boss, uses: {}, lost: {}, kills: 0, wipes: 0 });
+      if (!bosses.has(key)) bosses.set(key, { enc: p.enc, boss: p.boss, uses: {}, lost: {}, kills: 0, wipes: 0, first: null });
       const boss = bosses.get(key);
       add(boss, 'uses', p.uses);
       add(boss, 'lost', p.lost);
       boss[p.kill ? 'kills' : 'wipes']++;
+      const at = Number.isFinite(p.at) ? p.at : raid.at;
+      if (p.kill && (!boss.first || at < boss.first)) boss.first = at;
       out[p.kill ? 'kills' : 'wipes']++;
     }
   });
@@ -164,7 +166,7 @@ function together(raids, prices = WDW.PRICES) {
   for (const who in out.people) out.all[who] = out.all[who] || {};
   const cost = new Map([...bosses.values()].map((b) => [b, WDW.costIn(out, WDW.usedUp(b))]));
   out.pulls = [...bosses.values()].sort((a, b) => cost.get(b) - cost.get(a) || a.boss.localeCompare(b.boss));
-  for (const b of out.pulls) { b.kill = b.kills > 0; b.outcome = () => pullBar(b.kills, b.wipes, b.kills + b.wipes); }
+  for (const b of out.pulls) { b.kill = b.kills > 0; b.cells = () => bossCells(b); }
   return out;
 }
 
@@ -172,6 +174,12 @@ function together(raids, prices = WDW.PRICES) {
 // Pieces
 // ---------------------------------------------------------------------------
 
+// A boss's columns: when it first died, then the kills and the wipes.
+function bossCells({ first, kills, wipes }) {
+  const when = el('span', 'first', first ? day({ at: first }) : 'Not yet');
+  when.title = first ? `First killed ${new Date(first * 1000).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })}, of the raids counted here` : 'No kill in the raids counted here';
+  return [when, el('b', 'killed', String(kills)), el('b', 'wiped', String(wipes))];
+}
 const some = (n, one, more = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : more}`;
 const day = (raid) => new Date(raid.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', year: new Date(raid.at * 1000).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 const nameOf = (raid) => WDW.raidName({ label: raid, zone: raid.zone });
@@ -181,15 +189,6 @@ function share(className, part, whole) {
   bar.style.flexGrow = whole ? part / whole : 0;
   return bar;
 }
-// Green for the kills and then red for the wipes, out of `all` pulls, with the numbers after.
-function pullBar(kills, wipes, all) {
-  const box = el('span', 'pulls', el('span', 'portion', share('killed', kills, all), share('wiped', wipes, all), share('', all - kills - wipes, all)),
-    el('b', 'killed', String(kills)), el('b', 'wiped', String(wipes)));
-  box.setAttribute('role', 'img');
-  box.setAttribute('aria-label', `${some(kills, 'kill')}, ${some(wipes, 'wipe')}`);
-  return box;
-}
-
 // A large number over a thin bar: `stat('killed', 71, share(...), ...)`.
 function stat(className, number, ...bar) {
   const box = el('span', 'stat ' + className, el('b', '', number.toLocaleString()), el('span', 'portion', ...bar));
@@ -279,14 +278,14 @@ const neededRow = (raid) => el('div', 'counted needed', WDW.keptIcon(raid, 48), 
 
 // The tabs in the bar, over the parts of the page that are each a panel. `raids`: how many, none hides them.
 const TABS = ['sums', 'raids', 'bosses'];
-let tab = TABS.includes(sessionStorage.getItem(TAB)) ? sessionStorage.getItem(TAB) : 'sums';
+let tab = TABS[0];
 function tabs(raids) {
   $('whole-tabs').hidden = !raids;
+  if (WDW.totalsOpen()) $('bar').hidden = !raids;
   $('whole-raids').textContent = `Raids (${raids})`;
 }
 function openTab(name) {
   tab = name;
-  try { sessionStorage.setItem(TAB, name); } catch { /* It opens on the first one next time. */ }
   for (const one of TABS) {
     const button = $('whole-' + one), panel = $('guild-' + one), on = one === name;
     button.setAttribute('aria-selected', on);
@@ -294,13 +293,13 @@ function openTab(name) {
     if (panel) panel.hidden = !on;
   }
 }
-WDW.totalsTab = openTab;
-$('whole-tabs').addEventListener('click', (e) => { const button = e.target.closest('button'); if (button) { openTab(button.id.slice(6)); scrollTo(0, 0); } });
+// Goes to one, the first unless said, and returns what the address calls it: nothing for the first.
+WDW.totalsTab = (name) => { openTab(TABS.includes(name) ? name : TABS[0]); return tab === TABS[0] ? '' : tab; };
+$('whole-tabs').addEventListener('click', (e) => { const button = e.target.closest('button'); if (button) WDW.openTotals(button.id.slice(6)); });
 $('whole-tabs').addEventListener('keydown', (e) => {
   const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!step) return;
-  openTab(TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]);
-  scrollTo(0, 0);
+  WDW.openTotals(TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]);
   $('whole-' + tab).focus();
 });
 function panel(name, ...children) {
@@ -410,15 +409,22 @@ const span = (raids) => [...new Set([raids[0], raids.at(-1)].map(day))].join(' t
 async function draw(again) {
   const mine = ++turn, box = $('guild');
   const there = WDW.keptGroups().map(best).filter((raid) => !WDW.isDungeon(raid)).sort((a, b) => a.at - b.at);
-  const guilds = guildsOf(there), saved = remembered(PICKED);
-  // The guild with the most raids, unless another was picked and still has some.
-  const picked = saved === ALL || guilds.includes(saved) ? saved : guilds[0] || ALL;
+  const guilds = guildsOf(there), picked = guildOf(guilds);
   // Those only known by name have nothing to add up, but a saved file passes them on.
   const everyone = there.filter((raid) => !picked || raid.guild === picked), ofGuild = everyone.filter((raid) => raid.kind !== 'need');
   const reports = ofGuild.filter(lesser).length, needed = everyone.length - ofGuild.length;
   const logsOnly = !!remembered(LOGS), counted = ofGuild.filter((raid) => !logsOnly || !lesser(raid));
   const key = JSON.stringify([picked, logsOnly, there.map((r) => [r.id, r.guild, r.name])]);
   if (!again && key === onScreen) return;
+
+  const start = () => { try { localStorage.removeItem(PICKED); } catch { /* It asks again next time. */ } draw(true); };
+  if (!guilds.length && remembered(PICKED) === null) {
+    onScreen = key;
+    forFile = null;
+    tabs(0);
+    box.replaceChildren(asksGuild(there));
+    return;
+  }
 
   const raids = [], sumsOf = new Map();
   forFile = null;
@@ -440,9 +446,10 @@ async function draw(again) {
     return { ...await fileOf(picked, everyone.filter(goes)), kept: ofGuild.filter((raid) => goes(raid) && sumsOf.has(raid.id)).map((raid) => ({ raid, sums: sumsOf.get(raid.id) })) };
   };
   forFile.all = everyone;
-  heading(picked, raids);
+  const whose = heading(picked, raids, guilds);
+  if (!guilds.length) whose.append(el('p', 'others', plainly(picked ? 'Not your guild?' : 'Set your guild', start)));
   const lacking = everyone.filter((raid) => raid.kind === 'need' || lesser(raid)), only = reports ? logsSwitch(logsOnly) : null;
-  const top = [...asking(picked, lacking), ];
+  const top = asking(picked, lacking);
   const unset = picked ? there.filter((raid) => raid.guild === undefined).length : 0, lost = ofGuild.length - sumsOf.size;
   const notes = [
     unset && `${some(unset, 'raid has', 'raids have')} no guild set, so ${unset === 1 ? "it isn't" : "they aren't"} counted. `,
@@ -457,27 +464,88 @@ async function draw(again) {
   }
   if (!raids.length) {
     tabs(0);
-    box.replaceChildren(...top, ...(only ? [only] : []), ...notes, el('p', 'empty', !there.length ? 'No raids here yet. Read a combat log or a report, and each raid you open is added up here.'
+    box.replaceChildren(whose, ...top, ...(only ? [only] : []), ...notes, el('p', 'empty', !there.length ? 'No raids here yet. Press New import at the top to read a combat log, or to open the file somebody from your guild sent you.'
       : 'None of these raids came from a combat log. Turn off the switch above to count the ones from Warcraft Logs too.'));
     return;
   }
   const less = raids.filter((r) => lesser(r.raid)).length;
-  paint(raids, WDW.PRICES, { top, notes, only, needed: everyone.filter((raid) => raid.kind === 'need') }, 'Click one for its full report. Each raid counts once, from its combat log if you have opened that. Only the Barrow Deeps, Hyjal Summit and Onyxia\'s Lair count.', [
+  paint(raids, WDW.PRICES, { whose, top, notes, only, needed: everyone.filter((raid) => raid.kind === 'need') }, [
     `Gold uses ${WDW.ownPrices() ? 'your own prices' : "this page's auction prices"} for every raid, so one opened from somebody's file can cost something else here than on its own page.`,
     less && `${some(less, 'raid')} here came from Warcraft Logs, which misses some of what was used between fights.`]);
 }
 
-function heading(guild, raids) {
+// The guild the page is of: the one with the most raids, unless another was picked and still has some.
+function guildOf(guilds) {
+  const saved = remembered(PICKED);
+  return saved === ALL || guilds.includes(saved) || (saved && !guilds.length) ? saved : guilds[0] || ALL;
+}
+function plainly(text, act) {
+  const button = el('button', 'plainly', text);
+  button.type = 'button';
+  button.addEventListener('click', act);
+  return button;
+}
+// For who has no guild here yet: its name, and which of their raids were with it.
+function asksGuild(there) {
+  const name = el('input'), raids = [...there].reverse().filter((raid) => raid.guild === undefined), ticks = raids.map(() => el('input'));
+  Object.assign(name, { type: 'text', id: 'guild-name', maxLength: 40, autocomplete: 'off', spellcheck: false, placeholder: 'Guild name', value: (WDW.myCharacters ? WDW.myCharacters() : []).find((c) => c.guild)?.guild || '' });
+  const label = el('label', '', 'Your guild'), set = el('button', '', 'Set my guild');
+  label.htmlFor = name.id;
+  const form = el('form', '', el('h2', '', 'Which guild are you in?'),
+    el('p', 'note', 'Its raids get a page of their own: what everybody spent, every raid, and every boss. It stays in this browser.'),
+    label, el('div', 'naming', name, set),
+    ...(raids.length ? [el('p', '', 'Which of these were with your guild?'), el('div', 'ticks', ...raids.map((raid, i) => {
+      Object.assign(ticks[i], { type: 'checkbox', checked: true });
+      return el('label', '', ticks[i], WDW.keptIcon(raid, 32), el('span', '', nameOf(raid)), el('small', '', day(raid)));
+    })), el('p', 'note', plainly('Skip this and add up all your raids', () => { WDW.pickGuild(ALL); draw(true); }))]
+      : [el('p', 'note', 'No raids here yet. Press New import at the top to read a combat log, or to open the file somebody from your guild sent you.')]));
+  form.className = 'asks-guild';
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const guild = name.value.trim().replace(/^<(.*)>$/, '$1').trim();
+    if (!guild) return name.focus();
+    WDW.pickGuild(guild);
+    await WDW.markGuild(raids.filter((_, i) => ticks[i].checked).map((raid) => raid.id), guild);
+    draw(true);
+  });
+  return form;
+}
+// The start page: to the guild's page or to their raids, for who has any.
+function drawStart() {
+  const guild = WDW.myGuild(), all = inGuilds(), mine = all.filter((raid) => raid.kind !== 'need' && (!guild || raid.guild === guild)).sort((a, b) => a.at - b.at);
+  const about = mine.length ? `${some(mine.length, 'raid')}, ${span(mine)}` : '';
+  $('start').classList.toggle('known', !!mine.length);
+  $('start-title').textContent = mine.length ? (guild ? `<${guild}>` : 'Your raids') : START[0];
+  $('start-about').textContent = mine.length ? (guild ? `${about}. See what everybody spent, every raid and every boss.` : `${about}. Say which guild you're in, and they get a page of their own.`) : START[1];
+  $('start-guild').textContent = guild ? (mine.length ? "Open your guild's page" : `Open <${guild}>`) : 'Set your guild';
+  $('start-guild').className = mine.length ? '' : 'quiet';
+  $('start-raids').hidden = !WDW.keptGroups().length;
+}
+const START = [$('start-title').textContent, $('start-about').textContent];
+const inGuilds = () => WDW.keptGroups().map(best).filter((raid) => !WDW.isDungeon(raid));
+// The visitor's guild as far as this browser knows, '' if it doesn't.
+WDW.myGuild = () => guildOf(guildsOf(inGuilds())) || guildsOf(inGuilds())[0] || '';
+function nameTab() {
+  const guild = WDW.myGuild();
+  WDW.nameGuildTab(guild && `<${guild}>`);
+  drawStart();
+}
+WDW.keptReady().then(nameTab);
+
+// What the page is of, over all its tabs, and the way to another guild's.
+function heading(guild, raids, guilds) {
   shownGuild = guild;
-  $('zone').textContent = guild ? `<${guild}>` : 'All raids';
-  $('zone').title = $('day').title = '';
-  $('day').textContent = (raids.length ? some(raids.length, 'raid') + ', ' + [...new Set([raids[0], raids.at(-1)].map((r) => day(r.raid)))].join(' to ') : 'Guild totals');
+  nameTab();
+  const others = guilds.length > 1 || (guild === ALL && guilds.length) ? [...guilds, ALL].filter((g) => g !== guild)
+    .map((g) => plainly(g ? `<${g}>` : 'Every guild', () => { WDW.pickGuild(g); draw(true); })) : [];
+  return el('div', 'whose', el('h2', '', guild ? `<${guild}>` : 'All your raids'),
+    el('p', '', raids.length ? [some(raids.length, 'raid'), span(raids.map((r) => r.raid))].join(', ') : 'No raids yet'), ...(others.length ? [el('p', 'others', 'See also ', ...others)] : []));
 }
 let shownGuild = '';
 WDW.totalsGuild = () => shownGuild;
 
 // The page: `raids` added up at `prices`, in three panels. `needed` are the raids without a log.
-function paint(raids, prices, { top, notes, only, needed }, counting, words) {
+function paint(raids, prices, { whose, top, notes, only, needed }, words) {
   const sum = together(raids, prices), total = el('div', 'total'), gone = el('div', 'gone');
   sum.tallyOf = (who, copper) => [hourly(sum, who, copper), tally(sum, raids, who)];
   sum.averageOf = (who, copper) => {
@@ -492,9 +560,11 @@ function paint(raids, prices, { top, notes, only, needed }, counting, words) {
   const figures = [raids.length, hours(sum.seconds), sum.kills, sum.wipes].map((n, i) => el('span', STATS[i][0], el('b', '', n.toLocaleString()), STATS[i][1]));
   const longest = Math.max(...raids.map((r) => lengthOf(r.sums)));
   const rows = [...raids.map((r) => [r.raid.at, () => raidRow(r, sum.prices, longest)]), ...needed.map((raid) => [raid.at, () => neededRow(raid)])].sort((a, b) => b[0] - a[0]);
-  const list = WDW.section('Raids', counting, el('div', 'columns of-raids', el('span', '', 'Raid'), heads(STATS.slice(1)), el('span', '', 'Gold spent')), ...rows.map(([, row]) => row()));
+  const list = WDW.section('Raids', '', el('div', 'columns of-raids', el('span', '', 'Raid'), heads(STATS.slice(1)), el('span', '', 'Gold spent')), ...rows.map(([, row]) => row()));
   tabs(raids.length);
-  $('guild').replaceChildren(
+  bosses?.querySelector('.note')?.remove();
+  bosses?.querySelector('.card')?.before(el('div', 'columns of-bosses', ...['Boss', 'First kill', 'Kills', 'Wipes', 'Gold spent', 'Used most'].map((text) => el('span', { Kills: 'killed', Wipes: 'wiped' }[text] || '', text))));
+  $('guild').replaceChildren(whose,
     panel('sums', ...top, el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...figures)), ...notes, used, raiders,
       el('p', 'note', [...words, unknown.length && `No price is known for ${unknown.join(', ')}, so the gold leaves them out.`].filter(Boolean).join(' '))),
     panel('raids', list), panel('bosses', ...(bosses ? [bosses] : [])));
@@ -628,5 +698,5 @@ WDW.saveOwn = async function (guild, raids, tell, name) {
     listed: `See the ${some(n, 'raid')}`, list: [...raids].reverse().map((raid) => listed(raid, some(raid.kills, 'kill'))),
   }, WDW.fileName(title, WDW.totalsName(guild, true)), tell) };
 };
-document.addEventListener('wdw-kept', () => { if (WDW.totalsOpen()) draw(); });
+document.addEventListener('wdw-kept', () => { nameTab(); if (WDW.totalsOpen()) draw(); });
 })(globalThis.WDW = globalThis.WDW || {});

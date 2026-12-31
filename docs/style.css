@@ -12,19 +12,37 @@ html { overflow-anchor: none; scroll-padding-top: var(--bar, 0); }
    names, and Buffs, On-Use and Special. */
 @font-face { font-family: Philosopher; src: url(philosopher.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Philosopher; font-weight: 700; src: url(philosopher-bold.woff2) format("woff2"); font-display: swap; }
-button, #zone, #day, .title h4, .stretch b, .kind > .label, .stats .name { font-family: Philosopher, system-ui, sans-serif; }
+button, #zone, #day, .whose h2, .title h4, .stretch b, .kind > .label, .stats .name { font-family: Philosopher, system-ui, sans-serif; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
 main { max-width: 1040px; margin: 0 auto; padding: 32px 16px 48px; }
 h1, h2, p, ol { margin: 0; }
 h1 { font-size: 30px; line-height: 1.2; color: var(--gold); }
 h2 { font-size: 18px; line-height: 1.3; }
-header { display: flex; gap: 18px; align-items: center; }
-header img { display: block; border-radius: 8px; }
-header .home { flex: none; color: inherit; text-decoration: none; }
-.guest, .shared .own, .shared .sources, .shared #counts, .shared .bar-buttons, body:not(.wanted) #wanted, .loaded #wanted, .wanted .sources, .wanted header .own, .wanted #kept-here { display: none; }
-.shared .guest { display: block; }
-header .top-link { align-self: flex-start; margin-left: auto; }
-.bar-buttons .top-link { align-self: center; margin-right: 6px; }
+/* The header every page has. It scrolls away, so that only the bar under it takes up room. */
+#top { background: linear-gradient(#1a1d23, #121418); border-bottom: 1px solid #000; }
+#top > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 26px; max-width: 1040px; min-height: 58px; margin: 0 auto; padding: 0 16px; }
+#home { display: flex; align-items: center; gap: 10px; font: 700 23px/1 Philosopher, system-ui, sans-serif; color: var(--gold); text-decoration: none; }
+#home img { border-radius: 5px; }
+#home:hover { color: #fff; }
+#pages { display: flex; align-self: stretch; gap: 2px; }
+#pages a { display: flex; align-items: center; padding: 3px 14px 0; font: 19px/1.2 Philosopher, system-ui, sans-serif; color: var(--text); text-decoration: none; border-bottom: 3px solid transparent; }
+#pages a:hover { background: #ffffff0d; }
+#pages a[aria-current] { color: var(--gold); border-color: var(--gold); }
+#to-guild { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#top #new { margin: 0 0 0 auto; font-size: 16px; padding: 4px 12px; }
+/* The start page has the places to read from open already. */
+body:not(.loaded) #new { display: none; }
+#start { display: flex; flex-wrap: wrap; gap: 18px 32px; align-items: center; justify-content: space-between; }
+#start > div { flex: 1 1 360px; }
+#start p { color: var(--soft); max-width: 62ch; margin-top: 6px; }
+#start #start-ways { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0; }
+#start-ways button { margin: 0; }
+#start.known { padding: 26px 28px; background: linear-gradient(100deg, #ffd10024, #ffd10008 50%, transparent 80%), var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: 6px; }
+#start.known h1 { font: 34px/1.15 Philosopher, system-ui, sans-serif; }
+#start.known #start-guild { padding: 15px 28px; font-size: 23px; }
+.known + #wanted + .sources { margin-top: 20px; }
+.guest, .shared .own, .shared .sources, .shared #counts, .shared .bar-buttons, .shared #new, .shared #pages, .shared #back, body:not(.wanted) #wanted, .loaded #wanted, .wanted .sources, .wanted #start, .wanted #kept-here { display: none; }
+.shared .guest { display: block; margin-left: auto; font-size: 14px; }
 .about h2 { margin: 28px 0 8px; font-size: 20px; color: var(--gold); }
 main.about { max-width: 760px; }
 .about ul, .about ol { margin: 10px 0; padding-left: 22px; }
@@ -35,7 +53,7 @@ main.about { max-width: 760px; }
 .button { font: 17px Philosopher, system-ui, sans-serif; color: var(--gold); background: linear-gradient(#7d1210, #4d0806 55%, #650d0a); border: 1px solid #8f8468; border-radius: 4px; box-shadow: 0 0 0 1px #000, inset 0 1px 0 #ffffff26; text-shadow: 1px 1px 0 #000; padding: 7px 16px; text-decoration: none; }
 .button:hover { color: #fff; }
 .button.quiet { color: var(--text); background: var(--raised); border-color: #565b66; }
-header p { margin-top: 6px; color: var(--soft); max-width: 62ch; }
+.about h1 + p { margin-top: 6px; color: var(--soft); max-width: 62ch; }
 a { color: var(--gold); }
 code { font-size: .9em; background: var(--raised); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
 .note { color: var(--soft); font-size: 14px; }
@@ -142,24 +160,16 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 
 /* The bar over a raid: which one, the tabs, and on Tempo the fight and the raider. */
 #bar { position: sticky; top: 0; z-index: 10; background: #121418f7; border-bottom: 1px solid var(--line); box-shadow: 0 4px 14px #0008; }
-.bar-row { display: flex; align-items: center; gap: 6px 14px; max-width: 1040px; margin: 0 auto; padding: 0 16px; min-height: 52px; }
-#home { flex: none; line-height: 0; }
-#home img { border-radius: 5px; }
-#home[href]:hover img { filter: brightness(1.25); }
+.bar-row { display: flex; align-items: center; gap: 6px 14px; max-width: 1040px; margin: 0 auto; padding: 0 16px; min-height: 46px; }
 .bar-raid { min-width: 0; line-height: 1.25; }
 .bar-raid h2 { font-size: 20px; font-weight: 400; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar-raid .note { display: flex; gap: 10px; font-size: 13px; white-space: nowrap; overflow: hidden; }
 #day { flex: none; font-size: 14px; }
-#raid-name { display: flex; align-items: center; max-width: 100%; padding: 0; font-size: 20px; line-height: 1.2; color: var(--text); text-shadow: none; background: none; border: 0; box-shadow: none; }
-#raid-name:hover:enabled { color: var(--gold); background: none; }
-#raid-name:disabled { opacity: 1; }
-#raid-name:disabled::after { display: none; }
 #from:empty { display: none; }
 #zone { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #counts { min-width: 0; max-width: 230px; overflow: hidden; text-overflow: ellipsis; padding: 0; font: inherit; color: var(--soft); text-shadow: none; background: none; border: 0; box-shadow: none; text-decoration: underline dotted; text-underline-offset: 3px; }
 #counts:hover { color: var(--text); }
 .bar-buttons { display: flex; gap: 8px; margin-left: auto; }
-.bar-row > .guest { margin-left: auto; font-size: 14px; line-height: 1.35; text-align: right; }
 #made { display: block; color: var(--soft); }
 #made:empty { display: none; }
 .bar-buttons button { font-size: 16px; padding: 4px 12px; white-space: nowrap; }
@@ -179,7 +189,7 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .loaded main { padding-top: 0; }
 #results { display: flow-root; }
 .importing .sources { padding-bottom: 20px; border-bottom: 1px solid var(--line); }
-.loaded header, .loaded:not(.importing) .sources, .loaded:not(.importing) #kept-here, .shared #kept-here { display: none; }
+.loaded #start, body:not(.people) #characters, .people #results, .loaded:not(.importing) .sources, .loaded #kept-here, .shared #kept-here { display: none; }
 
 /* Warcraft Logs knows less than the combat log. Enchants are the same from both. */
 #less-sure { margin: 16px 0 14px; padding: 9px 14px; font-size: 14px; color: var(--soft); background: #ffb74d14; border: 1px solid #ffb74d66; border-left-width: 3px; border-radius: 4px; }
@@ -196,8 +206,10 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 #results:not(:has(> #tempo:not([hidden]))) > #too-old, #results:has(> #enchants:not([hidden])) > :is(#less-sure, #better) { display: none; }
 
 /* The raids kept in this browser, in the columns the addon's list has. */
-#kept-list { width: min(900px, calc(100vw - 16px)); }
-#kept-here { margin-top: 28px; }
+#kept-here { margin-top: 28px; scroll-margin-top: 16px; }
+#back { flex: none; color: var(--soft); font: 15px/1.2 system-ui, sans-serif; text-decoration: none; }
+#back::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 2px; border: solid; border-width: 0 0 2px 2px; transform: rotate(45deg); }
+#back:hover:enabled { color: var(--gold); }
 .kept h2 { color: var(--gold); margin-right: auto; }
 .kept-top { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 0 6px; }
 .kept-top input[type=text] { width: 220px; padding: 5px 9px; font-size: 14px; }
@@ -244,7 +256,6 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .kept li .kept-also .kept-drop { padding: 0 6px; text-decoration: none; }
 .kept li .kept-also button:hover { color: var(--text); background: none; }
 .kept-undo button { color: var(--gold); background: none; border: 0; box-shadow: none; text-shadow: none; }
-#kept-list .note { padding: 0 6px; font-size: 13px; }
 @media (max-width: 800px) {
   /* The date, guild and numbers go under the name. */
   .kept-head { display: none; }
@@ -429,7 +440,6 @@ footer .addon { display: flex; flex-wrap: wrap; justify-content: center; gap: 4p
 /* A phone on its side has no height to spare. */
 @media (max-height: 460px) { #bar { position: static; } }
 @media (max-width: 640px) {
-  .bar-buttons .top-link { display: none; }
   .bar-buttons button { font-size: 15px; padding: 3px 9px; }
   #day:has(+ #counts:not([hidden]):not(:empty)) { display: none; }
   .mass-row { grid-template-columns: 30px 36px minmax(0, 1fr) auto; padding-bottom: 6px; }
@@ -440,7 +450,12 @@ footer .addon { display: flex; flex-wrap: wrap; justify-content: center; gap: 4p
   .stretch time { grid-column: 4; padding: 0 8px 4px 0; }
   .stretch label, .stretch > :first-child { grid-row: 1 / 3; }
   .stretch > div { padding-top: 4px; }
-  header { align-items: flex-start; }
-  header img { width: 56px; height: 56px; }
+  #top > div { min-height: 48px; padding: 6px 12px 0; }
+  #home { font-size: 20px; }
+  #pages { order: 1; flex: 1 0 100%; height: 40px; }
+  #pages a { padding: 3px 11px 0; font-size: 18px; }
+  #top #new { font-size: 15px; padding: 3px 9px; }
+  #start.known { padding: 18px; }
+  #start.known h1 { font-size: 28px; }
   #total { font-size: 25px; }
 }

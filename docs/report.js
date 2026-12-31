@@ -356,22 +356,36 @@ function raider(who, copper, lost) {
   });
 }
 
-// `pull.outcome` draws how it went for one that is all the pulls of a boss (totals.js).
+// What was used in `pull`, all of it, by kind and by raider.
+function usedIn(pull, list) {
+  const used = usedUp(pull), lost = pull.lost || {}, losers = raidersIn(lost).filter((r) => r.copper);
+  return el('div', 'inside',
+    el('p', 'stats', ...[['Total', cost(list)], ...byKind(list).map((g) => [g.name, cost(g.list)])].filter(([, copper]) => copper)
+      .map(([name, copper]) => el('span', '', el('span', 'name', name + ':'), ' ', money(copper)))),
+    ...raidersIn(used).map(({ who, copper }) => row('', raiderLabel(who), copper, icons(itemTotals(only(used, who)), false))),
+    ...(losers.length ? [el('p', 'losses', 'Of that, buffs lost to deaths: ', money(costOf(lost)), ' (',
+      ...losers.flatMap((r, i) => [i ? ', ' : '', raiderName(r.who)]), ')')] : []));
+}
+// All the pulls of a boss as one line of a table (totals.js), with `pull.cells` its columns.
+function bossRow(pull) {
+  const list = itemTotals(usedUp(pull));
+  return card('boss', pull.kill ? 'var(--kill)' : 'var(--wipe)', pull.boss, (open) => {
+    const line = el('div', 'boss-row', bossFace(pull.enc), el('h4', '', pull.boss), ...pull.cells(), el('div', 'cost', money(cost(list))));
+    if (!open) line.append(icons(list, false, true));
+    return open && list.length ? [line, el('div', 'boss-all', icons(list, true)), usedIn(pull, list)] : [line];
+  });
+}
+
 function fight(pull, n, faces) {
-  const used = usedUp(pull), list = itemTotals(used);
+  if (pull.cells) return bossRow(pull);
+  const list = itemTotals(usedUp(pull));
   return card(faces ? 'fight faced' : 'fight', pull.kill ? 'var(--kill)' : 'var(--wipe)', pull.boss, (open) => {
     const head = el('div', 'head', ...(faces ? [bossFace(pull.enc)] : []),
       el('div', 'title', el('h4', '', `${n}. ${pull.boss}`),
-        el('div', 'result', pull.outcome ? pull.outcome() : el('span', '', pull.kill ? 'Kill' : 'Wipe'), money(cost(list)))),
-      list.length ? icons(list, true, !open && !!pull.outcome) : el('p', 'note', 'Nothing used.'));
+        el('div', 'result', el('span', '', pull.kill ? 'Kill' : 'Wipe'), money(cost(list)))),
+      list.length ? icons(list, true) : el('p', 'note', 'Nothing used.'));
     if (!open || !list.length) return [head];
-    const lost = pull.lost || {}, losers = raidersIn(lost).filter((r) => r.copper);
-    return [head, el('div', 'inside',
-      el('p', 'stats', ...[['Total', cost(list)], ...byKind(list).map((g) => [g.name, cost(g.list)])].filter(([, copper]) => copper)
-        .map(([name, copper]) => el('span', '', el('span', 'name', name + ':'), ' ', money(copper)))),
-      ...raidersIn(used).map(({ who, copper }) => row('', raiderLabel(who), copper, icons(itemTotals(only(used, who)), false))),
-      ...(losers.length ? [el('p', 'losses', 'Of that, buffs lost to deaths: ', money(costOf(lost)), ' (',
-        ...losers.flatMap((r, i) => [i ? ', ' : '', raiderName(r.who)]), ')')] : []))];
+    return [head, usedIn(pull, list)];
   });
 }
 
