@@ -1699,7 +1699,7 @@ function strip() {
   };
   const all = button(-1, el('b', '', 'All'));
   all.title = 'All raiders and fights';
-  return [all, ...shown.pulls.map((p, i) => {
+  const faces = el('div', 'faces' + (shown.pulls.length > 16 ? ' many' : ''), ...shown.pulls.map((p, i) => {
     const boss = p.detail && WDW.bossesOf(p.detail)[0], left = boss && boss.hp.length ? ` ${percent(boss.hp.at(-1)[1])}` : '';
     const b = button(i, WDW.faceOf(p.enc), ...(p.kill ? [] : [el('span', '', left.trim())]));
     b.classList.add(p.kill ? 'kill' : 'wipe');
@@ -1707,7 +1707,15 @@ function strip() {
     b.setAttribute('aria-label', `${b.title}, ${p.kill ? 'kill' : 'wipe' + left}`);
     b.title = b.getAttribute('aria-label');
     return b;
-  })];
+  }));
+  return [all, faces];
+}
+// The fight on screen, brought into sight among the faces.
+function toPicked() {
+  const faces = $('fight-picks').querySelector('.faces'), picked = faces?.querySelector('[aria-pressed=true]');
+  if (!picked) return;
+  faces.scrollLeft = picked.offsetLeft - (faces.clientWidth - picked.offsetWidth) / 2;
+  faces.scrollTop = picked.offsetTop - (faces.clientHeight - picked.offsetHeight) / 2;
 }
 
 function draw() {
@@ -1739,9 +1747,8 @@ function open(i) {
   fight = i;
   target = null;
   draw();
-  const picked = $('fight-picks').querySelector('[aria-pressed=true]');
-  picked.focus({ preventScroll: true });
-  $('fight-picks').scrollLeft = picked.offsetLeft - $('fight-picks').clientWidth / 2;
+  $('fight-picks').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+  toPicked();
   WDW.toTop();
 }
 WDW.openFight = (i) => { WDW.openTab('tempo'); open(i); };
@@ -1752,8 +1759,7 @@ WDW.tempoPlace = function (place) {
   if (WDW.nothingIn(shown)) return;
   ({ fight, first, wanted, chosen } = place);
   draw();
-  const picked = $('fight-picks').querySelector('[aria-pressed=true]');
-  if (picked) $('fight-picks').scrollLeft = picked.offsetLeft - $('fight-picks').clientWidth / 2;
+  toPicked();
 };
 
 WDW.showTempo = function (all) {
