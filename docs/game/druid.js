@@ -15,7 +15,7 @@ const D = G.DRUID = {
 // ---- talents ----
 // The ones that do something in the game, by name, with their points. The numbers are for one point.
 G.druidTalents = (has) => { const n = (k) => has[k] || 0; return {
-  furor: .2 * n('Furor'), swift: .15 * n('Feral Swiftness'), frenzy: .5 * n('Blood Frenzy'), tear: .03 * n('Rend and Tear'), keeps: !!n('Predatory Discipline'), 
+  furor: .2 * n('Furor'), swift: .15 * n('Feral Swiftness'), frenzy: .5 * n('Blood Frenzy'), tear: .03 * n('Rend and Tear'), shredding: 6 * n('Shredding Attacks'), ferocity: n('Ferocity'),  keeps: !!n('Predatory Discipline'), 
   touch: 3.5 - .1 * n('Naturalist'), shift: 1 - .1 * n('Natural Shapeshifter'),
   crit: .02 * n('Sharpened Claws') + .03 * n('Leader of the Pack') + .01 * n("Nature's Majesty"),
 }; };
@@ -39,9 +39,9 @@ G.druidSpells = (T, H) => {
     'Travel Form': { art: 783, power: 'mana', cost: mana(.2), no: 'You can only do that outdoors' }, 'Aquatic Form': { art: 1066, power: 'mana', cost: mana(.2), no: 'You can only do that while swimming' },
     'Shifting Power': { art: 1322605, form: 'cat', power: 'mana', cost: Math.floor(mana(.55) * T.shift), gcd: 1, cd: 8, hush: 1, use: (g) => g.energy(40) },
     // cat
-    'Shred': cat({ art: 9830, cost: 60, back: 1, points: 1, use: (g) => build(g, 'Shred', H.shred) }),
-    'Claw': cat({ art: 9850, cost: 45, points: 1, use: (g) => build(g, 'Claw', H.claw) }),
-    'Rake': cat({ art: 9904, cost: 40, points: 1, use: (g) => { if (build(g, 'Rake', H.rake())) g.torn('rake', 'Rake', 9, 3, H.raked); } }),
+    'Shred': cat({ art: 9830, cost: 60 - T.shredding, back: 1, points: 1, use: (g) => build(g, 'Shred', H.shred) }),
+    'Claw': cat({ art: 9850, cost: 45 - T.ferocity, points: 1, use: (g) => build(g, 'Claw', H.claw) }),
+    'Rake': cat({ art: 9904, cost: 40 - T.ferocity, points: 1, use: (g) => { if (build(g, 'Rake', H.rake())) g.torn('rake', 'Rake', 9, 3, H.raked); } }),
     'Rip': cat({ art: 9896, cost: 30, ends: 1, use: (g, n) => { if (g.land('Rip')) { g.torn('rip', 'Rip', 12, 2, () => H.rip(n)); g.P.points = 0; } } }),
     'Ferocious Bite': cat({ art: 19574, cost: 35, ends: 1, use: (g, n) => { const more = T.keeps ? 0 : g.P.energy; if (blow(g, 'Ferocious Bite', H.bite(n) + more * 3.1)) { if (more) g.P.energy = 0; g.P.points = 0; } } }),
     'Ravage': cat({ art: 9867, cost: 60, open: 1, back: 1, use: (g) => build(g, 'Ravage', H.ravage) }),
@@ -51,8 +51,8 @@ G.druidSpells = (T, H) => {
     'Dash': { art: 9821, form: 'cat', cd: 300, gcd: false, hush: 1, use: (g) => g.buff('Dash', 15) },
     'Prowl': { art: 9913, form: 'cat', cd: 10, gcd: false, calm: 1, hush: 1, use: (g) => (g.P.stealth === 'Prowl' ? g.show() : g.hide('Prowl', 1e9)), lit: (P) => P.stealth === 'Prowl' },
     // bear
-    'Maul': bear({ art: 9881, cost: 15, foe: 1, gcd: false, clear: 1, use: (g) => { g.P.maul = true; }, lit: (P) => P.maul }),
-    'Swipe': bear({ art: 9908, cost: 20, foe: 1, clear: 1, use: (g) => g.around(g.P, 8, 3, (u) => g.strike('Swipe', H.swipe, { on: u, times: 2 })) }),
+    'Maul': bear({ art: 9881, cost: 15 - T.ferocity, foe: 1, gcd: false, clear: 1, use: (g) => { g.P.maul = true; }, lit: (P) => P.maul }),
+    'Swipe': bear({ art: 9908, cost: 20 - T.ferocity, foe: 1, clear: 1, use: (g) => g.around(g.P, 8, 3, (u) => g.strike('Swipe', H.swipe, { on: u, times: 2 })) }),
     'Demoralizing Roar': bear({ art: 9898, cost: 10, use: (g) => { g.act(); g.around(g.P, 10, 99, (u) => { g.wounds[u].roar = { from: g.t, to: g.t + 30 }; }); } }),
     'Bash': bear({ art: 8983, cost: 10, cd: 60, foe: 1, immune: 1 }), 'Growl': bear({ art: 6795, cd: 8, foe: 1, gcd: false, use: none }), 'Challenging Roar': bear({ art: 5209, cost: 15, cd: 600, use: (g) => g.act() }),
     'Enrage': bear({ icon: 'ability_racial_bearform', cd: 60, gcd: false, hush: 1, use: (g) => { g.give('rage', 10); g.buff('Enrage', 10); } }),

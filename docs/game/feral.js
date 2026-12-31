@@ -4,8 +4,8 @@
 (function (G) {
 'use strict';
 const AP = 2500;
-// The standard cat build: its talents that do more than raise a number (Feral Charge and Shifting Power are simply there). In the logs a Shred costs 60, a Rake 40 and a Claw 45, so without Shredding Attacks and Ferocity.
-const T = G.druidTalents({ 'Furor': 3, 'Feral Swiftness': 2, 'Sharpened Claws': 2, 'Predatory Discipline': 1, 'Blood Frenzy': 2, 'Leader of the Pack': 1, 'Rend and Tear': 5, 'Naturalist': 5 });
+// The standard cat build: its talents that do more than raise a number (Feral Charge and Shifting Power are simply there). With them a Shred costs 42, a Rake 35 and a Claw 40, as his energy before and after 600 presses in a log says; the cost a log writes down is the one without talents.
+const T = G.druidTalents({ 'Ferocity': 5, 'Shredding Attacks': 3, 'Furor': 3, 'Feral Swiftness': 2, 'Sharpened Claws': 2, 'Predatory Discipline': 1, 'Blood Frenzy': 2, 'Leader of the Pack': 1, 'Rend and Tear': 5, 'Naturalist': 5 });
 const H = {
   shred: 533, claw: 302, ravage: 778, swipe: 83, rake: () => 76 + .061 * AP, raked: () => (42 + .065 * AP) * 1.02, rip: (n) => (19 + 31.9 * n + .0114 * Math.min(n, 4) * AP) * 1.15,
   bite: (n) => (102 + 181 * n + .037 * n * AP) * .75, // less armor and the bleed's share, which blow() adds
