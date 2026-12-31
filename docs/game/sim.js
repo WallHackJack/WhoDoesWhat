@@ -59,7 +59,7 @@ G.sim = (plan, how) => {
   });
   // The resource the big bar shows, what an ability costs of which, and how much of one fits
   g.main = () => (typeof S.power === 'function' ? S.power(g.P) : S.power); g.kind = (a) => a.power || g.main(); g.most = (k) => (typeof S.powers[k].max === 'function' ? S.powers[k].max(g.P) : S.powers[k].max);
-  const lacks = (a) => g.cost(a) > g.P[g.kind(a)], GCD = () => (S.gcd || 1.5) / (s.haste ? s.haste() : 1);
+  const lacks = (a) => g.cost(a) > g.P[g.kind(a)], GCD = g.gcd = () => (S.gcd || 1.5) / (s.haste ? s.haste() : 1);
   // Why something can't be pressed now, or ''
   g.why = (a, on) => {
     const P = g.P, t = g.t, w = P.foe >= 0 && units[P.foe]; if (P.dead) return 'You are dead'; if (a.dagger) return 'Must have a Dagger equipped in the main hand'; if (a.no) return a.no; if (a.count && (P.used[a.name] || 0) >= a.count) return 'No charges remain';
