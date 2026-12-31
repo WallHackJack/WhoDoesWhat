@@ -4,9 +4,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="caster.css?v=51">
-<link rel="stylesheet" href="healing.css?v=51">
-<link rel="stylesheet" href="game.css?v=51"><link rel="stylesheet" href="menu.css?v=51"><link rel="stylesheet" href="grade.css?v=51"><link rel="stylesheet" href="death.css?v=51">
+<link rel="stylesheet" href="caster.css?v=56">
+<link rel="stylesheet" href="healing.css?v=56">
+<link rel="stylesheet" href="game.css?v=56"><link rel="stylesheet" href="menu.css?v=56"><link rel="stylesheet" href="grade.css?v=56"><link rel="stylesheet" href="death.css?v=56">
 </head><body>
 <div id="stage">
 <canvas id="world"></canvas><canvas id="over" aria-hidden="true"></canvas>
@@ -28,12 +28,12 @@
       <div class="crew"><h3 id="h-healers">Healers</h3><div class="either" role="group" aria-labelledby="h-healers"><label><input type="radio" name="healers" value="0" checked><span>As is</span></label><label><input type="radio" name="healers" value="1"><span>One</span></label><label><input type="radio" name="healers" value="2"><span>Two</span></label></div>
         <h3 id="h-tanks">Tanks</h3><div class="either" role="group" aria-labelledby="h-tanks"><label><input type="radio" name="tanks" value="0" checked><span>As is</span></label><label><input type="radio" name="tanks" value="1"><span>One</span></label><label><input type="radio" name="tanks" value="2"><span>Two</span></label></div></div>
       <h3>You replace</h3><div id="raiders"></div></section>
-    <section class="two"><div><h3>Teammates</h3><div class="either"><label><input type="radio" name="mates" value="flawless"><span>Flawless</span></label><label><input type="radio" name="mates" value="log"><span>Log's mistakes</span></label></div></div>
+    <section class="two"><div><h3>Teammates</h3><div class="either"><label><input type="radio" name="mates" value="flawless"><span>Flawless</span></label><label title="Flawless, and each does the damage of the best 5% of their spec on this boss"><input type="radio" name="mates" value="best"><span>At their best</span></label><label><input type="radio" name="mates" value="log"><span>Log's mistakes</span></label></div></div>
       <div><h3>Targets</h3><div class="either"><label><input type="radio" name="aims" value="log"><span>Same as the log</span></label><label><input type="radio" name="aims" value="random"><span>Random</span></label></div></div></section>
     <button id="go" type="submit" disabled>Pull</button>
   </div>
 </form></div>
 <div id="corner"><span id="version"></span><button id="full" type="button" title="Full screen" aria-label="Full screen"></button><button id="open" type="button" title="Menu" aria-label="Menu" hidden></button></div>
 </div>
-<script src="boot.js?v=51"></script>
+<script src="boot.js?v=56"></script>
 </body></html>

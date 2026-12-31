@@ -9,7 +9,7 @@ const SHAPE = { Feral: 'cat', Guardian: 'bear', Balance: 'owl' }, BODY = { Warri
 const near = (p, q) => Math.hypot(p[1] - q[1], p[2] - q[2]);
 // A track read at a time, between its rows
 const reader = (rows) => { let i = 0; return (t) => { if (!rows.length) return null; if (rows[i][0] > t) i = 0; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; const a = rows[i], b = rows[Math.min(i + 1, rows.length - 1)], k = b[0] > a[0] ? Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))) : 0; return [t, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3], a[4]]; }; };
-const respec = (r, cls, spec, role, max) => ({ ...r, cls, spec, role, max, name: r.name.startsWith(r.spec + ' ') ? r.name.replace(r.spec, spec) : r.name, color: WDW.CLASSES[cls].color, icon: WDW.specIcon(cls, spec), body: SHAPE[spec] || BODY[cls] || 'robe', ...(cls !== r.cls && { race: undefined, sex: undefined }) });
+const respec = (r, cls, spec, role, max) => ({ ...r, before: { cls: r.cls, spec: r.spec, role: r.role }, cls, spec, role, max, name: r.name.startsWith(r.spec + ' ') ? r.name.replace(r.spec, spec) : r.name, color: WDW.CLASSES[cls].color, icon: WDW.specIcon(cls, spec), body: SHAPE[spec] || BODY[cls] || 'robe', ...(cls !== r.cls && { race: undefined, sex: undefined }) });
 
 G.muster = (P, want, me, role) => {
   const raid = P.raid.map((r) => ({ ...r })), N = raid.length, job = (i) => (i === me ? role : raid[i].role), of = (k) => raid.map((_, i) => i).filter((i) => job(i) === k), LEN = P.len, S = P.spells;
@@ -24,7 +24,7 @@ G.muster = (P, want, me, role) => {
   let turns = 0; const fight = (i, was) => { // stops healing or tanking
     const r = raid[i], [spec, how] = FIGHTS[r.cls] || ['Fury', 'melee'], cls = FIGHTS[r.cls] ? r.cls : 'Warrior', m = model(how) ?? model(how === 'melee' ? 'ranged' : 'melee'); drop(i); const side = turns++ % 2 ? -2 : 2;
     if (m === undefined) { raid[i] = respec(r, cls, spec, how, r.max); changed.add(i); return; }
-    raid[i] = respec(r, cls, spec, how, was === 'tank' ? raid[m].max : r.max); if (how === 'melee' || was === 'tank') { raid[i].at = beside(raid[m].at, side); raid[i].dead = undefined; }
+    raid[i] = respec(r, cls, spec, how, was === 'tank' ? raid[m].max : r.max); Object.assign(raid[i], { spare: SPARE, was: raid[m].spec, wasCls: raid[m].cls }); /* for level.js: whose blows these are */ if (how === 'melee' || was === 'tank') { raid[i].at = beside(raid[m].at, side); raid[i].dead = undefined; }
     hits = hits.concat(hits.filter((h) => h[1] === m && h[8] !== 2).map((h) => [h[0] + .35 + .1 * (turns % 5), i, Math.round(h[2] * SPARE), h[3], h[4], h[5], h[6], h[7], 1])); changed.add(i); moved = true;
   };
 

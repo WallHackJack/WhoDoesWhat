@@ -62,6 +62,6 @@ G.menu = async (load) => {
   $('again').addEventListener('click', () => { kept.seed = 1 + Math.floor(Math.random() * 1e6); delete kept.name; delete kept.slot; if (pull) people(); save(); });
   await face(); go.focus({ preventScroll: true }); stage.begin();
   await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (pull && !go.disabled) ok(); })); save(); go.disabled = true; go.textContent = 'Loading…'; const me = +form.who.value; stage.end(); G.closePacks();
-  return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, mates: form.mates.value, aims: form.aims.value, healers: +form.healers.value, tanks: +form.tanks.value } };
+  return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, mates: form.mates.value === 'log' ? 'log' : 'flawless', best: form.mates.value === 'best', aims: form.aims.value, healers: +form.healers.value, tanks: +form.tanks.value } };
 };
 })(globalThis.GAME = globalThis.GAME || {});

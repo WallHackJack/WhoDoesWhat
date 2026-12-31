@@ -71,6 +71,8 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
       web = { G, who, caught: who, began: t, spun: t + 4, dies: 1e9, died: false, g: { x: p.x, z: p.z }, next: t + 5, cut: [] }; L.cages.push(web); khalith.acts.push({ act: 'spin', t, to: t + 4 });
       if (who === me) { delete g.P.ills.Fixate; g.P.held = { to: 1e9, y: 0 }; } else { const m = g.mates[who]; m.root = 1e9; m.lure = m.fly = null; }
     }
+    const able = (q, t, i) => i !== me && i !== q.who && /melee|ranged/.test(raid[i].role) && !dead(i) && !cageOf(i) && (raid[i].role === 'ranged' || L.hung(q, t) < 7);
+    const cutters = (q, t) => { const far = (i) => dist(pos(i), q.g) + (raid[i].role === 'ranged' ? 0 : 9); return living().filter((i) => able(q, t, i)).sort((a, b) => far(a) - far(b)).slice(0, alone && raid[q.who].role === 'tank' ? 3 : 2); };
     function hangs(q, t) {
       if (q.dies < 1e8) return; const { who } = q;
       if (dead(who)) return open(q, t, true);
@@ -78,14 +80,15 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
       if (!q.up && t >= q.spun) { q.up = true; const p = pos(who); q.g = { x: p.x, z: p.z }; g.spawn(q.G, { ...q.g, f: 0 });
         if (who === me) g.P.ills['Coiled Gallows'] = { from: t, to: 1e9, art: COILED, bare: true }; else tell({ mate: who, word: 'Coiled', name: 'Coiled Gallows', big: true });
         // two of the others turn to it, whoever is near, those who hit from afar first; a raid that makes mistakes is slower about it, as in the logs
-        q.wait = flawless ? 1.5 : 2 + Math.random() * 5; const far = (i) => dist(pos(i), q.g) + (raid[i].role === 'ranged' ? 0 : 9); q.cut = living().filter((i) => i !== me && i !== who && /melee|ranged/.test(raid[i].role) && !cageOf(i)).sort((a, b) => far(a) - far(b)).slice(0, alone && raid[who].role === 'tank' ? 3 : 2); }
-      if (!q.up) return; if (who === me) g.P.held.y = up(q, t);
+        q.wait = flawless ? 1.5 : 2 + Math.random() * 5; q.cut = cutters(q, t); }
+      if (!q.up) return; if (!q.cut.some((i) => able(q, t, i))) q.cut = cutters(q, t); // those two were caught or killed themselves, or it hangs too high for them by now: others take over
+      if (who === me) g.P.held.y = up(q, t);
       if (t >= q.next) { q.next += 1; const n = SQUEEZE * (.94 + Math.random() * .1); if (who === me) wound(n, 'Coiled Gallows'); else { const m = g.mates[who]; if (g.H) return g.H.hurt(who, n, 'Coiled Gallows'); tell({ mate: who, n: Math.round(n), name: 'Coiled Gallows' }); if (random) { m.hurt += .11; if (m.hurt >= 1) m.dead = { t }; } } }
     }
     // cut down, or whoever was in it is dead: then their bones drop out
     function open(q, t, died = false) {
       q.dies = t; q.died = died; if (q.up) g.slay(q.G, t); if (q.who === me) { if (!died) g.P.held = null; delete g.P.ills['Coiled Gallows']; } else g.mates[q.who].root = -99;
-      if (died && q.up) { const h = 1.5 + L.hung(q, t); raid[q.who].dead.push([t, 1e9]); L.falls.push({ ...q, h, land: t + .3 + L.drop(h) }); if (q.who === me) g.P.y = G.ground(q.g.x, q.g.z); }
+      if (died && q.up) { const h = 1.5 + L.hung(q, t); const was = raid[q.who].dead.find((d) => t >= d[0] && t < d[1]); raid[q.who].dead.push([t, was ? was[1] : 1e9]); /* one the log has brought back comes back */ L.falls.push({ ...q, h, land: t + .3 + L.drop(h) }); if (q.who === me) g.P.y = G.ground(q.g.x, q.g.z); }
     }
     const fell = (u, t) => { const q = L.cages.find((c) => c.G === u && c.dies > 1e8); if (q) open(q, t); };
     function hang(i) {
