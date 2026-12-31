@@ -1,6 +1,6 @@
 // The guild totals: every raid kept in this browser (kept.js) added up and drawn as one, like
 // the guild's own tab in the addon's Reports. Each raid counts once however many copies of it
-// are kept, five-player dungeons never do, and nothing leaves the browser.
+// are kept, dungeons never do, and nothing leaves the browser.
 //
 // Saved as a file (save.js), it holds each raid's full report too, but only of raids from a combat
 // log. Warcraft Logs doesn't let its data be passed on, so of a raid known only from there goes
@@ -399,7 +399,7 @@ async function draw(again) {
     return;
   }
   const less = raids.filter((r) => lesser(r.raid)).length;
-  paint(raids, WDW.PRICES, [...top], notes, [], 'Click one for its full report. Each raid counts once, from its combat log if you have opened that. Five-player dungeons are left out.', [
+  paint(raids, WDW.PRICES, [...top], notes, [], 'Click one for its full report. Each raid counts once, from its combat log if you have opened that. Only the Barrow Deeps, Hyjal Summit and Onyxia\'s Lair count.', [
     `Gold uses ${WDW.ownPrices() ? 'your own prices' : "this page's auction prices"} for every raid, so one opened from somebody's file can cost something else here than on its own page.`,
     less && `${some(less, 'raid')} here came from Warcraft Logs, which misses some of what was used between fights.`]);
 }
@@ -465,6 +465,7 @@ WDW.takeGuildFile = async function (file, onRaid = () => {}) {
   for (const [i, { raid, sums }] of all.entries()) {
     // A second log of a raid that is counted already.
     const isExtra = i >= file.raids.length;
+    if (WDW.isDungeon({ zone: raid.zone, pulls: sums.pulls.map((p) => [p.enc]) })) continue;
     const { text, ...rest } = sums, copies = await WDW.copiesOf({ zone: raid.zone, pulls: sums.pulls.map((p) => [p.enc, p.at]), people: Object.keys(sums.classes) });
     const packed = file.packs[i];
     // One here without its fights gives way to one with them, and one an older page read to one from a

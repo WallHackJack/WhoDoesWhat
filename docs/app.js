@@ -652,11 +652,14 @@ const addLogs = (files) => {
 };
 
 // One night opens. Of more, each is kept as it is read, and the list on the start page has them.
-// Reports of raids that are in the list already aren't read, unless `again`.
+// Reports of raids that are in the list already aren't read, unless `again`. Dungeons in them are left
+// out, but for one report with nothing else.
 async function readReport(report, again) {
   const many = report.codes.length > 1, ids = [], had = new Set();
-  let skipped = [];
-  const have = again ? null : async ({ pulls, people }) => {
+  let skipped = [], dungeons = 0;
+  const isOther = ({ zone, pulls }) => WDW.isDungeon({ zone, pulls: pulls.map((p) => [p.enc]) });
+  const have = again ? null : async ({ zone, pulls, people }) => {
+    if (many && isOther({ zone, pulls })) { dungeons++; return true; }
     const id = await WDW.haveRaid(pulls.map((p) => [p.enc, p.at]), [...people]);
     if (id) had.add(id);
     return !!id;
@@ -666,20 +669,22 @@ async function readReport(report, again) {
     if (!many) {
       const raids = [];
       await WDW.readReport(report, progress, (raid) => raids.push(raid), () => say('Reading the report from Warcraft Logs…'), have, onHad);
-      if (!skipped.length) await finish(raids, WCL_NOTE, true);
+      if (!skipped.length) { const real = raids.filter((raid) => raid.pulls.length && !isOther(raid)); await finish(real.length ? real : raids, WCL_NOTE, true); }
       $('link').value = '';
       return;
     }
+    let others = 0;
     const failed = await WDW.readReport(report, progress, async (raid) => {
-      if (raid.pulls.length) ids.push((await keepParts([{ raid }], true, WCL_NOTE))[0].id);
+      if (raid.pulls.length && isOther(raid)) others++;
+      else if (raid.pulls.length) ids.push((await keepParts([{ raid }], true, WCL_NOTE))[0].id);
     }, (i, all) => say(`Reading report ${i + 1} of ${all} from Warcraft Logs…${ids.length ? ` Raids added so far: ${ids.length}.` : ''}`), have, onHad);
     // What is left in the box is what to try again.
     $('link').value = failed.map(({ code }) => linkTo(report.host, code)).join('\n');
-    if (!ids.length && !failed.length && !skipped.length) throw new Error('There are no boss pulls in there, so there is nothing to show.');
+    if (!ids.length && !failed.length && !skipped.length) throw new Error(others ? "Only the Barrow Deeps, Hyjal Summit and Onyxia's Lair are added to your raids, and none of those is in there." : 'There are no boss pulls in there, so there is nothing to show.');
     return [ids.length ? `${again ? 'Read' : 'Added'} ${ids.length} raid${ids.length > 1 ? 's' : ''}${again ? ' again' : ' to your list below'}.` : '',
       ...(failed.length ? [`${failed.length} of ${report.codes.length} reports couldn't be read, and their links are still in the box. ${[...new Set(failed.map((f) => f.error.message))].join(' ')}`] : [])].filter(Boolean).join(' ');
   });
-  if (skipped.length) sayHad({ host: report.host, codes: skipped }, [...had], report.codes.length);
+  if (skipped.length) sayHad({ host: report.host, codes: skipped }, [...had], report.codes.length, dungeons > 0);
   else if (ids.length === 1 && !$('link').value) await WDW.openKept(ids[0]);
 }
 function pressing(text, press) {
@@ -689,9 +694,9 @@ function pressing(text, press) {
   return b;
 }
 // Which reports weren't read, with a button to do it anyway: it takes the page's latest changes.
-function sayHad(report, ids, all) {
+function sayHad(report, ids, all, dungeons) {
   const n = report.codes.length, one = n === 1;
-  const line = el('span', 'had', all === 1 ? 'You already have this raid, so it wasn\'t read.' : `${n === all ? `All ${n}` : `${n} of ${all}`} reports ${one ? 'is' : 'are'} in your raids already, so ${one ? 'it wasn\'t' : 'they weren\'t'} read.`);
+  const line = el('span', 'had', all === 1 ? 'You already have this raid, so it wasn\'t read.' : `${n === all ? `All ${n}` : `${n} of ${all}`} reports ${one ? 'is' : 'are'} in your raids already${dungeons ? (one ? ', or only a dungeon' : ', or only dungeons') : ''}, so ${one ? 'it wasn\'t' : 'they weren\'t'} read.`);
   if (ids.length === 1) line.append(' ', pressing('Open it', () => WDW.openKept(ids[0])));
   line.append(' ', pressing(one ? 'Read it again' : 'Read them again', () => {
     if (busy) return;

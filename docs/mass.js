@@ -36,7 +36,7 @@ async function doneLogs(logs) {
     if (!was) continue;
     Object.assign(log, was);
     let all = true;
-    for (const raid of was.raids) all = all && isHad(await WDW.copiesOf(raid));
+    for (const raid of was.raids) all = all && (WDW.isDungeon(raid) || isHad(await WDW.copiesOf(raid)));
     if (all) done.add(log); else log.raids = [];
   }
   for (let size = -1; size !== done.size;) {
@@ -98,7 +98,7 @@ WDW.readMany = async function (files) {
   // `found` gets { zone, pulls, people, logs, copies, had, worked }: `had` if the list has it in full
   // from a log, else `worked` is the report itself, waiting to be kept.
   async function add(one, logs, raid) {
-    if (WDW.isDungeon({ pulls: one.pulls, who: one.people })) { dungeons++; return; }
+    if (WDW.isDungeon(one)) { dungeons++; return; }
     // The same log twice, or two raiders' logs of one raid: the one with more of it.
     for (const other of found) {
       const same = WDW.compareRaids(one, other);
@@ -130,7 +130,7 @@ WDW.readMany = async function (files) {
       const there = found.find((other) => other.logs.some((l) => done.has(l)) && WDW.compareRaids(one, other));
       if (there) { if (!there.logs.includes(log)) there.logs.push(log); } else await add(one, [log], null);
     }
-    if (!found.length && !bad.size) throw new Error(dungeons ? 'There are only five-player dungeons in there. Choose one of those logs by itself to see it.' : 'There are no boss pulls in there, so there is nothing to add.');
+    if (!found.length && !bad.size) throw new Error(dungeons ? "Only the Barrow Deeps, Hyjal Summit and Onyxia's Lair are added here, and none of those is in there. Choose one of those logs by itself to see it." : 'There are no boss pulls in there, so there is nothing to add.');
   });
   if (!found.length) return bad.size && !$('status').classList.contains('bad') ? tellHow({ bad }) : undefined;
   const picked = await choose(found, dungeons);
@@ -256,7 +256,7 @@ function choose(found, dungeons) {
     sum();
   }
   $('mass-list').replaceChildren(...list);
-  $('mass-note').textContent = dungeons ? `${dungeons} five-player dungeon${dungeons > 1 ? 's were' : ' was'} left out. To see one, choose its log by itself.` : '';
+  $('mass-note').textContent = dungeons ? `${dungeons} dungeon${dungeons > 1 ? 's were' : ' was'} left out: only the Barrow Deeps, Hyjal Summit and Onyxia's Lair are added here. To see one, choose its log by itself.` : '';
   $('mass-note').hidden = !dungeons;
   count();
   box.returnValue = '';

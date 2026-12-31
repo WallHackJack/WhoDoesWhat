@@ -220,7 +220,7 @@ WDW.keepNeeded = async function (list) {
     const raid = { id: crypto.randomUUID(), kind: 'need', range: '', zone: from.zone, at: from.at, opened: 0, wcl: true, pulls,
       kills: pulls.filter((p) => p[2]).length, wipes: pulls.filter((p) => !p[2]).length, who: listOf(from.who).filter(word).slice(0, 100), copper: 0,
       codes: listOf(from.codes).filter((c) => typeof c === 'string' && /^(a:)?[A-Za-z0-9]{16}$/.test(c)).slice(0, 10), ...labelIn(from) };
-    if (raids.some((r) => sameRaid(r, raid))) continue;
+    if (WDW.isDungeon(raid) || raids.some((r) => sameRaid(r, raid))) continue;
     try { await change((lists) => lists.put(raid)); } catch (e) { console.warn(e); loose.set(raid.id, { raid, bytes: null }); }
     raids.push(raid);
     count++;
@@ -252,8 +252,6 @@ WDW.keptBytes = bytesOf;
 // Every raid once, as its copies, the best first.
 WDW.keptGroups = () => grouped();
 WDW.keptIcon = (raid, size) => iconOf(raid, size);
-// A five-player dungeon, going by its bosses and how many people were in it.
-WDW.isDungeon = (raid) => raid.pulls.length > 0 && raid.who.length <= 5 && !raid.pulls.some((p) => WDW.bossFace(p[0]));
 
 // { raid, bytes } of one, now the last opened, or null if it has gone.
 WDW.takeRaid = async function (id) {
@@ -377,7 +375,7 @@ function groupBox(group, ours) {
 const setGuild = (raid, guild) => name(raid.id, { ...labelIn(raid), guild });
 
 // What both lists are narrowed to: words, a guild ("=Name", "pug", "unset" or "" for all), and
-// whether five-player dungeons are in.
+// whether dungeons are in (`WDW.isDungeon` in bosses.js).
 const want = { text: '', guild: '', dungeons: false };
 // Over the guild totals the list opens on the guild they are of, until the totals are left.
 let narrowed = false, asked = null;
@@ -411,6 +409,7 @@ function build(place) {
   dungeons.type = 'checkbox';
   dungeons.addEventListener('change', () => { want.dungeons = dungeons.checked; draw(); });
   const box = el('label', 'kept-dungeons', dungeons, 'Dungeons');
+  box.title = "Also show everything that isn't the Barrow Deeps, Hyjal Summit or Onyxia's Lair";
   const head = el('div', 'kept-head', ...['', 'Date', 'Raid', 'Guild', 'Kills', 'Wipes', 'Raiders', 'Total', ''].map((text) => el('span', '', text)));
   // A page of its own (totals.js).
   const totals = button('quiet', () => WDW.openTotals(), 'Guild totals');
