@@ -1,7 +1,9 @@
 /* The Replay tab: the player fills what the bar leaves of the window. */
 #replay { margin-inline: calc((100% - 100vw) / 2 + 8px); }
-#replay > .strip { justify-content: safe center; margin: 0 0 6px; }
-#replay iframe { display: block; width: 100%; height: calc(100dvh - var(--bar, 50px) - 62px); min-height: 440px; border: 0; background: #0b1424; }
+#replay:has(iframe):not([hidden]) { display: flex; flex-direction: column; height: calc(100dvh - var(--bar, 50px) - 14px); }
+#replay > .strip { flex: none; margin: 0 0 4px; }
+#replay .faces { justify-content: center; }
+#replay iframe { display: block; flex: 1; width: 100%; min-height: 440px; border: 0; background: #0b1424; }
 .replaying main { padding-top: 6px; overflow-x: clip; }
 .replaying main > footer { margin-top: 60px; }
 .no-replay { max-width: 560px; margin: 60px auto; padding: 28px; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }

@@ -21,10 +21,15 @@
 .badge.big b { font-size: 36px; text-shadow: 0 0 18px color-mix(in srgb, var(--q, #000) 55%, transparent); }
 .badge.big span { font-size: 15px; margin-top: 2px; }
 
-.strip { display: flex; gap: 4px; min-width: 0; padding: 3px 2px 5px; overflow-x: auto; scrollbar-width: thin; }
+/* "All" stays put; the faces go on to more rows, and past three of those they scroll. */
+.strip { display: flex; align-items: flex-start; flex: 1; gap: 1px; min-width: 0; padding: 2px 0 2px 2px; }
+.strip > .fight-pick { margin: 3px 0; }
+.faces { position: relative; display: flex; flex-wrap: wrap; flex: 1; gap: 4px; min-width: 0; max-height: 130px; padding: 3px; overflow: auto; scrollbar-width: thin; }
+.faces.many { max-height: 116px; }
+.strip:has(.many) .fight-pick { width: 34px; height: 34px; }
 #switch { min-height: 48px; border-top: 1px solid var(--line); }
 .fight-pick { position: relative; flex: none; width: 38px; height: 38px; padding: 0; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-bottom: 3px solid currentcolor; box-shadow: none; }
-.fight-pick:first-child { font: 600 15px/1 system-ui, sans-serif; color: var(--gold); text-shadow: none; }
+.strip > .fight-pick { font: 600 15px/1 system-ui, sans-serif; color: var(--gold); text-shadow: none; }
 .fight-pick.kill { color: var(--kill); } .fight-pick.wipe { color: var(--wipe); }
 .fight-pick:hover:enabled { filter: brightness(1.25); background: var(--raised); }
 .fight-pick[aria-pressed=true] { background: var(--raised); box-shadow: 0 0 0 2px var(--gold); }
@@ -398,6 +403,10 @@ img.spell { border-radius: 3px; flex: none; }
 }
 /* Melee uptime: something other than the boss, and the gaps, which only answer the pointer. */
 .track > .up.elsewhere { opacity: .5; }
+/* Whose totem it was, or most likely was. */
+.track > .up.likely { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--hue) 80%, #fff0) 0 6px, color-mix(in srgb, var(--hue) 45%, #fff0) 6px 12px); }
+.track .unpressed.blind { color: var(--soft); }
+.track > .owner { position: absolute; top: 50%; transform: translateY(-50%); margin-left: 5px; padding: 1px 5px; white-space: nowrap; color: #fff; font: 600 12px/1.3 system-ui, sans-serif; background: #000000b8; border-radius: 3px; pointer-events: none; }
 .track > .gap { position: absolute; top: 0; bottom: 0; }
 .track > .gap:hover { background: #ff3b3026; }
 /* Life Taps on a warlock's mana and health. */
@@ -419,3 +428,6 @@ img.spell { border-radius: 3px; flex: none; }
 .unread > :is(.label, .cost) { color: var(--soft) !important; }
 .unread-box { height: 74px; margin: 4px 0 10px; border-radius: 4px; }
 .reimport { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 2px 10px; font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; color: #ffb74d; background: #1b1408; border: 1px solid #ffb74d80; border-radius: 4px; }
+/* A phone has no height for rows of them: one to swipe through. */
+@media (max-width: 480px) { .faces { flex-wrap: nowrap; } #raider-now { max-width: 38%; } }
+@media (max-width: 480px) and (pointer: coarse) { .faces { scrollbar-width: none; } }

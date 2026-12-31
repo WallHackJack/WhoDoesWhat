@@ -69,15 +69,16 @@ function missing() {
 }
 
 function strip(list) {
-  return el('div', 'strip', ...list.map(([p, i]) => {
-    const b = el('button', `fight-pick ${p.kill ? 'kill' : 'wipe'}`, WDW.faceOf(p.enc), ...(p.kill ? [] : [el('span', '', 'Wipe')]));
+  return el('div', 'strip', el('div', 'faces' + (list.length > 16 ? ' many' : ''), ...list.map(([p, i]) => {
+    const boss = p.detail && WDW.bossesOf(p.detail)[0], left = boss && boss.hp.length ? `${Math.round(boss.hp.at(-1)[1] * 100)}%` : 'Wipe';
+    const b = el('button', `fight-pick ${p.kill ? 'kill' : 'wipe'}`, WDW.faceOf(p.enc), ...(p.kill ? [] : [el('span', '', left)]));
     b.type = 'button';
     b.setAttribute('aria-pressed', i === at);
     b.title = `${p.boss}, ${p.kill ? 'kill' : 'wipe'} in ${clock(shown.all[WDW.pullKey(p)].len)}`;
     b.setAttribute('aria-label', b.title);
     b.addEventListener('click', () => { if (i === at) return; at = i; play(); $('replay').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); });
     return b;
-  }));
+  })));
 }
 function play() {
   clear();
@@ -89,7 +90,7 @@ function play() {
   frame.src = `replay/index.html?v=${VERSION}&fight=${id}`;
   $('replay').replaceChildren(bar, frame);
   const picked = bar.querySelector('[aria-pressed=true]');
-  bar.scrollLeft = picked.offsetLeft - bar.clientWidth / 2;
+  bar.firstChild.scrollTop = picked.offsetTop - picked.offsetHeight;
   // Space and the arrows work without a click into it first.
   frame.addEventListener('load', () => { if (frame && !bar.contains(document.activeElement)) frame.focus({ preventScroll: true }); }, { once: true });
 }

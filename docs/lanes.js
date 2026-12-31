@@ -72,6 +72,25 @@ const REPLACED = { 'Slice and Dice': [13, 17, 22, 26, 30], Rupture: [14, 16, 18,
 WDW.CUT = 3;
 // Tells every press of those what it cut off: `cut` is { left, was, full, lost }: seconds, points, how
 // long the old one lasted in all, and the share of it that went with a weaker one put over it.
+// A report from Warcraft Logs lacks the totems put down before a pull, so whose Windfury it was then
+// has to be told from the rest: who had another air totem up, whose Totemic Call brought it back, and
+// who puts one down at all. `likely` says why, where it can be told.
+WDW.ownWindfury = function (result) {
+  const seen = (d) => d.auras.filter((a) => a.on === 'raid' && a.spell === WDW.WINDFURY), known = new Set();
+  const details = result.pulls.map((p) => p.detail).filter(Boolean);
+  for (const d of details) for (const a of seen(d)) if (a.likely) { a.by = ''; delete a.likely; }
+  for (const d of details) for (const a of seen(d)) if (a.by) known.add(a.by);
+  for (const d of details) for (const a of seen(d).filter((x) => !x.by)) {
+    const name = (c) => d.spells[c.spell], shamans = Object.keys(result.classes).filter((who) => result.classes[who] === 'Shaman' && d.casts.some((c) => c.who === who));
+    const could = shamans.filter((who) => !d.totems.some((x) => x.who === who && x.slot === 'Air' && x.name !== 'Windfury Totem' && Math.min(x.to, a.to) - Math.max(x.t, a.from) > 8));
+    const habit = could.filter((who) => known.has(who)), called = a.from > 5 ? could.filter((who) => d.casts.some((c) => c.who === who && name(c) === 'Totemic Call' && c.t > a.from - 8 && c.t < a.from + 0.5)) : [];
+    const [who, why] = could.length === 1 ? [could[0], shamans.length === 1 ? 'the only shaman there' : 'the only shaman without another air totem up']
+      : habit.length === 1 ? [habit[0], 'the only one of the shamans there who puts it down where this raid shows it' + (called.length === 1 && called[0] === habit[0] ? ', and it came back right after their Totemic Call' : '')]
+        : called.length === 1 ? [called[0], 'it came back right after their Totemic Call'] : [];
+    if (who) { a.by = who; a.likely = why; }
+  }
+};
+
 WDW.markCuts = function (pulls) {
   const seen = {}, runs = [], worthOf = (c) => c.worth || c.points || 0;
   const keyOf = (name, c) => `${c.who} ${name} ${Array.isArray(REPLACED[name]) ? worthOf(c) : ''}`, leastOf = (name, c) => (Array.isArray(REPLACED[name]) ? REPLACED[name][worthOf(c) - 1] : REPLACED[name]);

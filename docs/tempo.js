@@ -227,6 +227,34 @@ function keptLane(look, bar, on, ...rest) {
   row.querySelector('.track').append(el('b', 'unpressed', others.length ? `Only on ${others.join(' and ')}` : 'Nobody put it up'));
   return problem(row);
 }
+// Whose it was, written at the front of a stretch with room for it.
+function ownerOf(box, seconds, a, b, text, after = 0) {
+  const room = (b - a) / seconds * railWidth() - 10 - after;
+  if (room < text.length * 7.5) return;
+  const node = el('span', 'owner', text);
+  node.style.left = `calc(${a / seconds * 100}% + ${after}px)`;
+  box.append(node);
+}
+// Windfury over the stretches given, with whose it was written in it. A totem from before the pull is
+// paler, as a report from Warcraft Logs leaves it to be worked out.
+function windfuryOn(box, seconds, spans, auras) {
+  const stood = WDW.spans.union(spans), whose = [...new Set(auras.map((a) => a.by))];
+  let done = [];
+  for (const who of whose) for (const guess of [false, true]) {
+    const theirs = auras.filter((a) => a.by === who && !!(a.likely || !a.by) === guess);
+    const mine = WDW.spans.without(WDW.spans.cross(WDW.spans.union(theirs.map((a) => [a.from, a.to])), stood), done);
+    for (const [a, b] of mine) {
+      const why = (theirs.find((x) => x.from < b && x.to > a) || {}).likely, lines = `${clock(a)} to ${clock(b)}, ${Math.round(b - a)} seconds`;
+      const up = piece(guess ? 'up likely' : 'up', a, b, seconds, 'Windfury Totem', who ? `${lines}, ${why ? `most likely ${WDW.displayName(who)}'s: ${why}. ` : `from ${WDW.displayName(who)}`}${why ? NOT_IN_REPORT : ''}` : `${lines}. Several shamans could have put it down. ${NOT_IN_REPORT}`);
+      box.append(up);
+    }
+    // Once for each, where there is the most room.
+    const [a, b] = [...mine].sort((x, y) => y[1] - y[0] - x[1] + x[0])[0] || [0, 0];
+    ownerOf(box, seconds, a, b, who ? WDW.displayName(who) + (guess ? '?' : '') : 'Can\u2019t tell whose');
+    done = WDW.spans.union([...done, ...mine]);
+  }
+}
+const NOT_IN_REPORT = 'Warcraft Logs leaves out totems put down before the pull, so this is worked out from its hits. The combat log file would say';
 function keptRow(look, bar, on, within = bar.afar && on !== 'self' ? look.afarSpans : look.spans, known) {
   const { seconds } = look.detail, bosses = look.bosses.map((b) => b.guid);
   // Their own presses that put it there: as pictures, or as lines where they come too fast for those.
@@ -283,7 +311,8 @@ function keptRow(look, bar, on, within = bar.afar && on !== 'self' ? look.afarSp
     for (const [t, n] of kept) if (counts.every(([o]) => Math.abs(o - t) > room) && ends.every((e) => e <= t || e - t > room)) counts.push([t, n]);
     for (const [t, n] of counts) { const count = el('b', 'sent count', String(n)); count.style.left = `min(${t / seconds * 100}%, 100% - 27px)`; box.append(count); }
     }
-  } else for (const [a, b] of WDW.spans.union(auras.map((x) => [x.from, x.to]))) {
+  } else if (on === 'raid') windfuryOn(box, seconds, auras.map((x) => [x.from, x.to]), auras);
+  else for (const [a, b] of WDW.spans.union(auras.map((x) => [x.from, x.to]))) {
     // Whose it was, where it could be anybody's.
     const by = bar.by === 'anyone' ? [...new Set(auras.filter((x) => x.from < b && x.to > a && shown.classes[x.by]).map((x) => WDW.displayName(x.by)))] : [];
     if (bar.by === 'anyone' && !mine.length && !bar.proc && !bar.presses && !['self', 'raid'].includes(on) && (b - a) / seconds * railWidth() >= 28 && !strokes.some((s) => Math.abs(s.t - a) < 1)) {
@@ -1118,8 +1147,18 @@ function totemLanes(look) {
   const { seconds } = look.detail, mine = (look.detail.totems || []).filter((x) => x.who === look.who && x.to > 0).sort((a, b) => a.t - b.t), alive = WDW.spans.without([[0, seconds]], look.dead);
   return ['Air', 'Earth', 'Fire', 'Water'].map((slot) => {
     const all = mine.filter((x) => x.slot === slot), names = [...new Set(all.map((x) => x.name))];
-    if (!all.length) return null;
-    const box = track(look, 'kept'), stood = WDW.spans.union(all.map((x) => [Math.max(0, x.t), Math.min(seconds, x.to)]));
+    // Windfury from before the pull that is most likely theirs. An air totem is worth a row even
+    // where there was none: it helps the whole raid.
+    const gusts = slot === 'Air' ? look.auras(['Windfury Totem'], 'raid', 'anyone').filter((a) => !a.by || (a.likely && a.by === look.who)) : [], likely = gusts.filter((a) => a.by);
+    if (!all.length && !likely.length) {
+      if (slot !== 'Air') return null;
+      const blank = track(look, 'kept'), blind = !!look.detail.gaps;
+      blank.append(el('b', 'unpressed' + (blind ? ' blind' : ''), gusts.length ? 'Can\u2019t tell if the Windfury up was theirs' : blind ? 'None put down during the pull' : 'None put down'));
+      const row = lane('Air totem', blind ? '?' : '0x', blank, 'Windfury, Grace of Air or a resistance totem' + (blind ? '. Warcraft Logs leaves out totems put down before the pull, so one of those may be missing here' : ''));
+      return blind ? row : problem(row);
+    }
+    const box = track(look, 'kept'), stood = WDW.spans.union([...all.map((x) => [Math.max(0, x.t), Math.min(seconds, x.to)]), ...likely.map((a) => [a.from, a.to])]);
+    if (likely.length) { box.style.setProperty('--hue', WDW.spellHue(['Windfury Totem']) || 'var(--up)'); windfuryOn(box, seconds, likely.map((a) => [a.from, a.to]), likely); names.push(...(names.includes('Windfury Totem') ? [] : ['Windfury Totem'])); }
     const said = (x) => `${x.t < 0 ? 'Put down before the pull' : `Put down at ${clock(x.t)}`}, stood ${Math.round(x.to - x.t)} seconds${x.t < 0 ? ' in all' : ''}: ${x.why}` + (x.moved.length ? `. Moved with Totemic Call at ${x.moved.map(clock).join(', ')}` : '');
     for (const x of all) {
       const up = piece('up', Math.max(0, x.t), Math.min(seconds, x.to), seconds, x.name, said(x));
@@ -1136,8 +1175,8 @@ function totemLanes(look) {
       box.append(press);
     }
     const count = all.filter((x) => x.t >= 0).length;
-    return leavingOut(lane(names.length === 1 ? names[0] : `${slot} totems`, `${percent(length(alive) ? length(WDW.spans.cross(stood, alive)) / length(alive) : 0)}, ${count}x`, box,
-      `${names.length === 1 ? '' : names.map((n) => `${n} ${all.filter((x) => x.name === n).length}x`).join(', ') + '. '}How much of the fight one stood, and how many were put down in it`, names), look, `${slot} totems`, alive);
+    return leavingOut(lane(names.length === 1 ? names[0] : `${slot} totems`, percent(length(alive) ? length(WDW.spans.cross(stood, alive)) / length(alive) : 0) + (all.length ? `, ${count}x` : ''), box,
+      `${likely.length ? 'The striped part was up before the pull and is most likely theirs. ' : ''}${names.length === 1 ? '' : names.map((n) => `${n} ${all.filter((x) => x.name === n).length}x`).join(', ') + '. '}How much of the fight one stood, and how many were put down in it`, names), look, `${slot} totems`, alive);
   }).filter(Boolean);
 }
 
@@ -1171,6 +1210,7 @@ function statTotem(look, name) {
   for (const [a, b] of stood) {
     const whose = [...new Set(detail.totems.filter((x) => x.name === name && x.t < b && x.to > a).map((x) => WDW.displayName(x.who)))];
     box.append(piece('up', a, b, seconds, name, `${clock(a)} to ${clock(b)}, from ${whose.join(' and ')}`));
+    ownerOf(box, seconds, a, b, whose.join(' and '), detail.totems.some((x) => x.name === name && x.t >= 0 && Math.abs(x.t - a) < 1 && (!look.who || x.who === look.who)) ? 27 : 0);
   }
   // Their own as pictures and everybody else's as pips; the whole raid's all as pictures.
   const wide = 28 / railWidth() * seconds, put = [];
@@ -1179,6 +1219,11 @@ function statTotem(look, name) {
     const ours = !look.who || x.who === look.who, mark = piece(ours ? 'press' : 'mark-at other', x.t, undefined, seconds, name, `${WDW.displayName(x.who)} at ${clock(x.t)}`);
     if (ours) { iconed(mark); mark.append(WDW.spellPicture([name]) || ''); put.push(x.t); }
     box.append(mark);
+  }
+  // None during the pull says nothing about one from before it, where the report leaves those out.
+  if (!up.length && detail.gaps) {
+    box.append(el('b', 'unpressed blind', 'None put down during the pull'));
+    return [lane(name.replace(' Totem', ''), '?', box, 'Warcraft Logs leaves out totems put down before the pull, so one may have stood here all the same', [name])];
   }
   const share = length(look.spans) ? length(WDW.spans.cross(stood, look.spans)) / length(look.spans) : 0;
   return [leavingOut(lane(name.replace(' Totem', ''), percent(share), box, `The totem standing${look.who ? ' while this raider was alive' : ''}. It reaches anyone in the raid within 30 yards, which the log can't show, so this takes everyone as near enough. ${name === STATS_TOTEMS[1] ? 'A shaman has either this or Windfury up, never both. ' : ''}Shown, never graded`, [name]), look, name, look.spans)];
@@ -1190,7 +1235,7 @@ function nearLanes(look, sheet) {
   const totem = look.up(['Windfury Totem'], 'raid', 'anyone');
   if (sheet.melee && totem.length) {
     const hits = detail.gusts.filter(([, who]) => who === look.who), box = colored(track(look, 'kept marked'), { name: 'Windfury Totem', spells: [] }), stood = WDW.spans.without(WDW.spans.without(totem, look.dead), detail.still.filter(([, , who]) => who === look.who));
-    for (const [a, b] of stood) box.append(piece('up', a, b, detail.seconds, 'Windfury Totem', `The totem stood ${clock(a)} to ${clock(b)}`));
+    windfuryOn(box, detail.seconds, stood, look.auras(['Windfury Totem'], 'raid', 'anyone'));
     for (const [t] of hits) box.append(piece('press', t, undefined, detail.seconds, 'Windfury hit', `At ${clock(t)}`));
     const share = length(look.spans) ? length(WDW.spans.cross(stood, look.spans)) / length(look.spans) : 0;
     out.push(leavingOut(lane('Windfury Totem', `${percent(share)}, ${hits.length}x`, box, 'The totem standing while this raider was alive, less any long stretch in which none of their swings set it off. Every line is one of their own Windfury hits', []), look, 'Windfury Totem', look.spans));
@@ -1654,7 +1699,7 @@ function strip() {
   };
   const all = button(-1, el('b', '', 'All'));
   all.title = 'All raiders and fights';
-  return [all, ...shown.pulls.map((p, i) => {
+  const faces = el('div', 'faces' + (shown.pulls.length > 16 ? ' many' : ''), ...shown.pulls.map((p, i) => {
     const boss = p.detail && WDW.bossesOf(p.detail)[0], left = boss && boss.hp.length ? ` ${percent(boss.hp.at(-1)[1])}` : '';
     const b = button(i, WDW.faceOf(p.enc), ...(p.kill ? [] : [el('span', '', left.trim())]));
     b.classList.add(p.kill ? 'kill' : 'wipe');
@@ -1662,7 +1707,15 @@ function strip() {
     b.setAttribute('aria-label', `${b.title}, ${p.kill ? 'kill' : 'wipe' + left}`);
     b.title = b.getAttribute('aria-label');
     return b;
-  })];
+  }));
+  return [all, faces];
+}
+// The fight on screen, brought into sight among the faces.
+function toPicked() {
+  const faces = $('fight-picks').querySelector('.faces'), picked = faces?.querySelector('[aria-pressed=true]');
+  if (!picked) return;
+  faces.scrollLeft = picked.offsetLeft - (faces.clientWidth - picked.offsetWidth) / 2;
+  faces.scrollTop = picked.offsetTop - (faces.clientHeight - picked.offsetHeight) / 2;
 }
 
 function draw() {
@@ -1694,9 +1747,8 @@ function open(i) {
   fight = i;
   target = null;
   draw();
-  const picked = $('fight-picks').querySelector('[aria-pressed=true]');
-  picked.focus({ preventScroll: true });
-  $('fight-picks').scrollLeft = picked.offsetLeft - $('fight-picks').clientWidth / 2;
+  $('fight-picks').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+  toPicked();
   WDW.toTop();
 }
 WDW.openFight = (i) => { WDW.openTab('tempo'); open(i); };
@@ -1707,8 +1759,7 @@ WDW.tempoPlace = function (place) {
   if (WDW.nothingIn(shown)) return;
   ({ fight, first, wanted, chosen } = place);
   draw();
-  const picked = $('fight-picks').querySelector('[aria-pressed=true]');
-  if (picked) $('fight-picks').scrollLeft = picked.offsetLeft - $('fight-picks').clientWidth / 2;
+  toPicked();
 };
 
 WDW.showTempo = function (all) {
@@ -1721,6 +1772,7 @@ WDW.showTempo = function (all) {
   if (nothing) { graded = []; $('fight-picks').replaceChildren(); $('tempo').replaceChildren(el('p', 'note', nothing)); return; }
   kits = WDW.kits(result.pulls);
   WDW.markCuts(result.pulls);
+  WDW.ownWindfury(result);
   graded = WDW.gradedRaiders(result);
   draw();
 };
