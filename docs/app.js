@@ -425,12 +425,27 @@ function clientNote(text, bad) {
 }
 function showClient() {
   const id = WDW.clientId();
-  $('how-id').textContent = id ? 'My client ID' : 'How to get my client ID?';
   $('client').value = '';
   $('client').placeholder = id ? 'Saved. Paste another to change it' : '';
   $('client-forget').hidden = !id;
-  clientNote(SAFE);
+  if (WDW.isRefused()) clientNote("The saved one didn't work. Paste it again, and check that the client has Public Client ticked.", true);
+  else clientNote(SAFE);
+  linkables.forEach((show) => show());
 }
+// A button that reads from Warcraft Logs: until there is an ID to do it with, it says so and its
+// press asks for one (askClientId). After that a cog beside it opens the same window.
+const linkables = [];
+WDW.linkable = function (button, text) {
+  const cog = el('button', 'quiet cog');
+  cog.type = 'button';
+  cog.title = 'Your Warcraft Logs client ID';
+  cog.setAttribute('aria-label', cog.title);
+  cog.addEventListener('click', openClient);
+  button.after(cog);
+  const show = () => { button.textContent = WDW.isLinked() ? text : 'Link to Warcraft Logs'; cog.hidden = !WDW.isLinked(); };
+  linkables.push(show);
+  show();
+};
 function openClient() {
   $('redirect').textContent = WDW.redirectUrl();
   showClient();
@@ -438,13 +453,12 @@ function openClient() {
 }
 // The client ID there is, or the one put in once asked for; '' if the window is closed instead.
 WDW.askClientId = function () {
-  if (WDW.clientId()) return Promise.resolve(WDW.clientId());
+  if (WDW.isLinked()) return Promise.resolve(WDW.clientId());
   return new Promise((done) => {
-    $('how-client').addEventListener('close', () => done(WDW.clientId()), { once: true });
+    $('how-client').addEventListener('close', () => done(WDW.isLinked() ? WDW.clientId() : ''), { once: true });
     openClient();
   });
 };
-$('how-id').addEventListener('click', openClient);
 $('client-close').addEventListener('click', () => $('how-client').close());
 $('client-forget').addEventListener('click', () => {
   WDW.setClientId('');
@@ -454,7 +468,7 @@ $('client-forget').addEventListener('click', () => {
 $('client-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const id = $('client').value.trim();
-  if (!id && WDW.clientId()) return $('how-client').close();
+  if (!id && WDW.isLinked()) return $('how-client').close();
   if (!id) return clientNote('Paste your client ID first.', true);
   if (/^[A-Za-z0-9]{40}$/.test(id)) return clientNote("That looks like a client secret, which this page never needs. Paste the client ID instead.", true);
   if (!/^[A-Za-z0-9-]{1,64}$/.test(id)) return clientNote("That doesn't look like a client ID.", true);
@@ -462,6 +476,8 @@ $('client-form').addEventListener('submit', (e) => {
   showClient();
   $('how-client').close();
 });
+WDW.linkable($('read-report'), 'Read reports');
+WDW.linkable($('wanted-fill-go'), 'Read from Warcraft Logs');
 showClient();
 $('counts').addEventListener('click', choose);
 $('choose').addEventListener('click', choose);
@@ -813,8 +829,12 @@ $('report').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (busy) return;
   const report = WDW.parseReport($('link').value);
+  if (!report && !$('link').value.trim() && !WDW.isLinked()) {
+    if (await WDW.askClientId()) $('link').focus();
+    return;
+  }
   if (!report) return say('Paste a link to a report, like https://forever.warcraftlogs.com/reports/ and its code. You can paste several at once.', true);
-  if (!await WDW.askClientId()) return say('Reading a report needs your own Warcraft Logs client ID.', true);
+  if (!await WDW.askClientId()) return say('Reading a report needs Warcraft Logs linked first.', true);
   if (WDW.signedIn(report.host)) return readReport(report);
   say('Taking you to Warcraft Logs to sign in…');
   await WDW.signIn(report);
@@ -949,24 +969,27 @@ if (asked) {
   $('report').scrollIntoView({ block: 'center' });
   return say('The link is filled in. Press Read reports.');
 }
+// Going back from the sign-in can bring this page back as it was left, so it starts over.
+addEventListener('pageshow', (e) => { if (e.persisted && WDW.pendingReport()) location.reload(); });
 const pending = WDW.pendingReport();
 // Signed in for the raids of a request: back to its page first, whatever became of it.
 const filling = JSON.parse(sessionStorage.getItem(FILL) || 'null');
 sessionStorage.removeItem(FILL);
 if (pending && filling && String(filling.codes) === String(pending.codes)) {
   const back = async () => { history.replaceState(null, '', location.pathname + filling.hash); await openRequest(); };
-  if (!pending.back) { WDW.dropPending(); return back().then(() => say('Signing in to Warcraft Logs was not finished, so nothing was read.', true)); }
-  return WDW.finishSignIn().then(async (report) => { await back(); await fillFrom(report); }, async (error) => { await back(); say(error.message, true); });
+  if (!pending.back) { WDW.dropPending(); showClient(); return back().then(() => say('Signing in to Warcraft Logs was not finished, so nothing was read.', true)); }
+  return WDW.finishSignIn().then(async (report) => { await back(); await fillFrom(report); }, async (error) => { showClient(); await back(); say(error.message, true); });
 }
 // Whatever becomes of the sign-in, the links aren't lost.
 if (pending) $('link').value = pending.codes.map((code) => linkTo(pending.host, code)).join('\n');
 if (pending && !pending.back) {
   WDW.dropPending();
   history.replaceState(null, '', location.pathname);
-  return say('Signing in to Warcraft Logs was not finished, so nothing was read. Press Read reports to try again.', true);
+  showClient();
+  return say('Signing in to Warcraft Logs was not finished, so nothing was read. ' + (WDW.isRefused() ? 'Press Link to Warcraft Logs to check your client ID.' : 'Press Read reports to try again.'), true);
 }
 WDW.finishSignIn().then((report) => {
   if (!report) return (inAddress() || location.hash === TOTALS || WDW.isRequest(location.hash)) && route();
   readReport(report, report.again);
-}).catch((error) => say(error.message, true));
+}).catch((error) => { showClient(); say(error.message, true); });
 })(globalThis.WDW = globalThis.WDW || {});

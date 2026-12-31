@@ -7,12 +7,12 @@
 <meta name="referrer" content="no-referrer">
 <title>WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=204">
-<link rel="stylesheet" href="tempo.css?v=204">
-<link rel="stylesheet" href="mechanics.css?v=204">
-<link rel="stylesheet" href="ready.css?v=204">
-<link rel="stylesheet" href="enchants.css?v=204">
-<link rel="stylesheet" href="totals.css?v=204">
+<link rel="stylesheet" href="style.css?v=205">
+<link rel="stylesheet" href="tempo.css?v=205">
+<link rel="stylesheet" href="mechanics.css?v=205">
+<link rel="stylesheet" href="ready.css?v=205">
+<link rel="stylesheet" href="enchants.css?v=205">
+<link rel="stylesheet" href="totals.css?v=205">
 </head>
 <body>
 <!-- Stays at the top once there is a raid. -->
@@ -112,8 +112,7 @@
       <p class="note warns">Less accurate: it misses what was used between fights.</p>
       <label for="link">Report links</label>
       <textarea id="link" rows="2" autocomplete="off" spellcheck="false" placeholder="https://forever.warcraftlogs.com/reports/…"></textarea>
-      <p class="here"><button type="submit">Read reports</button></p>
-      <p class="does"><button id="how-id" class="quiet" type="button">How to get my client ID?</button></p>
+      <p class="here"><button id="read-report" type="submit">Read reports</button></p>
     </form>
   </section>
   <!-- What is being read and how far along, right under the box that asked for it (request.js moves it). -->
@@ -152,11 +151,11 @@
   </dialog>
 
   <dialog id="how-client" aria-labelledby="client-title">
-    <h2 id="client-title">Your Warcraft Logs client ID</h2>
+    <h2 id="client-title">Link to Warcraft Logs</h2>
     <div class="how">
-      <p>Warcraft Logs asks for one before it lets this page read reports. It's free, and you only do this once.</p>
+      <p><b>You need a Warcraft Logs account.</b> A free one is enough. Warcraft Logs lets this page read reports with a client ID from your account, and you only set it up once.</p>
       <ol>
-        <li>Open <a href="https://www.warcraftlogs.com/api/clients/" target="_blank" rel="noopener noreferrer">your clients on Warcraft Logs</a> and press <b>Create Client</b>.</li>
+        <li>Sign in to Warcraft Logs, open <a href="https://www.warcraftlogs.com/api/clients/" target="_blank" rel="noopener noreferrer">your clients</a> there and press <b>Create Client</b>.</li>
         <li>Any name will do. As the redirect URL, enter <code id="redirect"></code></li>
         <li>Tick <b>Public Client</b>, then create it.</li>
         <li>Copy its client ID and paste it here.</li>
@@ -254,38 +253,38 @@
   </footer>
 </main>
 <!-- Raise every v= with each change, here and in about.html, or browsers mix old files with new ones for ten minutes. -->
-<script src="items.js?v=204"></script>
-<script src="recipes.js?v=204"></script>
-<script src="prices.js?v=204"></script>
-<script src="bosses.js?v=204"></script>
-<script src="classes.js?v=204"></script>
-<script src="fights.js?v=204"></script>
-<script src="lanes.js?v=204"></script>
-<script src="spells.js?v=204"></script>
-<script src="abilities.js?v=204"></script>
-<script src="marks.js?v=204"></script>
-<script src="sheets.js?v=204"></script>
-<script src="specs.js?v=204"></script>
-<script src="raid.js?v=204"></script>
-<script src="wcl.js?v=204"></script>
-<script src="share.js?v=204"></script>
-<script src="squeeze.js?v=204"></script>
-<script src="save.js?v=204"></script>
-<script src="tips.js?v=204"></script>
-<script src="tooltip.js?v=204"></script>
-<script src="report.js?v=204"></script>
-<script src="kept.js?v=204"></script>
-<script src="mechanics.js?v=204"></script>
-<script src="ready.js?v=204"></script>
-<script src="tempo.js?v=204"></script>
-<script src="gear.js?v=204"></script>
-<script src="enchants.js?v=204"></script>
-<script src="stats.js?v=204"></script>
-<script src="totals.js?v=204"></script>
-<script src="request.js?v=204"></script>
-<script src="counter.js?v=204"></script>
-<script src="ingame.js?v=204"></script>
-<script src="app.js?v=204"></script>
-<script src="mass.js?v=204"></script>
+<script src="items.js?v=205"></script>
+<script src="recipes.js?v=205"></script>
+<script src="prices.js?v=205"></script>
+<script src="bosses.js?v=205"></script>
+<script src="classes.js?v=205"></script>
+<script src="fights.js?v=205"></script>
+<script src="lanes.js?v=205"></script>
+<script src="spells.js?v=205"></script>
+<script src="abilities.js?v=205"></script>
+<script src="marks.js?v=205"></script>
+<script src="sheets.js?v=205"></script>
+<script src="specs.js?v=205"></script>
+<script src="raid.js?v=205"></script>
+<script src="wcl.js?v=205"></script>
+<script src="share.js?v=205"></script>
+<script src="squeeze.js?v=205"></script>
+<script src="save.js?v=205"></script>
+<script src="tips.js?v=205"></script>
+<script src="tooltip.js?v=205"></script>
+<script src="report.js?v=205"></script>
+<script src="kept.js?v=205"></script>
+<script src="mechanics.js?v=205"></script>
+<script src="ready.js?v=205"></script>
+<script src="tempo.js?v=205"></script>
+<script src="gear.js?v=205"></script>
+<script src="enchants.js?v=205"></script>
+<script src="stats.js?v=205"></script>
+<script src="totals.js?v=205"></script>
+<script src="request.js?v=205"></script>
+<script src="counter.js?v=205"></script>
+<script src="ingame.js?v=205"></script>
+<script src="app.js?v=205"></script>
+<script src="mass.js?v=205"></script>
 </body>
 </html>

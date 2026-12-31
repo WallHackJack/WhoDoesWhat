@@ -8,7 +8,7 @@
 (function (WDW) {
 'use strict';
 
-const CLIENT = 'wdw.wcl.client', TOKEN = 'wdw.wcl.token.', PENDING = 'wdw.wcl.pending';
+const CLIENT = 'wdw.wcl.client', TOKEN = 'wdw.wcl.token.', PENDING = 'wdw.wcl.pending', WORKS = 'wdw.wcl.works';
 const PAGE_LIMIT = 10000;
 
 // The address Warcraft Logs sends you back to, which the client has to name exactly.
@@ -18,7 +18,13 @@ WDW.clientId = () => localStorage.getItem(CLIENT) || '';
 WDW.setClientId = function (id) {
   if (id !== WDW.clientId()) for (const key of Object.keys(sessionStorage)) if (key.startsWith(TOKEN)) sessionStorage.removeItem(key);
   if (id) localStorage.setItem(CLIENT, id); else localStorage.removeItem(CLIENT);
+  localStorage.removeItem(WORKS);
 };
+// Only a sign-in shows whether an ID is any good: 'yes' once one went through, 'no' once Warcraft
+// Logs turned it down, and nothing until then, when it gets the benefit of the doubt.
+const judge = (works) => localStorage.setItem(WORKS, works ? 'yes' : 'no');
+WDW.isRefused = () => !!WDW.clientId() && localStorage.getItem(WORKS) === 'no';
+WDW.isLinked = () => !!WDW.clientId() && !WDW.isRefused();
 
 // { host, codes } out of one or more report links, or null. Each game version is its
 // own host (forever, fresh, www) with its own sign-in, so the first link picks it.
@@ -58,7 +64,12 @@ WDW.pendingReport = function () {
   const pending = JSON.parse(sessionStorage.getItem(PENDING) || 'null'), query = new URLSearchParams(location.search);
   return pending && { host: pending.host, codes: pending.codes, back: query.has('code') || query.has('error') };
 };
-WDW.dropPending = () => sessionStorage.removeItem(PENDING);
+// Gave up on the sign-in. Warcraft Logs shows an ID it doesn't know an error and sends nobody back,
+// so one that never worked is taken for wrong.
+WDW.dropPending = function () {
+  sessionStorage.removeItem(PENDING);
+  if (localStorage.getItem(WORKS) !== 'yes') judge(false);
+};
 
 // Back from the sign-in: the report that was being opened, or null if this is an
 // ordinary visit.
@@ -68,6 +79,7 @@ WDW.finishSignIn = async function () {
   history.replaceState(null, '', WDW.redirectUrl());
   const pending = JSON.parse(sessionStorage.getItem(PENDING) || 'null');
   sessionStorage.removeItem(PENDING);
+  if (/client/.test(query.get('error'))) judge(false);
   if (query.has('error')) throw new Error('Warcraft Logs did not sign you in: ' + query.get('error'));
   if (!pending || query.get('state') !== pending.state) {
     throw new Error('That sign-in did not start in this tab. Please try again.');
@@ -77,9 +89,11 @@ WDW.finishSignIn = async function () {
       code: query.get('code'), redirect_uri: WDW.redirectUrl(), code_verifier: pending.verifier }) });
   const got = await answer.json().catch(() => ({}));
   if (!got.access_token) {
+    if (answer.status >= 400 && answer.status < 500) judge(false);
     throw new Error('Warcraft Logs refused the sign-in. Check that the client ID is right and that '
-      + 'the client was made with "Public Client" ticked. To change the ID, press My client ID.');
+      + 'the client was made with "Public Client" ticked.');
   }
+  judge(true);
   sessionStorage.setItem(TOKEN + pending.host, JSON.stringify({
     token: got.access_token, until: Date.now() + (got.expires_in || 3600) * 1000 }));
   return { host: pending.host, codes: pending.codes, again: pending.again };
