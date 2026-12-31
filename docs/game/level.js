@@ -17,7 +17,7 @@ const USUAL = {
 const HERE = {
   3345: { tank: [1, 1.6], melee: [1, 1.45], ranged: [1, 1.4] }, // Gharalis and Kathris: no statistics looked up, so this is a guess
   3486: { tank: [1.45, 1.57], melee: [1.11, 1.45], ranged: [1.05, 1.43] }, 3487: { tank: [.7, 1.58], melee: [.9, 1.4], ranged: [.85, 1.42] }, 3489: { tank: [1.2, 1.6], melee: [1.01, 1.53], ranged: [1.15, 1.42] },
-  3490: { tank: [.77, 1.51], melee: [.98, 1.29], ranged: [.93, 1.28] }, 3491: { tank: [.96, 1.73], melee: [1.11, 1.45], ranged: [1.13, 1.39] }, 1084: { tank: [1.11, 1.55], melee: [.92, 1.53], ranged: [.93, 1.59] },
+  3490: { tank: [.77, 1.51], melee: [.98, 1.29], ranged: [.93, 1.28] }, 3491: { tank: [.96, 1.73], melee: [1.11, 1.45], ranged: [1.13, 1.39] }, 3484: { tank: [1.07, 1.6], melee: [1.2, 1.45], ranged: [1.2, 1.4] }, /* from three kills of our own, set against the same raiders on the other bosses, not from the statistics */ 1084: { tank: [1.11, 1.55], melee: [.92, 1.53], ranged: [.93, 1.59] },
 };
 const MOST = 8; // nobody's hits grow by more than this
 // { usual, best } a second, or null for healers and what isn't known

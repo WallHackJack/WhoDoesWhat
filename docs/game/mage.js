@@ -99,7 +99,7 @@ const LOOKS = { 'Arcane Missiles': { color: '#c77dff', also: '#ff8af0', size: .9
 G.mageRules = (g, T) => { const F = G.mageFight; g.talents = T; return {
   crit: (name) => T.crit(0, name), calm: T.calm, paid: (a) => F.paid(g, a), after: (a) => F.cast(g, a), might: () => might(g), reset: (P) => F.reset(g, P), tick: (t) => F.tick(g, t),
   // Mana Shield takes what is physical, two mana a point.
-  guard(n, by) { const P = g.P, b = P.buffs['Mana Shield']; if (!b || !/^(Melee|Fan of Knives|Forceful Kick|Snowlder Toss|Stalagmite Upheaval|Furious Smash)$/.test(by)) return n; const q = Math.min(n, P.ward, P.mana / 2); P.ward -= q; P.mana -= q * 2; if (P.ward < 1 || P.mana < 1) delete P.buffs['Mana Shield']; return n - q; },
+  guard(n, by) { const P = g.P, b = P.buffs['Mana Shield']; if (!b || !/^(Melee|Fan of Knives|Forceful Kick|Snowlder Toss|Stalagmite Upheaval|Furious Smash|Crystal Breaker)$/.test(by)) return n; const q = Math.min(n, P.ward, P.mana / 2); P.ward -= q; P.mana -= q * 2; if (P.ward < 1 || P.mana < 1) delete P.buffs['Mana Shield']; return n - q; },
 }; };
 // The grade reads stacks, casts and channels as a log has them.
 G.mageDetail = (g) => (x) => {
