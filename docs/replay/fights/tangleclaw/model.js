@@ -92,20 +92,38 @@ R.models.fire = totem('#c23a1c', '#ff6a22', ({ put, cone, ball }, g, lit, hue) =
 R.models.water = totem('#2f78c4', '#58c4ff', ({ put, ball, ring }, g, lit, hue) => { put(g, ball(.5, .5, .5, 16), lit, 0, .35, 0); put(g, ring(.85, .09, 24), lit, 0, .35, 0, PI / 2 + .35, 0, 0); put(g, ring(.85, .07, 24), hue, 0, .35, 0, PI / 2 - .5, .3, 0); });
 R.models.wind = totem('#8a55cf', '#d59bff', ({ put, tube, ball }, g, lit, hue) => { for (let k = 0; k < 3; k++) { const q = []; for (let i = 0; i < 9; i++) { const a = i * .5 + k * 2.094, r = .2 + i * .1; q.push([Math.cos(a) * r, -.1 + i * .14, Math.sin(a) * r]); } put(g, tube(q, [.05, .14, .03], 6), k ? lit : hue); } });
 
-// Raging Rumbler: a heap of rocks with a bad temper.
+// Raging Rumbler: loose rocks held together by nothing but a bad temper. No legs: layered torso, shoulders, belly stones and rubble all float apart, two flames on a small head, steel bracers round a glowing band.
 R.models.rumbler = {
-  reach: 2.3, tall: 4.4, scale3d: 1.15, stride: 4, px: 104, idle: 2.6,
-  rest(t, b) { const w = cl(b.v / 3), ph = b.d * 1.5; return { bob: Math.sin(t * 2.4) * .08 + Math.abs(Math.sin(ph)) * .18 * w, r: .2 + Math.sin(ph) * .7 * w, l: .2 - Math.sin(ph) * .7 * w, lean: .1 + w * .12, step: Math.sin(ph) * .6 * w, sink: 0, fall: 0 }; },
+  reach: 2.7, tall: 5, scale3d: 1.15, stride: 4, px: 120, idle: 2.618,
+  rest(t, b) { const w = cl(b.v / 3), ph = b.d * 1.1; return { t: t * 2.4, r: .1 + Math.sin(ph) * .45 * w, l: .1 - Math.sin(ph) * .45 * w, out: .1, lean: .1 + w * .14, twist: Math.sin(ph) * .1 * w, up: 0, drag: Math.sin(ph * 2) * .15 * w, fall: 0 }; },
   acts: {
-    hit: { times: [-.2, -.05, .05, .25], pose(p, s, len, mix) { mix(p, { r: 2.6, l: 2.3, lean: -.1 }, env(s, -.35, -.13, -.09, 0)); mix(p, { r: 1.1, l: 1, lean: .5 }, env(s, -.08, .02, .1, .4)); } },
-    rise: { rank: 3, times: [.1, .4, .7], pose(p, s) { const k = 1 - cl(s / .8); p.sink = k * k * 3.2; p.r += k * 2; p.l += k * 2; } },
-    die: { rank: 9, times: [.05, .2, .4, .7], pose(p, s) { p.fall = ease(s / .55); } },
+    hit: { times: [-.2, -.05, .05, .25], pose(p, s, len, mix) { mix(p, { r: 2.5, l: 2.2, lean: -.14 }, env(s, -.35, -.13, -.09, 0)); mix(p, { r: 1, l: .9, lean: .45 }, env(s, -.08, .02, .1, .4)); } },
+    // it gathers itself from rubble, and ends as rubble
+    rise: { rank: 3, times: [.05, .2, .35, .55, .75], pose(p, s) { p.fall = 1 - cl(s / .85); } },
+    die: { rank: 9, times: [.05, .2, .35, .55, .8], pose(p, s) { p.fall = cl(s / .7); } },
   },
-  build(TH, K) { const { T, group, put, rough, ico, mat, glowing, cone } = K, rock = mat('#a88457', { flatShading: true, roughness: .95 }), dark = mat('#75593c', { flatShading: true }), moss = mat('#6a9a3e', { flatShading: true }), lit = glowing('#ffb02e', 2.2);
-    const root = new T.Group(), g = group(root), bits = [], st = (r, x, y, z, m = rock, par = g, sy = 1, i = bits.length) => { const q = put(par, rough(ico(r, 1), .22, 2.5 + i * .3), m, x, y, z, i, i * 2, 0); q.scale.y = sy; bits.push([q, x, y, z]); return q; };
-    const chest = group(g, 0, 1.85, 0); st(.95, 0, .15, 0, rock, chest); st(.72, -.1, -.6, 0, dark, chest); st(.7, -.35, .75, 0, moss, chest, .55); st(.52, .68, .62, 0, rock, chest); for (const s of [1, -1]) { put(chest, ico(.13, 1), lit, 1.12, .72, s * .22); st(.5, 0, .55, s * .95, dark, chest); } put(chest, ico(.24, 0), lit, .82, .05, 0);
-    const limb = (s) => { const a = group(chest, .1, .5, s * 1.2); st(.34, 0, -.45, 0, rock, a); st(.56, .1, -1.15, 0, dark, a); st(.3, .25, -1.5, 0, rock, a); return a; }, leg = (s) => { const l = group(g, 0, .95, s * .5); st(.4, 0, -.25, 0, dark, l); st(.42, .1, -.65, 0, rock, l, .7); return l; }, AR = limb(1), AL = limb(-1), LR = leg(1), LL = leg(-1);
-    return { root, pose(p) { g.position.y = -(p.sink || 0); chest.position.y = 1.85 + (p.bob || 0); chest.rotation.z = -(p.lean || 0); AR.rotation.z = p.r; AL.rotation.z = p.l; LR.rotation.z = p.step || 0; LL.rotation.z = -(p.step || 0); const f = p.fall || 0; g.scale.set(1 + f * .5, 1 - f * .82, 1 + f * .5); bits.forEach(([q, x, y, z], i) => q.position.set(x + Math.cos(i * 2.1) * f * .7, y, z + Math.sin(i * 2.1) * f * .7)); } };
+  // seen from above: arms held forward, more air between the rocks, darker stone
+  above: { pose(p) { p.up = 1; p.r = p.r * .6 + .85; p.l = p.l * .6 + .85; }, model(y) { y.spread.k = 1; ['#8f7a5c', '#76634a', '#5e4e3a'].forEach((c, i) => y.rock[i].color.set(c)); } },
+  build(TH, K) { const { T, group, put, rough, ico, ball, cyl, cone, mat, glowing } = K, rock = ['#c79a66', '#ad8252', '#8f6a43'].map((c) => mat(c, { flatShading: true, roughness: .95 })), steel = mat('#566070', { flatShading: true, metalness: .35, roughness: .5 }), rivet = mat('#a3adba', { roughness: .4 }), band = mat('#ff7a1c', { emissive: '#ff4a08', emissiveIntensity: .95 }), flame = mat('#ff9a2e', { emissive: '#ff5a0c', emissiveIntensity: 1.3 }), eye = glowing('#ffe9a0', 2.6);
+    const root = new T.Group(), g = group(root), bits = [], lights = [], spread = { k: 0 }; g.scale.setScalar(.62);
+    // a slab: a flat many-sided stone, wider at one end
+    const slab = (dx, h, dz, top, n, salt) => { const q = new T.CylinderGeometry(top, 1, h, n, 1).toNonIndexed(), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), k = .88 + hash(Math.round(Math.atan2(Z, X) * 9) + salt + (Y > 0 ? 3 : 0)) * .24; p.setXYZ(i, X * dx * k, Y + Math.sin(Z * 2 + salt) * .06, Z * dz * k); } q.computeVertexNormals(); return q; };
+    const lump = (x, y, z, salt) => { const q = rough(ico(1, 1), .2, 2.1 + salt * .37); q.scale(x, y, z); return q; };
+    // a stone that floats on its own: up and down a little, and to the ground when it all falls apart
+    const stone = (par, geo, m, x, y, z, low = .4, sway = .07, rx = 0, ry = 0, rz = 0) => { const h = group(par, x, y, z); put(h, geo, m, 0, 0, 0, rx, ry, rz); bits.push({ h, par, x, y, z, low, sway, i: bits.length }); return h; };
+    const chest = group(g, 0, 4.4, 0);
+    { const h = stone(chest, slab(1, .72, 1.35, 1.25, 9, 1), rock[1], 0, -.85, 0, .5, .03); put(h, slab(1.25, .68, 1.8, 1.08, 9, 2), rock[0], .05, .6, 0, 0, .2); put(h, slab(1.3, .62, 1.95, .92, 9, 3), rock[1], 0, 1.17, 0, 0, -.1); put(h, slab(1.15, .55, 1.7, .62, 9, 4), rock[0], -.05, 1.68, 0); }
+    stone(chest, slab(.62, .4, .9, 1.25, 7, 5), rock[2], .1, -1.75, 0, .3, .08); stone(chest, slab(.42, .28, .6, 1.2, 7, 6), rock[1], 0, -2.3, 0, .2, .1); stone(chest, lump(.34, .24, .38, 7), rock[2], .05, -2.85, .05, .25, .12);
+    for (const s of [1, -1]) stone(chest, lump(.8, .52, .8, s > 0 ? 1 : 2), rock[s > 0 ? 0 : 1], -.1, 1.75, s * 2.1, .5, .12, -s * .35).wide = s * .72; stone(chest, lump(.2, .16, .2, 4), rock[1], -.7, 2.5, 1.3, .15, .25); stone(chest, lump(.17, .15, .19, 5), rock[2], .4, -2, 1.5, .15, .25);
+    const head = stone(chest, lump(.5, .42, .54, 3), rock[0], .5, 2.2, 0, .4, .1); for (const s of [1, -1]) { lights.push(put(head, ball(.13, .1, .13, 8), eye, .45, .1, s * .22)); const f = put(head, cone(.2, 1.2, 5), flame, -.1, .85, s * .3, 0, 0, .16); f.castShadow = false; lights.push(f); }
+    // an arm hangs in the air beside the body: upper block, bracer, a long heavy fist
+    const arm = (s) => { const a = group(g, .25, 5.1, s * 3); stone(a, slab(.82, 1.15, .8, .66, 7, 8), rock[0], 0, -.1, 0, .6, .04, 0, 0, .3); const c = stone(a, cyl(.92, .98, .32, 6), steel, 0, -.86, 0, 1, .02); put(c, cyl(.98, .9, .32, 6), steel, 0, -.92, 0); lights.push(put(c, cyl(.86, .86, .66, 6), band, 0, -.46, 0)); for (const y of [0, -.92]) for (let i = 0; i < 6; i++) put(c, ico(.13, 0), rivet, Math.cos(i * 1.047 + .5) * .98, y, Math.sin(i * 1.047 + .5) * .98);
+      stone(a, slab(.9, 1.3, .88, .98, 7, 9), rock[1], .08, -2.6, 0, .6, .05, 0, .2, .14); stone(a, slab(.66, 1.05, .7, 1.25, 7, 10), rock[2], .4, -3.55, 0, .45, .06, 0, 0, .32); return a; };
+    const AR = arm(1), AL = arm(-1), drag = group(g); [[.85, .5, .75, 11, 1, .3, .25, 1.05], [.75, .62, .8, 12, 2, -.55, .3, -.75], [.55, .4, .5, 13, 0, .85, .2, -.55], [.3, .22, .3, 14, 1, -1.2, .15, .5]].forEach(([x, y, z, n, m, X, Y, Z]) => stone(drag, lump(x, y, z, n), rock[m], X, Y, Z, Y, 0));
+    return { root, rock, spread, pose(p) { const F = p.fall || 0, w = 1 - ease(F), lift = Math.sin(p.t || 0) * .12;
+      chest.position.y = 4.4 + lift * w; chest.rotation.set(0, (p.twist || 0) * w, -(p.lean || 0) * w); for (const [a, s, r] of [[AR, 1, p.r], [AL, -1, p.l]]) { a.position.set(.25 + spread.k * .3, 5.1 + Math.sin((p.t || 0) - .7) * .16 * w, s * (3 + spread.k * 1.1)); a.rotation.set(-s * (p.out || 0) * w, 0, r * w); } drag.position.x = (p.drag || 0) * w; head.rotation.z = (p.up || 0) * .75;
+      for (const q of bits) { const f = ease(cl(F * 1.35 - (q.i % 5) * .07)), a = q.i * 2.1, out = q.par === drag ? .25 : .75; q.h.position.set(q.x + Math.cos(a) * f * out, q.y + Math.sin((p.t || 0) + q.i * 1.9) * q.sway * (1 - f) + (q.low - (q.par === drag ? 0 : q.par.position.y) - q.y) * f, q.z + (q.h.wide || 0) * spread.k + Math.sin(a) * f * out); if (q.h !== head) q.h.rotation.set(Math.sin(a) * f * .6, 0, Math.cos(a) * f * .6); }
+      for (const l of lights) l.scale.setScalar(Math.max(.01, 1 - F * 1.3)); } };
   },
 };
 // The water round somebody's feet: the bubble itself is an effect, since pictures from above can't be seen through.
