@@ -100,7 +100,7 @@ const lane = (q, a, b0) => { const R = REPLAY, far = Math.hypot(b0.x - a.x, b0.z
       g.lavas = []; g.cracked = []; g.nests = []; g.stirred = 0; g.wing = false; boss.acts.push(...g.balls.map((q) => ({ act: 'spit', t: q.t }))); boss.acts.sort((a, b) => a.t - b.t); for (const u of units) u.mind = null; for (const q of plan.adds) q.out = false;
     };
     // she looks at whoever the Fireball is for
-    function where(t, p) { for (const q of g.balls || []) if (q.aim && t > q.s && t < q.t + .4) { const w = q.out ? q : pos(q.who); p.f = R.turn(p.f, Math.atan2(-(w.z - p.z), w.x - p.x), cl((t - q.s) / .8) * cl((q.t + .4 - t) / .3)); } return p; }
+    function where(t, p) { for (const q of g.flames || []) if (t > q.t - 2.1 && t < q.t + .3) p.f = R.turn(p.f, F.at(boss.g, q.t).f, cl((t - q.t + 2.1) / .5) * cl((q.t + .3 - t) / .2)); /* she turns to where the Flame Breath will go as she draws it */ for (const q of g.balls || []) if (q.aim && t > q.s && t < q.t + .4) { const w = q.out ? q : pos(q.who); p.f = R.turn(p.f, Math.atan2(-(w.z - p.z), w.x - p.x), cl((t - q.s) / .8) * cl((q.t + .4 - t) / .3)); } return p; }
     // How far off her nose somebody stands, in radians, and how far away
     const seen = (p) => { const b = g.boss; return { a: off(Math.atan2(-(p.z - b.z), p.x - b.x), b.f), d: dist(p, b) }; };
     const sting = (l, share, by) => { if (!flawless) for (const i of l) wrong(i, share, by); };
@@ -140,6 +140,7 @@ const lane = (q, a, b0) => { const R = REPLAY, far = Math.hypot(b0.x - a.x, b0.z
     function tick(t) {
       const P = g.P, b = g.boss, low = !flies(t); brood(t);
       for (const q of g.cleaves) if (!q.hit && t >= q.t) { q.hit = true; const s = seen(P); if (low && s.a < .8 && s.d < 22) wound(3700 * soak(), 'Cleave', true); sting(q.bad, .42, 'Cleave'); }
+      for (const q of g.flames) if (!q.told && t >= q.t - 2) { q.told = true; const s = seen(P); if (low && s.a < .7 && s.d < 42) g.asked('Flame Breath', { to: q.t + .05 }); }
       for (const q of g.flames) if (!q.hit && t >= q.t) { q.hit = true; const s = seen(P); if (low && s.a < .7 && s.d < 42) wound(7900 * soak(.7), 'Flame Breath', true); sting(q.bad, .8, 'Flame Breath'); }
       for (const q of g.buffets) if (!q.hit && t >= q.t) { q.hit = true; const s = seen(P); if (low && s.a < .9 && s.d < 28) { wound(1400 * roll(), 'Wing Buffet', true); thrown(b, 12, .8); } sting(q.bad, .2, 'Wing Buffet'); }
       for (const q of g.tails) if (!q.hit && t >= q.t) { q.hit = true; const s = seen(P); if (low && s.a > TAIL && s.d < 36) { wound(680 * roll(), 'Tail Sweep', true); if (!P.dead) { thrown(b, 28 + Math.random() * 14, 1.3); P.swept = true; } }
@@ -149,6 +150,8 @@ const lane = (q, a, b0) => { const R = REPLAY, far = Math.hypot(b0.x - a.x, b0.z
         if (!q.out && t >= q.t) { q.out = true; const p = pos(q.who); q.x = p.x; q.z = p.z; q.from = { x: b.x + Math.cos(b.f) * 14, z: b.z - Math.sin(b.f) * 14, y: lift(t) + 6 }; q.land = q.t + cl(dist(p, b) / 65, .35, 1.6); }
         if (q.out && !q.hit) { const p = pos(q.who); q.x = p.x; q.z = p.z; if (t >= q.land) { q.hit = true; if (dist(P, q) < BALL) wound(3700 * soak(.8), 'Fireball', true); if (q.who !== me) { const i = q.who, m = g.mates[i]; if (!m.dead) { tell({ mate: i, n: Math.round(3300 * roll()), name: 'Fireball', big: true }); if (random) m.hurt = Math.min(flawless ? .5 : .97, m.hurt + 3000 / raid[i].max); } } sting(random ? living().filter((i) => i !== me && i !== q.who && dist(g.mates[i], q) < BALL) : q.bad, .42, 'Fireball'); g.shake = { at: g.now, k: dist(P, q) < 14 ? .45 : .12 }; } }
       }
+      const lies = (q, p) => { const x = p.x - q.x, z = p.z - q.z, d = x * q.ux + z * q.uz; return d > -28 && d < q.L + 16 && Math.abs(z * q.ux - x * q.uz) < q.broad(d); };
+      for (const q of g.breaths) if (!q.told && t >= q.s) { q.told = true; if (lies(q, P)) g.asked('Deep Breath', { to: q.e + .5, by: ['Breath'] }); }
       for (const q of g.breaths) if (t >= q.t && t < q.e + .5) { const go = q.front(t), hot = (p) => { const x = p.x - q.x, z = p.z - q.z, d = x * q.ux + z * q.uz, w = Math.abs(z * q.ux - x * q.uz); return d > -28 && d <= go && w < q.broad(d); };
         if (!q.met && hot(P)) { q.met = true; wound(6698 * soak(.92), 'Breath', true); if (!P.dead) P.ills['Engulfing Flames'] = { from: t, to: t + 6, art: FIRE }; }
         if (!flawless) for (const i of random ? living().filter((i) => i !== me && hot(g.mates[i])) : q.bad.filter((i) => hot(g.mates[i]) || t > q.e)) if (!q.singed.includes(i)) { q.singed.push(i); wrong(i, .75, 'Breath'); } }
@@ -156,12 +159,13 @@ const lane = (q, a, b0) => { const R = REPLAY, far = Math.hypot(b0.x - a.x, b0.z
         // The cracks light up as she draws breath: about every other one near her, and often the one closest to the player
         if (!q.lit && t >= q.s) { q.lit = true; const near = knots.filter((k) => dist(k, b) < 46), l = near.filter(() => Math.random() < .45), mine = near.slice().sort((x, y) => dist(x, P) - dist(y, P))[0]; if (mine && Math.random() < .7 && !l.includes(mine)) l.push(mine); const waves = [.45, .7, .95]; for (const k of l) g.lavas.push({ x: k.x, z: k.z, s: q.s, t: q.t + any(waves), bad: [] });
           if (!random && !flawless) for (const h of q.lava) { const same = g.lavas.find((k) => k.s === q.s && dist(k, h) < LAVA); if (same) same.bad.push(h.who); else g.lavas.push({ x: h.x, z: h.z, s: q.s, t: q.t + h.d, bad: [h.who] }); } else if (!flawless) for (let k = 0; k < q.lava.length && l.length; k++) { const c = any(g.lavas.filter((k) => k.s === q.s)); c.bad = clumsy(c, 1); } }
+        if (!q.told && t >= q.s) { q.told = true; const l = g.lavas.filter((k) => k.s === q.s && dist(P, k) < LAVA); if (l.length) g.asked('Lava Eruption', { to: Math.max(...l.map((k) => k.t)) + .05 }); }
         if (!q.hit && t >= q.t) { q.hit = true; g.shake = { at: g.now, k: .7 }; if (dist(P, b) < ROAR) g.fear(shaman && Math.random() < .45 ? 1 + Math.random() * 2.4 : 4, 'Bellowing Roar', 1259718); }
       }
       for (const q of g.lavas) if (!q.hit && t >= q.t) { q.hit = true; if (dist(P, q) < LAVA) wound(3780 * soak(.65), 'Lava Eruption', true); sting(q.bad, .45, 'Lava Eruption'); }
       if (g.lavas.length && t > g.lavas[0].t + 6) g.lavas.shift();
-      for (const q of g.ignites) if (!q.done && t >= q.s) { q.done = true; const u = units[q.u]; if (up(u)) { u.acts.push({ act: 'ignite', t: q.t }, { act: 'burn', t: q.t, to: q.t + 10 }); u.mind.lit = q.t + 10; } }
-      for (const q of g.novas) { const u = units[q.u]; if (!q.on && t >= q.s) { q.on = true; q.off = !up(u); if (!q.off) { u.acts.push({ act: 'nova', t: q.t }); u.mind.nova = q; } } if (q.off || q.hit || !q.on) continue; if (!up(u)) { q.off = true; continue; } q.x = u.spot.x; q.z = u.spot.z; if (t >= q.t) { q.hit = true; u.mind.nova = null; if (dist(P, q) < NOVA) wound(3530 * soak(.8), 'Blast Nova', true); sting(caught(q, q.bad), .45, 'Blast Nova'); g.shake = { at: g.now, k: .35 }; } }
+      for (const q of g.ignites) if (!q.done && t >= q.s) { q.done = true; const u = units[q.u]; if (up(u)) { u.acts.push({ act: 'ignite', t: q.t }, { act: 'burn', t: q.t, to: q.t + 10 }); u.mind.lit = q.t + 10; const s = u.spot; if (dist(P, s) < 8 && off(Math.atan2(-(P.z - s.z), P.x - s.x), s.f) < .85) g.asked('Ignite Weapon', { to: q.t + 3.3 }); } }
+      for (const q of g.novas) { const u = units[q.u]; if (!q.on && t >= q.s) { q.on = true; q.off = !up(u); if (!q.off) { u.acts.push({ act: 'nova', t: q.t }); u.mind.nova = q; if (dist(P, u.spot) < NOVA) g.asked('Blast Nova', { to: q.t + .05, ok: () => (q.off ? null : true) }); } } if (q.off || q.hit || !q.on) continue; if (!up(u)) { q.off = true; continue; } q.x = u.spot.x; q.z = u.spot.z; if (t >= q.t) { q.hit = true; u.mind.nova = null; if (dist(P, q) < NOVA) wound(3530 * soak(.8), 'Blast Nova', true); sting(caught(q, q.bad), .45, 'Blast Nova'); g.shake = { at: g.now, k: .35 }; } }
     }
     function dangers(t) {
       const l = []; for (const q of g.breaths) if (t >= q.s && t < q.e) l.push({ q, r: 25, bad: flawless ? [] : q.bad, from: (x, z) => { const d = cl((x - q.x) * q.ux + (z - q.z) * q.uz, -28, q.L + 16); return { x: q.x + q.ux * d, z: q.z + q.uz * d }; } });
