@@ -67,7 +67,7 @@ G.graded = (detail) => {
 
 G.grade = (g) => {
   WDW.readyAt = WDW.readyAt || (() => null); // flasks, food and enchants aren't part of the game, so its points for them are left out
-  const awards = G.awards(g); if (!G.spec.grade) return { update() { awards.update(); }, verdict: () => null, awards: () => awards.list(), score: () => null, last: () => null, heat: () => 0 };
+  const awards = G.awards(g); if (!G.spec.grade) return { update() { awards.update(); }, follow: () => awards.update(), verdict: () => null, awards: () => awards.list(), score: () => null, last: () => null, heat: () => 0 };
   // What the player did right when a mechanic was on them comes on top of the site's grade (awards.js).
   const graded = () => { const l = G.graded(book.detail()); if (!l) return l; const score = Math.min(100, l.score + awards.lift()); return { ...l, plain: l.score, score, letter: WDW.letter(score) }; };
   const { raid, me } = { raid: g.F.raid, me: g.me }, book = G.record(g), stage = document.getElementById('hud'), el = (tag, into, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; into.append(e); return e; };
@@ -104,6 +104,7 @@ G.grade = (g) => {
   }
   // For the end of a fight: the grade and what cost it the most, in the site's own words.
   X.verdict = () => (last && !last.short ? { letter: last.letter, score: Math.round(last.score), tips: last.marks.filter((m) => m.lost >= 2 && m.fix).sort((a, b) => b.lost - a.lost).slice(0, 2).map((m) => m.fix(m)) } : null);
+  X.follow = () => { book.watch(); awards.update(); }; // only writes down, for rewind.js
   X.awards = () => awards.list(); addEventListener('resize', () => { X.k = 0; }); X.book = book; return X;
 };
 })(globalThis.GAME);
