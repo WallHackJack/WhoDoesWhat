@@ -16,13 +16,11 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-const { el, displayName } = WDW, ALL = '', PICKED = 'wdw.guild', LOGS = 'wdw.logsOnly';
+const { el, displayName } = WDW, ALL = '', PICKED = 'wdw.guild', LOGS = 'wdw.logsOnly', TAB = 'wdw.totalsTab';
 // With more raids than this, attendance is one bar instead of a piece for each.
 const PIECES = 40;
 // The raiders shown until the rest are asked for: pugs can make it hundreds.
 const FIRST = 40;
-// The places for raids at the top of the page, the last one for the way to them all.
-const LATEST = 5;
 // A raid of one quick boss still took this long, or its gold per hour would say nothing.
 const SHORTEST = 1800;
 
@@ -122,21 +120,22 @@ async function tightOf(id) {
 
 // How long a raid lasted, in seconds: from the start of its first pull to the end of its last. Links
 // and older guild files don't have every time, so it is at least what they say.
-function lengthOf({ pulls }) {
+function lengthOf({ pulls }, least = SHORTEST) {
   const timed = pulls.filter((p) => Number.isFinite(p.at));
   const span = timed.length ? Math.max(...timed.map((p) => p.at + (p.seconds || 0))) - Math.min(...timed.map((p) => p.at)) : 0;
-  return Math.max(SHORTEST, span, pulls.reduce((sum, p) => sum + (p.seconds || 0), 0));
+  return Math.max(least, span, pulls.reduce((sum, p) => sum + (p.seconds || 0), 0));
 }
 
 // `raids` is [{ raid, sums }], oldest first. In the shape of one raid's result for report.js,
 // with `pulls` a line for each boss, and `people`: { [who] = { at: Set of raid numbers, seconds, kills, wipes } }.
 function together(raids, prices = WDW.PRICES) {
-  const out = { all: {}, carried: {}, trashLost: {}, classes: {}, specs: {}, pulls: [], people: {}, kills: 0, wipes: 0,
+  const out = { all: {}, carried: {}, trashLost: {}, classes: {}, specs: {}, pulls: [], people: {}, kills: 0, wipes: 0, seconds: 0,
     prices: Object.assign({}, ...raids.map((r) => r.sums.prices), prices) };
   const bosses = new Map();
   const add = (into, key, uses) => { into[key] = WDW.mergeUses(into[key], uses); };
   raids.forEach(({ sums }, n) => {
     const seconds = lengthOf(sums);
+    out.seconds += seconds;
     add(out, 'all', sums.all);
     add(out, 'trashLost', sums.trashLost);
     // As they last played.
@@ -191,15 +190,27 @@ function pullBar(kills, wipes, all) {
   return box;
 }
 
-// A piece for each raid, oldest first, gold for the ones they came to, over the pulls they were there for.
+// A large number over a thin bar: `stat('killed', 71, share(...), ...)`.
+function stat(className, number, ...bar) {
+  const box = el('span', 'stat ' + className, el('b', '', number.toLocaleString()), el('span', 'portion', ...bar));
+  // Said under it where there's no room for columns.
+  box.dataset.of = STATS.find(([name]) => name === className)[1];
+  return box;
+}
+const part = (className, n, of) => [share(className, n, of), share('', of - n, of)];
+// Whole hours, but never none.
+const hours = (seconds) => Math.max(1, Math.round(seconds / 3600));
+const exactly = (seconds) => { const m = Math.round(seconds / 60); return `${m >= 60 ? `${Math.floor(m / 60)} h ` : ''}${m % 60} min`; };
+
+// Raids, hours, kills and wipes. The raids have a piece for each, oldest first, gold for the ones they came to.
 function tally(sum, raids, who) {
-  const { at, kills, wipes } = sum.people[who];
-  const pieces = raids.length > PIECES ? [share('came', at.size, raids.length), share('', raids.length - at.size, raids.length)]
-    : raids.map((_, n) => share(at.has(n) ? 'came' : '', 1, 1));
-  const box = el('div', 'tally', el('span', 'pulls', el('span', raids.length > PIECES ? 'portion' : 'portion pieces', ...pieces), el('b', 'came', `${at.size}/${raids.length}`)),
-    pullBar(kills, wipes, sum.kills + sum.wipes));
+  const { at, seconds, kills, wipes } = sum.people[who];
+  const pieces = raids.length > PIECES ? part('came', at.size, raids.length) : raids.map((_, n) => share(at.has(n) ? 'came' : '', 1, 1));
+  const box = el('div', 'tally', stat('came', at.size, ...pieces), stat('spent', hours(seconds), ...part('spent', seconds, sum.seconds)),
+    stat('killed', kills, ...part('killed', kills, sum.kills)), stat('wiped', wipes, ...part('wiped', wipes, sum.wipes)));
+  if (raids.length <= PIECES) box.firstChild.lastChild.classList.add('pieces');
   const missed = raids.filter((_, n) => !at.has(n)).map(({ raid }) => `${nameOf(raid)}, ${day(raid)}`);
-  const lines = [['Raids attended', at.size, raids.length], ['Boss kills', kills, sum.kills], ['Wipes', wipes, sum.wipes]].map(([name, n, of]) => [name, `${n} of ${of}`]);
+  const lines = [['Raids', at.size, raids.length], ['Time in raids', exactly(seconds), exactly(sum.seconds)], ['Boss kills', kills, sum.kills], ['Wipes', wipes, sum.wipes]].map(([name, n, of]) => [name, `${n} of ${of}`]);
   const absent = missed.length ? `Missed: ${missed.slice(0, 8).join('; ')}${missed.length > 8 ? ` and ${missed.length - 8} more` : ''}` : '';
   WDW.tip(box, { name: displayName(who), line: [...lines.map((l) => l.join(' ')), absent].filter(Boolean).join('. '),
     draw: () => [el('div', 'list', ...lines.flat().map((text) => el('span', '', text))), ...(absent ? [el('p', '', absent)] : [])] });
@@ -209,16 +220,18 @@ function tally(sum, raids, who) {
 // What somebody's gold comes to for each hour of the raids they came to.
 const HOURLY = 'Gold spent, divided by the hours of the raids they came to. A raid runs from its first boss pull to the end of its last, and counts as at least half an hour.';
 function hourly(sum, who, copper) {
-  const { seconds } = sum.people[who], minutes = Math.round(seconds / 60);
-  const box = el('div', 'cost hourly', WDW.money(copper / seconds * 3600));
-  const over = `Over ${minutes >= 60 ? `${Math.floor(minutes / 60)} h ` : ''}${minutes % 60} min of raids`;
+  const { seconds } = sum.people[who], box = el('div', 'cost hourly', WDW.money(copper / seconds * 3600));
+  const over = `Over ${exactly(seconds)} of raids`;
   WDW.tip(box, { name: 'Gold per hour', line: `${over}. ${HOURLY}`, draw: () => [el('p', '', over), el('p', '', HOURLY)] });
   return box;
 }
+const STATS = [['came', 'Raids'], ['spent', 'Hours'], ['killed', 'Kills'], ['wiped', 'Wipes']];
+// The names of the columns, over the raiders and over the raids.
+const heads = (stats) => el('span', 'tally', ...stats.map(([className, text]) => el('span', className, text)));
 function columns() {
-  const box = el('div', 'columns', el('span', ''), el('span', '', 'Gold spent'), el('span', 'hint', 'Per hour'), el('span', '', 'Raids, kills and wipes'));
-  WDW.tip(box.children[2], { name: 'Gold per hour', line: HOURLY, draw: () => [el('p', '', HOURLY)] });
-  return box;
+  const hour = el('span', 'hint', 'Per hour');
+  WDW.tip(hour, { name: 'Gold per hour', line: HOURLY, draw: () => [el('p', '', HOURLY)] });
+  return el('div', 'columns', el('span', '', 'Raider'), el('span', '', 'Gold spent'), hour, heads(STATS), el('span', '', 'Used most'));
 }
 
 // ---------------------------------------------------------------------------
@@ -234,56 +247,67 @@ function guildsOf(raids) {
   return [...count.keys()].sort((a, b) => count.get(b) - count.get(a) || a.localeCompare(b));
 }
 
-function controls(guilds, picked, reports, logsOnly) {
-  const box = el('div', 'of-guild');
-  if (guilds.length) {
-    const select = el('select', '', ...[...guilds, ALL].map((guild) => {
-      const option = el('option', '', guild ? `<${guild}>` : 'All raids');
-      option.value = guild;
-      option.selected = guild === picked;
-      return option;
-    }));
-    select.addEventListener('change', () => { remember(PICKED, select.value); draw(true); });
-    box.append(el('label', '', 'Raids of ', select));
-  }
-  if (reports) {
-    const tick = el('input');
-    tick.type = 'checkbox';
-    tick.checked = logsOnly;
-    tick.addEventListener('change', () => { remember(LOGS, tick.checked ? '1' : ''); draw(true); });
-    box.append(el('label', '', tick, ' Only raids from a combat log'));
-  }
-  return box.children.length ? [box] : [];
+// Leaves out the raids from Warcraft Logs. It sits at the end of the first heading.
+function logsSwitch(on) {
+  const tick = el('input');
+  tick.type = 'checkbox';
+  tick.checked = on;
+  tick.setAttribute('role', 'switch');
+  tick.addEventListener('change', async () => {
+    remember(LOGS, tick.checked ? '1' : '');
+    await draw(true);
+    document.querySelector('#guild .logs-only input')?.focus({ preventScroll: true });
+  });
+  const box = el('label', 'logs-only', 'Combat logs only', tick);
+  box.title = 'Count only the raids that came from a combat log, and leave out the ones from Warcraft Logs';
+  return box;
 }
 
-function raidRow({ raid, sums }, prices) {
-  const kills = sums.pulls.filter((p) => p.kill).length, wipes = sums.pulls.length - kills;
+// The Raids tab: each opens its full report. `most` is the longest raid's seconds.
+function raidRow({ raid, sums }, prices, most) {
+  const kills = sums.pulls.filter((p) => p.kill).length, all = sums.pulls.length, seconds = lengthOf(sums);
   const button = el('button', 'counted', WDW.keptIcon(raid, 48),
-    el('span', '', el('b', '', nameOf(raid)), el('small', '', [day(raid), WDW.kindName(raid.kind)].join(' · '))),
-    pullBar(kills, wipes, sums.pulls.length), WDW.money(WDW.costIn({ prices }, sums.all, sums.carried)));
+    el('span', 'what', el('b', '', nameOf(raid)), el('small', '', [day(raid), WDW.kindName(raid.kind)].join(' · '))),
+    el('span', 'tally', stat('spent', hours(seconds), ...part('spent', seconds, most)), stat('killed', kills, ...part('killed', kills, all)), stat('wiped', all - kills, ...part('wiped', all - kills, all))),
+    WDW.money(WDW.costIn({ prices }, sums.all, sums.carried)));
   button.type = 'button';
-  button.addEventListener('click', () => openRaid(raid));
+  button.addEventListener('click', () => WDW.openKept(raid.id));
   return button;
 }
-const openRaid = (raid) => WDW.openKept(raid.id);
+// One nobody has given a log for yet.
+const neededRow = (raid) => el('div', 'counted needed', WDW.keptIcon(raid, 48), el('span', 'what', el('b', '', nameOf(raid)), el('small', '', day(raid))), el('span', 'lacks', 'Needs a log', ...WDW.reportLinks(raid.codes)));
 
-// The way to the raids, first on the page: the latest ones, and the list of them all further down.
-function waysIn(raids, list) {
-  const latest = [...raids].reverse().slice(0, raids.length > LATEST ? LATEST - 1 : LATEST).map(({ raid }) => {
-    const button = el('button', 'way', WDW.keptIcon(raid, 32), el('span', '', el('b', '', nameOf(raid)), el('small', '', day(raid))));
-    button.type = 'button';
-    button.title = `${nameOf(raid)}, ${day(raid)}`;
-    button.addEventListener('click', () => openRaid(raid));
-    return button;
-  });
-  if (raids.length > LATEST) {
-    const all = el('button', 'way every', `All ${raids.length} raids`);
-    all.type = 'button';
-    all.addEventListener('click', () => list.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
-    latest.push(all);
+// The tabs in the bar, over the parts of the page that are each a panel. `raids`: how many, none hides them.
+const TABS = ['sums', 'raids', 'bosses'];
+let tab = TABS.includes(sessionStorage.getItem(TAB)) ? sessionStorage.getItem(TAB) : 'sums';
+function tabs(raids) {
+  $('whole-tabs').hidden = !raids;
+  $('whole-raids').textContent = `Raids (${raids})`;
+}
+function openTab(name) {
+  tab = name;
+  try { sessionStorage.setItem(TAB, name); } catch { /* It opens on the first one next time. */ }
+  for (const one of TABS) {
+    const button = $('whole-' + one), panel = $('guild-' + one), on = one === name;
+    button.setAttribute('aria-selected', on);
+    button.tabIndex = on ? 0 : -1;
+    if (panel) panel.hidden = !on;
   }
-  const box = el('nav', 'ways', el('h3', '', "Open a raid's full report"), el('div', '', ...latest));
-  box.setAttribute('aria-label', 'Raids');
+}
+WDW.totalsTab = openTab;
+$('whole-tabs').addEventListener('click', (e) => { const button = e.target.closest('button'); if (button) { openTab(button.id.slice(6)); scrollTo(0, 0); } });
+$('whole-tabs').addEventListener('keydown', (e) => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (!step) return;
+  openTab(TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]);
+  scrollTo(0, 0);
+  $('whole-' + tab).focus();
+});
+function panel(name, ...children) {
+  const box = el('div', '', ...children);
+  box.id = 'guild-' + name;
+  box.setAttribute('role', 'tabpanel');
+  box.setAttribute('aria-labelledby', 'whole-' + name);
   return box;
 }
 
@@ -417,11 +441,12 @@ async function draw(again) {
   };
   forFile.all = everyone;
   heading(picked, raids);
-  const top = [...asking(picked, everyone.filter((raid) => raid.kind === 'need' || lesser(raid))), ...controls(guilds, picked, reports, logsOnly)];
+  const lacking = everyone.filter((raid) => raid.kind === 'need' || lesser(raid)), only = reports ? logsSwitch(logsOnly) : null;
+  const top = [...asking(picked, lacking), ];
   const unset = picked ? there.filter((raid) => raid.guild === undefined).length : 0, lost = ofGuild.length - sumsOf.size;
   const notes = [
     unset && `${some(unset, 'raid has', 'raids have')} no guild set, so ${unset === 1 ? "it isn't" : "they aren't"} counted. `,
-    needed && `${some(needed, 'raid')} without a combat log ${needed === 1 ? "isn't" : "aren't"} counted yet. The raid list shows which.`,
+    needed && `${some(needed, 'raid')} without a combat log ${needed === 1 ? "isn't" : "aren't"} counted yet. The Raids tab shows which.`,
     lost && `${some(lost, 'raid')} couldn't be read and ${lost === 1 ? "isn't" : "aren't"} counted. Read the log or file again.`,
   ].filter(Boolean).map((text) => el('p', 'note', text));
   if (unset) {
@@ -431,40 +456,49 @@ async function draw(again) {
     notes[0].append(set);
   }
   if (!raids.length) {
-    box.replaceChildren(...top, ...notes, el('p', 'empty', !there.length ? 'No raids here yet. Read a combat log or a report, and each raid you open is added up here.'
-      : 'None of these raids came from a combat log. Untick the box above to count the ones from Warcraft Logs too.'));
+    tabs(0);
+    box.replaceChildren(...top, ...(only ? [only] : []), ...notes, el('p', 'empty', !there.length ? 'No raids here yet. Read a combat log or a report, and each raid you open is added up here.'
+      : 'None of these raids came from a combat log. Turn off the switch above to count the ones from Warcraft Logs too.'));
     return;
   }
   const less = raids.filter((r) => lesser(r.raid)).length;
-  paint(raids, WDW.PRICES, [...top], notes, [], 'Click one for its full report. Each raid counts once, from its combat log if you have opened that. Only the Barrow Deeps, Hyjal Summit and Onyxia\'s Lair count.', [
+  paint(raids, WDW.PRICES, { top, notes, only, needed: everyone.filter((raid) => raid.kind === 'need') }, 'Click one for its full report. Each raid counts once, from its combat log if you have opened that. Only the Barrow Deeps, Hyjal Summit and Onyxia\'s Lair count.', [
     `Gold uses ${WDW.ownPrices() ? 'your own prices' : "this page's auction prices"} for every raid, so one opened from somebody's file can cost something else here than on its own page.`,
     less && `${some(less, 'raid')} here came from Warcraft Logs, which misses some of what was used between fights.`]);
 }
 
 function heading(guild, raids) {
   shownGuild = guild;
-  $('zone').textContent = 'Guild totals';
+  $('zone').textContent = guild ? `<${guild}>` : 'All raids';
   $('zone').title = $('day').title = '';
-  $('day').textContent = (guild ? `<${guild}>${raids.length ? ", " : ""}` : '') + (raids.length ? some(raids.length, 'raid') + ', ' + [...new Set([raids[0], raids.at(-1)].map((r) => day(r.raid)))].join(' to ') : '');
+  $('day').textContent = (raids.length ? some(raids.length, 'raid') + ', ' + [...new Set([raids[0], raids.at(-1)].map((r) => day(r.raid)))].join(' to ') : 'Guild totals');
 }
 let shownGuild = '';
 WDW.totalsGuild = () => shownGuild;
 
-// The page: `raids` added up at `prices`, with `top` and `notes` around the total and `after` at the end.
-function paint(raids, prices, top, notes, after, counting, words) {
-  const box = $('guild'), sum = together(raids, prices), total = el('div', 'total'), gone = el('div', 'gone');
+// The page: `raids` added up at `prices`, in three panels. `needed` are the raids without a log.
+function paint(raids, prices, { top, notes, only, needed }, counting, words) {
+  const sum = together(raids, prices), total = el('div', 'total'), gone = el('div', 'gone');
   sum.tallyOf = (who, copper) => [hourly(sum, who, copper), tally(sum, raids, who)];
   sum.averageOf = (who, copper) => {
     const n = sum.people[who].at.size;
     return el('div', 'row average', el('div', 'label', 'Average'), el('div', 'cost', WDW.money(copper / n)), el('div', '', `a raid, over ${some(n, 'raid')}`));
   };
-  const { parts, unknown } = WDW.reportParts(sum, total, gone, 'Bosses');
-  shorten(parts[1]);
-  parts[1].querySelector('.card')?.before(columns());
-  const list = WDW.section('Raids counted', counting, ...[...raids].reverse().map((r) => raidRow(r, sum.prices)));
-  list.classList.add('listed');
-  box.replaceChildren(waysIn(raids, list), ...top, el('div', 'totals', total, gone), ...notes, ...parts, list,
-    ...after, el('p', 'note', [...words, unknown.length && `No price is known for ${unknown.join(', ')}, so the gold leaves them out.`].filter(Boolean).join(' ')));
+  const { parts: [used, raiders, bosses], unknown } = WDW.reportParts(sum, total, gone, 'Bosses');
+  total.firstChild.textContent = 'Gold spent';
+  if (only) used.querySelector('h3').append(only);
+  shorten(raiders);
+  raiders.querySelector('.card')?.before(columns());
+  const figures = [raids.length, hours(sum.seconds), sum.kills, sum.wipes].map((n, i) => el('span', STATS[i][0], el('b', '', n.toLocaleString()), STATS[i][1]));
+  const longest = Math.max(...raids.map((r) => lengthOf(r.sums)));
+  const rows = [...raids.map((r) => [r.raid.at, () => raidRow(r, sum.prices, longest)]), ...needed.map((raid) => [raid.at, () => neededRow(raid)])].sort((a, b) => b[0] - a[0]);
+  const list = WDW.section('Raids', counting, el('div', 'columns of-raids', el('span', '', 'Raid'), heads(STATS.slice(1)), el('span', '', 'Gold spent')), ...rows.map(([, row]) => row()));
+  tabs(raids.length);
+  $('guild').replaceChildren(
+    panel('sums', ...top, el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...figures)), ...notes, used, raiders,
+      el('p', 'note', [...words, unknown.length && `No price is known for ${unknown.join(', ')}, so the gold leaves them out.`].filter(Boolean).join(' '))),
+    panel('raids', list), panel('bosses', ...(bosses ? [bosses] : [])));
+  openTab(tab);
 }
 
 WDW.totalsOpen = () => document.body.classList.contains('whole');
@@ -527,6 +561,8 @@ WDW.pickGuild = (guild) => remember(PICKED, guild);
 // What the file of the totals on the screen can hold, for the window that asks (pack.js): the raids,
 // oldest first, or null while they are still being added up. Only the names of `isNamed` ones go in.
 WDW.inTotals = () => forFile && forFile.all;
+// How long one of them took, '' if that isn't known.
+WDW.tookIn = (raid) => { const sums = digests.get(raid.id), seconds = sums ? lengthOf(sums, 0) : 0; return seconds ? exactly(Math.max(60, seconds)) : ''; };
 WDW.isNamed = (raid) => raid.kind === 'need' || lesser(raid);
 // What such files are called unless the visitor says otherwise.
 // `period` is '' for all there is, or null for only some of that.

@@ -186,7 +186,7 @@ function draw() {
   $('wanted-title').textContent = `${guild} is missing ${n === 1 ? 'a combat log' : `${n} combat logs`}`;
   $('wanted-about').textContent = own ? 'Add all your combat logs at once, old ones too. This page picks out the raids that are missing and fills them in, here in your own browser.' : ABOUT;
   $('wanted-count').textContent = `${own ? 'Missing raids' : 'Raids asked for'}${have ? `, ${have} of ${n} found` : ''}`;
-  $('wanted-list').replaceChildren(...rows.map(([one, is, roster, copy]) => el('li', `raid ${is ? 'found' : ''}`, ...raidCard(one, roster, is ? 'Found' : 'Needs a log', copy), ...(is ? [] : maybe(one, there).map((raid) => asking(one, raid))))));
+  $('wanted-list').replaceChildren(...rows.map(([one, is, roster, copy]) => el('li', `raid ${is ? 'found' : ''}`, ...raidCard(one, roster, is ? 'Found' : el('span', '', 'Needs a log', ...WDW.reportLinks(one.codes)), copy), ...(is ? [] : maybe(one, there).map((raid) => asking(one, raid))))));
   const more = others();
   // Those with no copy at all can come from Warcraft Logs, to look at here.
   const codes = codesLeft(there), some = rows.filter(([one, , , copy]) => !copy && one.codes.length).length;

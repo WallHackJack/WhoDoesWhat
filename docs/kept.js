@@ -351,6 +351,12 @@ function guilds() {
   return [...count.keys()].sort((a, b) => count.get(b) - count.get(a) || a.localeCompare(b));
 }
 
+// Links to the reports a raid is in on Warcraft Logs, [] without any.
+WDW.reportLinks = (codes = [], text = 'Warcraft Logs') => codes.map((code, i) => {
+  const link = el('a', 'on-wcl', codes.length > 1 ? `${text} ${i + 1}` : text);
+  Object.assign(link, { href: `https://forever.warcraftlogs.com/reports/${code}`, target: '_blank', rel: 'noopener', title: "This raid's report on Warcraft Logs" });
+  return link;
+});
 const cell = (name, text) => el('span', 'kept-' + name, text);
 function groupBox(group, ours) {
   const [top, ...rest] = group, name = `${nameOf(top)}, ${day(top)}`;
@@ -368,7 +374,7 @@ function groupBox(group, ours) {
   when.title = new Date(top.at * 1000).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
   // The zone if the name isn't that, and where it came from. Warcraft Logs gets a sign by the name.
   const zone = top.name && plainName(top.zone), from = top.kind !== 'wcl' && KINDS[top.kind];
-  const under = (top.kind === 'need' ? [from, zone] : [zone, from]).filter(Boolean).join(' · ');
+  const under = (top.kind === 'need' ? [from, !(top.codes || []).length && zone] : [zone, from]).filter(Boolean).join(' · ');
   const title = el('span', 'kept-title', el('b', '', nameOf(top)));
   if ((lesser(top) || isOld(top)) && !need) {
     const sign = el('img', 'lesser'), less = "Some consumables are missing, and a few grades can be off. The raid's own combat log is better.";
@@ -378,12 +384,12 @@ function groupBox(group, ours) {
     title.append(sign);
   }
   const box = el('li', group.some((r) => r.id === current) ? 'on' : '', opens, iconOf(top, 36), when,
-    el('span', 'kept-name', title, ...(under ? [el('small', need ? 'need' : '', under)] : [])), guild,
+    el('span', 'kept-name', title, ...(under ? [el('small', need ? 'need' : '', under, ...(need ? WDW.reportLinks(top.codes, 'Report').flatMap((link) => [' · ', link]) : []))] : [])), guild,
     cell('kills', top.kills || ''), cell('wipes', top.wipes || ''), cell('who', top.who.length || ''),
     el('span', 'kept-gold', ...(top.copper ? [WDW.money(top.copper)] : [])), edits, removing(group, name));
   for (const [part, words] of [['kills', some(top.kills, 'kill', 'kills')], ['wipes', some(top.wipes, 'wipe', 'wipes')], ['who', some(top.who.length, 'raider', 'raiders')]]) box.querySelector('.kept-' + part).title = words.join('');
   // What has a tooltip lies over the button that opens the raid. A tap on the sign only explains it.
-  box.addEventListener('click', (e) => { if (!e.target.closest('button') && !(e.pointerType === 'touch' && e.target.closest('.lesser'))) act(); });
+  box.addEventListener('click', (e) => { if (!e.target.closest('button, a') && !(e.pointerType === 'touch' && e.target.closest('.lesser'))) act(); });
   if (rest.length) box.append(el('div', 'kept-also', 'Also kept:', ...rest.map((raid) => el('span', '',
     button('', () => WDW.openKept(raid.id), `${KINDS[raid.kind]}, ${raid.pulls.length > 1 || raid.kind !== 'link' ? outcome(raid) : `${day(raid)}, ${time(raid)}`}`),
     removing([raid], `the ${KINDS[raid.kind]} copy of ${name}`)))));
@@ -433,7 +439,12 @@ function build(place) {
   box.title = "Also show everything that isn't the Barrow Deeps, Hyjal Summit or Onyxia's Lair";
   const head = el('div', 'kept-head', ...['', 'Date', 'Raid', 'Guild', 'Kills', 'Wipes', 'Raiders', 'Total', ''].map((text) => el('span', '', text)));
   // A page of its own (totals.js).
-  const totals = button('quiet', () => WDW.openTotals(), 'Guild totals');
+  // Of the guild the list is narrowed to, which is how to get from one guild's to another's.
+  const totals = button('quiet', () => {
+    if (want.guild.startsWith('=')) WDW.pickGuild(want.guild.slice(1));
+    else if (document.body.classList.contains('whole')) WDW.pickGuild('');
+    WDW.openTotals();
+  });
   // Many logs at once, for new raids and the ones that lack theirs (mass.js).
   const mass = button('quiet', () => document.getElementById('many').click(), 'Mass import');
   mass.title = 'Choose many combat logs at once. You see which raids are in them and which of yours need them, and pick what to add.';
@@ -456,7 +467,10 @@ function draw() {
     guild.replaceChildren(new Option('Every guild', ''), ...names.map((n) => new Option(guildText(n), '=' + n)), new Option('Pugs', 'pug'), new Option('No guild set', 'unset'));
     guild.value = want.guild;
     dungeons.checked = want.dungeons;
-    totals.hidden = !groups.length;
+    const over = document.body.classList.contains('whole'), one = want.guild.startsWith('=');
+    totals.textContent = one ? `<${want.guild.slice(1)}> totals` : over ? 'Totals of every guild' : 'Guild totals';
+    // The one that is on the screen already has no button, nor has a filter there are no totals of.
+    totals.hidden = !groups.length || (over && want.guild === (WDW.totalsGuild() ? '=' + WDW.totalsGuild() : '')) || want.guild === 'pug' || want.guild === 'unset';
     box.hidden = !anyDungeon || only;
     head.hidden = !rows.length;
     list.replaceChildren(...rows.map((g) => groupBox(g, ours)));

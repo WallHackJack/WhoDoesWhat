@@ -30,7 +30,7 @@ function show() {
   if (!typed) $('pack-name').value = asked.name(asked.raids ? (ticks.some(([tick, raid]) => tick.checked !== inPeriod(raid)) ? null : periodSaid()) : '');
   $('pack-dates').hidden = !asked.raids || $('pack-period').value !== DAYS;
   const list = picked(), named = list.filter(WDW.isNamed).length, full = list.length - named;
-  $('pack-count').textContent = !asked.raids ? '' : full ? `${some(full, 'raid')} in full${named ? `, and ${named} more by name only` : ''}.` : 'Tick at least one raid that has a combat log.';
+  $('pack-count').textContent = !asked.raids ? '' : full ? `${some(full, 'raid')} in full${named ? `. ${named} more ${named === 1 ? 'needs a log: only its name goes in, and its' : 'need a log: only their names go in, and their'} Warcraft Logs ${named === 1 ? 'link' : 'links'}` : ''}.` : 'Tick at least one raid that has a combat log.';
   const sizes = list.map((raid) => sizeOf.get(raid.id)), size = PAGE + sizes.reduce((sum, n) => sum + (n || 0), 0) * 1.012, over = WDW.tooBig(size);
   $('pack-size').hidden = !full;
   $('pack-size').classList.toggle('bad', over);
@@ -62,8 +62,14 @@ WDW.askPack = function (what) {
     tick.addEventListener('change', () => { note(''); show(); });
     return [tick, raid];
   });
-  $('pack-list').replaceChildren(...ticks.map(([tick, raid]) => el('label', '', tick, WDW.keptIcon(raid, 28), el('b', '', WDW.raidName({ label: raid, zone: raid.zone })), el('small', '', shortDay(dayOf(raid))),
-    el('span', WDW.isNamed(raid) ? 'named' : '', WDW.isNamed(raid) ? 'Name only' : some(raid.kills, 'kill')))));
+  const logless = (raid) => {
+    const box = el('span', 'logless', 'Needs a log');
+    WDW.factsOf(raid.id).then(({ codes }) => { box.title = `Only this raid's name goes in the file${codes.length ? ', with the link to its Warcraft Logs report' : ''}, until somebody adds its combat log.`; });
+    return box;
+  };
+  $('pack-list').replaceChildren(...ticks.map(([tick, raid]) => el('label', '', tick, WDW.keptIcon(raid, 32),
+    el('span', 'what', el('span', '', el('b', '', WDW.raidName({ label: raid, zone: raid.zone })), ...(WDW.isNamed(raid) ? [logless(raid)] : [])), ...(raid.name ? [el('small', '', WDW.raidName({ zone: raid.zone }))] : [])),
+    el('span', 'when', shortDay(dayOf(raid)), el('small', '', WDW.tookIn(raid))), el('span', '', raid.kills ? some(raid.kills, 'kill') : ''))));
   note('');
   show();
   $('pack').showModal();

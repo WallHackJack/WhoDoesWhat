@@ -1,17 +1,30 @@
 /* The guild totals (totals.js), in place of a raid under the same bar. */
 .whole #results, body:not(.whole.loaded) #guild { display: none; }
-.whole #tabs, .whole #switch, .whole #counts, .whole #from, .whole #copy, .whole #to-totals { display: none; }
+body:not(.whole) #whole-tabs, .whole #tabs, .whole #switch, .whole #counts, .whole #from, .whole #copy, .whole #to-totals { display: none; }
 .whole #day { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#guild .total { font-size: 28px; font-weight: 600; }
-#guild .total .name { color: var(--gold); }
-#guild .gone { font-size: 17px; color: var(--wipe); }
-#guild > .note { margin-top: 8px; max-width: 75ch; }
-#guild > .note:last-child { margin-top: 16px; }
+#guild .total { font-weight: 600; }
+#guild .gone { color: var(--wipe); }
+#guild-sums > .note { margin-top: 8px; max-width: 75ch; }
+#guild-sums > .note:last-child { margin-top: 16px; }
 #guild .empty { margin-top: 24px; }
-.of-guild { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 16px; }
-.of-guild label { cursor: pointer; }
-.of-guild select { padding: 5px 8px; }
-.of-guild input { width: 18px; height: 18px; margin: 0 4px 0 0; vertical-align: -3px; accent-color: var(--gold); }
+/* A switch at the end of a heading's line. */
+.logs-only { display: flex; align-items: center; gap: 9px; order: 1; width: fit-content; font: 500 14px/1.2 system-ui, sans-serif; color: var(--soft); cursor: pointer; }
+.logs-only:hover, .logs-only:has(:checked) { color: var(--text); }
+.logs-only input { position: relative; width: 36px; height: 20px; margin: 0; appearance: none; background: #ffffff1a; border: 1px solid #6b6654; border-radius: 10px; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.logs-only input::before { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--soft); transition: translate .15s, background-color .15s; }
+.logs-only input:checked { background: #ffd10038; border-color: var(--gold); }
+.logs-only input:checked::before { translate: 16px 0; background: var(--gold); }
+.logs-only input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#guild > .logs-only { margin-top: 20px; }
+
+/* What all of it comes to, on top. */
+#guild .totals { justify-content: space-between; align-items: center; gap: 16px 32px; margin-top: 18px; padding: 16px 22px 14px; background: linear-gradient(100deg, #ffd1001f, #ffd10008 45%, transparent 75%), var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: 4px; }
+#guild .total { font-size: 36px; line-height: 1.15; }
+#guild .total .name { display: block; font-size: 14px; font-weight: 500; color: var(--gold); }
+#guild .totals .gone { margin-top: 3px; font-size: 15px; }
+.figures { display: flex; gap: 34px; }
+.figures span { font-size: 14px; color: var(--soft); text-align: center; }
+.figures b { display: block; font-size: 34px; font-weight: 600; line-height: 1.15; color: var(--shade); font-variant-numeric: tabular-nums; }
 
 /* Bars for raids and pulls: `came` gold, kills green, wipes red. */
 .pulls { display: flex; align-items: center; gap: 7px; font-size: 13px; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -21,27 +34,44 @@
 .portion.pieces { gap: 1px; background: none; }
 .portion.pieces i:not(.came) { background: #ffffff1a; }
 .came { --shade: var(--gold); }
+.spent { --shade: #7fb2e8; }
 .killed { --shade: var(--kill); }
 .wiped { --shade: var(--wipe); }
-.tally { display: grid; gap: 5px; align-content: center; min-height: 32px; }
-.tallied .row:first-of-type { grid-template-columns: 204px 122px 104px 158px minmax(0, 1fr); }
+.tally { display: grid; grid-template-columns: 76px 52px 52px 52px; gap: 10px; align-items: center; }
+.stat { display: grid; gap: 4px; justify-items: center; font-variant-numeric: tabular-nums; }
+.stat b { font-size: 21px; font-weight: 600; line-height: 1; color: var(--shade); }
+.stat .portion { width: 100%; height: 4px; border-radius: 2px; }
+.stat .portion:not(.pieces) i:last-child { background: none; }
+.stat .pieces { border-radius: 0; }
+.tallied .row:first-of-type { grid-template-columns: 204px 122px 98px 262px minmax(0, 1fr); }
 .hourly { font-size: 15px; color: var(--soft); }
-.columns { display: grid; grid-template-columns: 204px 122px 104px 158px; gap: 12px; margin: 0 0 6px 12px; font-size: 13px; color: var(--soft); }
-.columns span { text-align: right; }
-.columns span:last-child { text-align: left; }
+.columns { display: grid; grid-template-columns: 204px 122px 98px 262px minmax(0, 1fr); gap: 12px; align-items: center; margin-bottom: 4px; padding: 7px 10px 7px 12px; font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--text); background: var(--raised); border-bottom: 1px solid #5b5236; }
+.columns > :nth-child(-n+3) { text-align: right; }
+.columns > :first-child, .columns > :last-child { color: var(--soft); font-weight: 500; }
+.columns .tally span { text-align: center; color: var(--shade); }
 .columns .hint { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.columns.of-raids { grid-template-columns: minmax(0, 1fr) 176px 132px; }
+.columns.of-raids > :first-child { text-align: left; }
+.columns.of-raids > :last-child { text-align: right; }
+.of-raids .tally, .counted .tally { grid-template-columns: repeat(3, 52px); }
 .average { color: var(--soft); }
 .average > :last-child { align-self: center; }
-#guild .result { align-items: center; }
+#guild .result { flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+#guild .result .pulls { font-size: 17px; }
 
 /* A raid that counts, which opens it. */
-.counted { display: grid; grid-template-columns: 48px minmax(0, 1fr) 150px 122px; gap: 12px; align-items: center; width: 100%; margin-bottom: 4px; padding: 0 10px 0 0; text-align: left; font: 17px/1.2 system-ui, sans-serif; color: var(--text); background: var(--panel); border: 0; border-radius: 0; box-shadow: none; text-shadow: none; }
+.counted { display: grid; grid-template-columns: 48px minmax(0, 1fr) 176px 132px; gap: 12px; align-items: center; width: 100%; margin-bottom: 4px; padding: 0 10px 0 0; text-align: left; font: 17px/1.2 system-ui, sans-serif; color: var(--text); background: var(--panel); border: 0; border-radius: 0; box-shadow: none; text-shadow: none; }
 .counted:hover:enabled { background: #1c1f25; }
 .counted .face { width: 48px; height: 48px; margin: 0; }
 .counted b { display: block; font-weight: 400; }
 .counted > span b { overflow: hidden; text-overflow: ellipsis; }
 .counted small { display: block; margin-top: 2px; font-size: 13px; color: var(--soft); }
 .counted .money { text-align: right; }
+.needed { cursor: default; }
+.needed > .face, .needed > .what { opacity: .6; }
+.lacks { grid-column: -3 / -1; text-align: right; font-size: 15px; color: #ffb74d; }
+.on-wcl { color: var(--gold); }
+.lacks .on-wcl, .status .on-wcl { display: block; font-size: 14px; }
 
 /* Asking for the logs that are missing: on the totals, and the page the link opens (request.js). */
 .asking { display: flex; gap: 8px 20px; align-items: center; margin-top: 16px; padding: 9px 14px; font-size: 14px; color: var(--soft); background: #ffb74d14; border: 1px solid #ffb74d66; border-left-width: 3px; border-radius: 4px; }
@@ -107,14 +137,20 @@
 
 @media (max-width: 860px) {
   .tallied .row:first-of-type { grid-template-columns: 1fr auto auto; }
-  .columns { display: none; }
   .hourly { font-size: 13px; }
   .hourly::after { content: "/h"; margin-left: 2px; }
-  .tally { grid-column: 1 / -1; grid-template-columns: auto 1fr; gap: 16px; min-height: 0; margin-top: 4px; }
+  .tallied .tally { grid-column: 1 / -1; grid-template-columns: repeat(4, 1fr); margin: 4px 0 2px; }
+  .columns { display: none; }
+  .tallied .stat::after, .counted .stat::after { content: attr(data-of); font-size: 12px; color: var(--soft); }
 }
 @media (max-width: 640px) {
-  .counted { grid-template-columns: 48px minmax(0, 1fr) auto; }
-  .counted .pulls { display: none; }
+  .counted { grid-template-columns: 48px minmax(0, 1fr) auto; row-gap: 2px; padding-bottom: 6px; }
+  .lacks { grid-column: 3; }
+  .counted .tally { grid-column: 1 / -1; grid-row: 2; margin-left: 12px; grid-template-columns: repeat(3, 1fr); }
+  #guild .totals { padding: 14px 16px 12px; }
+  #guild .total { font-size: 30px; }
+  .figures { width: 100%; justify-content: space-between; gap: 12px; }
+  .figures b { font-size: 28px; }
   #to-totals { display: none; }
   .asking { flex-direction: column; align-items: stretch; }
   #wanted .raid { grid-template-columns: 40px minmax(0, 1fr) auto; }
@@ -125,36 +161,28 @@
 .plainly { padding: 0; font: inherit; color: var(--gold); text-decoration: underline; background: none; border: 0; box-shadow: none; text-shadow: none; }
 .plainly:hover:enabled { background: none; }
 
-/* The way to the raids, at the top. */
-.ways { margin-top: 16px; }
-.ways h3 { margin: 0 0 8px; font: 600 15px/1.3 system-ui, sans-serif; color: var(--soft); }
-.ways > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
-.way { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 48px; padding: 7px 10px; text-align: left; font: 15px/1.2 system-ui, sans-serif; color: var(--text); text-shadow: none; background: var(--panel); border: 1px solid #ffffff1f; border-radius: 4px; box-shadow: none; }
-.way:hover:enabled { background: #1c1f25; border-color: var(--gold); }
-.way .face { width: 32px; height: 32px; margin: 0; }
-.way b { display: block; overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-.way small { display: block; margin-top: 2px; font-size: 13px; color: var(--soft); }
-.way.every { display: block; text-align: center; color: var(--gold); }
-.listed { scroll-margin-top: calc(var(--bar) + 8px); }
 
 /* The window before a file is saved (pack.js). */
-#pack { width: min(560px, calc(100vw - 24px)); }
+#pack { width: min(620px, calc(100vw - 24px)); }
 #pack form { display: flex; flex-direction: column; min-height: 0; margin-top: 12px; }
 #pack-raids { display: flex; flex-direction: column; min-height: 0; }
 #pack-raids[hidden], #pack-dates[hidden] { display: none; }
 #pack-dates { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
 #pack-dates input { flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 7px 10px; }
 #pack-list { overflow-y: auto; min-height: 90px; max-height: 340px; margin: 10px 0; }
-#pack-list label { display: grid; grid-template-columns: 24px 28px minmax(0, 1fr) 64px 84px; gap: 10px; align-items: center; margin: 0 0 2px; padding: 4px 8px; font-size: 15px; color: var(--text); opacity: .5; cursor: pointer; }
+#pack-list label { display: grid; grid-template-columns: 24px 32px minmax(0, 1fr) 84px 60px; gap: 12px; align-items: center; min-height: 46px; margin: 0 0 2px; padding: 4px 10px 4px 8px; font-size: 15px; color: var(--text); opacity: .5; cursor: pointer; }
 #pack-list label:has(input:checked) { background: var(--raised); opacity: 1; }
 #pack-list input { width: 17px; height: 17px; margin: 0; accent-color: var(--gold); }
-#pack-list .face, #pack-list .face img { width: 28px; height: 28px; margin: 0; }
+#pack-list .face, #pack-list .face img { width: 32px; height: 32px; margin: 0; }
 #pack-list b { overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-#pack-list small, #pack-list span { font-size: 13px; color: var(--soft); }
-#pack-list span { text-align: right; }
-#pack-list .named { color: #ffb74d; }
+#pack-list small, #pack-list span { font-size: 13px; line-height: 1.3; color: var(--soft); }
+#pack-list small { display: block; }
+#pack-list .when, #pack-list .when + span { text-align: right; }
+#pack-list .when { color: var(--text); }
+#pack-list .what > span { display: flex; gap: 8px; align-items: center; font-size: 15px; color: var(--text); }
+#pack-list .logless { flex: none; padding: 1px 6px; font-size: 12px; color: #ffb74d; background: #ffb74d14; border: 1px solid #ffb74d66; border-radius: 3px; }
 #pack-size.bad { color: #ffb74d; }
 #pack-note { margin-top: 8px; color: var(--kill); }
 #pack-note.bad { color: #ffb74d; }
 #pack .actions { margin-top: 16px; }
-@media (max-width: 620px) { #pack-list label { grid-template-columns: 22px 28px minmax(0, 1fr) auto; } #pack-list small { display: none; } }
+@media (max-width: 620px) { #pack-list label { grid-template-columns: 22px 32px minmax(0, 1fr) auto; gap: 8px; } #pack-list .when + span { display: none; } #pack-list .what > span { flex-wrap: wrap; gap: 0 8px; } }

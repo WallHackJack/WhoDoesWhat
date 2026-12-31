@@ -424,7 +424,7 @@ footer .addon { display: flex; flex-wrap: wrap; justify-content: center; gap: 4p
   .bar-row { flex-wrap: wrap; min-height: 0; padding: 5px 12px 0; }
   #switch { flex-wrap: nowrap; padding-bottom: 5px; }
   .bar-raid { flex: 1; }
-  #tabs { order: 1; flex: 1 1 100%; }
+  .bar-row > [role=tablist] { order: 1; flex: 1 1 100%; }
 }
 /* A phone on its side has no height to spare. */
 @media (max-height: 460px) { #bar { position: static; } }

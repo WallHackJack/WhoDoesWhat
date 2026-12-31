@@ -594,11 +594,10 @@ async function takeData(text) {
   if (guild) return { came: await WDW.takeGuildFile(guild, adding) };
   return { id: await WDW.keepRaid('file', raid.result, raid.bytes), place: raid.place };
 }
-async function showCame({ added, had, needed }) {
+async function showCame({ added }) {
+  WDW.totalsTab('sums');
   await WDW.openTotals();
-  const raids = (n) => `${n} ${n === 1 ? 'raid' : 'raids'}`;
-  say([added ? `Added ${raids(added)}.` : 'No new raids with a combat log in there.', had ? `${raids(had)} ${had === 1 ? 'was' : 'were'} here already.` : '',
-    needed ? `${raids(needed)} still ${needed === 1 ? 'needs' : 'need'} a log: the raid list says which.` : ''].filter(Boolean).join(' '));
+  if (added) say(`Added ${added} ${added === 1 ? 'raid' : 'raids'}.`);
 }
 
 // Logs, or raids saved as files: those are all kept, and the last one is opened.
