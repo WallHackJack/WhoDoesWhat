@@ -310,38 +310,21 @@ function panel(name, ...children) {
   return box;
 }
 
-// Those that need a combat log, and a link that asks the guild for them (request.js).
+// The way to fill in those that need a combat log (request.js), or to ask others for them.
 function asking(guild, raids) {
   if (!guild || !raids.length) return [];
-  const button = el('button', '', 'Request Logs Link'), n = raids.length;
-  // Worked out ahead: a browser only lets a page copy right after a click.
-  (async () => { for (const raid of raids) await WDW.factsOf(raid.id); })();
-  button.type = 'button';
-  button.addEventListener('click', async () => {
-    button.disabled = true;
-    button.textContent = 'Making the link…';
-    const { link, left } = await WDW.requestLink(guild, raids);
-    button.disabled = false;
-    if (left) button.title = `The raiders of the ${some(left, 'oldest raid', 'oldest raids')} are left out, or the link would be too long for Discord.`;
-    try { await navigator.clipboard.writeText(link); button.textContent = 'Copied. Now send it'; } catch {
-      // For browsers that keep the clipboard from the page.
-      const box = el('input');
-      Object.assign(box, { value: link, readOnly: true });
-      box.setAttribute('aria-label', 'Link that asks for the logs');
-      button.replaceWith(box);
-      box.select();
-    }
-  });
-  const own = el('button', '', 'Add my logs');
+  const own = el('button', '', 'Add my logs'), n = raids.length;
   own.type = 'button';
   own.addEventListener('click', async () => {
     own.disabled = true;
     WDW.fillOwn((await WDW.requestLink(guild, raids)).link);
   });
-  button.className = 'quiet';
   return [el('div', 'asking', el('p', '', el('b', '', `${some(n, 'raid')} still ${n === 1 ? 'needs its' : 'need their'} combat log.`),
-    ' Were you there? Add your logs. Or copy a link that asks your guild for theirs: they get a small file to send back to you.'), own, button)];
+    ' Add yours, or ask somebody who was there.'), own)];
 }
+const lacksLog = (raid) => raid.kind === 'need' || lesser(raid);
+// The guild's raids that need one.
+WDW.logless = (guild) => inGuilds().filter((raid) => raid.guild === guild && lacksLog(raid)).sort((a, b) => a.at - b.at);
 
 function shorten(section) {
   const cards = [...section.querySelectorAll('.card')], rest = cards.slice(FIRST);
@@ -448,7 +431,7 @@ async function draw(again) {
   forFile.all = everyone;
   const whose = heading(picked, raids, guilds);
   if (!guilds.length) whose.append(el('p', 'others', plainly(picked ? 'Not your guild?' : 'Set your guild', start)));
-  const lacking = everyone.filter((raid) => raid.kind === 'need' || lesser(raid)), only = reports ? logsSwitch(logsOnly) : null;
+  const lacking = everyone.filter(lacksLog), only = reports ? logsSwitch(logsOnly) : null;
   const top = asking(picked, lacking);
   const unset = picked ? there.filter((raid) => raid.guild === undefined).length : 0, lost = ofGuild.length - sumsOf.size;
   const notes = [

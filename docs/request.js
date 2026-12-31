@@ -1,4 +1,4 @@
-// Asking the guild for the combat logs that are missing. "Request Logs Link" on the guild totals
+// Asking the guild for the combat logs that are missing. "Request from someone else" on this page, opened from the guild's,
 // copies a link that names the raids: their zone, first pull, name and icon, with the guild's, and who
 // was in them as what, with the codes of their Warcraft Logs reports. Jack chose to have the names and roles in it for raids from Warcraft Logs as
 // well (Dec 31), and nothing else of theirs may be. It all stands behind the "#", which no server gets to see. Whoever opens it has one place to put all
@@ -185,6 +185,9 @@ function draw() {
   const guild = asked.guild ? `<${asked.guild}>` : 'Your guild';
   $('wanted-title').textContent = `${guild} is missing ${n === 1 ? 'a combat log' : `${n} combat logs`}`;
   $('wanted-about').textContent = own ? 'Add all your combat logs at once, old ones too. This page picks out the raids that are missing and fills them in, here in your own browser.' : ABOUT;
+  $('wanted-ask').hidden = !own || !WDW.logless(asked.guild).length;
+  // Worked out ahead: a browser only lets a page copy right after a click.
+  if (own) (async (guild) => { for (const raid of WDW.logless(guild)) await WDW.factsOf(raid.id); })(asked.guild);
   $('wanted-count').textContent = `${own ? 'Missing raids' : 'Raids asked for'}${have ? `, ${have} of ${n} found` : ''}`;
   $('wanted-list').replaceChildren(...rows.map(([one, is, roster, copy]) => el('li', `raid ${is ? 'found' : ''}`, ...raidCard(one, roster, is ? 'Found' : el('span', '', 'Needs a log', ...WDW.reportLinks(one.codes)), copy), ...(is ? [] : maybe(one, there).map((raid) => asking(one, raid))))));
   const more = others();
@@ -222,6 +225,7 @@ WDW.openRequest = async function (hash) {
   said = {};
   sent = {};
   $('wanted-more').open = false;
+  $('wanted-asked').textContent = ASK;
   me = $('wanted-me').value = '';
   document.body.classList.add('wanted');
   $('wanted-drop').after($('doing'));
@@ -245,6 +249,26 @@ $('wanted-totals').addEventListener('click', () => {
   WDW.closeRequest();
   WDW.pickGuild(guild);
   WDW.openTotals();
+});
+// For the logs the visitor hasn't got: copies the link that opens this page for others.
+const ASK = "Don't have them? Copy a link for whoever was there. They get a small file to send back to you.";
+$('wanted-link').addEventListener('click', async () => {
+  const button = $('wanted-link'), text = button.textContent, { guild } = asked;
+  button.disabled = true;
+  button.textContent = 'Making the link…';
+  const { link, left } = await WDW.requestLink(guild, WDW.logless(guild));
+  button.disabled = false;
+  button.textContent = text;
+  let copied = true;
+  try { await navigator.clipboard.writeText(link); } catch { copied = false; }
+  $('wanted-asked').replaceChildren(el('b', '', copied ? 'Link copied.' : 'Copy this link.'), ` Paste it on Discord, to whoever was there.${left ? ` It leaves out who was in the ${left === 1 ? 'oldest raid' : `${left} oldest raids`}, to fit in a message.` : ''}`);
+  // For browsers that keep the clipboard from the page.
+  if (copied) return;
+  const box = el('input');
+  Object.assign(box, { type: 'text', value: link, readOnly: true });
+  box.setAttribute('aria-label', 'Link that asks for the logs');
+  $('wanted-asked').append(box);
+  box.select();
 });
 $('wanted-how').addEventListener('click', () => $('how').click());
 $('wanted-save').addEventListener('click', async () => {

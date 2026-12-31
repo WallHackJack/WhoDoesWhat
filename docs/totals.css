@@ -110,8 +110,13 @@ body:not(.whole) #whole-tabs, .whole #tabs, .whole #switch, .whole #counts, .who
 .asking b { color: #ffb74d; }
 .asking p { flex: 1; }
 .asking button { flex: none; margin: 0; }
-.asking input { flex: 0 1 260px; }
-#wanted { margin-top: 28px; }
+#wanted-ask { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-top: 12px; }
+#wanted-ask[hidden] { display: none; }
+#wanted-ask p { flex: 1 1 320px; }
+#wanted-ask b { color: var(--kill); }
+#wanted-ask input { margin: 8px 0 0; }
+#wanted-ask button { margin: 0; }
+#wanted { margin-top: 0; }
 #wanted h2 { margin-bottom: 6px; font-size: 24px; color: var(--gold); }
 #wanted h3 { margin: 24px 0 8px; font-size: 17px; color: var(--gold); }
 #wanted > p { max-width: 75ch; }
