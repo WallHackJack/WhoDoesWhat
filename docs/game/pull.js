@@ -14,6 +14,10 @@ const open = async () => {
   return base;
 };
 const get = async (store, work) => { const db = await open(); return db && work(db.transaction(store).objectStore(store)); };
+const unpacked = async (pack) => {
+  const bytes = pack instanceof Blob ? pack : new Blob([pack.bytes || pack]);
+  return JSON.parse(await new Response(bytes.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(), (key, v) => (v && v.$map ? new Map(v.$map) : v && v.$set ? new Set(v.$set) : v));
+};
 
 // The kept kills of a boss, newest first: [{ raid, key, at }]
 G.kills = async (boss) => {
@@ -22,10 +26,36 @@ G.kills = async (boss) => {
   return o.sort((a, b) => b.at - a.at);
 };
 G.keptPull = async (boss, k) => {
-  const pack = await get('packs', (s) => answer(s.get('replays:' + k.raid))), bytes = pack instanceof Blob ? pack : new Blob([pack.bytes || pack]);
-  const all = JSON.parse(await new Response(bytes.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(), (key, v) => (v && v.$map ? new Map(v.$map) : v && v.$set ? new Set(v.$set) : v));
+  const all = await unpacked(await get('packs', (s) => answer(s.get('replays:' + k.raid))));
   const { c, room } = WDW.REPLAYS[boss.enc]; if (!all[k.key]) throw new Error('not kept');
   return WDW.wholeReplay(all[k.key], { id: boss.id, name: boss.name, kill: true, c, room, where: '' });
+};
+
+// The visitor's guild's raiders, out of the last raids kept here: { guild, people: [{ name, cls, spec, role }] }. Their own characters are left out, and so is anyone
+// seen in one raid only, if there are enough without. The guild is the one picked on the site, else the one with the most raids, as WDW.myGuild has it.
+const ROLES = { Protection: 'tank', Guardian: 'tank', Restoration: 'healer', Holy: 'healer', Discipline: 'healer', Fury: 'melee', Arms: 'melee', Retribution: 'melee', Enhancement: 'melee', Combat: 'melee', Assassination: 'melee', Subtlety: 'melee', Feral: 'melee' }, BODY = { Warrior: 'plate', Paladin: 'plate', Hunter: 'mail', Shaman: 'mail', Rogue: 'leather' }, SHAPE = { Feral: 'cat', Guardian: 'bear', Balance: 'owl' }, RECENT = 12;
+const read = (key) => { try { return localStorage.getItem(key); } catch (_) { return null; } };
+G.guildies = async () => {
+  const raids = (await get('raids', (s) => answer(s.getAll())) || []).filter((r) => !WDW.isDungeon(r)), count = {}; for (const r of raids) if (r.guild) count[r.guild] = (count[r.guild] || 0) + 1;
+  const saved = read('wdw.guild'), guild = saved === '' || count[saved] ? saved : Object.keys(count).sort((a, b) => count[b] - count[a])[0] || '';
+  const mine = new Set(), own = read('wdw.mine'); try { for (const n of JSON.parse(own) || []) mine.add(plain(n)); } catch (_) { }
+  const seen = new Map(), last = raids.filter((r) => !guild || r.guild === guild).sort((a, b) => b.at - a.at).slice(0, RECENT);
+  for (const r of last) {
+    try { const { classes = {}, specs = {} } = (await unpacked(await get('packs', (s) => answer(s.get(r.id))))).result; for (const who in classes) { const cls = classes[who], spec = specs[who], name = plain(who); if (!WDW.CLASSES[cls] || !WDW.CLASSES[cls].specs[spec] || mine.has(name)) continue; const p = seen.get(name); if (p) p.times++; else seen.set(name, { name, cls, spec, role: ROLES[spec] || 'ranged', times: 1 }); } } catch (e) { console.warn(e); }
+  }
+  const all = [...seen.values()], often = all.filter((p) => p.times > 1), enough = Object.entries({ tank: 2, healer: 4, melee: 5, ranged: 5 }).every(([role, n]) => often.filter((p) => p.role === role).length >= n);
+  return { guild, people: enough ? often : all };
+};
+const plain = (who) => who.split('-')[0];
+// The same pull with other people in it: each place goes to somebody who does the same job, for as long as there are any, then melee and ranged stand in for each other. The same seed gives the same raid.
+G.fillWith = (P, people, seed) => {
+  let n = seed % 2147483647 || 1; const rnd = () => (n = n * 16807 % 2147483647) / 2147483647, left = {}; for (let i = 0; i < 9; i++) rnd();
+  for (const p of people.slice().sort((a, b) => (a.name < b.name ? -1 : 1))) (left[p.role] = left[p.role] || []).push(p);
+  const draw = (role) => { const l = left[role] || []; return l.length ? l.splice(Math.floor(rnd() * l.length), 1)[0] : null; }, got = P.raid.map((r) => draw(r.role));
+  P.raid.forEach((r, i) => { got[i] = got[i] || draw({ melee: 'ranged', ranged: 'melee' }[r.role]); }); const names = new Set(got.map((p) => p && p.name));
+  const raid = P.raid.map((r, i) => { const p = got[i]; return p ? { ...r, name: p.name, cls: p.cls, spec: p.spec, color: WDW.CLASSES[p.cls].color, icon: WDW.specIcon(p.cls, p.spec), body: SHAPE[p.spec] || BODY[p.cls] || 'robe', race: undefined, sex: undefined } : names.has(r.name) ? { ...r, name: 'Raider ' + (i + 1) } : r; });
+  // What the others pressed would tell the wrong race of these (figures.js).
+  return { ...P, raid, press: P.press.filter((q) => q[0] < 0 || !got[q[0]]) };
 };
 
 // Ten raiders named after what they are, for the pulls nobody ever did (each boss's practice()): [class, spec, role, damage a second, body]
