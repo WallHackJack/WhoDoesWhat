@@ -45,7 +45,7 @@ WDW.HELD = ['Presence of Mind', "Nature's Swiftness", 'Inner Focus', 'Cold Blood
 
 // What a shift or a Thistle Tea gave: { given, over }, or null. `over` is what there was no
 // room for. A tea always fills it, so what went over is what the raider still had.
-const FILLS = { 'Shifting Power': 0, 'Restore Energy': 20 };
+const FILLS = { 'Shifting Power': 0, Shank: 0, 'Restore Energy': 20 };
 WDW.overfilled = function (look, c) {
   const name = look.name(c.spell), gain = FILLS[name] !== undefined && look.detail.gains.find((g) => g.who === c.who && g.spell === c.spell && Math.abs(g.t - c.t) < 0.3);
   return gain ? { given: Math.round(gain.amount + gain.over), over: Math.round(gain.over), bad: gain.over > FILLS[name] } : null;

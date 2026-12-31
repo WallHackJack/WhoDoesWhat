@@ -831,7 +831,14 @@ function blocksLane(look, sheet, bar) {
 // in between energy is drawn as it comes back, dashed over a long wait, when it is only worked out.
 const LONG = 12;
 function energyLane(look) {
-  const { seconds } = look.detail, casts = look.mine.filter((c) => c.energy !== null && c.t >= 0 && c.t <= seconds);
+  // The log leaves a Shifting Power's energy out, so that is worked out from the press before it.
+  const { seconds } = look.detail, casts = [];
+  for (const c of look.mine) {
+    if (c.t < 0 || c.t > seconds) continue;
+    const last = casts.at(-1), shift = c.energy === null && last && look.name(c.spell) === 'Shifting Power' && WDW.overfilled(look, c);
+    if (c.energy !== null) casts.push(c);
+    else if (shift) casts.push({ ...c, cap: last.cap, cost: 0, energy: shift.over ? last.cap : Math.min(last.cap, Math.round(Math.max(0, last.energy - last.cost) + (c.t - last.t) * 10 + shift.given)) });
+  }
   if (casts.length < 5) return [];
   const box = track(look, 'plot energy'), cap = Math.max(...casts.map((c) => c.cap)), x = (t) => (t / seconds * 1000).toFixed(1), y = (e) => ((1 - Math.max(0, Math.min(1, e / cap))) * (PLOT - 4) + 2).toFixed(1);
   let line = '', guess = '', steps = '', idle = '';
@@ -839,25 +846,36 @@ function energyLane(look) {
   const died = (a, b) => look.dead.some(([from]) => from > a && from <= b), phases = WDW.phasesOf(look.detail);
   for (const p of phases) box.append(piece('phase-tint', p.from, p.to, seconds, p.name, `${clock(p.from)} to ${clock(p.to)}`));
   casts.forEach((c, i) => {
-    // A Thistle Tea's energy in the log is what it left them with, so the line stands up from what they had.
-    const tea = look.name(c.spell) === 'Restore Energy' && WDW.overfilled(look, c), had = tea ? Math.max(0, c.energy - tea.given + tea.over) : c.energy;
+    // What gives energy is logged with what it left them, so the line stands up from what they had.
+    const tea = WDW.overfilled(look, c), had = tea ? Math.max(0, c.energy - tea.given + tea.over) : c.energy;
     const next = casts[i + 1], after = Math.max(0, c.energy - c.cost), left = !c.failed && WDW.FINISHER.test(spellName(look.detail, c.spell)) ? c.kept || 0 : c.points;
     const on = next ? !died(c.t, next.t) : false, until = on ? next.t : Math.min(seconds, c.t + 1, ...look.dead.map(([from]) => from).filter((t) => t > c.t)), waited = on && next.t - c.t > LONG;
     line += `${line ? 'L' : 'M'}${x(c.t)},${y(had)} L${x(c.t)},${y(after)} `;
     if (tea) {
-      const face = teaFace(c), mark = piece('lifted', c.t, undefined, seconds, 'Thistle Tea', `At ${clock(c.t)}, with ${had} of ${c.cap} energy. It gave ${tea.given - tea.over}${tea.over ? `, and ${tea.over} more had no room` : ''}`);
-      if (face) { mark.style.left = `min(${mark.style.left}, 100% - 20px)`; mark.append(face); marks.push(mark); }
+      const name = look.name(c.spell) === 'Restore Energy' ? 'Thistle Tea' : look.name(c.spell);
+      marks.push({ t: c.t, face: teaFace(c), first: tea.bad || name === 'Thistle Tea', bad: tea.bad, mark: piece('lifted', c.t, undefined, seconds, name, `At ${clock(c.t)}, with ${had} of ${c.cap} energy. It gave ${tea.given - tea.over}${tea.over ? `, and ${tea.over} more had no room, so ${tea.over} energy was wasted` : ''}`) });
     }
     if (on) {
       // Up at ten a second, then flat if it was full before the next press.
-      const full = Math.min(next.t, c.t + (next.cap - after) / 10), drunk = look.name(next.spell) === 'Restore Energy' && WDW.overfilled(look, next), then = drunk ? Math.max(0, next.energy - drunk.given + drunk.over) : next.energy, way = (then >= next.cap || waited ? `L${x(full)},${y(Math.min(next.cap, after + (full - c.t) * 10))} ` : '') + `L${x(next.t)},${y(then)} `;
+      const full = Math.min(next.t, c.t + (next.cap - after) / 10), drunk = WDW.overfilled(look, next), then = drunk ? Math.max(0, next.energy - drunk.given + drunk.over) : next.energy, way = (then >= next.cap || waited ? `L${x(full)},${y(Math.min(next.cap, after + (full - c.t) * 10))} ` : '') + `L${x(next.t)},${y(then)} `;
       if (waited) { guess += `M${x(c.t)},${y(after)} ${way}`; line += `M${x(next.t)},${y(then)} `; } else line += way;
     } else if (next) line += `M${x(next.t)},${y(next.energy)} `;
     if (left) { const step = `M${x(c.t)},${PLOT} V${PLOT - left * PLOT / 5} H${x(until)} V${PLOT} Z `; if (waited) idle += step; else steps += step; }
     if (!tea) box.append(piece('read', c.t, until, seconds, spellName(look.detail, c.spell), `${clock(c.t)}: pressed at ${c.energy} of ${c.cap} energy${c.cost ? `, cost ${c.cost}` : ''}. ${left ? `${left} combo point${left === 1 ? '' : 's'} after it` : c.points ? `Spent ${c.points} combo point${c.points === 1 ? '' : 's'}` : 'No combo points'}.`));
   });
   box.prepend(svg('svg', { viewBox: `0 0 1000 ${PLOT}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { class: 'points', d: steps }), svg('path', { class: 'points idle', d: idle }), svg('path', { class: 'line', d: line }), svg('path', { class: 'line guess', d: guess })));
-  box.append(...marks);
+  // Icons where they fit, what was wasted first, and a tick for the rest.
+  const room = 19 * seconds / railWidth(), placed = [];
+  for (const m of marks.sort((a, b) => b.first - a.first || a.t - b.t)) {
+    if (m.bad) m.mark.classList.add('over');
+    if (m.face && (m.first || !placed.some((t) => Math.abs(t - m.t) < room))) {
+      placed.push(m.t);
+      m.mark.style.left = `min(${m.mark.style.left}, 100% - 20px)`;
+      m.mark.append(m.face);
+    } else m.mark.classList.add('tick');
+    box.append(m.mark);
+  }
+  const wasted = casts.reduce((n, c) => { const got = WDW.overfilled(look, c); return n + (got && got.bad ? got.over : 0); }, 0);
   const lost = (look.detail.dropped || []).filter((d) => d.who === look.who && d.t >= 0 && d.t <= seconds);
   for (const d of lost) {
     const mark = piece('lost-points', d.t, undefined, seconds, `${d.points} combo point${d.points === 1 ? '' : 's'} lost`, `At ${clock(d.t)}, by building on a new target while the last one was alive`);
@@ -867,6 +885,7 @@ function energyLane(look) {
   const full = length(look.spans) ? length(WDW.spans.cross(look.capped, look.spans)) / length(look.spans) : 0;
   return [lane('Energy, combo points', `full ${percent(full)}`, box, 'The log has both at every press. Between presses the line shows energy coming back at its usual pace, dashed over a long wait. The number is how long energy sat full, which wastes it', [],
     el('p', 'note key', el('span', '', el('i', 'is-energy'), 'Energy'), el('span', '', el('i', 'is-points'), 'Combo points, up to five'),
+      ...(wasted ? [el('span', '', el('i', 'is-over'), `Energy wasted, with no room for it: ${wasted}`)] : []),
       ...(lost.length ? [el('span', '', el('b', 'is-lost', '\u2715'), `Points lost switching target: ${lost.reduce((sum, d) => sum + d.points, 0)}`)] : [])))];
 }
 

@@ -398,6 +398,7 @@ img.spell { border-radius: 3px; flex: none; }
 .track > .gap:hover { background: #ff3b3026; }
 /* Life Taps on a warlock's mana and health. */
 .track > .tap { top: 0; bottom: 0; width: 1px; background: #e58cc8a0; pointer-events: none; } .key i.tap { background: #e58cc8; }
+.track .lifted.over { z-index: 2; } .track .lifted.over img { border: 2px solid #ff3b30; } .track .lifted.tick { width: 3px; height: 8px; background: #ffe14d; border-radius: 1px; } .track .lifted.tick.over { background: #ff3b30; } .key i.is-over { box-sizing: border-box; background: none; border: 2px solid #ff3b30; }
 .track .lifted.tapped { top: auto; bottom: 2px; }
 .tapped .taps { position: absolute; right: -3px; bottom: -2px; padding: 0 2px; font: 700 10px/11px system-ui, sans-serif; font-style: normal; color: #fff; background: #000; border-radius: 3px; }
 /* A proc in the row of what it is for, in steps where it stacks. */

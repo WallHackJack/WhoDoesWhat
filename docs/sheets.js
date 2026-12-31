@@ -300,6 +300,19 @@ function rateOver(look, spans) {
 // last press as a cat to the form being back, dips and all, and `rate` is the damage a second
 // over that and the few seconds of getting going again. `usual` is the same over the rest of their
 // time on the boss. Where it did at least as well it was the right thing to do (Jack).
+// Claw is for whoever can't get behind the target. It hit for about 0.7 of the same druid's Shred in
+// our logs, for three quarters of its energy, so it counts as that much of one.
+const CLAW = 0.75;
+const clawed = (weight) => {
+  const mark = rate('shred', 'Shreds and Claws', ['Shred', 'Claw'], weight, 6, 15, ''), few = rate('shred', '', 'Claw', weight, 6, 15, '');
+  return { ...mark,
+    get(look, within, kit) {
+      const all = mark.get(look, within, kit), some = few.get(look, within, kit), count = (name) => look.casts([name]).filter((c) => inside(within, c.t)).length;
+      return all === null ? null : { value: all - some * (1 - CLAW), shreds: count('Shred'), claws: count('Claw') };
+    },
+    fix: (m) => (m.claws ? `Shred or Claw more. ${m.shreds ? `${m.shreds} Shred${m.shreds === 1 ? '' : 's'} and ` : ''}${m.claws} Claw${m.claws === 1 ? '' : 's'} count as ${m.value.toFixed(1)} Shreds a minute, a Claw being three quarters of one, and ${mark.full} is full marks.${m.claws > m.shreds ? ' From behind the target Shred hits harder.' : ''}`
+      : `Shred more. You got ${m.value.toFixed(1)} a minute, and ${mark.full} is full marks.`) };
+};
 const CAT_PRESSES = ['Shred', 'Rake', 'Rip', 'Shifting Power', 'Ferocious Bite', 'Claw', 'Ravage'], BACK = 4, DIP = 6;
 WDW.hops = function (look) {
   if (look.hopped) return look.hopped;
@@ -390,7 +403,7 @@ const cat = {
     upToTheEnd(kept('rip', 'Rip', 'Rip', 22, 0.45, 0.9, 8), 'Rip', 'boss'),
     kept('rake', 'Rake', 'Rake', 15, 0.5, 0.93),
     rate('shift', 'Shifting Powers', 'Shifting Power', 18, 2.5, 6.5, 'Shift for energy more often.', { grace: 5, unless: 'Power Overwhelming' }),
-    rate('shred', 'Shreds', 'Shred', 14, 6, 15, 'Shred more.'),
+    clawed(14),
     { key: 'bites', name: 'Bites at the right time', weight: 4, zero: 0.2, full: 0.85, show: percent,
       get: (look, within) => { const all = WDW.bites(look).filter((b) => inside(within, b.t)); return all.length ? { value: all.filter((b) => b.safe).length / all.length, bad: all.filter((b) => !b.safe) } : null; },
       // One with nothing bleeding has no Rip up either, so it is counted here already.
