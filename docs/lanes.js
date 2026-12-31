@@ -269,10 +269,18 @@ class Look {
     }
     return this.activeSpans = cross(union([...this.mine.filter((c) => c.t >= 0).map((c) => [Math.max(0, c.begun), Math.max(c.t, c.begun + (c.energy === null ? 1.5 : 1)) + 0.1]), ...channels]), this.alive);
   }
+  // When a holy priest healed on as a spirit after dying, fifteen seconds at most. Its end is a second
+  // death in the log; in the last seconds of a pull their heals tell instead.
+  get spirits() {
+    if (this.redeemed) return this.redeemed;
+    const { detail: { seconds, deaths, casts }, who } = this;
+    return this.redeemed = deaths.filter((d) => d.who === who && (d.spirit || (d.t + 15.5 > seconds && this.mine.some((c) => c.t > d.t + 0.5 && /Heal|Prayer of|^Renew$/.test(this.name(c.spell)))
+      && !casts.some((c) => c.t > d.t && ((c.to && c.to === who && this.name(c.spell) === 'Rebirth') || (c.who === who && /Soulstone/.test(this.name(c.spell)))))))).map((d) => [d.t, Math.min(seconds, d.t + 15)]);
+  }
   deadSpans() {
     const { detail, who } = this;
-    return union(detail.deaths.filter((d) => d.who === who).map(({ t, spirit }) => {
-      const back = this.mine.find((c) => c.t > t + (spirit ? 16 : 1));
+    return union(detail.deaths.filter((d) => d.who === who).map(({ t }) => {
+      const back = this.mine.find((c) => c.t > t + (this.spirits.some(([a]) => a === t) ? 16 : 1));
       return [t, back ? back.t : detail.seconds];
     }));
   }

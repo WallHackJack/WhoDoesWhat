@@ -3,6 +3,7 @@
 .lane .foe, .lane .help, .lane .phase, .lane .spawned { height: 22px; }
 .track .up.step { border-radius: 0; animation: none; }
 .track .held { background: #ff7fb230; border: dashed #ff8fbcc0; border-width: 0 1px; }
+.track .angel { background: #ffe9a02e; border: dashed #ffe9a0b0; border-width: 0 1px; border-left: 2px solid var(--wipe); }
 .track .chased { background: #4f74ff38; border: dashed #7d98ffc0; border-width: 0 1px; }
 /* Channeled area damage, in its spell's color. */
 .track .channeled { background: color-mix(in srgb, var(--lit) 24%, transparent); border: dashed color-mix(in srgb, var(--lit) 70%, transparent); border-width: 0 1px; }

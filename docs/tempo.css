@@ -376,6 +376,7 @@ img.spell { border-radius: 3px; flex: none; }
 
 /* What a healer healed with. */
 .heals > h5 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0 0 6px; }
+.heals > h5:not(:first-child) { margin-top: 16px; }
 .heals > h5 .note { margin: 0; font-weight: 400; }
 .heal { display: grid; grid-template-columns: 200px 1fr 70px 56px 72px; align-items: center; gap: 0 12px; min-height: 28px; font-size: 14px; }
 .heal > b, .heal > span:not(.heal-name) { text-align: right; font-variant-numeric: tabular-nums; }
@@ -383,6 +384,7 @@ img.spell { border-radius: 3px; flex: none; }
 .heal > .heal-over, .heal-head { color: var(--soft); }
 .heal-head { min-height: 20px; font-size: 12px; }
 .heal-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.heal-name > span * { font-size: 14px; font-weight: 400; }
 .heal-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .heal-bar { display: flex; height: 16px; background: var(--rail); border-radius: 3px; overflow: hidden; }
 .heal-bar i { background: var(--hue, #7d8590); }

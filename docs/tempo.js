@@ -81,7 +81,8 @@ function track(look, className = '', reach = false, lasting = false) {
     for (const p of phases) for (const [a, b] of WDW.spans.cross(away, [[p.from, p.to]])) box.append(piece('off', a, b, seconds, p.name, `${p.says}, ${clock(p.from)} to ${clock(p.to)}, ${uncounted}`));
   }
   if (reach && !look.who) for (const [a, b] of look.adds) box.append(piece('away adds', a, b, seconds, 'On something else', `Hitting adds ${clock(a)} to ${clock(b)}, so not graded`));
-  for (const [a, b] of look.dead) box.append(piece('dead', a, b, seconds, 'Dead', `${clock(a)} to ${clock(b)}`));
+  for (const [a, b] of look.spirits) box.append(piece('angel', a, b, seconds, 'Spirit of Redemption', `Died at ${clock(a)} and could heal on as a spirit until ${clock(b)}. This time isn't graded`));
+  for (const [a, b] of WDW.spans.without(look.dead, look.spirits)) box.append(piece('dead', a, b, seconds, 'Dead', `${clock(a)} to ${clock(b)}`));
   // Another main target has a row of its own that says so (`whoseLane`): stretches through every
   // row were too much (Jack).
   for (const m of look.marked) box.append(piece(m.look, m.from, m.to, seconds, m.name, `${clock(m.from)} to ${clock(m.to)}, ${m.to - m.from < 0.5 ? 'under a second' : m.to - m.from < 1.5 ? '1 second' : `${Math.round(m.to - m.from)} seconds`}: ${m.says}. ${m.graded || 'Graded as usual'}`));
@@ -213,7 +214,7 @@ function keptRow(look, bar, on, within = bar.afar && on !== 'self' ? look.afarSp
   // Their own presses that put it there: as pictures, or as lines where they come too fast for those.
   const mine = look.who && !bar.each && !((bar.stacks || bar.by === 'anyone') && on !== 'self') && !bar.presses && !bar.proc && !spends(bar) && on !== 'raid' && WDW.spellPicture([bar.name, ...bar.spells]) ? look.casts(bar.spells).filter((c) => c.t >= 0 && (on === 'self' || bosses.includes(c.on))) : [];
   const pressed = mine, often = mine.length > seconds / 8;
-  const box = colored(track(look, (bar.proc ? 'proc' : 'kept') + (bar.presses || spends(bar) ? ' marked' : pressed.length ? ' marked' : ''), !['self', 'raid'].includes(on) && (bar.afar || (look.far && WDW.farOff(bar.spells, 'boss')) ? 'afar' : true), WDW.lasts(bar.spells, on)), bar);
+  const box = colored(track(look, (bar.proc && !/ Form$/.test(bar.name) ? 'proc' : 'kept') + (bar.presses || spends(bar) ? ' marked' : pressed.length ? ' marked' : ''), !['self', 'raid'].includes(on) && (bar.afar || (look.far && WDW.farOff(bar.spells, 'boss')) ? 'afar' : true), WDW.lasts(bar.spells, on)), bar);
   const auras = bar.passed ? look.passed(bar.spells) : look.auras(bar.spells, on, bar.by || 'me');
   // Every press by anybody that put it up again, and where it came from no press the log has.
   // What others gave a raider, like Battle Shout, is marked beside the raider's own presses of it.
@@ -325,6 +326,14 @@ function keptRow(look, bar, on, within = bar.afar && on !== 'self' ? look.afarSp
   }
   if (marks) for (const c of presses) {
     box.append(asMissed(piece('mark-at', c.t, undefined, seconds, bar.name, `Pressed at ${clock(c.t)}${how(c)}`), c));
+  }
+  // A form's picture where each stretch in it starts.
+  if (bar.proc && / Form$/.test(bar.name)) for (const { from, to } of auras) if (to > 0) {
+    const face = WDW.spellPicture([bar.name, ...bar.spells]), press = piece('press', Math.max(0, from), undefined, seconds, bar.name, from <= 0 ? 'On from before the pull' : `Shifted at ${clock(from)}, until ${clock(to)}`);
+    if (!face) break;
+    iconed(press);
+    press.append(face);
+    box.append(press);
   }
   // Where its stacks ran out on them.
   const drops = bar.drops ? bar.drops(look) : [];
@@ -1038,22 +1047,36 @@ function healingBox(look) {
   const sum = (list, of) => list.reduce((n, r) => n + of(r), 0), total = sum(all, (r) => r.did);
   if (!total) return [];
   // The crumbs share a row.
-  const small = all.filter((r, i) => i >= 4 && r.did + r.over < total * 0.015), shown = small.length > 1 ? all.filter((r) => !small.includes(r)) : all;
-  const rows = small.length > 1 ? [...shown, { name: `${small.length} smaller ones`, did: sum(small, (r) => r.did), over: sum(small, (r) => r.over), rest: small }] : shown;
-  const most = Math.max(...rows.map((r) => r.did + r.over)), healed = sum(all, (r) => (r.shield ? 0 : r.did)), held = total - healed, over = sum(all, (r) => r.over);
-  const each = (n) => whole(Math.round(n / seconds)), wide = (n) => n / most * 100 + '%';
-  const line = (r) => {
-    const face = r.rest ? '' : WDW.spellPicture(r.name, 22), bar = el('div', 'heal-bar', el('i'), el('i', 'over'));
-    bar.firstChild.style.width = wide(r.did);
-    bar.lastChild.style.width = wide(r.over);
-    if (!r.rest) bar.style.setProperty('--hue', WDW.spellHue([r.name]) || 'var(--up)');
-    const made = el('div', 'heal', el('span', 'heal-name', face, el('span', '', r.name)), bar, el('b', '', each(r.did)), el('span', '', percent(r.did / total)), el('span', 'heal-over', r.shield ? 'absorbed' : r.did + r.over ? percent(r.over / (r.did + r.over)) : ''));
-    WDW.tip(made, { name: r.name, line: r.rest ? r.rest.map((x) => `${x.name} ${whole(Math.round(x.did))}`).join(', ') : `${whole(Math.round(r.did))} ${r.shield ? 'damage absorbed' : 'healed'}${r.over ? `, and ${whole(Math.round(r.over))} more on raiders already full` : ''}`, ...(r.rest ? {} : described([r.name])) });
-    return made;
+  const small = all.filter((r, i) => i >= 4 && r.did + r.over < total * 0.015), main = small.length > 1 ? all.filter((r) => !small.includes(r)) : all;
+  const rows = small.length > 1 ? [...main, { name: `${small.length} smaller ones`, did: sum(small, (r) => r.did), over: sum(small, (r) => r.over), rest: small }] : main;
+  const healed = sum(all, (r) => (r.shield ? 0 : r.did)), held = total - healed, over = sum(all, (r) => r.over);
+  const each = (n) => whole(Math.round(n / seconds));
+  // Bars to the scale of the longest of theirs; `face` makes the name, `tip` what pointing at it says.
+  const table = (rows, first, face, hue, tip) => {
+    const most = Math.max(...rows.map((r) => r.did + r.over)), wide = (n) => n / most * 100 + '%';
+    return [el('div', 'heal heal-head', el('span', '', first), el('span', '', ''), el('span', '', 'A second'), el('span', '', 'Share'), el('span', '', 'Overheal')), ...rows.map((r) => {
+      const bar = el('div', 'heal-bar', el('i'), el('i', 'over')), color = hue(r);
+      bar.firstChild.style.width = wide(r.did);
+      bar.lastChild.style.width = wide(r.over);
+      if (color) bar.style.setProperty('--hue', color);
+      const made = el('div', 'heal', face(r), bar, el('b', '', each(r.did)), el('span', '', percent(r.did / total)), el('span', 'heal-over', r.shield ? 'absorbed' : r.did + r.over ? percent(r.over / (r.did + r.over)) : ''));
+      WDW.tip(made, tip(r));
+      return made;
+    })];
   };
+  const bySpell = table(rows, '', (r) => el('span', 'heal-name', r.rest ? '' : WDW.spellPicture(r.name, 22), el('span', '', r.name)), (r) => (r.rest ? '' : WDW.spellHue([r.name]) || 'var(--up)'),
+    (r) => ({ name: r.name, line: r.rest ? r.rest.map((x) => `${x.name} ${whole(Math.round(x.did))}`).join(', ') : `${whole(Math.round(r.did))} ${r.shield ? 'damage absorbed' : 'healed'}${r.over ? `, and ${whole(Math.round(r.over))} more on raiders already full` : ''}`, ...(r.rest ? {} : described([r.name])) }));
+  // Who it went to, shields and all.
+  const mended = Object.entries(t.mended || {}).map(([who, by]) => {
+    const each = Object.entries(by).map(([name, [did, over, held]]) => ({ name, did: did + held, over }));
+    return { who, by: each.sort((a, b) => b.did - a.did), did: sum(each, (r) => r.did), over: sum(each, (r) => r.over) };
+  }).filter((r) => r.did + r.over > 0).sort((a, b) => b.did - a.did || b.over - a.over);
+  const byRaider = mended.length ? table(mended, '', (r) => el('span', 'heal-name', el('span', '', r.who ? named(r.who) : 'Pets and others')), (r) => (WDW.CLASSES[shown.classes[r.who]] || {}).color,
+    (r) => ({ name: r.who ? WDW.displayName(r.who) : 'Pets and others', line: `${whole(Math.round(r.did))} healed and absorbed${r.over ? `, and ${whole(Math.round(r.over))} more while already full` : ''}. ${r.by.filter((x) => x.did).slice(0, 5).map((x) => `${x.name} ${whole(Math.round(x.did))}`).join(', ')}` }))
+    : [el('p', 'note', 'This raid was read before the page kept who was healed. Read its log again to see it.')];
   const says = [`${each(healed)} healed`, ...(held ? [`${each(held)} absorbed`] : [])].join(' and ') + ' a second';
-  return [el('div', 'graded wide heals', el('h5', 'part', 'Healing', el('span', 'note', `${says}. ${percent(over / (healed + over || 1))} of the healing cast was overhealing`)),
-    el('div', 'heal heal-head', el('span', '', ''), el('span', '', ''), el('span', '', 'A second'), el('span', '', 'Share'), el('span', '', 'Overheal')), ...rows.map(line),
+  return [el('div', 'graded wide heals', el('h5', 'part', 'Healing', el('span', 'note', `${says}. ${percent(over / (healed + over || 1))} of the healing cast was overhealing`)), ...bySpell,
+    el('h5', 'part', 'Healing by target'), ...byRaider,
     el('p', 'note', 'The pale end of a bar is overhealing. It is shown, never graded: two healers often land on the same raider.'))];
 }
 
@@ -1207,6 +1230,15 @@ function raiderFight(raider, index) {
   // The finisher's presses share a row with its hits.
   const finisher = !low && WDW.FINISHER.test(strike) && sheet.strikes.all(look).length > 0, [below, ...more] = (finisher || low ? [undefined] : drawn.filter(struck).map(draws));
   const strikes = finisher ? blocksLane(look, sheet, drawn.find(struck)) : low ? [] : hitsLane(look, sheet, below, behind), bars = [...(strikes.length ? strikes : below ? [below] : []), ...more, ...drawn.filter((bar) => (low || !struck(bar)) && !isBig(bar) && !behind.includes(bar) && !tucked.includes(bar)).map(hosted)];
+  // A holy priest's death, and what was left of them after it.
+  if (look.spirits.length) {
+    const box = colored(track(look, 'proc'), { name: 'Spirit of Redemption', spells: [], hue: '#e8cf7a' });
+    for (const [a, b] of look.spirits) {
+      const heals = look.mine.filter((c) => c.t > a && c.t <= b && !WDW.SPELLS[c.spell]).length;
+      box.append(piece('up', a, b, detail.seconds, 'Spirit of Redemption', `Died at ${clock(a)}, and pressed ${heals} spell${heals === 1 ? '' : 's'} as a spirit until ${clock(b)}`));
+    }
+    bars.push(lane('Spirit of Redemption', `died ${look.spirits.map(([a]) => clock(a)).join(', ')}`, box, "A holy priest who dies can heal on for 15 seconds. That time isn't graded"));
+  }
   const near = nearLanes(look, sheet), energy = sheet.className === 'Rogue' || sheet.key === 'cat' ? [...energyLane(look), ...(sheet.key === 'cat' ? manaLane(look, true) : [])] : sheet.className === 'Warrior' || sheet.key === 'bear' ? rageLane(look) : manaLane(look, false, sheet.className === 'Warlock');
   const big = [...drawn.filter((bar) => isBig(bar) && !struck(bar) && !isItem(bar)), ...rest].map(draws);
   // What they drank, ate and threw: the sheet's rows, then whatever those leave out.
