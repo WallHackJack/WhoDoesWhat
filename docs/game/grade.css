@@ -7,3 +7,9 @@
 #card .tips{max-width:620px;padding:5px 14px;border-radius:6px;background:#05030ad9;font:500 16px/1.4 system-ui,sans-serif;color:#dfe3ec;margin:0}
 #procs{display:flex;gap:8px;transform:translate(-100%,-100%)}#procs>div{position:relative;width:var(--k);height:var(--k);border-radius:6px;outline:2px solid var(--c);box-shadow:0 0 14px var(--c);background:center/cover;border:1px solid #000}#procs>div::after{content:"";position:absolute;inset:0;border-radius:5px;background:conic-gradient(#0000 calc(var(--used,0)*1turn),#000b 0);transform:scaleX(-1)}
 #procs>div.new{animation:pop .3s ease-out}@keyframes pop{from{transform:scale(1.7);opacity:.3}}
+/* Awards (awards.js): teal for a mechanic handled, pink for bad luck; tips keep their grey, procs their own colors. */
+.asked{--a:#4fe3c1}.luck{--a:#ff8ad8}
+#tags{position:absolute;display:grid;gap:4px;justify-items:start;pointer-events:none}#tags p,.awards li{margin:0;border:1px solid color-mix(in srgb,var(--a) 55%,#000);background:color-mix(in srgb,var(--a) 14%,#07060ce0);border-radius:16px}
+#tags p{padding:3px 11px;font:600 14px/1.35 system-ui,sans-serif;color:var(--a);white-space:nowrap;animation:tag .25s ease-out}@keyframes tag{from{transform:translateY(8px);opacity:0}}
+.awards{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:2px 0 6px;padding:0;max-width:860px}.awards li{padding:6px 16px;font:500 15px/1.4 system-ui,sans-serif;color:#dfe3ec}.awards b{color:var(--a);margin-right:9px}
+@media (prefers-reduced-motion:reduce){#tags p{animation:none}}

@@ -40,7 +40,7 @@ const BARS = [
 ];
 
 G.SPECS.subtlety = {
-  id: 'subtlety', cls: 'Rogue', spec: 'Subtlety', role: 'melee', body: 'leather', race: 'Night Elf', hp: 7178, gcd: 1, points: true, power: 'energy', powers: { energy: { max: 100, start: 100, gain: 10, label: 'Energy' } },
+  id: 'subtlety', woes: { 'Ghostly Strike': 'Ghosted', 'Garrote': 'Slipped wire' }, cls: 'Rogue', spec: 'Subtlety', role: 'melee', body: 'leather', race: 'Night Elf', hp: 7178, gcd: 1, points: true, power: 'energy', powers: { energy: { max: 100, start: 100, gain: 10, label: 'Energy' } },
   abilities: A, bars: BARS, watch: WATCH, late: ['../replay/spec-rogue.js'], SHARE, called: { 'Thistle Tea': 'Restore Energy' }, pics: { 'Instant Poison VI': 11337, 'Deadly Poison IV': 11354 },
   dots: [['hemo', 16511], ['garrote', 11290], ['rupture', 11275], ['mark', 1325758], ['deadly', 11354]],
   ready: (P) => [P.buffs['Ghostly Strike'] && ['Garrote without stealth', 'Garrote', '#c9b8ff', P.buffs['Ghostly Strike']], P.knife && ['Next finisher costs 10 less', 'Shank', '#ffd23c', null]].filter(Boolean),
