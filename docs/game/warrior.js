@@ -9,7 +9,7 @@ const BATTLE = 'Battle Stance', DEFENSIVE = 'Defensive Stance', BERSERKER = 'Ber
 const SHOUT = 1.06; // what Battle Shout adds to every hit (its 163 attack power on top of about 2,300)
 // Rage: a main hand swing gives 3.46 for each second of its speed, an off hand swing half of that, a critical one twice.
 const RAGE = 3.46, HURT = .0123; // and this for each point of a spell's damage taken from a boss; a weapon's gives half
-const WEAPON = /^(Melee|Forceful Kick|Fan of Knives|Furious Smash)$/; // hits with a weapon or a fist
+const WEAPON = /^(Melee|Forceful Kick|Fan of Knives|Furious Smash|Crystal Breaker)$/; // hits with a weapon or a fist
 const LEAST = .2, EXECUTE = (extra) => (600 + 15 * extra) * .78; // 600 and 15 for each point of rage left, less the boss's armor
 
 // Beside what specs.js says of an ability: stance: the ones it can be used in. next: goes off with the next main hand swing. low: only under 20% health. near: not closer than this many yards.

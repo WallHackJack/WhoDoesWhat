@@ -12,6 +12,7 @@
 //   finale: true = view().draw goes on after the win instead of fading out, for a boss with an ending of its own.
 //   pace() = what the player's running is multiplied by, hang(i) = { y, inside } for a raider who hangs in the air, unseen if inside something. In dangers(), only: i = it is after raider i alone.
 // Holding the player: g.P.held = { to, why, y } = until then no running, no presses, no white hits; why = the red text (there is one without it), y = how high they hang. Deleting it lets them go, and they fall. A teammate: m.root = to.
+// Walking either of them somewhere (sayaad.js): hold them and move their x and z in tick(), with P.v or m.led as the speed and d growing by the steps. life(u) = the health of a boss, if they share it; stun(u, name, points) = true if that one stun, root or the like (immune: 1) works on u after all.
 // What it tells the awards (awards.js): g.asked(name, { to }) when something is put on or aimed at the player that makes them move: a fixate, a beam, a knife fan, a boulder. If nothing of that name has hit them by g.t = to, they handled it: a point on the grade, and an award.
 //   by: [names] = other hits that count as getting it wrong (ticks of a bleed never do). ok: () => true, false or null (null = it came to nothing), asked at `to`, for what isn't about being hit. one: true = not again while one of that name is open.
 //   lost: seconds = a root, a stun or the like that wasn't their own fault; living through it is enough. P.held and g.fear count by themselves, don't report those.
@@ -26,7 +27,7 @@ const BLAST = 10, POOL = 5.8, FAN = 10.5, BEAM = 3.5, TRAP = 4, HOP = 10, YOU = 
 // and five bleeds of 1,230, a beam 1,700 a second, a kick 970, the dark 142 a second, a Spirit's Sphere 475. A trap itself does nothing but root everybody within 4 yards for 6 seconds.
 
 (G.BOSSES = G.BOSSES || {}).sonya = {
-  // for healers (healing.js): live = what the game aims itself and so isn't taken from the log (or (calm) => that, calm = flawless or random), after = what is left on a raider who was hit
+  // for healers (healing.js): live = what the game aims itself and so isn't taken from the log (or (calm) => that, calm = flawless or random), sure = what of that nobody gets out of, so the other healers reckon with it, after = what is left on a raider who was hit
   live: /^(Shadow Barrage|Shadow Pool|Fan of Knives|Mark of the Raven)$/, after: { 'Fan of Knives': { n: 1150, every: 3, len: 15 } },
   enc: 3490, id: 'sonya', name: 'Sonya Darkhallow', raid: 'Barrow Deeps', files: ['fog.js'], reach: 6.5, plain: /Guardian/, dark: /^(Shadow|Mark of the Raven|Deepening)/, from: { 'Shadow Sphere': 'Spirit of Vengeance', 'Mark of the Raven': 'Guardian Effigy' },
   colors: { 'Shadow Barrage': '#e04dff', 'Enveloping Shadows': '#6a4dff', 'Fan of Knives': '#ff4a5e', 'Forceful Kick': '#ffb14a', 'Shadow Strike': '#b04dff' },
