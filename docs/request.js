@@ -1,6 +1,7 @@
 // Asking the guild for the combat logs that are missing. "Request Logs Link" on the guild totals
-// copies a link that names the raids: their zone, first pull and name, with the guild's. It all
-// stands behind the "#", which no server gets to see. Whoever opens it has one place to put all
+// copies a link that names the raids: their zone, first pull, name and icon, with the guild's, and who
+// was in them as what. Jack chose to have the names and roles in it for raids from Warcraft Logs as
+// well (Dec 31), and nothing else of theirs may be. It all stands behind the "#", which no server gets to see. Whoever opens it has one place to put all
 // their logs, which are sorted as by Mass import (mass.js), then saves a small file with the raids
 // asked for (`saveOwn` in totals.js), and sends that back. Their other raids can go along if they
 // say they were the guild's. The link also has when the raids began that whoever asks has a log of,
@@ -9,11 +10,11 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-const { el } = WDW, START = '#want=', MOST = 200;
+const { el } = WDW, START = '#want=', MOST = 200, MOST_HAD = 100;
 // The guild runs several groups at once in one zone, minutes apart, so only the same first pull is
 // surely the raid asked for. One a bit later may be another group's, or the right one from a log
 // begun late, which only whoever was there can say.
-const SAME_PULL = 60, SAME_NIGHT = 3 * 3600;
+const SAME_PULL = 60, SAME_NIGHT = 3 * 3600, LONGEST = 1900, ROLES = ['tank', 'healer', 'damage'];
 
 const toText = async (what) => {
   const bytes = await WDW.through(new TextEncoder().encode(JSON.stringify(what)), new CompressionStream('deflate-raw'));
@@ -23,18 +24,35 @@ const toWhat = async (text) => JSON.parse(new TextDecoder().decode(await WDW.thr
 
 // `raids` as kept.js has them, that need a log.
 WDW.requestLink = async function (guild, raids) {
-  // Any copy of the guild's raids that isn't from Warcraft Logs, the oldest first.
-  const had = WDW.keptGroups().filter((group) => group.some((r) => r.guild === guild) && !group.some((r) => raids.includes(r))).flat()
-    .filter((r) => r.kind !== 'need' && !r.brief && !WDW.isWcl(r) && !WDW.isDungeon(r)).sort((a, b) => a.at - b.at).slice(-MOST);
+  // Any copy that isn't from Warcraft Logs of the raids that are the guild's or say nothing of one,
+  // the oldest first. Only so many of the last, or the link would grow for good.
+  const had = WDW.keptGroups().filter((group) => group.every((r) => r.guild === undefined || r.guild === guild) && !group.some((r) => raids.includes(r))).flat()
+    .filter((r) => r.kind !== 'need' && !r.brief && !WDW.isWcl(r) && !WDW.isDungeon(r)).sort((a, b) => a.at - b.at).slice(-MOST_HAD);
   const zones = [...new Set([...raids, ...had].map((r) => r.zone))];
-  // Their times are each from the one before, which is shorter.
-  const what = { g: guild, z: zones, h: had.flatMap((r, i) => [zones.indexOf(r.zone), Math.round(r.at) - (i ? Math.round(had[i - 1].at) : 0)]), r: raids.map((r) => { const { name } = WDW.labelIn(r); return [zones.indexOf(r.zone), Math.round(r.at), ...(name ? [name] : [])]; }) };
-  return new URL('./' + START + await toText(what), document.baseURI).href;
+  const rosters = [];
+  for (const r of raids) rosters.push(await WDW.rosterFor(r.id));
+  // Discord takes 2,000 letters. The oldest raids go without raiders if they have to.
+  let whole = '', left = 0;
+  for (const i of [...raids.keys(), -1].sort((a, b) => (a < 0) - (b < 0) || raids[a].at - raids[b].at)) {
+    whole = await linkOf(guild, zones, had, raids, rosters);
+    if (whole.length <= LONGEST || i < 0) break;
+    if (rosters[i].length) { rosters[i] = []; left++; }
+  }
+  return { link: whole, left };
 };
+async function linkOf(guild, zones, had, raids, rosters) {
+  const names = [...new Set(rosters.flat().map(([name]) => name))];
+  // Each raider as a letter: their number among `names` and their role, from the one before.
+  const packed = (roster) => { let last = 0; return roster.map(([name, role]) => names.indexOf(name) * 3 + ROLES.indexOf(role)).sort((a, b) => a - b).map((n) => { const step = n - last; last = n; return String.fromCharCode(40 + step); }).join(''); };
+  // Their times are each from the one before, which is shorter.
+  const what = { g: guild, z: zones, h: had.flatMap((r, i) => [zones.indexOf(r.zone), Math.round(r.at) - (i ? Math.round(had[i - 1].at) : 0)]), n: names.join('|'), r: raids.map((r, i) => { const { name = '', icon = '' } = WDW.labelIn(r); return [zones.indexOf(r.zone), Math.round(r.at), name, icon, packed(rosters[i])]; }) };
+  return new URL('./' + START + await toText(what), document.baseURI).href;
+}
 async function readLink(text) {
-  const { g, z, r, h } = await toWhat(text), had = [];
+  const { g, z, r, h, n } = await toWhat(text), had = [], names = typeof n === 'string' ? n.split('|') : [];
+  const unpacked = (letters) => { let last = 0; return typeof letters !== 'string' ? [] : [...letters].slice(0, 100).map((c) => { last += c.charCodeAt(0) - 40; return [(names[Math.floor(last / 3)] || '').slice(0, 40), ROLES[last % 3]]; }).filter(([name, role]) => name && role).sort((a, b) => ROLES.indexOf(a[1]) - ROLES.indexOf(b[1]) || a[0].localeCompare(b[0])); };
   if (Array.isArray(h)) for (let i = 0, at = 0; i + 1 < h.length && had.length < MOST; i += 2) if (typeof z[h[i]] === 'string') had.push({ zone: z[h[i]], at: at += h[i + 1] });
-  const raids = r.slice(0, MOST).map(([zone, at, name]) => ({ zone: z[zone], at, ...WDW.labelIn({ name, guild: g }) }));
+  const raids = r.slice(0, MOST).map(([zone, at, name, icon, roster]) => ({ zone: z[zone], at, ...WDW.labelIn({ name, icon, guild: g }), roster: unpacked(roster) }));
   if (!raids.length || !raids.every((raid) => typeof raid.zone === 'string' && raid.zone.length < 80 && Number.isFinite(raid.at))) throw new Error('no raids');
   return { guild: WDW.labelIn({ guild: g }).guild || '', raids: raids.sort((a, b) => b.at - a.at), had };
 }
@@ -58,10 +76,18 @@ const isAsked = (raid) => asked.raids.some((one) => answers(one)(raid));
 // The visitor's other raids that may be the guild's, newest first: not a pug, nor another guild's,
 // nor one that whoever asks has.
 const others = () => (asked.guild ? WDW.ownRaids(asked.guild, (raid) => (raid.guild === undefined || raid.guild === asked.guild) && !isAsked(raid) && !asked.had.some((one) => isSame(one)(raid))).reverse() : []);
-// Which of them to send, where the visitor said: { id: true or false }. Else those of the guild, by
-// their mark or, once a raid of theirs is there to go by, by who was in it.
-let sent = {};
-const goes = (raid) => sent[raid.id] ?? (raid.guild === asked.guild || WDW.guessGuild(raid.who) === asked.guild);
+// Which of them to send, where the visitor said: { id: true or false }. Else only those picked in
+// the window of Mass import since the page opened: nobody asked for the ones that were there before.
+let sent = {}, before = new Set();
+const goes = (raid) => sent[raid.id] ?? (raid.guild === asked.guild && !before.has(raid.id));
+// What a raid just read ({ zone, pulls }) is to the request, for that window: 'had' by whoever asks,
+// 'maybe' one asked for, or 'other'. Null while nothing is asked for.
+WDW.askedFor = (one) => {
+  if (!asked) return null;
+  const raid = { zone: one.zone, at: one.pulls[0][1], kind: 'log' };
+  return asked.had.some((other) => isSame(other)(raid)) ? 'had' : asked.raids.some((other) => near(other, raid, -SAME_PULL, SAME_NIGHT)) ? 'maybe' : 'other';
+};
+WDW.askedBy = () => (asked ? asked.guild : '');
 const toSend = () => { const more = others().filter(goes).map((r) => r.id); return WDW.ownRaids(asked.guild, (raid) => isAsked(raid) || more.includes(raid.id)); };
 // What else could be `one`: a raid later that night that isn't another one
 // asked for, nor goes by another name.
@@ -74,12 +100,32 @@ function asking(one, raid) {
   return el('p', '', `Your log has ${WDW.raidName({ label: raid, zone: raid.zone })} from ${clock(raid.at)} that night. Is it this raid, logged late, and not another group's? `, button);
 }
 
+// The name whose raids are looked for, '' for none. Accents and capitals don't matter.
+let me = '';
+const plainly = (name) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const isMe = (name) => plainly(name).includes(me);
+// Of a zone's bosses, the last one's face goes for a raid nobody gave an icon.
+const FACES = [[/Barrow/, 3490], [/Hyjal/, 3349], [/Onyxia/, 1084]];
+const iconFor = (one) => { const face = (FACES.find(([zone]) => zone.test(one.zone)) || [])[1]; return WDW.keptIcon(one.icon || (one.pulls || []).length ? { pulls: [], ...one } : { icon: 'boss:' + face, pulls: [] }, 40); };
+// A raid as both lists show it: `status` at the right, `roster` in two columns.
+function raidCard(one, roster, status, ...first) {
+  const list = el('ul', 'roster', ...roster.map(([name, role]) => {
+    const img = el('img');
+    Object.assign(img, { src: `art/ui/${role}.webp`, alt: { tank: 'Tank', healer: 'Healer', damage: 'Damage' }[role], width: 14, height: 14 });
+    return el('li', me && isMe(name) ? 'me' : '', img, el('span', '', name));
+  }));
+  list.style.setProperty('--rows', Math.ceil(roster.length / 2));
+  return [...first, iconFor(one), el('div', 'what', el('b', '', WDW.raidName({ label: one, zone: one.zone })), el('small', '', dayOf(one))), ...(roster.length ? [list] : []), el('span', 'status', status)];
+}
+// Greyed out: a raid that says who was there, without the name looked for.
+const away = (roster) => (me && roster.length && !roster.some(([name]) => isMe(name)) ? 'away' : '');
+
 function offered(raid) {
   const tick = el('input');
   Object.assign(tick, { type: 'checkbox', checked: goes(raid), id: 'more-' + raid.id });
   tick.addEventListener('change', () => { sent[raid.id] = tick.checked; ready(); });
-  return el('li', '', el('label', '', tick, el('b', '', WDW.raidName({ label: raid, zone: raid.zone })), el('small', '', dayOf(raid)),
-    el('span', '', [raid.kills && `${raid.kills} ${raid.kills === 1 ? 'kill' : 'kills'}`, raid.wipes && `${raid.wipes} ${raid.wipes === 1 ? 'wipe' : 'wipes'}`].filter(Boolean).join(', '))));
+  const roster = raid.roster || [];
+  return el('li', away(roster), el('label', 'raid', ...raidCard(raid, roster, [raid.kills && `${raid.kills} ${raid.kills === 1 ? 'kill' : 'kills'}`, raid.wipes && `${raid.wipes} ${raid.wipes === 1 ? 'wipe' : 'wipes'}`].filter(Boolean).join(', '), tick)));
 }
 const dayOf = (one) => new Date(one.at * 1000).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -87,24 +133,38 @@ const dayOf = (one) => new Date(one.at * 1000).toLocaleString([], { weekday: 'sh
 function ready() {
   const there = WDW.keptGroups().flat(), n = asked.raids.length, have = asked.raids.filter((one) => there.some(answers(one))).length, rest = others(), more = rest.filter(goes).length, all = have + more;
   $('wanted-send').hidden = !all;
-  $('wanted-ready').textContent = `${all === 1 ? 'One raid is' : `${all} raids are`} ready to send back${more ? (have ? `: ${have} asked for and ${more} more` : ', though none that was asked for') : ''}${have < n ? '. Got more logs? Add them first' : ''}.${more < rest.length ? ' Any others from the guild can be ticked below.' : ''}`;
+  $('wanted-ready').textContent = `${all === 1 ? 'One raid is' : `${all} raids are`} ready to send back${more ? (have ? `: ${have} asked for and ${more} more` : ', though none that was asked for') : ''}${have < n ? '. Got more logs? Add them first' : ''}.`;
+  $('wanted-more').hidden = !rest.length;
+  $('wanted-more-title').textContent = `You also have ${rest.length} other raid${rest.length === 1 ? '' : 's'}${more ? `, ${more} of them in the file` : ''}`;
 }
 
 function draw() {
   if (!asked) return;
-  const there = WDW.keptGroups().flat(), rows = asked.raids.map((one) => [one, there.some(answers(one))]);
+  const there = WDW.keptGroups().flat(), rows = asked.raids.map((one) => { const mine = there.find(answers(one)); return [one, !!mine, mine && mine.roster && mine.roster.length ? mine.roster : one.roster]; });
   const have = rows.filter(([, is]) => is).length, n = rows.length;
   const guild = asked.guild ? `<${asked.guild}>` : 'Your guild';
   $('wanted-title').textContent = `${guild} is missing ${n === 1 ? 'a combat log' : `${n} combat logs`}`;
   $('wanted-count').textContent = have ? `Raids asked for, ${have} of ${n} found` : 'Raids asked for';
-  $('wanted-list').replaceChildren(...rows.map(([one, is]) => el('li', is ? 'found' : '', el('b', '', WDW.raidName({ label: one, zone: one.zone })),
-    el('small', '', dayOf(one)), el('span', '', is ? 'Found' : 'Needs a log'), ...(is ? [] : maybe(one, there).map((raid) => asking(one, raid))))));
-  const more = others(), had = WDW.ownRaids(asked.guild, (raid) => !isAsked(raid) && asked.had.some((one) => isSame(one)(raid))).length;
-  $('wanted-more').hidden = !more.length && !had;
-  $('wanted-more-title').textContent = more.length ? `Other raids in your logs (${more.length})` : 'Other raids in your logs';
-  $('wanted-more-note').textContent = [more.length && `Tick the ones that were ${guild} raids and they go in the file too.`, had && `${had}${more.length ? ' more' : ''} ${had === 1 ? "isn't" : "aren't"} needed: whoever sent the link has ${had === 1 ? 'it' : 'them'} already.`].filter(Boolean).join(' ');
+  $('wanted-list').replaceChildren(...rows.map(([one, is, roster]) => el('li', `raid ${is ? 'found' : ''} ${away(roster)}`, ...raidCard(one, roster, is ? 'Found' : 'Needs a log'), ...(is ? [] : maybe(one, there).map((raid) => asking(one, raid))))));
+  const more = others();
+  $('wanted-more-note').textContent = `Nobody asked for these. Tick any that were ${guild} raids to send them too.`;
   $('wanted-more-list').replaceChildren(...more.map(offered));
+  // Of all that are listed.
+  const all = [...rows.map(([, , roster]) => roster), ...more.map((raid) => raid.roster || [])], known = all.filter((roster) => roster.length), silent = all.length - known.length;
+  $('wanted-find').hidden = !known.length;
+  $('wanted-go').textContent = me ? 'Show all' : 'Find my raids';
+  $('wanted-mine').textContent = me ? `In ${known.filter((roster) => !away(roster)).length} of ${known.length}${silent ? `. ${silent} more ${silent === 1 ? "doesn't" : "don't"} say who was there` : ''}` : '';
   ready();
+  fillIn(there.filter((raid) => isLog(raid) && !raid.roster && (isAsked(raid) || more.includes(raid))));
+}
+// Works out who was in the raids read here, then shows them.
+let filling = false;
+async function fillIn(list) {
+  if (filling || !list.length) return;
+  filling = true;
+  for (const raid of list) await WDW.rosterFor(raid.id);
+  filling = false;
+  draw();
 }
 
 WDW.openRequest = async function (hash) {
@@ -115,9 +175,12 @@ WDW.openRequest = async function (hash) {
   address = hash;
   said = {};
   sent = {};
+  before = new Set(WDW.keptGroups().flat().map((raid) => raid.id));
+  $('wanted-more').open = false;
+  me = $('wanted-me').value = '';
   document.body.classList.add('wanted');
   // They are in the list as well, by name, which is how Mass import knows they are needed.
-  await WDW.keepNeeded(asked.raids.map((raid) => ({ ...raid, codes: [] })));
+  await WDW.keepNeeded(asked.raids.map(({ roster, ...raid }) => ({ ...raid, codes: [] })));
   draw();
   return '';
 };
@@ -128,6 +191,15 @@ $('wanted-files').addEventListener('change', (e) => {
   e.target.value = '';
   if (files.length) WDW.reading.importMany(files);
 });
+// The button looks for the name, or stops once it is what is shown.
+$('wanted-find').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = plainly($('wanted-me').value);
+  if (me && name === me) $('wanted-me').value = me = ''; else me = name;
+  draw();
+  if (!me) $('wanted-me').focus();
+});
+$('wanted-me').addEventListener('input', () => { $('wanted-go').textContent = me && plainly($('wanted-me').value) === me ? 'Show all' : 'Find my raids'; });
 $('wanted-how').addEventListener('click', () => $('how').click());
 $('wanted-save').addEventListener('click', async () => {
   const button = $('wanted-save'), { guild } = asked, ids = toSend().map((r) => r.id);

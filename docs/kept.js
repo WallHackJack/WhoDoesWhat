@@ -249,6 +249,18 @@ WDW.pricedRaid = async (id, copper) => {
   const raid = raids.find((r) => r.id === id);
   if (raid && raid.copper !== copper) { await amend(raid, { copper }); draw(); }
 };
+// Who was in one and what as (`rosterOf` in tempo.js), worked out once and kept with it. Empty where
+// that can't be told.
+WDW.rosterFor = async function (id) {
+  const raid = raids.find((r) => r.id === id);
+  if (!raid || raid.kind === 'need') return [];
+  if (!raid.roster) {
+    let roster = [];
+    try { roster = WDW.rosterOf((await WDW.unpackRaid(await bytesOf(id))).result); } catch (e) { console.warn(e); }
+    await amend(raid, { roster });
+  }
+  return raid.roster;
+};
 WDW.keptBytes = bytesOf;
 // Every raid once, as its copies, the best first.
 WDW.keptGroups = () => grouped();

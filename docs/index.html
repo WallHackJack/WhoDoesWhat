@@ -7,12 +7,12 @@
 <meta name="referrer" content="no-referrer">
 <title>WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=198">
-<link rel="stylesheet" href="tempo.css?v=198">
-<link rel="stylesheet" href="mechanics.css?v=198">
-<link rel="stylesheet" href="ready.css?v=198">
-<link rel="stylesheet" href="enchants.css?v=198">
-<link rel="stylesheet" href="totals.css?v=198">
+<link rel="stylesheet" href="style.css?v=199">
+<link rel="stylesheet" href="tempo.css?v=199">
+<link rel="stylesheet" href="mechanics.css?v=199">
+<link rel="stylesheet" href="ready.css?v=199">
+<link rel="stylesheet" href="enchants.css?v=199">
+<link rel="stylesheet" href="totals.css?v=199">
 </head>
 <body>
 <!-- Stays at the top once there is a raid. -->
@@ -83,12 +83,17 @@
       <button id="wanted-save" type="button">Save the file to send back</button>
     </div>
     <h3 id="wanted-count"></h3>
+    <form id="wanted-find" hidden>
+      <input type="text" id="wanted-me" placeholder="My raider's name" aria-label="My raider's name" maxlength="40" autocomplete="off" spellcheck="false">
+      <button id="wanted-go" class="quiet" type="submit">Find my raids</button>
+      <span id="wanted-mine" class="note" role="status"></span>
+    </form>
     <ul id="wanted-list"></ul>
-    <div id="wanted-more" hidden>
-      <h3 id="wanted-more-title"></h3>
+    <details id="wanted-more" hidden>
+      <summary id="wanted-more-title"></summary>
       <p id="wanted-more-note" class="note"></p>
       <ul id="wanted-more-list"></ul>
-    </div>
+    </details>
   </section>
 
   <section class="sources" id="sources" aria-label="Where to read from">
@@ -237,38 +242,38 @@
   </footer>
 </main>
 <!-- Raise every v= with each change, here and in about.html, or browsers mix old files with new ones for ten minutes. -->
-<script src="items.js?v=198"></script>
-<script src="recipes.js?v=198"></script>
-<script src="prices.js?v=198"></script>
-<script src="bosses.js?v=198"></script>
-<script src="classes.js?v=198"></script>
-<script src="fights.js?v=198"></script>
-<script src="lanes.js?v=198"></script>
-<script src="spells.js?v=198"></script>
-<script src="abilities.js?v=198"></script>
-<script src="marks.js?v=198"></script>
-<script src="sheets.js?v=198"></script>
-<script src="specs.js?v=198"></script>
-<script src="raid.js?v=198"></script>
-<script src="wcl.js?v=198"></script>
-<script src="share.js?v=198"></script>
-<script src="squeeze.js?v=198"></script>
-<script src="save.js?v=198"></script>
-<script src="tips.js?v=198"></script>
-<script src="tooltip.js?v=198"></script>
-<script src="report.js?v=198"></script>
-<script src="kept.js?v=198"></script>
-<script src="mechanics.js?v=198"></script>
-<script src="ready.js?v=198"></script>
-<script src="tempo.js?v=198"></script>
-<script src="gear.js?v=198"></script>
-<script src="enchants.js?v=198"></script>
-<script src="stats.js?v=198"></script>
-<script src="totals.js?v=198"></script>
-<script src="request.js?v=198"></script>
-<script src="counter.js?v=198"></script>
-<script src="ingame.js?v=198"></script>
-<script src="app.js?v=198"></script>
-<script src="mass.js?v=198"></script>
+<script src="items.js?v=199"></script>
+<script src="recipes.js?v=199"></script>
+<script src="prices.js?v=199"></script>
+<script src="bosses.js?v=199"></script>
+<script src="classes.js?v=199"></script>
+<script src="fights.js?v=199"></script>
+<script src="lanes.js?v=199"></script>
+<script src="spells.js?v=199"></script>
+<script src="abilities.js?v=199"></script>
+<script src="marks.js?v=199"></script>
+<script src="sheets.js?v=199"></script>
+<script src="specs.js?v=199"></script>
+<script src="raid.js?v=199"></script>
+<script src="wcl.js?v=199"></script>
+<script src="share.js?v=199"></script>
+<script src="squeeze.js?v=199"></script>
+<script src="save.js?v=199"></script>
+<script src="tips.js?v=199"></script>
+<script src="tooltip.js?v=199"></script>
+<script src="report.js?v=199"></script>
+<script src="kept.js?v=199"></script>
+<script src="mechanics.js?v=199"></script>
+<script src="ready.js?v=199"></script>
+<script src="tempo.js?v=199"></script>
+<script src="gear.js?v=199"></script>
+<script src="enchants.js?v=199"></script>
+<script src="stats.js?v=199"></script>
+<script src="totals.js?v=199"></script>
+<script src="request.js?v=199"></script>
+<script src="counter.js?v=199"></script>
+<script src="ingame.js?v=199"></script>
+<script src="app.js?v=199"></script>
+<script src="mass.js?v=199"></script>
 </body>
 </html>

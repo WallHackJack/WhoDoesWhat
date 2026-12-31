@@ -56,21 +56,35 @@
 #wanted-send { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; margin-top: 16px; padding: 12px 16px; background: var(--panel); border: 1px solid var(--gold); border-radius: 6px; }
 #wanted-send[hidden] { display: none; }
 #wanted-list { margin: 0; padding: 0; list-style: none; }
-#wanted-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto 110px; gap: 12px; align-items: baseline; margin-bottom: 4px; padding: 8px 12px; background: var(--panel); border-left: 3px solid #ffb74d; }
-#wanted-list b { font-weight: 400; }
-#wanted-list small { color: var(--soft); }
-#wanted-list span { text-align: right; color: #ffb74d; }
-#wanted-list p { grid-column: 1 / -1; font-size: 14px; color: var(--soft); }
-#wanted-list p button { margin-left: 6px; padding: 2px 10px; font-size: 14px; }
-#wanted-list .found { border-color: var(--kill); }
-#wanted-list .found span { color: var(--kill); }
-#wanted-more .note { margin-bottom: 8px; }
+#wanted .raid { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 340px) 124px; gap: 6px 14px; align-items: start; margin-bottom: 6px; padding: 10px 12px; background: var(--panel); border-left: 3px solid #ffb74d; }
+#wanted .raid .face, #wanted .raid .face img { width: 40px; height: 40px; margin: 0; }
+#wanted .what b, #wanted .what small { display: block; }
+#wanted .what small { color: var(--soft); }
+#wanted .status { grid-column: -2; text-align: right; color: #ffb74d; }
+#wanted .found { border-color: var(--kill); }
+#wanted .found .status { color: var(--kill); }
+#wanted .roster { display: grid; grid-auto-flow: column; grid-template: repeat(var(--rows), auto) / repeat(2, minmax(0, 1fr)); gap: 1px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 18px; }
+#wanted .roster li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#wanted .roster span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wanted .roster .me { color: var(--gold); font-weight: 600; }
+#wanted .raid > p { grid-column: 1 / -1; font-size: 14px; color: var(--soft); }
+#wanted .raid > p button { margin-left: 6px; padding: 2px 10px; font-size: 14px; }
+/* A raid the name looked for wasn't in. */
+#wanted .raid.away, #wanted .away > .raid { border-color: var(--line); }
+#wanted .raid.away > *, #wanted .away > .raid > * { opacity: .35; filter: grayscale(1); }
+#wanted .raid.away::after, #wanted .away > .raid::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(135deg, #ffffff12 0 3px, transparent 3px 8px); }
+#wanted-find { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 10px; }
+#wanted-find[hidden] { display: none; }
+#wanted-find input { flex: 0 1 260px; width: auto; margin: 0; }
+#wanted-find button { margin: 0; }
+#wanted-more { margin-top: 20px; }
+#wanted-more summary { width: fit-content; color: var(--soft); cursor: pointer; }
+#wanted-more .note { margin: 8px 0; }
 #wanted-more-list { margin: 0; padding: 0; list-style: none; }
-#wanted-more-list label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 140px; gap: 12px; align-items: baseline; margin-bottom: 4px; padding: 8px 12px; background: var(--panel); border-left: 3px solid var(--line); cursor: pointer; }
-#wanted-more-list label:hover { background: var(--raised); }
-#wanted-more-list b { font-weight: 400; }
-#wanted-more-list small, #wanted-more-list span { color: var(--soft); }
-#wanted-more-list span { text-align: right; }
+#wanted .raid:has(> input) { grid-template-columns: 16px 40px minmax(0, 1fr) minmax(0, 340px) 124px; border-color: var(--line); cursor: pointer; }
+#wanted .raid > input { margin: 12px 0 0; }
+#wanted label.raid:hover { background: var(--raised); }
+#wanted-more-list .status { color: var(--soft); }
 
 @media (max-width: 860px) {
   .tallied .row:first-of-type { grid-template-columns: 1fr auto auto; }
@@ -84,10 +98,9 @@
   .counted .pulls { display: none; }
   #to-totals { display: none; }
   .asking { flex-direction: column; align-items: stretch; }
-  #wanted-list li { grid-template-columns: minmax(0, 1fr) auto; }
-  #wanted-list small { grid-row: 2; grid-column: 1 / -1; }
-  #wanted-more-list label { grid-template-columns: auto minmax(0, 1fr) auto; }
-  #wanted-more-list small { grid-row: 2; grid-column: 2 / -1; }
+  #wanted .raid { grid-template-columns: 40px minmax(0, 1fr) auto; }
+  #wanted .raid:has(> input) { grid-template-columns: 16px 40px minmax(0, 1fr) auto; }
+  #wanted .roster { grid-row: 2; grid-column: 1 / -1; }
 }
 #guild .all { display: block; margin: 10px auto 0; }
 .plainly { padding: 0; font: inherit; color: var(--gold); text-decoration: underline; background: none; border: 0; box-shadow: none; text-shadow: none; }

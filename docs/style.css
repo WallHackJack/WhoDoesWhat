@@ -261,6 +261,10 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 #mass .actions { margin-top: 16px; }
 #mass-list { overflow-y: auto; min-height: 0; margin: 4px -8px 0; padding: 0 8px; }
 .mass-head { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; margin-top: 16px; cursor: pointer; }
+.mass-more { margin-top: 16px; }
+.mass-more summary { padding-left: 8px; color: var(--soft); cursor: pointer; }
+.mass-more .mass-head { grid-template-columns: 34px 0 minmax(0, 1fr); margin-top: 6px; }
+.mass-more .mass-head small { grid-column: 3; }
 .mass-head h3 { margin: 0; font-size: 17px; font-weight: 600; color: var(--gold); }
 .mass-head small { grid-column: 2; font-size: 13px; color: var(--soft); }
 .mass-row { display: grid; grid-template-columns: 34px 36px minmax(0, 1fr) 76px 170px; gap: 0 10px; align-items: center; min-height: 44px; margin-top: 2px; padding: 3px 8px 3px 0; opacity: .6; }

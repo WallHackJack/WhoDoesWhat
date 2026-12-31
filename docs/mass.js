@@ -186,9 +186,12 @@ const when = (at) => new Date(at * 1000).toLocaleString([], { weekday: 'short', 
 const plain = (zone) => zone.replace(/^The /, '');
 
 // The window. Resolves to the raids picked, with a `guild` each where one was set, or null.
+// On the page that asks for logs (request.js), the raids nobody asked for stand folded and unticked,
+// without those that whoever asks has.
 function choose(found, dungeons) {
-  const box = $('mass'), sorted = [...found].sort((a, b) => b.pulls[0][1] - a.pulls[0][1]);
-  const names = new Set(WDW.keptGuilds()), selects = [];
+  const by = WDW.askedBy(), isNew = (one) => !one.had && !one.copies.length, had = found.filter((one) => isNew(one) && WDW.askedFor(one) === 'had');
+  const box = $('mass'), sorted = found.filter((one) => !had.includes(one)).sort((a, b) => b.pulls[0][1] - a.pulls[0][1]);
+  const names = new Set([...WDW.keptGuilds(), ...(by ? [by] : [])]), selects = [];
   const fill = (select, value) => {
     select.replaceChildren(new Option('No guild set', ''), ...[...names].map((name) => new Option(`<${name}>`, '=' + name)), new Option('Pug', 'pug'), new Option('Another guild…', '+'));
     select.value = value;
@@ -197,8 +200,10 @@ function choose(found, dungeons) {
     const set = one.copies.map((c) => c.raid.guild).find((guild) => guild !== undefined);
     if (set !== undefined) return el('span', 'mass-guild', set ? `<${set}>` : 'Pug');
     if (one.had) return el('span', 'mass-guild');
-    const select = el('select'), other = el('input'), guess = WDW.guessGuild(one.people);
+    const select = el('select'), other = el('input');
+    let guess = WDW.guessGuild(one.people);
     select.setAttribute('aria-label', 'Guild');
+    if (by && !guess && WDW.askedFor(one) === 'other') guess = by;
     fill(select, guess ? '=' + guess : '');
     selects.push(select);
     Object.assign(other, { type: 'text', maxLength: 40, placeholder: 'Guild name', hidden: true, autocomplete: 'off', spellcheck: false });
@@ -222,7 +227,10 @@ function choose(found, dungeons) {
 
   const parts = [
     ['Raids that need this log', 'In your list already, but only from Warcraft Logs, only by name, without all their bosses, or read by an older version of this site. They keep their name, guild and icon.', (one) => !one.had && one.copies.length],
-    ['New raids', 'The guild is a guess, from who was in your other raids.', (one) => !one.had && !one.copies.length],
+    ...(WDW.requestHash() ? [
+      ['Maybe asked for', 'From the same night as one of those, but begun later.', (one) => isNew(one) && WDW.askedFor(one) === 'maybe'],
+      ['Other raids in these logs', `Nobody asked for these. Tick any that were ${by ? `<${by}>` : 'guild'} raids to send them too.`, (one) => isNew(one) && WDW.askedFor(one) === 'other', true],
+    ] : [['New raids', 'The guild is a guess, from who was in your other raids.', isNew]]),
     ['Raids you already have', 'From a combat log, with the same bosses. Tick one to read it again with the latest changes to this site.', (one) => one.had],
   ];
   const ticks = [];
@@ -232,32 +240,36 @@ function choose(found, dungeons) {
     $('mass-add').disabled = !n;
   };
   const list = [];
-  for (const [title, says, is] of parts) {
+  for (const [title, says, is, folded] of parts) {
     const mine = sorted.filter(is);
     if (!mine.length) continue;
     const every = el('input'), own = [];
     every.type = 'checkbox';
     const sum = () => { const n = own.filter((t) => t.checked).length; every.checked = n === own.length; every.indeterminate = n > 0 && n < own.length; count(); };
     every.addEventListener('change', () => { for (const t of own) t.checked = every.checked; sum(); });
-    list.push(el('label', 'mass-head', every, el('h3', '', `${title} (${mine.length})`), el('small', '', says)));
+    const heading = `${title} (${mine.length})`, rows = folded ? el('details', 'mass-more', el('summary', '', heading)) : null, put = (row) => { if (rows) rows.append(row); else list.push(row); };
+    if (rows) list.push(rows);
+    put(el('label', 'mass-head', every, folded ? el('span') : el('h3', '', heading), el('small', '', says)));
     mine.forEach((one) => {
       const tick = el('input'), kills = one.pulls.filter((p) => p[2]).length, wipes = one.pulls.length - kills, top = (one.copies[0] || {}).raid;
-      Object.assign(tick, { type: 'checkbox', checked: !one.had, id: 'mass-' + ticks.length });
+      Object.assign(tick, { type: 'checkbox', checked: !one.had && !folded, id: 'mass-' + ticks.length });
       tick.addEventListener('change', sum);
       own.push(tick);
       ticks.push([tick, one]);
       const name = el('label', '', el('b', '', top && top.name || plain(one.zone)), el('small', '', `${top && top.name ? plain(one.zone) + ' · ' : ''}${when(one.pulls[0][1])}`));
       name.htmlFor = tick.id;
       name.title = one.logs.map((log) => log.file.name).join('\n');
-      list.push(el('div', 'mass-row', tick, top ? WDW.keptIcon(top, 36) : WDW.faceOf((one.pulls.findLast((p) => p[2]) || one.pulls.at(-1))[0]), name,
+      put(el('div', 'mass-row', tick, top ? WDW.keptIcon(top, 36) : WDW.faceOf((one.pulls.findLast((p) => p[2]) || one.pulls.at(-1))[0]), name,
         el('span', '', ...(kills ? [el('i', '', `${kills} K`)] : [el('i')]), ...(wipes ? [el('i', '', `${wipes} W`)] : [])), guildOf(one)));
     });
     // Drawn before its ticks were known.
     sum();
   }
   $('mass-list').replaceChildren(...list);
-  $('mass-note').textContent = dungeons ? `${dungeons} dungeon${dungeons > 1 ? 's were' : ' was'} left out: only the Barrow Deeps, Hyjal Summit and Onyxia's Lair are added here. To see one, choose its log by itself.` : '';
-  $('mass-note').hidden = !dungeons;
+  $('mass-note').textContent = [WDW.requestHash() && !sorted.some((one) => !isNew(one) || WDW.askedFor(one) === 'maybe') && 'None of the raids asked for are in these logs.',
+    had.length && `${had.length} raid${had.length > 1 ? 's were' : ' was'} left out: whoever sent the link has ${had.length > 1 ? 'them' : 'it'} already.`,
+    dungeons && `${dungeons} dungeon${dungeons > 1 ? 's were' : ' was'} left out: only the Barrow Deeps, Hyjal Summit and Onyxia's Lair are added here. To see one, choose its log by itself.`].filter(Boolean).join(' ');
+  $('mass-note').hidden = !$('mass-note').textContent;
   count();
   box.returnValue = '';
   box.showModal();

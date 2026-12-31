@@ -38,6 +38,24 @@ WDW.gradedRaiders = function (result) {
   return out.sort((a, b) => b.score - a.score);
 };
 
+// Who was in a raid and what as, [[name, 'tank', 'healer' or 'damage']], tanks first. Each is there
+// once, as what they were for longest.
+const ROLES = ['tank', 'healer', 'damage'];
+WDW.rosterOf = function (result) {
+  const all = WDW.kits(result.pulls);
+  return Object.keys(result.classes).map((who) => {
+    const time = { tank: 0, healer: 0, damage: 0 }, usual = result.specs[who];
+    for (const p of result.pulls) if (p.detail) {
+      const could = WDW.sheetsFor(result.classes[who], WDW.specIn(p.detail, who, usual));
+      // Only a grade tells a cat from a bear.
+      const sheet = could.length > 1 ? could.map((s) => [s, WDW.grade(s, p.detail, who, all[who])]).filter(([, g]) => g).sort((a, b) => b[1].seconds - a[1].seconds).map(([s]) => s)[0] : could[0];
+      if (sheet) time[sheet.role] += p.seconds || 1;
+    }
+    const most = [...ROLES].sort((a, b) => time[b] - time[a])[0], known = WDW.sheetsFor(result.classes[who], usual)[0];
+    return [WDW.displayName(who), time[most] ? most : known ? known.role : 'damage'];
+  }).sort((a, b) => ROLES.indexOf(a[1]) - ROLES.indexOf(b[1]) || a[0].localeCompare(b[0]));
+};
+
 // ---------------------------------------------------------------------------
 // Pieces
 // ---------------------------------------------------------------------------

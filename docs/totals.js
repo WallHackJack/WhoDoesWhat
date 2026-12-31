@@ -289,9 +289,15 @@ function waysIn(raids, list) {
 function asking(guild, raids) {
   if (!guild || !raids.length) return [];
   const button = el('button', '', 'Request Logs Link'), n = raids.length;
+  // Worked out ahead: a browser only lets a page copy right after a click.
+  (async () => { for (const raid of raids) await WDW.rosterFor(raid.id); })();
   button.type = 'button';
   button.addEventListener('click', async () => {
-    const link = await WDW.requestLink(guild, raids);
+    button.disabled = true;
+    button.textContent = 'Making the link…';
+    const { link, left } = await WDW.requestLink(guild, raids);
+    button.disabled = false;
+    if (left) button.title = `The raiders of the ${some(left, 'oldest raid', 'oldest raids')} are left out, or the link would be too long for Discord.`;
     try { await navigator.clipboard.writeText(link); button.textContent = 'Copied. Now send it'; } catch {
       // For browsers that keep the clipboard from the page.
       const box = el('input');
