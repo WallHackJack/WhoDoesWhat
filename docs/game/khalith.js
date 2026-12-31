@@ -13,7 +13,7 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
 
 (G.BOSSES = G.BOSSES || {}).khalith = {
   tank: { blows: { 'Broodweaver Arrax': { every: 2, n: 3250 } }, slams: { 'Dreadful Pierce': { by: 'Broodweaver Arrax', every: 14, n: 7815 } }, magic: /Blight|Gallows/ },
-  enc: ENC, id: 'khalith', name: 'Khalith the Dreadspinner', raid: 'Barrow Deeps', files: [], reach: 11, first: 1, pair: true, start: 9, dist: 21, // Arrax is big: they start a little off her middle, and the camera further back
+  enc: ENC, id: 'khalith', name: 'Khalith the Dreadspinner', raid: 'Barrow Deeps', stands: [0, 0], files: [], reach: 11, first: 1, pair: true, start: 9, dist: 21, // Arrax is big: they start a little off her middle, and the camera further back
   from: { 'Ruinous Blight': 'Broodweaver Arrax', 'Dreadful Pierce': 'Broodweaver Arrax', 'Melee': 'Broodweaver Arrax' },
   colors: { 'Fixate': '#ff7a1c', 'Coiled Gallows': '#d8c8a8', 'Dreadful Pierce': '#b57bff' }, art: { 'Fixate': FIXED, 'Coiled Gallows': COILED, 'Ruinous Blight': SICK, 'Dreadful Pierce': 1292327 },
   live: /^Coiled Gallows$/, // for healers: worked out here. Her poison hits everybody as the log has it (healing.js)
