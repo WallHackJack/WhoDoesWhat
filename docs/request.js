@@ -120,9 +120,6 @@ function asking(one, raid) {
 let me = '';
 const plainly = (name) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const isMe = (name) => plainly(name).includes(me);
-// Of a zone's bosses, the last one's face goes for a raid nobody gave an icon.
-const FACES = [[/Barrow/, 3490], [/Hyjal/, 3349], [/Onyxia/, 1084]];
-const iconFor = (one) => { const face = (FACES.find(([zone]) => zone.test(one.zone)) || [])[1]; return WDW.keptIcon(one.icon || (one.pulls || []).length ? { pulls: [], ...one } : { icon: 'boss:' + face, pulls: [] }, 40); };
 function opener(raid) {
   const button = el('button', 'plainly', 'Open report');
   button.type = 'button';
@@ -134,20 +131,35 @@ function raidCard(one, roster, status, copy, ...first) {
   const list = el('ul', 'roster', ...roster.map(([name, role]) => {
     const img = el('img');
     Object.assign(img, { src: `art/ui/${role}.webp`, alt: { tank: 'Tank', healer: 'Healer', damage: 'Damage' }[role], width: 14, height: 14 });
-    return el('li', me && isMe(name) ? 'me' : '', img, el('span', '', name));
+    return el('li', '', img, el('span', '', name));
   }));
   list.style.setProperty('--rows', Math.ceil(roster.length / 2));
-  return [...first, iconFor(one), el('div', 'what', el('b', '', WDW.raidName({ label: one, zone: one.zone })), el('small', '', dayOf(one))), ...(roster.length ? [list] : []), el('span', 'status', status, ...(copy ? [opener(copy)] : []))];
+  return [...first, WDW.keptIcon({ pulls: [], ...one }, 40), el('div', 'what', el('b', '', WDW.raidName({ label: one, zone: one.zone })), el('small', '', dayOf(one))), ...(roster.length ? [list] : []), el('span', 'status', status, ...(copy ? [opener(copy)] : []))];
 }
-// Greyed out: a raid that says who was there, without the name looked for.
-const away = (roster) => (me && roster.length && !roster.some(([name]) => isMe(name)) ? 'away' : '');
+// Greys out the raids that say who was there, without the name looked for. Only classes change, so
+// that they fade.
+function findMe() {
+  let known = 0, mine = 0;
+  const all = $('wanted').querySelectorAll('.raid');
+  for (const raid of all) {
+    const names = [...raid.querySelectorAll('.roster li')];
+    for (const li of names) li.classList.toggle('me', !!me && isMe(li.textContent));
+    const there = names.some((li) => li.classList.contains('me'));
+    if (names.length) known++;
+    if (there) mine++;
+    raid.classList.toggle('away', !!me && names.length > 0 && !there);
+  }
+  const silent = all.length - known;
+  $('wanted-find').hidden = !known;
+  $('wanted-mine').textContent = me ? `In ${mine} of ${known}${silent ? `. ${silent} more ${silent === 1 ? "doesn't" : "don't"} say who was there` : ''}` : '';
+}
 
 function offered(raid) {
   const tick = el('input');
   Object.assign(tick, { type: 'checkbox', checked: goes(raid), id: 'more-' + raid.id });
   tick.addEventListener('change', () => { sent[raid.id] = tick.checked; ready(); });
   const roster = raid.roster || [];
-  return el('li', away(roster), el('label', 'raid', ...raidCard(raid, roster, [raid.kills && `${raid.kills} ${raid.kills === 1 ? 'kill' : 'kills'}`, raid.wipes && `${raid.wipes} ${raid.wipes === 1 ? 'wipe' : 'wipes'}`].filter(Boolean).join(', '), null, tick)));
+  return el('li', '', el('label', 'raid', ...raidCard(raid, roster, [raid.kills && `${raid.kills} ${raid.kills === 1 ? 'kill' : 'kills'}`, raid.wipes && `${raid.wipes} ${raid.wipes === 1 ? 'wipe' : 'wipes'}`].filter(Boolean).join(', '), null, tick)));
 }
 const dayOf = (one) => new Date(one.at * 1000).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -174,7 +186,7 @@ function draw() {
   $('wanted-title').textContent = `${guild} is missing ${n === 1 ? 'a combat log' : `${n} combat logs`}`;
   $('wanted-about').textContent = own ? 'Add all your combat logs at once, old ones too. This page picks out the raids that are missing and fills them in, here in your own browser.' : ABOUT;
   $('wanted-count').textContent = `${own ? 'Missing raids' : 'Raids asked for'}${have ? `, ${have} of ${n} found` : ''}`;
-  $('wanted-list').replaceChildren(...rows.map(([one, is, roster, copy]) => el('li', `raid ${is ? 'found' : ''} ${away(roster)}`, ...raidCard(one, roster, is ? 'Found' : 'Needs a log', copy), ...(is ? [] : maybe(one, there).map((raid) => asking(one, raid))))));
+  $('wanted-list').replaceChildren(...rows.map(([one, is, roster, copy]) => el('li', `raid ${is ? 'found' : ''}`, ...raidCard(one, roster, is ? 'Found' : 'Needs a log', copy), ...(is ? [] : maybe(one, there).map((raid) => asking(one, raid))))));
   const more = others();
   // Those with no copy at all can come from Warcraft Logs, to look at here.
   const codes = codesLeft(there), some = rows.filter(([one, , , copy]) => !copy && one.codes.length).length;
@@ -182,11 +194,7 @@ function draw() {
   $('wanted-fill-note').textContent = `No log of ${some === 1 ? 'one of these' : `${some} of these`}? Read ${some === 1 ? 'it' : 'them'} from Warcraft Logs with your own client ID, to look at in this browser. ${some === 1 ? 'It still needs' : 'They still need'} a log${own ? '' : `, and ${some === 1 ? "doesn't" : "don't"} go in the file you send`}.`;
   $('wanted-more-note').textContent = `${own ? "These weren't missing." : 'Nobody asked for these.'} Tick any that were ${guild} raids to send them too.`;
   $('wanted-more-list').replaceChildren(...more.map(offered));
-  // Of all that are listed.
-  const all = [...rows.map(([, , roster]) => roster), ...more.map((raid) => raid.roster || [])], known = all.filter((roster) => roster.length), silent = all.length - known.length;
-  $('wanted-find').hidden = !known.length;
-  $('wanted-go').textContent = me ? 'Show all' : 'Find my raids';
-  $('wanted-mine').textContent = me ? `In ${known.filter((roster) => !away(roster)).length} of ${known.length}${silent ? `. ${silent} more ${silent === 1 ? "doesn't" : "don't"} say who was there` : ''}` : '';
+  findMe();
   ready();
   fillIn(there.filter((raid) => !raid.roster && (isLog(raid) ? isAsked(raid) || more.includes(raid) : rows.some(([one, , , copy]) => copy === raid && !one.roster.length))));
 }
@@ -230,15 +238,8 @@ $('wanted-files').addEventListener('change', (e) => {
   e.target.value = '';
   if (files.length) WDW.reading.importMany(files);
 });
-// The button looks for the name, or stops once it is what is shown.
-$('wanted-find').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const name = plainly($('wanted-me').value);
-  if (me && name === me) $('wanted-me').value = me = ''; else me = name;
-  draw();
-  if (!me) $('wanted-me').focus();
-});
-$('wanted-me').addEventListener('input', () => { $('wanted-go').textContent = me && plainly($('wanted-me').value) === me ? 'Show all' : 'Find my raids'; });
+$('wanted-me').addEventListener('input', () => { me = plainly($('wanted-me').value); findMe(); });
+$('wanted-find').addEventListener('submit', (e) => e.preventDefault());
 $('wanted-totals').addEventListener('click', () => {
   const { guild } = asked;
   WDW.closeRequest();
