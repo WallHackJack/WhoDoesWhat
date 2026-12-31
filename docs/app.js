@@ -57,6 +57,11 @@ function show(raid) {
   // A shared raid says so as well, whatever it came in.
   $('less-sure').hidden = !WDW.fromReport(raid.result);
   $('less-sure').open = false;
+  const lacks = WDW.lacking(raid.result).map((r) => r.what);
+  $('too-old').hidden = !lacks.length;
+  $('lacks').textContent = lacks.join('; ');
+  $('read-again').textContent = WDW.fromReport(raid.result) ? 'Read the report again' : 'Choose its log';
+  $('read-again').hidden = !!WDW.saved;
   document.body.classList.toggle('plain', !shown.pulls.some((p) => p.detail));
   label('save', 'Save as a file');
   label('copy', 'Export to addon');
@@ -293,7 +298,7 @@ const keepParts = async (parts, wcl, gaps) => keepWorked(await workOut(parts, wc
 async function workOut(parts, wcl, gaps) {
   const piles = parts.map((p) => WDW.pile(p.raid, p.from, p.to)), out = [];
   for (const [i, p] of piles.entries()) {
-    const result = { ...WDW.tally(p), zone: p.zone, classes: p.classes, specs: p.specs,
+    const result = { ...WDW.tally(p), reading: WDW.READING, zone: p.zone, classes: p.classes, specs: p.specs,
       at: p.pulls.length ? p.pulls[0].at : Math.floor(parts[i].start), wcl, guild: parts[i].raid.guild };
     const raid = { kind: wcl ? 'wcl' : 'log', result, note: noteOf(gaps, parts[i].raid), range: parts[i].range || '', parts: !wcl,
       // The addon finds its raid by the pulls.
@@ -700,6 +705,18 @@ function sayHad(report, ids, all) {
   status.hidden = false;
   status.scrollIntoView({ block: 'nearest' });
 }
+// The way out for a raid read by an older page: its reports, or the log it came from.
+$('read-again').addEventListener('click', async () => {
+  if (busy || !current) return;
+  if (!WDW.fromReport(current.result)) return $('many').click();
+  const named = current.text ? /^R\t.*source=wcl:(\S+)$/m.exec(await WDW.decodeLines(current.text)) : null, codes = named ? named[1].split(',') : current.result.codes || [];
+  const report = { host: 'forever', codes, again: true };
+  $('link').value = codes.map((code) => linkTo(report.host, code)).join('\n');
+  if (!codes.length || !WDW.clientId()) { importing(true); scrollTo(0, 0); return say(codes.length ? 'Put in your client ID to read it again.' : 'Paste the link of its report to read it again.'); }
+  if (WDW.signedIn(report.host)) return readReport(report, true);
+  say('Taking you to Warcraft Logs to sign in…');
+  await WDW.signIn(report);
+});
 const linkTo = (host, code) => `https://${host}.warcraftlogs.com/reports/${code}`;
 $('link').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('report').requestSubmit(); } });
 

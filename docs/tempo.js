@@ -698,7 +698,8 @@ function blastRow(look, label, all, says) {
     box.append(block);
   }
   const hits = all.reduce((n, c) => n + (c.blast || none).hits.length, 0);
-  return [lane(label, `${all.length}x, ${whole(hits)} hit${hits === 1 ? '' : 's'}`, box, says, all.map((c) => spellName(look.detail, c.spell)))];
+  const row = lane(label, `${all.length}x, ${whole(hits)} hit${hits === 1 ? '' : 's'}`, box, says, all.map((c) => spellName(look.detail, c.spell)));
+  return [all.some((c) => !c.blast && unread.has(spellName(look.detail, c.spell))) ? crossed(row, `${all.length}x`) : row];
 }
 
 // Every one of the sheet's strikes where it hit. Where the sheet has a row for the presses it
@@ -1038,6 +1039,20 @@ const fixes = WDW.fixes = (grade, count) => [...grade.marks].sort((a, b) => b.lo
 // What a healer healed and shielded with, the most first: what was needed, and paler what went on
 // somebody already full. Never graded, since two healers often land on the same raider. A shield
 // that ran out unused leaves nothing in the log.
+// What this raid was read too early to have (READINGS in fights.js) is crossed out, not left to
+// look like nothing happened. `unread` holds the abilities whose rows lack something.
+let unread = new Set();
+const NEEDS = 'This raid was read by an older version of this site, which kept less. Read its log again to fill this in';
+const reimport = () => { const tag = el('b', 'reimport', 'Needs reimport'); WDW.tip(tag, { name: 'Needs reimport', about: NEEDS + '.' }); return tag; };
+function crossed(row, value) {
+  row.classList.add('unread');
+  const box = row.querySelector('.track');
+  if (box) box.append(reimport());
+  if (value !== undefined) row.querySelector('.cost').textContent = value;
+  return row;
+}
+const isUnread = (look, bar) => (bar.ground || bar.crowd) && unread.size > 0 && look.casts(bar.spells).some((c) => unread.has(look.name(c.spell)));
+
 function healingBox(look) {
   const t = look.detail.tally[look.who], { seconds } = look.detail;
   if (!t) return [];
@@ -1073,7 +1088,7 @@ function healingBox(look) {
   }).filter((r) => r.did + r.over > 0).sort((a, b) => b.did - a.did || b.over - a.over);
   const byRaider = mended.length ? table(mended, '', (r) => el('span', 'heal-name', el('span', '', r.who ? named(r.who) : 'Pets and others')), (r) => (WDW.CLASSES[shown.classes[r.who]] || {}).color,
     (r) => ({ name: r.who ? WDW.displayName(r.who) : 'Pets and others', line: `${whole(Math.round(r.did))} healed and absorbed${r.over ? `, and ${whole(Math.round(r.over))} more while already full` : ''}. ${r.by.filter((x) => x.did).slice(0, 5).map((x) => `${x.name} ${whole(Math.round(x.did))}`).join(', ')}` }))
-    : [el('p', 'note', 'This raid was read before the page kept who was healed. Read its log again to see it.')];
+    : [el('div', 'unread unread-box', reimport())];
   const says = [`${each(healed)} healed`, ...(held ? [`${each(held)} absorbed`] : [])].join(' and ') + ' a second';
   return [el('div', 'graded wide heals', el('h5', 'part', 'Healing', el('span', 'note', `${says}. ${percent(over / (healed + over || 1))} of the healing cast was overhealing`)), ...bySpell,
     el('h5', 'part', 'Healing by target'), ...byRaider,
@@ -1218,7 +1233,8 @@ function raiderFight(raider, index) {
   const drawn = sheet.bars.filter((bar) => has(bar) && !(bar.by === 'anyone' && helps.includes(bar.name)) && !(sheet.melee && bar.on === 'raid') && ((bar.on !== 'self' && !bar.maybe) || (bar.out && !bar.told) || (bar.told && look.detail[bar.told][look.who] !== undefined) || look.up(bar.spells, bar.on, 'anyone').length));
   // Rows that show their own hits need none drawn for them.
   const low = (sheet.strikes && sheet.strikes.low) || drawn.some((bar) => (bar.volley || bar.crowd) && struck(bar));
-  const draws = (bar) =>
+  const draws = (bar) => (isUnread(look, bar) ? crossed(drawsIt(bar), String(look.casts(bar.spells).filter((c) => c.t >= 0).length || '')) : drawsIt(bar));
+  const drawsIt = (bar) =>
     (bar.volley ? volleyLane(look, bar) : bar.crowd ? crowdLane(look, bar) : low && struck(bar) ? lowLane(look, sheet, bar) : bar.ground ? groundLane(look, bar) : bar.cures ? curesLane(look, bar) : bar.freed ? freedLane(look, bar) : bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
   // A proc goes in the row of what it is for, where that has one.
   const onHits = strike && !low && sheet.strikes.all(look).length > 0, hostOf = (proc) => drawn.find((bar) => !bar.tuck && !bar.on && bar.spells.includes(proc.tuck) && look.casts(bar.spells).some((c) => c.t >= 0));
@@ -1681,6 +1697,7 @@ WDW.showTempo = function (all) {
   const result = WDW.fightsOnly(all);
   shown = result;
   wanted = '';
+  unread = new Set(WDW.lacking(all).flatMap((r) => r.spells || []));
   first = fight = -1;
   const nothing = WDW.nothingIn(result);
   if (nothing) { graded = []; $('fight-picks').replaceChildren(); $('tempo').replaceChildren(el('p', 'note', nothing)); return; }

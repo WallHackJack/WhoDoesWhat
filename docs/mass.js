@@ -25,7 +25,7 @@ function remember(log) {
   try { localStorage.setItem(READ_BEFORE, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-MOST_REMEMBERED)))); } catch (e) { console.warn(e); }
 }
 
-const isHad = (copies) => copies.some((c) => c.sure && c.all);
+const isHad = (copies) => copies.some((c) => c.sure && c.all && !c.old);
 
 // Which of `logs`, earliest first, needn't be read: all their raids are in the list from a
 // combat log already, and no log to be read could have the rest of one.
@@ -146,7 +146,7 @@ async function keep(picked, bad, onBad) {
       if (one.guild !== undefined) worked.result.label = { guild: one.guild };
       const [{ id }] = await reading.keep(worked);
       if (!id) throw new Error("A raid couldn't be kept.");
-      count[one.had ? 'again' : one.copies.length ? 'filled' : 'added']++;
+      count[one.had || one.copies.some((c) => c.sure && c.all) ? 'again' : one.copies.length ? 'filled' : 'added']++;
       // The Warcraft Logs copy has nothing that this one lacks.
       await WDW.dropRaids(one.copies.filter((c) => c.wcl && !c.more).map((c) => c.id));
     };
@@ -221,7 +221,7 @@ function choose(found, dungeons) {
   const cleaned = (input) => WDW.labelIn({ guild: input.value.replace(/[<>]/g, '') }).guild;
 
   const parts = [
-    ['Raids that need this log', 'In your list already, but only from Warcraft Logs, only by name, or without all their bosses. They keep their name, guild and icon.', (one) => !one.had && one.copies.length],
+    ['Raids that need this log', 'In your list already, but only from Warcraft Logs, only by name, without all their bosses, or read by an older version of this site. They keep their name, guild and icon.', (one) => !one.had && one.copies.length],
     ['New raids', 'The guild is a guess, from who was in your other raids.', (one) => !one.had && !one.copies.length],
     ['Raids you already have', 'From a combat log, with the same bosses. Tick one to read it again with the latest changes to this site.', (one) => one.had],
   ];

@@ -116,6 +116,27 @@ function mend(tally, guid, name, spell, healed, over, held) {
   one[0] += healed; one[1] += over; one[2] += held;
 }
 // A pull's `detail` before anything happens in it.
+// What raids read by an older page lack, oldest change first. The browser keeps what was read, not
+// the log, so whatever the page wants from now on isn't in those until their log is read again.
+// ADD A LINE HERE whenever a log is read differently and the page shows it: a new field, or a new
+// spell collected here or in raid.js or wcl.js. Not for a change that only draws or grades what
+// was there already. Every raid read before the line then says "Needs reimport", so put changes
+// that come together in one line. `v` goes up by one, `what` finishes "It lacks", and `spells` are
+// the abilities whose own row lacks something, if it is about those.
+WDW.READINGS = [
+  { v: 1, what: 'how many enemies traps, Cone of Cold, Frost Nova, Cleave, Whirlwind and the like hit', spells: ['Explosive Trap', 'Cone of Cold', 'Blast Wave', 'Frost Nova', 'Holy Wrath', 'Holy Nova', 'Cloud of Chained Essence', 'Whirlwind', 'Cleave', 'Swipe', 'Fire Nova', 'Chain Lightning', 'Thunder Clap', "Smokey's Lighter", 'Greater Cryoblast'] },
+  { v: 2, what: 'healing by target' },
+];
+WDW.READING = WDW.READINGS.at(-1).v;
+// The reading a raid was made by. Those of the first two hours didn't say so.
+WDW.readingOf = function (result) {
+  if (result.reading !== undefined) return +result.reading || 0;
+  const details = result.pulls.map((p) => p.detail).filter(Boolean);
+  if (details.some((d) => Object.values(d.tally).some((t) => Object.keys(t.mended || {}).length))) return 2;
+  return details.some((d) => d.casts.some((c) => c.foes)) ? 1 : 0;
+};
+// The lines of READINGS it lacks. One with no fights at all, as from an old link, isn't asked.
+WDW.lacking = (result) => { const v = WDW.readingOf(result); return result.pulls.some((p) => p.detail) ? WDW.READINGS.filter((r) => r.v > v) : []; };
 const emptyDetail = () => ({ seconds: 0, units: new Map(), auras: [], casts: [], hits: [], blows: {}, breaths: {}, taps: {}, gusts: [], still: [], gains: [], drank: [], marks: [], crits: [], power: {}, holy: {}, stats: {}, rage: {}, ground: {}, mana: {}, health: {}, dropped: [], form: {}, aspect: {}, pact: {}, dps: {}, deaths: [], last: {}, wore: {}, gear: {}, tally: {}, foes: new Map(), soaks: [], totems: [], doings: [] });
 // One kept from an older page, with whatever it lacks there but empty. A new part of a detail
 // belongs in emptyDetail, or raids kept before it can't be shown.

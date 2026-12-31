@@ -439,8 +439,10 @@ WDW.takeGuildFile = async function (file, onRaid = () => {}) {
     const isExtra = i >= file.raids.length;
     const { text, ...rest } = sums, copies = await WDW.copiesOf({ zone: raid.zone, pulls: sums.pulls.map((p) => [p.enc, p.at]), people: Object.keys(sums.classes) });
     const packed = file.packs[i];
-    // One here without its fights gives way to one with them.
-    if (copies.some((c) => c.all && c.raid.kind !== 'link' && surely(c.raid) && !(packed && c.raid.brief))) { if (!isExtra) out.had++; continue; }
+    // One here without its fights gives way to one with them, and one an older page read to one from a
+    // newer (READINGS in fights.js).
+    const reading = packed && copies.some((c) => c.old) ? WDW.readingOf((await WDW.unpackRaid(packed)).result) : 0;
+    if (copies.some((c) => c.all && c.raid.kind !== 'link' && surely(c.raid) && !(packed && (c.raid.brief || (c.old && c.raid.reading < reading))))) { if (!isExtra) out.had++; continue; }
     onRaid(i, all.length);
     const result = packed ? (await WDW.unpackRaid(packed)).result : { ...rest, zone: raid.zone, at: raid.at, prices: file.prices };
     result.label = WDW.labelIn(raid);

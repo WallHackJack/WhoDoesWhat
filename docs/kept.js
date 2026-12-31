@@ -125,7 +125,7 @@ WDW.betterCopy = function (id) {
 WDW.haveRaid = async function (pulls, people) {
   await refresh();
   const raid = { pulls, who: people.map(WDW.displayName) };
-  const have = raids.filter((r) => r.kind !== 'link' && r.kind !== 'need' && !r.brief && sameRaid(r, raid) && pulls.every((p) => r.pulls.some(samePull(p))));
+  const have = raids.filter((r) => r.kind !== 'link' && r.kind !== 'need' && !r.brief && !(isOld(r) && !surely(r)) && sameRaid(r, raid) && pulls.every((p) => r.pulls.some(samePull(p))));
   return have.length ? have.sort((a, b) => surely(b) - surely(a) || b.opened - a.opened)[0].id : null;
 };
 
@@ -136,7 +136,7 @@ WDW.copiesOf = async function (one) {
   await refresh();
   const mine = asKept(one);
   for (const group of grouped()) if (group.some((r) => sameRaid(r, mine))) return group.filter((r) => sameRaid(r, mine)).map((r) => ({
-    id: r.id, raid: r, wcl: r.kind === 'wcl', sure: surely(r) && !r.brief && r.kind !== 'link', ...comparing(mine, r) }));
+    id: r.id, raid: r, wcl: r.kind === 'wcl', old: isOld(r), sure: surely(r) && !r.brief && r.kind !== 'link', ...comparing(mine, r) }));
   return [];
 };
 const asKept = ({ zone, pulls, people }) => ({ zone, at: pulls.length ? pulls[0][1] : 0, pulls, who: people.map(WDW.displayName) });
@@ -160,6 +160,25 @@ WDW.dropRaids = async (ids) => { await drop(ids); await refresh(); };
 // How many raids there are with nothing better than Warcraft Logs.
 WDW.lesserRaids = () => grouped().filter((g) => !WDW.isDungeon(g[0]) && g.every(lesser)).length;
 
+// Read by an older page, so that it lacks what this one shows (READINGS in fights.js). Those that
+// came without their fights aren't asked.
+const isOld = (raid) => raid.kind !== 'need' && raid.kind !== 'link' && !raid.brief && raid.reading !== undefined && raid.reading < WDW.READING;
+WDW.isOldRaid = isOld;
+// Raids kept before they said which reading made them. The first was live from this time, so the ones
+// opened since have to be looked into, one by one.
+const FIRST_READING = Date.parse('2026-12-31T03:37:00Z');
+async function settleReadings() {
+  let changed = false;
+  for (const raid of [...raids]) {
+    if (raid.reading !== undefined || raid.brief || raid.kind === 'need' || raid.kind === 'link') continue;
+    let reading = 0;
+    if (raid.opened >= FIRST_READING) try { reading = WDW.readingOf((await WDW.unpackRaid(await bytesOf(raid.id))).result); } catch (e) { console.warn(e); }
+    const now = raids.find((r) => r.id === raid.id);
+    if (now) { await amend(now, { reading }); changed = true; }
+  }
+  if (changed) await refresh();
+}
+
 // Keeps a raid and returns its id. `range` says which part of a log it is.
 WDW.keepRaid = async function (kind, result, bytes, range = '') {
   // A link doesn't say when its later pulls were.
@@ -168,7 +187,7 @@ WDW.keepRaid = async function (kind, result, bytes, range = '') {
     kills: result.pulls.filter((p) => p.kill).length, wipes: result.pulls.filter((p) => !p.kill).length,
     who: Object.keys(result.classes).map(WDW.displayName), copper: WDW.raidCost(result) };
   // Nothing of the fights in it, as in a guild's file or an old link.
-  if (!result.pulls.some((p) => p.detail)) raid.brief = true;
+  if (!result.pulls.some((p) => p.detail)) raid.brief = true; else raid.reading = WDW.readingOf(result);
   await refresh();
   // Its other copies' name beats the one it came with.
   const kin = raids.filter((r) => sameRaid(r, raid));
@@ -176,7 +195,7 @@ WDW.keepRaid = async function (kind, result, bytes, range = '') {
   // One that only now has a guild gives it to the others.
   for (const r of kin) if (LABEL.some((key) => r[key] !== raid[key])) await amend(r, labelIn(raid));
   const over = (r) => r.pulls.every((p) => raid.pulls.some(samePull(p)));
-  const old = kin.filter((r) => r.kind === 'need' || (over(r) && (raid.brief ? r.kind === kind && r.brief : r.kind === kind || (r.brief && surely(raid)))));
+  const old = kin.filter((r) => r.kind === 'need' || (over(r) && (raid.brief ? r.kind === kind && r.brief : r.kind === kind || ((r.brief || (isOld(r) && surely(raid) >= surely(r))) && (surely(raid) || !r.brief))) && !(r.reading > (raid.reading || 0))));
   await store(raid, bytes);
   await drop(old.map((r) => r.id));
   await refresh();
@@ -266,7 +285,7 @@ function grouped() {
     for (const g of mine.slice(1)) groups.splice(groups.indexOf(g), 1);
   }
   for (const g of groups) {
-    const after = new Map(g.map((r) => [r, r.brief ? 2 : WDW.betterCopy(r.id) ? 1 : 0]));
+    const after = new Map(g.map((r) => [r, r.brief ? 2 : WDW.betterCopy(r.id) ? 1 : isOld(r) ? 0.5 : 0]));
     g.sort((a, b) => after.get(a) - after.get(b) || b.opened - a.opened);
   }
   return groups.sort((a, b) => b[0].at - a[0].at);
@@ -336,10 +355,11 @@ function groupBox(group, ours) {
   const zone = top.name && plainName(top.zone), from = top.kind !== 'wcl' && KINDS[top.kind];
   const under = (top.kind === 'need' ? [from, zone] : [zone, from]).filter(Boolean).join(' · ');
   const title = el('span', 'kept-title', el('b', '', nameOf(top)));
-  if (lesser(top) && !need) {
-    const sign = el('img', 'lesser');
+  if ((lesser(top) || isOld(top)) && !need) {
+    const sign = el('img', 'lesser'), less = "Some consumables are missing, and a few grades can be off. The raid's own combat log is better.";
     Object.assign(sign, { src: 'art/ui/warning.webp', width: 16, height: 16 });
-    WDW.tip(sign, { name: 'Made from Warcraft Logs', about: "Some consumables are missing, and a few grades can be off. The raid's own combat log is better." });
+    WDW.tip(sign, !isOld(top) ? { name: 'Made from Warcraft Logs', about: less }
+      : { name: 'Needs reimport', about: `Read by an older version of this site, so parts of it are crossed out. ${surely(top) ? 'Mass import its log' : 'Read its log or report again'} to fill them in.${lesser(top) ? `\n\nMade from Warcraft Logs: ${less.charAt(0).toLowerCase() + less.slice(1)}` : ''}` });
     title.append(sign);
   }
   const box = el('li', group.some((r) => r.id === current) ? 'on' : '', opens, iconOf(top, 36), when,
@@ -485,6 +505,7 @@ if (!WDW.saved) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   // Resolves once the list has been read.
   const first = refresh();
+  first.then(settleReadings).catch((e) => console.warn(e));
   WDW.keptReady = () => first;
 }
 
