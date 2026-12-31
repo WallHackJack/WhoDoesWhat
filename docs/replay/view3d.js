@@ -38,7 +38,7 @@ const kit = { marks, glow, dust, much: 1,
   ball(i, x, y, z, s, t, col) { const m = ballOf(i); m.material.color.set(tone(col || '#e8f1fa')); m.visible = true; m.position.set(x, y, z); m.scale.setScalar(s); m.rotation.set(t * 5, 0, t * 4); },
   chunk(x, y, z, s, r, col) { if (bit < 160) { bits.setColorAt(bit, tone(col || '#e8f1fa')); m4.compose(v3.set(x, y, z), q4.setFromEuler(e3.set(r, r * 1.7, 0)), s3.setScalar(s)); bits.setMatrixAt(bit++, m4); } },
   spike(x, z, rx, rz, w, h, col) { if (co < 140) { cones.setColorAt(co, tone(col || '#8b93ff')); m4.compose(v3.set(x, -.1, z), q4.setFromEuler(e3.set(rx, 0, rz)), s3.set(w, h, w)); cones.setMatrixAt(co++, m4); } } };
-const effects = (t, ctx, pick) => { bit = co = 0; for (const m of balls) m.visible = false; F.effects(t, ctx, kit); R.raidFx(t, ctx, pick, kit); tuck(bits, bit, 160); tuck(cones, co, 140); };
+let hushed = false; const effects = (t, ctx, pick) => { bit = co = 0; for (const m of balls) m.visible = false; F.effects(t, ctx, kit); R.raidFx(t, ctx, pick, kit); if (R.shields) R.shields.deep(T, scene, t, ctx, (i) => figs[i].tall ? figs[i].tall * figs[i].g.scale.y : raid[i].body === 'cat' ? 3.3 : 5.2, hushed); tuck(bits, bit, 160); tuck(cones, co, 140); };
 let yaw = Q.yaw === undefined ? 2.35 : Q.yaw, PITCH = .8, view = boxes(yaw), { DX, DZ } = view; const TANV = Math.tan(17 * PI / 180); // from the northwest, since he faces north and west for most of the pull
 let W = 1, H = 1, padT = 0, padB = 0;
 // Rocks and walls between the camera and the fight sink away. They go by where the camera rests, not by where it is, so the intro's sweep and the crowd's moves don't make them grow and shrink.
@@ -63,7 +63,7 @@ function frameUp(t, fit, still, left, low, focus, zoom, pull, held, out) {
 }
 
 function draw(t, ctx, { pick, fit, still, left = 0, low = 0, focus, zoom = 1, out = 1, pull, held }) {
-  const over = D.kill ? t - LEN : -1, ps = ctx.p; texts.length = 0;
+  const over = D.kill ? t - LEN : -1, ps = ctx.p; texts.length = 0; hushed = still;
   frameUp(t, fit, still, left, low, focus, zoom, pull, held, out); marks.start(); glow.start(); dust.start(); for (const f of gory) f(t); heaps(t);
   for (const u of units) { const seen = F.seen(u, t), on = F.here(u, t) && seen > .01; if (!on) { if (bodies[u.i]) bodies[u.i].root.visible = false; continue; } const o = bodyOf(u), b = ctx.u[u.i], end = u.dies < 1e8 ? cl(t - u.dies) : 0; o.root.visible = true; if (o.skins && o.was !== seen) { o.was = seen; o.skins.forEach((a, q) => { q.opacity = a * seen; }); o.root.traverse((m) => { if (m.isMesh) { if (m.casts === undefined) m.casts = m.castShadow; m.castShadow = m.casts && seen > .5; } }); } o.root.position.set(b.x, F.lift(u.i, t) - (u.main ? 0 : 2.5 * cl((t - u.dies - .5))), b.z); o.root.rotation.y = b.f; o.pose(F.pose(u, t, b), t, b);
     const r = u.reach * .85; marks.put(b.x, b.z, r, 1, '#ff3b30', (u.main ? .8 : .55) * (1 - end) * seen, u.main ? .28 : .14); if (u.main && end < 1) for (let i = 0; i < 3; i++) glow.put(b.x + Math.cos(b.f) * (r + .2 + i * .5), .2, b.z - Math.sin(b.f) * (r + .2 + i * .5), 1.5 - i * .35, '#ff4a38', .8 * (1 - end) * seen); }

@@ -137,14 +137,26 @@ const SHAPES = { 'Cat Form': 'cat', 'Bear Form': 'bear', 'Dire Bear Form': 'bear
 const shape = (i, t) => { const a = shapes[i].findLast((q) => t >= q[2] && t < q[3]); return a ? [a[1], SHAPES[a[1]], a[2], a[3]] : null; };
 const F = R.fight = { shape, D, LEN, A, B, C, S, raid, units, at, spot, down, spirit, shadow, fell, last, slice, done, starts, begun, hurtBy, volleys, auras, mean, boxes, own, healed, pose, picture, hash,
   bars: [0], room: {}, hue: {}, casts: null, marks: [], shakes: [], lift: () => 0, seen: () => 1 /* how much of an enemy can be seen (unit, t): 0 = gone for now, with its plate and ring */, fades: [], tint: () => null, effects: () => {} };
+// Every cast of a boss gets a bar, whether its fight lists it or not. One that never went off ends where a raider's kick, shock or the like fell into it (`cut`),
+// or else with the boss's next cast (`end`), at most after its usual time.
+const STOPS = /^(Kick|Pummel|Shield Bash|Skull Bash|Counterspell|Earth Shock|Wind Shear|Silence|Spell Lock|Rebuke)$/;
+function moreCasts() {
+  const l = F.casts.map((q) => ({ ...q })), begins = D.casts.filter((c) => c[1] === 'start' && units[c[3]] && units[c[3]].main), went = new Map(), usual = {};
+  for (const c of begins) { const k = c[3] + c[2], next = begins.find((q) => q[0] > c[0] && q[3] === c[3] && q[2] === c[2]), e = D.casts.find((q) => q[1] === 'done' && q[3] === c[3] && q[2] === c[2] && q[0] >= c[0] && q[0] < c[0] + 12 && !(next && q[0] >= next[0])); if (e) { went.set(c, e[0]); usual[k] = Math.max(usual[k] || 0, e[0] - c[0]); } }
+  for (const c of begins) { let q = l.find((b) => b.unit === c[3] && b.name === c[2] && Math.abs(b.from - c[0]) < .35); const e = went.get(c); if (e !== undefined) { if (!q && e - c[0] > .25) l.push({ unit: c[3], name: c[2], from: c[0], to: e }); continue; }
+    const len = q ? q.to - q.from : usual[c[3] + c[2]]; if (!(len > .25)) continue; if (!q) l.push(q = { unit: c[3], name: c[2], from: c[0], to: c[0] + len });
+    const stop = D.press.find((p) => p[0] >= 0 && p[4] !== 3 && STOPS.test(p[3]) && p[2] > c[0] + .15 && p[2] < c[0] + Math.max(len, 1) + .2 && !D.hits.some((h) => h[1] === p[0] && Math.abs(h[0] - p[2]) < .3 && D.spells[h[6]] === p[3] && h[7] !== c[3])), then = begins.find((b) => b[0] > c[0] + .05 && b[3] === c[3]);
+    if (stop) q.end = q.cut = stop[2]; else if (!q.channel && then) q.end = Math.min(q.to, then[0]); }
+  return l;
+}
 F.start = () => { // after fights/<id>/fight.js has been read
   const f = R.setup(F) || {}; Object.assign(F, f); F.bars = F.bars.filter((i) => units[i]); outposts = units.filter((u) => (f.outposts || []).includes(u.name)); if (!F.casts) F.casts = castBars();
   // A pull that ended early never saw some of it: a fight gives those things the time 1e9, and they are dropped here.
-  const came = (t) => t > -1e3 && t < LEN + 60; F.marks = F.marks.filter((q) => came(q.from) && q.from < LEN).map((q) => ({ ...q, to: q.to < LEN ? q.to : LEN })); F.shakes = F.shakes.filter((q) => came(q.t)); F.casts = F.casts.filter((q) => came(q.from) && q.to > q.from).map((q) => ({ ...q, to: Math.min(q.to, LEN + 5) }));
+  const came = (t) => t > -1e3 && t < LEN + 60; F.marks = F.marks.filter((q) => came(q.from) && q.from < LEN).map((q) => ({ ...q, to: q.to < LEN ? q.to : LEN })); F.shakes = F.shakes.filter((q) => came(q.t)); F.casts = F.casts.filter((q) => came(q.from) && q.to > q.from); F.casts = F.casts.map((q) => ({ ...q, to: Math.min(q.to, LEN + 5) }));
   for (const u of units) { const q = (F.unit && F.unit(u)) || (u.i ? null : {}); u.hide = !q || u.idle && !(q.model); if (q && q.acts) q.acts = q.acts.filter((a) => came(a.t)); Object.assign(u, { model: Object.keys(R.models)[0], scale: 1, acts: [] }, q || {}); if (!u.hide && R.models[u.model] && R.models[u.model].acts.die && u.dies < 1e8 && !u.acts.some((a) => a.act === 'die')) u.acts = [...u.acts, { act: 'die', t: u.dies, w: [0, 99] }]; const m = R.models[u.model]; u.tall = (m ? m.tall : 6) * u.scale; u.reach = (m ? m.reach : 6) * u.scale; u.main = F.bars.includes(u.i); if (u.dies < 1e8) u.show[1] = u.dies + (u.main ? 99 : 1.6); }
   for (const i of F.bars) if (!D.kill && units[i].dies > 1e8) units[i].show[1] = 1e9; else if (units[i].dies > 1e8 && units[i].to > LEN - 12) units[i].show[1] = 1e9;
   for (const i of F.bars) if (units[i].from < 8) units[i].show[0] = -99;
-  faceUnits(); faceTargets();
+  F.casts = moreCasts(); faceUnits(); faceTargets();
 };
 F.here = (u, t) => !u.hide && t >= u.show[0] && t <= u.show[1];
 })(globalThis.REPLAY);

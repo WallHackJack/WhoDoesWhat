@@ -51,8 +51,6 @@ R.raidFx = function (t, ctx, pick, { marks, glow, ...more }) {
     if (s >= 0 && s < .8) for (let i = 0; i < 9; i++) { const a = hash(i + h[0]) * 6.283; glow.put(p.x + Math.cos(a) * 1.1, .4 + s * 4 + hash(i) * 1.4, p.z + Math.sin(a) * 1.1, .55, '#d6ff8a', .8 * sel * (1 - s / .8)); } }
   // a puff of light when somebody changes shape
   raid.forEach((r, i) => { const q = F.shape(i, t), back = q ? null : F.shape(i, t - .6), s = q ? t - q[2] : back ? t - back[3] : 9; if (s < 0 || s > .6 || t < 1) return; const p = ps[i]; for (let j = 0; j < 18; j++) { const a = j / 18 * 6.283, k = ease(s / .6); glow.put(p.x + Math.cos(a) * (1 + k * 2.6), .8 + hash(j) * 3 * (1 - k * .4), p.z + Math.sin(a) * (1 + k * 2.6), 1.5 * (1 - k * .5), r.color, .8 * (1 - k)); } });
-  // Power Word: Shield
-  for (const a of D.auras) if (a[1] === 'Power Word: Shield' && a[0] >= 0 && a[2] <= t && a[3] > t) { const p = ps[a[0]]; for (let i = 0; i < 16; i++) { const q = i / 16 * 6.283 + t; glow.put(p.x + Math.cos(q) * 1.7, 2 + Math.sin(q * 2 + t * 2) * .9, p.z + Math.sin(q) * 1.7, .5, '#ffe9a6', .4); } }
 };
 
 // ---- what stays on the ground ----
