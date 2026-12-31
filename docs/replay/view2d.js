@@ -71,7 +71,7 @@ R.view2d = async function (cv) {
       for (const [x, z] of R.crystals) glow.put(x, 0, z, 9 + Math.sin(t * 1.4 + x) * 1.2, Q.crystal[1], .22);
       const crowd = raid.length > 24 ? .72 : raid.length > 12 ? .84 : 1, rad = .8 * Math.max(1.5 * K, 13) * crowd * (1 - .2 * ease((K - 16) / (NEAREST - 16))); /* a fifth smaller all the way in */ ps.forEach((p, i) => { view.tall[i] = (rad * (i === pick ? 1.36 : 1) / K + .5 + (raid[i].cls === 'Hunter' && R.hunter && R.hunter.disc ? rad * 1.15 / K : 0)) / RISE; if (i === pick && !F.bones(i, t)) marks.put(p.x, p.z, rad / K * 3, 3, raid[i].color, .8 + Math.sin(t * 4) * .15); });
       if (Q.snow) for (let i = 0; i < 310; i++) { const s = 2.2 + hash(i) * 2.5, y = 24 - ((t * s + hash(i + .5) * 26) % 26), a = hash(i + .2) * 130 - 65, z = hash(i + .7) * 108 - 54; dust.put(a + Math.sin(t * .7 + i) * 1.5, y, z, .16 + hash(i + .3) * .16, '#ffffff', .75 * cl(y / 2)); }
-      F.effects(t, ctx, kit); R.raidFx(t, ctx, pick, kit);
+      if (R.patches) R.patches(t, pick, kit); F.effects(t, ctx, kit); R.raidFx(t, ctx, pick, kit);
       // spikes of ice, stone or wood, seen from a little to the side so they read as spikes
       for (const [x, z, rx, rz, wd, ht, col = '#7d5cf0', light = '#cfc0ff'] of spikes) { const [px, py] = proj(x, 0, z), l = ht * K * .62, w2 = wd * K * .42, lean = (rz * -1) * l * 1.1; c.fillStyle = col; c.strokeStyle = '#0d0a22'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(px - w2, py); c.lineTo(px + lean, py - l); c.lineTo(px + w2, py); c.quadraticCurveTo(px, py + w2 * .7, px - w2, py); c.fill(); c.stroke(); c.fillStyle = light; c.beginPath(); c.moveTo(px - w2 * .7, py); c.lineTo(px + lean, py - l); c.lineTo(px - w2 * .05, py + w2 * .1); c.fill(); }
       // the enemies, small ones first

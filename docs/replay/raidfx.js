@@ -36,7 +36,7 @@ R.raidFx = function (t, ctx, pick, { marks, glow, ...more }) {
     if (R.hunter && R.hunter.takes(h)) continue;
     if (R.slashes && R.slashes.takes(h)) continue;
     if (u.hide || h[4] > 3 || h[1] !== pick && skip(h)) continue;
-    if (h[6] === HOLYFLOOR) { if (s > -.4 && s < .45) marks.put(p.x, p.z, 8, 3, '#ffc93c', .22 * sel * (1 - Math.abs(s) * 2)); continue; }
+    if (h[6] === HOLYFLOOR) { if (!R.patches && s > -.4 && s < .45) marks.put(p.x, p.z, 8, 3, '#ffc93c', .22 * sel * (1 - Math.abs(s) * 2)); continue; }
     if (h[6] === CLAP && s > 0 && s < .5) marks.put(p.x, p.z, 8, 4, '#9fd4ff', 1 - s * 2, ease(s * 2.4));
     if (CHANNEL.has(h[6]) && s > -.7 && s < .3) { const a = leaves(h[1], p, sx, sz); for (let i = 0; i < 26; i++) { const u = (i / 26 + t * 1.6) % 1, w = Math.sin(u * 14 + t * 9) * .3; glow.put(lerp(a[0], sx, u) + w, lerp(a[1], ty, u) + w, lerp(a[2], sz, u), .75, c, .5 * sel); } continue; }
     const air = airOf(h, d > 10 ? cl(d / 32, .3, .95) : .1); if (h[4] & 2 || !air) { if (s >= 0 && s < .4) glow.put(sx, ty + s * 2, sz, .9, c, .55 * sel * (1 - s / .4)); continue; }

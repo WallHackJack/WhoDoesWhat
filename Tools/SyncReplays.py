@@ -14,7 +14,7 @@ import json, os, re, shutil, sys
 
 SRC, OUT = sys.argv[1], os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'replay')
 SHARED = ['util.js', 'core.js', 'beat.js', 'hunters.js', 'raidfx.js', 'raiders.js', 'room2d.js', 'view2d.js', 'view3d.js', 'kit3d.js', 'scene.js', 'main.js', 'three.min.js']
-SHARED += sorted(f for f in os.listdir(SRC) if f in ('deaths.js', 'owed.js', 'slashes.js', 'shields.js', 'warn.js', 'pump.js', 'moments.js', 'figures.js') or re.fullmatch(r'(spec|fig|moment)-[a-z]+\.js', f))  # those for each class and the death report, loaded by main.js, the raiders' 3D figures (main.js too), the empty slots for debuffs, the slashes, the shields, the raid warnings and the damage meter, by boot.js
+SHARED += sorted(f for f in os.listdir(SRC) if f in ('deaths.js', 'owed.js', 'slashes.js', 'shields.js', 'ground.js', 'warn.js', 'pump.js', 'moments.js', 'figures.js') or re.fullmatch(r'(spec|fig|moment)-[a-z]+\.js', f))  # those for each class and the death report, loaded by main.js, the raiders' 3D figures (main.js too), the empty slots for debuffs, the slashes, the shields, the ground under area spells, the raid warnings and the damage meter, by boot.js
 POLICY = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; base-uri 'none'; form-action 'none'"
 read = lambda path: open(os.path.join(SRC, path), encoding='utf8').read()
 
