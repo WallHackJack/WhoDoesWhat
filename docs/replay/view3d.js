@@ -5,7 +5,9 @@ const T = THREE, { cl, ease, lerp } = R, F = R.fight, { D, LEN, last, raid, unit
 R.view3d = function (cv) {
 // ---- the scene ----
 const gl = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.05;
-const scene = new T.Scene(), cam = new T.PerspectiveCamera(34, 1, 1, 400); const arena = R.arena(scene, gl), Q = arena.Q; scene.background = new T.Color(Q.back); scene.fog = new T.Fog(Q.fog, 85, 190); if (Q.exposure) gl.toneMappingExposure = Q.exposure;
+// The world ends about 130 yards out: whatever comes near that melts into the background, so no edge shows however far out the camera goes.
+  const SC = T.ShaderChunk; if (!SC.fog_vertex.includes('vOut')) { SC.fog_pars_vertex = SC.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;varying vec2 vOut;'); SC.fog_pars_fragment = SC.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;varying vec2 vOut;'); SC.fog_vertex = SC.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z;vOut = (transpose(mat3(viewMatrix)) * mvPosition.xyz + cameraPosition).xz;'); SC.fog_fragment = SC.fog_fragment.replace('gl_FragColor.rgb = mix', 'fogFactor = max(fogFactor, smoothstep(98., 127., length(vOut)));gl_FragColor.rgb = mix'); }
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(34, 1, 1, 400); const arena = R.arena(scene, gl), Q = arena.Q; scene.background = new T.Color(Q.fog); scene.fog = new T.Fog(Q.fog, 85, 190); if (Q.exposure) gl.toneMappingExposure = Q.exposure;
 const texts = [], marks = R.marks(scene, 90), glow = R.sprites(scene, 7000, true), dust = R.sprites(scene, 6000, false);
 // one body for each enemy, made when it first shows up
 const bodies = {}, bodyOf = (u) => { if (bodies[u.i]) return bodies[u.i]; const m = R.models[u.model]; R.fewFur = u.main ? 0 : 6; const o = m.build(T, R.K, u); R.fewFur = 0; const sc = (m.scale3d || 1) * u.scale; o.root.scale.setScalar(sc); scene.add(o.root); return bodies[u.i] = o; };
@@ -38,7 +40,7 @@ function frameUp(t, fit, still, left, low, focus, zoom, pull) {
   if (focus && focus.k > 0) { const k = focus.k; x = lerp(x, focus.x, k); z = lerp(z, focus.z, k); y = (focus.y || 1.5) * k; dist = Math.exp(lerp(Math.log(dist), Math.log(focus.r / TANV * 1.05), k)); pitch = lerp(PITCH, focus.pitch === undefined ? .42 : focus.pitch, k); roll = focus.sway || 0; if (focus.front !== undefined) { const off = Math.atan2(Math.sin(focus.front - yaw), Math.cos(focus.front - yaw)), a = yaw + cl(off, -(focus.round || 1), focus.round || 1) * k; dx = Math.cos(a); dz = -Math.sin(a); } }
   let sx = 0, sy = 0; if (!still) for (const e of F.shakes) { const s = t - e.t, k = .7 * (e.k || 1); if (s >= 0 && s < .7) { sx += Math.sin(s * 70) * k * (1 - s / .7) ** 2; sy += Math.cos(s * 83) * k * (1 - s / .7) ** 2; } }
   cam.position.set(x + sx + dx * Math.cos(pitch) * dist, Math.sin(pitch) * dist + sy + y, z + dz * Math.cos(pitch) * dist); cam.lookAt(x + sx * .6, y + sy * .6, z); if (roll) cam.rotateZ(roll); cam.setViewOffset(W, H, -left / 2, (padB + low - padT) / 2, W, H); cam.updateMatrixWorld(); rest.position.set(DX * 80, 40, DZ * 80).lerp(cam.position, focus && focus.dead || 0);
-  scene.fog.near = Math.max(50, dist) * 1.15; scene.fog.far = Math.max(50, dist) * 2.6;
+  cam.near = Math.max(1, Math.min(12, dist * .03)); cam.far = Math.max(400, dist * 2 + 320); cam.updateProjectionMatrix(); scene.fog.near = Math.max(50, dist) * 1.15; scene.fog.far = Math.max(50, dist) * 2.6;
 }
 
 function draw(t, ctx, { pick, fit, still, left = 0, low = 0, focus, zoom = 1, pull }) {
