@@ -19,7 +19,7 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
 
 (G.BOSSES = G.BOSSES || {}).sayaad = {
   tank: { blows: { Darlissa: { every: 1.8, n: 2250 }, Ravus: { every: 1.8, n: 2250 } }, slams: { Ravish: { by: 'Darlissa', every: 13, n: 7000, first: 8 }, 'Ravish of Ravus': { name: 'Ravish', by: 'Ravus', every: 13, n: 7000, first: 14 } }, magic: /Nova|Bang|Discharge/, heal: 1.4 },
-  enc: ENC, id: 'sayaad', name: 'Torment of the Sayaad', raid: 'Barrow Deeps', files: [], reach: 7, pair: true, start: 7,
+  enc: ENC, id: 'sayaad', name: 'Torment of the Sayaad', raid: 'Barrow Deeps', files: [], reach: 7, stands: [-9.7, 14.7], pair: true, start: 7,
   from: { 'Out With a Bang': 'The Sayaad', 'Passion Nova': 'The Sayaad', 'Wicked Discharge': 'The Sayaad' },
   colors: { 'Passion Nova': '#ff4f9a', 'Primal Attraction': '#ff8ad0', 'Ravish': '#ff3b5f' }, art: ART, dark: /^(Out With a Bang|Wicked Discharge|Passion Nova)$/,
   live: /^(Out With a Bang|Wicked Discharge|Passion Nova|Heartbreak)$/, // for healers: worked out here
@@ -164,7 +164,9 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
       else if (last && last.length) { on = true; const l = last.map((q) => g.F.raid[q.who].name); say(`${l.join(' and ')} ${l.length > 1 ? 'are' : 'is'} charmed`, '#ff8ac4', .024, `Stun them or hit them free before they reach ${l.length > 1 ? 'their boss' : NAME[last[0].u]}`, t - last[0].t); }
       box.style.visibility = on ? 'visible' : 'hidden';
     }
-    return { draw };
+    // The camera stays inside the hall.
+    const W = [-46.7, 27.3, -26, 55.5], reach = (look, c, s, d) => { const h = Math.cos(look.pitch), to = (p, v, lo, hi) => (v > 0 ? (p - lo) / v : v < 0 ? (hi - p) / -v : 1e9); return Math.max(2.5, Math.min(d, to(look.x, c * h, W[0] + 1, W[1] - 1), to(look.z, s * h, W[2] + 1, W[3] - 1))); };
+    return { draw, reach };
   },
 };
 })(globalThis.GAME = globalThis.GAME || {});

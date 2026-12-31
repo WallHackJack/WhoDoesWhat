@@ -218,7 +218,10 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
   },
 
   // What the game aims itself: Fireballs, the lava, whelps out of their eggs, the guards. Her breaths, roars and sweeps are drawn by the replay's own fight.js.
-  view(g, { marks, glow, dust, units }) {
+  view(g, { scene, arena, marks, glow, dust, units }) {
+    // In a replay the rocks on the camera's side sink away. Here the camera stays in front of them, so they stand: laid out as seen from two opposite sides, and of each rock the taller one is kept.
+    const rocks = [], M = THREE.InstancedMesh; let turn = null; scene.traverse((m) => { if (m instanceof M) { rocks.push(m); if (Object.hasOwn(m, 'onBeforeRender')) turn = m; } });
+    if (turn && arena.more) { const lay = (x) => { turn.onBeforeRender(0, 0, { position: { x, z: 0 } }); arena.more(0); return rocks.map((m) => m.instanceMatrix.array.slice()); }, a = lay(1); lay(-1); rocks.forEach((m, n) => { const b = m.instanceMatrix.array; for (let i = 0; i < b.length; i += 16) if (a[n][i + 5] > b[i + 5]) b.set(a[n].subarray(i, i + 16), i); m.instanceMatrix.needsUpdate = true; }); delete turn.onBeforeRender; }
     const { cl, ease, lerp, hash } = REPLAY, HOT = ['#fff0a0', '#ffc23c', '#ff8a1e', '#ff4a10', '#c0200a'], tone = (u) => HOT[Math.min(4, Math.max(0, u * 5 | 0))], { cos, sin } = Math;
     const sign = document.createElement('div'); sign.id = 'alarm'; sign.style.cssText = 'position:absolute;left:0;right:0;top:24%;text-align:center;pointer-events:none;font:700 clamp(26px,3.6vw,52px) Philosopher,serif;color:#ff5a1c;text-shadow:0 0 6px #000,0 2px 3px #000,0 0 22px #ff3a0a88;opacity:0'; document.getElementById('hud').append(sign); let said = '';
     function draw(t, ctx) {
@@ -237,7 +240,7 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
       for (const q of g.novas) { if (!q.on || q.off || q.x === undefined) continue; const s = t - q.t; if (s < 0) { const u = (t - q.s) / (q.t - q.s); glow.put(q.x, 3, q.z, 3 + 7 * u, '#ff7a1a', .55 * u); marks.put(q.x, q.z, NOVA, 0, '#ff6a10', ease(u * 8), u); for (let i = 0; i < 40; i++) { const v = (t * 1.4 + hash(i)) % 1, a = hash(i + .4) * 2 * PI; glow.put(q.x + cos(a) * 7 * (1 - v), .5 + v * 3, q.z + sin(a) * 7 * (1 - v), .7, '#ffb040', v * u); } } else if (s < 1) { marks.put(q.x, q.z, NOVA + 1, 4, '#ffcf7a', 1.3 * (1 - s), ease(s * 1.8)); for (let i = 0; i < 130; i++) { const a = hash(i + q.u) * 2 * PI, r = 12 * ease(s * 1.7) * (.6 + hash(i + .3) * .4); glow.put(q.x + cos(a) * r, .6 + hash(i + .6) * 3.5, q.z + sin(a) * r, 2.2, tone(s), .8 * (1 - s)); } } }
     }
     // The camera stays on this side of the rock.
-    const reach = (look, c, s, d) => { const h = cos(look.pitch); for (let k = 1; k <= 16; k++) { const w = d * k / 16; if (sin(look.pitch) * w < 9 && wall(look.x - c * h * w, look.z - s * h * w) < -1.5) return Math.max(2.5, d * (k - 1) / 16); } return d; };
+    const reach = (look, c, s, d) => { const h = cos(look.pitch); for (let k = 1; k <= 16; k++) { const w = d * k / 16; if (sin(look.pitch) * w < 15 && wall(look.x - c * h * w, look.z - s * h * w) < 1) return Math.max(2.5, d * (k - 1) / 16); } return d; };
     return { draw, reach };
   },
 };

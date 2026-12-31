@@ -24,7 +24,7 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
 
 (G.BOSSES = G.BOSSES || {}).kathris = {
   tank: { blows: { 'Kathris the Haunted': { every: 2, n: 5000 } }, magic: /^(Shrouding Bolt|Haunt|Shriek|Tortured Mind|Shadow Vent|Aura of Fear|Fractured Soul|Malady)$/ },
-  enc: ENC, id: 'kathris', name: 'Kathris the Haunted', raid: 'Hyjal Summit', files: [], reach: 8.5, start: 8, dist: 20, dark: /^(Shrouding Bolt|Haunt|Tortured Mind|Aura of Fear|Fractured Soul|Shadow Vent|Malady)$/,
+  enc: ENC, id: 'kathris', name: 'Kathris the Haunted', raid: 'Hyjal Summit', stands: [0, 0], files: [], reach: 8.5, start: 8, dist: 20, dark: /^(Shrouding Bolt|Haunt|Tortured Mind|Aura of Fear|Fractured Soul|Shadow Vent|Malady)$/,
   from: { Malady: 'Fragmented Soul' }, colors: { [BOLT]: '#a45cff', Haunt: '#6fe8ff', Shriek: '#ffffff', [TETHER]: '#48b8ff' },
   art: { [BOLT]: 11661, Haunt: 1269554, Shriek: 1269546, [TETHER]: 1270498, 'Soul Rip': 1286299, [OUT]: 1269557, [VENT]: 1270427, Malady: 1270427, [MIND]: 6215, [FRIGHT]: 6215, 'Soul Vigor': 1270187 },
   live: /^(Shrouding Bolt|Haunt|Shriek|Tortured Mind|Shadow Vent|Aura of Fear|Fractured Soul|Malady|Cause Insanity)$/, sure: /^(Shrouding Bolt|Haunt|Shriek|Tortured Mind|Shadow Vent|Aura of Fear|Fractured Soul|Malady)$/,
