@@ -38,16 +38,39 @@ G.guildies = async () => {
     try { const { classes = {}, specs = {} } = await ask('people', r.id); for (const who in classes) { const cls = classes[who], spec = specs[who], name = plain(who); if (!WDW.CLASSES[cls] || !WDW.CLASSES[cls].specs[spec] || mine.has(name)) continue; const p = seen.get(name); if (p) p.times++; else seen.set(name, { name, cls, spec, role: ROLES[spec] || 'ranged', times: 1 }); } } catch (e) { console.warn(e); }
   }
   const all = [...seen.values()], often = all.filter((p) => p.times > 1), enough = Object.entries({ tank: 2, healer: 4, melee: 5, ranged: 5 }).every(([role, n]) => often.filter((p) => p.role === role).length >= n);
-  const people = enough ? often : all; try { localStorage.setItem(GUILD, JSON.stringify({ key, people })); } catch (_) { } return { guild, people };
+  // Seen once or not, whoever is the only one of a kind every raid wants stays.
+  const people = enough ? often.concat(all.filter((p) => p.times < 2 && NEEDED.some((of) => of(p) && !often.some(of)))) : all; try { localStorage.setItem(GUILD, JSON.stringify({ key, people })); } catch (_) { } return { guild, people };
 };
 const plain = (who) => who.split('-')[0];
-// The same pull with other people in it: each place goes to somebody who does the same job, for as long as there are any, then melee and ranged stand in for each other. The same seed gives the same raid.
-G.fillWith = (P, people, seed) => {
-  let n = seed % 2147483647 || 1; const rnd = () => (n = n * 16807 % 2147483647) / 2147483647, left = {}; for (let i = 0; i < 9; i++) rnd();
-  for (const p of people.slice().sort((a, b) => (a.name < b.name ? -1 : 1))) (left[p.role] = left[p.role] || []).push(p);
-  const draw = (role) => { const l = left[role] || []; return l.length ? l.splice(Math.floor(rnd() * l.length), 1)[0] : null; }, got = P.raid.map((r) => draw(r.role));
-  P.raid.forEach((r, i) => { got[i] = got[i] || draw({ melee: 'ranged', ranged: 'melee' }[r.role]); }); const names = new Set(got.map((p) => p && p.name));
-  const raid = P.raid.map((r, i) => { const p = got[i]; return p ? { ...r, name: p.name, cls: p.cls, spec: p.spec, color: WDW.CLASSES[p.cls].color, icon: WDW.specIcon(p.cls, p.spec), body: SHAPE[p.spec] || BODY[p.cls] || 'robe', race: undefined, sex: undefined } : names.has(r.name) ? { ...r, name: 'Raider ' + (i + 1) } : r; });
+// The same pull with other people in it, picked the way a raid leader would. Everybody goes to a place of their own role; melee and ranged stand in for each other when it is short.
+// Always a warrior and a Feral or Balance druid if the guild has them, nearly always a paladin (Judgement of Wisdom, blessings), and then what the others of ../replay/owed.js bring:
+// a shaman's Windfury for the melee, a warlock's curses, a hunter, a mage, a priest; no more than two of a class where that can be. Luck decides between what is about as good, so raids differ; the same seed gives the same raid.
+// `seat` = the place the player takes: they count for the raid instead of who sits there, and nobody the raid needs is put there.
+const LEADER = [ // [what it is worth to have one, who is one]
+  [200, (r) => r.cls === 'Warrior'], [200, (r) => r.cls === 'Druid' && /Feral|Balance/.test(r.spec)], [50, (r) => r.cls === 'Druid' && r.spec === 'Guardian'], [60, (r) => r.cls === 'Paladin'],
+  [35, (r) => r.cls === 'Shaman' && r.spec !== 'Elemental'], [8, (r) => r.cls === 'Shaman'], [28, (r) => r.cls === 'Warlock'], [22, (r) => r.cls === 'Priest'], [20, (r) => r.cls === 'Mage'], [20, (r) => r.cls === 'Hunter'], [12, (r) => r.cls === 'Rogue'],
+  [10, (r) => r.cls === 'Priest' && r.spec === 'Shadow'], [12, (r) => r.role === 'tank' && r.cls === 'Warrior'],
+], SWAP = { melee: 'ranged', ranged: 'melee' };
+const NEEDED = LEADER.slice(0, 5).map((w) => w[1]).filter((_, i) => i !== 2);
+G.fillWith = (P, people, seed, seat = -1) => {
+  let n = seed % 2147483647 || 1; const rnd = () => (n = n * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 9; i++) rnd();
+  const all = people.slice().sort((a, b) => (a.name < b.name ? -1 : 1)).map((p) => ({ ...p, luck: rnd() * 14 })), wish = LEADER.map(([w, of], i) => [i < 2 ? w : w * (.55 + rnd() * .9), of]), S = G.spec, slots = P.raid.map((r, i) => i).filter((i) => i !== seat);
+  const you = seat >= 0 && S ? [{ cls: S.cls, spec: S.spec, role: S.role }] : [], fits = (p, r) => p.role === r.role || p.role === SWAP[r.role];
+  const worth = (got) => {
+    let v = 0; const raid = you.slice(), many = {}; for (const i of slots) { const p = got[i], r = P.raid[i]; raid.push(p ? { ...p, role: r.role } : r); v += p ? p.luck - (p.role === r.role ? 0 : 70) : -150; }
+    for (const [w, of] of wish) if (raid.some(of)) v += w; for (const r of raid) for (const k of [r.cls, r.cls + r.spec]) many[k] = (many[k] || 0) + 1; for (const k in many) v -= 5 * (many[k] - 1) ** 2; return v;
+  };
+  // From a few raids drawn at random, one place after another is given to whoever makes the raid better, until nobody does.
+  let best = null, top = -1e9; for (let go = 0; go < 4; go++) {
+    const got = P.raid.map(() => null), used = new Set(), put = (i, p) => { if (got[i]) used.delete(got[i]); got[i] = p; if (p) used.add(p); };
+    for (const i of slots) { const l = all.filter((p) => p.role === P.raid[i].role && !used.has(p)); if (l.length) put(i, l[Math.floor(rnd() * l.length)]); }
+    let v = worth(got); for (let more = true; more;) { more = false; for (const i of slots) for (const p of all) { if (used.has(p) || !fits(p, P.raid[i])) continue; const was = got[i]; put(i, p); const w = worth(got); if (w > v + .001) { v = w; more = true; } else put(i, was); } }
+    if (v > top) { top = v; best = got; }
+  }
+  // Whom the player replaces: somebody not needed, as much like the player as can be
+  const got = best, taken = new Set(got.filter(Boolean)); if (seat >= 0) { const r = P.raid[seat], like = (p) => (p.cls === S.cls ? 40 : 0) + (p.spec === S.spec ? 20 : 0) + (p.role === r.role ? 100 : 0) + p.luck; got[seat] = all.filter((p) => !taken.has(p) && fits(p, r)).sort((a, b) => like(b) - like(a))[0] || null; }
+  const names = new Set(got.map((p) => p && p.name));
+  const raid = P.raid.map((r, i) => { const p = got[i], was = { was: r.was || r.spec, wasCls: r.wasCls || r.cls }; return p ? { ...r, ...was, name: p.name, cls: p.cls, spec: p.spec, color: WDW.CLASSES[p.cls].color, icon: WDW.specIcon(p.cls, p.spec), body: SHAPE[p.spec] || BODY[p.cls] || 'robe', race: undefined, sex: undefined } : names.has(r.name) ? { ...r, name: 'Raider ' + (i + 1) } : r; });
   // What the others pressed would tell the wrong race of these (figures.js).
   return { ...P, raid, press: P.press.filter((q) => q[0] < 0 || !got[q[0]]) };
 };
