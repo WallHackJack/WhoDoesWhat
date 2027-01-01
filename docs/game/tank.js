@@ -117,7 +117,7 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
   };
   // The healers have the tank. What they can give lasts for a tank who does their part: it is worked out from how hard this boss hits.
   const HEAL = { Priest: 'Greater Heal', Paladin: 'Flash of Light', Druid: 'Healing Touch', Shaman: 'Healing Wave' }, hard = Object.values(X.blows || {}).filter((q) => !q.own).reduce((n, q) => Math.max(n, q.n / q.every), 1000) + Object.values(X.slams || {}).reduce((n, q) => n + q.n * 2 / q.every, 0);
-  const healers = mates.filter((i) => raid[i].role === 'healer'), RATE = 80 + hard * .17 * (X.heal || 1);
+  const healers = mates.filter((i) => raid[i].role === 'healer'), RATE = (80 + hard * .17 * (X.heal || 1)) * (g.plan.tend || 1);
   const heals = (t, dt) => {
     const P = g.P; pool = Math.min(7000, (t < 0 ? 7000 : pool) + RATE * dt * (healers.length ? healers.filter(alive).length / healers.length : 0)); if (P.dead || t < 0) return; if (b.busy && b.busy(t)) return;
     for (const i of healers) {
