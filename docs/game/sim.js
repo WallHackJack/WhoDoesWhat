@@ -51,7 +51,7 @@ G.sim = (plan, how) => {
   const harmed = (u, n) => { g.dealt[u] += n; const w = units[u]; if (w.live && g.dealt[u] >= plan.pool[u] && g.up(w)) { g.slay(w); if (b.fell) b.fell(w, g.t); } };
 
   // ---- damage by the player ----
-  const help = G.support(g, { raid, me, units }, !!B.endless); g.aided = help.aided; g.helps = help.helps; g.windfury = help.windfury; // what the others of the raid do for it (support.js)
+  const help = G.support(g, { raid, me, units }, !!B.endless); g.aided = help.aided; g.helps = help.helps; g.windfury = help.windfury; g.share = help.share; // what the others of the raid do for it (support.js)
   const crit = (name) => s.crit(name), might = (name) => (s.might ? s.might(name) : 1), roll = () => .9 + Math.random() * .2;
   const deal = (u, n, name, { big = false, tick = false, extra = false } = {}) => {
     n = Math.round(n * b.takes(u) * help.share(u, name, tick)); if (n < 1 || units[u].live && !g.up(units[u])) return; if (b.starts && !g.fighting()) g.begin();
