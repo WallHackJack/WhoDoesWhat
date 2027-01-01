@@ -35,12 +35,16 @@ const kept = (key, name, spell, weight, zero, full, grace = 4, by = 'me', on = '
 // `unless` names a buff that makes pressing it pointless, `only(look, kit)` says who it is for.
 // A finisher that was dodged: its points are still there, so it wasn't one.
 WDW.wasted = (look, c) => !!c.failed && WDW.FINISHER.test(look.name(c.spell));
-const rate = (key, name, spell, weight, zero, full, fix, { grace = 2, unless, only } = {}) => ({
-  key, name, weight, zero, full, show: minute, fix: (m) => `${fix} You got ${m.value.toFixed(1)} a minute, and ${full} is full marks.`,
+// `rebuild`: seconds more than the swap itself (WDW.SWITCH) it takes after a change of main target, as points stay behind.
+const rate = (key, name, spell, weight, zero, full, fix, { grace = 2, unless, only, rebuild = 0 } = {}) => ({
+  key, name, weight, zero, full, show: minute, fix: (m) => `${fix} You got ${m.value.toFixed(1)} a minute, and ${full} is full marks.${m.swaps ? ' The time to build new points after each change of target is not counted.' : ''}`,
   get(look, all, kit) {
     if (only && !only(look, kit)) return null;
     const time = look.paced(all), within = unless ? WDW.spans.without(time, look.up([unless], 'self', 'anyone')) : time;
-    return length(within) < 20 ? null : look.casts([].concat(spell)).filter((c) => inside(within, c.t) && !WDW.wasted(look, c)).length / length(settled(within, grace)) * 60;
+    if (length(within) < 20) return null;
+    const asked = length(settled(within, grace)), swaps = rebuild ? cross(within, WDW.spans.union([...look.switches.map(([, to]) => [to, to + rebuild]), ...look.swaps.map(([from, to]) => [from, to + rebuild])])) : [];
+    const value = look.casts([].concat(spell)).filter((c) => inside(within, c.t) && !WDW.wasted(look, c)).length / Math.max(Math.min(20, asked), asked - length(swaps)) * 60;
+    return swaps.length ? { value, swaps: swaps.length } : value;
   },
 });
 const capped = (weight) => ({
@@ -122,6 +126,8 @@ const upToTheEnd = (mark, spell, on) => ({ ...mark, get(look, within, kit) {
   const { seconds, kill } = look.detail;
   return mark.get(look, kill ? cross(within, WDW.spans.union([[0, seconds - LAST], ...look.up([spell], on, 'me')])) : within, kit);
 } });
+// The first seconds after the raid went over to another boss aren't asked about: what was up stayed behind.
+const swapped = (mark) => ({ ...mark, get: (look, within, kit) => mark.get(look, WDW.spans.without(within, look.swaps), kit) });
 // Finishers that take a while to pay, by how long they last with 1 to 5 points.
 const SLOW = { 'Slice and Dice': [13, 17, 22, 26, 30], Rupture: [14, 16, 18, 20, 22], Rip: [12, 12, 12, 12, 12] };
 // Those pressed with the boss nearly dead, which died with most of it unused:
@@ -276,11 +282,12 @@ const subtlety = {
     ELUNE, BREADTH, FRENZY, TEA,
   ],
   marks: [
-    rate('marks', 'Death Marks', 'Death Mark', 20, 2.5, 5.4, 'Press Death Mark more often.', { grace: 8 }),
+    // Four more seconds after a swap: with them the same test rogue gets the pace on the Battalion, in two and in three minutes, that it has on one boss.
+    rate('marks', 'Death Marks', 'Death Mark', 20, 2.5, 5.4, 'Press Death Mark more often.', { grace: 8, rebuild: 4 }),
     WDW.markDamage(24, 0.65, 0.95), WDW.markDuds(25),
-    kept('garrote', 'Garrote', 'Garrote', 13, 0.6, 0.97),
-    upToTheEnd(kept('rupture', 'Rupture', 'Rupture', 12, 0.55, 0.9, 8), 'Rupture', 'boss'),
-    kept('hemorrhage', 'Hemorrhage', 'Hemorrhage', 10, 0.6, 0.95),
+    swapped(kept('garrote', 'Garrote', 'Garrote', 13, 0.6, 0.97)),
+    swapped(upToTheEnd(kept('rupture', 'Rupture', 'Rupture', 12, 0.55, 0.9, 8), 'Rupture', 'boss')),
+    swapped(kept('hemorrhage', 'Hemorrhage', 'Hemorrhage', 10, 0.6, 0.95)),
     // With energy free it isn't asked for (Jack): a Hemorrhage hits for about 470 more there, and Death
     // Mark's ten seconds leave time enough to build its points without the extra one.
     rate('shank', 'Shanks', 'Shank', 10, 3, 5.3, 'Press Shank as soon as it is ready.', { unless: 'Power Overwhelming' }),

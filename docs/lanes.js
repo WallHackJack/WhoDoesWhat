@@ -279,6 +279,8 @@ class Look {
   get switches() {
     return union(this.focus.filter((f) => !f.brief).flatMap((f) => [...(f.joins || !f.from ? [] : [[f.from, f.from + SWITCH]]), ...(f.died === undefined ? [] : [[f.died, f.died + SWITCH]])]));
   }
+  // The same where the bosses overlap and nothing else is left out of account for it.
+  get swaps() { return this.swapped ??= union(WDW.swapsOf(this.detail).map((t) => [t, t + SWITCH])); }
   // Whose turn it is where they take turns or share it: { from, to, names }.
   get stages() {
     const turns = this.focus.filter((f) => f.turn), edges = [...new Set(turns.flatMap((f) => [f.from, f.to]))].sort((a, b) => a - b);

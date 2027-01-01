@@ -29,6 +29,12 @@ const BRIEF = { 3486: 'Totems' };
 // Huntresses). The boss of the fight isn't asked about until the last of them is dead.
 const TURNS = { 3342: ['Huntress Sylandris', 'Huntress Aelandra'], 3345: ['Gharalis the Abyssal', 'Kathris'] };
 
+// Those who take turns as well, but overlap and are held by different tanks: what is on any of them
+// counts all along. Only what a rogue leaves behind with each change isn't held against them (Jack).
+const SWAPS = { 3339: ['Basaltus', 'Vaelorian', 'Astraea'] };
+// When the raid went over to the next of them.
+WDW.swapsOf = (detail) => (SWAPS[detail.enc] ? turnsOf(detail, SWAPS[detail.enc]).filter((f) => f.from).map((f) => f.from) : []);
+
 // Adds the raid has to turn to while others stay on the boss, so they are named in the main target
 // row and that is all: grades still go by the boss (Jack, of Onyxia's guards).
 const VISITS = { 1084: { name: 'Onyxian Lair Guard', short: 'Lair Guards', says: 'Those with weapons go to them. Spells and arrows still reach Onyxia, so what is kept on a target is judged on her' } };
