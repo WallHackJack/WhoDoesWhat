@@ -277,7 +277,7 @@ const USED = {
 WDW.replayPull = function (from) {
   if (!frame || from !== frame.contentWindow) throw new Error('not the one on the page');
   const { pull, keep, shown: { all, result } } = playing, { id, c, room } = WDW.REPLAYS[pull.enc], root = new URL('.', document.baseURI).href;
-  const got = WDW.wholeReplay(all[WDW.pullKey(pull)], { id, name: pull.boss, kill: pull.kill, c, room, where: `${WDW.raidName({ zone: result.zone })}, ${new Date(pull.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })}` }, pull.detail ? pull.detail.spells : {});
+  const got = WDW.wholeReplay(all[WDW.pullKey(pull)], { id, name: pull.boss, kill: pull.kill, c, room, where: `${WDW.raidName({ zone: result.zone })}, ${new Date(pull.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })}` }, pull.detail ? pull.detail.spells : {}, pull.detail ? pull.detail.casts : []);
   // What only the raid itself can tell. The replay does without it too.
   got.take = result.pulls.filter((p) => p.enc === pull.enc && p.at <= pull.at).length; // the intro says "(Take 2)" from the second pull of a boss on
   try { if (pull.detail) got.marks = WDW.marksFor(pull.detail, got.raid); } catch (e) { console.error('No Death Marks for the replay', e); }

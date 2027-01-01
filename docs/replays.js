@@ -463,11 +463,23 @@ function tight(D) {
   out.names = names;
   return out;
 }
+// Energy from presses alone: what was left after each one, then up ten a second to what the next one had.
+function energyOf(presses, len) {
+  const at = [], max = [];
+  for (const [i, p] of presses.entries()) {
+    const left = Math.max(0, p.energy - (p.cost || 0)), next = presses[i + 1], full = p.t + ((next ? next.energy : p.cap) - left) / 10;
+    if (p.t < -3 || p.t > len) continue;
+    if (!max.length || max.at(-1)[1] !== p.cap) max.push([p.t, p.cap]);
+    at.push([p.t, p.energy], [p.t, left]);
+    if (full > p.t && full < (next ? next.t : len)) at.push([full, next ? next.energy : p.cap]);
+  }
+  return at.length ? { k: 3, max, at } : null;
+}
 const unzip = (rows) => [away(column(rows, 0), COARSE), column(rows, 1)];
 
 // Back to what the player takes. `about` is what the raid knows of it, { name, kill },
-// and `spells` the abilities its log named, by number.
-WDW.wholeReplay = function (c, about, spells = {}) {
+// and `spells` the abilities its log named, by number. `casts` are the presses of the pull's `detail`.
+WDW.wholeReplay = function (c, about, spells = {}, pressed = []) {
   const N = c.names.map((n) => (n[0] === '#' ? spells[n.slice(1)] || n : n)), S = [], places = new Map(), spell = (n) => { if (!places.has(n)) { places.set(n, S.length); S.push(N[n]); } return places.get(n); }, inTime = (a, b) => a[0] - b[0];
   const raid = c.raid.map(([name, cls, spec, role, max, dead], i) => ({ name, cls, spec, role, max, at: rowsOf(c.paths[i], 100), ...(dead && { dead }), color: WDW.CLASSES[cls].color, icon: WDW.specIcon(cls, spec),
     body: { Druid: { Feral: 'cat', Guardian: 'bear', Balance: 'owl' }[spec], Warrior: 'plate', Paladin: 'plate', Hunter: 'mail', Shaman: 'mail', Rogue: 'leather' }[cls] || 'robe' }));
@@ -482,6 +494,11 @@ WDW.wholeReplay = function (c, about, spells = {}) {
   for (const [i, t] of c.again) auras[i][7] = back(t, COARSE);
   const press = c.press.flatMap(([w, t, d, n, how, amount, on]) => back(t, TICKS).map((at, j) => [w, at, at + d[j] / TICKS, N[n[j]], how[j], amount[j], ...(on[j] === 99 ? [] : [on[j]])]));
   const power = c.power.map(([k, max, at, cp, rage, lost, more]) => ({ k, max, at: unlevel(at), ...(more && { more: more.map(([k, max, at]) => ({ k, max, at: unlevel(at) })) }), ...(cp && { cp: back(cp[0], COARSE).map((q, j) => [q, cp[1][j]]) }), ...(rage && { rage: { max: rage[0], at: unlevel(rage[1]) } }), ...(lost && { lost }) }));
+  // Raids read before a druid's other powers were kept have no energy for a cat who counts as a bear: their presses tell it.
+  for (const [i, w] of power.entries()) if (raid[i].cls === 'Druid' && w.k !== 3 && !(w.more || []).some((q) => q.k === 3)) {
+    const cat = energyOf(pressed.filter((p) => p.who.split('-')[0] === raid[i].name && p.energy !== null && p.energy !== undefined), c.len);
+    if (cat) w.more = [...(w.more || []), cat];
+  }
   return { ...about, len: c.len, raid, units, spells: S, hits, heals, hurt, casts, summons: c.summons.map(([t, n, u, on]) => [t, 'summon', N[n], u, on]), ...(c.chase && { chase: c.chase }), ...(spared && { spared }), auras: auras.filter((a) => a[1][0] !== '#'), press, power };
 };
 WDW.replayParts.tight = tight;
