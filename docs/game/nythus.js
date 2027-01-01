@@ -90,7 +90,7 @@ const parts = () => REPLAY.fight.parts, many = (P) => (P.raid.length > 12 ? 5 : 
     const rotten = (i, t) => { const q = stacks[i], n = q && t < q.to ? q.n + 1 : 1; stacks[i] = { n, to: t + 30 }; const r = L.rot.find((a) => a[0] === i && a[3] >= t - .1); if (r) r[3] = t + 30; else L.rot.push([i, 'Breath of Decay', t, t + 30]); if (i === me) g.P.ills['Breath of Decay'] = { from: t, to: t + 30, art: ART['Breath of Decay'] }; else tell({ mate: i, word: n > 1 ? `Decay x${n}` : 'Decay', name: 'Breath of Decay' }); if (i === me) tell({ me: true, word: n > 1 ? `Decay x${n}` : 'Decay', name: 'Breath of Decay' }); };
     function breaths(t) {
       for (const q of L.breaths) {
-        if (!q.set && t >= q.s) { q.set = true; q.f = g.boss.f; if (!g.tank && before(g.P, q.f)) g.asked('Breath of Decay', { to: q.t + .05 }); } if (q.cut || q.hit || t < q.t) continue; q.hit = true; q.f = g.boss.f; const has = holder(t); g.shake = { at: g.now, k: .5 };
+        if (!q.set && t >= q.s) { q.set = true; q.f = g.boss.f; if (!g.tank && before(g.P, q.f)) g.asked('Breath of Decay', { to: q.t + .05 }); } if (q.cut || q.hit || t < q.t) continue; q.hit = true; /* q.f: where he looked as he began, as he may turn again just now */ const has = holder(t); g.shake = { at: g.now, k: .5 };
         for (const i of living()) {
           const mine = i === me, tank = raid[i].role === 'tank'; if (!before(pos(i), q.f)) continue; if (!mine && !tank && !g.tank && tanks().length) continue; /* the log's raid knows where not to stand */
           if (mine && g.tank) { if (g.tank.hit(0, 4466 * more(i), 'Breath of Decay', { magic: true }) > 0 && !g.P.dead) rotten(i, t); continue; }
