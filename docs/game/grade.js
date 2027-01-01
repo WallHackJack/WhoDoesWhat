@@ -8,6 +8,8 @@ const R = REPLAY, { cl, lerp } = R, ME = 'You', guid = (i) => `Creature-0-${i}`;
 const SHOW = 12, FULL = 45, MIDDLE = 78, EVERY = .5;
 // Names a log has for them. Potions go by their number, since they share a cooldown.
 const potion = (n) => WDW.potionSpells.find((id) => WDW.SPELLS[id][1] === n) || (n === 'Healing Potion' ? WDW.potionSpells.find((id) => /Healing Potion/.test(WDW.SPELLS[id][1])) : null);
+// Bombs too: the report knows an explosive by its number (WDW.BLASTS).
+const bomb = (n) => (G.ABILITIES[n] && G.ABILITIES[n].group === 'bomb' ? WDW.BLASTS.find((id) => WDW.SPELLS[id] && WDW.SPELLS[id][1] === n) : null);
 const NEEDS = ['items.js', 'fights.js', 'lanes.js', 'marks.js', 'sheets.js', 'specs.js', 'mechanics.js'];
 G.gradeNeeds = NEEDS;
 
@@ -15,8 +17,8 @@ G.gradeNeeds = NEEDS;
 G.record = (g) => {
   const now = () => g.t - g.zero, { F, me } = g, { units, raid } = F, white = raid.map((r) => r.role === 'tank' || r.role === 'melee'); let l;
   const stretch = (spans, t) => { const last = spans.at(-1); if (last && t - last[1] <= 4) last[1] = Math.max(last[1], t); else spans.push([t, t + .5]); };
-  const fresh = () => { l = { casts: [], hits: [], auras: [], live: new Map(), gains: [], marks: [], tally: {}, dps: [], units: new Map(), spells: {}, at: 0, press: null, dead: null, healing: {}, over: {}, shields: {}, mended: {}, blows: [], kept: [], crits: [], ground: [], first: new Map() }; };
-  const idOf = (name) => { const n = (G.spec.called || {})[name] || name, id = potion(n) || n; l.spells[id] = potion(n) ? WDW.SPELLS[id][1] : n; return id; };
+  const fresh = () => { l = { casts: [], hits: [], auras: [], live: new Map(), gains: [], marks: [], tally: {}, dps: [], units: new Map(), spells: {}, at: 0, press: null, dead: null, healing: {}, over: {}, shields: {}, mended: {}, blows: [], kept: [], crits: [], ground: [], first: new Map(), gusts: [], help: [], helped: new Map() }; };
+  const idOf = (name) => { const n = (G.spec.called || {})[name] || name, id = potion(n) || bomb(n) || n; l.spells[id] = WDW.SPELLS[id] && id !== n ? WDW.SPELLS[id][1] : n; return id; };
   const unit = (i) => { if (!l.units.has(i)) l.units.set(i, { guid: guid(i), name: units[i].name, max: g.plan.pool[i] || units[i].max || 1, damage: 0, hp: [], melee: [], shot: [], from: {}, seen: now() }); return l.units.get(i); };
   fresh();
   // What landed hardest, for the end's report: the best of every three seconds
@@ -43,7 +45,12 @@ G.record = (g) => {
       const d = l.tally[o.name] = l.tally[o.name] || [0, 0, 0]; d[0]++; d[1] += o.n; if (o.big) d[2]++; const s = Math.max(0, Math.floor(t)); l.dps[s] = (l.dps[s] || 0) + o.n;
       const m = l.marks.findLast((q) => q.u === o.u && q.landed === undefined); if (m) { if (o.name === 'Death Mark') { m.landed = g.now; m.amount = o.n; } else if (!o.extra) m.hits.push([t, o.name, o.n, o.big ? 1 : 0]); } }
   };
-  g.hears.push(hear);
+  // What an explosive did belongs to the last one of its name, as `blasted` in ../fights.js has it.
+  const blasted = (name, put) => { const c = bomb(name) && l.casts.findLast((c) => c.name === name); if (c) put(c.blast = c.blast || { hits: [], not: [], self: 0 }); };
+  g.hears.push(hear); g.hears.push((kind, o) => { if (kind === 'hit') { blasted(o.name, (b) => b.hits.push([units[o.u].name, o.n, o.big ? 1 : 0])); if (o.name === 'Windfury Totem') l.gusts.push(now()); } else if (kind === 'hurt') blasted(o.name, (b) => { b.self += Math.round(o.n); }); });
+  // What the others bring, looked at every frame: on an enemy (g.given), or on the player (g.aided, [{ name, by }]; `by` = who of the raid). Each stretch of it is one entry, with the stacks it had.
+  const help = (on, list, seen) => { for (const q of list) { const key = on + ' ' + q.name, n = q.n || 1; seen.add(key); let a = l.helped.get(key); if (!a) { a = { on, name: q.name, by: raid[q.by] ? q.by === me ? ME : raid[q.by].name : 'The raid', from: now(), steps: [] }; l.helped.set(key, a); l.help.push(a); } if (!a.steps.length || a.steps.at(-1)[1] !== n) a.steps.push([now(), n]); } };
+  const helping = () => { const seen = new Set(), mine = (u, name) => Object.entries(BLEEDS).some(([k, n]) => n === name && g.wounds[u][k]); if (!g.given.whole) for (const i of l.units.keys()) if (g.up(units[i]) || !i) help(guid(i), g.given(i).filter((q) => q.name !== 'Judgement of Wisdom' && !mine(i, q.name)), seen); if (g.aided && !g.P.dead) help(ME, g.aided(), seen); for (const [key, a] of l.helped) if (!seen.has(key)) { a.to = now(); l.helped.delete(key); } };
   // Buffs and debuffs are looked at every frame: a new one over a running one goes on as the same, as in a log.
   const keep = (key, name, on, q) => { const a = l.live.get(key); if (q) { if (a) a.ends = q.to - g.zero; else { const b = { on, by: ME, spell: idOf(name), from: now(), ends: q.to - g.zero }; l.live.set(key, b); l.auras.push(b); } } else if (a) { a.to = Math.min(now(), a.ends); l.live.delete(key); } };
   const own = G.spec.grade || { wounds: {}, gear: [] }, BLEEDS = own.wounds, WISE = !!G.spec.powers.mana; let had = new Set();
@@ -51,6 +58,7 @@ G.record = (g) => {
     if (!g.fighting() && !g.over) return; g.wounds.forEach((w, u) => { for (const k in BLEEDS) if (w[k] || l.live.has(k + u)) keep(k + u, BLEEDS[k], guid(u), w[k]); if (WISE && (g.judged(u) || l.live.has('wise' + u))) keep('wise' + u, 'Judgement of Wisdom', guid(u), g.judged(u) ? { to: g.t + 20 } : null); });
     for (const n in g.P.buffs) { had.add(n); keep(n, n, ME, g.P.buffs[n]); } for (const n of had) if (!g.P.buffs[n]) keep(n, n, ME, null);
     if (g.P.dead && !l.dead) l.dead = { who: ME, t: g.t };
+    if (!g.over) helping();
     // who else was near enough to swing at them: that is how a log tells when a boss could be reached
     const all = g.plan.hits, melee = F.D.spells.indexOf('Melee'); for (; l.at < all.length && all[l.at][0] <= g.t; l.at++) { const h = all[l.at], to = h.on ?? h[7] /* whom the game sent it at */; if (g.over || !units[to]) continue; const u = unit(to); if (h[6] === melee && white[h[1]]) { stretch(u.melee, h[0]); stretch(u.from[h[1]] = u.from[h[1]] || [], h[0]); } }
     // A dummy can be reached all the time, with nobody else there to show it.
@@ -71,7 +79,11 @@ G.record = (g) => {
       effects: G.spec.cls === 'Mage' ? undefined : G.EFFECTS, tally: { [ME]: { damage: l.tally } }, dps: { [ME]: l.dps }, deaths: l.dead && l.dead.t < T ? [l.dead] : [] };
     // what the raid keeps on the enemies from the first second on (g.given), but for the player's own Judgement of Wisdom above
     if (g.given.whole) for (const i of l.units.keys()) for (const q of g.given(i)) if (q.name !== 'Judgement of Wisdom') { const id = idOf(q.name); x.spells[id] = l.spells[id]; x.auras.push({ on: guid(i), by: 'The raid', spell: id, from: 0, to: T, steps: [[0, q.n || 1]] }); }
-    if (own.detail) own.detail(x, l); return WDW.wholeDetail(x);
+    x.gusts = l.gusts.map((t) => [t, ME]); if (own.detail) own.detail(x, l);
+    // Totems reach the whole raid: Windfury counts for it, the others stand as totems do in a log. A shaman's own file (shaman.js) has the Windfury of the others already.
+    for (const a of l.help) { const to = Math.min(T, a.to ?? T), from = Math.max(0, a.from); if (to <= from) continue; if (/^(Strength of Earth|Grace of Air) Totem$/.test(a.name)) (x.totems = x.totems || []).push({ who: a.by, name: a.name, spell: a.name, slot: /^S/.test(a.name) ? 'Earth' : 'Air', t: a.from < .5 ? -5 : a.from, to, why: 'the fight ended', moved: [] });
+      else if (a.name !== 'Windfury Totem' || G.spec.cls !== 'Shaman') { const id = idOf(a.name); x.spells[id] = l.spells[id]; x.auras.push({ on: a.name === 'Windfury Totem' ? 'raid' : a.on, by: a.by, spell: id, from, to, steps: a.steps.filter(([t]) => t < to) }); } }
+    return WDW.wholeDetail(x);
   };
   // The same with what the live grade has no need of: whom they healed and with what, and their hardest hits.
   const report = () => { const x = detail(), T = x.seconds; Object.assign(x.tally[ME], { healing: l.healing, over: l.over, shields: l.shields, mended: l.mended }); return { detail: x, blows: l.blows.filter((b) => b && b.t <= T) }; };
