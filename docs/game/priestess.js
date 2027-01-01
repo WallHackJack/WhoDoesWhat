@@ -108,8 +108,8 @@ const under = (p) => p.x > DECK.x0 && p.x < DECK.x1 && p.z > DECK.z0 && p.z < DE
       if (l.includes(me) && !got.includes(me) && Math.random() < (log && log.length ? YOU * .7 : YOU)) { if (got.length >= MANY) got[0] = me; else got.push(me); }
       for (const i of got) {
         const w = { who: i, from: t, to: 1e9, dark, name: q.n, ...(dark ? E.VIOLET : E.BLUE), n: 0 }; E.marks.push(w); const len = log && log.find((o) => o.i === i);
-        if (i === me) { g.P.ills[q.n] = { from: t, to: t + 20, next: t + EVERY[dark], every: EVERY[dark], n: SUM[dark] * .9, art: G.BOSSES.priestess.art[q.n], magic: 1, long: 20 }; tell({ me: true, word: dark ? 'Mark: to the edge' : 'Mark: run out', name: '', big: true }); w.late = t + (calm ? LONG : 3.5 + Math.random() * 3.5); g.asked(q.n, { to: t + 12, ok: () => (w.spot ? dist(w.spot, w.her) > (dark ? 15 : 9) && !w.hit : null) }); }
-        else { if (g.H) g.H.aura(i, q.n, 20, { art: G.BOSSES.priestess.art[q.n], bad: 1, magic: 1, every: EVERY[dark], tick: (k) => g.H.hurt(k, SUM[dark] * soak(), q.n) }); if (own(t) || !len) { w.q = dump(i, dark); w.late = t + LONG; g.mates[i].lure = { q: w.q, to: t + LONG + .2 }; } else w.late = t + Math.max(1.5, Math.min(12, len.len)); }
+        if (i === me) { g.P.ills[q.n] = { from: t, to: 1e9 /* until it is dispelled */, next: t + EVERY[dark], every: EVERY[dark], n: SUM[dark] * .9, art: G.BOSSES.priestess.art[q.n], magic: 1 }; tell({ me: true, word: dark ? 'Mark: to the edge' : 'Mark: run out', name: '', big: true }); w.late = t + (calm ? LONG : 3.5 + Math.random() * 3.5); g.asked(q.n, { to: t + 12, ok: () => (w.spot ? dist(w.spot, w.her) > (dark ? 15 : 9) && !w.hit : null) }); }
+        else { if (g.H) g.H.aura(i, q.n, 1e9, { art: G.BOSSES.priestess.art[q.n], bad: 1, magic: 1, every: EVERY[dark], tick: (k) => g.H.hurt(k, SUM[dark] * soak(), q.n) }); if (own(t) || !len) { w.q = dump(i, dark); w.late = t + LONG; g.mates[i].lure = { q: w.q, to: t + LONG + .2 }; } else w.late = t + Math.max(1.5, Math.min(12, len.len)); }
       }
     }
     function marked(w, t) {
