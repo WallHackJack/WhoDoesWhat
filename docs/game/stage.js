@@ -15,6 +15,8 @@ const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its 
   sylvestris: { model: 'sylvestris', acts: [['charge', 2.6, 0], ['fan', .8, 0], ['rain', .8, 0]], key: '#eaf0ff', rim: '#57c8ff', floor: '#24508a', air: '#cfe0ff', rise: -.3, turn: -.95, size: 3.2 },
   dummies: { model: 'bigdummy', acts: [['hit', .3, .6], ['spin', .2, 1.6]], key: '#ffe9c4', rim: '#ffb04a', floor: '#7a5426', air: '#ffd98a', rise: .4, turn: -.95, size: 2.9 },
   gharalis: { model: 'sailback', acts: [['scream', .6, 2.2], ['gorge', .4, 2.2], ['maul', .8, 0]], key: '#fff0dc', rim: '#2fb8e8', floor: '#1d6472', air: '#7fd8e8', rise: .5, turn: -.95, size: 4.4 },
+  alaro: { model: 'minderel', acts: [['cast', .8, 0], ['channel', .3, 2.4], ['sweep', .6, 0]], key: '#eef4ff', rim: '#7fc4ff', floor: '#2f6f96', air: '#cfe8ff', rise: .5, turn: -.95, size: 3.4 },
+  'ancient-of-decay': { model: 'decay', acts: [['putrefy', .2, 2.4], ['breath', .9, .4], ['strike', .9, 0]], key: '#f2ffd8', rim: '#a8d61c', floor: '#4a5a1a', air: '#d8ee6a', rise: .4, turn: -.95, size: 3 },
   bandalar: { model: 'druid', acts: [['slash', .8, 0], ['force', .4, 2.6], ['wrath', 1.7, 0], ['roots', 2.6, 0]], key: '#fff0dc', rim: '#7fe04a', floor: '#3a5a1c', air: '#ffd9a0', rise: .6, turn: -.95, size: 2.9 },
   stillwind: { model: 'tracker', acts: [['multi', .5, 2.2], ['wind', 3.1, 0], ['slash', .5, 0], ['arm', .7, 0]], key: '#f0f7ff', rim: '#4fc4ff', floor: '#2a5f9a', air: '#eaf8ff', rise: .4, turn: -.95, size: 3.3 },
   gloomlurker: { model: 'gloomlurker', acts: [['wail', .6, 0], ['mists', .3, 2.6], ['blow', .8, 0]], key: '#eef5ea', rim: '#7fd8c0', floor: '#3a5a4c', air: '#c6dcd6', rise: .4, turn: -.95, size: 3.4 },
