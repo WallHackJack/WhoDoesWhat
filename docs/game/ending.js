@@ -27,7 +27,7 @@ G.ending = (g, grade, death, hud) => {
   // All a report needs, to draw it here or in a page of its own (report.js)
   function facts() {
     const said = grade.report(), raid = g.F.raid, classes = { [WHO]: G.spec.cls }, specs = { [WHO]: G.spec.spec }, last = grade.last(), long = said.detail.seconds >= 45, rough = grade.shown(); raid.forEach((r, i) => { if (i !== g.me) { classes[r.name] = r.cls; specs[r.name] = r.spec; } });
-    return { ...said, who: WHO, boss: G.boss.name, art: G.boss.home ? '' : G.boss.enc, drill: !!G.boss.endless, helped: !!g.P.helped, classes, specs, kit: new Set([...(G.spec.grade.kit || []), ...(g.P.jujued ? ['Juju Flurry'] : [])]), score: last && (!last.short || long) ? last.score : rough ? rough.score : null, rough: !long, cut: !!last && !!last.short };
+    return { ...said, who: WHO, boss: G.boss.name, art: G.boss.home ? '' : G.boss.enc, drill: !!G.boss.endless, helped: !!(g.P.helped || g.P.slowed), classes, specs, kit: new Set([...(G.spec.grade.kit || []), ...(g.P.jujued ? ['Juju Flurry'] : [])]), score: last && (!last.short || long) ? last.score : rough ? rough.score : null, rough: !long, cut: !!last && !!last.short };
   }
   const report = (W, q, wide) => W.raiderReport({ pulls: [{ boss: q.boss, kill: q.detail.kill, seconds: q.detail.seconds, detail: q.detail }], classes: q.classes, specs: q.specs }, WHO, q.kit, wide);
   // The link to the whole of it. The fight is only kept in this browser, apart from the raids, and only the newest few.
@@ -89,7 +89,7 @@ G.ending = (g, grade, death, hud) => {
   function heading(W, said, face, medals) {
     const { el, clock } = W, M = G.spec.meter, n = M && M.mine ? M.mine(g) : g.done[g.me], { seconds } = said.detail;
     const pill = ({ kind, title, line }) => { const e = el('li', kind, title); W.tip(e, { name: title, line }); return e; };
-    const pills = [...(g.P.helped ? [{ kind: 'luck', title: 'Always Crit', line: 'It was on in this fight, so it sets no records' }] : []), ...G.scores.says(g.best, G.spec.id).filter((q) => q.best).map((q) => ({ ...q, kind: 'record' })), ...medals, ...said.named].map(pill);
+    const pills = [...(g.P.helped ? [{ kind: 'luck', title: 'Always Crit', line: 'It was on in this fight, so it sets no records' }] : []), ...(g.P.slowed ? [{ kind: 'luck', title: 'Slow motion', line: 'It was on in this fight, so it sets no records' }] : []), ...G.scores.says(g.best, G.spec.id).filter((q) => q.best).map((q) => ({ ...q, kind: 'record' })), ...medals, ...said.named].map(pill);
     return el('header', '', ...(face ? [face] : []), el('div', '', el('p', 'sum', el('b', '', clock(seconds)), el('span', '', el('b', '', whole(n / Math.max(1, seconds))), ` ${M && M.word || 'damage'} a second`), ...G.scores.says(g.best, G.spec.id).filter((q) => !q.best).slice(0, 1).map((q) => el('span', '', q.title)), ...(said.went.length ? [el('span', '', el('b', '', String(said.went.length)), said.went.length > 1 ? ' rewinds' : ' rewind')] : [])), ...(pills.length ? [el('ul', 'pills', ...pills)] : [])));
   }
 
