@@ -4,7 +4,6 @@
 const $ = (id) => document.getElementById(id), R = REPLAY, esc = (n) => n;
 // Which ability and key is on which button: bars.js.
 const shown = G.keyName;
-const TAKEN = /^(KeyW|KeyA|KeyS|KeyD|Space|Tab|Escape|F5|F11|F12|Arrow.*|Shift.*|Control.*|Alt.*|Meta.*)$/, KEPT = /^c-(s-)?Key[NT]$/; // the browser never lets go of Ctrl+N and Ctrl+T
 
 G.hud = (g, view) => {
   const { F, me } = g, { units, raid } = F, bars = $('bars'), slots = []; const S0 = G.spec, { KEEP, PAGES, ...first } = G.layout(S0); let { book, pages } = first, page = '', drag = null, over = -1, binding = false, paused = false, S = 1;
@@ -36,7 +35,7 @@ G.hud = (g, view) => {
   addEventListener('pointermove', move); const drop = (e) => { if (!drag) return; const k = e.type === 'pointerup' ? under(e) : -1; if (k >= 0 && k !== drag.i) { const a = on(k), b = on(drag.i); put(k, b); put(drag.i, a); keep(); paint(); } slots[drag.i].b.classList.remove('from'); slots.forEach((o) => o.b.classList.remove('over')); bars.classList.remove('lift'); drag.e.remove(); drag = null; if (k >= 0 && paused) hint(k); }; addEventListener('pointerup', drop); addEventListener('pointercancel', drop); addEventListener('blur', drop);
   // A key or a mouse button: true if a button of the bars has it.
   const named = (code, shift, ctrl) => (ctrl ? 'c-' : '') + (shift ? 's-' : '') + code, at = (...k) => { const i = book.findIndex((q) => q[1] === named(...k)); return i < 0 ? '' : as(i) || ''; } /* what that key does now */;
-  const key = (code, shift, ctrl) => { const k = named(code, shift, ctrl); if (TAKEN.test(code) || KEPT.test(k)) return false; if (binding) { if (over < 0) return false; for (const q of book) if (q[1] === k) q[1] = ''; book[over][1] = k; keep(); paint(); return true; } const i = book.findIndex((q) => q[1] === k); if (i < 0) return false; if (on(i)) push(i); return true; };
+  const key = (code, shift, ctrl) => { const k = named(code, shift, ctrl); if (G.noKey(code, k)) return false; if (binding) { if (over < 0) return false; for (const q of book) if (q[1] === k) q[1] = ''; book[over][1] = k; keep(); paint(); return true; } const i = book.findIndex((q) => q[1] === k); if (i < 0) return false; if (on(i)) push(i); return true; };
 
   // ---- frames ----
   const frame = (id) => { const e = $(id), [fill, text] = e.querySelector('.bar').children; return { e, name: e.querySelector('b'), fill, text }; }, mine = frame('me'), foe = frame('target'), points = [...$('points').children], [juice, juiceText, spill] = $('power').querySelector('.bar').children, juiceBar = juice.parentElement; let had = 0, trail = 100, lastNow = 0, was = '';
@@ -102,6 +101,6 @@ G.hud = (g, view) => {
     watch.forEach((row, r) => row.forEach((o, i) => place(o, r ? -118 + i * 29.7 : -199 + i * 50, (r ? 442 : 474) - low, r ? 28 : 47))); const m = $('meter'); m.style.right = 'auto'; const wide = Math.max(200, 480 * S); m.style.left = `min(calc(50% + ${450 * S}px),calc(100% - ${wide + 10}px))`; m.style.width = wide + 'px'; m.style.height = Math.max(214, 300 * S) + 'px'; m.style.overflow = 'hidden';
   }
   paint(); size(); addEventListener('resize', size);
-  return { update, numbers, key, at, picture: addressOf, image: pictureOf, own: ours, get binding() { return binding; }, rest(yes) { if (yes === paused) return; paused = yes; $('stage').classList.toggle('paused', yes); drop({}); tip.hidden = true; }, bind(on) { binding = on; bars.classList.toggle('binding', on); }, unset() { ({ book, pages } = G.layout(S0, true)); keep(); paint(); } };
+  return { update, numbers, key, at, picture: addressOf, image: pictureOf, own: ours, get binding() { return binding; }, rest(yes) { if (yes === paused) return; paused = yes; $('stage').classList.toggle('paused', yes); drop({}); tip.hidden = true; }, bind(on) { binding = on; bars.classList.toggle('binding', on); }, unset() { ({ book, pages } = G.layout(S0, true)); keep(); paint(); }, reread() { ({ book, pages } = G.layout(S0)); paint(); } };
 };
 })(globalThis.GAME);

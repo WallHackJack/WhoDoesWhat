@@ -30,4 +30,16 @@ G.layout = (s, fresh) => {
   return { KEEP, PAGES, book, pages };
 };
 G.keyName = shown;
+// Keys no button can have: those one walks with and those the browser keeps (it never lets go of Ctrl+N, Ctrl+T and Ctrl+W).
+const TAKEN = /^(KeyW|KeyA|KeyS|KeyD|Space|Tab|Escape|F5|F11|F12|Arrow.*|Shift.*|Control.*|Alt.*|Meta.*)$/, KEPT = /^c-(s-)?Key[NTW]$/;
+G.noKey = (code, k) => TAKEN.test(code) || KEPT.test(k);
+// Other bars for a spec, all at once (import.js). The ones before are kept until the next time, for `swapBack`.
+const WASBARS = '.was', namesOf = (s) => { const L = s.id === 'subtlety' ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id; return [L, L + '.pages', L + '.f4']; };
+G.swapBars = (s, book, pages) => {
+  const [K, P, F] = namesOf(s), now = [K, P, F].map((k) => localStorage.getItem(k)); let was = null; try { was = JSON.parse(localStorage.getItem(K + WASBARS)); } catch (_) { }
+  const next = [JSON.stringify(book), s.pages ? JSON.stringify(pages) : null, '1']; // imported twice in a row without a change between: the bars to go back to stay the player's own
+  localStorage.setItem(K + WASBARS, JSON.stringify({ old: was && was.put === now[0] + now[1] ? was.old : now, put: next[0] + next[1] })); [K, P, F].forEach((k, i) => (next[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, next[i])));
+};
+G.hasOldBars = (s) => { try { return !!localStorage.getItem(namesOf(s)[0] + WASBARS); } catch (_) { return false; } };
+G.swapBack = (s) => { const l = namesOf(s), { old } = JSON.parse(localStorage.getItem(l[0] + WASBARS)); l.forEach((k, i) => (old[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, old[i]))); localStorage.removeItem(l[0] + WASBARS); };
 })(globalThis.GAME = globalThis.GAME || {});
