@@ -28,7 +28,7 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
   const there = (u, t) => (u.i ? F.here(u, t) && t >= u.from && b.up(u, t) : (b.lies || !b.away(t)) && !(b.high && b.high(u, t)) && !(b.led && !b.led(t)));
   T.reset = () => { wiped = units.map(() => -99); th = units.map(() => raid.map(() => 0)); who = units.map(() => me); born = units.map(() => null); forced = units.map(() => null); due = units.map(() => 0); slams = Object.entries(X.slams || {}).map(([name, q]) => ({ ...q, name: q.name || name, next: q.first ?? q.every * .7 })); L.length = 0; T.taunts = units.map(() => -99); T.lost = T.had = T.all = T.spoilt = T.fell = 0; T.alert = null; busy = -99; pool = 0; T.soak = 0; T.raw = false; shift = raid.map(() => ({ x: 0, z: 0, a: 0, side: 0 })); casts = raid.map(() => 0); for (const u of units) if (u.i && led(u)) u.spot = null;
     // with a second tank, that one has whoever else is led
-    const other = mates.find((i) => raid[i].role === 'tank'); for (const u of units) if (u.i && other !== undefined) who[u.i] = other; };
+    const other = mates.find((i) => raid[i].role === 'tank'); for (const u of units) if (u.i && u.i !== M && other !== undefined) who[u.i] = other; };
   T.holder = (u = M) => who[u]; T.threat = (u, i) => th[u][i]; T.top = (u = M) => Math.max(...th[u]); T.taunted = (u) => T.taunts[u];
 
   // ---- threat ----
