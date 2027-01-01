@@ -103,7 +103,7 @@ const solid = () => REPLAY.fight.parts;
       swarm(q) {
         units[STAR].acts.push({ act: 'call', t: q.t }); L.calls.push(q.t); const n = Math.max(3, Math.round(raid.length / 4)), l = living(), log = random ? [] : (plan.swarms[S.swarms] || []).filter((i) => l.includes(i) && i !== me), got = []; S.swarms++;
         if (l.includes(me) && Math.random() < n / l.length + YOU / 2) got.push(me); for (const i of log) if (got.length < n && !got.includes(i)) got.push(i); while (got.length < Math.min(n, l.length)) { const i = any(l); if (!got.includes(i)) got.push(i); }
-        for (const who of got) { L.swarms.push({ who, from: q.t, to: q.t + 21.05, next: q.t + 3 }); if (who === me) g.P.ills[SWARM] = { from: q.t, to: q.t + 21.05, art: ART[SWARM] }; struck(who, 1235, SWARM); }
+        for (const who of got) { L.swarms.push({ who, from: q.t, to: q.t + 21.05, next: q.t + 3 }); if (who === me) g.P.ills[SWARM] = { from: q.t, to: q.t + 21.05, art: ART[SWARM], poison: true }; struck(who, 1235, SWARM); }
         // who can cure a poison takes them off one by one; if nobody can, everybody sees to their own
         const hands = living().filter((i) => i !== me && /Druid|Paladin|Shaman/.test(raid[i].cls)).length, order = []; for (const w of got) order.splice(Math.random() * (order.length + 1) | 0, 0, w); order.forEach((who, k) => S.cures.push({ who, t: q.t + (hands ? (flawless ? 1.5 : 2.2) + k * (hands > 2 ? 1.5 : hands > 1 ? 1.8 : 2.4) + Math.random() * .6 : 7 + Math.random() * 2) }));
       },
@@ -203,8 +203,8 @@ const solid = () => REPLAY.fight.parts;
         const w = S.calm, b = S.barks.find((q) => q.u === P.foe && q.e > t), storm = S.storms.find((q) => t > q.s && t < q.e && Math.hypot(q.x - P.x, q.z - P.z) < WIDE + .5), sick = P.ills[SWARM];
         if (w && (P.foe === MAVE || t > w.t + 1.6)) { on = true; if (asked !== w) { asked = w; K = kick(); } const ready = K && !(g.left(K.name) > 0); say(t > w.t + 1.5 ? 'Mave is healing all four' : 'Mave casts Tranquility', '#7dffa6', ready ? `${K.name} her: ${K.key}` : 'Somebody has to interrupt her', t - w.t); }
         else if (storm) { on = true; say(t < storm.t ? `Hurricane in ${Math.ceil(storm.t - t)}` : 'Get out of the Hurricane', '#a8f0e0', t < storm.t ? 'It lands where you stand' : '', t - storm.s); }
-        else if (b && t < b.t + 30) { on = true; const two = P.foe === BAEL ? 'the Elder' : P.foe === ELDER ? 'Baelin' : P.foe === STAR ? 'Mave' : 'Starsong'; say(`Barkskin on ${SHORT[P.foe]}`, '#d8b46a', `Hit ${two} instead, they share one health`, t - b.t); }
         else if (sick && t < sick.from + 2.4) { on = true; say('Mass Insect Swarm', '#c4e85a', 'A poison, until somebody cures you', t - sick.from); }
+        else if (b && t < b.t + 7) { on = true; const two = P.foe === BAEL ? 'the Elder' : P.foe === ELDER ? 'Baelin' : P.foe === STAR ? 'Mave' : 'Starsong'; say(`Barkskin on ${SHORT[P.foe]}`, '#d8b46a', `Hit ${two} instead, they share one health`, t - b.t); }
       }
       box.style.visibility = on ? 'visible' : 'hidden';
     }
