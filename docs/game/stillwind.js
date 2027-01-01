@@ -19,7 +19,7 @@ const open = (x, z) => { let a = Math.atan2(-z, x); if (a > PI / 2) a -= 2 * PI;
 (G.BOSSES = G.BOSSES || {}).stillwind = {
   enc: ENC, id: 'stillwind', name: 'Tracker Stillwind', raid: 'Hyjal Summit', files: [], reach: 6.5, dist: 20, stands: [0, 0],
   // he has a blade in each hand: 4,300 and 2,150, both every 2 seconds
-  tank: { blows: { 'Tracker Stillwind': { every: 2, n: 4300 } }, slams: { 'Left hand': { by: 'Tracker Stillwind', name: 'Melee', every: 2, n: 2150, first: 1.2 } }, magic: /Blade|Freezing/, heal: 1.7 },
+  tank: { blows: { 'Tracker Stillwind': { every: 2, n: 4300 } }, slams: { 'Left hand': { by: 'Tracker Stillwind', name: 'Melee', every: 2, n: 2150, first: 1.2 } }, magic: /Blade|Freezing/, heal: 1.85 },
   live: /^(Multi-Shot|Serrated Barb|Freezing Arrow|Burning Blade)$/, sure: /^Serrated Barb$/, avoid: /^Freezing Trap$/, unseen: { tanks: 170, rest: 20 }, after: { 'Serrated Barb': { n: 850, every: 3, len: 15 } }, // for healers (healing.js)
   from: { Falling: 'The plateau' },
   colors: { 'Multi-Shot': '#ffd08a', 'Serrated Barb': '#ff4a4a', 'Freezing Arrow': '#6fd0ff', 'Howling Wind': '#a8f0e4' },
