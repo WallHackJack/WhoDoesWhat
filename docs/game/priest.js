@@ -28,7 +28,7 @@ G.priestSpells = (T) => { const cost = (name, n) => Math.round(n * T.cheap(name)
   'Divine Grace': { art: 1277378, cd: 600, ...heal('Divine Grace', 2030) },
   'Fade': { art: 10942, ...cheap('Fade', 330), cd: 30, use: (g) => g.buff('Fade', 10) }, // what it does is in threat.js
   'Dispel Magic': { art: 988, ...cheap('Dispel Magic', 248), aid: 1, far: 30, needs: (g, i) => (G.magicOn(g, i).length ? '' : 'Nothing to dispel'), use: (g, _, on) => { for (const k of G.magicOn(g, on).slice(0, 2)) { g.H.off(on, k); if (on === g.me) delete g.P.ills[k]; } } },
-  'Abolish Disease': { art: 552, ...cheap('Abolish Disease', 212), aid: 1, far: 30, use: (g, _, on) => { for (const l of on === g.me ? [g.on[on], g.P.ills] : [g.on[on]]) for (const k in l) if (l[k].disease) { delete l[k]; return; } } }, // a boss's file marks a disease with disease: 1
+  'Abolish Disease': { art: 552, ...cheap('Abolish Disease', 212), aid: 1, far: 30, needs: (g, i) => ([g.on[i], i === g.me ? g.P.ills : {}].some((l) => Object.values(l || {}).some((q) => q.disease)) ? '' : 'Nothing to cure'), use: (g, _, on) => { for (const l of on === g.me ? [g.on[on], g.P.ills] : [g.on[on]]) for (const k in l) if (l[k].disease) { delete l[k]; return; } } }, // a boss's file marks a disease with disease: 1
   'Inner Focus': { art: 14751, cd: 180, gcd: false, use: (g) => g.buff('Inner Focus', 3600), hush: 1, lit: (P) => !!P.buffs['Inner Focus'] },
   'Inner Fire': { art: 10952, ...cheap('Inner Fire', 315), use: (g) => g.buff('Inner Fire', 600), hush: 1, lit: (P) => !P.buffs['Inner Fire'] },
   'Smite': { icon: 'spell_holy_holysmite', ...cheap('Smite', 280), cast: 2.5 - T.quick, foe: 1, far: 30, use: (g) => { g.strike('Smite', 280, { times: 1.5 }); } },

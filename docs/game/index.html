@@ -4,9 +4,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="caster.css?v=96">
-<link rel="stylesheet" href="healing.css?v=96">
-<link rel="stylesheet" href="game.css?v=96"><link rel="stylesheet" href="menu.css?v=96"><link rel="stylesheet" href="grade.css?v=96"><link rel="stylesheet" href="death.css?v=96"><link rel="stylesheet" href="guide.css?v=96"><link rel="stylesheet" href="import.css?v=96">
+<link rel="stylesheet" href="caster.css?v=104">
+<link rel="stylesheet" href="healing.css?v=104">
+<link rel="stylesheet" href="game.css?v=104"><link rel="stylesheet" href="menu.css?v=104"><link rel="stylesheet" href="grade.css?v=104"><link rel="stylesheet" href="death.css?v=104"><link rel="stylesheet" href="guide.css?v=104"><link rel="stylesheet" href="import.css?v=104">
 </head><body>
 <div id="stage">
 <canvas id="world"></canvas><canvas id="over" aria-hidden="true"></canvas>
@@ -21,7 +21,7 @@
 </div>
 <div id="shade" hidden><div id="card"></div></div>
 <div id="menu"><canvas id="scene" aria-hidden="true"></canvas><form id="setup" autocomplete="off">
-  <section id="boss"><p id="place"></p><h2 id="title">Sonya Darkhallow</h2><div class="picks"><div id="open-bosses"></div><div id="later-bosses"></div></div></section>
+  <section id="boss"><p id="place"></p><h2 id="title">Sonya Darkhallow</h2><div id="bosses"></div></section>
   <div id="panel">
     <section><h3 class="mine">Your spec <b id="chosen" aria-live="polite"></b><span class="two"><button id="bring" type="button" title="From the addon Myslot">Import my bars</button><button id="how" type="button">How to play it</button></span></h3><div id="specs"></div></section>
     <section class="yard"><h3 id="h-health">The dummies' health</h3><div class="either" role="group" aria-labelledby="h-health"><label><input type="radio" name="health" value="full" checked><span>Full</span></label><label title="For Execute and everything else that needs an enemy nearly dead"><input type="radio" name="health" value="low"><span>Under 20%</span></label></div></section>
@@ -37,5 +37,5 @@
 </form></div>
 <div id="corner"><span id="version"></span><button id="full" type="button" title="Full screen" aria-label="Full screen"></button><button id="open" type="button" title="Menu" aria-label="Menu" hidden></button></div>
 </div>
-<script src="boot.js?v=96"></script>
+<script src="boot.js?v=104"></script>
 </body></html>
