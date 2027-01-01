@@ -25,7 +25,7 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
   enc: ENC, id: 'gharalis', name: 'Gharalis the Abyssal', raid: 'Hyjal Summit', files: [], reach: 17, start: 13, dist: 23, pair: true, turns: true, // turns: the same enemy comes back, so it isn't dead while it is gone (grade.js)
   colors: { 'Rotting Spit': '#c45cf0', 'Boiling Scream': '#ff7a3a' }, from: { 'Boiling Water': 'the lake' }, dark: /^(Rotting Spit|Reeking Miasma)$/,
   art: { 'Rotting Spit': SPIT, 'Boiling Scream': SCREAM, 'Boiling Water': SCREAM, 'Reeking Miasma': MIASMA, 'Vicious Bite': BITE, 'Piercing Wail': 18789 },
-  live: /^(Rotting Spit|Boiling Scream|Boiling Water|Reeking Miasma|Vicious Bite)$/, // for healers: all worked out here, on this fight's own clock. The swings at the tanks are the log's
+  live: /^(Rotting Spit|Boiling Scream|Boiling Water|Reeking Miasma|Vicious Bite)$/, sure: /^(Boiling Scream|Reeking Miasma)$/, // for healers: all worked out here, on this fight's own clock. The swings at the tanks are the log's
   ground: (x, z) => -.95 * deep(x, z), // up to the waist
 
   // A pull nobody ever did, for a browser without one: their own timings.

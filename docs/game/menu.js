@@ -29,13 +29,16 @@ G.menu = async (load) => {
   const day = (at) => new Date(at * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   // The place offered first: of one of the same spec, else class and role, else role
   const rank = (r) => { const s = G.spec, role = r.role === s.role; return role && r.cls === s.cls ? (r.spec === s.spec ? 0 : 1) : role ? 2 : r.role === 'healer' || s.role === 'healer' ? 4 : 3; };
+  // How many healers come along: one or two, and any number up to MANY in a raid of 20 or more. What was chosen is kept for the next big raid while a small one is on show.
+  const MANY = 10, big = () => own.raid.length >= 20, healers = () => { const n = kept.healers | 0; return n <= (big() ? MANY : 2) ? Math.max(0, n) : 0; };
   // The raiders as they will be, with the one whose place it is in gold
   const people = () => {
     // Whose place it is comes first, as the others make up for it: with the log's names, which stay whoever fills the raid
     if (G.boss.seat) { pull = own; go.disabled = false; return; } // a boss's file can say for itself where the player stands
-    const TANK = G.spec.role === 'tank', o = own.raid, want = { healers: +form.healers.value, tanks: +form.tanks.value }, free = want.tanks && o.filter((r) => r.role === 'tank').length > want.tanks, open = o.map((r, i) => i).filter((i) => (TANK ? o[i].role === 'tank' : o[i].role !== 'tank' || free && i === kept.slot)); // who plays a tank takes a tank's place; a tank who isn't needed any more can be replaced by the others too
+    const TANK = G.spec.role === 'tank', o = own.raid, want = { healers: healers(), tanks: +form.tanks.value }, free = want.tanks && o.filter((r) => r.role === 'tank').length > want.tanks, open = o.map((r, i) => i).filter((i) => (TANK ? o[i].role === 'tank' : o[i].role !== 'tank' || free && i === kept.slot)); // who plays a tank takes a tank's place; a tank who isn't needed any more can be replaced by the others too
     const first = o.map((r, i) => i).filter((i) => (o[i].role === 'tank') === TANK).sort((a, b) => rank(o[a]) - rank(o[b]))[0], named = open.find((i) => o[i].name === kept.name), at = named ?? (kept.name && open.includes(kept.slot) ? kept.slot : first);
     const crew = G.muster(own, want, at, G.spec.role); pull = form.fill.value === 'guild' && guild && guild.people.length ? G.fillWith(crew, guild.people, kept.seed, first) : crew; const l = pull.raid; // the raid of guild members is made around the player in the place offered first
+    const mend = o.filter((r) => r.role === 'healer').length; form.count.textContent = ''; for (let n = 0; n <= MANY; n++) form.count.add(new Option(n || `As is (${mend})`, n)); form.count.value = want.healers; form.count.hidden = !big(); form.healers[0].closest('.either').hidden = big();
     for (const k of ['healers', 'tanks']) form[k][0].nextSibling.textContent = `As is (${o.filter((r) => r.role === k.slice(0, -1)).length})`;
     const box = $('raiders'); box.textContent = ''; box.classList.toggle('many', l.length > 10);
     l.forEach((r, i) => { const tank = r.role === 'tank' && i !== at, stays = TANK ? !open.includes(i) : tank, t = el(stays ? 'span' : 'label', stays ? 'tank' : ''); t.style.setProperty('--c', r.color); t.title = stays ? `${r.name}, ${WDW.specName(r.cls, r.spec)}: ${tank ? 'a tank stays' : 'you play a tank'}` : `${r.name}, ${WDW.specName(r.cls, r.spec)}`; if (!stays) { const q = Object.assign(el('input'), { type: 'radio', name: 'who', value: i, checked: i === at }); q.setAttribute('aria-label', `Replace ${t.title}`); t.append(q); } t.append(img(WDW.CLASSES[r.cls].specs[r.spec] ? icon(r.cls, r.spec) : `../art/icons/${WDW.specIcon(r.cls, Object.keys(WDW.CLASSES[r.cls].specs)[0])}.webp`), el('b', '', r.name)); if (tank) t.append(img('../art/ui/tank.webp')); box.append(t); });
@@ -61,11 +64,11 @@ G.menu = async (load) => {
     if (n === 'health') kept.health = form.health.value;
     if (n === 'fill') { kept.fill = form.fill.value; const mine = ++asked; if (form.fill.value === 'guild') { go.disabled = true; members().then(() => { if (mine === asked) own ? people() : pick(); }); } else if (own) people(); else pick(); }
     if (n === 'who') { kept.slot = +form.who.value; kept.name = own.raid[kept.slot].name; people(); $('raiders').querySelector(':checked').focus(); }
-    if (n === 'healers' || n === 'tanks') { kept[n] = +form[n].value; if (own && !go.disabled) people(); } if (n === 'mates' || n === 'aims' || n === 'damage') kept[n] = form[n].value; if (n === 'damage' && kept.damage === 'own') ownBest(); save();
+    if (n === 'healers' || n === 'tanks' || n === 'count') { kept[n === 'count' ? 'healers' : n] = +form[n].value; if (own && !go.disabled) people(); } if (n === 'mates' || n === 'aims' || n === 'damage') kept[n] = form[n].value; if (n === 'damage' && kept.damage === 'own') ownBest(); save();
   });
   $('again').addEventListener('click', () => { kept.seed = 1 + Math.floor(Math.random() * 1e6); delete kept.name; delete kept.slot; if (pull) people(); save(); });
   await face(); go.focus({ preventScroll: true }); stage.begin(); G.guide.asked();
   await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (pull && !go.disabled) ok(); })); save(); go.disabled = true; go.textContent = 'Loading…'; const own1 = G.boss.seat, me = own1 ? own1() : +form.who.value; stage.end(); const known = !own1 && form.damage.value === 'own' ? await ownBest() : null, damage = form.damage.value; G.closePacks();
-  return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, ...(own1 ? { mates: 'log', aims: 'log', healers: 0, tanks: 0, low: form.health.value === 'low' } : { mates: form.mates.value === 'log' ? 'log' : 'flawless', damage, bests: known, aims: form.aims.value, healers: +form.healers.value, tanks: +form.tanks.value }) } };
+  return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, ...(own1 ? { mates: 'log', aims: 'log', healers: 0, tanks: 0, low: form.health.value === 'low' } : { mates: form.mates.value === 'log' ? 'log' : 'flawless', damage, bests: known, aims: form.aims.value, healers: healers(), tanks: +form.tanks.value }) } };
 };
 })(globalThis.GAME = globalThis.GAME || {});

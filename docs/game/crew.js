@@ -1,5 +1,5 @@
 // How many healers and tanks come along: G.muster(P, { healers, tanks }, me, role) = the same pull with another raid, as many people as before. It goes before G.fillWith (pull.js) and G.prepare.
-// healers, tanks: a number, or 0 = as the pull had it. me = whose place the player takes, role = what they play as; they count, and their place is never changed.
+// healers, tanks: a number (up to ten healers in a raid of 20 or more, menu.js), or 0 = as the pull had it. me = whose place the player takes, role = what they play as; they count, and their place is never changed.
 // Whoever isn't needed any more respecs and does damage as another of the raid did; whoever has to take over is somebody whose class can, if there is one.
 // In P.hits a ninth value says what became of a row: 1 = new, not part of the health the enemies had, 2 = not done any more, though it was part of it (G.prepare in pull.js).
 (function (G) {
@@ -65,7 +65,7 @@ G.muster = (P, want, me, role) => {
     hits = hits.map((h) => (h[1] === c && h[8] !== 1 && h[8] !== 2 ? [...h.slice(0, 8), 2] : h)).concat(hits.filter((h) => h[1] === c && h[8] !== 2).map((h) => { const q = h.slice(0, 8); q[2] = Math.round(h[2] * .35); q[8] = 1; return q; })); hurt = hurt.map((h) => (h[1] === main && forTanks(h) && Math.floor(h[0] / TURN) % 2 ? [h[0], c, ...h.slice(2)] : h));
   }
   // How thin the healing is spread: 1 = as in the log, more = everybody waits longer for a heal (sim.js, healing.js)
-  const had = raid.length && P.raid.filter((r) => r.role === 'healer').length, thin = want.healers && had ? Math.max(.75, Math.min(1.6, Math.sqrt(had / Math.max(1, of('healer').length)))) : 1;
+  const had = raid.length && P.raid.filter((r) => r.role === 'healer').length, thin = want.healers && had ? Math.max(.6, Math.min(1.6, Math.sqrt(had / Math.max(1, of('healer').length)))) : 1;
   if (!moved && !changed.size) return { ...P, thin };
   // What the others pressed would tell the wrong spec, and so would their mana.
   return { ...P, thin, raid, units, hits: hits.sort((a, b) => a[0] - b[0]), heals, hurt, press: P.press.filter((q) => !changed.has(q[0])), power: raid.map((_, i) => (changed.has(i) ? null : (P.power || [])[i])) };

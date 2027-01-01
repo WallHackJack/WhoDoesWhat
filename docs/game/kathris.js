@@ -40,7 +40,7 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
     G.CREW.forEach(([cls, , role, dps], i) => { const step = role === 'melee' ? .9 : role === 'tank' ? 1.5 : 1.9, each = (dps || 330) * step; for (let t = .6 + i * .13; t < LEN; t += step * (.9 + R.hash(t + i) * .2)) hits.push([t, i, Math.round(each * (.7 + R.hash(t * 3 + i) * .6)), 1, 0, 0, spell(main[cls] || 'Melee'), 0]); });
     for (let t = 1.5; t < LEN; t += 3.4) hurt.push([t, 0, 1750, 0, 0, 0]);
     // what the rest of it does to ten raiders: only for how much the healers have to be able to heal
-    for (let t = 5; t < LEN; t += 1) hurt.push([t, 2 + t % 8, 850, spell('Haunt'), 0, 0]);
+    for (let t = 5; t < LEN; t += 1) hurt.push([t, 2 + t % 8, 500, spell('Haunt'), 0, 0]);
     return { id: 'kathris', name: 'Kathris the Haunted', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Kathris the Haunted', max: 1.3e6, from: 0, to: LEN, died: true, at: [[-1, ...put(HX, HZ), -1.75, 1], [LEN, ...put(HX, HZ), -1.75, 1]] }], raid, spells: S, hits, heals: [], hurt, casts: [], summons: [], chase: [], press: [], power: [], auras: [] };
   },
 
