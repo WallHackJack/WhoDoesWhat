@@ -5,13 +5,15 @@
 #boss{align-self:end}#place{margin:0;font:700 clamp(16px,1.5vw,22px) Philosopher,Georgia,serif;color:#d9cfee;text-shadow:0 1px 4px #000}
 #menu h2{text-align:left;font-size:clamp(38px,4.7vw,84px);line-height:1;margin:0 0 clamp(10px,2vh,22px);text-shadow:0 3px 0 #000,0 0 28px #000}
 #menu h3{margin:0 0 6px;font-size:17px;line-height:1.2;color:#e6dcc0}
-/* the bosses to fight, large, smaller once there are more than a row of them; under them the ones to come */
-.picks{display:grid;gap:12px}#open-bosses{--b:clamp(72px,6.6vw,112px);display:flex;flex-wrap:wrap;gap:10px}#open-bosses:has(>:nth-child(6)){--b:clamp(56px,4.9vw,84px)}#later-bosses{display:flex;flex-wrap:wrap;gap:4px}#later-bosses>*{width:clamp(24px,1.85vw,34px)}
+/* the bosses, raid by raid, two raids to a line: the largest one next to a single boss on a wide screen, in two rows of seven on others */
+#boss{container-type:inline-size}#bosses{--b:clamp(40px,(100cqw - 210px)/9,76px);display:flex;flex-wrap:wrap;gap:clamp(8px,1.6vh,16px) clamp(14px,3cqw,36px)}.long>div{max-width:calc(7*var(--b) + 48px)}
+@container (min-width:900px){#bosses{--b:clamp(40px,(100cqw - 210px)/14,84px)}.long>div{max-width:none}}@container (max-width:560px){.raid:nth-child(2){order:1}.raid:nth-child(n+4){order:2}}
+.raid>div{display:flex;flex-wrap:wrap;gap:8px}#bosses h3{margin:0 0 8px;font-size:clamp(15px,1.15vw,19px);color:#d9cfee;text-shadow:0 1px 4px #000;white-space:nowrap}
 #menu input[type=radio]{position:absolute;opacity:0;pointer-events:none}#menu label{position:relative;cursor:pointer}#menu img{display:block}
-#open-bosses img{width:var(--b);aspect-ratio:1;border-radius:8px;border:2px solid #000;outline:2px solid #7d6a3c;background:#000;filter:brightness(.62) saturate(.7);transition:transform .15s,filter .15s}
-#open-bosses label:hover img{filter:none}#open-bosses :checked+img{outline:3px solid var(--gold);filter:none;transform:translateY(-6px);box-shadow:0 0 26px 4px var(--hue),0 8px 18px #000}
+#bosses img{width:var(--b);aspect-ratio:1;border-radius:8px;border:2px solid #000;outline:2px solid #7d6a3c;background:#000;filter:brightness(.9) saturate(.9);transition:transform .15s,filter .15s}
+#bosses label:hover img{filter:none}#bosses :checked+img{outline:3px solid var(--gold);filter:none;transform:translateY(-3px);box-shadow:0 0 26px 4px var(--hue),0 8px 18px #000}
 /* what can't be played yet: dim, with a padlock in the corner */
-.locked{position:relative;display:block;cursor:not-allowed}.locked img{filter:grayscale(.65) brightness(.6)}.locked:hover img{filter:grayscale(.3) brightness(.8)}#later-bosses img{width:100%;aspect-ratio:1;border-radius:4px;border:1px solid #000;outline:1px solid #4b4558}
+.locked{position:relative;display:block;cursor:not-allowed}.locked img{filter:grayscale(.65) brightness(.6)}.locked:hover img{filter:grayscale(.3) brightness(.8)}#bosses .locked img{outline:1px solid #4b4558;filter:grayscale(.65) brightness(.5)}
 .locked::before,.locked::after{content:"";position:absolute;z-index:1}.locked::before{width:7px;height:6px;right:2px;bottom:8px;border:2px solid #d9d3e6;border-bottom:0;border-radius:4px 4px 0 0;filter:drop-shadow(0 0 1px #000)}.locked::after{width:11px;height:8px;right:0;bottom:0;border-radius:2px;background:#d9d3e6;box-shadow:0 0 0 1px #000}
 #panel{align-self:center;display:grid;gap:clamp(10px,2vh,24px);padding:clamp(12px,2vh,24px) clamp(14px,1.5vw,28px);background:linear-gradient(#1c1430e0,#0b0814e8);border:1px solid #000;box-shadow:inset 0 0 0 1px #8a713a,0 10px 40px #000a}
 /* every spec as its class's icon and its own, those that can be played first; the chosen one is a gold tile, and its name is in the heading */
