@@ -20,7 +20,9 @@ const num = (m, f) => { const v = m[f] && m[f][0]; return typeof v === 'number' 
 const KEYS = {}; [...'F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13'.split(' ').map((k, i) => [i + 1, k]), ...Array.from({ length: 29 }, (_, i) => [i + 16, 'M' + (i + 3)]), ...Array.from({ length: 10 }, (_, i) => [i + 45, 'Numpad' + i]), ...Array.from({ length: 10 }, (_, i) => [i + 55, 'Digit' + i]), ...Array.from({ length: 26 }, (_, i) => [i + 65, 'Key' + String.fromCharCode(65 + i)]), ...'Backquote Minus Equal BracketLeft BracketRight Semicolon Quote Backslash Comma Period Slash CapsLock NumLock PageDown PageUp End Home Delete Insert ArrowDown ArrowRight ArrowUp ArrowLeft Tab Backspace Enter Escape'.split(' ').map((k, i) => [i + 91, k]), [119, 'NumpadEqual'], [120, 'NumpadDecimal'], [121, 'NumpadDivide'], [122, 'NumpadMultiply'], [123, 'NumpadSubtract'], [124, 'NumpadAdd'], [125, 'Space'], [126, 'WU'], [127, 'WD']].forEach(([n, k]) => { KEYS[n] = k; });
 const MODS = { 1: 4, 2: 2, 3: 1, 4: 8, 106: 3, 107: 6, 108: 3, 109: 5, 100: 6, 101: 5, 110: 7, 111: 7, 112: 7, 113: 7, 114: 7, 115: 7 }; // Alt 1, Ctrl 2, Shift 4, Meta 8
 // { key: as bars.js writes it or '', why: what it is in WoW if the game can't have it }
-const keyOf = (m) => { const mod = m[3] ? num(m, 3) : num(m, 2) ? MODS[num(m, 2)] ?? 8 : 0, k = KEYS[num(m, 1)] || ''; const key = (mod & 2 ? 'c-' : '') + (mod & 4 ? 's-' : '') + k; return !k ? { key: '', why: str(m, 15) || '?' } : mod & 9 || G.noKey(k, key) ? { key: '', why: (mod & 1 ? 'Alt-' : '') + G.keyName(key).replace('c-', 'Ctrl-').replace('s-', 'Shift-') } : { key }; };
+const keyOf = (m) => { const mod = m[3] ? num(m, 3) : num(m, 2) ? MODS[num(m, 2)] ?? 8 : 0, k = KEYS[num(m, 1)] || ''; const key = (mod & 2 ? 'c-' : '') + (mod & 4 ? 's-' : '') + k; return !k ? { key: '', why: str(m, 15) || '?' } : mod & 9 || G.noKey(k, key) ? { key: '', code: k, why: (mod & 1 ? 'Alt-' : '') + G.keyName(key).replace('c-', 'Ctrl-').replace('s-', 'Shift-') } : { key, code: k, why: G.keyName(key).replace('c-', 'Ctrl-').replace('s-', 'Shift-') }; };
+// The keys one moves with, by Myslot's numbers. It writes down every key that is bound, WoW's defaults too, so one that isn't there isn't bound.
+const WAYS = { 2: 'fwd', 3: 'back', 4: 'turnl', 5: 'turnr', 6: 'left', 7: 'right', 8: 'jump' };
 // Which button a binding is for: a slot, 'main 1' to 'main 12' (the bar that changes with stance and form), 'stance 1', or 'spell x', 'macro x'. WoW's own four bars by Myslot's numbers, the rest by name; bar addons number their buttons like WoW's slots.
 const MULTI = [60, 48, 24, 36, 144, 156, 168], multi = (b, n) => (MULTI[b - 1] === undefined ? '' : MULTI[b - 1] + n);
 const placeOf = (id, c) => {
@@ -33,10 +35,10 @@ const placeOf = (id, c) => {
 const read = (text) => {
   const body = String(text).slice(0, 3e6).split(/[\r\n]+/).map((s) => s.trim()).filter((s) => /^[A-Za-z0-9+/]+=*$/.test(s)).join(''); let b; try { b = Uint8Array.from(atob(body.replace(/=+$/, '').replace(/^(.*)$/, (s) => s + '='.repeat(-s.length & 3))), (c) => c.charCodeAt(0)); } catch (_) { throw fault('This is not a Myslot export.'); }
   if (b.length < 9 || b[1] !== 86 || b[2] !== 4 || b[3] !== 22) throw fault('This is not a Myslot export.'); if (((b[4] << 24 | b[5] << 16 | b[6] << 8 | b[7]) >>> 0) !== crcOf(b)) throw fault('Part of the text is missing. Copy all of it again.');
-  const m = fields(b.subarray(8)), out = { slots: {}, macros: {}, keys: {}, binds: 0 };
+  const m = fields(b.subarray(8)), out = { slots: {}, macros: {}, keys: {}, binds: 0, moves: null };
   for (const q of list(m, 3)) out.macros[num(q, 3)] = { name: str(q, 1), body: str(q, 2) };
   for (const q of list(m, 1)) { const id = num(q, 1); if (id > 0 && id <= 180) out.slots[id] = { type: num(q, 2), n: num(q, 3), s: str(q, 4) }; }
-  for (const q of list(m, 2)) { const at = placeOf(num(q, 1), str(q, 15)); if (!at) continue; const l = [2, 3, 4].flatMap((f) => list(q, f)).map(keyOf); if (l.length) { out.binds++; out.keys[at] = l.find((k) => k.key) || l[0]; } }
+  for (const q of list(m, 2)) { const way = WAYS[num(q, 1)]; if (way) { const l = [2, 3, 4].flatMap((f) => list(q, f)).map(keyOf).filter((k) => k.key && k.key === k.code && (way === 'jump' || !/^W[UD]$/.test(k.key))).map((k) => k.key); if (l.length) { const o = out.moves = out.moves || {}; o[way] = (o[way] || []).concat(l); } continue; } const at = placeOf(num(q, 1), str(q, 15)); if (!at) continue; const l = [2, 3, 4].flatMap((f) => list(q, f)).map(keyOf); if (l.length) { out.binds++; out.keys[at] = (out.keys[at] || []).concat(l); } }
   if (!Object.keys(out.slots).length) throw fault('There are no action bars in this text. Export them in Myslot too.'); return out;
 };
 
@@ -71,7 +73,10 @@ const ROWS = 3, WIDE = 12, N = 44;
 
 const plan = (s, R, chosen) => {
   const all = { ...G.KIT, ...s.abilities }, low = {}; for (const n in all) if (all[n].no !== ' ') low[n.toLowerCase()] = n;
-  const first = s.bars.slice(); while (first.length < N) first.push(['', '']); const lost = new Set(), stuck = new Map(), from = {};
+  const first = s.bars.slice(); while (first.length < N) first.push(['', '']); const now = G.layout(s).moves, moves = R.moves && Object.fromEntries(Object.keys(G.MOVES).map((k) => [k, R.moves[k] || []])), M = moves || now;
+  // Without a way to go forward, back, sideways or up the game's own key does it, if the text has nothing else on it.
+  if (moves) { const busy = new Set(Object.values(R.keys).flat().map((k) => k.key).concat(Object.values(moves).flat())); for (const k of ['fwd', 'back', 'jump', ...(['left', 'right', 'turnl', 'turnr'].some((k) => moves[k].length) ? [] : ['left', 'right'])]) if (!moves[k].length) moves[k] = G.MOVES[k].filter((c) => !busy.has(c)); }
+  const fits = (l) => l && (l.find((k) => k.key && !G.noKey(k.code, k.key, M)) || { key: '', why: l[0].why }), lost = new Set(), stuck = new Map(), from = {};
   const bag = (n) => { for (const [re, l] of BAGS) if (re.test(n)) return l.find((q) => all[q]) || ''; return ''; }, trinket = () => Object.keys(all).find((n) => /^T/.test(all[n].tag || '')) || '';
   const knower = (form) => (q) => { q = q.replace(/\s*\((?:rank|rang|rango|ранг)[^)]*\)\s*$/i, '').trim(); const l = q.toLowerCase(); if (/^1[34]$/.test(q)) return trinket(); const id = q.match(/^item:(\d+)/i); if (id) return ITEM[id[1]] ? bag(ITEM[id[1]]) : ''; if (l === 'feral charge') return low[form === 'bear' ? 'feral charge (bear)' : 'feral charge (cat)'] || ''; return low[l] || low[(SAME[l] || '').toLowerCase()] || bag(q); };
   const at = (form) => ({ stance: form ? FORMS[form][1] : STANCE[s.id] || 0, mod: '', all });
@@ -83,7 +88,7 @@ const plan = (s, R, chosen) => {
     if (q.type === 3) { const m = R.macros[q.n]; if (!m) return { name: '', was: 'a macro' }; const name = simple(m.body, at(form), known); return { name, was: `the macro ${m.name.trim() || 'without a name'}`, macro: m, form }; }
     return q.type === 5 ? null : { name: '', was: '' };
   };
-  const has = (base) => Array.from({ length: WIDE }, (_, i) => what(base + i + 1)).some((q) => q && q.name), own = MAIN[s.id] && has(MAIN[s.id]) ? MAIN[s.id] : 0, baseOf = (b) => (b === 'main' ? own : b), key = (b, i) => R.keys[b === 'main' ? 'main ' + (i + 1) : b + i + 1] || null;
+  const has = (base) => Array.from({ length: WIDE }, (_, i) => what(base + i + 1)).some((q) => q && q.name), own = MAIN[s.id] && has(MAIN[s.id]) ? MAIN[s.id] : 0, baseOf = (b) => (b === 'main' ? own : b), key = (b, i) => fits(R.keys[b === 'main' ? 'main ' + (i + 1) : b + i + 1]) || null;
   const bars = NAMED.map(([id, label]) => ({ id, label, on: Array.from({ length: WIDE }, (_, i) => ({ ...(what(baseOf(id) + i + 1) || { name: '', was: '' }), key: key(id, i) })) })).map((b) => ({ ...b, n: b.on.filter((q) => q.name).length })).filter((b) => b.n || b.id === 'main' && s.pages);
 
   // Which bar goes to which row: the three fullest, where the game has the same keys; if there is little of that, the main bar at the bottom as in WoW.
@@ -105,18 +110,18 @@ const plan = (s, R, chosen) => {
   const put = (n, k, q) => { if (placed.has(n)) return true; if (k && used.has(k)) k = ''; const i = spot(n, !!k); if (i === undefined) { noRoom.push(n); return false; } if (k) { used.delete(book[i][1]); book[i][1] = k; used.add(k); } book[i][0] = n; placed.add(n); if (q) note(i, q); return true; };
   const rest = []; const add = (q, k) => { if (q && q.name) rest.push({ q, k: k && k.key || '', why: k && k.why || '' }); };
   for (const b of bars) if (!rows.includes(b.id)) b.on.forEach((q) => add(q, q.key));
-  for (const k in R.keys) { const m = k.match(/^(stance|spell|item|macro) (.+)$/); if (!m) continue; const M = m[1] === 'macro' && Object.values(R.macros).find((q) => q.name === m[2]), n = m[1] === 'stance' ? knower('')((ORDER[s.cls] || [])[m[2] - 1] || '') : M ? simple(M.body, at(''), knower('')) : m[1] === 'macro' ? '' : knower('')(m[2]); add({ name: n, was: M ? `the macro ${M.name}` : '' }, R.keys[k]); }
+  for (const k in R.keys) { const m = k.match(/^(stance|spell|item|macro) (.+)$/); if (!m) continue; const M = m[1] === 'macro' && Object.values(R.macros).find((q) => q.name === m[2]), n = m[1] === 'stance' ? knower('')((ORDER[s.cls] || [])[m[2] - 1] || '') : M ? simple(M.body, at(''), knower('')) : m[1] === 'macro' ? '' : knower('')(m[2]); add({ name: n, was: M ? `the macro ${M.name}` : '' }, fits(R.keys[k])); }
   // A macro that does something else with Shift or Ctrl held: that is a button with that key here.
-  for (const b of bars) b.on.forEach((q) => { if (q.macro && q.key && /^[^-]+$/.test(q.key.key)) for (const [mod, c] of [['shift', 's-'], ['ctrl', 'c-']]) { const n = withMod(q.macro.body, at(''), knower(''), mod), k = c + q.key.key; if (n && n !== q.name && !G.noKey(q.key.key, k)) rest.push({ q: { name: n, was: q.was }, k }); } });
+  for (const b of bars) b.on.forEach((q) => { if (q.macro && q.key && /^[^-]+$/.test(q.key.key)) for (const [mod, c] of [['shift', 's-'], ['ctrl', 'c-']]) { const n = withMod(q.macro.body, at(''), knower(''), mod), k = c + q.key.key; if (n && n !== q.name && !G.noKey(q.key.key, k, M)) rest.push({ q: { name: n, was: q.was }, k }); } });
   const other = []; for (let b = 72; b < 120; b += 12) { const f = forms.find((f) => FORMS[f][0] === b) || ''; if (f && mainRow >= 0 || b === own) continue; for (let i = 1; i <= WIDE; i++) { const q = what(b + i, f); if (q && q.name) other.push({ q, k: '' }); else if (q && q.was) lost.add(q.was); } } if (own) for (let i = 1; i <= WIDE; i++) { const q = what(i); if (q && q.name) other.push({ q, k: '' }); }
   // Rewind keeps a place, with F4 if that is free.
   const keyed = (k) => used.has(k) || rest.some((q) => q.k === k); { const k = keyed('F4') ? '' : 'F4', i = open(39) ? 39 : spot('Rewind', !!k); if (i !== undefined) { book[i][0] = 'Rewind'; placed.add('Rewind'); if (k) { used.delete(book[i][1]); book[i][1] = k; used.add(k); } } }
   const moved = new Set(); for (const q of [...rest.filter((q) => q.k), ...rest.filter((q) => !q.k), ...other]) { if (!placed.has(q.q.name) && other.includes(q)) moved.add(q.q.name); if (!placed.has(q.q.name) && q.why) stuck.set(q.q.name, q.why); put(q.q.name, q.k, q.q); }
-  const extra = []; const give = (n, k, f) => { if (!n || placed.has(n)) return; if (f && pages[f]) { const i = pages[f].findIndex((q, i) => q === '' && book[i][1]); if (i >= 0) { pages[f][i] = n; placed.add(n); extra.push(n); return; } } if (put(n, k && !used.has(k) ? k : '')) extra.push(n); };
+  const extra = []; const give = (n, k, f) => { if (!n || placed.has(n)) return; if (f && pages[f]) { const i = pages[f].findIndex((q, i) => q === '' && book[i][1]); if (i >= 0) { pages[f][i] = n; placed.add(n); extra.push(n); return; } } if (put(n, k && !used.has(k) && !G.moveOf(M, k) ? k : '')) extra.push(n); };
   first.forEach(([n, k]) => give(n, k)); for (const f of forms) s.pages[f].forEach((n) => give(n, '', f));
   for (let i = 1; i <= 180; i++) { const q = i <= 72 || i > 144 || i > 72 && i <= 120 ? what(i, forms.find((f) => i > FORMS[f][0] && i <= FORMS[f][0] + WIDE) || '') : null; if (q && !q.name && q.was) lost.add(q.was); }
   G.topKeys(book); for (const [n] of stuck) if (book.some((q) => q[0] === n && q[1])) stuck.delete(n);
-  return { book, pages, rows, bars: bars.map(({ id, label, n }) => ({ id, label, n })), from, found: bars.reduce((n, b) => n + b.n, 0) + other.length + forms.reduce((n, f) => n + pages[f].filter(Boolean).length, 0), lost: [...lost], stuck: [...stuck], moved: [...moved].filter((n) => !noRoom.includes(n)), noRoom: [...new Set(noRoom)], extra, keys: R.binds, mine: Object.keys(R.slots).filter((i) => { const q = what(+i); return q && s.abilities[q.name] && !small(q.name); }).length };
+  return { book, pages, moves, rows, bars: bars.map(({ id, label, n }) => ({ id, label, n })), from, found: bars.reduce((n, b) => n + b.n, 0) + other.length + forms.reduce((n, f) => n + pages[f].filter(Boolean).length, 0), lost: [...lost], stuck: [...stuck], moved: [...moved].filter((n) => !noRoom.includes(n)), noRoom: [...new Set(noRoom)], extra, keys: R.binds, mine: Object.keys(R.slots).filter((i) => { const q = what(+i); return q && s.abilities[q.name] && !small(q.name); }).length };
 };
 G.myslot = { read, plan };
 })(globalThis.GAME = globalThis.GAME || {});

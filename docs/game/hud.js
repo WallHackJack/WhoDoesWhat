@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id), R = REPLAY, esc = (n) => n;
 const shown = G.keyName;
 
 G.hud = (g, view) => {
-  const { F, me } = g, { units, raid } = F, bars = $('bars'), slots = []; const S0 = G.spec, { KEEP, PAGES, ...first } = G.layout(S0); let { book, pages } = first, page = '', drag = null, over = -1, binding = false, paused = false, S = 1;
+  const { F, me } = g, { units, raid } = F, bars = $('bars'), slots = []; const S0 = G.spec, { KEEP, PAGES, ...first } = G.layout(S0); let { book, pages, moves } = first, way = '', page = '', drag = null, over = -1, binding = false, paused = false, S = 1;
   // What is on a button: a form can have a page of its own on the same keys (null there = as on the first page).
   const on = (i) => { const n = page && pages[page] ? pages[page][i] : null; return n ?? book[i][0]; }, as = (i) => { const n = on(i), a = G.ABILITIES[n]; return a && a.turns && a.turns(g.P, g) || n; } /* what it is right now, like a macro */, put = (i, name) => { if (page && pages[page]) pages[page][i] = name; else book[i][0] = name; };
   const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(book)); if (S0.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } catch (_) { } }, tip = document.createElement('div'); tip.id = 'tip'; tip.hidden = true; document.body.append(tip);
@@ -35,7 +35,9 @@ G.hud = (g, view) => {
   addEventListener('pointermove', move); const drop = (e) => { if (!drag) return; const k = e.type === 'pointerup' ? under(e) : -1; if (k >= 0 && k !== drag.i) { const a = on(k), b = on(drag.i); put(k, b); put(drag.i, a); keep(); paint(); } slots[drag.i].b.classList.remove('from'); slots.forEach((o) => o.b.classList.remove('over')); bars.classList.remove('lift'); drag.e.remove(); drag = null; if (k >= 0 && paused) hint(k); }; addEventListener('pointerup', drop); addEventListener('pointercancel', drop); addEventListener('blur', drop);
   // A key or a mouse button: true if a button of the bars has it.
   const named = (code, shift, ctrl) => (ctrl ? 'c-' : '') + (shift ? 's-' : '') + code, at = (...k) => { const i = book.findIndex((q) => q[1] === named(...k)); return i < 0 ? '' : as(i) || ''; } /* what that key does now */;
-  const key = (code, shift, ctrl) => { const k = named(code, shift, ctrl); if (G.noKey(code, k)) return false; if (binding) { if (over < 0) return false; for (const q of book) if (q[1] === k) q[1] = ''; book[over][1] = k; keep(); paint(); return true; } const i = book.findIndex((q) => q[1] === k); if (i < 0) return false; if (on(i)) push(i); return true; };
+  const key = (code, shift, ctrl) => { const k = named(code, shift, ctrl); if (binding && way) { // a key to move with: it takes the place of the first one, and nothing else has it any more
+    if (G.noKey(code, code) || /^W[UD]$/.test(code)) return false; for (const m in moves) moves[m] = moves[m].filter((c) => c !== code); moves[way][0] = code; for (const q of book) if (q[1] === code) q[1] = ''; G.keepMoves(S0, moves); keep(); paint(); return true; }
+    if (G.noKey(code, k, moves)) return false; if (binding) { if (over < 0) return false; for (const q of book) if (q[1] === k) q[1] = ''; book[over][1] = k; keep(); paint(); return true; } const i = book.findIndex((q) => q[1] === k); if (i < 0) return false; if (on(i)) push(i); return true; };
 
   // ---- frames ----
   const frame = (id) => { const e = $(id), [fill, text] = e.querySelector('.bar').children; return { e, name: e.querySelector('b'), fill, text }; }, mine = frame('me'), foe = frame('target'), points = [...$('points').children], [juice, juiceText, spill] = $('power').querySelector('.bar').children, juiceBar = juice.parentElement; let had = 0, hadOn = 0, trail = 100, lastNow = 0, was = '';
@@ -102,6 +104,6 @@ G.hud = (g, view) => {
     watch.forEach((row, r) => row.forEach((o, i) => place(o, r ? -118 + i * 29.7 : -199 + i * 50, (r ? 442 : 474) - low, r ? 28 : 47))); const m = $('meter'); m.style.right = 'auto'; const wide = Math.max(200, 480 * S); m.style.left = `min(calc(50% + ${450 * S}px),calc(100% - ${wide + 10}px))`; m.style.width = wide + 'px'; m.style.height = Math.max(214, 300 * S) + 'px'; m.style.overflow = 'hidden';
   }
   paint(); size(); addEventListener('resize', size);
-  return { update, numbers, key, at, picture: addressOf, image: pictureOf, own: ours, get binding() { return binding; }, rest(yes) { if (yes === paused) return; paused = yes; $('stage').classList.toggle('paused', yes); drop({}); tip.hidden = true; }, bind(on) { binding = on; bars.classList.toggle('binding', on); }, unset() { ({ book, pages } = G.layout(S0, true)); keep(); paint(); }, reread() { ({ book, pages } = G.layout(S0)); paint(); } };
+  return { update, numbers, key, at, picture: addressOf, image: pictureOf, own: ours, get binding() { return binding; }, rest(yes) { if (yes === paused) return; paused = yes; $('stage').classList.toggle('paused', yes); drop({}); tip.hidden = true; }, bind(on) { binding = on; bars.classList.toggle('binding', on); }, unset() { ({ book, pages, moves } = G.layout(S0, true)); G.keepMoves(S0, moves); keep(); paint(); }, reread() { ({ book, pages, moves } = G.layout(S0)); paint(); }, get moves() { return moves; }, /* which movement the mouse points at while keys are changed */ set way(k) { way = k; }, /* is a button on this key, with Shift or Ctrl as given? */ owns(...k) { return book.some((q) => q[1] === named(...k)); } };
 };
 })(globalThis.GAME);
