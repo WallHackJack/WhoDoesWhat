@@ -68,7 +68,7 @@ const withMod = (body, at, known, mod) => { const re = new RegExp(`\\[[^\\]]*\\b
 // ---- fitting it in ----
 const NAMED = [['main', 'Bar 1 (main)'], [60, 'Bar 2'], [48, 'Bar 3'], [24, 'Bar 4'], [36, 'Bar 5'], [144, 'Bar 6'], [156, 'Bar 7'], [168, 'Bar 8'], [12, 'Bar 1, page 2']];
 // Where the main bar is in the form or stance of the spec, and the bars of the others: 72 is the first of them in WoW's slots.
-const MAIN = { fury: 96, prot: 84, balance: 108 }, STANCE = { fury: 3, prot: 2, balance: 5 }, FORMS = { cat: [72, 3], bear: [96, 1] }, ORDER = { Warrior: ['Battle Stance', 'Defensive Stance', 'Berserker Stance'], Druid: ['Dire Bear Form', 'Aquatic Form', 'Cat Form', 'Travel Form', 'Moonkin Form'], Rogue: ['Stealth'], Priest: ['Shadowform'] };
+const MAIN = { fury: 96, prot: 84, balance: 108, shadow: 72 }, STANCE = { fury: 3, prot: 2, balance: 5, shadow: 1 }, FORMS = { cat: [72, 3], bear: [96, 1] }, ORDER = { Warrior: ['Battle Stance', 'Defensive Stance', 'Berserker Stance'], Druid: ['Dire Bear Form', 'Aquatic Form', 'Cat Form', 'Travel Form', 'Moonkin Form'], Rogue: ['Stealth'], Priest: ['Shadowform'] };
 const ROWS = 3, WIDE = 12, N = 44;
 
 const plan = (s, R, chosen) => {
