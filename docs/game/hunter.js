@@ -86,7 +86,7 @@ G.hunterRules = (g, T, { units, me }) => {
     if (p.auto && !p.was) p.due = Math.max(p.shot, t + H.wind); p.was = p.auto; p.late = free && moves && t >= p.shot - H.wind; if (free && !g.fighting()) g.begin();
     if (p.wind && (!free || moves && t < p.wind - H.safe)) cut(); if (p.casting) p.casts = true; else if (p.casts) { p.casts = false; p.since = t - H.safe; } if (!free || moves || p.casting) p.since = null; else p.since ??= t;
     if (!p.wind) { const from = p.due - H.wind; if (p.since !== null && p.since <= from + 1e-6 && t >= from) { p.wind = p.due; p.from = from; } else while (p.due - H.wind < (p.since ?? t)) p.due += H.again; } if (!p.wind || t < p.wind) return;
-    if (on(g, 'Aspect of the Cheetah')) hawk(g); p.wind = 0; p.span = H.every / haste(g); p.shot = p.due = t + p.span; p.fired = g.now; tell('press', { name: 'Auto Shot', kind: 'mana', energy: p.mana, cost: 0, points: 0, u }); loose(g, 'Auto Shot', H.auto); tell('pressed', { name: 'Auto Shot', own: true });
+    if (on(g, 'Aspect of the Cheetah')) hawk(g); p.wind = 0; p.span = H.every / haste(g) / g.hurry(); p.shot = p.due = t + p.span; p.fired = g.now; tell('press', { name: 'Auto Shot', kind: 'mana', energy: p.mana, cost: 0, points: 0, u }); loose(g, 'Auto Shot', H.auto); tell('pressed', { name: 'Auto Shot', own: true });
     if (on(g, 'Aspect of the Hawk') && Math.random() < T.quick) g.buff('Quick Shots', 12);
   }
 

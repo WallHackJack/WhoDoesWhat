@@ -13,6 +13,7 @@ const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its 
   umbrinoth: { model: 'pitlord', acts: [['rain', .3, 2.4], ['slash', 1.5, 0], ['mark', .7, 0]], key: '#f2ffe0', rim: '#7dff2a', floor: '#2f6a14', air: '#b6ff6a', rise: .9, turn: -.95, size: 2.9 },
   amethrax: { model: 'amethrax', acts: [['breaker', .9, 0], ['draw', .3, 2.4], ['burst', 2.4, 0]], key: '#efe4ff', rim: '#b04dff', floor: '#5a2aa8', air: '#d9a0ff', rise: .5, turn: -.95, size: 3.4 },
   sylvestris: { model: 'sylvestris', acts: [['charge', 2.6, 0], ['fan', .8, 0], ['rain', .8, 0]], key: '#eaf0ff', rim: '#57c8ff', floor: '#24508a', air: '#cfe0ff', rise: -.3, turn: -.95, size: 3.2 },
+  'well-of-sorrow': { model: 'well', acts: [['power', .3, 2.4], ['flood', 1.9, 0], ['swipeR', .5, 0], ['weep', .8, 0]], key: '#eaf8ff', rim: '#3fd0e8', floor: '#1d6a50', air: '#9dffb0', rise: -.3, turn: -.95, size: 3.6 },
   dummies: { model: 'bigdummy', acts: [['hit', .3, .6], ['spin', .2, 1.6]], key: '#ffe9c4', rim: '#ffb04a', floor: '#7a5426', air: '#ffd98a', rise: .4, turn: -.95, size: 2.9 },
   council: { model: 'baelin', acts: [['bear', .3, 2.4], ['roar', .7, 0], ['cat', .3, 2.4]], key: '#fff0dc', rim: '#4fe07a', floor: '#2a6a44', air: '#c8f08a', rise: .4, turn: -.95, size: 3.4 },
   gharalis: { model: 'sailback', acts: [['scream', .6, 2.2], ['gorge', .4, 2.2], ['maul', .8, 0]], key: '#fff0dc', rim: '#2fb8e8', floor: '#1d6472', air: '#7fd8e8', rise: .5, turn: -.95, size: 4.4 },
