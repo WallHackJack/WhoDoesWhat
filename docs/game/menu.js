@@ -32,8 +32,23 @@ G.menu = async (load) => {
   }
   const named = () => { $('chosen').textContent = WDW.specName(G.spec.cls, G.spec.spec); $('chosen').style.color = G.spec.color; $('how').hidden = !G.GUIDES[G.spec.id]; }; named(); $('how').addEventListener('click', () => G.guide.open(G.spec.id)); $('bring').addEventListener('click', () => G.bring.open(G.spec.id));
 
-  const best = () => G.scores.show($('best'), G.boss, G.spec.id, icon), badges = () => { for (const r of document.querySelectorAll('#bosses input')) { const q = (G.scores.of(r.value)[G.spec.id] || {}).score, e = r.parentNode.querySelector('b') || r.parentNode.appendChild(el('b')); e.hidden = !q; e.className = q ? `q-${G.scores.letter(q.n)}` : ''; e.textContent = q ? G.scores.letter(q.n) : ''; } }; badges(); // the highest grade with this spec on each boss's picture
+  const best = () => G.scores.show($('best'), G.boss, G.spec.id, icon, form.gear.value), badges = () => { for (const r of document.querySelectorAll('#bosses input')) { const q = (G.scores.of(r.value)[G.spec.id] || {}).score, e = r.parentNode.querySelector('b') || r.parentNode.appendChild(el('b')); e.hidden = !q; e.className = q ? `q-${G.scores.letter(q.n)}` : ''; e.textContent = q ? G.scores.letter(q.n) : ''; } }; badges(); // the highest grade with this spec on each boss's picture
   setTimeout(() => G.scores.past().then((more) => { if (more && !go.disabled) { best(); badges(); } }).catch((e) => console.warn(e)), 300);
+
+  // ---- whose gear: a character's, of the class that is played, or BiS (wearer.js) ----
+  let folk = null, outfit = null, tried = 0; const list = $('wearer'), pct = (f) => { const n = Math.round(f * 100 - 100); return n ? `${n > 0 ? '+' : '−'}${Math.abs(n)}%` : '±0%'; }, AVERAGE = 'average', what = () => (G.spec.role === 'healer' ? 'healing' : 'damage');
+  const note = (s) => { $('worn').textContent = s; $('worn').hidden = !s; }, tell = (o) => { list.title = o ? `${pct(o.f)} ${what()}, against the gear the game's own numbers are from` : ''; };
+  const dress = async () => {
+    const mine = ++tried, S = G.spec, bis = form.gear.value === 'bis', name = WDW.specName(S.cls, S.spec); form.gear[1].parentNode.title = `The best pieces that the top raiders of your spec wear, one for each place: ${pct(G.gear.bis(S.spec).f)} ${what()}`; list.disabled = bis; note('');
+    if (bis) outfit = { kind: 'bis', ...G.gear.bis(S.spec) }; else outfit = { kind: 'own', f: 1 };
+    if (!folk) { list.textContent = ''; list.add(new Option('Looking…', '')); try { folk = await G.gear.people(); } catch (e) { console.warn(e); folk = []; } if (mine !== tried) return; }
+    const l = []; for (const p of folk) if (p.cls === S.cls) { let o = null; try { o = await G.gear.of(p, S.spec); } catch (e) { console.warn(e); } l.push({ p, o }); } if (mine !== tried) return;
+    const want = (kept.wearer || {})[S.id], fits = l.filter((q) => q.o), at = want === AVERAGE ? null : fits.find((q) => q.p.id === want) || fits.find((q) => q.p.own && q.o.from === S.spec);
+    list.textContent = ''; for (const [title, own] of [['Your characters', true], ['Your guild', false]]) { const g = el('optgroup'); g.label = title; for (const { p, o } of l) if (p.own === own) { const e = new Option(o ? `${p.name} (${pct(o.f)}${o.from === S.spec ? '' : `, ${o.from} gear`})` : `${p.name}: no gear in the logs`, p.id); e.disabled = !o; g.append(e); } if (g.children.length) list.append(g); }
+    list.add(new Option('An average raider', AVERAGE)); if (bis) { list.add(new Option(`Best in slot (${pct(outfit.f)})`, 'bis')); list.value = 'bis'; tell(outfit); return; } list.value = at ? at.p.id : AVERAGE; outfit = at ? { kind: 'own', f: at.o.f, name: at.p.name } : { kind: 'own', f: 1 }; tell(at && at.o);
+    if (at && at.o.from !== S.spec) note(`No raid here has ${at.p.name} as ${name}: this is their ${at.o.from} gear.`); else if (!at && want !== AVERAGE) note(`${fits.some((q) => q.o.from === S.spec) ? 'None of your characters has' : 'Nobody in your raids has'} ${S.spec} gear: this is average gear.`);
+  };
+  let dressed = null; const clothes = () => (dressed = dress());
 
   // ---- the raid ----
   let kills = [], own = null, pull = null, asked = 0, guild = null;
@@ -70,19 +85,20 @@ G.menu = async (load) => {
 
   // Until version 89 there was one choice for both, then words instead of numbers
   if (kept.mates === 'best') { kept.mates = 'flawless'; kept.damage = 'top'; } if (!kept.parse) kept.parse = { top: 95, own: 80 }[kept.damage] || 50; delete kept.damage; try { localStorage.removeItem('wdw.game-bests'); } catch (_) { }
-  form.mates.value = kept.mates || 'flawless'; form.parse.value = [99, 95, 80, 50, 10].includes(kept.parse) ? kept.parse : 50; form.health.value = kept.health === 'low' ? 'low' : 'full'; form.aims.value = kept.aims || 'log'; form.fill.value = kept.fill || 'log'; for (const k of ['healers', 'tanks']) form[k].value = [1, 2].includes(kept[k]) ? kept[k] : 0; form.boss.value = G.BOSSES[kept.boss] ? kept.boss : 'sonya'; kept.seed = kept.seed || 1;
+  form.mates.value = kept.mates || 'flawless'; form.parse.value = [99, 95, 80, 50, 10].includes(kept.parse) ? kept.parse : 50; form.gear.value = kept.gear === 'bis' ? 'bis' : 'own'; form.health.value = kept.health === 'low' ? 'low' : 'full'; form.aims.value = kept.aims || 'log'; form.fill.value = kept.fill || 'log'; for (const k of ['healers', 'tanks']) form[k].value = [1, 2].includes(kept[k]) ? kept[k] : 0; form.boss.value = G.BOSSES[kept.boss] ? kept.boss : 'sonya'; kept.seed = kept.seed || 1;
   form.pull.addEventListener('change', () => { kept.pulls = { ...kept.pulls, [G.boss.id]: kills[form.pull.value] ? kills[form.pull.value].key : 'none' }; save(); pick(); });
   form.addEventListener('change', (e) => {
     const n = e.target.name; if (n === 'boss') { kept.boss = form.boss.value; face(); }
-    if (n === 'spec') { kept.spec = G.use(form.spec.value).id; named(); best(); badges(); delete kept.name; delete kept.slot; if (G.boss.seat) pick(); else if (own && !go.disabled) people(); }
+    if (n === 'gear') { kept.gear = form.gear.value; best(); clothes(); } if (n === 'wearer') { kept.wearer = { ...kept.wearer, [G.spec.id]: form.wearer.value }; clothes(); }
+    if (n === 'spec') { kept.spec = G.use(form.spec.value).id; named(); clothes(); best(); badges(); delete kept.name; delete kept.slot; if (G.boss.seat) pick(); else if (own && !go.disabled) people(); }
     if (n === 'health') kept.health = form.health.value;
     if (n === 'fill') { kept.fill = form.fill.value; const mine = ++asked; if (form.fill.value === 'guild') { go.disabled = true; members().then(() => { if (mine === asked) own ? people() : pick(); }); } else if (own) people(); else pick(); }
     if (n === 'who') { kept.slot = +form.who.value; kept.name = own.raid[kept.slot].name; people(); $('raiders').querySelector(':checked').focus(); }
     if (n === 'healers' || n === 'tanks' || n === 'count') { kept[n === 'count' ? 'healers' : n] = +form[n].value; if (own && !go.disabled) people(); } if (n === 'mates' || n === 'aims' ) kept[n] = form[n].value; if (n === 'parse') kept.parse = +form.parse.value; save();
   });
   $('again').addEventListener('click', () => { kept.seed = 1 + Math.floor(Math.random() * 1e6); delete kept.name; delete kept.slot; if (pull) people(); save(); });
-  await face(); go.focus({ preventScroll: true }); stage.begin(); G.guide.asked();
-  await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (pull && !go.disabled) ok(); })); save(); go.disabled = true; go.textContent = 'Loading…'; const own1 = G.boss.seat, me = own1 ? own1() : +form.who.value; stage.end(); G.closePacks();
-  return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, ...(own1 ? { mates: 'log', aims: 'log', healers: 0, tanks: 0, low: form.health.value === 'low' } : { mates: form.mates.value === 'log' ? 'log' : 'flawless', parse: +form.parse.value, aims: form.aims.value, healers: healers(), tanks: +form.tanks.value }) } };
+  await face(); clothes(); go.focus({ preventScroll: true }); stage.begin(); G.guide.asked();
+  await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (pull && !go.disabled) ok(); })); save(); go.disabled = true; go.textContent = 'Loading…'; const own1 = G.boss.seat, me = own1 ? own1() : +form.who.value; stage.end(); await Promise.race([dressed, new Promise((ok) => setTimeout(ok, 8000))]); G.closePacks();
+  return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, gear: outfit, ...(own1 ? { mates: 'log', aims: 'log', healers: 0, tanks: 0, low: form.health.value === 'low' } : { mates: form.mates.value === 'log' ? 'log' : 'flawless', parse: +form.parse.value, aims: form.aims.value, healers: healers(), tanks: +form.tanks.value }) } };
 };
 })(globalThis.GAME = globalThis.GAME || {});

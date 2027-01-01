@@ -27,11 +27,15 @@ G.keptPull = async (boss, k) => {
 // seen in one raid only, if there are enough without. The guild is the one picked on the site, else the one with the most raids, as WDW.myGuild has it.
 const ROLES = { Protection: 'tank', Guardian: 'tank', Restoration: 'healer', Holy: 'healer', Discipline: 'healer', Fury: 'melee', Arms: 'melee', Retribution: 'melee', Enhancement: 'melee', Combat: 'melee', Assassination: 'melee', Subtlety: 'melee', Feral: 'melee' }, BODY = { Warrior: 'plate', Paladin: 'plate', Hunter: 'mail', Shaman: 'mail', Rogue: 'leather' }, SHAPE = { Feral: 'cat', Guardian: 'bear', Balance: 'owl' }, RECENT = 12, GUILD = 'wdw.game-guild';
 const read = (key) => { try { return localStorage.getItem(key); } catch (_) { return null; } };
+// The guild and its last raids, newest first, and all others
+G.askPacks = ask; G.guildRaids = async (most) => {
+  const raids = (await ask('raids')).filter((r) => !WDW.isDungeon(r)).sort((a, b) => b.at - a.at), count = {}; for (const r of raids) if (r.guild) count[r.guild] = (count[r.guild] || 0) + 1;
+  const saved = read('wdw.guild'), guild = saved === '' || count[saved] ? saved : Object.keys(count).sort((a, b) => count[b] - count[a])[0] || ''; return { guild, all: raids, last: raids.filter((r) => !guild || r.guild === guild).slice(0, most) };
+};
 G.guildies = async () => {
-  const raids = (await ask('raids')).filter((r) => !WDW.isDungeon(r)), count = {}; for (const r of raids) if (r.guild) count[r.guild] = (count[r.guild] || 0) + 1;
-  const saved = read('wdw.guild'), guild = saved === '' || count[saved] ? saved : Object.keys(count).sort((a, b) => count[b] - count[a])[0] || '';
-  const mine = new Set(), own = read('wdw.mine'); try { for (const n of JSON.parse(own) || []) mine.add(plain(n)); } catch (_) { }
-  const seen = new Map(), last = raids.filter((r) => !guild || r.guild === guild).sort((a, b) => b.at - a.at).slice(0, RECENT);
+  const { guild, last } = await G.guildRaids(RECENT);
+  const mine = new Set(), own = read('wdw.mine'); try { for (const n of JSON.parse(own) || []) mine.add(n.split(/[- ]/)[0]); } catch (_) { }
+  const seen = new Map();
   // Going through them takes a while, so what came of it is kept, in this browser, until one of them or a character changes.
   const key = JSON.stringify([VERSION, guild, last.map((r) => [r.id, r.opened]), [...mine]]); try { const old = JSON.parse(read(GUILD)); if (old.key === key && old.people.length) return { guild, people: old.people }; } catch (_) { }
   for (const r of last) {

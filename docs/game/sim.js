@@ -53,8 +53,9 @@ G.sim = (plan, how) => {
   // ---- damage by the player ----
   const help = G.support(g, { raid, me, units }, !!B.endless); g.aided = help.aided; g.helps = help.helps; g.windfury = help.windfury; g.share = help.share; // what the others of the raid do for it (support.js)
   const crit = (name) => s.crit(name), might = (name) => (s.might ? s.might(name) : 1), roll = () => .9 + Math.random() * .2;
+  const worn = G.gear.by(how); // whose gear the player wears (wearer.js)
   const deal = (u, n, name, { big = false, tick = false, extra = false } = {}) => {
-    n = Math.round(n * b.takes(u) * help.share(u, name, tick)); if (n < 1 || units[u].live && !g.up(units[u])) return; if (b.starts && !g.fighting()) g.begin();
+    n = Math.round(n * b.takes(u) * help.share(u, name, tick) * worn(name)); if (n < 1 || units[u].live && !g.up(units[u])) return; if (b.starts && !g.fighting()) g.begin();
     g.done[me] += n;
     tell({ u, n, name, big, tick, mine: true }); hear('hit', { u, n, name, big, tick, extra }); if (!tick && !extra && S.powers.mana && g.judged(u) && Math.random() < WISDOM.often) g.P.mana = Math.min(g.most('mana'), g.P.mana + WISDOM.mana); if (g.tank) g.tank.mine(u, n); harmed(u, n);
   };

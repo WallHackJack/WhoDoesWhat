@@ -18,7 +18,7 @@ const EVEN = 550, OVER = 150, SLOPE = 900, TANKS = .6;
 // A tank who is alone by choice saves themselves with a cooldown of their own: under this much health, for so many seconds, this much of every hit is left, and again after so long (once a fight, that is).
 const WALL = { under: .35, len: 10, left: .4, every: 300, names: { Warrior: 'Shield Wall', Druid: 'Barkskin', Paladin: 'Divine Protection' } };
 G.healing = (g, s, rules) => {
-  const { raid, me, plan, flawless, roll } = s, P = () => g.P, S = plan.names || [], LIVE = typeof G.boss.live === 'function' ? G.boss.live(flawless || s.random) : G.boss.live, AVOID = G.boss.avoid, healers = raid.map((_, i) => i).filter((i) => raid[i].role === 'healer' && i !== me), H = g.H = {};
+  const { raid, me, plan, flawless, roll } = s, P = () => g.P, S = plan.names || [], LIVE = typeof G.boss.live === 'function' ? G.boss.live(flawless || s.random) : G.boss.live, AVOID = G.boss.avoid, healers = raid.map((_, i) => i).filter((i) => raid[i].role === 'healer' && i !== me), H = g.H = {}, worn = G.gear.by(g.how);
   const rows = (plan.hurt || []).filter((r) => r[2] > 0 && r[1] !== me && !(LIVE && LIVE.test(S[r[3]])) && !(flawless && AVOID && AVOID.test(S[r[3]]))).sort((a, b) => a[0] - b[0]);
   // What the others can heal: their share of what an even fight does to the raid
   const LEN = plan.len || 1, SURE = G.boss.sure /* what the game aims itself, but nobody gets out of */, real = (flawless ? SURE ? plan.hurt.filter((r) => SURE.test(S[r[3]])).concat(rows) : rows : plan.hurt || []).filter((r) => r[0] < LEN && r[1] !== me), held = (i) => raid[i].role === 'tank', sum = (f) => real.reduce((n, r) => n + (f(r[1]) ? r[2] : 0), 0) / LEN;
@@ -45,7 +45,7 @@ G.healing = (g, s, rules) => {
     if (rules.hit) rules.hit(i, n, name);
   };
   H.heal = (i, n, name, o = {}) => {
-    if (dead(i) || g.over === 'lost') return 0; n = Math.round(n); const by = o.by ?? me, was = i === me ? P().hp : g.hp[i], got = Math.min(n, max(i) - was); g.mended[by] += got;
+    if (dead(i) || g.over === 'lost') return 0; const by = o.by ?? me; n = Math.round(by === me ? n * worn(name) : n); const was = i === me ? P().hp : g.hp[i], got = Math.min(n, max(i) - was); g.mended[by] += got;
     if (i === me) g.heal(n, name, by === me ? '' : raid[by].name); else { g.hp[i] = was + got; if (by === me && !o.quiet && got > 0) s.tell({ mate: i, n: got, heal: true, big: o.big }); }
     if (by === me) { for (const f of g.hears) f('healed', { i, n: got, over: n - got, name, big: o.big, tick: o.tick }); if (rules.healed) rules.healed(i, got, name, o); } return got;
   };
