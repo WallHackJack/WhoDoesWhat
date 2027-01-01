@@ -28,8 +28,8 @@ const PAGES = {
 };
 // Every druid's bars begin as these.
 Object.assign(G.DRUID, { bars: BARS, pages: PAGES });
-// The big and the small row of his cooldown display, with Rip, Clearcasting and Poised.
-const WATCH = [['Rip', 'Rake', 'Clearcasting', 'Poised', 'Shifting Power', 'Faerie Fire', 'Barkskin', 'Dash'], ['Feral Charge (Cat)', 'Bash', "Elune's Light", 'Thistle Tea', 'Frenzied Regeneration', 'Tranquility', 'Innervate', 'Rebirth', 'Juju Flurry']];
+// The big and the small row of his cooldown display, with Rip, Clearcasting and Poised. In both a cat's on the left, a bear's on the right.
+const WATCH = [['Rip', 'Rake', 'Clearcasting', 'Poised', 'Shifting Power', 'Dash', 'Faerie Fire', 'Barkskin'], ['Feral Charge (Cat)', 'Thistle Tea', "Elune's Light", 'Innervate', 'Rebirth', 'Tranquility', 'Juju Flurry', 'Bash', 'Frenzied Regeneration']];
 
 G.SPECS.feral = G.druidSpec({
   id: 'feral', woes: { 'Rip': 'No rip', 'Ferocious Bite': 'All bark' }, spec: 'Feral', role: 'melee', body: 'leather', points: true, abilities: A, bars: BARS, pages: PAGES, watch: WATCH, called: { 'Thistle Tea': 'Restore Energy' },

@@ -19,15 +19,24 @@ R.spec('Druid', (me) => {
     // a Bite wants five points and three more seconds of Rip, unless the enemy is about to die
     if (p.name === 'Ferocious Bite' && !d.dying(p)) { const rip = me.on('Rip').find((a) => a.unit === u && a.from <= p.e && a.to >= p.e), n = d.points(p); if (n && n < 5 || rip && rip.to - p.e < 3) d.mark(p, { bad: true }); } }
   d.finishers(); d.early({ Rip: [12, 12, 12, 12, 12], Rake: 9 }); d.spilt('Shifting Power', 40, 0); d.spilt('Thistle Tea', 100, 20);
-  const torn = me.on('Lacerate'); if (torn.length) { out.pips = d.stacks(torn, 5, '#c73a26', '#ff5a3c'); for (const p of me.pressed('Lacerate')) { const a = torn.find((q) => q.from <= p.e + .3 && q.to > p.e && q.unit === d.target(p)); if (a) d.mark(p, { tag: String(Math.min(5, me.count(a, p.e + .3))), color: me.count(a, p.e + .3) >= 5 ? '#ff5a3c' : undefined }); } }
+  const torn = me.on('Lacerate'); if (torn.length) { out.pips = { max: 5, color: '#c73a26', full: '#ff5a3c', steps: beads(me, torn) }; for (const p of me.pressed('Lacerate')) { const a = torn.find((q) => q.from <= p.e + .3 && q.to > p.e && q.unit === d.target(p)); if (a) d.mark(p, { tag: String(Math.min(5, me.count(a, p.e + .3))), color: me.count(a, p.e + .3) >= 5 ? '#ff5a3c' : undefined }); } }
   // how many a Wild Growth healed
   const grown = me.heals('Wild Growth'); for (const p of me.pressed('Wild Growth')) { const n = new Set(grown.filter((h) => h.t > p.e - .1 && h.t < p.e + 7.5).map((h) => h.to)).size; if (n > 1) d.mark(p, { tag: String(n), color: '#7be08b' }); }
   const big = ["Elune's Light", 'Innervate', 'Barkskin', "Blackhand's Breadth"];
-  out.squares = { waits: { 'Primal Bite': 6, 'Frenzied Regeneration': 180, 'Damage Sigmoid': 300, 'Thistle Tea': 300, "Blackhand's Breadth": 300, Swiftmend: 12, 'Wild Growth': 8, Dash: 300 }, lasts: { Lacerate: 15 },
+  // Jack: a cat's on the left, a bear's on the right. What both use stays in between.
+  const form = ['Feral', 'Guardian'].includes(me.spec) ? [['Rip', 'Rake', 'Shifting Power', 'Faerie Fire', 'Dash', 'Thistle Tea', 'Restore Energy'], ['Lacerate', 'Primal Bite', 'Growl', 'Frenzied Regeneration']] : null;
+  out.squares = { split: form, stacks: { Lacerate: 5 }, waits: { 'Primal Bite': 6, 'Frenzied Regeneration': 180, 'Damage Sigmoid': 300, 'Thistle Tea': 300, "Blackhand's Breadth": 300, Swiftmend: 12, 'Wild Growth': 8, Dash: 300 }, lasts: { Lacerate: 15 },
     first: { Feral: ['Shifting Power', "Elune's Light", 'Thistle Tea', "Blackhand's Breadth", 'Innervate', 'Barkskin', 'Dash'], Guardian: ['Primal Bite', 'Frenzied Regeneration', 'Barkskin', "Elune's Light", 'Damage Sigmoid', 'Innervate', 'Shifting Power'], Restoration: ['Swiftmend', 'Wild Growth', "Nature's Swiftness", ...big] }[me.spec] || big };
   return out;
 });
 
+// Lacerate's beads count on the enemy the druid is on, as its square does (targetOf in main.js): halfway between two hits they are on the next one.
+const beads = (me, torn) => {
+  const hits = R.fight.D.hits.filter((h) => h[1] === me.i && h[4] < 2).sort((a, b) => a[0] - b[0]), turns = hits.flatMap((h, k) => !k ? [[-9, h[7]]] : h[7] !== hits[k - 1][7] ? [[(h[0] + hits[k - 1][0]) / 2, h[7]]] : []);
+  const on = (t) => { const q = turns.findLast((x) => x[0] <= t), a = q && torn.find((x) => x.unit === q[1] && x.from <= t && x.to > t); return a ? Math.min(5, me.count(a, t)) : 0; }, steps = [];
+  for (const t of [...turns.map((q) => q[0]), ...torn.flatMap((q) => [q.from, q.to, ...q.n.map((x) => x[0])])].sort((a, b) => a - b)) { const n = on(t); if (n !== (steps.length ? steps.at(-1)[1] : 0)) steps.push([t, n]); }
+  return steps;
+};
 // ---- The same text in spec-druid.js, spec-rogue.js and spec-warrior.js (each is loaded on its own): combo points a press spent, bleeds put up too early, energy over the cap, two things that waste each other.
 const duel = (me) => {
   const { D, units } = R.fight, S = D.spells, marks = new Map(), mark = (p, q) => marks.set(p, { ...marks.get(p), ...q }), direct = D.hits.filter((h) => h[1] === me.i && h[4] < 2), debuffs = D.auras.filter((a) => a[5] === me.i && a[0] < 0), cp = (me.power || {}).cp || [], seen = new Map();
