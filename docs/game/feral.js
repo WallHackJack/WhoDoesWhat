@@ -18,7 +18,7 @@ const A = G.druidSpells(T, H);
 const BARS = [
   ['Remove Curse', 's-KeyQ'], ['Abolish Poison', 's-KeyE'], ["Nature's Grasp", 's-KeyR'], ['Innervate', 's-KeyF'], ['Thistle Tea', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Revive', 'Digit5'], ['Rebirth', 's-Digit5'], ['Gift of the Wild', 's-WU'], ['Goblin Sapper Charge', 'WU'],
   ['Moonfire', 'KeyQ'], ['Wrath', 'KeyE'], ['Entangling Roots', 'KeyR'], ['Starfire', 'KeyF'], ['Healing Touch', 'Digit1'], ['Rejuvenation', 'Digit2'], ['Regrowth', 'Digit3'], ['Hibernate', 'Digit4'], ['Cat Form', 's-M5'], ['Travel Form', 'M5'], ['Gift of the Wild', 's-M3'], ['', 'M3'],
-  ['Growl', 'KeyZ'], ['Challenging Roar', 's-KeyZ'], ['Faerie Fire', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Hurricane', 'KeyV'], ['Tranquility', 's-KeyV'], ['Barkskin', 'KeyB'], ['', 's-KeyB'], ['Dire Bear Form', 's-M4'], ['Aquatic Form', 'M4'], ['Thorns', 's-WD'], ['', 'WD'],
+  ['Growl', 'KeyZ'], ['Challenging Roar', 's-KeyZ'], ['Faerie Fire', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Hurricane', 'KeyV'], ['Tranquility', 's-KeyV'], ['Barkskin', 'KeyB'], ['', 's-KeyB'], ['Dire Bear Form', 's-M4'], ['Aquatic Form', 'M4'], ['Thorns', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
   ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['Major Frenzy Potion', ''], ['Major Mana Potion', ''], ['Demonic Rune', ''], ['', ''], ['', ''],
 ];
 const page = (o) => BARS.map((q) => (q[1] in o ? o[q[1]] : null));

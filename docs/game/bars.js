@@ -18,21 +18,31 @@ const toF4 = (book, pages) => {
   for (const q of book) if (q[1] === 'c-KeyZ') q[1] = '';
 };
 
+// Bars kept from before every spec had dynamite and a sapper charge get them once: on the button and key they have on the first layout if those are free, or else on a free button. Nothing else moves.
+const bombs = (book, pages, BARS) => {
+  const all = Object.values(pages), clear = (i) => book[i] && !book[i][0] && all.every((p) => !p[i]);
+  for (const name of ['Goblin Sapper Charge', 'SAF-T Clever Dynamite']) {
+    const at = BARS.findIndex((q) => q[0] === name); if (at < 0 || book.some((q) => q[0] === name) || all.some((p) => p.includes(name))) continue;
+    const i = clear(at) ? at : book.findIndex((_, i) => i > 35 && clear(i)) < 0 ? book.findIndex((_, i) => clear(i)) : book.findIndex((_, i) => i > 35 && clear(i)); if (i < 0) continue;
+    book[i][0] = name; for (const p of all) p[i] = null; if (!book[i][1] && !book.some((q) => q[1] === BARS[at][1])) book[i][1] = BARS[at][1];
+  }
+};
+
 // { KEEP, PAGES: where it is kept, book: [[ability, key]], pages: a druid's other abilities on the same buttons }
 const full = (s) => { const l = s.bars.slice(); while (l.length < 44) l.push(['', '']); return l; };
 G.layout = (s, fresh) => ({ ...barsOf(s, fresh), moves: movesOf(s, fresh) });
 const barsOf = (s, fresh) => {
   const sub = s.id === 'subtlety', KEEP = sub ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id, PAGES = KEEP + '.pages', BARS = full(s), book = fresh ? BARS.map((q) => q.slice()) : load(KEEP, sub, BARS), pages = structuredClone(s.pages || {});
   if (!fresh) try { const l = s.pages && JSON.parse(localStorage.getItem(PAGES)); if (l) for (const k in pages) if (Array.isArray(l[k]) && l[k].length === book.length) pages[k] = l[k]; } catch (_) { }
-  // Crystal Charges are gone from the game: on bars kept from then the sapper charge takes their button, or a free one if they weren't there.
+  // Crystal Charges are gone from the game: on bars kept from then the sapper charge takes their button.
   const OLD = 'Crystal Charge', NEW = 'Goblin Sapper Charge'; for (const q of book) if (q[0] === OLD) q[0] = NEW; for (const l of Object.values(pages)) l.forEach((n, i) => { if (n === OLD) l[i] = NEW; });
-  if (BARS.some((q) => q[0] === NEW) && !book.some((q) => q[0] === NEW) && !Object.values(pages).some((l) => l.includes(NEW))) { const i = book.findIndex((q, i) => i > 35 && !q[0]); if (i >= 0) book[i][0] = NEW; }
+  let put = null; try { put = localStorage.getItem(KEEP + '.bombs'); } catch (_) { } if (!fresh && !put) bombs(book, pages, BARS);
   // What is on by itself now has no button (`no: ' '`), nor on bars kept from when it had one. Its key stays there for something else.
   const own = (n) => ((s.abilities || {})[n] || {}).no === ' '; for (const q of book) if (own(q[0])) q[0] = ''; for (const l of Object.values(pages)) l.forEach((n, i) => { if (own(n)) l[i] = ''; });
   withBack(book, pages); G.topKeys(book);
   // On bars kept from before that only once, so that whatever is changed later stays.
   let kept = null, done = null; try { kept = localStorage.getItem(KEEP); done = localStorage.getItem(KEEP + '.f4'); } catch (_) { }
-  if (fresh || !kept || !done) { toF4(book, pages); G.topKeys(book); if (!fresh) try { localStorage.setItem(KEEP + '.f4', '1'); if (kept) { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } } catch (_) { } }
+  if (fresh || !kept || !done || !put) { if (fresh || !kept || !done) toF4(book, pages); G.topKeys(book); if (!fresh) try { localStorage.setItem(KEEP + '.f4', '1'); localStorage.setItem(KEEP + '.bombs', '1'); if (kept) { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } } catch (_) { } }
   return { KEEP, PAGES, book, pages };
 };
 G.keyName = shown;
@@ -47,10 +57,10 @@ G.moveOf = (moves, code) => Object.keys(moves).find((k) => moves[k].includes(cod
 const TAKEN = /^(Tab|Escape|F5|F11|F12|Shift.*|Control.*|Alt.*|Meta.*)$/, KEPT = /^c-(s-)?Key[NTW]$/;
 G.noKey = (code, k, moves) => TAKEN.test(code) || KEPT.test(k) || k === code && !!moves && !!G.moveOf(moves, code);
 // Other bars for a spec, all at once (import.js). The ones before are kept until the next time, for `swapBack`.
-const WASBARS = '.was', namesOf = (s) => { const L = s.id === 'subtlety' ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id; return [L, L + '.pages', L + '.f4', L + '.moves']; };
+const WASBARS = '.was', namesOf = (s) => { const L = s.id === 'subtlety' ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id; return [L, L + '.pages', L + '.f4', L + '.moves', L + '.bombs']; };
 G.swapBars = (s, book, pages, moves) => {
   const all = namesOf(s), K = all[0], now = all.map((k) => localStorage.getItem(k)); let was = null; try { was = JSON.parse(localStorage.getItem(K + WASBARS)); } catch (_) { }
-  const next = [JSON.stringify(book), s.pages ? JSON.stringify(pages) : null, '1', moves ? JSON.stringify(moves) : now[3]]; // imported twice in a row without a change between: the bars to go back to stay the player's own
+  const next = [JSON.stringify(book), s.pages ? JSON.stringify(pages) : null, '1', moves ? JSON.stringify(moves) : now[3], '1']; // imported twice in a row without a change between: the bars to go back to stay the player's own
   localStorage.setItem(K + WASBARS, JSON.stringify({ old: was && was.put === now[0] + now[1] ? was.old : now, put: next[0] + next[1] })); all.forEach((k, i) => (next[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, next[i])));
 };
 G.hasOldBars = (s) => { try { return !!localStorage.getItem(namesOf(s)[0] + WASBARS); } catch (_) { return false; } };
