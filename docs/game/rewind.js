@@ -36,7 +36,7 @@ G.rewind = (g, also) => {
   const still = (name, on) => { const a = G.ABILITIES[name]; if (!a || !also.late || !also.late()) return false; if (a.aid && g.H) on = g.H.who(on); if (g.why(a, on)) return false; over = false; g.open(); also.more(); return true; };
   for (const name of DEEP) { const f = g[name]; if (!f) continue; g[name] = (...a) => { if (inside) return f(...a); if (over && a[0] !== 'Rewind' && !(name === 'press' && still(...a))) return; if (name === 'press') { if (a[0] === 'Rewind') return go(); want = null; if (waiting && first(...a)) return; } sync(); if (name === 'press' && g.hovered !== hovered) note('over', hovered = g.hovered); note(name, ...a); const o = run(f, ...a); seenNow(); return o; }; g[name].bare = f; }
 
-  const from = () => (over ? g.zero + g.time() : g.P.dead ? g.P.dead.t : g.t), can = () => n > 0 && g.over !== 'won';
+  const from = () => (over ? g.zero + g.time() : g.P.dead ? g.P.dead.t : g.over === 'won' ? g.won : g.t), can = () => n > 0;
   g.look = (a) => (a.name === 'Rewind' ? can() ? '' : 'no' : look(a));
   function go() {
     if (inside || !can()) return false; if (also.from) also.from(); const was = from(), to = was - BACK; over = false; let end = n; while (end > 0 && ts[end - 1] > to) end--;
