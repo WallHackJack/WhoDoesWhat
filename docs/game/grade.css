@@ -13,10 +13,12 @@
 #tags p{padding:3px 11px;font:600 14px/1.35 system-ui,sans-serif;color:var(--a);white-space:nowrap;animation:tag .25s ease-out}@keyframes tag{from{transform:translateY(8px);opacity:0}}
 .awards{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:2px 0 6px;padding:0;max-width:860px}.awards li{padding:6px 16px;font:500 15px/1.4 system-ui,sans-serif;color:#dfe3ec}.awards b{color:var(--a);margin-right:9px}
 @media (prefers-reduced-motion:reduce){#tags p{animation:none}}
-/* The report at the end (ending.js) takes nearly the whole screen, over everything but the buttons. */
-#ending{position:absolute;z-index:4;inset:12px max(12px,calc(50% - 1000px)) 74px;border:1px solid #4a5b7a;border-radius:8px;overflow:hidden;box-shadow:0 10px 60px #000}#ending.wait{visibility:hidden}#ending.on{animation:report .35s ease-out}#ending iframe{display:block;width:100%;height:100%;border:0;color-scheme:dark}
+/* The end of a fight: Victory large at the top (Wasted: death.css), the buttons at the bottom, and the small card of the report over them (ending.js, which sets `bottom`). The frame is as high as the screen, so that what one hovers has room. */
+#stage.over #shade{display:block;background:linear-gradient(#05030a66,#0000 35%,#05030a73)}#stage.over #card{box-sizing:border-box;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:5vh 12px max(20px,4vh)}
+#stage.over #card h2{margin-bottom:auto;font-size:clamp(56px,min(11vw,19vh),150px)}#stage.over #card button,#stage.over #card a.full{min-height:50px}#stage.over #card button{font-size:20px;min-width:130px}
+#stage.reported #card>p,#stage.reported #card .awards{display:none}#stage.reported #shade{pointer-events:none}#stage.reported #card>div{pointer-events:auto;position:relative;z-index:1}
+#ending{position:absolute;z-index:4;top:8px;left:50%;width:min(660px,100% - 16px);translate:-50%}#ending.wait{visibility:hidden}#ending.on{animation:report .35s ease-out}#ending iframe{display:block;width:100%;height:100%;border:0;color-scheme:dark}
 @keyframes report{from{opacity:0;transform:translateY(18px)}}
-#stage.reported.reported #shade{z-index:3;display:block;background:#05030ac4;pointer-events:none}#stage.reported #card{position:absolute;inset:0;display:block;padding:0}#stage.reported #card h2,#stage.reported #card>p,#stage.reported #card .awards{display:none}#stage.reported #card>div{position:absolute;left:0;right:0;bottom:12px;pointer-events:auto}#stage.reported #card button{min-height:50px}
-#stage.reported :is(#wasted,#deaths,#corner,#hud,#hud>*){visibility:hidden!important}
+#stage.reported :is(#deaths,#corner,#hud,#hud>*){visibility:hidden!important}#wasted b{transition:padding .35s}#stage.reported #wasted b{padding-inline:0}
 @media(prefers-reduced-motion:reduce){#ending.on{animation:none}}
 #card a.full{display:inline-flex;align-items:center;box-sizing:border-box;min-height:50px;margin:0 4px;padding:0 20px;border:1px solid #c9a227;border-radius:4px;background:#1a1508e6;color:#ffe08a;text-decoration:none;font:700 20px/1 Philosopher,Georgia,serif;text-shadow:0 1px 3px #000;vertical-align:middle;pointer-events:auto}#card a.full:hover{color:#fff;background:#33290f}

@@ -1,10 +1,10 @@
 // The end of a fight: the site's own report on the player, in small. The page of the report (../tempo.js) and all it needs is read into a frame of its own, so that neither its looks nor its names meet the game's,
-// and only once a fight is over (its files are fetched ahead, which costs the fight nothing). What the report draws is kept as it is and only put closer together:
-//   the mega bar on top = the grade over time with the mechanics, the luck and the rewinds on it, every big cooldown in one strip, and the Death Marks (for the other specs their hardest hits), all on the same clock;
-//   under it the three things to do better. Everything else the report has (each ability's row, the healing, what every point was for) is only in the full one (report.js): Jack wants this one simple. grade.js says what happened (X.report).
+// and only once a fight is over (its files are fetched ahead, which costs the fight nothing). It is one small card over the buttons, with Victory or Wasted (boot.js, death.js) large above it and the fight in sight around it:
+//   the grade (on hover: the grade over time with the mechanics, the luck and the rewinds on it), the fight in one line, the records and awards, what killed the player, and three things to do better.
+//   On a click: every big cooldown over the Death Marks (for the other specs their hardest hits) on one clock, or the meter. Everything else the report has is only in the full one (report.js): Jack wants this small and clean. grade.js says what happened (X.report).
 (function (G) {
 'use strict';
-const FILES = G.REPORT.files, LOOKS = [...G.REPORT.looks, 'game/ending.css'], WHO = 'You', LEFT = 262, SIDE = 340; // LEFT: what stands before and after the bars, as in ending.css
+const FILES = G.REPORT.files, LOOKS = [...G.REPORT.looks, 'game/ending.css'], WHO = 'You', LEFT = 262; // what stands before and after the bars, as in ending.css
 const EDGES = [0, 40, 55, 70, 85, 95, 100], ROWS = 3;
 
 G.ending = (g, grade, death, hud) => {
@@ -38,7 +38,7 @@ G.ending = (g, grade, death, hud) => {
 
   function draw(W, wide) {
     const said = facts(), { detail } = said, { el, clock } = W, { piece, timed } = W.pieces, { seconds } = detail, M = G.spec.meter;
-    const rep = report(W, said, wide), idle = !rep.parts.length; if (idle) return el('article', 'mini', heading(W, said, []), el('p', 'idle', 'You did nothing in this fight that could be graded.'));
+    const rep = report(W, said, wide), idle = !rep.parts.length; if (idle) return { top: heading(W, said, null, []), fixes: el('p', 'idle', 'You did nothing in this fight that could be graded.') };
     const [head, ...boxes] = rep.parts, lanes = (name) => { const h = boxes.flatMap((b) => [...b.querySelectorAll('h5.part')]).find((h) => name.test(h.firstChild.textContent)), out = []; if (h) for (let e = (h.closest('.lane') || h).nextElementSibling; e && e.matches('.lane'); e = e.nextElementSibling) out.push(e); return out; };
     const row = (cls, label, cost, ...tracks) => el('div', `row lane ${cls}`, el('div', 'label', ...label), el('div', 'cost', ...cost), tracks.length === 1 ? tracks[0] : el('div', 'stack', ...tracks)), px = wide / seconds;
 
@@ -52,7 +52,8 @@ G.ending = (g, grade, death, hud) => {
     for (const t of said.went) chart.append(piece('went', t, undefined, seconds, 'Rewind', `Back to ${clock(t)}`));
     for (const q of said.events.filter((q) => q.t <= seconds + .5)) { const e = piece(`pin ${q.kind}`, Math.max(0, Math.min(seconds, q.t)), undefined, seconds, q.name, `${q.line}, ${clock(Math.max(0, q.t))}`); e.style.top = `${high(at(q.t)) * 100}%`; chart.append(e); }
     const { score } = said, coin = score === null ? el('div', 'badge big none', el('b', '', '?')) : W.badge(W.letter(score), score, true);
-    if (score === null) W.tip(coin, { name: 'No grade', line: 'The fight was too short for one' }); else if (said.rough) W.tip(coin, { name: `Grade ${W.letter(score)}, ${Math.round(score)}`, line: 'A rough one: a sure grade and what to do better need 45 seconds' }); else if (said.lift) W.tip(coin, { name: `Grade ${W.letter(score)}, ${Math.round(score)}`, line: `${said.lift} of it for mechanics you handled` });
+    const word = score === null ? 'No grade' : `Grade ${W.letter(score)}, ${Math.round(score)}`, why = score === null ? 'The fight was too short for one' : said.rough ? 'A rough one: a sure grade and what to do better need 45 seconds' : said.lift ? `${said.lift} of it for mechanics you handled` : '', face = el('div', 'rated', coin);
+    if (past.length) { face.append(el('div', 'over-time', el('p', '', el('b', '', word), why), chart, el('p', 'ends', el('span', '', '0:00'), el('span', '', clock(seconds))))); coin.tabIndex = 0; coin.addEventListener('click', () => face.classList.toggle('open')); } else if (why) W.tip(coin, { name: word, line: why });
 
     // ---- every big cooldown in one strip ----
     const strips = Array.from({ length: ROWS }, () => ({ to: [], e: el('div', 'track') })), left = [];
@@ -79,34 +80,35 @@ G.ending = (g, grade, death, hud) => {
     if (rep.pace.some((n) => n > 0)) { const top = Math.max(...rep.pace), l = rep.pace.map((n, t) => `L${(Math.min(t + .5, seconds) / seconds * 1000).toFixed(1)},${(100 - n / top * 100).toFixed(1)}`).join(''); moments.querySelector('.track').prepend(svg('svg', { viewBox: '0 0 1000 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { class: 'pace', d: `M0,100${l}L1000,100Z` }))); }
 
     // ---- around it ----
-    const top = heading(W, said, [...head.querySelectorAll('.medals li')].map((m) => ({ kind: 'medal', title: m.firstChild.textContent, line: m.lastChild.textContent })));
+    const top = heading(W, said, face, [...head.querySelectorAll('.medals li')].map((m) => ({ kind: 'medal', title: m.firstChild.textContent, line: m.lastChild.textContent })));
     const fixes = [...said.tips.map((s) => el('li', '', s)), ...head.querySelectorAll('.fixes li')].slice(0, 3);
-    return el('article', 'mini', top, timed(rep.look, ...(past.length ? [row('grade', [coin], [], chart)] : []), big, moments), ...(fixes.length ? [el('section', 'next', el('h5', '', 'Next time'), el('ol', 'first', ...fixes))] : []));
+    return { top, fixes: fixes.length ? el('ol', 'first', ...fixes) : null, clock: timed(rep.look, big, moments), called: `Cooldowns and ${marks ? 'Death Marks' : moments.querySelector('.label').textContent.toLowerCase()}` };
   }
 
   const whole = (n) => Math.round(n).toLocaleString('en-US');
-  function heading(W, said, medals) {
-    const { el, clock } = W, M = G.spec.meter, n = M && M.mine ? M.mine(g) : g.done[g.me], { seconds } = said.detail, end = g.over === 'won' ? ['won', 'Victory'] : g.P.dead ? ['lost', 'Wasted'] : ['won', 'Fight over'];
+  function heading(W, said, face, medals) {
+    const { el, clock } = W, M = G.spec.meter, n = M && M.mine ? M.mine(g) : g.done[g.me], { seconds } = said.detail;
     const pill = ({ kind, title, line }) => { const e = el('li', kind, title); W.tip(e, { name: title, line }); return e; };
-    return el('header', '', el('h1', end[0], end[1]), el('b', '', clock(seconds)), el('span', '', el('b', '', whole(n / Math.max(1, seconds))), ` ${M && M.word || 'damage'} a second`), ...G.scores.says(g.best, G.spec.id).filter((q) => !q.best).slice(0, 1).map((q) => el('span', '', q.title)), ...(said.went.length ? [el('span', '', el('b', '', String(said.went.length)), said.went.length > 1 ? ' rewinds' : ' rewind')] : []), el('ul', 'pills', ...[...G.scores.says(g.best, G.spec.id).filter((q) => q.best).map((q) => ({ ...q, kind: 'record' })), ...medals, ...said.named].map(pill)));
+    const pills = [...G.scores.says(g.best, G.spec.id).filter((q) => q.best).map((q) => ({ ...q, kind: 'record' })), ...medals, ...said.named].map(pill);
+    return el('header', '', ...(face ? [face] : []), el('div', '', el('p', 'sum', el('b', '', clock(seconds)), el('span', '', el('b', '', whole(n / Math.max(1, seconds))), ` ${M && M.word || 'damage'} a second`), ...G.scores.says(g.best, G.spec.id).filter((q) => !q.best).slice(0, 1).map((q) => el('span', '', q.title)), ...(said.went.length ? [el('span', '', el('b', '', String(said.went.length)), said.went.length > 1 ? ' rewinds' : ' rewind')] : [])), ...(pills.length ? [el('ul', 'pills', ...pills)] : [])));
   }
 
-  // ---- the right side: what killed the player, and the raid's meter ----
+  // ---- what killed the player (one line, the rest on a click), and the meter ----
   const picture = (W, name) => { const u = hud.picture(name), e = W.el('i', u ? '' : 'none', u ? '' : '?'); if (u) e.style.backgroundImage = `url("${new URL(u, location.href).href}")`; return e; };
   function killed(W, most) {
     const q = death.report(most); if (!q) return null; const { el } = W, minus = (n) => el('b', 'bad', '−' + whole(n)), plus = (n) => el('b', 'good', '+' + whole(n));
-    return el('section', 'killed', el('header', '', picture(W, q.kill.name), el('p', '', 'Killed by'), el('h2', '', q.kill.name), el('p', '', minus(-q.kill.n), '  ' + q.kill.by), el('div', 'sum', el('span', '', `Last ${q.back} seconds`), el('span', '', minus(q.took), '  ', ...(q.got ? [plus(q.got)] : [])))),
+    const head = el('button', 'blow', picture(W, q.kill.name), el('span', '', 'Killed by ', el('b', '', q.kill.name), q.kill.by && q.kill.by !== q.kill.name ? `, ${q.kill.by}` : ''), minus(-q.kill.n)); head.type = 'button';
+    return [head, el('section', 'killed', el('p', 'before', el('span', '', `Last ${q.back} seconds`), el('span', '', minus(q.took), '  ', ...(q.got ? [plus(q.got)] : []))),
       el('ol', '', ...q.rows.map((r) => {
         if (r.rest) return el('li', '', el('time'), el('span'), el('span', '', `${r.rest} smaller`), el('span', '', ...(r.took ? [minus(r.took)] : []), ' ', ...(r.got ? [plus(r.got)] : [])));
-        const bar = el('u'); bar.style.width = Math.max(0, Math.min(1, r.h)) * 100 + '%'; return el('li', r.n < 0 ? 'hurts' : 'helps', bar, el('time', '', q.t - r.t < .05 ? '0.0' : '−' + (q.t - r.t).toFixed(1)), picture(W, r.name), el('span', '', r.name + (r.x > 1 ? ` ×${r.x}` : ''), ' ', el('small', '', r.by === q.kill.by ? '' : r.by)), r.n < 0 ? minus(-r.n) : plus(r.n)); })));
+        const bar = el('u'); bar.style.width = Math.max(0, Math.min(1, r.h)) * 100 + '%'; return el('li', r.n < 0 ? 'hurts' : 'helps', bar, el('time', '', q.t - r.t < .05 ? '0.0' : '−' + (q.t - r.t).toFixed(1)), picture(W, r.name), el('span', '', r.name + (r.x > 1 ? ` ×${r.x}` : ''), ' ', el('small', '', r.by === q.kill.by ? '' : r.by)), r.n < 0 ? minus(-r.n) : plus(r.n)); })))];
   }
   // `most` rows, the player's own always among them. What was picked stays for the next fight.
-  // `own`: so many rows for what the player's own did, under it, where there is room; else it is one of the toggles.
-  function meter(W, most, own) {
+  function meter(W, most) {
     const { el, clock } = W, { raid } = g.F, all = tally.sheets(), dead = tally.deaths(), time = tally.length(), alone = G.boss.endless && !g.H, tabs = el('div', 'tabs'), list = el('ol'), note = el('p', 'note'), box = el('section', 'meter-box', tabs, list, note); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'What to show');
-    const mine = all.find((q) => q.id === 'mine'), apart = mine && (alone || own >= 4), title = `Your ${g.H ? 'healing' : 'damage'}`; if (apart) all.splice(all.indexOf(mine), 1);
+    const mine = all.find((q) => q.id === 'mine');
     const line = (r, q, extra) => { const who = r.i === undefined ? null : raid[r.i], bar = el('u'), name = who ? who.name : r.name, sum = q.rows.reduce((s, r) => s + r.n, 0) || 1, e = el('li', r.i === g.me ? 'me' : '', bar, el('b', '', `${r.place}. ${name}`), el('span', '', `${whole(r.n)} `, el('small', '', extra))); bar.style.width = r.n / q.rows[0].n * 100 + '%'; bar.style.background = who ? who.color : W.spellHue([name]) || '#8b91a0'; W.tip(e, { name, line: `${(r.n / sum * 100).toFixed(1)}% of all${r.line ? `. Most from ${r.line}` : ''}` }); return e; };
-    const yours = apart ? el('section', 'meter-box', el('h5', '', title), el('ol', '', ...mine.rows.slice(0, alone ? most : own).map((r, n) => line({ ...r, place: n + 1 }, mine, whole(r.n / time))))) : null; if (alone) return yours || el('section');
+    if (alone) return el('section', 'meter-box', el('ol', '', ...(mine ? mine.rows.slice(0, most).map((r, n) => line({ ...r, place: n + 1 }, mine, whole(r.n / time))) : [])));
     const wanted = sheet || (g.tank ? 'threat' : g.H ? 'healing' : 'damage'), ids = [...all.map((q) => q.id), 'deaths']; let now = ids.includes(wanted) ? wanted : 'damage';
     const draw = () => {
       for (const b of tabs.children) b.setAttribute('aria-pressed', b.value === now); const q = all.find((x) => x.id === now);
@@ -116,24 +118,27 @@ G.ending = (g, grade, death, hud) => {
       note.textContent = rows.length ? q.note || '' : q.note || 'Nothing to show.'; note.hidden = !note.textContent;
     };
     for (const [id, name] of [...all.map((q) => [q.id, q.name]), ['deaths', dead.length ? `Deaths ${dead.length}` : 'Deaths']]) { const b = el('button', '', name); b.type = 'button'; b.value = id; b.addEventListener('click', () => { sheet = now = id; W.hideTip(); draw(); b.blur(); }); tabs.append(b); }
-    const k = tabs.children.length; tabs.style.gridTemplateColumns = `repeat(${k > 5 ? 3 : k}, auto)`; draw(); if (yours) box.append(yours); return box;
+    const k = tabs.children.length; tabs.style.gridTemplateColumns = `repeat(${k > 5 ? 3 : k}, auto)`; draw(); return box;
   }
 
   async function show() {
     if (!grade.report) return; const mine = ++turn, W = await load().catch((e) => { console.error(e); ready = null; if (frame) frame.remove(); }); if (!W || mine !== turn) return;
     box.hidden = false; box.className = 'wait'; stage.classList.add('reported');
     try {
-      const d = frame.contentDocument, root = d.getElementById('tempo'), fit = () => {
-        // As large as it goes: the first size that fits, and what is left over goes to the charts. On a narrow window the right side comes under the rest.
-        const { width, height } = box.getBoundingClientRect(), beside = width >= 940, side = beside ? Math.min(SIDE, width * .27) : 0, room = width - side, page = draw(W, Math.max(200, room > 620 ? room - LEFT : room - 40)); if (!page) return false;
-        const down = death.report(1), left = Math.floor((beside ? height : 700) - 24 - 60), rows = down ? Math.max(3, Math.min(6, Math.floor((left - 100 - 11 * 22) / 25))) : 0, most = Math.max(5, Math.min(10, Math.floor(left / 22))), aside = W.el('aside', '', ...(down ? [killed(W, rows)] : []), meter(W, most, Math.min(6, Math.floor((left - (down ? 108 + death.report(rows).rows.length * 25 : 0) - Math.min(most, g.F.raid.length) * 22 - 75) / 22))));
-        d.documentElement.style.setProperty('--side', side + 'px'); root.replaceChildren(page, aside); root.className = beside ? 'beside' : '';
-        for (const c of ['roomy', '', 'tight', 'tight tighter']) { d.documentElement.className = c; d.documentElement.style.setProperty('--grow', '0px'); if (page.scrollHeight <= height) break; } const spare = height - page.getBoundingClientRect().height; if (beside && spare > 0) d.documentElement.style.setProperty('--grow', Math.min(600, spare) + 'px'); return true; };
-      if (!fit()) return hide(); again = fit; box.className = 'on';
+      const d = frame.contentDocument, root = d.getElementById('tempo'), { el } = W; let open = '';
+      const fit = () => {
+        // It ends where the buttons begin, and grows upwards
+        const foot = document.querySelector('#card > div:last-child'); box.style.bottom = `${Math.round(innerHeight - foot.getBoundingClientRect().top + 12)}px`;
+        const { width, height } = box.getBoundingClientRect(), q = draw(W, Math.max(200, width > 620 ? width - LEFT : width - 40)), down = killed(W, 5), alone = G.boss.endless && !g.H, more = el('div', 'more'), ways = el('div', 'ways'), parts = {};
+        const way = (id, button, part) => { parts[id] = [button, part]; button.addEventListener('click', () => { open = open === id ? '' : id; W.hideTip(); set(); button.blur(); }); return button; }, toggle = (text) => { const b = el('button', '', text); b.type = 'button'; return b; };
+        const set = () => { for (const id in parts) parts[id][0].setAttribute('aria-expanded', id === open); more.hidden = !open; more.replaceChildren(...(open ? [parts[open][1]] : [])); more.scrollTop = 0; };
+        if (q.clock) ways.append(way('clock', toggle(q.called), q.clock)); ways.append(way('meter', toggle(alone ? 'Your damage' : 'Meter'), meter(W, Math.max(5, Math.min(10, Math.floor((height - 330) / 22))))));
+        root.replaceChildren(el('article', 'mini', q.top, ...(down ? [way('death', down[0], down[1])] : []), ...(q.fixes ? [q.fixes] : []), more, ways)); set(); };
+      fit(); again = fit; box.className = 'on';
     } catch (e) { console.error(e); hide(); }
   }
   let again = null, late = 0; addEventListener('resize', () => { clearTimeout(late); late = setTimeout(() => { if (!box.hidden && again) again(); }, 200); });
-  function hide() { turn++; again = null; box.hidden = true; stage.classList.remove('reported'); if (frame && frame.contentWindow.WDW && frame.contentWindow.WDW.hideTip) frame.contentWindow.WDW.hideTip(); }
+  function hide() { turn++; again = null; box.hidden = true; stage.classList.remove('reported', 'over'); if (frame && frame.contentWindow.WDW && frame.contentWindow.WDW.hideTip) frame.contentWindow.WDW.hideTip(); }
   return { warm, keep, load: () => { if (grade.report) load().catch(() => {}); }, show, hide, get on() { return !box.hidden; } };
 };
 })(globalThis.GAME);
