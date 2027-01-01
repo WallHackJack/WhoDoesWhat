@@ -68,7 +68,7 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
       due = units.map(() => 2.5); bear.acts = [{ act: 'weak', t: -9, to: 1e9 }]; elder.acts = [{ act: 'channel', t: -9, to: 1e9 }];
       for (const u of girls) { const p = SPOT[u.i]; u.dies = 1e9; u.show = [-99, 1e9]; u.acts = []; u.spot = { x: p.x, z: p.z, f: turnTo(p, SPOT[0]), d: 0, v: 0, h: 1, seen: 1 }; } for (const u of adds) Object.assign(u, { who: undefined, stun: 0, dazed: 0, cast: null, drain: null, mad: 0, ring: 0, since: 0, next: 0 });
       seat = raid.map((r) => { const p = F.at(r.g, 0); return { x: p.x, z: p.z, f: p.f }; }); g.old = { ...SPOT[0], f: PI, d: 0, v: 0 };
-      if (g.tank) { g.tank.give(2, me, 6); if (!mateTank()) g.tank.give(1, me, 6); } if (g.H) greet();
+      if (g.tank) { g.tank.give(2, me, 6); if (!mateTank()) g.tank.give(1, me, 6); } if (g.mender) greet();
     }
     const mateTank = () => raid.some((r, i) => i !== me && r.role === 'tank');
     // For a healer who plays, Ala'ro can be healed like a raider (healing.js): he is number -2 in the lists of raiders, which nobody meets who goes through them from 0 on
@@ -112,7 +112,7 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
 
     // ---- Ala'ro ----
     function mend(t) {
-      if (g.H) grows(t); if (g.part > 1) return; const b = g.bear, dt = g.dt || 0, all = raid.filter((r) => r.role === 'healer').length || 1, l = heals(), share = l.reduce((s, i) => s + (i === me ? (g.H ? 1 - MINE * all : 1) : 1), 0) / all;
+      if (g.mender) grows(t); if (g.part > 1) return; const b = g.bear, dt = g.dt || 0, all = raid.filter((r) => r.role === 'healer').length || 1, l = heals(), share = l.reduce((s, i) => s + (i === me ? (g.mender ? 1 - MINE * all : 1) : 1), 0) / all;
       b.rate = GAIN * Math.max(0, share) * (plan.tend || 1); b.k = Math.min(top(), b.k + b.rate * dt); if (t >= b.next) { b.next += 3; b.k -= 34 / BEAR; }
       if (b.k <= 0) { b.k = 0; tell({ u: 0, word: "Ala'ro is dead", name: '' }); for (const i of living()) if (i !== me) slay(i, 'Debilitate'); slay(me, 'Debilitate'); return; }
       if (b.k >= WHOLE && g.felled[1] && g.felled[2]) rise(t);
@@ -251,7 +251,7 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
     const spike = (x, z, rx, rz, w, h, col) => { if (spikes >= 40) return; tall.setColorAt(spikes, tone.set(col || '#6f8f3a')); tall.setMatrixAt(spikes++, m4.compose(v3.set(x, -.1, z), q4.setFromEuler(e3.set(rx, 0, rz)), s3.set(w, h, w))); }, chunk = (x, y, z, s, r, col) => { if (chips >= 120 || s <= 0) return; bits.setColorAt(chips, tone.set(col || '#a4e4ff')); bits.setMatrixAt(chips++, m4.compose(v3.set(x, y, z), q4.setFromEuler(e3.set(r, r * 1.7, 0)), s3.setScalar(s))); };
     const drawn = F.effects.own || F.effects; F.effects = Object.assign((t, ctx, kit) => drawn(t, ctx, { ...kit, spike, chunk }), { own: drawn });
     // His health: on top of the screen, or for a healer beside the raid's frames, where he can be pointed at and clicked like a raider
-    const old = document.getElementById('bear'), box = document.createElement('div'), can = !!g.H, GUEST = -2; if (old) old.remove(); box.id = 'bear'; box.innerHTML = '<i></i><b></b><u></u>'; document.getElementById('hud').before(box); const [fill, name, left] = box.children; name.textContent = "Ala'ro";
+    const old = document.getElementById('bear'), box = document.createElement('div'), can = g.mender, GUEST = -2; if (old) old.remove(); box.id = 'bear'; box.innerHTML = '<i></i><b></b><u></u>'; document.getElementById('hud').before(box); const [fill, name, left] = box.children; name.textContent = "Ala'ro";
     box.style.cssText = `position:absolute;left:50%;top:13%;width:${can ? 170 : 260}px;height:${can ? 50 : 26}px;transform:translateX(-50%);overflow:hidden;border:2px solid #04070d;border-radius:5px;background:#0b1020d9;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font:700 17px Philosopher,Georgia,serif;visibility:hidden;${can ? 'cursor:pointer;z-index:5' : 'pointer-events:none'}`; fill.style.cssText = 'position:absolute;inset:0;transform-origin:left;background:linear-gradient(#6fe07a,#2f9a45)'; for (const e of [name, left]) e.style.cssText = 'position:relative;text-decoration:none;-webkit-text-stroke:3px #04070d;paint-order:stroke fill';
     if (can) { box.addEventListener('pointerenter', () => { g.hovered = GUEST; }); box.addEventListener('pointerleave', () => { if (g.hovered === GUEST) g.hovered = undefined; }); box.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); g.P.friend = g.P.friend === GUEST ? undefined : GUEST; }); }
     let was = '', put = -9; const say = (e, s) => { if (e.textContent !== s) e.textContent = s; };

@@ -32,7 +32,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
     const main = { Mage: 'Arcane Blast', Warlock: 'Shadow Bolt', Hunter: 'Auto Shot', Priest: 'Smite' }, hits = [], casts = [], hurt = [];
     G.CREW.forEach(([cls, , role, dps], i) => { const step = role === 'melee' ? .9 : role === 'tank' ? 1.5 : 1.9, each = (dps || 330) * step; for (let t = 1.5 + i * .13; t < LEN; t += step * (.9 + R.hash(t + i) * .2)) hits.push([t, i, Math.round(each * (.7 + R.hash(t * 3 + i) * .6)), 1, 0, 0, spell(main[cls] || 'Melee'), 0]); });
     [5.7, 19.4, 31.6, 46.2, 60.7, 75.3, 87.4, 103.1, 115.3, 129.8, 145.6].forEach((t, i) => casts.push([t, 'start', 'Chain Lightning', 0, null], [t + 3, 'done', 'Chain Lightning', 0, 2 + (i * 3 + 1) % 8]));
-    for (const t of [14.2, 58.4]) casts.push([t, 'done', 'Summon Totem', 0, null]); casts.sort((a, b) => a[0] - b[0]); for (let t = 2; t < LEN; t += 1.7) hurt.push([t, 0, 1500, 0, 0, 0]);
+    for (const t of [14.2, 58.4]) casts.push([t, 'done', 'Summon Totem', 0, null]); casts.sort((a, b) => a[0] - b[0]); for (let t = 2; t < LEN; t += 1.7) hurt.push([t, 0, 800, 0, 0, 0]);
     return { id: 'tangleclaw', name: 'Elder Tangleclaw', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Elder Tangleclaw', max: 514404, from: 0, to: LEN, died: true, at: rows(bossAt, () => 5.15) }], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras: [] };
   },
 
@@ -125,7 +125,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
     function aims(i, w, t) {
       if (up(bubbles).some((u) => u.inside === i)) return -1; const old = up(bubbles).filter((u) => u.name === w.name || t > u.from + (plan.loose ? 1.5 : 3)); if (old.length && (w.name === 'Crushing Waters' || dps(i) && i % 3 !== 1)) return old[0].i;
       const l = up(totems).sort((a, b) => FIRST.indexOf(kindOf(a)) - FIRST.indexOf(kindOf(b))); if (w.i) { const same = up(units.filter((u) => u.name === w.name)); return same.length ? nearest(same, i).i : l.length ? l[0].i : 0; }
-      if (i === rocker && (tanks().length > 1 || Math.floor(t) % 2)) { const r = up(rocks); return r.length ? nearest(r, i).i : 0; } if (g.H && dps(i) && i % 3 !== 1 && (g.gales > 8 || l.length > 2)) return (g.gales > 8 && l.find((u) => kindOf(u) === 'Wind') || l[0]).i; /* the player heals, so it is up to the others */ return l.length && dps(i) && i % 3 === 0 && t > l[0].from + (plan.loose ? 2.5 : 12) ? l[0].i : 0;
+      if (i === rocker && (tanks().length > 1 || Math.floor(t) % 2)) { const r = up(rocks); return r.length ? nearest(r, i).i : 0; } if (g.mender && dps(i) && i % 3 !== 1 && (g.gales > 8 || l.length > 2)) return (g.gales > 8 && l.find((u) => kindOf(u) === 'Wind') || l[0]).i; /* the player heals, so it is up to the others */ return l.length && dps(i) && i % 3 === 0 && t > l[0].from + (plan.loose ? 2.5 : 12) ? l[0].i : 0;
     }
     function keep(x, z, m) {
       for (const [a, b, r] of SOLID) { const d = Math.hypot(x - a, z - b), w = r + .7; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }

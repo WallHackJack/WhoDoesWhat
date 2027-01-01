@@ -106,7 +106,7 @@ G.hud = (g, view) => {
   function size() {
     W = innerWidth; H = innerHeight; const d = Math.min(devicePixelRatio, 2); cv.width = W * d; cv.height = H * d; S = Math.max(.62, Math.min(1.3, H / 1300, W / 1760)); document.documentElement.style.setProperty('--s', S); const place = (o, x, y, k = 50) => { o.b.style.left = x * S + 'px'; o.b.style.bottom = y * S + 'px'; o.b.style.setProperty('--k', k * S + 'px'); };
     // how far the resource bar, the cooldowns and the cast bar come down: close over the potions, or over a healer's raid frames
-    const low = !g.H ? 110 : raid.length > 10 ? 8 : 48; document.documentElement.style.setProperty('--low', low);
+    const low = !g.mender ? 110 : raid.length > 10 ? 8 : 48; document.documentElement.style.setProperty('--low', low);
     slots.forEach((o, i) => { if (i < 36) place(o, -335 + i % 12 * 56.4, 4 + (2 - (i / 12 | 0)) * 60); else { place(o, -198 + (i - 36) * 50, 184, 46); } });
     watch.forEach((row, r) => row.forEach((o, i) => place(o, r ? -118 + i * 29.7 : -199 + i * 50, (r ? 442 : 474) - low, r ? 28 : 47))); const m = $('meter'); m.style.right = 'auto'; const wide = Math.max(200, 480 * S); m.style.left = `min(calc(50% + ${450 * S}px),calc(100% - ${wide + 10}px))`; m.style.width = wide + 'px'; m.style.height = Math.max(214, 300 * S) + 'px'; m.style.overflow = 'hidden';
   }

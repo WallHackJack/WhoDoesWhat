@@ -67,7 +67,7 @@ const heals = () => G.spec.role === 'healer';
     }
     function tick(t) {
       const P = g.P; if (P.casting) acted = pressed = t; if (on && sore) { sore = false; count(); }
-      if (on) { if (g.H) hurts(t); g.turn = t - acted >= REST || t - pressed >= IDLE; return; }
+      if (on) { if (g.mender) hurts(t); g.turn = t - acted >= REST || t - pressed >= IDLE; return; }
       if (loose) { if (t - acted >= REST) g.turn = true; return; }
       // At rest: all there, all the time
       for (const k in G.spec.powers) P[k] = k === 'rage' ? 0 : g.most(k); P.combo = 0; P.hp = P.max; P.cds = {}; P.used = {}; if (t > FRESH) g.turn = true; // what lasts a while doesn't run out before the next fight either

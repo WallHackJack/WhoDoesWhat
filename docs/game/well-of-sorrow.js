@@ -86,7 +86,7 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
     const ready = (q, t) => !q.used && t > q.t + .8 && t < q.e - .2;
     function wipe(t) {
       const free = g.pools.filter((q) => ready(q, t)), last = g.life(boss) < .2; for (const q of free) if (q.by !== undefined && (!g.loads[q.by] || !alive(q.by) || t > q.since + 9)) q.by = undefined;
-      if (stacks(me) > 7 && !g.H) { const l = free.filter((q) => q.by === undefined).sort((a, b) => dist(a, g.P) - dist(b, g.P)); if (l[0] && t < l[0].t + 13) free.splice(free.indexOf(l[0]), 1); }
+      if (stacks(me) > 7 && !g.mender) { const l = free.filter((q) => q.by === undefined).sort((a, b) => dist(a, g.P) - dist(b, g.P)); if (l[0] && t < l[0].t + 13) free.splice(free.indexOf(l[0]), 1); }
       if (!last) for (const i of raid.keys()) { const c = g.loads[i], m = g.mates[i]; if (i === me || !c || m.root > t || free.some((q) => q.by === i)) continue; if (role(i) === 'tank' && !living().some((k) => k !== i && inReach(k))) continue; const q = free.filter((q) => q.by === undefined && c.n >= (q.e - t < 10 ? c.at - 7 : c.at)).sort((a, b) => dist(a, m) - dist(b, m))[0]; /* one that is about to dry up is used sooner */ if (q) { q.by = i; q.since = t; } }
       for (const q of g.pools) { const i = q.by; if (i === undefined || i === me || !ready(q, t) || !g.loads[i]) continue; const m = g.mates[i]; if (dist(m, q) < 2.5) wash(i, t, q); else m.lure = { q: via(m, q), to: t + .3 }; }
     }
@@ -105,7 +105,7 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
         // a tank takes it after a while, sooner if it is brought to them
         if (gone || role(u.who) !== 'tank' && mates.length && !(g.tank && u.who === me) && (t > u.taken + (g.how.tanks === 1 ? 3 : 0) || t > u.since + 2.5 && mates.some((i) => dist(pos(i), s) < 5))) { u.who = mates.length ? any(mates) : any(all); u.since = t; }
         const p = pos(u.who), a = n * 2.4, d = dist(p, s); if (d > 3) { const q = via(s, { x: p.x + Math.cos(a) * 1.8, z: p.z + Math.sin(a) * 1.8 }), w = dist(q, s) || 1, k = Math.min(w, 6 * dt) / w; [s.x, s.z] = keep(s.x + (q.x - s.x) * k, s.z + (q.z - s.z) * k, .3); s.v = 6; s.d += 6 * dt; } s.f = R.turn(s.f, Math.atan2(-(p.z - s.z), p.x - s.x), Math.min(1, dt * 8));
-        if (d < 4.6 && t >= u.next) { u.next = t + 2; u.acts.push({ act: 'bite', t }); if (u.acts.length > 14) u.acts.splice(1, 5); const held = role(u.who) === 'tank', by = TEAR; if (u.who === me) g.tank ? g.tank.hit(u.i, 1170, by) : wound(690 * (.86 + luck() * .28), by); else if (g.H) g.H.hurt(u.who, held ? 1170 * .38 * g.need.easeTank : 690 * g.need.easeRest, by); else if (!held) hit(u.who, 690, by); }
+        if (d < 4.6 && t >= u.next) { u.next = t + 2; u.acts.push({ act: 'bite', t }); if (u.acts.length > 14) u.acts.splice(1, 5); const held = role(u.who) === 'tank', by = TEAR; if (u.who === me) g.tank ? g.tank.hit(u.i, 1170, by) : wound(690 * (.86 + luck() * .28), by); else if (g.H) g.H.hurt(u.who, held ? 1170 * .38 : 690, by); else if (!held) hit(u.who, 690, by); }
       });
     }
     function fell(u, t) { if (u.live && !g.over) g.pools.push({ x: u.spot.x, z: u.spot.z, t, e: t + LAST, used: false }); }
@@ -119,7 +119,7 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
       const l = living(), close = l.filter(inReach); // nobody before it: it swells
       if (t < 6 || close.length || !l.length) g.alone = t; else if (t > g.alone + 2 && t >= g.swell) { g.swell = t + .5; g.swells.push({ t }); for (const i of l) hit(i, 937 * cold(), 'Violent Swell'); }
       if (g.tank || t < g.fist || t < 2) return; const h = holder(); // what the log's blows don't have: no tank left, or Berserk
-      if (h === undefined && close.length) { g.fist = t + (g.wild ? .8 : 2); swipe(t); const i = close.filter((k) => k !== me || !g.P.stealth).sort((a, b) => dist(pos(a), g.boss) - dist(pos(b), g.boss))[0]; if (i !== undefined) hit(i, 2100, 'Melee'); } else if (g.wild && h !== undefined) { g.fist = t + .8; swipe(t); if (g.H) g.H.hurt(h, 1500 * g.need.easeTank, 'Melee'); else { const m = g.mates[h]; m.hurt += .1; if (m.hurt >= 1) m.dead = { t, kept: true }; } }
+      if (h === undefined && close.length) { g.fist = t + (g.wild ? .8 : 2); swipe(t); const i = close.filter((k) => k !== me || !g.P.stealth).sort((a, b) => dist(pos(a), g.boss) - dist(pos(b), g.boss))[0]; if (i !== undefined) hit(i, 2100, 'Melee'); } else if (g.wild && h !== undefined) { g.fist = t + .8; swipe(t); if (g.H) g.H.hurt(h, 1500, 'Melee'); else { const m = g.mates[h]; m.hurt += .1; if (m.hurt >= 1) m.dead = { t, kept: true }; } }
     }
     function tick(t) { if (t < 0) return; well(t); power(t); wipe(t); crawl(t); g.pools = g.pools.filter((q) => t < q.e + 1); if (g.globs.length && t > g.globs[0].land + 1) g.globs.shift(); if (g.washed.length && t > g.washed[0].t + 1) g.washed.shift(); if (g.swells.length && t > g.swells[0].t + 1.5) g.swells.shift(); }
 
@@ -127,7 +127,7 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
     const look = { f: null }, where = (t, p) => { const h = g.mates && g.P && holder(), q = { ...p, x: HOME[0], z: HOME[1], v: 0, d: 0 }; if (h !== undefined && h !== false && t > -1) { const w = pos(h), f = Math.atan2(-(w.z - q.z), w.x - q.x); q.f = look.f = t < 0 || look.f === null ? f : R.turn(look.f, f, Math.min(1, (g.dt || 0) * 4)); } return q; };
     // Whom the raid hits: a Tear if the log says so and there is one, and some of them go for those that have stood for a while.
     const dps = (i) => /melee|ranged/.test(role(i)), nearest = (l, i) => l.slice().sort((a, b) => dist(a.spot, pos(i)) - dist(b.spot, pos(i)))[0].i;
-    function aims(i, w, t) { const l = up(); if (!l.length) return 0; const old = l.filter((u) => t > u.from + (plan.loose ? 2 : 13)); return w.i ? nearest(l, i) : old.length && dps(i) && i % 3 === (g.H ? 0 : 1) || g.H && old.length && role(i) === 'melee' ? nearest(old, i) : 0; }
+    function aims(i, w, t) { const l = up(); if (!l.length) return 0; const old = l.filter((u) => t > u.from + (plan.loose ? 2 : 13)); return w.i ? nearest(l, i) : old.length && dps(i) && i % 3 === (g.mender ? 0 : 1) || g.mender && old.length && role(i) === 'melee' ? nearest(old, i) : 0; }
     function keep(x, z, m) {
       for (const [a, b, r] of SOLID) { const d = Math.hypot(x - a, z - b), w = r + .6; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
       const X = x - MID[0], Z = z - MID[1], e = Math.hypot(X, Z); if (e < 10) { const a = Math.atan2(Z, X), w = along(IN, a) + 1 + Math.min(m, 1); if (e < w) { x = MID[0] + Math.cos(a) * w; z = MID[1] + Math.sin(a) * w; } }

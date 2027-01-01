@@ -104,9 +104,10 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
       else if (r < (k += c.crit)) { n *= 2; big = true; } else if (name === 'Melee' && r < k + c.crush) { n *= 1.5; big = true; } }
     if (!soak) hear('met', { how: big ? 'big' : 'hit', name, u }); T.soak = soak; T.raw = true; T.by = u; wound(n, name, big); T.raw = false; T.soak = 0; return n;
   };
+  const harmed = (i, n, name) => { g.H.hurt(i, n, name); if (g.mates[i].dead) { T.fell++; hear('lostone', { i }); } };
   // Somebody without a shield has him
-  T.free = (i, n) => { const m = g.mates[i]; if (i === me || m.dead) return; const share = n * .45 / Math.max(3000, raid[i].max || 6400); m.hurt += share; tell({ mate: i, n: Math.round(share * raid[i].max), name: 'Melee', big: true }); if (m.hurt >= 1 || m.hp <= .02) { T.fell++; m.dead = { t: g.t, kept: true }; hear('lostone', { i }); } };
-  T.burn = (i, share, name) => { const m = g.mates[i]; if (i === me || m.dead) return; T.spoilt++; m.hurt += share; tell({ mate: i, n: Math.round(share * raid[i].max), name, big: true }); if (m.hurt >= 1) { T.fell++; m.dead = { t: g.t, kept: true }; hear('lostone', { i }); } };
+  T.free = (i, n) => { const m = g.mates[i]; if (i === me || m.dead) return; harmed(i, n * .45, 'Melee'); };
+  T.burn = (i, share, name) => { const m = g.mates[i]; if (i === me || m.dead) return; T.spoilt++; harmed(i, share * raid[i].max, name); };
   T.sweep = (name, a, far, share) => { const e = g.boss; for (const m of g.mates) { if (m.i === me || m.dead || raid[m.i].role === 'tank') continue; const dx = m.x - e.x, dz = m.z - e.z, w = Math.atan2(-dz, dx) - e.f; if (Math.hypot(dx, dz) < far && Math.abs(Math.atan2(Math.sin(w), Math.cos(w))) < a) T.burn(m.i, share, name); } };
   const swings = (t) => {
     for (const u of units) {
@@ -124,7 +125,7 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
   const heals = (t, dt) => {
     const P = g.P; pool = Math.min(7000, (t < 0 ? 7000 : pool) + RATE * dt * (healers.length ? healers.filter(alive).length / healers.length : 0)); if (P.dead || t < 0) return; if (b.busy && b.busy(t)) return;
     for (const i of healers) {
-      if (!alive(i) || g.mates[i].root > t) continue; const low = P.hp / P.max; if (t < casts[i]) continue; if (casts[i] && low < .93) { const n = Math.min((low < .5 ? 2100 : 1100) * (.9 + any() * .2), Math.max(250, pool)); pool -= n; g.heal(n, HEAL[raid[i].cls], raid[i].name); casts[i] = 0; } if (!casts[i]) { if (P.hp / P.max < .93) casts[i] = t + ((low < .5 ? 1.5 : 2.4) + any() * .6) / (X.heal || 1); else casts[i] = 0; } else casts[i] = 0;
+      if (!alive(i) || g.mates[i].root > t || !casts[i] && (g.H.busy(i) || g.purse[i] < 1000)) continue; const low = P.hp / P.max; if (t < casts[i]) continue; if (casts[i] && low < .93) { const n = Math.min((low < .5 ? 2100 : 1100) * (.9 + any() * .2), Math.max(250, pool)); pool -= n; g.purse[i] -= n; g.H.heal(me, n, HEAL[raid[i].cls], { by: i }); casts[i] = 0; } if (!casts[i]) { if (P.hp / P.max < .93) casts[i] = t + ((low < .5 ? 1.5 : 2.4) + any() * .6) / (X.heal || 1), g.wait[i] = casts[i] + .1; else casts[i] = 0; } else casts[i] = 0;
     }
   };
   // For the grade (grade.js): nine tenths of the time with him is good, all of it is full; every raider his cones hit or whom he killed off you costs.

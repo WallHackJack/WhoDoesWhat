@@ -28,7 +28,7 @@ const weave = (g, u) => { const w = g.wounds[u], n = Math.min(5, stacks(g, u) + 
 const hit = (g, u, name, { k = 1, crit = 0, tick = false } = {}) => {
   const [n, odds] = HIT[name], big = Math.random() < odds + crit + G.kitCrit(g.P), d = n * k * (1 + M.weave * stacks(g, u)) * (dark(g) ? 1 : 1 / M.form) * (1 + G.kitMight(g.P)) * g.roll() * (big ? dark(g) ? 2 : 1.5 : 1), kissed = g.wounds[u].embrace;
   g.deal(u, d, name, { big, tick }); if (name === 'Devouring Plague') g.P.leech += d; if (!kissed) return;
-  g.P.leech += d * M.leech * 2; const five = Math.floor(g.me / 5) * 5; for (let i = five; i < five + 5; i++) { const m = i !== g.me && g.mates[i]; if (m && !m.dead) m.hurt = Math.max(0, m.hurt - d * M.leech / g.F.raid[i].max); }
+  g.P.leech += d * M.leech * 2; const five = Math.floor(g.me / 5) * 5; for (let i = five; i < five + 5; i++) { const m = i !== g.me && g.mates[i]; if (m && !m.dead && g.H) g.H.heal(i, d * M.leech, 'Vampiric Embrace', { quiet: true }); }
 };
 const rot = (g, key, u = g.P.foe, to = 0) => { const [name, len, every] = DOTS[key]; g.wounds[u][key] = { name, from: g.t, to: to || g.t + len + .05, next: g.t + every, every }; };
 const show = (g, kind, u = g.P.foe) => g.sights.push({ kind, t: g.t, u });

@@ -25,7 +25,7 @@ const every = (from, each, to) => { const o = []; for (let t = from; t < to; t +
 const solid = () => REPLAY.fight.parts;
 
 (G.BOSSES = G.BOSSES || {}).council = {
-  tank: { blows: { 'Baelin Ashleaf': { every: 2, n: 2500 }, Treant: { every: 2, n: 1900, own: true } }, magic: /Arcane|Starsurge|Moonfire|Sunfire|Swarm|Hurricane/, heal: 1.9 },
+  tank: { blows: { 'Baelin Ashleaf': { every: 2, n: 2500 }, Treant: { every: 2, n: 1900, own: true } }, magic: /Arcane|Starsurge|Moonfire|Sunfire|Swarm|Hurricane/, heal: 2.3 },
   enc: ENC, id: 'council', name: 'Council of Thorns', raid: 'Hyjal Summit', files: [], reach: 7, first: BAEL, pair: true, dist: 19, stands: [0, -10],
   from: { 'Arcane Wrath': NAME[0], Starsurge: NAME[0], Moonfire: NAME[0], [SWARM]: NAME[0], Sunfire: NAME[1], Hurricane: NAME[2], Treant: 'Treant', Maul: NAME[3], Rake: NAME[3], Rip: NAME[3], 'Ferocious Bite': NAME[3], Melee: NAME[3] },
   colors: { 'Arcane Wrath': '#b48cff', Starsurge: '#6fb4ff', Sunfire: '#ffb03a', [CALM]: '#5fe88a', Hurricane: '#8fd6c8' }, art: ART,
@@ -148,7 +148,7 @@ const solid = () => REPLAY.fight.parts;
         // the tanks gather them, but not at once; what is after the player sooner if it is near one
         if (gone || loose && T.length && (u.who !== me && t > u.since + (flawless ? 2.5 : 5) + (n % 3) || u.who === me && t > u.since + (T.some((i) => i !== me && dist(pos(i), s) < 9) ? 3 : flawless ? 5.5 : 8))) { const near = T.filter((i) => i !== me || !loose || T.length < 2).sort((a, b) => dist(pos(a), s) - dist(pos(b), s)); u.who = near[0] ?? prey(-1); u.since = t; u.mad = 0; }
         const p = pos(u.who), a = n * 2.4, gx = p.x + Math.cos(a) * 1.8, gz = p.z + Math.sin(a) * 1.8, d = dist(p, s); if (d > 3) { const w = Math.hypot(gx - s.x, gz - s.z) || 1, k = Math.min(w, 5.5 * dt) / w; [s.x, s.z] = keep(s.x + (gx - s.x) * k, s.z + (gz - s.z) * k, 0); s.v = 5.5; s.d += 5.5 * dt; } s.f = R.turn(s.f, Math.atan2(-(p.z - s.z), p.x - s.x), Math.min(1, dt * 8));
-        if (d < 4.5 && t >= u.next) { u.next = t + 2; u.acts.push({ act: n % 2 ? 'hitR' : 'hitL', t }); if (u.acts.length > 12) u.acts.splice(1, 4); if (u.who === me) g.tank ? g.tank.hit(u.i, 1900 * power() * (held().length < 2 ? .6 : 1), 'Treant') : (S.bites++, wound(BITE * power() * (.9 + Math.random() * .2), 'Treant')); else if (!has(u.who, 'tank')) struck(u.who, BITE, 'Treant', { real: true }); else if (g.H) g.H.hurt(u.who, 380 * power() * (held().length < 2 ? ALONE : 1) * (g.need ? g.need.easeTank : 1), 'Treant'); }
+        if (d < 4.5 && t >= u.next) { u.next = t + 2; u.acts.push({ act: n % 2 ? 'hitR' : 'hitL', t }); if (u.acts.length > 12) u.acts.splice(1, 4); if (u.who === me) g.tank ? g.tank.hit(u.i, 1900 * power() * (held().length < 2 ? .6 : 1), 'Treant') : (S.bites++, wound(BITE * power() * (.9 + Math.random() * .2), 'Treant')); else if (!has(u.who, 'tank')) struck(u.who, BITE, 'Treant', { real: true }); else if (g.H) g.H.hurt(u.who, 380 * power() * (held().length < 2 ? ALONE : 1), 'Treant'); }
       });
     }
     g.hears.push((kind, o) => {

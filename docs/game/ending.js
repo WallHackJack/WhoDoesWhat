@@ -105,11 +105,11 @@ G.ending = (g, grade, death, hud) => {
   }
   // `most` rows, the player's own always among them. What was picked stays for the next fight.
   function meter(W, most) {
-    const { el, clock } = W, { raid } = g.F, all = tally.sheets(), dead = tally.deaths(), time = tally.length(), alone = G.boss.endless && !g.H, tabs = el('div', 'tabs'), list = el('ol'), note = el('p', 'note'), box = el('section', 'meter-box', tabs, list, note); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'What to show');
+    const { el, clock } = W, { raid } = g.F, all = tally.sheets(), dead = tally.deaths(), time = tally.length(), alone = G.boss.endless && !g.mender, tabs = el('div', 'tabs'), list = el('ol'), note = el('p', 'note'), box = el('section', 'meter-box', tabs, list, note); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'What to show');
     const mine = all.find((q) => q.id === 'mine');
     const line = (r, q, extra) => { const who = r.i === undefined ? null : raid[r.i], bar = el('u'), name = who ? who.name : r.name, sum = q.rows.reduce((s, r) => s + r.n, 0) || 1, e = el('li', r.i === g.me ? 'me' : '', bar, el('b', '', `${r.place}. ${name}`), el('span', '', `${whole(r.n)} `, el('small', '', extra))); bar.style.width = r.n / q.rows[0].n * 100 + '%'; bar.style.background = who ? who.color : W.spellHue([name]) || '#8b91a0'; W.tip(e, { name, line: `${(r.n / sum * 100).toFixed(1)}% of all${r.line ? `. Most from ${r.line}` : ''}` }); return e; };
     if (alone) return el('section', 'meter-box', el('ol', '', ...(mine ? mine.rows.slice(0, most).map((r, n) => line({ ...r, place: n + 1 }, mine, whole(r.n / time))) : [])));
-    const wanted = sheet || (g.tank ? 'threat' : g.H ? 'healing' : 'damage'), ids = [...all.map((q) => q.id), 'deaths']; let now = ids.includes(wanted) ? wanted : 'damage';
+    const wanted = sheet || (g.tank ? 'threat' : g.mender ? 'healing' : 'damage'), ids = [...all.map((q) => q.id), 'deaths']; let now = ids.includes(wanted) ? wanted : 'damage';
     const draw = () => {
       for (const b of tabs.children) b.setAttribute('aria-pressed', b.value === now); const q = all.find((x) => x.id === now);
       if (!q) { note.textContent = dead.length ? '' : 'Nobody died.'; note.hidden = !!dead.length; list.replaceChildren(...dead.slice(0, most).map((x) => { const name = el('b', '', raid[x.i].name); name.style.color = raid[x.i].color; return el('li', 'fell' + (x.i === g.me ? ' me' : ''), el('time', '', clock(Math.max(0, x.t))), name, el('span', '', x.by)); })); return; }
@@ -129,7 +129,7 @@ G.ending = (g, grade, death, hud) => {
       const fit = () => {
         // It ends where the buttons begin, and grows upwards
         const foot = document.querySelector('#card > div:last-child'); box.style.bottom = `${Math.round(innerHeight - foot.getBoundingClientRect().top + 12)}px`;
-        const { width, height } = box.getBoundingClientRect(), q = draw(W, Math.max(200, width > 620 ? width - LEFT : width - 40)), down = killed(W, 5), alone = G.boss.endless && !g.H, more = el('div', 'more'), ways = el('div', 'ways'), parts = {};
+        const { width, height } = box.getBoundingClientRect(), q = draw(W, Math.max(200, width > 620 ? width - LEFT : width - 40)), down = killed(W, 5), alone = G.boss.endless && !g.mender, more = el('div', 'more'), ways = el('div', 'ways'), parts = {};
         const way = (id, button, part) => { parts[id] = [button, part]; button.addEventListener('click', () => { open = open === id ? '' : id; W.hideTip(); set(); button.blur(); }); return button; }, toggle = (text) => { const b = el('button', '', text); b.type = 'button'; return b; };
         const set = () => { for (const id in parts) parts[id][0].setAttribute('aria-expanded', id === open); more.hidden = !open; more.replaceChildren(...(open ? [parts[open][1]] : [])); more.scrollTop = 0; };
         if (q.clock) ways.append(way('clock', toggle(q.called), q.clock)); ways.append(way('meter', toggle(alone ? 'Your damage' : 'Meter'), meter(W, Math.max(5, Math.min(10, Math.floor((height - 330) / 22))))));

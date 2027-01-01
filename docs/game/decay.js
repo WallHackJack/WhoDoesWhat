@@ -82,7 +82,7 @@ const grove = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hy
     // ---- Mycosis ----
     const cure = (i) => { if (!g.sick[i]) return false; delete g.sick[i]; if (i === me) delete g.P.ills[MYCO]; else if (g.H) g.H.off(i, MYCO); return true; };
     function infect(i, t, until) {
-      const was = g.sick[i], n = was ? was.n + 1 : 1, slow = g.H ? 3 : 0; /* a healer who plays gets to do it */
+      const was = g.sick[i], n = was ? was.n + 1 : 1, slow = g.mender ? 3 : 0; /* a healer who plays gets to do it */
       g.sick[i] = { n, from: was ? was.from : t, next: was ? was.next : t + 1, free: until ?? (healers().length ? t + 3 + slow + Math.random() * 5 : NEVER) };
       if (i === me) g.P.ills[MYCO] = { from: t, to: NEVER, art: ART[MYCO], stacks: n, bare: true, disease: 1 }; else { tell({ mate: i, word: MYCO, name: MYCO }); if (g.H) g.H.aura(i, MYCO, 600, { art: ART[MYCO], bad: 1, disease: 1, n }); }
     }

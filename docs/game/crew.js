@@ -5,7 +5,7 @@
 (function (G) {
 'use strict';
 const FIGHTS = { Priest: ['Shadow', 'ranged'], Druid: ['Balance', 'ranged'], Paladin: ['Retribution', 'melee'], Shaman: ['Elemental', 'ranged'], Warrior: ['Fury', 'melee'] }, TANKS = { Warrior: 'Protection', Paladin: 'Protection', Druid: 'Guardian' }, HEALS = { Priest: 'Holy', Paladin: 'Holy', Druid: 'Restoration', Shaman: 'Restoration' };
-const SHAPE = { Feral: 'cat', Guardian: 'bear', Balance: 'owl' }, BODY = { Warrior: 'plate', Paladin: 'plate', Shaman: 'mail', Hunter: 'mail', Rogue: 'leather' }, TURN = 35, SPARE = .5, MOST = 700; // TURN: seconds until the other of two tanks takes over. SPARE: what somebody in their second set of gear does of a real one's damage; with all of it two of them kill Sonya before her Avatar rises
+const SHAPE = { Feral: 'cat', Guardian: 'bear', Balance: 'owl' }, BODY = { Warrior: 'plate', Paladin: 'plate', Shaman: 'mail', Hunter: 'mail', Rogue: 'leather' }, TURN = 35, SPARE = .5; // TURN: seconds until the other of two tanks takes over. SPARE: what somebody in their second set of gear does of a real one's damage; with all of it two of them kill Sonya before her Avatar rises
 const near = (p, q) => Math.hypot(p[1] - q[1], p[2] - q[2]);
 // A track read at a time, between its rows
 const reader = (rows) => { let i = 0; return (t) => { if (!rows.length) return null; if (rows[i][0] > t) i = 0; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; const a = rows[i], b = rows[Math.min(i + 1, rows.length - 1)], k = b[0] > a[0] ? Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))) : 0; return [t, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3], a[4]]; }; };
@@ -52,10 +52,8 @@ G.muster = (P, want, me, role) => {
       raid.forEach((r, i) => { if (r.role !== 'melee' && !gone.has(i) || i === me || !old[i].length) return; let any = false; const rows = times.filter((t) => t >= old[i][0][0]).map((t) => { const p = read[i](t).slice(); ways.forEach((m, j) => { const w = m.get(t); if (w && near(p, w.a) < 9 && near(p, boss(t)) > 7) { p[1] += w.x; p[2] += w.y; any = true; } }); return p; }); if (any) raid[i] = { ...raid[i], at: smooth(rows) }; });
     }
     raid[main] = { ...raid[main], at: track }; for (const i of go) fight(i, 'tank');
-    // What adds did to the others comes on top of the boss for a tank alone, who keeps the cooldowns for it: some of it is taken off, and more where it would be over MOST a second.
-    const extra = (h) => gone.has(h[1]) && forTanks(h) && h[5] !== 0 && add === main, bin = (t) => Math.floor(t / 10), own = {}, more = {}; for (const h of hurt) if (extra(h)) more[bin(h[0])] = (more[bin(h[0])] || 0) + h[2] * .6; else if (h[1] === main || gone.has(h[1]) && forTanks(h)) own[bin(h[0])] = (own[bin(h[0])] || 0) + h[2];
-    const part = (h) => .6 * Math.min(1, Math.max(.1, (MOST * 10 - (own[bin(h[0])] || 0)) / more[bin(h[0])]));
-    hurt = hurt.map((h) => (gone.has(h[1]) && forTanks(h) ? [h[0], h[5] === 0 ? main : add, extra(h) ? Math.round(h[2] * part(h)) : h[2], ...h.slice(3)] : h)); moved = true;
+    // What adds did to the others comes on top of the boss for a tank alone, all of it.
+    hurt = hurt.map((h) => (gone.has(h[1]) && forTanks(h) ? [h[0], h[5] === 0 ? main : add, h[2], ...h.slice(3)] : h)); moved = true;
   }
   for (let k = T.length; k < n; k++) {
     const c = [...others('melee'), ...others('ranged')].filter((i) => !changed.has(i)).sort((a, b) => !!TANKS[raid[b].cls] - !!TANKS[raid[a].cls] || dealt[a] - dealt[b])[0], main = T[0] ?? (role === 'tank' ? me : undefined); if (c === undefined || main === undefined) break; const cls = TANKS[raid[c].cls] ? raid[c].cls : 'Warrior', r = respec(raid[c], cls, TANKS[cls], 'tank', raid[main].max);
@@ -66,8 +64,8 @@ G.muster = (P, want, me, role) => {
   }
   // How thin the healing is spread: 1 = as in the log, more = everybody waits longer for a heal (sim.js, healing.js)
   const had = raid.length && P.raid.filter((r) => r.role === 'healer').length, thin = want.healers && had ? Math.max(.6, Math.min(1.6, Math.sqrt(had / Math.max(1, of('healer').length)))) : 1;
-  if (!moved && !changed.size) return { ...P, thin };
+  if (!moved && !changed.size) return { ...P, thin, had };
   // What the others pressed would tell the wrong spec, and so would their mana.
-  return { ...P, thin, raid, units, hits: hits.sort((a, b) => a[0] - b[0]), heals, hurt, press: P.press.filter((q) => !changed.has(q[0])), power: raid.map((_, i) => (changed.has(i) ? null : (P.power || [])[i])) };
+  return { ...P, thin, had, raid, units, hits: hits.sort((a, b) => a[0] - b[0]), heals, hurt, press: P.press.filter((q) => !changed.has(q[0])), power: raid.map((_, i) => (changed.has(i) ? null : (P.power || [])[i])) };
 };
 })(globalThis.GAME = globalThis.GAME || {});

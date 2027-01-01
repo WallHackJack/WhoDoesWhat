@@ -8,10 +8,10 @@ const RUN = 7;
 
 G.sim = (plan, how) => {
   const F = R.fight, { units, raid, D } = F, me = plan.me, boss = units[0], flawless = how.mates === 'flawless', random = how.aims === 'random';
-  const LEAD = G.boss.lead ?? 3, B = G.boss, first = B.first || 0, REACH = B.reach, baseActs = units.map((u) => u.acts.slice()); const THIN = (plan.thin || 1) / (plan.tend || 1); // how much longer everybody waits for a heal than with the log's healers (crew.js) at the middle percentile (level.js)
+  const LEAD = G.boss.lead ?? 3, B = G.boss, first = B.first || 0, REACH = B.reach, baseActs = units.map((u) => u.acts.slice());
   let b = null, s = null; // the boss's own side of the fight and the spec's, each from its file
   const S = G.spec, START = Math.max(S.near || 6, B.start || 0) /* a big one can't be begun at from inside it */, powers = Object.entries(S.powers);
-  const g = { plan, how, F, me, hears: [] }, hear = (kind, o) => { for (const f of g.hears) f(kind, o); }; // what grade.js and mark.js follow the player by
+  const g = { plan, how, F, me, hears: [], mender: S.role === 'healer' }, hear = (kind, o) => { for (const f of g.hears) f(kind, o); }; // what grade.js and mark.js follow the player by
   // Something a boss put on the player, and bad luck, for awards.js; what `o` can say is in sonya.js.
   g.asked = (name, o = {}) => hear('asked', { name, ...o }); g.unlucky = (name, line, title) => hear('unlucky', { name, line, title });
   // When the fight is on and for how long. Against a boss it runs from 0 to its end; where one fight comes after another on the same clock (dummies.js) the boss's file puts its own in, and g.zero is when this one began.
@@ -34,7 +34,7 @@ G.sim = (plan, how) => {
     Object.defineProperty(g.P, 'points', { get() { return this.comboOn === this.foe ? this.combo : 0; }, set(n) { if (n || this.comboOn === this.foe) { this.combo = n; this.comboOn = this.foe; } } });
     for (const [k, q] of powers) g.P[k] = q.start; if (s.reset) s.reset(g.P);
     for (const u of units) if (u.live) Object.assign(u, { from: 1e9, dies: 1e9, show: [1e9, 1e9], acts: [], spot: null });
-    g.nextHeal = 0; if (g.tank) g.tank.reset(); b.reset(); g.queued = null; g.shake = null; g.boss = bossAt(b.march ? -LEAD : -1); hear(b.again && b.again() ? 'again' : 'reset');
+    if (g.tank) g.tank.reset(); b.reset(); g.queued = null; g.shake = null; g.boss = bossAt(b.march ? -LEAD : -1); hear(b.again && b.again() ? 'again' : 'reset');
   };
 
   // ---- where the boss is ----
@@ -135,7 +135,6 @@ G.sim = (plan, how) => {
   };
 
   // ---- damage to the player and the others ----
-  const HEALS = { Priest: 'Flash Heal', Paladin: 'Flash of Light', Druid: 'Regrowth', Shaman: 'Healing Wave' }; // what a healer heals with, for death.js
   const wound = (n, by, crush, tick) => { const P = g.P, guard = 'Greater Shadow Protection Potion'; if (P.dead || P.spared > g.t || g.over === 'won') return;
     if (P.buffs[guard] && B.dark && B.dark.test(by)) { const q = Math.min(n, P.shield); P.shield -= q; n -= q; if (P.shield < 1) delete P.buffs[guard]; if (n < 1) { tell({ me: true, word: 'Absorb', name: by }); return; } }
     if (s.guard) { n = s.guard(n, by); if (n < 1) { tell({ me: true, word: 'Absorb', name: by }); return; } }
@@ -150,8 +149,6 @@ G.sim = (plan, how) => {
   function mechanics(t) {
     const P = g.P; b.tick(t); if (g.tank) g.tank.tick(t, g.dt);
     for (const k in P.ills) { const q = P.ills[k]; if (!q) continue; /* all of them go when one of them kills */ if (t >= q.to) delete P.ills[k]; else if (q.next && t >= q.next) { q.next += q.every || 3; wound(q.n * roll(), k, false, true); } }
-    // the healers
-    if (!g.tank && !(s.heals && s.heals(t)) && !P.dead && P.hp < P.max) { if (P.hp < P.max * .85 && !g.nextHeal) g.nextHeal = t + ((P.hp < P.max * .4 ? 2 : 3) + Math.random() * 2) * THIN; if (g.nextHeal && t >= g.nextHeal && !(b.busy && b.busy(t))) { g.nextHeal = 0; const h = any(living().filter((i) => i !== me && raid[i].role === 'healer' && !(g.mates[i].root > t + 9) /* caught in something for long */)); if (h !== undefined) g.heal(950 * roll(), HEALS[raid[h].cls], raid[h].name); } }
   }
 
 
@@ -162,7 +159,7 @@ G.sim = (plan, how) => {
     for (const m of g.mates) {
       const i = m.i; if (i === me) continue; let l = b.whence && t < 0 ? b.whence(i, t) : b.seat ? b.seat(i, t) : F.at(raid[i].g, t); if (g.tank) l = g.tank.place(i, l, t, dt); if (s.health) { /* they live or die by their healers */ } else if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead && !m.dead.kept) m.dead = null; // kept: the boss's file says so, whatever the log does
       if (m.dead) { m.v = 0; continue; }
-      if (m.root > t) { m.v = m.led || 0; /* the boss's file walks them */ m.ox = m.x - l.x; m.oz = m.z - l.z; m.hurt = Math.max(0, m.hurt - .07 / THIN * dt); m.hp = cl((flawless || random ? .55 + .45 * (F.down(i, t) ? 1 : l.h) : l.h) - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp); continue; }
+      if (m.root > t) { m.v = m.led || 0; /* the boss's file walks them */ m.ox = m.x - l.x; m.oz = m.z - l.z; m.hp = cl((flawless || random ? .55 + .45 * (F.down(i, t) ? 1 : l.h) : l.h) - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp); continue; }
       if (m.fly) { if (t < m.fly.t + 1.2) { m.ox += m.fly.x * dt; m.oz += m.fly.z * dt; } else m.fly = null; }
       let x = l.x, z = l.z, wx = 0, wz = 0, run = false; if (m.lure && (t > m.lure.to || m.lure.q.shut)) m.lure = null; if (m.lure) { m.ox = m.x - l.x; m.oz = m.z - l.z; } /* on an errand they go from where they are: the log's place may be running the other way */ const cx = l.x + m.ox, cz = l.z + m.oz;
       if (m.lure) { wx = m.lure.q.x - cx; wz = m.lure.q.z - cz; run = true; }
@@ -174,7 +171,7 @@ G.sim = (plan, how) => {
         x = l.x + m.ox; z = l.z + m.oz; const [X, Z] = b.keep(x, z, 1.5, l); if (X !== x || Z !== z) { x = X; z = Z; m.ox = x - l.x; m.oz = z - l.z; }
       }
       const step = Math.hypot(x - m.x, z - m.z), v = step / (dt || 1e-3); m.v = lerp(m.v, Math.min(v, 14), Math.min(1, dt * 12)); m.d += Math.min(step, 1);
-      const face = m.v > 2.5 && step > .001 ? Math.atan2(-(z - m.z), x - m.x) : l.f; m.f = R.turn(m.f, face, Math.min(1, dt * 12)); m.x = x; m.z = z; m.hurt = Math.max(0, m.hurt - .07 / THIN * dt);
+      const face = m.v > 2.5 && step > .001 ? Math.atan2(-(z - m.z), x - m.x) : l.f; m.f = R.turn(m.f, face, Math.min(1, dt * 12)); m.x = x; m.z = z;
       if (b.stepped && !won) b.stepped(m, t);
       m.hp = calm ? cl((.55 + .45 * (F.down(i, t) ? 1 : l.h)) - m.hurt) : cl(l.h - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp);
     }
@@ -232,7 +229,7 @@ G.sim = (plan, how) => {
   g.halt = (t) => !!(b.busy && b.busy(t)); // the healers can't heal just now
   g.resting = (t) => !!(b.resting && b.resting(t)); // the boss isn't swinging just now
   const hands = { wound, deal, miss, roll, tell, near, living, pos, any, clamp: cl, units, raid, me, plan, flawless, random }; s = S.sim(g, hands);
-  if (!g.castTime) { if (s.look) s.look = s.look.bind(s); s = G.caster(g, hands, s); } s = G.bombs(g, hands, s); // dynamite has a cast time for everybody
+  if (!g.castTime) { if (s.look) s.look = s.look.bind(s); s = G.caster(g, hands, s); } s = G.bombs(g, hands, s); /* dynamite has a cast time for everybody */ if (!g.H) s = G.healing(g, hands, s, true);
   if (S.role === 'tank') g.tank = G.tank(g, b, s, { units, raid, me, calm: flawless, F, wound, tell, living, hear, reach: REACH });
   Object.assign(g, { hang: b.hang, ill: b.ill, lit: b.lit, minor: b.minor, spec: s }); g.reset(); return g;
 };

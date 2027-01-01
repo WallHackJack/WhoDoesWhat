@@ -124,8 +124,6 @@ const parts = () => REPLAY.fight.parts, many = (P) => (P.raid.length > 12 ? 5 : 
         if (t >= u.next) { u.next += 1.5; if (i !== me) struck(i, 1203 * more(i), 'Crushing Brambles', { tick: true }); }
         if (t >= u.from + EMBRACE) { if (i === me) wound(99999, 'Crushing Embrace', true); else if (g.H) g.H.hurt(i, 99999, 'Crushing Embrace'); else { const m = g.mates[i]; m.dead = { t, kept: true }; tell({ mate: i, word: 'Crushed', name: 'Crushing Embrace', big: true }); } g.slay(u); fell(u, t); }
       }
-      // The healers see to whoever is caught. Those who heal by themselves for a healer or a tank who is played are in healing.js and tank.js.
-      const P = g.P; if (!g.H && !g.tank && !P.dead && P.ills['Crushing Brambles'] && t >= tended && P.hp < P.max * .8) { const h = living().filter((i) => i !== me && raid[i].role === 'healer'); tended = t + 1.9 / Math.max(.5, Math.min(1.3, h.length / 2)); if (h.length) { const i = any(h); g.heal(800 * (.9 + Math.random() * .2), { Priest: 'Flash Heal', Paladin: 'Flash of Light', Druid: 'Regrowth', Shaman: 'Healing Wave' }[raid[i].cls], raid[i].name); } }
     }
     function fell(u, t) { u.to = t; free(u.inside); u.inside = undefined; }
 
@@ -141,7 +139,7 @@ const parts = () => REPLAY.fight.parts, many = (P) => (P.raid.length > 12 ? 5 : 
     // Whom the raid hits: brambles as in the log, all of them evenly; if some stand longer than there, more go for them.
     // A raid gets the player out last: who doesn't see to it themselves stays inside about twice as long. Healers and tanks can count on the others.
     const dps = (i) => /melee|ranged/.test(raid[i].role);
-    function aims(i, w, t) { const l = up(); if (!l.length) return 0; const own = l.find((u) => u.inside === i), n = i + Math.floor(t / 1.5), pick = own || l[n % l.length]; if (pick.inside === me && g.P.foe !== pick.i && !g.H && !g.tank && n % 3 && t < pick.from + 16) return 0; return w.i || dps(i) && i % 4 !== 1 && t > pick.from + 10 ? pick.i : 0; }
+    function aims(i, w, t) { const l = up(); if (!l.length) return 0; const own = l.find((u) => u.inside === i), n = i + Math.floor(t / 1.5), pick = own || l[n % l.length]; if (pick.inside === me && g.P.foe !== pick.i && !g.mender && !g.tank && n % 3 && t < pick.from + 16) return 0; return w.i || dps(i) && i % 4 !== 1 && t > pick.from + 10 ? pick.i : 0; }
     const ROCKS = [...L.RUBBLE.map(([x, z, s]) => [x, z, s * .9]), [BX, BZ, TRUNK]];
     function keep(x, z, m) {
       for (const [a, b, r] of ROCKS) { const d = Math.hypot(x - a, z - b), w = r + .7; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }

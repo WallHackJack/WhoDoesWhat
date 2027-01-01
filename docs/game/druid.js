@@ -27,7 +27,7 @@ const mana = (share) => Math.floor(BASE * share), none = () => 0, bled = (w) => 
 const blow = (g, name, n) => g.strike(name, n * (bled(g.wounds[g.P.foe]) ? 1 + g.talents.tear : 1), { times: D.crits });
 // One that builds a combo point; a critical one can give another (Blood Frenzy: each of 325 in a log did). Those two together look like more: a bigger number with two points beside it (hud.js, f.twin) and the claws of blows.js.
 const build = (g, name, n) => { g.critted = false; if (!blow(g, name, n)) return false; const two = g.critted && Math.random() < g.talents.frenzy; g.gain(two ? 2 : 1); if (two) { const f = g.floats.findLast((q) => q.mine && q.name === name && q.big); if (f) f.twin = true; for (const h of g.hears) h('twin', { u: g.P.foe, name }); } return true; };
-const to = (g, on, n, name) => { if (g.P.sure) n *= 1.5; if (on === undefined || on === g.me) g.heal(n, name); else { const m = g.mates[on]; if (m && !m.dead) m.hurt = Math.max(0, m.hurt - n / g.F.raid[on].max); } };
+const to = (g, on, n, name) => { if (g.P.sure) n *= 1.5; if (on === undefined || on === g.me) g.heal(n, name); else { const m = g.mates[on]; if (m && !m.dead && g.H) g.H.heal(on, n, name); } };
 const nuke = (g, name, n) => { g.strike(name, n, { school: 8, times: 1.5 }); };
 
 // H: how hard the spec hits (feral.js).
@@ -122,7 +122,7 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might, own = {}, wrap = (rul
     // Feral Charge: behind an enemy as a cat, in front of it as a bear
     leap(front) { const u = units[g.P.foe], p = g.state(u, g.t), d = u.reach * .85 + 1.2, a = front ? Math.atan2(-(g.P.z - p.z), g.P.x - p.x) : p.f + Math.PI, [x, z] = g.keep(p.x + Math.cos(a) * d, p.z - Math.sin(a) * d, 1); g.P.run = { x, z, v: 32, done() { const q = g.state(u, g.t); g.P.f = Math.atan2(-(q.z - g.P.z), q.x - g.P.x); } }; g.P.vy = 5; },
     grow(name, len, every, n, on) { const i = on === undefined ? me : on; g.hots = g.hots.filter((q) => q.name !== name || q.i !== i); g.hots.push({ name, i, next: g.t + every, every, to: g.t + len + .05, n }); if (i === me) g.buff(name, len); },
-    fallen: () => g.mates.findIndex((m, i) => i !== me && m.dead), raise() { const m = g.mates[g.fallen()]; if (m) { m.dead = null; m.hurt = .6; } },
+    fallen: () => g.mates.findIndex((m, i) => i !== me && m.dead), raise() { const m = g.mates[g.fallen()]; if (m) { m.dead = null; if (g.H) g.hp[m.i] = g.H.max(m.i) * .4; } },
   });
   const flows = () => { if (Math.random() < 1 / 15 * (g.P.form === 'bear' ? 2.5 : 1) / 2 && g.t >= g.P.omen) { g.P.omen = g.t + 10; g.buff('Clearcasting', 15); } };
   const free = (a) => a.clear && g.P.buffs.Clearcasting, poised = (a) => a.power === 'energy' && g.P.buffs.Poised, physical = (by) => !(G.boss.dark && G.boss.dark.test(by)) && !/Blizzard|Snowdrift|Geode Pulse|Unstable Amethyst/.test(by);
