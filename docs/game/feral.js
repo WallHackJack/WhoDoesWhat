@@ -28,12 +28,12 @@ const PAGES = {
 };
 // Every druid's bars begin as these.
 Object.assign(G.DRUID, { bars: BARS, pages: PAGES });
-// The big and the small row of his cooldown display, with Rip, Clearcasting and Poised. In both a cat's on the left, a bear's on the right.
-const WATCH = [['Rip', 'Rake', 'Clearcasting', 'Poised', 'Shifting Power', 'Dash', 'Faerie Fire', 'Barkskin'], ['Feral Charge (Cat)', 'Thistle Tea', "Elune's Light", 'Innervate', 'Rebirth', 'Tranquility', 'Juju Flurry', 'Bash', 'Frenzied Regeneration']];
+// The big and the small row of his cooldown display, with Rip and Clearcasting (no Poised: Jack, "not important ever"). In both a cat's on the left, a bear's on the right.
+const WATCH = [['Rip', 'Rake', 'Clearcasting', 'Shifting Power', 'Dash', 'Faerie Fire', "Elune's Light", 'Barkskin'], ['Feral Charge (Cat)', 'Thistle Tea', 'Innervate', 'Rebirth', 'Tranquility', 'Juju Flurry', 'Bash', 'Frenzied Regeneration']];
 
 G.SPECS.feral = G.druidSpec({
   id: 'feral', woes: { 'Rip': 'No rip', 'Ferocious Bite': 'All bark' }, spec: 'Feral', role: 'melee', body: 'leather', points: true, abilities: A, bars: BARS, pages: PAGES, watch: WATCH, called: { 'Thistle Tea': 'Restore Energy' },
-  ready: (P) => [P.buffs.Clearcasting && ['The next ability is free', 'Clearcasting', '#7fd8ff', P.buffs.Clearcasting], P.buffs.Poised && ['The next ability costs 10 less', 'Poised', '#ffd23c', null], P.form === 'cat' && P.points === 5 && ['5 combo points', 'Rip', '#ff5a3c', null]].filter(Boolean),
+  ready: (P) => [P.buffs.Clearcasting && ['The next ability is free', 'Clearcasting', '#7fd8ff', P.buffs.Clearcasting], P.form === 'cat' && P.points === 5 && ['5 combo points', 'Rip', '#ff5a3c', null]].filter(Boolean),
   files: ['caster.js', 'blows.js'], hud: (g, { view }) => ({ update: G.blows(g, view, true).draw }),
   grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [], wounds: { rip: 'Rip', rake: 'Rake', faerie: 'Faerie Fire' } },
   sim(g, s) {
