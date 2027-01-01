@@ -1,8 +1,8 @@
 // Gharalis the Abyssal and Kathris, who wears his body: everything only they do (what a boss's file has to have is said in sonya.js). Kathris's own fight, the next one, is kathris.js.
-// They take turns, and here the raid's damage says when, not the log's clock: he falls, she comes out; she has had enough, he gets up whole again; the same once more, and then she wails and flies off, which is the win.
-// Each turn takes as much damage as it took in the pull, so a raid as good as that one is as fast. What he does comes at the log's times counted from when his turn began, and goes on in the same rhythm if a turn lasts longer.
+// They take turns: he falls, she comes out, and half a minute later she is back in him and he gets up whole again, however much health she has (Jack). So it goes on until she is down to 40%: then she wails and flies off, which is the win. A raid that is quick enough has her there the first time.
+// Each of his turns takes as much damage as it took in the pull, and so does she from full health to the Wail. What he does comes at the log's times counted from when his turn began, and goes on in the same rhythm if a turn lasts longer.
 // Out of the one kill we have a log of (145 seconds, 20 raiders), before resistances; the texts of the abilities in the game say the same:
-//   600,138 and 619,190 health. His turns took 52 and 48 seconds, hers 31 and 12: she goes at half health and again at 37%.
+//   600,138 and 619,190 health. His turns took 52 and 48 seconds. She went back into him 31.8 seconds after he fell, with 50.2% of her health; the guides say 30 seconds too, and none of them health. The second time she wailed after 12 seconds, a second after she fell below 40%, which is where three guides put it.
 //   Rotting Spit: 3 seconds of retching every 16 to 19, then two slow globs that take 1.7 to 5 seconds to land: 1,861 to everybody near. The purple pool burns from 3 seconds after that, about 1,080 every second in it, and stays until he falls: about four by then (Jack).
 //   Boiling Scream: 2 seconds, every 28 to 33. Everybody within 60 yards: about 600 in leather and 105 every 2 seconds for 30. Nobody gets round that one.
 //   Boiling Water: the lake boils as he screams, 3,093 every half second to anybody in it.
@@ -14,7 +14,7 @@
 // Guesses: how long the lake boils (3 seconds; one raider stepped out of it at once), how wide globs and pools are (7 and 7.5 yards; those hit by one stood up to 7 from its middle), whom he spits at.
 (function (G) {
 'use strict';
-const PI = Math.PI, ENC = 3345, GHOST = 'Kathris', GLOB = 7, POOL = 7.5, ARM = 3, STAY = 1e9, CLOUD = 8, WASH = 46.8, BOIL = 3, YOU = .3; // YOU: how often he picks the player, whatever the log says: a choice of the game
+const PI = Math.PI, ENC = 3345, GHOST = 'Kathris', GLOB = 7, POOL = 7.5, ARM = 3, STAY = 1e9, CLOUD = 8, WASH = 46.8, BOIL = 3, OUTSIDE = 30.9, ENOUGH = .6, YOU = .3; // YOU: how often he picks the player, whatever the log says: a choice of the game
 const SPIT = 1263733, SCREAM = 1263086, MIASMA = 1298630, WAIL = 1287735, BITE = 1263129, GAP = { spit: 18, scream: 30, reek: 17.5, bite: 21 };
 const MX = -11, MZ = 14.5, SHORE = 45.2, OUT = 53.5, BLOCKS = [.31, 1.915, 3.49, 5.02].map((a) => [MX + Math.cos(a) * 47.5, MZ - Math.sin(a) * 47.5]), BLOCK = 5.8; // the platform, how far out one can wade, and the four stones on its rim, as in replay/fights/gharalis/fight.js
 const parts = () => REPLAY.fight.parts, out = (x, z) => Math.hypot(x - MX, z - MZ), deep = (x, z) => REPLAY.ease((out(x, z) - SHORE) / 2.6);
@@ -78,15 +78,15 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
 
   sim(g, { wound, wrong, near, living, pos, tell, any, flawless, random }) {
     const R = REPLAY, { cl, lerp } = R, { F, plan, me } = g, { units, raid } = F, [beast, ghost] = units, L = parts(), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .84 + Math.random() * .16, NEVER = 1e9, crowd = raid.length > 12 ? 3 : 2, BLOBS = 2, tanks = raid.map((_, i) => i).filter((i) => raid[i].role === 'tank');
-    let turn = 0, since = 0, begun = 0, next = {}, busy = 0, K = null, left = 0, swung = 0, on = 0, limp = null, gaze = null, turning = false, kinds = Object.keys(GAP);
-    const dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead), his = () => !(turn % 2), rage = () => (turn > 1 ? 1.05 : 1);
+    let turn = 0, since = 0, begun = 0, next = {}, busy = 0, K = null, left = 0, swung = 0, on = 0, limp = null, gaze = null, turning = false, due = 0, kinds = Object.keys(GAP);
+    const dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead), his = () => !(turn % 2), rage = () => (turn > 1 ? 1.05 : 1), lap = () => Math.min(turn >> 1, 1); // from the third turn on they do what they did in their second
     // The tank an enemy is on: after a bite that landed the other one takes him. In one place, for a tank who is played.
     const holder = () => { const l = tanks.filter((i) => !dead(i)); if (g.tank) return g.holder(his() ? 0 : 1); return l.length ? l[on % l.length] : undefined; };
-    const begin = (t) => { begun = t; busy = t; const q = plan.turns[turn >> 1]; next = {}; for (const k of kinds) next[k] = { i: 0, t: t + (q[k].length ? q[k][0].t : { spit: 8.4, scream: 12, reek: 14.5, bite: 20.5 }[k]) }; };
-    const later = (k) => { const l = plan.turns[turn >> 1][k], n = next[k]; n.i++; n.t = n.i < l.length ? begun + l[n.i].t : n.t + GAP[k]; }, row = (k) => { const l = plan.turns[turn >> 1][k]; return l.length ? l[next[k].i % l.length] : {}; };
+    const begin = (t) => { begun = t; busy = t; const q = plan.turns[lap()]; next = {}; for (const k of kinds) next[k] = { i: 0, t: t + (q[k].length ? q[k][0].t : { spit: 8.4, scream: 12, reek: 14.5, bite: 20.5 }[k]) }; };
+    const later = (k) => { const l = plan.turns[lap()][k], n = next[k]; n.i++; n.t = n.i < l.length ? begun + l[n.i].t : n.t + GAP[k]; }, row = (k) => { const l = plan.turns[lap()][k]; return l.length ? l[next[k].i % l.length] : {}; };
     function reset() {
       for (const k of ['spits', 'globs', 'screams', 'reeks', 'miasma', 'burns', 'stuns', 'mauls', 'bleeds']) L[k].length = 0; L.prey.clear(); L.out[0][0] = L.out[0][1] = L.out[1][0] = L.out[1][1] = NEVER; L.set({ back: NEVER, gone: NEVER, wail: NEVER });
-      turn = left = swung = on = 0; since = 0; limp = null; gaze = null; turning = false; const c = F.at(beast.g, 0); K = { x: c.x, z: c.z, f: c.f, d: 0, v: 0, h: 1, seen: 1 }; ghost.spot = K; ghost.dies = NEVER; beast.acts = []; ghost.acts = []; plan.pool[0] = plan.worth[0]; g.globs = L.globs; g.clouds = []; g.boiling = -99; g.word = null; g.soakAt = 0; begin(0);
+      turn = left = swung = on = 0; since = 0; limp = null; gaze = null; turning = false; due = 0; const c = F.at(beast.g, 0); K = { x: c.x, z: c.z, f: c.f, d: 0, v: 0, h: 1, seen: 1 }; ghost.spot = K; ghost.dies = NEVER; beast.acts = []; ghost.acts = []; plan.pool[0] = plan.worth[0]; g.globs = L.globs; g.clouds = []; g.boiling = -99; g.word = null; g.soakAt = 0; begin(0);
     }
     // ---- damage to anybody ----
     // `sure`: nobody could have stepped out of it, so it hits the careful too, but kills only those a healer who is played has let down.
@@ -95,10 +95,10 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
     // ---- his turn ends, hers begins, and back ----
     const calm = (t) => { for (let i = L.spits.length - 1; i >= 0; i--) if (L.spits[i].t > t) L.spits.splice(i, 1); for (let i = L.screams.length - 1; i >= 0; i--) if (L.screams[i].t > t) L.screams.splice(i, 1); beast.acts = beast.acts.filter((a) => a.t < t && !(a.to > t)); };
     function change(t) {
-      turn++; since = t; const k = turn >> 1; g.shake = { at: g.now, k: .7 };
-      if (turn === 4) return leave(t);
+      turn++; since = t; const k = lap(); g.shake = { at: g.now, k: .7 };
+      if (due) return leave(t);
       if (turn % 2) { calm(t); for (const q of L.globs) q.to = Math.min(q.to, Math.max(q.t, t) + .6); g.wounds[0] = {}; L.out[k][0] = t + 1.2; L.out[k][1] = NEVER; limp = { act: 'limp', t, to: NEVER }; beast.acts.push(limp); ghost.acts = [{ act: 'haunt', t: t + 1.7 }]; const p = at(0); Object.assign(K, { x: p[0], z: p[1], v: 0 }); g.word = { s: 'Kathris', c: '#48d6ff', at: t + 1.2 }; }
-      else { const up = t + .9; g.wounds[1] = {}; L.out[k - 1][1] = up; L.set({ back: up }); limp.to = up + 1.2; limp.w = null; g.dealt[0] = 0; plan.pool[0] = plan.worth[2]; begin(up); g.word = { s: 'Gharalis', c: '#a6e03a', at: up }; tell({ u: 0, word: 'Unstable Possession', name: 'Unstable Possession' }); }
+      else { const up = t + .9; g.wounds[1] = {}; if (turn > 2) { L.out[0][0] = L.out[1][0]; L.out[1][0] = L.out[1][1] = NEVER; } L.out[0][1] = up; L.set({ back: up }); limp.to = up + 1.2; limp.w = null; g.dealt[0] = 0; plan.pool[0] = plan.worth[2]; begin(up); g.word = { s: 'Gharalis', c: '#a6e03a', at: up }; tell({ u: 0, word: 'Unstable Possession', name: 'Unstable Possession' }); }
     }
     // She has had enough: a wail that stuns everybody, and she is off over the lake. Nothing hurts any more from here on, what was in the air is gone.
     function leave(t) {
@@ -108,7 +108,7 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
     const wash = (q, t) => { q.a.to = t; const p = pos(q.who); q.a.at = { x: p.x, z: p.z }; q.done = true; if (q.q) q.q.shut = true; if (q.who === me) delete g.P.ills['Reeking Miasma']; };
     const clear = (t) => { for (let i = L.globs.length - 1; i >= 0; i--) if (L.globs[i].t > t) L.globs.splice(i, 1); else L.globs[i].to = Math.min(L.globs[i].to, t); for (const q of g.clouds) { q.a.to = Math.min(q.a.to, t); q.done = true; if (q.q) q.q.shut = true; } for (const a of [...L.burns, ...L.bleeds]) a.to = Math.min(a.to, t); };
     // Where Kathris is `s` seconds into her turn
-    const at = (s) => { const l = plan.walks[turn >> 1] || [], c = F.at(beast.g, 0); if (!l.length) return [c.x + 4, c.z - 2]; let i = 0; while (i < l.length - 1 && l[i + 1][0] <= s) i++; const a = l[i], b = l[Math.min(i + 1, l.length - 1)], k = b[0] > a[0] ? cl((s - a[0]) / (b[0] - a[0])) : 0; return [lerp(a[1], b[1], k), lerp(a[2], b[2], k)]; };
+    const at = (s) => { const l = plan.walks[lap()] || [], c = F.at(beast.g, 0); if (!l.length) return [c.x + 4, c.z - 2]; let i = 0; while (i < l.length - 1 && l[i + 1][0] <= s) i++; const a = l[i], b = l[Math.min(i + 1, l.length - 1)], k = b[0] > a[0] ? cl((s - a[0]) / (b[0] - a[0])) : 0; return [lerp(a[1], b[1], k), lerp(a[2], b[2], k)]; };
     function drift(t) {
       if (g.tank) { if (g.tank.led(1) && !left) return; ghost.spot = K; } // whoever plays the tank leads her
       if (!(turn % 2) && !left) return; const dt = g.dt || .02; let x, z, slow = 14; if (left) { const s = t - left; if (s < 1) return; x = K.x - 10; z = K.z + 22; slow = 30 * cl(s - 1); } else [x, z] = at(t - since);
@@ -165,7 +165,8 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
     }
     function tick(t) {
       if (left) { drift(t); return; }
-      const got = his() ? g.dealt[0] >= plan.worth[turn] : g.dealt[1] >= plan.worth[1] + (turn > 1 ? plan.worth[3] : 0); if (t > 5 && got) change(t); drift(t); if (left) return;
+      if (!his() && !due && g.dealt[1] >= plan.pool[1] * ENOUGH) due = t + 1.1;
+      const got = his() ? g.dealt[0] >= plan.pool[0] : due ? t >= due : t >= since + OUTSIDE; if (t > 5 && got) change(t); drift(t); if (left) return;
       if (his() && t >= begun) { const k = kinds.filter((k) => t >= next[k].t && (t >= busy || k === 'bite' || k === 'reek')).sort((a, b) => next[a].t - next[b].t)[0]; if (k) { const n = next[k].t; DO[k](t); if (t - n > .5) next[k].t = t; later(k); } }
       spits(t); screams(t); clouds(t);
       for (const q of L.bleeds) if (t < q.to && t >= q.next) { q.next += 1; if (!dead(q.who)) hurt(q.who, 277, 'Vicious Bite', { tick: true, sure: true }); }
