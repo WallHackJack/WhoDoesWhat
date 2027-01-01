@@ -66,7 +66,7 @@ G.rally = (P, hits, me) => {
   return all;
 };
 
-// Everybody's hits brought to the percentile: { hits, end: about when the boss falls }. hits go as far as `len`. `pool` = all the health there is, gone[i] = when raider i is dead: [[from, to]].
+// Everybody's hits brought to the percentile: { hits, end: about when the boss falls, alone: when the others would have him down without the player, not before the end of the pull }. hits go as far as `len`. `pool` = all the health there is, gone[i] = when raider i is dead: [[from, to]].
 // A better raid is done sooner, and what counts is what they do until then: so when that is and how much more or less each has to do are worked out in turns. Time spent dead isn't made up for.
 G.even = (P, hits, enc, { me, parse, pool, len, gone }) => {
   const S = G.spec, n = P.raid.length, you = G.expects(S.cls, S.spec, S.role, enc), to = P.raid.map((r, i) => (i === me ? 0 : G.expects(r.cls, r.spec, r.role, enc, parse))); let T = Math.min(len, P.len), by = [], end = len;
@@ -76,7 +76,7 @@ G.even = (P, hits, enc, { me, parse, pool, len, gone }) => {
     let sum = 0; end = 0; for (const h of hits) { if (h[0] > len) break; if (h[1] !== me) sum += h[2] * by[h[1]]; if (sum + you * h[0] >= pool) { end = h[0]; break; } }
     if (!end) end = len + Math.max(0, pool - sum - you * len) / (sum / len + you); T = (T + Math.max(60, Math.min(len, end))) / 2;
   }
-  return { hits: times(hits, by), end };
+  const out = times(hits, by), all = out.reduce((s, h) => s + (h[1] !== me && h[0] <= len ? h[2] : 0), 0); return { hits: out, end, alone: Math.max(len, len * pool / (all || 1)) };
 };
 // When raider i is dead in the pull; who is when it ends stays so
 G.gone = (P, lives) => P.raid.map((r) => (lives ? [] : (r.dead || []).map((d) => [d[0], d[1] >= P.len - 1 ? 1e9 : d[1]])));

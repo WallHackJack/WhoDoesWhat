@@ -83,8 +83,8 @@ G.crew = (rows) => G.CREW.map(([cls, spec, role, , body], i) => ({ name: G.CREW.
 G.prepare = (P, me, how = {}) => {
   if (G.boss.trim) P = G.boss.trim(P);
   const ENC = G.boss.enc, blows = G.level(P, ENC), lives = how.mates === 'flawless' || how.aims === 'random' || G.spec.role === 'healer', left = blows.filter((h) => h[8] !== 2), strong = lives ? G.rally(P, left, me) : left; // level.js; h[8]: crew.js
-  const even = { me, parse: how.parse, pool: blows.reduce((s, h) => s + (h[8] !== 1 && h[0] <= P.len ? h[2] : 0), 0), gone: G.gone(P, lives) }, about = G.even(P, strong, ENC, { ...even, len: P.len }).end;
-  const B = G.boss, S0 = G.spec, LEN = B.ends ? B.ends(P) : P.len, MORE = Math.round(Math.max(100, about * 1.25 + 60 - LEN)) /* a slow raid needs longer than the log */, D = { ...P, kill: false }, end = LEN - 1.5, at = (rows, t) => { let i = 0; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; return rows[i]; };
+  const even = { me, parse: how.parse, pool: G.boss.health && G.boss.health(P) || blows.reduce((s, h) => s + (h[8] !== 1 && h[0] <= P.len ? h[2] : 0), 0), gone: G.gone(P, lives) }, about = G.even(P, strong, ENC, { ...even, len: P.len }).alone;
+  const B = G.boss, S0 = G.spec, LEN = B.ends ? B.ends(P) : P.len, MORE = Math.round(Math.max(100, about * 1.5 + 60 - LEN)) /* a slow raid needs longer than the log, and nobody loses for lack of time */, D = { ...P, kill: false }, end = LEN - 1.5, at = (rows, t) => { let i = 0; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; return rows[i]; };
   // A slow kill needs more of the fight than the log has: what comes after `from` comes again, `gap` seconds after the end. move(row, lap) puts a place somewhere else that time.
   const { from, gap, move } = B.lap(P, end, at), span = end - from + gap, laps = []; for (let s = span; from + s < LEN + MORE; s += span) laps.push(s);
   const again = (l, place) => { const head = l.filter((r) => r[0] <= end), part = head.filter((r) => r[0] >= from); return head.concat(...laps.map((s, k) => part.map((r) => { const q = place && move ? move(r, k) : r.slice(); q[0] = r[0] + s; return q; }))); };
