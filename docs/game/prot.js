@@ -31,7 +31,7 @@ const OWN = {
 };
 const LESS = { 'Heroic Strike': 3, Cleave: 3, Execute: 3, Overpower: 3, Rend: 3, Hamstring: 3, 'Sunder Armor': 3, Pummel: 3, 'Shield Slam': 3, Revenge: 3, 'Mocking Blow': 3, 'Thunder Clap': 3, 'Shield Bash': 3, 'Concussion Blow': 3, Whirlwind: 3, 'Challenging Shout': 3 };
 const A = {}; for (const [n, a] of Object.entries({ ...W, ...OWN })) A[n] = { ...a, ...(a.cost && { cost: Math.max(0, a.cost - (LESS[n] || 0)) }), ...(n === 'Shield Wall' && { cd: 240 }) };
-const WATCH = [['Shield Slam', 'Revenge', 'Shield Block', 'Taunt', 'Thunder Clap', 'Last Stand', 'Shield Wall', 'Bloodrage'], ['Sunder Armor', 'Demoralizing Shout', 'Battle Shout', 'Enrage', 'Rend', 'Concussion Blow', 'Challenging Shout', 'Berserker Rage']];
+const WATCH = [['Shield Slam', 'Revenge', 'Shield Block', 'Taunt', 'Thunder Clap', 'Last Stand', 'Shield Wall', 'Bloodrage'], ['Sunder Armor', 'Demoralizing Shout', 'Battle Shout', 'Enrage', 'Rend', 'Concussion Blow', 'Challenging Shout', 'Berserker Rage', 'Juju Flurry']];
 // Ours, as Fury's are laid out: what is pressed most on the side buttons, the shield and Taunt round W, what saves him on the numbers.
 const BARS = [
   [BATTLE, 's-KeyQ'], ['Berserker Stance', 's-KeyE'], ['Shield Bash', 's-KeyR'], [DEF, 's-KeyF'], ['Greater Stoneshield Potion', 's-Digit1'], ['Healing Potion', 's-Digit2'], ['Major Healthstone', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Recklessness', 'Digit5'], ['Retaliation', 's-Digit5'], ['Execute', 's-WU'], ['Goblin Sapper Charge', 'WU'],

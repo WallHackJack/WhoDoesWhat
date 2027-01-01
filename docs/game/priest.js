@@ -10,7 +10,7 @@ const PR = G.PRIEST = {
 };
 const up = (g, n) => g.P.buffs[n];
 // One heal: crits, and what a crit leaves behind.
-const mend = (g, i, name, n, o = {}) => { const T = g.talents, big = Math.random() < PR.crit + (T.crit || 0) + (o.crit || 0) + (g.P.focused ? .25 : 0), given = n * (T.healing || 1) * (1 - PR.spread + Math.random() * PR.spread * 2) * (big ? 1.5 : 1), got = g.H.heal(i, given, name, { big, ...o }); if (big && T.inspiration && !o.tick) g.H.aura(i, 'Inspiration', 15, { art: 14893, quiet: 1 }); return got; };
+const mend = (g, i, name, n, o = {}) => { const T = g.talents, big = Math.random() < PR.crit + G.sure(g.P) + (T.crit || 0) + (o.crit || 0) + (g.P.focused ? .25 : 0), given = n * (T.healing || 1) * (1 - PR.spread + Math.random() * PR.spread * 2) * (big ? 1.5 : 1), got = g.H.heal(i, given, name, { big, ...o }); if (big && T.inspiration && !o.tick) g.H.aura(i, 'Inspiration', 15, { art: 14893, quiet: 1 }); return got; };
 const heal = (name, n, o) => ({ aid: 1, far: 40, heals: (g) => n * (g.talents.healing || 1), use: (g, _, on) => { mend(g, on, name, n); if (g.talents.binding && name === 'Flash Heal' && on !== g.me) g.H.heal(g.me, n * .5, 'Holy Binding', { quiet: 1 }); }, ...o });
 const harmful = (n) => n === 'Melee' || /Slam|Knives|Kick|Smash|Toss|Upheaval/.test(n);
 // The Prayer of Mending sits on somebody until they are hurt, heals them and goes on to whoever near them needs it most.
@@ -45,7 +45,7 @@ G.magicOn = (g, i) => { const l = i === g.me ? { ...g.P.ills, ...g.on[i] } : g.o
 
 // The class's part of the rules (specs.js); healing.js and caster.js go round it.
 G.priestRules = (g, s, T) => { g.talents = T; let lastHeal = '', focus = false; return {
-  crit: () => PR.crit, reset(P) { lastHeal = ''; P.focused = false; P.buffs['Inner Fire'] = { from: -60, to: 540 }; g.saved = false; g.lights = []; },
+  crit: () => PR.crit + G.sure(g.P), reset(P) { lastHeal = ''; P.focused = false; P.buffs['Inner Fire'] = { from: -60, to: 540 }; g.saved = false; g.lights = []; },
   calm: () => T.calm, still: 0,
   cost: (a, n) => (a.base && (up(g, 'Inner Focus') || g.P.spared > g.t) ? 0 : n),
   // Inner Focus is used up by the first spell with a price. A heal unlike the last one gives some of its price back.

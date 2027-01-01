@@ -29,6 +29,7 @@ G.sim = (plan, how) => {
     // the player starts where the one they stand in for did, but close enough to her to open right away
     const w = F.at(raid[me].g, -1), o = F.at(units[first].g, 0); let dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz) || 1; dx *= START / d; dz *= START / d; let x = o.x + dx, z = o.z + dz; [x, z] = b.keep(x, z, 3.5); const w0 = b.march && b.march(-LEAD); if (w0) ({ x, z } = w0);
     g.P = { x, z, y: 0, vy: 0, f: w0 ? w0.f : Math.atan2(-(o.z - z), o.x - x), d: 0, v: 0, hp: S.hp, max: S.hp, combo: 0, comboOn: -1, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: false, hidden: 0, foe: first, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, safe: -99, root: -99, dead: null, air: false };
+    g.P.sure = g.P.helped = !!g.surely; // Always Crit stays on from one try to the next (boot.js)
     // Combo points belong to one enemy (combo of them on units[comboOn]): on any other one there are none, and they are gone only once something makes a point there. P.points = those on the target.
     Object.defineProperty(g.P, 'points', { get() { return this.comboOn === this.foe ? this.combo : 0; }, set(n) { if (n || this.comboOn === this.foe) { this.combo = n; this.comboOn = this.foe; } } });
     for (const [k, q] of powers) g.P[k] = q.start; if (s.reset) s.reset(g.P);
@@ -87,7 +88,7 @@ G.sim = (plan, how) => {
     free() { g.P.root = -99; delete g.P.ills['Trap of Night']; }, act, crit, might, here: (u) => units[u] && (u === 0 ? !g.over : units[u].live ? g.up(units[u]) : F.here(units[u], g.t)),
   });
   // A boss can make the player quicker (b.hurry() = 1.3: by 30%): casts, swings and the wait after a spell, which gets no shorter than a second; blows and shots keep theirs. And it can make everything free (b.free()).
-  g.hurry = () => (b.hurry ? b.hurry() : 1); g.gratis = () => !!(b.free && b.free());
+  g.hurry = () => (b.hurry ? b.hurry() : 1); g.swift = () => (g.P.buffs['Juju Flurry'] ? 1.03 : 1); /* weapon swings alone */ g.gratis = () => !!(b.free && b.free());
   // The resource the big bar shows, what an ability costs of which, and how much of one fits
   g.main = () => (typeof S.power === 'function' ? S.power(g.P) : S.power); g.kind = (a) => a.power || g.main(); g.most = (k) => (typeof S.powers[k].max === 'function' ? S.powers[k].max(g.P) : S.powers[k].max);
   const lacks = (a) => g.cost(a) > g.P[g.kind(a)], GCD = g.gcd = () => { const n = (S.gcd || 1.5) / (s.haste ? s.haste() : 1), q = S.cls !== 'Hunter' && g.main() === 'mana' ? g.hurry() : 1; return q > 1 ? Math.min(n, Math.max(1, n / q)) : n; };
@@ -96,7 +97,7 @@ G.sim = (plan, how) => {
   g.marching = () => !!b.march && g.t < 0 && !g.over;
   g.why = (a, on) => {
     const P = g.P, t = g.t, w = P.foe >= 0 && units[P.foe]; if (P.dead) return 'You are dead'; if (a.foe && g.marching()) return 'Not yet'; if (P.held && t < P.held.to) return P.held.why || "Can't do that while incapacitated"; if (P.fled > t && !a.fearless) return 'You are fleeing'; if (a.dagger) return 'Must have a Dagger equipped in the main hand'; if (a.no) return a.no; if (b.mute && b.mute(a)) return "Can't do that while silenced"; if (a.count && (P.used[a.name] || 0) >= a.count) return 'No charges remain';
-    if (g.left(a.name) > 0 && !(a.name === 'Stealth' && P.stealth)) return 'Ability is not ready yet'; if (a.gcd !== false && P.gcd > t) return ' '; if (a.calm && g.fighting() && !P.stealth) return "You can't do that while in combat"; if (s.why) { const no = s.why(a, on); if (no) return no; }
+    if (g.left(a.name) > 0 && !(a.name === 'Stealth' && P.stealth)) return 'Ability is not ready yet'; if (a.gcd !== false && P.gcd > t) return ' '; if (a.calm && g.fighting() && !P.stealth) return "You can't do that while in combat"; if (s.why && !a.bare) { const no = s.why(a, on); if (no) return no; }
     if (a.foe) { if (!w || !g.up(w)) return 'You have no target'; if (a.open && !P.stealth && !(s.opens && s.opens(a))) return 'Must be in Stealth'; if (a.ends && !P.points) return 'That ability requires combo points'; }
     if (lacks(a)) return `Not enough ${g.kind(a)}`; if (a.foe) { if (far(P.foe) > g.reach(a)) return 'Out of range'; if (!facing(P.foe)) return 'Target needs to be in front of you'; if (a.back && !behind(P.foe)) return 'You must be behind your target'; }
     return '';
@@ -114,7 +115,7 @@ G.sim = (plan, how) => {
     const a = G.ABILITIES[name], P = g.P; if (!a || g.over) return; const no = g.why(a, on);
     if (no) { if (no === ' ' && Math.max(P.gcd, P.busy || 0) - g.t < .5) { g.queued = { name, on, t: g.t }; return; } const why = no === ' ' ? 'Ability is not ready yet' : no; say(why); went(name, why); return; }
     went(name, false); const early = (a.foe && !a.hush || b.starts && b.starts(a)) && !g.fighting(); if (early) g.begin(); // opening on her starts the fight
-    if (s.press && s.press(a, on)) return; g.fire(a, on);
+    if (a.bare) return void a.use(g); if (s.press && s.press(a, on)) return; g.fire(a, on);
   };
   // It goes off: paid, on cooldown, done. gcd = false if the global cooldown was started already.
   g.fire = (a, on, gcd = a.gcd) => {
@@ -203,12 +204,12 @@ G.sim = (plan, how) => {
     if (P.foe >= 0 && !g.up(units[P.foe])) { const away = P.foe; if (b.next) P.foe = b.next(away); else if (away !== 0 || g.over) { P.foe = 0; } } if (s.tick) s.tick(t, dt); if (g.queued && P.gcd <= t && !(P.busy > t)) { const q = g.queued; g.queued = null; if (t - q.t < .5) g.press(q.name, q.on); }
     // white hits
     const sw = s.swings && s.swings(), can = sw && P.auto && !held && t >= 0 && !(P.stealth && t < P.safe) && P.foe >= 0 && g.up(units[P.foe]) && far(P.foe) <= arm(P.foe) && !(P.fled > t) && facing(P.foe);
-    if (can) P.stealth = false; if (can && !g.fighting()) g.begin(); if (can) for (const [k, every, n, off] of sw.hands) if (t >= (P[k] || 0)) { P[k] = t + every / (sw.quick || 1) / g.hurry(); act(); if (s.swing && s.swing(k, P.foe)) continue; const own = s.slips && s.slips('Melee'), q = Math.random(), front = !behind(P.foe), how = own ? slip(P.foe, 'Melee') : q < off ? 'Miss' : q < (front ? .22 : .1) ? (front && Math.random() < .6 ? 'Parry' : 'Dodge') : ''; if (how) miss(P.foe, 'Melee', how); else { const big = Math.random() < crit('Melee'); deal(P.foe, n * might('Melee') * roll() * (big ? 2 : 1), 'Melee', { big }); if (s.struck) s.struck(k); } }
+    if (can) P.stealth = false; if (can && !g.fighting()) g.begin(); if (can) for (const [k, every, n, off] of sw.hands) if (t >= (P[k] || 0)) { P[k] = t + every / (sw.quick || 1) / g.hurry() / g.swift(); act(); if (s.swing && s.swing(k, P.foe)) continue; const own = s.slips && s.slips('Melee'), q = Math.random(), front = !behind(P.foe), how = own ? slip(P.foe, 'Melee') : q < off ? 'Miss' : q < (front ? .22 : .1) ? (front && Math.random() < .6 ? 'Parry' : 'Dodge') : ''; if (how) miss(P.foe, 'Melee', how); else { const big = Math.random() < crit('Melee'); deal(P.foe, n * might('Melee') * roll() * (big ? 2 : 1), 'Melee', { big }); if (s.struck) s.struck(k); } }
     P.next = can ? Math.min(...sw.hands.map((q) => P[q[0]] || 0)) - t : 9;
   }
   function wounds(t) {
     if (b.immune) for (const u of units) if (u.i && g.up(u)) for (const k in g.wounds[u.i]) { const q = g.wounds[u.i][k]; if (!b.immune(u, k, q)) continue; miss(u.i, q && q.name || '', 'Immune'); delete g.wounds[u.i][k]; } // bleeds, poisons and the like don't hold on it
-    g.wounds.forEach((w, u) => { for (const k in w) { const q = w[k]; if (!q || !q.own) continue; if (t >= q.next && t <= q.to) { q.next += q.every; if (g.here(u)) { const big = !!q.crit && Math.random() < (q.crit === true ? crit(q.name) : q.crit); deal(u, q.n * (.96 + Math.random() * .08) * (big ? q.times : 1), q.name, { tick: true, big }); } } if (t > q.to) delete w[k]; } });
+    g.wounds.forEach((w, u) => { for (const k in w) { const q = w[k]; if (!q || !q.own) continue; if (t >= q.next && t <= q.to) { q.next += q.every; if (g.here(u)) { const big = !!q.crit && Math.random() < (q.crit === true ? crit(q.name) : q.crit + G.sure(g.P)); deal(u, q.n * (.96 + Math.random() * .08) * (big ? q.times : 1), q.name, { tick: true, big }); } } if (t > q.to) delete w[k]; } });
     if (s.late) s.late(t);
   }
 

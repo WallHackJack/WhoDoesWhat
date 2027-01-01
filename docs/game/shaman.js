@@ -28,7 +28,7 @@ const hit = (g, name, u, base, o = {}) => {
   const big = Math.random() < H.crit + G.kitCrit(g.P), n = base * g.sham.power(name, u) * (1 + G.kitMight(g.P)) * g.roll() * (big ? H.times : 1); g.deal(u, n, name, { ...o, big }); if (g.sham.struck) g.sham.struck(name, u, big); return big;
 };
 const flash = (g, kind, u, n = 0, from) => { g.skies.push({ kind, u, n, from, t: g.t, seed: g.t * 7 % 97 }); if (g.skies.length > 12) g.skies.shift(); };
-const to = (g, i, n, name) => { if (i === undefined || i === g.me) g.heal(n, name); else { const m = g.mates[i]; if (m && !m.dead) m.hurt = Math.max(0, m.hurt - n / g.F.raid[i].max); } };
+const to = (g, i, n, name) => { if (g.P.sure) n *= 1.5; if (i === undefined || i === g.me) g.heal(n, name); else { const m = g.mates[i]; if (m && !m.dead) m.hurt = Math.max(0, m.hurt - n / g.F.raid[i].max); } };
 
 const totemAt = (g, slot) => { const q = g.totems[slot]; return q && g.t < q.to ? q : null; }, close = (g, q, r = H.reach) => !!q && dist(g.P, q) <= r;
 const has = (g, name) => { if (g.sham.others().length && /^(Windfury|Strength of Earth|Mana Spring)/.test(name)) return true; for (const s of SLOTS) { const q = totemAt(g, s); if (q && q.name === name) return close(g, q); } return false; };

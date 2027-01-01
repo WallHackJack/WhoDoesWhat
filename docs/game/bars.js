@@ -28,6 +28,15 @@ const bombs = (book, pages, BARS) => {
   }
 };
 
+// Always Crit is on F6, and what was there goes to the next free button of that row. Juju Flurry, for those who swing a weapon, is on Shift+3 if that is free (as on the player's own rogue and druid bars, we think), or else on a free button, or where one looks for herbs. Kept bars get both once.
+const SWINGS = /^(subtlety|fury|prot|feral|retribution|enhancement)$/;
+const extras = (book, pages, id) => {
+  const all = Object.values(pages), has = (n) => book.some((q) => q[0] === n) || all.some((p) => p.includes(n)), clear = (i) => !book[i][0] && all.every((p) => !p[i]), spare = (not) => { const l = book.map((_, i) => i).filter((i) => i !== not && clear(i)); return l.find((i) => i > 35) ?? l.find((i) => book[i][1]) ?? l[0] ?? [book.findIndex((q) => /^Find (Herbs|Minerals)$/.test(q[0]))].find((i) => i >= 0); }, lay = (i, n) => { book[i][0] = n; for (const p of all) p[i] = null; };
+  if (!has('Always Crit')) { const at = book.findIndex((q) => q[1] === 'F6'); if (at >= 0 && clear(at)) lay(at, 'Always Crit'); else { const i = spare(at); if (i !== undefined) { if (at > 35 && i > 35) { book[i][0] = book[at][0]; for (const p of all) p[i] = p[at]; lay(at, 'Always Crit'); } else { lay(i, 'Always Crit'); if (at < 0 && !book[i][1]) book[i][1] = 'F6'; } } } }
+  if (SWINGS.test(id) && !has('Juju Flurry')) { const at = book.findIndex((q, i) => q[1] === 's-Digit3' && clear(i)), i = at < 0 ? spare(-1) : at; if (i !== undefined) lay(i, 'Juju Flurry'); }
+  G.topKeys(book);
+};
+
 // { KEEP, PAGES: where it is kept, book: [[ability, key]], pages: a druid's other abilities on the same buttons }
 const full = (s) => { const l = s.bars.slice(); while (l.length < 44) l.push(['', '']); return l; };
 G.layout = (s, fresh) => ({ ...barsOf(s, fresh), moves: movesOf(s, fresh) });
@@ -43,6 +52,8 @@ const barsOf = (s, fresh) => {
   // On bars kept from before that only once, so that whatever is changed later stays.
   let kept = null, done = null; try { kept = localStorage.getItem(KEEP); done = localStorage.getItem(KEEP + '.f4'); } catch (_) { }
   if (fresh || !kept || !done || !put) { if (fresh || !kept || !done) toF4(book, pages); G.topKeys(book); if (!fresh) try { localStorage.setItem(KEEP + '.f4', '1'); localStorage.setItem(KEEP + '.bombs', '1'); if (kept) { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } } catch (_) { } }
+  let more = null; try { more = localStorage.getItem(KEEP + '.extras'); } catch (_) { }
+  if (fresh || !kept || !more) { extras(book, pages, s.id); if (!fresh) try { localStorage.setItem(KEEP + '.extras', '1'); if (kept) { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } } catch (_) { } }
   return { KEEP, PAGES, book, pages };
 };
 G.keyName = shown;
@@ -57,10 +68,10 @@ G.moveOf = (moves, code) => Object.keys(moves).find((k) => moves[k].includes(cod
 const TAKEN = /^(Tab|Escape|F5|F11|F12|Shift.*|Control.*|Alt.*|Meta.*)$/, KEPT = /^c-(s-)?Key[NTW]$/;
 G.noKey = (code, k, moves) => TAKEN.test(code) || KEPT.test(k) || k === code && !!moves && !!G.moveOf(moves, code);
 // Other bars for a spec, all at once (import.js). The ones before are kept until the next time, for `swapBack`.
-const WASBARS = '.was', namesOf = (s) => { const L = s.id === 'subtlety' ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id; return [L, L + '.pages', L + '.f4', L + '.moves', L + '.bombs']; };
+const WASBARS = '.was', namesOf = (s) => { const L = s.id === 'subtlety' ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id; return [L, L + '.pages', L + '.f4', L + '.moves', L + '.bombs', L + '.extras']; };
 G.swapBars = (s, book, pages, moves) => {
-  const all = namesOf(s), K = all[0], now = all.map((k) => localStorage.getItem(k)); let was = null; try { was = JSON.parse(localStorage.getItem(K + WASBARS)); } catch (_) { }
-  const next = [JSON.stringify(book), s.pages ? JSON.stringify(pages) : null, '1', moves ? JSON.stringify(moves) : now[3], '1']; // imported twice in a row without a change between: the bars to go back to stay the player's own
+  extras(book, pages || {}, s.id); const all = namesOf(s), K = all[0], now = all.map((k) => localStorage.getItem(k)); let was = null; try { was = JSON.parse(localStorage.getItem(K + WASBARS)); } catch (_) { }
+  const next = [JSON.stringify(book), s.pages ? JSON.stringify(pages) : null, '1', moves ? JSON.stringify(moves) : now[3], '1', '1']; // imported twice in a row without a change between: the bars to go back to stay the player's own
   localStorage.setItem(K + WASBARS, JSON.stringify({ old: was && was.put === now[0] + now[1] ? was.old : now, put: next[0] + next[1] })); all.forEach((k, i) => (next[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, next[i])));
 };
 G.hasOldBars = (s) => { try { return !!localStorage.getItem(namesOf(s)[0] + WASBARS); } catch (_) { return false; } };

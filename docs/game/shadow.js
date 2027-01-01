@@ -37,7 +37,7 @@ const leave = (g) => { delete g.P.buffs.Shadowform; };
 // half: Shadowform takes half off the price of Shadow spells. Devouring Plague costs half of that again.
 const shadow = (n, o) => ({ base: n, cost: (g) => Math.round(dark(g) ? n / 2 : n), ...o }), harm = (n, o) => shadow(n, { foe: 1, far: 36, ...o });
 // Holy spells end Shadowform as they begin. They only heal the priest: no raid frames here as the healers have.
-const mend = (name, art, n, cost) => ({ art, cost, base: cost, cast: 1.5, hush: 1, begin: leave, use: (g) => { const big = Math.random() < .15; g.heal(n * g.roll() * (big ? 1.5 : 1), name); } });
+const mend = (name, art, n, cost) => ({ art, cost, base: cost, cast: 1.5, hush: 1, begin: leave, use: (g) => { const big = Math.random() < .15 + G.sure(g.P); g.heal(n * g.roll() * (big ? 1.5 : 1), name); } });
 const A = {
   ...Object.fromEntries(['Inner Focus', 'Inner Fire', 'Major Mana Potion', 'Dark Rune'].map((n) => [n, P0[n]])),
   'Shadowform': { art: 15473, cost: (g) => (dark(g) ? 0 : 550), hush: 1, use: (g) => { if (dark(g)) leave(g); else { g.buff('Shadowform', 1e9); show(g, 'form'); } }, lit: (P) => !P.buffs.Shadowform },

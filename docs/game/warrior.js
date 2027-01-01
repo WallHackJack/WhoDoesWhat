@@ -83,7 +83,7 @@ G.warrior = (g, T, { deal, miss, units, raid, me }) => {
     const P = g.P, main = k === 'mh', i = +!main, a = main && P.blow && G.ABILITIES[P.blow]; if (main) P.blow = ''; if (a && P.rage >= g.cost(a)) { blow(a, u); return true; }
     const r = any(), front = !g.behind(u), hits = T.miss; if (r < hits) { miss(u, 'Melee', 'Miss'); return true; } if (r < hits + (front ? .1 : .02)) { const parry = front && any() < .5; miss(u, 'Melee', parry ? 'Parry' : 'Dodge'); if (!parry) dodged(); return true; }
     // the rest is glancing (40%), critical or plain: one roll, as in game
-    const q = any(), sure = on('Recklessness'), glance = !sure && q < .4, big = sure || !glance && q < .4 + crit(); deal(u, T.white[i] * might() * rnd() * (glance ? (main ? .76 : .62) : big ? 2 : 1), 'Melee', { big });
+    const q = any(), sure = on('Recklessness') || g.P.sure, glance = !sure && q < .4, big = sure || !glance && q < .4 + crit(); deal(u, T.white[i] * might() * rnd() * (glance ? (main ? .76 : .62) : big ? 2 : 1), 'Melee', { big });
     W.gain(RAGE * T.speed[i] * (main ? 1 : .5 * T.off) * (big ? 2 : 1)); if (any() < T.wrath) W.gain(1); struck(u, big, main, true); wild(); if (main) windfury(u); if (any() < .025) W.gain(10); /* his armor's set bonus */ return true;
   };
 

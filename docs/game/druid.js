@@ -27,7 +27,7 @@ const mana = (share) => Math.floor(BASE * share), none = () => 0, bled = (w) => 
 const blow = (g, name, n) => g.strike(name, n * (bled(g.wounds[g.P.foe]) ? 1 + g.talents.tear : 1), { times: D.crits });
 // One that builds a combo point; a critical one can give another (Blood Frenzy: each of 325 in a log did). Those two together look like more: a bigger number with two points beside it (hud.js, f.twin) and the claws of blows.js.
 const build = (g, name, n) => { g.critted = false; if (!blow(g, name, n)) return false; const two = g.critted && Math.random() < g.talents.frenzy; g.gain(two ? 2 : 1); if (two) { const f = g.floats.findLast((q) => q.mine && q.name === name && q.big); if (f) f.twin = true; for (const h of g.hears) h('twin', { u: g.P.foe, name }); } return true; };
-const to = (g, on, n, name) => { if (on === undefined || on === g.me) g.heal(n, name); else { const m = g.mates[on]; if (m && !m.dead) m.hurt = Math.max(0, m.hurt - n / g.F.raid[on].max); } };
+const to = (g, on, n, name) => { if (g.P.sure) n *= 1.5; if (on === undefined || on === g.me) g.heal(n, name); else { const m = g.mates[on]; if (m && !m.dead) m.hurt = Math.max(0, m.hurt - n / g.F.raid[on].max); } };
 const nuke = (g, name, n) => { g.strike(name, n, { school: 8, times: 1.5 }); };
 
 // H: how hard the spec hits (feral.js).
@@ -66,7 +66,7 @@ G.druidSpells = (T, H) => {
     'Moonfire': spell({ art: 9835, cost: 375, foe: 1, far: 30, clear: 1, use: (g) => { if (g.land('Moonfire')) { g.strike('Moonfire', 151 * H.spell, { sure: true, school: 64, times: 1.5 }); g.dot('moonfire', 'Moonfire', 12, 3, 70 * H.spell); } } }),
     'Wrath': spell({ art: 9912, cost: 120, cast: 2, foe: 1, far: 30, clear: 1, use: (g) => nuke(g, 'Wrath', 143 * H.spell) }),
     'Starfire': spell({ art: 9876, cost: 315, cast: 3.5, foe: 1, far: 30, clear: 1, use: (g) => nuke(g, 'Starfire', 557 * H.spell) }),
-    'Hurricane': spell({ art: 439440, cost: 1495, channel: () => ({ time: 10, ticks: 10 }), foe: 1, far: 30, clear: 1, begin: (g) => { const p = g.state(g.F.units[g.P.foe], g.t); g.storm = { t: g.t, x: p.x, z: p.z, to: g.t + 10.1 }; }, cut: (g) => { g.storm = null; }, tick: (g) => { if (g.storm) g.around(g.storm, 10, 99, (u) => { const big = Math.random() < .1; g.deal(u, 150 * H.spell * g.roll() * (big ? 1.5 : 1), 'Hurricane', { tick: true, big }); }); } }),
+    'Hurricane': spell({ art: 439440, cost: 1495, channel: () => ({ time: 10, ticks: 10 }), foe: 1, far: 30, clear: 1, begin: (g) => { const p = g.state(g.F.units[g.P.foe], g.t); g.storm = { t: g.t, x: p.x, z: p.z, to: g.t + 10.1 }; }, cut: (g) => { g.storm = null; }, tick: (g) => { if (g.storm) g.around(g.storm, 10, 99, (u) => { const big = Math.random() < .1 + G.sure(g.P); g.deal(u, 150 * H.spell * g.roll() * (big ? 1.5 : 1), 'Hurricane', { tick: true, big }); }); } }),
     'Entangling Roots': spell({ art: 9853, cost: 125, cast: 1.5, foe: 1, far: 30, immune: 1 }), 'Hibernate': spell({ art: 18658, cost: 150, cast: 1.5, foe: 1, far: 30, immune: 1 }),
     'Healing Touch': spell({ art: 9889, cost: 755, cast: T.touch, clear: 1, hush: 1, use: (g, n, on) => to(g, on, 2030 * H.heal * g.roll(), 'Healing Touch') }),
     'Regrowth': spell({ art: 9858, cost: 525, cast: 2, clear: 1, hush: 1, use: (g, n, on) => { to(g, on, 1086 * H.heal * g.roll(), 'Regrowth'); g.grow('Regrowth', 21, 3, 148 * H.heal, on); } }),
@@ -138,7 +138,7 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might, own = {}, wrap = (rul
     slips: (name) => (name === 'Melee' ? animal(g.P) && SLIPS.white : PAWS.test(name) && SLIPS.hit),
     swings: () => (g.P.casting && !g.P.casting.a.moves ? null : g.P.form === 'cat' ? { hands: [['mh', D.cat.every, D.cat.white, .08]] } : g.P.form === 'bear' ? { hands: [['mh', D.bear.every, D.bear.white, .08]] } : { hands: [['mh', 3, 120, .08]] }),
     swing(k, u) { if (g.P.form !== 'bear' || !g.P.maul) return false; g.P.maul = false; g.strike('Maul', g.maul || 428, { times: 2.3 }); g.give('rage', 5); return true; },
-    struck() { flows(); if (g.P.form === 'bear') g.give('rage', 12 + (g.critted && T.frenzy ? 5 : 0)); /* a guess, 12 a swing */ if (g.windfury() && Math.random() < .13) { const big = Math.random() < .4; g.deal(g.P.foe, 182 * g.roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } },
+    struck() { flows(); if (g.P.form === 'bear') g.give('rage', 12 + (g.critted && T.frenzy ? 5 : 0)); /* a guess, 12 a swing */ if (g.windfury() && Math.random() < .13) { const big = Math.random() < .4 + G.sure(g.P); g.deal(g.P.foe, 182 * g.roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } },
     tick(t, dt) {
       const P = g.P; if (!g.fighting() && P.form === 'cat' && P.energy >= 100 && !P.buffs.Poised) g.buff('Poised', 1e9); for (const w of g.wounds) { for (const k of ['rip', 'rake']) if (w[k]) w[k].n = w[k].size() * might(w[k].name); for (const k of ['faerie', 'roar']) if (w[k] && t > w[k].to) delete w[k]; }
       for (const q of g.hots) if (t >= q.next && t <= q.to) { q.next += q.every; to(g, q.i, q.n, q.name); } g.hots = g.hots.filter((q) => t <= q.to); if (g.storm && t > g.storm.to) g.storm = null;

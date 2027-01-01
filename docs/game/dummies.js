@@ -53,11 +53,11 @@ const heals = () => G.spec.role === 'healer';
     g.renew = () => {
       const P = g.P, was = g.carry, time = on ? shut || g.shut() && shut : was ? was.time : 0;
       const kept = on ? snap : was;
-      g.carry = { x: P.x, z: P.z, y: P.y, vy: P.vy, air: P.air, leap: P.leap, run: P.run, f: P.f, d: P.d, v: P.v, foe: P.foe, stealth: P.stealth, friend: P.friend, was: { form: P.form, stance: P.stance }, now: g.now, time, done: kept && kept.done, mended: kept && kept.mended }; g.reset();
+      g.carry = { x: P.x, z: P.z, y: P.y, vy: P.vy, air: P.air, leap: P.leap, run: P.run, f: P.f, d: P.d, v: P.v, foe: P.foe, stealth: P.stealth, friend: P.friend, was: { form: P.form, stance: P.stance, sure: P.sure }, now: g.now, time, done: kept && kept.done, mended: kept && kept.mended }; g.reset();
     };
     function reset() {
       const c = g.carry, P = g.P; on = loose = sore = false; shut = 0; acted = pressed = 0; snap = null; g.turn = false; g.zero = 0; if (!c) return;
-      for (const k of ['x', 'z', 'y', 'vy', 'air', 'leap', 'run', 'f', 'd', 'v', 'foe', 'stealth', 'friend']) P[k] = c[k]; if (P.stealth) P.hidden = 1e9; g.now = c.now; if (c.done) g.done = c.done.slice(); if (c.mended && g.mended) g.mended = c.mended.slice();
+      for (const k of ['x', 'z', 'y', 'vy', 'air', 'leap', 'run', 'f', 'd', 'v', 'foe', 'stealth', 'friend']) P[k] = c[k]; P.sure = P.helped = !!c.was.sure; if (P.stealth) P.hidden = 1e9; g.now = c.now; if (c.done) g.done = c.done.slice(); if (c.mended && g.mended) g.mended = c.mended.slice();
     }
     // Whose turn it is to be hurt while a healer practises: a tank all the time, somebody now and then, everybody every eight seconds. It can't kill the player: there is no death to learn from here.
     function hurts(t) {

@@ -18,7 +18,7 @@ const A = { ...S,
   // What comes by itself, for the pictures
   'Maelstrom Weapon': { art: 408505, no: ' ' }, 'Flurry': { art: 16959, no: ' ' }, 'Elemental Devastation': { art: 30165, no: ' ' }, 'Windfury Weapon': { art: 439440, no: ' ' },
 };
-const WATCH = [['Stormstrike', 'Flame Shock', 'Earth Shock', 'Fire Nova', 'Maelstrom Weapon', 'Flurry', 'Searing Totem', 'Windfury Totem'], ['Rage of the Farseer', "Elune's Light", "Blackhand's Breadth", 'Lightning Shield', 'Clearcasting', 'Totemic Call', 'Grounding Totem', 'Major Mana Potion']];
+const WATCH = [['Stormstrike', 'Flame Shock', 'Earth Shock', 'Fire Nova', 'Maelstrom Weapon', 'Flurry', 'Searing Totem', 'Windfury Totem'], ['Rage of the Farseer', "Elune's Light", "Blackhand's Breadth", 'Lightning Shield', 'Clearcasting', 'Totemic Call', 'Grounding Totem', 'Major Mana Potion', 'Juju Flurry']];
 // Nobody's own layout: what is pressed most is on the side buttons and round W, A, S and D, totems with Shift, as on the rogue's bars (rogue.js says how keys are written).
 const BARS = [
   ['Grounding Totem', 's-KeyQ'], ['Windfury Totem', 's-KeyE'], ['Tremor Totem', 's-KeyR'], ['Strength of Earth Totem', 's-KeyF'], ['Grace of Air Totem', 's-Digit1'], ['Mana Spring Totem', 's-Digit2'], ['Call of the Elements', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Lesser Healing Wave', 'Digit5'], ['Healing Wave', 's-Digit5'], ['Totemic Recall', 's-WU'], ['Goblin Sapper Charge', 'WU'],
@@ -34,7 +34,7 @@ const rules = (g, s) => {
   const charge = () => { if (any() >= M.charge) return; const n = charges(P()); if (n < 5) g.steps.push([g.t, n + 1]); if (n === 4) g.full = g.t; if (n === 5) g.spilt++; g.buff('Maelstrom Weapon', 30, Math.min(5, n + 1)); };
   // One hit of the weapon: false if it failed. What it can set off: a charge, Flurry, both kinds of Windfury, the flame of the weapon's own enchantment.
   const blow = (name, n, u = P().foe) => {
-    const how = slip(u); if (how) { g.miss(u, name, how); return false; } const white = name === 'Melee', r = any(), glance = white && r < .4, big = white ? !glance && r < .4 + crit() : r < crit();
+    const how = slip(u); if (how) { g.miss(u, name, how); return false; } const white = name === 'Melee', r = any(), glance = white && !g.P.sure && r < .4, big = white ? !glance && r < .4 + crit() : r < crit();
     g.deal(u, n * might() * g.roll() * (glance ? .65 : big ? 2 : 1), name, { big, extra: name === 'Windfury Totem' }); charge();
     const f = up(g, 'Flurry'); if (big) g.buff('Flurry', 15, 3); else if (white && f && --f.n <= 0) delete P().buffs.Flurry;
     if (any() < .085) g.deal(u, M.lash * g.roll() * (any() < .2 ? 1.5 : 1), 'Flame Lash', { extra: true });

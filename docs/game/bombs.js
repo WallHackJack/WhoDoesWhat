@@ -15,7 +15,7 @@ const CRIT = .15, FLY = 15, SAPPER = 'Goblin Sapper Charge', dist = (p, q) => Ma
 G.bombs = (g, s, rules) => {
   const air = [], bursts = []; let n = 0;
   const spot = (on) => { if (on && typeof on === 'object') return on; const u = g.F.units[g.P.foe]; return u && g.up(u) ? g.state(u, g.t) : { x: g.P.x + Math.cos(g.P.f) * 10, z: g.P.z - Math.sin(g.P.f) * 10 }; };
-  const blow = (name, at, r, hit, wide) => { const l = g.foes().filter((u) => !g.high(u.i) && dist(g.state(u, g.t), at) < r + u.reach * .85); if (l.length && !g.fighting()) g.begin(); for (const u of l) { const big = Math.random() < CRIT; s.deal(u.i, hit * (1 - wide + Math.random() * wide * 2) * (big ? 1.5 : 1), name, { big }); } };
+  const blow = (name, at, r, hit, wide) => { const l = g.foes().filter((u) => !g.high(u.i) && dist(g.state(u, g.t), at) < r + u.reach * .85); if (l.length && !g.fighting()) g.begin(); for (const u of l) { const big = Math.random() < CRIT + G.sure(g.P); s.deal(u.i, hit * (1 - wide + Math.random() * wide * 2) * (big ? 1.5 : 1), name, { big }); } };
   g.bombs = {
     air, bursts, spot,
     toss(name, on) { const P = g.P, q = spot(on), d = dist(P, q); g.act(); air.push({ name, t: g.t, to: g.t + Math.max(.15, d / FLY), fx: P.x, fy: P.y, fz: P.z, x: q.x, z: q.z, far: d, n: n++ }); },

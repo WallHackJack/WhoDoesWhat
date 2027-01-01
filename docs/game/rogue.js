@@ -35,7 +35,7 @@ const A = {
   'Thistle Tea': { icon: 'inv_drink_milk_05', cd: 300, gcd: false, count: 1, use: (g) => g.energy(100), hush: 1 },
 };
 // The big and the small row of his cooldown display.
-const WATCH = [['Shank', 'Ghostly Strike', 'Premeditation', 'Preparation', 'Death Mark', 'Slice and Dice', 'Garrote', 'Rupture'], ['Sprint', 'Blind', 'Gouge', 'Kidney Shot', 'Kick', 'Feint', 'Evasion', 'Vanish']];
+const WATCH = [['Shank', 'Ghostly Strike', 'Premeditation', 'Preparation', 'Death Mark', 'Slice and Dice', 'Garrote', 'Rupture'], ['Sprint', 'Blind', 'Gouge', 'Kidney Shot', 'Kick', 'Feint', 'Evasion', 'Vanish', 'Juju Flurry']];
 // 3 x 12 buttons, then 8 for potions and the like right above them: [ability, key]. s- = with Shift, M3 = the middle button, M4 and M5 = the side buttons (back, forward), WU and WD = the wheel.
 const BARS = [
   ['Expose Armor', 's-KeyQ'], ['Stealth', 's-KeyE'], ['Kick', 's-KeyR'], ['Kidney Shot', 's-KeyF'], ['Thistle Tea', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Vanish', 'Digit5'], ['', 's-Digit5'], ['Find Herbs', 's-WU'], ['Goblin Sapper Charge', 'WU'],
@@ -56,7 +56,7 @@ G.SPECS.subtlety = {
   sim(g, { deal, roll, units, raid, me }) {
     const crit = (name) => (!hyjal() ? G.boss && G.boss.enc === 1084 ? .28 : .255 : name === 'Rupture' || name === 'Garrote' ? .3 : .34) + G.kitCrit(g.P), might = (name) => (1 + G.kitMight(g.P)) * (name ? hits(name === 'Rupture' || name === 'Garrote') : 1);
     const windfury = (u) => { if (!g.windfury() || Math.random() >= .25) return; const big = Math.random() < crit() + .05; deal(u, 326 * hits() * roll() * (big ? 2 : 1), 'Windfury Totem', { extra: true, big }); };
-    const poison = (u) => { if (Math.random() < .13) { const big = Math.random() < .13; deal(u, 124 * hits(1) * roll() * (big ? 1.5 : 1), 'Instant Poison VI', { big, extra: true }); } if (Math.random() < .3) { const w = g.wounds[u]; w.deadly = { n: Math.min(5, (w.deadly ? w.deadly.n : 0) + 1), to: g.t + 12, next: w.deadly ? w.deadly.next : g.t + 3, from: g.t }; } };
+    const poison = (u) => { if (Math.random() < .13) { const big = Math.random() < .13 + G.sure(g.P); deal(u, 124 * hits(1) * roll() * (big ? 1.5 : 1), 'Instant Poison VI', { big, extra: true }); } if (Math.random() < .3) { const w = g.wounds[u]; w.deadly = { n: Math.min(5, (w.deadly ? w.deadly.n : 0) + 1), to: g.t + 12, next: w.deadly ? w.deadly.next : g.t + 3, from: g.t }; } };
     Object.assign(g, {
       deathMark(n, cap) { g.act(); g.wounds[g.P.foe].mark = { from: g.t, to: g.t + 6, n, sum: 0, cap: cap * (hyjal() ? 1.025 : 1) * (g.P.buffs["Elune's Light"] ? 1.08 : 1) * might() }; },
       spent() { g.P.points = Math.random() < .6 ? 1 : 0; }, // Ruthlessness

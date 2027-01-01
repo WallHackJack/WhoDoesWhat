@@ -37,8 +37,8 @@ G.paladinSpells = () => ({
   'Holy Wrath': { icon: 'spell_holy_auraoflight', cost: 480, cd: 60, cast: 2, about: '814 Holy damage to all undead and demons within 20 yards. Casting it starts the wait for your next swing over.', use: (g) => { for (const u of g.foes()) if (G.unholy(u) && g.far(u.i) < 20 + u.reach * .85) g.pal.hit('Holy Wrath', { u: u.i, sure: true, times: 1.5 }); } },
   [COMMAND]: seal(COMMAND, 17528, 185), [RIGHT]: seal(RIGHT, 12809, 177), [CRUSADE]: seal(CRUSADE, 20303, 140), [WISDOM]: seal(WISDOM, 20355, 178), [LIGHT]: seal(LIGHT, 20340, 178),
   'Hammer of Justice': { art: 10308, cost: 86, cd: 60, foe: 1, far: 10, immune: 1, holds: 6 },
-  'Flash of Light': { icon: 'spell_holy_flashheal', cost: 123, cast: 1.5, hush: 1, about: 'Heals you for about 550.', use: (g) => g.heal(550 * g.roll(), 'Flash of Light') },
-  'Holy Light': { art: 10329, cost: 510, cast: 2.5, hush: 1, about: 'Heals you for about 1,650.', use: (g) => g.heal(1650 * g.roll(), 'Holy Light') },
+  'Flash of Light': { icon: 'spell_holy_flashheal', cost: 123, cast: 1.5, hush: 1, about: 'Heals you for about 550.', use: (g) => g.heal(550 * g.roll() * (g.P.sure ? 1.5 : 1), 'Flash of Light') },
+  'Holy Light': { art: 10329, cost: 510, cast: 2.5, hush: 1, about: 'Heals you for about 1,650.', use: (g) => g.heal(1650 * g.roll() * (g.P.sure ? 1.5 : 1), 'Holy Light') },
   'Lay on Hands': { art: 10310, cd: 1200, hush: 1, about: 'Heals you completely. Takes all your mana and gives back 550.', use: (g) => { g.heal(g.P.max, 'Lay on Hands'); g.P.mana = 0; g.give('mana', 550); } },
   'Divine Shield': { art: 1020, cost: 95, cd: 300, hush: 1, fearless: 1, needs: forbidden, use: (g) => { g.buff('Divine Shield', 12); g.pal.forbear(); g.pal.freed(true); } },
   'Blessing of Protection': { art: 10278, cost: 60, cd: 180, hush: 1, needs: forbidden, about: 'No weapon can hurt you for 10 seconds, but you can\'t swing or strike either. Cannot be used with Forbearance.', use: (g) => { g.buff('Blessing of Protection', 10); g.pal.forbear(); } },
@@ -102,7 +102,7 @@ G.paladinRules = (g, T, { deal, miss, units, raid, me }) => {
   // ---- the swing ----
   const quick = () => (g.P.seal === CRUSADE ? 1.4 : 1);
   const swing = (k, u) => {
-    W.every = T.speed / quick(); if (slip(u, 'Melee')) return true; const q = any(), glance = q < .42, big = !glance && q < .42 + crit(); // one roll, as in game
+    W.every = T.speed / quick(); if (slip(u, 'Melee')) return true; const q = any(), glance = !g.P.sure && q < .42, big = !glance && q < .42 + crit(); // one roll, as in game
     deal(u, T.hit.Melee * might() * (.92 + any() * .16) * (glance ? .63 : big ? 2.07 : 1) * (g.P.seal === CRUSADE ? 1.1 / 1.4 : 1), 'Melee', { big }); grows(big); struck(u); swung(u); return true;
   };
   const shut = () => on('Blessing of Protection');

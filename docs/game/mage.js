@@ -30,7 +30,7 @@ const might = (g) => M.raid * (on(g, 'Arcane Power') ? 1.3 : 1) * (on(g, 'Eureka
 const hit = (g, u, name, school, base, share, o = {}) => {
   const T = g.talents, hot = o.hot || might(g), sp = o.sp || power(g);
   if (!o.sure && Math.random() < M.miss) { g.miss(u, name, 'Resist'); return false; }
-  const big = Math.random() < T.crit(school, name), n = (base + share * sp) * hot * (.92 + Math.random() * .16) * (big ? T.big(school) : 1);
+  const big = Math.random() < T.crit(school, name) + G.sure(g.P), n = (base + share * sp) * hot * (.92 + Math.random() * .16) * (big ? T.big(school) : 1);
   g.deal(u, n, name, { big, tick: !!o.tick });
   if (Math.random() < T.clear * (o.part || 1)) g.buff('Clearcasting', 15);
   if (school === FIRE && big && T.ignite) { const w = g.wounds[u], q = w.ignite, left = q ? q.n * Math.round((q.to - q.next) / 2 + 1) : 0; w.ignite = { name: 'Ignite', art: 11682, from: g.t, to: g.t + 4.05, next: g.t + 2, every: 2, n: (left + n * T.ignite) / 2 }; }
@@ -82,7 +82,7 @@ G.mageFight = {
     for (const q of g.flight) { const u = g.F.units[q.u]; if (!g.up(u)) { q.done = true; continue; } const p = g.state(u, t), d = Math.hypot(p.x - q.x, p.z - q.z), s = q.speed * g.dt; q.k = 1 - d / (q.far || 1); if (d <= s + u.reach * .5) { q.done = true; q.land(q.u); } else { q.x += (p.x - q.x) / d * s; q.z += (p.z - q.z) / d * s; } }
     g.flight = g.flight.filter((q) => !q.done); g.rings = g.rings.filter((q) => t - q.t < .5);
     for (const q of g.fires) if (t >= q.next) { q.next += 2; for (const u of g.foes()) { const p = g.state(u, t); if (Math.hypot(p.x - q.x, p.z - q.z) < q.r + u.reach * .85) g.deal(u.i, (83 + .02 * q.sp) * q.hot, 'Flamestrike', { tick: true }); } } g.fires = g.fires.filter((q) => t - q.t < 8.05);
-    g.wounds.forEach((w, u) => { for (const k of ['ignite', 'pyro']) { const q = w[k]; if (!q) continue; if (t >= q.next && t <= q.to) { q.next += q.every; if (g.up(g.F.units[u])) { const big = k === 'pyro' && Math.random() < g.talents.crit(FIRE, ''); g.deal(u, q.n * (big ? 1.5 : 1), q.name, { tick: true, big }); } } if (t > q.to) delete w[k]; } });
+    g.wounds.forEach((w, u) => { for (const k of ['ignite', 'pyro']) { const q = w[k]; if (!q) continue; if (t >= q.next && t <= q.to) { q.next += q.every; if (g.up(g.F.units[u])) { const big = k === 'pyro' && Math.random() < g.talents.crit(FIRE, '') + G.sure(g.P); g.deal(u, q.n * (big ? 1.5 : 1), q.name, { tick: true, big }); } } if (t > q.to) delete w[k]; } });
   },
   // Spells in the air and circles on the floor.
   draw(g, t, ctx, { glow, marks }) {
@@ -97,7 +97,7 @@ const LOOKS = { 'Arcane Missiles': { color: '#c77dff', also: '#ff8af0', size: .9
 // Put to use by the spec's file.
 // What the spec's sim(g, s) gives back, but for casts and mana (caster.js).
 G.mageRules = (g, T) => { const F = G.mageFight; g.talents = T; return {
-  crit: (name) => T.crit(0, name), calm: T.calm, paid: (a) => F.paid(g, a), after: (a) => F.cast(g, a), might: () => might(g), reset: (P) => F.reset(g, P), tick: (t) => F.tick(g, t),
+  crit: (name) => T.crit(0, name) + G.sure(g.P), calm: T.calm, paid: (a) => F.paid(g, a), after: (a) => F.cast(g, a), might: () => might(g), reset: (P) => F.reset(g, P), tick: (t) => F.tick(g, t),
   // Mana Shield takes what is physical, two mana a point.
   guard(n, by) { const P = g.P, b = P.buffs['Mana Shield']; if (!b || !/^(Melee|Fan of Knives|Forceful Kick|Snowlder Toss|Stalagmite Upheaval|Furious Smash|Crystal Breaker)$/.test(by)) return n; const q = Math.min(n, P.ward, P.mana / 2); P.ward -= q; P.mana -= q * 2; if (P.ward < 1 || P.mana < 1) delete P.buffs['Mana Shield']; return n - q; },
 }; };

@@ -493,7 +493,7 @@ WDW.COOLDOWNS = [["Elune's Light", 180], ['Eureka!', 120], ['Power Infusion', 18
   ['Bestial Wrath', 120, 18], ['Rage of the Farseer', 180], ['Lightning Mastery', 120], ["Nature's Swiftness", 180], ['Mana Tide Totem', 300, 12], ['Innervate', 360],
   ['Blade Flurry', 120], ['Cold Blood', 180], ['Adrenaline Rush', 300], ['Vanish', 210], ['Premeditation', 120], ['Evasion', 210], ['Arcane Power', 180], ['Presence of Mind', 180],
   ['Evocation', 480], ['Death Wish', 180], ['Recklessness', 1800], ['Last Stand', 180, 20], ['Shield Wall', 900], ['Divine Favor', 120], ["Templar's Bulwark", 280], ['Barkskin', 60],
-  ['Analyzing Weaknesses', 360], ['Eye of the Beast', 330], ['Serenity', 360], ['Damage Sigmoid', 300], ['Burst of Knowledge', 360], ["Blackhand's Breadth", 300]]
+  ['Analyzing Weaknesses', 360], ['Eye of the Beast', 330], ['Serenity', 360], ['Damage Sigmoid', 300], ['Burst of Knowledge', 360], ['Juju Flurry', 60] /* only /game has it: no log does */, ["Blackhand's Breadth", 300]]
   .map(([name, cooldown, window]) => ({ name, saved: SAVED.includes(name), spells: [name], cooldown, window, lasts: [name], resets: ['Vanish', 'Premeditation', 'Evasion'].includes(name) ? ['Preparation'] : [] }));
 // The ones that are a raider's own business: not on the page for the whole raid.
 WDW.SMALL_COOLDOWNS = ['Vanish', 'Premeditation', 'Evasion', 'Amplify Curse', 'Inner Focus', 'Presence of Mind', 'Evocation', 'Barkskin'];
