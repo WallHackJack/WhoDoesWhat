@@ -10,9 +10,9 @@ const A = { ...G.hunterSpells(),
 const WATCH = [['Aimed Shot', 'Sniper Shot', 'Arcane Shot', 'Serpent Sting', 'Rapid Fire', "Elune's Light", 'Quick Shots', 'Rapid Killing'], ['Feign Death', 'Explosive Trap', 'Volley', "Hunter's Mark", 'Freezing Trap', 'Disengage', "Blackhand's Breadth", 'Demonic Rune']];
 // Nobody's own layout: what is pressed most is round W, A, S and D and on the side buttons, as on the rogue's bars (rogue.js says how keys are written).
 const BARS = [
-  ['Raptor Strike', 's-KeyQ'], ['Concussive Shot', 's-KeyE'], ['Wing Clip', 's-KeyR'], ['Freezing Trap', 's-KeyF'], ['Frost Trap', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['Immolation Trap', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Auto Shot', 'Digit5'], ['Tranquilizing Shot', 's-Digit5'], ['Trueshot Aura', 's-WU'], ['Goblin Sapper Charge', 'WU'],
+  ['Raptor Strike', 's-KeyQ'], ['Concussive Shot', 's-KeyE'], ['Wing Clip', 's-KeyR'], ['Freezing Trap', 's-KeyF'], ['Frost Trap', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['Immolation Trap', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Auto Shot', 'Digit5'], ['Tranquilizing Shot', 's-Digit5'], ['', 's-WU'], ['Goblin Sapper Charge', 'WU'],
   ['Serpent Sting', 'KeyQ'], ['Arcane Shot', 'KeyE'], ['Sniper Shot', 'KeyR'], ['Multi-Shot', 'KeyF'], ['Aimed Shot', 'Digit1'], ['Feign Death', 'Digit2'], ["Hunter's Mark", 'Digit3'], ['Explosive Trap', 'Digit4'], ['', 's-M5'], ['Aimed Shot', 'M5'], ['', 's-M3'], ['Sniper Shot', 'M3'],
-  ['Rapid Fire', 'KeyZ'], ['', 's-KeyZ'], ["Elune's Light", 'KeyC'], ['Aspect of the Hawk', 's-KeyC'], ['Volley', 'KeyV'], ['Aspect of the Cheetah', 's-KeyV'], ['Disengage', 'KeyB'], ['', 's-KeyB'], ['Serpent Sting', 's-M4'], ['Arcane Shot', 'M4'], ['', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
+  ['Rapid Fire', 'KeyZ'], ['', 's-KeyZ'], ["Elune's Light", 'KeyC'], ['', 's-KeyC'], ['Volley', 'KeyV'], ['Aspect of the Cheetah', 's-KeyV'], ['Disengage', 'KeyB'], ['', 's-KeyB'], ['Serpent Sting', 's-M4'], ['Arcane Shot', 'M4'], ['', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
   ['Major Mana Potion', ''], ['Demonic Rune', ''], ['Major Frenzy Potion', ''], ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['', ''], ['', ''],
 ];
 
