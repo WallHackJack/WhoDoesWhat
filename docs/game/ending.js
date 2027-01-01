@@ -1,7 +1,7 @@
 // The end of a fight: the site's own report on the player, in small. The page of the report (../tempo.js) and all it needs is read into a frame of its own, so that neither its looks nor its names meet the game's,
 // and only once a fight is over (its files are fetched ahead, which costs the fight nothing). What the report draws is kept as it is and only put closer together:
-//   the mega bar on top = the grade over time with the mechanics, the luck and the rewinds on it, every big cooldown in one strip, and the Death Marks (for the other specs their hardest hits), all on the same clock as
-//   the rows of the rotation under it. So a row or a rule changed on the site is changed here too. grade.js says what happened (X.report).
+//   the mega bar on top = the grade over time with the mechanics, the luck and the rewinds on it, every big cooldown in one strip, and the Death Marks (for the other specs their hardest hits), all on the same clock;
+//   under it the three things to do better. Everything else the report has (each ability's row, the healing, what every point was for) is only in the full one (report.js): Jack wants this one simple. grade.js says what happened (X.report).
 (function (G) {
 'use strict';
 const FILES = G.REPORT.files, LOOKS = [...G.REPORT.looks, 'game/ending.css'], WHO = 'You', LEFT = 262, SIDE = 340; // LEFT: what stands before and after the bars, as in ending.css
@@ -68,7 +68,7 @@ G.ending = (g, grade, death, hud) => {
     const shown = strips.filter((s) => s.to.length).map((s) => s.e), big = row('big', ['Cooldowns'], left, ...(shown.length ? shown : [strips[0].e]));
 
     // ---- the big moments: Death Marks as the report draws them, else the hardest hits ----
-    let turns = lanes(/^(Rotation|Casts)/); const marks = turns.find((l) => l.querySelector('.track.blocks') && rep.sheet.strikes.caps), number = (e, n) => e.append(el('b', 'num', n >= 1000 ? (n / 1000).toFixed(1) + 'k' : whole(n))); let moments;
+    const marks = lanes(/^(Rotation|Casts)/).find((l) => l.querySelector('.track.blocks') && rep.sheet.strikes.caps), number = (e, n) => e.append(el('b', 'num', n >= 1000 ? (n / 1000).toFixed(1) + 'k' : whole(n))); let moments;
     if (marks) { const all = rep.sheet.strikes.all(rep.look), bars = [...marks.querySelectorAll('.block')], best = all.map((m, i) => [m.burst || 0, i]).sort((a, b) => b[0] - a[0]).slice(0, 5), used = []; for (const [n, i] of best) if (n && used.every((k) => Math.abs(all[k].t - all[i].t) * px > 36)) { used.push(i); number(bars[i], n); } moments = marks; }
     else {
       const some = [], heals = !!(M && M.mine && G.spec.role === 'healer'); for (const b of said.blows.filter((b) => b.n >= 1).sort((a, b) => b.n - a.n)) { if (some.length < 16 && some.every((q) => Math.abs(q.t - b.t) * px > 31)) some.push(b); } const most = Math.max(...some.map((b) => b.n), 1), box = el('div', 'track blocks');
@@ -77,12 +77,11 @@ G.ending = (g, grade, death, hud) => {
     }
     moments.classList.add('moments');
     if (rep.pace.some((n) => n > 0)) { const top = Math.max(...rep.pace), l = rep.pace.map((n, t) => `L${(Math.min(t + .5, seconds) / seconds * 1000).toFixed(1)},${(100 - n / top * 100).toFixed(1)}`).join(''); moments.querySelector('.track').prepend(svg('svg', { viewBox: '0 0 1000 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { class: 'pace', d: `M0,100${l}L1000,100Z` }))); }
-    turns = turns.filter((l) => l !== marks && l.querySelector('.label').textContent !== 'Damage');
 
     // ---- around it ----
     const top = heading(W, said, [...head.querySelectorAll('.medals li')].map((m) => ({ kind: 'medal', title: m.firstChild.textContent, line: m.lastChild.textContent })));
-    const fixes = [...said.tips.map((s) => el('li', '', s)), ...head.querySelectorAll('.fixes li')].slice(0, said.tips.length ? 3 : 2), list = head.querySelector('.marks'), heals = boxes.find((b) => b.matches('.heals')); if (heals) { heals.classList.remove('wide'); for (const e of [...heals.children].slice([...heals.children].findIndex((e, i) => i && e.matches('h5')))) e.remove(); }
-    return el('article', 'mini', top, timed(rep.look, ...(past.length ? [row('grade', [coin], [], chart)] : []), big, moments, ...turns), ...(heals ? [heals] : []), ...(fixes.length ? [el('ol', 'first', ...fixes)] : []), ...(list ? [list] : []));
+    const fixes = [...said.tips.map((s) => el('li', '', s)), ...head.querySelectorAll('.fixes li')].slice(0, 3);
+    return el('article', 'mini', top, timed(rep.look, ...(past.length ? [row('grade', [coin], [], chart)] : []), big, moments), ...(fixes.length ? [el('section', 'next', el('h5', '', 'Next time'), el('ol', 'first', ...fixes))] : []));
   }
 
   const whole = (n) => Math.round(n).toLocaleString('en-US');
@@ -127,9 +126,9 @@ G.ending = (g, grade, death, hud) => {
       const d = frame.contentDocument, root = d.getElementById('tempo'), fit = () => {
         // As large as it goes: the first size that fits, and what is left over goes to the charts. On a narrow window the right side comes under the rest.
         const { width, height } = box.getBoundingClientRect(), beside = width >= 940, side = beside ? Math.min(SIDE, width * .27) : 0, room = width - side, page = draw(W, Math.max(200, room > 620 ? room - LEFT : room - 40)); if (!page) return false;
-        const down = death.report(1), left = Math.floor((beside ? height : 700) - 24 - 60), rows = down ? Math.max(3, Math.min(14, Math.floor((left - 100 - 11 * 22) / 25))) : 0, most = down ? 10 : Math.max(5, Math.min(25, Math.floor(left / 22))), aside = W.el('aside', '', ...(down ? [killed(W, rows)] : []), meter(W, most, Math.min(14, Math.floor((left - (down ? 108 + rows * 25 : 0) - Math.min(most, g.F.raid.length) * 22 - 75) / 22))));
+        const down = death.report(1), left = Math.floor((beside ? height : 700) - 24 - 60), rows = down ? Math.max(3, Math.min(6, Math.floor((left - 100 - 11 * 22) / 25))) : 0, most = Math.max(5, Math.min(10, Math.floor(left / 22))), aside = W.el('aside', '', ...(down ? [killed(W, rows)] : []), meter(W, most, Math.min(6, Math.floor((left - (down ? 108 + death.report(rows).rows.length * 25 : 0) - Math.min(most, g.F.raid.length) * 22 - 75) / 22))));
         d.documentElement.style.setProperty('--side', side + 'px'); root.replaceChildren(page, aside); root.className = beside ? 'beside' : '';
-        for (const c of ['roomy', '', 'tight', 'tight tighter']) { d.documentElement.className = c; d.documentElement.style.setProperty('--grow', '0px'); if (page.scrollHeight <= height) break; } const spare = height - page.getBoundingClientRect().height; if (beside && spare > 0) d.documentElement.style.setProperty('--grow', Math.min(460, spare) + 'px'); return true; };
+        for (const c of ['roomy', '', 'tight', 'tight tighter']) { d.documentElement.className = c; d.documentElement.style.setProperty('--grow', '0px'); if (page.scrollHeight <= height) break; } const spare = height - page.getBoundingClientRect().height; if (beside && spare > 0) d.documentElement.style.setProperty('--grow', Math.min(600, spare) + 'px'); return true; };
       if (!fit()) return hide(); again = fit; box.className = 'on';
     } catch (e) { console.error(e); hide(); }
   }
