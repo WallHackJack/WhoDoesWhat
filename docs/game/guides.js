@@ -142,10 +142,10 @@ G.GUIDES = {
     gist: 'Never hold up an Auto Shot, and always have a shot going in between.',
     opener: [["Hunter's Mark", 'before the pull'], ['Sniper Shot', 'at 3 seconds'], 'pull', ['Rapid Fire'], ["Elune's Light", 'and potion'], ['Serpent Sting'], ['Aimed Shot'], ['Arcane Shot']],
     steps: [
-      ['Auto Shot', 'Goes on by itself. Stand still while the bar over your mana is in the red, and walk right after a shot.'],
+      ['Auto Shot', 'Goes on by itself. Stand still while its blue cast bar is up, and walk right after a shot.'],
       ["Hunter's Mark", 'Nobody\'s is on the boss.'],
       ['Serpent Sting', 'It ran out. It also brings mana back for 15 seconds.'],
-      ['Aimed Shot', 'Ready. Auto Shots go on while you cast it.'],
+      ['Aimed Shot', 'Ready. Begin it right after an Auto Shot: the next one waits until you are done.'],
       ['Arcane Shot', 'Ready, or while you have to walk.'],
       ['Sniper Shot', 'The other two are cooling down and you can stand still.'],
     ],
@@ -156,7 +156,7 @@ G.GUIDES = {
       ['Major Mana Potion', '2,250 mana missing and no Frenzy Potion planned: they share a cooldown.'],
       ['Feign Death', 'The boss turns to you, or his tank just lost him. Get up by moving.'],
     ],
-    never: ['Stand within 8 yards of the boss. Nothing can be shot from there.', 'Walk during the red part of the Auto Shot bar without having to.', 'Renew Serpent Sting before it has run out.'],
+    never: ['Stand within 8 yards of the boss. Nothing can be shot from there.', 'Begin Aimed or Sniper Shot when an Auto Shot is less than about a second away. Arcane Shot fits there.', 'Walk while Auto Shot is being cast without having to. It tries again half a second later.', 'Renew Serpent Sting before it has run out.'],
     area: [['Explosive Trap', 'Where they will walk. It lies at your feet.'], ['Multi-Shot', 'Instead of Aimed Shot from two targets on. They share a cooldown.'], ['Volley', 'Three or more that stand still.']],
   },
   holy: {
