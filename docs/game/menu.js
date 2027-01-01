@@ -2,8 +2,12 @@
 (function (G) {
 'use strict';
 const KEEP = 'wdw.game', $ = (id) => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-// Bosses to come, in the order of their raids.
-const LATER = [[3483, 'Well of Sorrow'], [3484, 'Amethrax'], [3485, 'Torment of the Sayaad'], [3486, 'Elder Tangleclaw'], [3487, "Del'lynar Songwood"], [3488, 'Umbrinoth'], [3489, 'Khalith the Dreadspinner'], [3337, 'Bandalar, Summit Guardian'], [3338, 'Old Gloomlurker'], [3339, 'Time-Lost Battalion'], [3340, 'Sylvestris and Stormwraith'], [3341, 'Priestess of the Eclipse'], [3342, "The Restoration of Ala'ro"], [3343, 'Tracker Stillwind'], [3344, 'Ancient of Decay'], [3345, 'Gharalis the Abyssal'], [3346, 'Kathris the Haunted'], [3347, 'Council of Thorns'], [3348, 'Nythus the Dreambound'], [3349, 'The Wild King'], [1084, 'Onyxia']];
+// The raids with their bosses in order, by encounter. Those with a file of their own (G.BOSSES) can be played, the rest wait in their place with a padlock. A boss of no raid here makes a group of its own, by its `raid`.
+const RAIDS = [
+  ['Barrow Deeps', [[3483, 'Well of Sorrow'], [3491, 'Chillhowl'], [3489, 'Khalith the Dreadspinner'], [3484, 'Amethrax'], [3486, 'Elder Tangleclaw'], [3485, 'Torment of the Sayaad'], [3487, "Del'lynar Songwood"], [3488, 'Umbrinoth'], [3490, 'Sonya Darkhallow']]],
+  ["Onyxia's Lair", [[1084, 'Onyxia']]],
+  ['Hyjal Summit', [[3337, 'Bandalar, Summit Guardian'], [3338, 'Old Gloomlurker'], [3345, 'Gharalis the Abyssal'], [3346, 'Kathris the Haunted'], [3341, 'Priestess of the Eclipse'], [3342, "The Restoration of Ala'ro"], [3343, 'Tracker Stillwind'], [3344, 'Ancient of Decay'], [3339, 'Time-Lost Battalion'], [3340, 'Sylvestris and Stormwraith'], [3347, 'Council of Thorns'], [3348, 'Nythus the Dreambound'], [3349, 'The Wild King']]],
+];
 const icon = (cls, spec) => `../art/icons/${WDW.CLASSES[cls].specs[spec]}.webp`, img = (src) => Object.assign(el('img'), { src, alt: '', draggable: false });
 
 // Shows it and waits for Pull: { pull, me, how }
@@ -12,8 +16,12 @@ G.menu = async (load) => {
   const save = () => { try { localStorage.setItem(KEEP, JSON.stringify(kept)); } catch (_) { } };
 
   // ---- the bosses ----
-  for (const B of Object.values(G.BOSSES)) { const l = el('label'), r = Object.assign(el('input'), { type: 'radio', name: 'boss', value: B.id }); r.setAttribute('aria-label', B.name); l.title = B.name; l.append(r, img(B.face || `../art/bosses/${B.enc}.webp`)); $('open-bosses').append(l); }
-  for (const [enc, name] of LATER) if (!Object.values(G.BOSSES).some((B) => B.enc === enc)) { const l = el('span', 'locked'); l.title = `${name}: locked`; l.append(img(`../art/bosses/${enc}.webp`)); $('later-bosses').append(l); }
+  const open = Object.values(G.BOSSES), raids = RAIDS.map(([name, list]) => [name, list.map(([enc, name]) => open.find((B) => B.enc === enc) || { enc, name, locked: true })]), placed = new Set(raids.flatMap((r) => r[1]));
+  for (const B of open) if (!placed.has(B)) { const r = raids.find((q) => q[0] === B.raid); if (r) r[1].push(B); else raids.push([B.raid, [B]]); }
+  for (const [name, list] of raids) {
+    const box = el('div', list.length > 9 ? 'raid long' : 'raid'), row = el('div'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', name); box.append(el('h3', '', name), row); $('bosses').append(box);
+    for (const B of list) { const l = el(B.locked ? 'span' : 'label', B.locked ? 'locked' : ''); l.title = B.name + (B.locked ? ': locked' : ''); if (!B.locked) { const r = Object.assign(el('input'), { type: 'radio', name: 'boss', value: B.id }); r.setAttribute('aria-label', B.name); l.append(r); } l.append(img(B.face || `../art/bosses/${B.enc}.webp`)); row.append(l); }
+  }
 
   // ---- the specs: those in G.SPECS can be played ----
   G.use(kept.spec || 'subtlety');
