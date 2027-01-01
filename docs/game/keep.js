@@ -2,7 +2,7 @@
 (function (G) {
 'use strict';
 // What of the site a report needs, in this order: for the small one (ending.js) and the full one (report.js)
-G.REPORT = { files: ['items.js', 'bosses.js', 'classes.js', 'fights.js', 'lanes.js', 'spells.js', 'abilities.js', 'marks.js', 'sheets.js', 'specs.js', 'tips.js', 'tooltip.js', 'report.js', 'mechanics.js', 'tempo.js'], looks: ['style.css', 'tempo.css', 'mechanics.css'] };
+G.REPORT = { files: ['items.js', 'bosses.js', 'classes.js', 'fights.js', 'lanes.js', 'spells.js', 'abilities.js', 'marks.js', 'sheets.js', 'specs.js', 'tips.js', 'tooltip.js', 'report.js', 'mechanics.js', 'worth.js', 'tempo.js'], looks: ['style.css', 'tempo.css', 'mechanics.css'] };
 
 const STORE = 'fights', MOST = 12;
 const open = () => new Promise((ok, no) => { const q = indexedDB.open('wdw-game', 1); q.onupgradeneeded = () => q.result.createObjectStore(STORE, { keyPath: 'id' }); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });

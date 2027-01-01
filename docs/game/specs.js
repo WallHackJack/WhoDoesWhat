@@ -65,6 +65,7 @@ G.KIT = {
 };
 // What those of them do to every hit: more crits, more damage.
 G.kitCrit = (P) => (P.buffs["Elune's Light"] ? .1 : 0) + (P.buffs["Blackhand's Breadth"] ? .05 : 0); G.kitMight = (P) => (P.buffs['Major Frenzy Potion'] ? .05 : 0);
+G.EFFECTS = { 'Major Frenzy Potion': { might: .05, len: 30 }, 'Mighty Rage Potion': { might: .03, rage: 60, len: 20 } }; // the same for the report's estimates (../worth.js), where the game differs from what the text says
 // Play this one.
 G.use = (id) => {
   const s = G.spec = G.SPECS[id] || Object.values(G.SPECS)[0], A = G.ABILITIES = { ...G.KIT, ...s.abilities }; for (const n in A) A[n].name = n;

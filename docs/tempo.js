@@ -1301,6 +1301,21 @@ function helpLanes(look, names) {
   });
 }
 
+// Under each row's number: the damage a second it came to over the whole fight, so that the rows and what has none add up to all of it. With a ~ it is an estimate of what a consumable or a big cooldown added (worth.js),
+// which is in the abilities' numbers already. Gives the row for the damage that has no row of its own.
+function worths(look, sheet, rows) {
+  const worth = WDW.worth(look, sheet), had = new Set(), rate = (n) => (n >= 9.95 ? whole(n) : n.toFixed(1)); if (!worth.total) return [];
+  for (const [row, bars] of rows) {
+    const names = [...new Set(bars.flatMap((bar) => [bar.name, ...bar.spells]))].filter((n) => typeof n === 'string' && !had.has(n)), cost = row.querySelector('.cost'); if (!cost) continue;
+    const mine = worth.of(names), gave = mine.n ? null : worth.gave([...names, ...bars.flatMap((bar) => bar.spells)]); if (!mine.n && !gave) continue;
+    names.forEach((n) => had.add(n));
+    const e = el('small', gave ? 'gave guess' : 'gave', `${gave ? '~' : ''}${rate(gave ? gave.dps : mine.dps)} dps`); cost.append(e);
+    WDW.tip(e, gave ? { name: `${bars[0].name}: about ${rate(gave.dps)} DPS`, line: `${gave.line}. An estimate, and already in the abilities' own numbers, so don't add it to them` } : { name: `${bars[0].name}: ${rate(mine.dps)} DPS`, line: `${whole(mine.n)} damage over the whole fight, ${percent(mine.share)} of all you did` });
+  }
+  const rest = worth.rest([...had]); if (!rest.length) return [];
+  const sum = rest.reduce((s, [, n]) => s + n, 0), list = el('div', 'others', ...rest.map(([name, n]) => { const face = WDW.spellPicture(name, 18); return el('span', '', face || '', `${name} `, el('b', '', rate(n))); }));
+  const row = lane('Everything else', `${rate(sum)} dps`, list, 'Damage a second of what has no row of its own. With the rows above it makes all of the damage'); row.classList.add('rest'); return [row];
+}
 function raiderFight(raider, index) {
   const { who, sheet, pulls } = raider, { detail } = shown.pulls[index], look = WDW.look(detail, who), grade = pulls[index];
   // Whether area damage has a say in this sheet's grade (specs.js).
@@ -1318,7 +1333,8 @@ function raiderFight(raider, index) {
   const drawn = sheet.bars.filter((bar) => has(bar) && !(bar.by === 'anyone' && helps.includes(bar.name)) && !(sheet.melee && bar.on === 'raid') && ((bar.on !== 'self' && !bar.maybe) || (bar.out && !bar.told) || (bar.told && look.detail[bar.told][look.who] !== undefined) || look.up(bar.spells, bar.on, 'anyone').length));
   // Rows that show their own hits need none drawn for them.
   const low = (sheet.strikes && sheet.strikes.low) || drawn.some((bar) => (bar.volley || bar.crowd) && struck(bar));
-  const draws = (bar) => (isUnread(look, bar) ? crossed(drawsIt(bar), String(look.casts(bar.spells).filter((c) => c.t >= 0).length || '')) : drawsIt(bar));
+  const valued = [], value = (row, ...bars) => { valued.push([row, bars]); return row; }; // which row is whose, for what each was worth
+  const draws = (bar) => value(isUnread(look, bar) ? crossed(drawsIt(bar), String(look.casts(bar.spells).filter((c) => c.t >= 0).length || '')) : drawsIt(bar), bar);
   const drawsIt = (bar) =>
     (bar.volley ? volleyLane(look, bar) : bar.crowd ? crowdLane(look, bar) : low && struck(bar) ? lowLane(look, sheet, bar) : bar.ground ? groundLane(look, bar) : bar.cures ? curesLane(look, bar) : bar.freed ? freedLane(look, bar) : bar.cooldown ? pressedLane(look, bar) : bar.ticks ? ticksLane(look, bar) : keptLane(look, bar.on === 'self' ? { ...bar, by: 'anyone' } : bar, bar.on, bar.proc ? look.spans : within, grade && grade.marks.find((m) => m.name === bar.name)));
   // A proc goes in the row of what it is for, where that has one.
@@ -1361,6 +1377,9 @@ function raiderFight(raider, index) {
   const did = WDW.mechanicLanes(look, who), mechanics = part('Boss mechanics', did);
   big.push(...crusaderLane(look, sheet));
   const box = (...lanes) => (lanes.length ? [el('div', 'graded wide', timed(look, ...lanes))] : []);
+  if (strikes.length) value(strikes[0], { name: strike, spells: [strike], struck: true });
+  const blasts = blastLane(look); if (blasts.length) value(blasts[0], { name: 'Explosives', spells: WDW.BLASTS.map((id) => (WDW.SPELLS[id] || [])[1]).filter(Boolean) });
+  const other = healer || rail ? [] : worths(look, sheet, valued);
 
   const first = grade && fixes(grade, 3);
   const others = pulls.map((g, i) => (g && i !== index ? { g, look: WDW.look(shown.pulls[i].detail, who) } : null)).filter(Boolean);
@@ -1379,8 +1398,8 @@ function raiderFight(raider, index) {
   ...WDW.readyPanel(sheet, detail, who),
   ...(sheet.opener ? [openerStrip(look, sheet, others.map((o) => o.look))] : [])),
   ...(healer ? healingBox(look) : []),
-  ...box(...part('Big cooldowns', [...big, ...used]), ...part('Special', blastLane(look)), ...part('Raid buffs', near), ...part('Boss debuffs', help)),
-  el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(!healer && (look.focus.some((f) => !f.brief && f.unit) || WDW.visitsOf(detail).length) ? whoseLane(look, WDW.visitsOf(detail).length ? 'Who to be on. Point at a stretch for more.' : 'What is kept on a target is judged on this one, with a few seconds to get to the next.') : []), ...(healer ? [] : [damage]), ...energy, ...(sheet.melee ? meleeLane(look) : []), ...bars]), ...(sheet.className === 'Shaman' ? part('Totems', totemLanes(look)) : [])),),
+  ...box(...part('Big cooldowns', [...big, ...used]), ...part('Special', blasts), ...part('Raid buffs', near), ...part('Boss debuffs', help)),
+  el('div', 'graded wide', timed(look, ...part(healer ? 'Casts' : 'Rotation', [...(!healer && (look.focus.some((f) => !f.brief && f.unit) || WDW.visitsOf(detail).length) ? whoseLane(look, WDW.visitsOf(detail).length ? 'Who to be on. Point at a stretch for more.' : 'What is kept on a target is judged on this one, with a few seconds to get to the next.') : []), ...(healer ? [] : [damage]), ...energy, ...(sheet.melee ? meleeLane(look) : []), ...bars, ...other]), ...(sheet.className === 'Shaman' ? part('Totems', totemLanes(look)) : [])),),
   ...box(...mechanics)];
 }
 

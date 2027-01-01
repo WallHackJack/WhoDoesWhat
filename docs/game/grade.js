@@ -68,7 +68,7 @@ G.record = (g) => {
       hits: l.kept.map((h) => ({ ...h, t: sofar(h.now) })), crits: l.crits.map((h) => ({ ...h, t: sofar(h.now) })),
       ground: { [ME]: l.ground.map((q) => ({ ...q, t: sofar(q.now), last: sofar(q.last), first: q.first === undefined ? undefined : sofar(q.first) })).sort((a, b) => a.t - b.t) },
       gains: l.gains.map((q) => ({ ...q, t: sofar(q.now) })), auras: [...l.auras.map((a) => ({ on: a.on, by: a.by, spell: a.spell, from: a.from, to: Math.min(T, a.to ?? a.ends), steps: [[a.from, 1]] })), ...(g.plan.nights || []).filter((q) => q.t < T).map((q) => ({ on: ME, by: guid(0), spell: 1, from: q.t, to: Math.min(q.e, T), steps: [[q.t, 1]] }))].filter((a) => a.from < T),
-      tally: { [ME]: { damage: l.tally } }, dps: { [ME]: l.dps }, deaths: l.dead && l.dead.t < T ? [l.dead] : [] };
+      effects: G.spec.cls === 'Mage' ? undefined : G.EFFECTS, tally: { [ME]: { damage: l.tally } }, dps: { [ME]: l.dps }, deaths: l.dead && l.dead.t < T ? [l.dead] : [] };
     // what the raid keeps on the enemies from the first second on (g.given), but for the player's own Judgement of Wisdom above
     if (g.given.whole) for (const i of l.units.keys()) for (const q of g.given(i)) if (q.name !== 'Judgement of Wisdom') { const id = idOf(q.name); x.spells[id] = l.spells[id]; x.auras.push({ on: guid(i), by: 'The raid', spell: id, from: 0, to: T, steps: [[0, q.n || 1]] }); }
     if (own.detail) own.detail(x, l); return WDW.wholeDetail(x);
