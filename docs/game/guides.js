@@ -138,6 +138,27 @@ G.GUIDES = {
     never: ['Pyroblast with fewer than three Heating Up, unless Presence of Mind is on.', 'Fire Blast at three stacks. The new one is wasted.', 'Stand still without casting.'],
     area: [['Flamestrike', 'Once, before they reach you.'], ['Arcane Explosion', 'In the middle of them, again and again.']],
   },
+  affliction: {
+    gist: 'Keep Corruption, Bane of Agony and Siphon Life on the boss, and channel Wrack in between.',
+    opener: [['Shadow Bolt', 'at 3 seconds'], 'pull', ['Curse of the Elements'], ['Amplify Curse', 'just before'], ['Bane of Agony'], ['Corruption'], ['Siphon Life'], ['Superior Spellblasting Potion', 'and trinket'], ['Wrack']],
+    steps: [
+      ['Curse of the Elements', 'It isn\'t on the boss. It lasts five minutes.'],
+      ['Bane of Agony', 'It ran out. Never early: it hits hardest in its last eight seconds.'],
+      ['Corruption', 'It ran out. You can press it while you run.'],
+      ['Siphon Life', 'It ran out. It heals you too.'],
+      [['Shadow Trance', 'Shadow Bolt'], 'Shadow Trance is up: Shadow Bolt takes no time to cast.'],
+      ['Life Tap', 'Nearly out of mana, or you have to run and nothing has run out.'],
+      ['Wrack', 'All else is running. It does 12% more for each of the three, and they tick twice as fast.'],
+    ],
+    big: [
+      ['Amplify Curse', 'Ready, right before Bane of Agony.'],
+      [['Superior Spellblasting Potion', 'Analyzing Weaknesses'], 'As often as they are ready.'],
+      ['Eureka!', 'Ready, best with a Shadow Trance. Only hits gain from it.'],
+      ['Demonic Rune', '1,500 mana missing.'],
+    ],
+    never: ['Let Wrack run to its end while Corruption or Bane of Agony is off.', 'Cast Shadow Bolt without Shadow Trance. Wrack does far more.', 'Life Tap when the next hit could kill you.'],
+    area: [['Corruption', 'On each of them, with Tab.'], ['Rain of Fire', 'Three or more that stand still.']],
+  },
   marksmanship: {
     gist: 'Never hold up an Auto Shot, and always have a shot going in between.',
     opener: [["Hunter's Mark", 'before the pull'], ['Sniper Shot', 'at 3 seconds'], 'pull', ['Rapid Fire'], ["Elune's Light", 'and potion'], ['Serpent Sting'], ['Aimed Shot'], ['Arcane Shot']],
