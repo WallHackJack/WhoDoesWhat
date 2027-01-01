@@ -1,6 +1,6 @@
 // Chillhowl: everything only he does (what a boss's file has to have is said in sonya.js). His times and who was hit come from the pull, the rest is worked out live.
 // Out of four pulls in three nights of logs, before a raider's resistances (they took off about an eighth):
-//   Snowlder Toss 3,535 to everybody within 5 yards of where it lands, thrown 11 yards. Two boulders 1.5 seconds apart, 15 yards a second, at raiders well away from him.
+//   Snowlder Toss 3,535 to everybody within 5 yards of where it lands, thrown 11 yards. One boulder a toss, 15 yards a second, at a raider well away from him. The log has each toss twice: he picks somebody and turns to them, and throws 1.5 seconds later.
 //   Stalagmite Upheaval: two at once, each at one raider, 10 yards a second; nothing shows whom. 1,340 to that raider, 1,675 to everybody else within 5 yards.
 //   Frigid Squall: 10 seconds, everybody within 35 yards is dragged to him at about 4.3 yards a second (3.6 if they run), and its Blizzard does 584 every 2 seconds.
 //   Furious Smash a second later: 2,977 within 20 yards, and a Snowdrift there for the rest of the fight: 1,375 after every 2 seconds in it.
@@ -56,7 +56,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     D.units = P.units.map((u, i) => (i ? { ...u, name: 'left out', hide: true } : { ...u, to: LEN + MORE, died: false, at: again(u.at, true) })); D.auras = [];
     const row = (l, t) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= t) i++; return l[i]; }, off = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
     // A boulder that hit nobody was meant for whoever he looked at: the log doesn't say.
-    const throws = done('Snowlder Toss'), landed = wrong.filter((h) => name(h) === 'Snowlder Toss'), facing = (t) => { const b = row(D.units[0].at, t); let best = 0, low = 9; D.raid.forEach((r, i) => { const p = row(r.at, t), x = p[1] - b[1], y = p[2] - b[2], a = off(Math.atan2(y, x) - b[3]); if (Math.hypot(x, y) > 9 && a < low) { low = a; best = i; } }); return best; };
+    const tossed = done('Snowlder Toss').sort((a, b) => a - b), throws = tossed.filter((t, i) => t - tossed[i - 1] > .8 && t - tossed[i - 1] < 2.5), landed = wrong.filter((h) => name(h) === 'Snowlder Toss'), facing = (t) => { const b = row(D.units[0].at, t); let best = 0, low = 9; D.raid.forEach((r, i) => { const p = row(r.at, t), x = p[1] - b[1], y = p[2] - b[2], a = off(Math.atan2(y, x) - b[3]); if (Math.hypot(x, y) > 9 && a < low) { low = a; best = i; } }); return best; };
     plan.tosses = throws.map((t) => { const l = landed.filter((h) => throws.findLast((q) => q < h[0] - .9) === t && h[0] < t + 4).map((h) => h[1]); return { t, who: l.includes(me) ? me : l.length ? l[0] : facing(t), bad: l.filter((i) => i !== me) }; });
     // Stalagmites that hit at the same moment are one; two belong to a cast.
     const ups = done('Stalagmite Upheaval'), bursts = []; for (const h of wrong.filter((q) => name(q) === 'Stalagmite Upheaval').sort((a, b) => a[0] - b[0])) { const l = bursts.at(-1); if (l && h[0] - l.t < .08) l.who.push(h[1]); else bursts.push({ t: h[0], who: [h[1]] }); }
@@ -111,7 +111,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     return { reset, where, tick, dangers, keep, drag, holds: (u, t) => !!squall(t), away: () => false, up: () => false, minor: () => false, busy: (t) => g.squalls.some((q) => t > q.t + 1 && t < q.e + 1.2), /* healers run from the Squall too, and nobody casts while running */ takes: () => 1, won: () => { g.tosses = g.tosses.filter((q) => q.hit); g.spikes = g.spikes.filter((c) => c.up); /* no boulder or stalagmite of his lands any more */ }, lit: () => new Set(),
       edge: (x, z) => { const d = Math.hypot(x, z); return d > den(x, z) - 9 || z < NORTH + 6 ? [x / d, z / d] : null; },
       ill: (i, t) => { if (i === me) return []; const m = g.mates[i], l = []; if (g.smashes.some((q) => q.hit && near(m, q, SMASH))) l.push(12579); if (squall(t) && near(m, g.boss, PULL)) l.push(1279949); if (raid[i].role === 'tank') l.push(1302609); return l; },
-      casts: () => g.tosses.filter((q, i, l) => !i || q.t - l[i - 1].t > 2.5).map((q) => ({ name: 'Snowlder Toss', from: q.t - .5, to: q.t + 1.5 })) };
+      casts: () => g.tosses.map((q) => ({ name: 'Snowlder Toss', from: q.t - 1.5, to: q.t })) };
   },
 
   // The boulders and the stalagmites, whose places are the game's; the Squall, the Smash, its Snowdrift and Rime Slam are drawn by the replay's own fight.js.
