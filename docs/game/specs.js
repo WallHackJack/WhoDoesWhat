@@ -59,7 +59,7 @@ G.KIT = {
   'Greater Shadow Protection Potion': { icon: 'inv_potion_23', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => { g.buff('Greater Shadow Protection Potion', 3600); g.P.shield = 1950 + Math.random() * 1300; }, hush: 1 },
   'Major Frenzy Potion': { art: 1251940, cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.buff('Major Frenzy Potion', 30), hush: 1 },
   'Rewind': { icon: 'ability_evoker_rewind', gcd: false, hush: 1, says: 'Free, also when dead', about: 'Puts the whole fight back to 6 seconds earlier. Again for 6 more. Ctrl+Z does it too.', use: () => 0 }, // rewind.js does it
-  'Juju Flurry': { icon: 'inv_misc_monsterscales_17', cd: 60, gcd: false, about: 'Your weapon swings 3% faster for 15 seconds. Shares its cooldown with nothing.', use: (g) => { g.buff('Juju Flurry', 15); g.P.jujued = true; }, hush: 1 },
+  'Juju Flurry': { icon: 'inv_misc_monsterscales_17', cd: 60, gcd: false, about: 'Your weapon swings 3% faster for 20 seconds. Shares its cooldown with nothing.', use: (g) => { g.buff('Juju Flurry', 20); g.P.jujued = true; }, hush: 1 },
   'Always Crit': { icon: 'ability_warrior_savageblow', gcd: false, hush: 1, bare: 1, says: 'Free', about: 'Everything that can be a critical hit or heal is one, until you press it again. Fights with it set no records.', lit: (P) => P.sure, use: (g) => { g.P.sure = !g.P.sure; g.P.helped = true; } }, // not in the real game; helped: it was on in this fight
   'Goblin Sapper Charge': { icon: 'spell_fire_selfdestruct', cd: 300, group: 'bomb', shared: 60, gcd: false, count: 5, use: (g) => g.bombs.sapper() },
   'SAF-T Clever Dynamite': { icon: 'inv_misc_bomb_06', cd: 60, group: 'bomb', gcd: false, count: 5, far: 30, aim: { far: 30, r: 5 }, cast: 1, moves: 1, begin: (g) => g.show(), use: (g, n, at) => g.bombs.toss('SAF-T Clever Dynamite', at) },
@@ -67,7 +67,7 @@ G.KIT = {
 };
 // What those of them do to every hit: more crits, more damage.
 G.sure = (P) => (P.sure ? 9 : 0); /* Always Crit: for what goes by a chance of its own */ G.kitCrit = (P) => G.sure(P) + (P.buffs["Elune's Light"] ? .1 : 0) + (P.buffs["Blackhand's Breadth"] ? .05 : 0); G.kitMight = (P) => (P.buffs['Major Frenzy Potion'] ? .05 : 0);
-G.EFFECTS = { 'Juju Flurry': { haste: .03, len: 15 }, 'Major Frenzy Potion': { might: .05, len: 30 }, 'Mighty Rage Potion': { might: .03, rage: 60, len: 20 } }; // the same for the report's estimates (../worth.js), where the game differs from what the text says
+G.EFFECTS = { 'Juju Flurry': { haste: .03, len: 20 }, 'Major Frenzy Potion': { might: .05, len: 30 }, 'Mighty Rage Potion': { might: .03, rage: 60, len: 20 } }; // the same for the report's estimates (../worth.js), where the game differs from what the text says
 // Play this one.
 G.use = (id) => {
   const s = G.spec = G.SPECS[id] || Object.values(G.SPECS)[0], A = G.ABILITIES = { ...G.KIT, ...s.abilities }; for (const n in A) A[n].name = n;
