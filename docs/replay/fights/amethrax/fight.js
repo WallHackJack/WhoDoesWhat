@@ -4,12 +4,19 @@ REPLAY.setup = (F) => {
 const { cl, ease, lerp, env, hash } = REPLAY, { raid, at, units, spot, done, starts, hurtBy, auras } = F, PI = Math.PI, AM = '#b04dff', HOT = '#e7b8ff';
 const pair = (n) => { const s = starts(n); return done(n).map((t) => ({ t, s: s.findLast((q) => q < t) })); };
 const breaks = pair('Crystal Breaker'), pulses = pair('Geode Pulse'), draws = pair('Amethyst Attunement'), bursts = pair('Amethyst Expulsion');
+const LONG = 34, WIDE = PI / 3;
+// Which way a Breaker goes. The log has where he looked as it went off; whoever it hit was in front of him, so if they weren't by that reading, he had already turned to them.
+for (const q of breaks) { const b = at(units[0].g, q.t), rows = units[0].at, turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), hits = hurtBy('Crystal Breaker').filter((h) => Math.abs(h[0] - q.t) < .4).map((h) => { const p = spot(h[1], Math.min(h[0], q.t)); return [Math.atan2(-(p.z - b.z), p.x - b.x), Math.hypot(p.x - b.x, p.z - b.z)]; }).filter((h) => h[1] > 2).map((h) => h[0]), worst = (f) => hits.reduce((m, a) => Math.max(m, Math.abs(turned(a - f))), 0);
+  const row = rows.findLast((r) => r[0] <= q.t + .05) || rows[0], mean = hits.length ? Math.atan2(hits.reduce((s, a) => s + Math.sin(a), 0), hits.reduce((s, a) => s + Math.cos(a), 0)) : 0; q.dir = row ? row[3] : b.f;
+  if (worst(q.dir) > WIDE * .9) q.dir = mean;
+  // The saved reading is good to about 20 degrees: within that, the way that has everybody it hit in the cone and the fewest of those it missed.
+  const spared = raid.map((r, i) => i).filter((i) => !F.down(i, q.t) && !hurtBy('Crystal Breaker').some((h) => h[1] === i && Math.abs(h[0] - q.t) < .4)).map((i) => { const p = spot(i, q.t); return [Math.atan2(-(p.z - b.z), p.x - b.x), Math.hypot(p.x - b.x, p.z - b.z)]; }).filter((p) => p[1] > 2 && p[1] < LONG).map((p) => p[0]), HALF = WIDE / 2, said = q.dir, cost = (f) => hits.filter((a) => Math.abs(turned(a - f)) > HALF).length * 10 + spared.filter((a) => Math.abs(turned(a - f)) < HALF).length + Math.abs(turned(f - said)) * 2;
+  for (let k = -20; k <= 20; k++) { const f = said + k * PI / 180; if (cost(f) < cost(q.dir)) q.dir = f; } }
 const beats = pulses.flatMap((q) => { const o = []; for (const h of hurtBy('Geode Pulse')) if (h[0] >= q.t && h[0] < q.t + 6 && (!o.length || h[0] - o[o.length - 1] > .5)) o.push(h[0]); return o; });
 // Unstable Amethyst: the big crystal stands where the boss was when the cast ended (that spot fits everybody's debuff), hurts from 4.07 seconds later, 25 yards around.
 // How long it stays is not in this log; in other pulls it still hurt after 20 seconds.
 const stones = [...draws, ...bursts].map((q) => { const p = at(units[0].g, q.t); return { t: q.t, on: q.t + 4.07, end: q.t + 22, x: p.x, z: p.z }; }).sort((a, b) => a.t - b.t);
 const wounds = auras('Jagged Wounds').filter((a) => a.to - a.from > 1), melee = hurtBy('Melee').map((h) => h[0]);
-const LONG = 34, WIDE = PI / 3;
 
 // Lays a painted picture on the 3D floor; lit = it glows by itself
 const decal = (scene, { T }, r, px, paint, y = .02, lit) => { const k = document.createElement('canvas'), c = k.getContext('2d'); k.width = k.height = Math.min(4096, r * 2 * px); c.scale(k.width / r / 2, k.width / r / 2); c.translate(r, r); paint(c); const map = new T.CanvasTexture(k), g = new T.PlaneGeometry(r * 2, r * 2); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; g.rotateX(-PI / 2); const o = { map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }, m = new T.Mesh(g, lit ? new T.MeshBasicMaterial(o) : new T.MeshStandardMaterial({ ...o, roughness: .95 })); m.position.y = y; m.receiveShadow = true; scene.add(m); return m; };
@@ -36,6 +43,8 @@ const ground = (c) => { c.fillStyle = '#0b0a16'; c.fillRect(-170, -170, 340, 340
 
 return {
   bars: [0],
+  facing: (u, t) => { const q = u ? null : breaks.find((q) => !q.o && t > q.s - .2 && t < q.t + .35); return q ? q.dir : undefined; },
+  raised: (i, t) => { const q = F.flight(i, t); return q && !breaks.some((b) => b.o) ? Math.min(7, q[1] * .14) * 4 * q[0] * (1 - q[0]) : 0; }, // a Breaker throws them through the air; in the game it goes by its own places
   // For the game (docs/game/amethrax.js), which decides where these are and how long a crystal stays: `o` on a cast = where the boss is for it, if not where the log has it
   parts: { stones, breaks, pulses, draws, bursts, beats, RING, PILLARS, ROCKS, COLUMNS },
   hue: { 'Geode Pulse': '#c77dff', 'Crystal Breaker': '#ff5a4a', 'Amethyst Attunement': '#8f6bff', 'Amethyst Expulsion': '#ff6be0' },
@@ -98,7 +107,7 @@ return {
     for (const q of pulses) { const k = env(t, q.s, q.t - .2, q.t, q.t + .3), k2 = env(t, q.t - .2, q.t, q.t + 4.8, q.t + 5.6); if (k > 0) for (let i = 0; i < 90 * (much + .2); i++) { const u = (t * .8 + hash(i)) % 1, a = hash(i + .3) * 6.283 + u * 2, r = 12 * (1 - u); glow.put(bx + Math.cos(a) * r, 2 + u * 7 + hash(i + .7) * 3 * (1 - u), bz + Math.sin(a) * r, .7, i % 3 ? AM : HOT, u * k); } const v = Math.max(k * cl((t - q.s) / 1.5), k2); if (v > 0) { glow.put(bx, 11, bz, 7 + Math.sin(t * PI * 2) * 1, '#9b3dff', .5 * v); marks.put(b.x, b.z, 12, 3, '#8a2be2', .6 * v); } }
     for (const n of beats) { const s = t - n; if (s < 0 || s > .95) continue; const f = 1 - s / .95; marks.put(b.x, b.z, 46, 4, '#c77dff', .95 * f, ease(s * 1.15)); marks.put(b.x, b.z, 4 + 42 * ease(s * 1.15), 1, HOT, .5 * f, .2); for (const [i, p] of ctx.p.entries()) if (!F.down(i, t) && s < .5) for (let j = 0; j < 7; j++) { const a = hash(j + i) * 6.283, r = three ? .9 : 2.1; glow.put(p.x + Math.cos(a) * (r + s * 3), 2.4 + (hash(j + .4) - .3) * s * 7, p.z + Math.sin(a) * (r + s * 3), .7, '#d08bff', .8 * (1 - s * 2)); } }
     // Crystal Breaker: a cone of 60 degrees; crystals tear out of the ground from its fists outwards
-    for (const q of breaks) { const o = q.o || at(units[0].g, q.t), s = t - q.t; if (t > q.s && s < .12) marks.put(o.x, o.z, LONG, 5, '#ff4a3a', ease((t - q.s) * 7) * (1 - cl(s / .12)), cl((t - q.s) / (q.t - q.s)), t, { face: o.f, wide: WIDE });
+    for (const q of breaks) { const o = q.o || { ...at(units[0].g, q.t), f: q.dir }, s = t - q.t; if (t > q.s && s < .12) marks.put(o.x, o.z, LONG, 5, '#ff4a3a', ease((t - q.s) * 7) * (1 - cl(s / .12)), cl((t - q.s) / (q.t - q.s)), t, { face: o.f, wide: WIDE });
       if (s >= 0 && s < 2.1) { for (let i = 0; i < 44; i++) { const u = Math.sqrt((i + .5) / 44), r = 4 + u * (LONG - 5), a = o.f + (hash(i + q.t) - .5) * WIDE * .94, d = s - u * .22, h = (1.6 + hash(i + .3) * 3 + u * 1.4) * ease(d / .1) * (1 - ease((s - 1.25 - hash(i) * .3) / .5)); if (d > 0 && h > .02) spike(o.x + Math.cos(a) * r, o.z - Math.sin(a) * r, -Math.sin(a) * .45, -Math.cos(a) * .45, .8 + h * .16, h, i % 3 ? '#a24dff' : '#d79aff', '#edd2ff'); }
         for (let i = 0; i < 200 * (much + .2); i++) { const u = Math.sqrt(hash(i)), r = 3 + u * LONG * .93, a = o.f + (hash(i + .2) - .5) * WIDE, d = s - u * .22; if (d > 0 && d < .8) { const y = (3 + hash(i + .5) * 7) * d - 11 * d * d; if (y > -.1) (i % 3 ? dust : glow).put(o.x + Math.cos(a) * r, y + .3, o.z - Math.sin(a) * r, i % 3 ? 1.1 : .7, i % 3 ? '#9a94ac' : AM, .75 * (1 - d / .8)); } } if (s < .5) marks.put(o.x + Math.cos(o.f) * 5, o.z - Math.sin(o.f) * 5, 9, 4, '#ffffff', 1 - s * 2, ease(s * 2.4)); } }
     // Amethyst Attunement: small crystals fly in from all sides. Amethyst Expulsion: they fly out of it.
