@@ -44,6 +44,7 @@ G.SPECFILES = [
   'mage.js', 'arcane.js',
   'priest.js', 'holy.js', 'shadow.js',
   'hunter.js', 'marksman.js',
+  'warlock.js', 'affliction.js',
   'paladin.js', 'retribution.js',
 ];
 G.SPECS = {};
