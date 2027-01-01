@@ -85,9 +85,15 @@ G.sim = (plan, how) => {
     hide(name, len) { g.queued = null; /* a press that was still waiting must not break it */ g.P.stealth = name; g.P.hidden = g.t + len; g.P.auto = false; }, show() { g.P.stealth = false; },
     free() { g.P.root = -99; delete g.P.ills['Trap of Night']; }, act, crit, might, here: (u) => units[u] && (u === 0 ? !g.over : units[u].live ? g.up(units[u]) : F.here(units[u], g.t)),
   });
+  // A boss can make the player quicker (b.hurry() = 1.3: by 30%): casts, swings and the wait after a spell, which gets no shorter than a second; blows and shots keep theirs. And it can make everything free (b.free()).
+  g.hurry = () => (b.hurry ? b.hurry() : 1); g.gratis = () => !!(b.free && b.free());
   // The resource the big bar shows, what an ability costs of which, and how much of one fits
   g.main = () => (typeof S.power === 'function' ? S.power(g.P) : S.power); g.kind = (a) => a.power || g.main(); g.most = (k) => (typeof S.powers[k].max === 'function' ? S.powers[k].max(g.P) : S.powers[k].max);
+<<<<<<< HEAD
   const lacks = (a) => g.cost(a) > g.P[g.kind(a)], GCD = g.gcd = () => (S.gcd || 1.5) / (s.haste ? s.haste() : 1) / (S.powers.mana ? g.hasty() : 1);
+=======
+  const lacks = (a) => g.cost(a) > g.P[g.kind(a)], GCD = g.gcd = () => { const n = (S.gcd || 1.5) / (s.haste ? s.haste() : 1), q = S.cls !== 'Hunter' && g.main() === 'mana' ? g.hurry() : 1; return q > 1 ? Math.min(n, Math.max(1, n / q)) : n; };
+>>>>>>> origin/main
   // Why something can't be pressed now, or ''
   // The player is still being run into the room (b.march): no step of their own yet, nothing on an enemy yet.
   g.marching = () => !!b.march && g.t < 0 && !g.over;
@@ -104,7 +110,7 @@ G.sim = (plan, how) => {
     if (a.foe && (!w || !g.up(w)) || a.open && !P.stealth && !(s.opens && s.opens(a)) || a.ends && !P.points) return 'no'; const own = s.look ? s.look(a) : ''; if (own) return own; if (a.foe && far(P.foe) > g.reach(a)) return 'far';
     return lacks(a) ? 'poor' : a.foe && (!facing(P.foe) || a.back && !behind(P.foe)) ? 'off' : '';
   };
-  g.cost = (a) => { const n = typeof a.cost === 'function' ? a.cost(g) : a.cost || 0; return s.cost ? s.cost(a, n) : n; };
+  g.cost = (a) => { if (g.gratis()) return 0; const n = typeof a.cost === 'function' ? a.cost(g) : a.cost || 0; return s.cost ? s.cost(a, n) : n; };
   g.cool = (a) => { const own = g.P.cds[a.name], all = a.group && g.P.cds[a.group]; return own && all ? (own.to > all.to ? own : all) : own || all; }; g.left = (name) => { const a = G.ABILITIES[name], c = a ? g.cool(a) : g.P.cds[name]; return c ? Math.max(0, c.to - g.t) : 0; };
   // on = the raider it is for (a heal), if the one who presses says so
   g.press = (name, on) => {
@@ -200,7 +206,11 @@ G.sim = (plan, how) => {
     if (P.foe >= 0 && !g.up(units[P.foe])) { const away = P.foe; if (b.next) P.foe = b.next(away); else if (away !== 0 || g.over) { P.foe = 0; } } if (s.tick) s.tick(t, dt); if (g.queued && P.gcd <= t && !(P.busy > t)) { const q = g.queued; g.queued = null; if (t - q.t < .5) g.press(q.name, q.on); }
     // white hits
     const sw = s.swings && s.swings(), can = sw && P.auto && !held && t >= 0 && !(P.stealth && t < P.safe) && P.foe >= 0 && g.up(units[P.foe]) && far(P.foe) <= arm(P.foe) && !(P.fled > t) && facing(P.foe);
+<<<<<<< HEAD
     if (can) P.stealth = false; if (can && !g.fighting()) g.begin(); if (can) for (const [k, every, n, off] of sw.hands) if (t >= (P[k] || 0)) { P[k] = t + every / (sw.quick || 1) / g.hasty(); act(); if (s.swing && s.swing(k, P.foe)) continue; const own = s.slips && s.slips('Melee'), q = Math.random(), front = !behind(P.foe), how = own ? slip(P.foe, 'Melee') : q < off ? 'Miss' : q < (front ? .22 : .1) ? (front && Math.random() < .6 ? 'Parry' : 'Dodge') : ''; if (how) miss(P.foe, 'Melee', how); else { const big = Math.random() < crit('Melee'); deal(P.foe, n * might('Melee') * roll() * (big ? 2 : 1), 'Melee', { big }); if (s.struck) s.struck(k); } }
+=======
+    if (can) P.stealth = false; if (can && !g.fighting()) g.begin(); if (can) for (const [k, every, n, off] of sw.hands) if (t >= (P[k] || 0)) { P[k] = t + every / (sw.quick || 1) / g.hurry(); act(); if (s.swing && s.swing(k, P.foe)) continue; const own = s.slips && s.slips('Melee'), q = Math.random(), front = !behind(P.foe), how = own ? slip(P.foe, 'Melee') : q < off ? 'Miss' : q < (front ? .22 : .1) ? (front && Math.random() < .6 ? 'Parry' : 'Dodge') : ''; if (how) miss(P.foe, 'Melee', how); else { const big = Math.random() < crit('Melee'); deal(P.foe, n * might('Melee') * roll() * (big ? 2 : 1), 'Melee', { big }); if (s.struck) s.struck(k); } }
+>>>>>>> origin/main
     P.next = can ? Math.min(...sw.hands.map((q) => P[q[0]] || 0)) - t : 9;
   }
   function wounds(t) {

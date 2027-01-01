@@ -161,6 +161,27 @@ G.GUIDES = {
     never: ['Pyroblast with fewer than three Heating Up, unless Presence of Mind is on.', 'Fire Blast at three stacks. The new one is wasted.', 'Stand still without casting.'],
     area: [['Flamestrike', 'Once, before they reach you.'], ['Arcane Explosion', 'In the middle of them, again and again.']],
   },
+  affliction: {
+    gist: 'Keep Corruption, Bane of Agony and Siphon Life on the boss, and channel Wrack in between.',
+    opener: [['Shadow Bolt', 'at 3 seconds'], 'pull', ['Curse of the Elements'], ['Amplify Curse', 'just before'], ['Bane of Agony'], ['Corruption'], ['Siphon Life'], ['Superior Spellblasting Potion', 'and trinket'], ['Wrack']],
+    steps: [
+      ['Curse of the Elements', 'It isn\'t on the boss. It lasts five minutes.'],
+      ['Bane of Agony', 'It ran out. Never early: it hits hardest in its last eight seconds.'],
+      ['Corruption', 'It ran out. You can press it while you run.'],
+      ['Siphon Life', 'It ran out. It heals you too.'],
+      [['Shadow Trance', 'Shadow Bolt'], 'Shadow Trance is up: Shadow Bolt takes no time to cast.'],
+      ['Life Tap', 'Nearly out of mana, or you have to run and nothing has run out.'],
+      ['Wrack', 'All else is running. It does 12% more for each of the three, and they tick twice as fast.'],
+    ],
+    big: [
+      ['Amplify Curse', 'Ready, right before Bane of Agony.'],
+      [['Superior Spellblasting Potion', 'Analyzing Weaknesses'], 'As often as they are ready.'],
+      ['Eureka!', 'Ready, best with a Shadow Trance. Only hits gain from it.'],
+      ['Demonic Rune', '1,500 mana missing.'],
+    ],
+    never: ['Let Wrack run to its end while Corruption or Bane of Agony is off.', 'Cast Shadow Bolt without Shadow Trance. Wrack does far more.', 'Life Tap when the next hit could kill you.'],
+    area: [['Corruption', 'On each of them, with Tab.'], ['Rain of Fire', 'Three or more that stand still.']],
+  },
   marksmanship: {
     gist: 'Never hold up an Auto Shot, and always have a shot going in between.',
     opener: [["Hunter's Mark", 'before the pull'], ['Sniper Shot', 'at 3 seconds'], 'pull', ['Rapid Fire'], ["Elune's Light", 'and potion'], ['Serpent Sting'], ['Aimed Shot'], ['Arcane Shot']],
@@ -225,6 +246,28 @@ G.GUIDES = {
     ],
     never: ['Heroic Strike yourself out of rage for Shield Block and Revenge.', 'Turn your back on him: you can\'t block, dodge or parry.', 'Leave Defensive Stance while he is on you.'],
     area: [['Thunder Clap', 'Every time it is ready. It hits four.'], [['Sunder Armor', 'Cleave'], 'A Sunder on each of them. Cleave instead of Heroic Strike.']],
+  },
+  retribution: {
+    gist: 'Swing three times under one seal, then change to the other: all its echoes strike at once.',
+    opener: [['Judgement', 'Seal of the Crusader'], 'pull', ['Seal of Command'], ['Holy Strike'], ['Consecration'], ["Elune's Light", 'and trinket'], ['Judgement'], ['Seal of Righteousness', 'at 3 echoes'], ['Seal of Command', 'after one swing']],
+    steps: [
+      ['Judgement', 'Ready. It costs no global cooldown, so press it with anything else.'],
+      ['Seal of Righteousness', 'You have 3 echoes of Command. Change before your next swing, which spends them.'],
+      ['Seal of Command', 'You have swung once under Righteousness.'],
+      ['Hammer of Wrath', 'Ready, and the boss is below 20% health.'],
+      ['Consecration', 'Ready. Stand so that the boss is in it.'],
+      ['Holy Strike', 'Ready.'],
+      ['Exorcism', 'Ready, against undead and demons only.'],
+    ],
+    big: [
+      [["Elune's Light", "Blackhand's Breadth", 'Major Frenzy Potion'], 'Together, as often as they are ready.'],
+      ['Major Mana Potion', '2,000 mana or more are gone. It shares its cooldown with the Frenzy Potion.'],
+      ['Demonic Rune', 'With it: it has a cooldown of its own.'],
+      ['Blessing of Freedom', 'You are rooted.'],
+      ['Divine Shield', 'You are about to die. It halves your damage for 12 seconds.'],
+    ],
+    never: ['Let Judgement of the Crusader fall off the boss. Your swings renew it, so it only goes when you are away for 40 seconds.', 'Change seals twice before a swing.', 'Run out of mana. Leave Consecration out first.'],
+    area: [[['Consecration', 'Holy Wrath'], 'Consecration first, on all of them. Holy Wrath right after a swing if they are undead or demons.']],
   },
 };
 })(globalThis.GAME = globalThis.GAME || {});
