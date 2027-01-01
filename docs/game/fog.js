@@ -3,8 +3,9 @@
 (function (G) {
 'use strict';
 const T = THREE, R = REPLAY, { cl, ease, lerp, hash } = R, PI = Math.PI;
-const CLEAR = 14, GONE = 22, WAIT = 1.4; // yards: all clear up to the first, nothing past the second (no log and no guide has a number: by feel); seconds it takes to come and to go
-const COLOR = '#38145f', PUFFS = ['#4b2080', '#5c2c96', '#33125c', '#6a38a8'];
+// Another boss's file can have a fog of its own: mist: { clear, gone, color, puffs, always: true = from the start to the win, not only in plan.nights } (gloomlurker.js).
+const M = G.boss.mist || {}, CLEAR = M.clear ?? 14, GONE = M.gone ?? 22, WAIT = 1.4; // yards: all clear up to the first, nothing past the second (no log and no guide has a number: by feel); seconds it takes to come and to go
+const COLOR = M.color || '#38145f', PUFFS = M.puffs || ['#4b2080', '#5c2c96', '#33125c', '#6a38a8'];
 const at = new Float32Array(4), wave = new Float32Array(4); // player x, z, where it starts, where it is thick; strength, time
 
 // how much of a place is left to see, for names and numbers over people
@@ -32,7 +33,7 @@ G.fog = (scene, arena) => {
     else { m.vertexShader = m.vertexShader.replace('varying vec2 v;', 'varying vec2 v;varying vec2 vOn;').replace('v=position.xz;', 'v=position.xz;vOn=(modelMatrix*vec4(position,1.)).xz;'); m.fragmentShader = m.fragmentShader.replace('varying vec2 v;', `varying vec2 v;varying vec2 vOn;\n${NOISE}`).replace('if(o*a<.004)', 'o=min(1.,o)*(1.-veil(vOn));if(o*a<.004)'); } });
   const banks = R.motes(scene, 700, false), day = new T.Color(arena.Q.fog), dusk = new T.Color(COLOR); banks.m.depthTest = false;
   return (g, look, cam, tall) => {
-    const t = g.t, P = g.P; let k = 0; if (g.over !== 'won') for (const q of g.plan.nights) k = Math.max(k, Math.min(cl((t - q.t + .9) / WAIT), 1 - cl((t - q.e) / WAIT)));
+    const t = g.t, P = g.P; let k = M.always ? (g.over === 'won' ? 1 - cl((g.now - g.ended) / 3) : 1) : 0; if (g.over !== 'won') for (const q of g.plan.nights || []) k = Math.max(k, Math.min(cl((t - q.t + .9) / WAIT), 1 - cl((t - q.e) / WAIT)));
     const near = ease(k); at[0] = P.x; at[1] = P.z; at[2] = lerp(62, CLEAR, near); at[3] = lerp(84, GONE, near); wave[0] = cl(k * 5); wave[1] = g.now;
     scene.fog.color.lerpColors(day, dusk, cl(k * 2)); scene.background.copy(scene.fog.color); banks.m.uniforms.h.value = tall;
     // banks of it drift round the edge, and a little low mist reaches in; thin where they would be between the camera and the player
