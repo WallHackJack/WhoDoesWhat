@@ -77,9 +77,7 @@ const heals = () => G.spec.role === 'healer';
       if (!m) for (const [, , a, b, r] of SPOTS) { const d = Math.hypot(x - a, z - b), w = r + .35; if (d < w) { x = a + (x - a) / (d || 1) * w; z = b + (z - b) / (d || 1) * w; } }
       const f = Math.hypot(x, z), w = 1.9; if (f < w && !m) { x *= w / (f || 1); z *= w / (f || 1); } const d = Math.hypot(x, z), max = YARD.edge(Math.atan2(-z, x)) - 2.2 - m; return d > max ? [x * max / d, z * max / d] : [x, z];
     }
-    // The key for the next target stays with one group: the nearest, or of two as near the one in front of the player.
-    const tabs = (l) => { const P = g.P, cost = (k) => { const q = l.filter((u) => group(u.i) === k), [, , x, z] = SPOTS[q[0].i], off = Math.atan2(-(z - P.z), x - P.x) - P.f; return wide(q) + (1 - Math.cos(off)) * 14; }, best = [0, 1, 2, 3].reduce((a, b) => (cost(b) < cost(a) ? b : a)); return l.filter((u) => group(u.i) === best); };
-    return { reset, tick, keep, tabs, again: () => !!g.carry, starts: (a) => !a || !!a.aid, given: () => GIVEN, life: () => (g.low ? LOW : 1), beaten: () => false,
+    return { reset, tick, keep, again: () => !!g.carry, starts: (a) => !a || !!a.aid, given: () => GIVEN, life: () => (g.low ? LOW : 1), beaten: () => false,
       where: (t, p) => p, dangers: () => [], drag: () => null, away: () => false, up: () => true, minor: () => false, busy: () => false, takes: () => 1, won() {}, lit: () => new Set(), edge: () => null, ill: () => [], casts: () => [] };
   },
 

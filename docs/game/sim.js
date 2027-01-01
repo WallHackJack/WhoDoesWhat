@@ -120,7 +120,14 @@ G.sim = (plan, how) => {
     if (a.foe && !a.hush) { P.stealth = false; P.auto = true; }
     hear('pressed', { name });
   };
-  g.tab = () => { const l = (b.tabs ? b.tabs(g.foes()) : g.foes()).sort((a, b) => far(a.i) - far(b.i)); if (!l.length) return; g.P.foe = l[(l.findIndex((u) => u.i === g.P.foe) + 1) % l.length].i; };
+  // The key for the next target: only those in a narrow cone in front of the player, the closest and most centered first, then each of the others before one comes again. It begins anew after a while without the key.
+  // The cone starts a little behind the player, so that those side by side right in front are in it, and a big one is in it with its edge.
+  const CONE = PI / 6, BACKED = 2, SEES = 41, ANEW = 4;
+  g.tab = () => {
+    const P = g.P, l = []; for (const u of g.foes()) { const q = g.state(u, g.t), x = q.x - P.x, z = q.z - P.z, r = Math.max(.5, wide(u.i) - 4), on = x * Math.cos(P.f) - z * Math.sin(P.f), by = Math.abs(x * Math.sin(P.f) + z * Math.cos(P.f)), d = Math.max(0, Math.hypot(x, z) - r); if (on > -r / 2 && d <= SEES && Math.atan2(Math.max(0, by - r), on + BACKED) <= CONE) l.push({ i: u.i, cost: d + Math.atan2(by, Math.max(0, on) + BACKED) * 20 }); }
+    const old = P.tabs && g.t - P.tabs.at < ANEW && P.tabs.to === P.foe ? P.tabs.had : [P.foe]; let left = l.filter((q) => !old.includes(q.i)), had = old; if (!left.length) { had = []; left = l.filter((q) => q.i !== P.foe); } if (!left.length) return;
+    P.foe = left.reduce((a, b) => (b.cost < a.cost ? b : a)).i; P.tabs = { at: g.t, to: P.foe, had: [...had, P.foe] };
+  };
 
   // ---- damage to the player and the others ----
   const HEALS = { Priest: 'Flash Heal', Paladin: 'Flash of Light', Druid: 'Regrowth', Shaman: 'Healing Wave' }; // what a healer heals with, for death.js
