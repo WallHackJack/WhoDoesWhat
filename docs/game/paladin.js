@@ -54,7 +54,7 @@ G.paladinSpells = () => ({
 
 // The paladin's rules for a fight: what specs.js calls sim(g, s), without casts and mana (caster.js).
 G.paladinRules = (g, T, { deal, miss, units, raid, me }) => {
-  const any = Math.random, on = (n) => g.P.buffs[n], up = (u) => u >= 0 && g.up(units[u]), shaman = raid.some((r, i) => i !== me && r.cls === 'Shaman' && r.role !== 'ranged'), W = g.pal = { T };
+  const any = Math.random, on = (n) => g.P.buffs[n], up = (u) => u >= 0 && g.up(units[u]), W = g.pal = { T };
   const crit = () => T.crit + G.kitCrit(g.P), full = 1 + 5 * (T.vengeance || 0), stacks = () => (on('Vengeance') ? on('Vengeance').n : 0);
   const might = () => (1 + stacks() * (T.vengeance || 0)) / full * (1 + G.kitMight(g.P)) * (on('Divine Shield') ? .5 : 1), holy = (u, name) => (HOLY.has(name) && !g.wounds[u].crusader ? 1 / CRUSADER : 1);
   // Somebody judged by the player counts as judged for everybody
@@ -66,7 +66,7 @@ G.paladinRules = (g, T, { deal, miss, units, raid, me }) => {
   // What a blow with the weapon can set off: a shaman's Windfury, the weapon's own fire, and the judgement on them goes on
   const struck = (u) => {
     for (const k of MARKS) { const q = g.wounds[u][k]; if (q) { q.to = g.t + 40; if (k === 'light' && any() < .5) g.heal(61, 'Judgement of Light'); } }
-    if (shaman && any() < .2) land(u, 'Windfury Totem', T.hit.windfury, { extra: true }); if (any() < .08) land(u, 'Flame Lash', T.hit.flame, { extra: true, times: 1.5 });
+    if (g.windfury() && any() < .2) land(u, 'Windfury Totem', T.hit.windfury, { extra: true }); if (any() < .08) land(u, 'Flame Lash', T.hit.flame, { extra: true, times: 1.5 });
   };
   const slip = (u, name) => { const r = any(), how = r < .005 ? 'Miss' : r < .035 ? 'Dodge' : r < .1 && !g.behind(u) ? 'Parry' : ''; if (how) miss(u, name, how); return !!how; };
   // One press: false if it missed

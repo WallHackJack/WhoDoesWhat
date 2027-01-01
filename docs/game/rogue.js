@@ -48,7 +48,7 @@ G.SPECS.subtlety = {
 
   // Sizes, crits and how often things go off: his own pulls of Sonya on Dec 28 (Hemorrhage 402 and 26% crits, a Rupture tick 194, a Garrote tick 249, both 27%, Death Mark 3,200).
   sim(g, { deal, roll, units, raid, me }) {
-    const shaman = raid.some((r, i) => i !== me && r.cls === 'Shaman' && r.role !== 'ranged'), crit = () => .255 + G.kitCrit(g.P), might = () => 1 + G.kitMight(g.P);
+    const crit = () => .255 + G.kitCrit(g.P), might = () => 1 + G.kitMight(g.P);
     const poison = (u) => { if (Math.random() < .11) { const big = Math.random() < .13; deal(u, 124 * roll() * (big ? 1.5 : 1), 'Instant Poison VI', { big, extra: true }); } if (Math.random() < .3) { const w = g.wounds[u]; w.deadly = { n: Math.min(5, (w.deadly ? w.deadly.n : 0) + 1), to: g.t + 12, next: w.deadly ? w.deadly.next : g.t + 3, from: g.t }; } };
     Object.assign(g, {
       deathMark(n, cap) { g.act(); g.wounds[g.P.foe].mark = { from: g.t, to: g.t + 6, n, sum: 0, cap: cap * (g.P.buffs["Elune's Light"] ? 1.08 : 1) * might() }; },
@@ -63,7 +63,7 @@ G.SPECS.subtlety = {
       after(a) { if (a.open && !g.P.stealth) delete g.P.buffs['Ghostly Strike']; }, // an opener without stealth uses it up
       missed: (name, paid) => g.energy(paid * .8 | 0), landed: (u, name, o) => { if (!o.school) poison(u); },
       swings: () => ({ hands: [['mh', 2.6, 236, .08], ['oh', 1.5, 65, .13]], quick: g.P.buffs['Slice and Dice'] ? 1.3 : 1 }),
-      struck(k) { const u = g.P.foe; poison(u); if (Math.random() < .025) g.energy(20); /* his armor's set bonus */ if (k === 'mh' && shaman && Math.random() < .2) { const big = Math.random() < .4; deal(u, 326 * roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } },
+      struck(k) { const u = g.P.foe; poison(u); if (Math.random() < .025) g.energy(20); /* his armor's set bonus */ if (k === 'mh' && g.windfury() && Math.random() < .2) { const big = Math.random() < .4; deal(u, 326 * roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } },
       late(t) {
         g.wounds.forEach((w, u) => { const up = g.here(u); for (const k of ['rupture', 'garrote']) { const q = w[k]; if (!q) continue; if (t >= q.next && t <= q.to) { q.next += q.every; if (up) { const big = Math.random() < crit() + .01; deal(u, q.n * (w.hemo ? 1.4 : 1) * (.96 + Math.random() * .08) * (big ? 2 : 1), q.name, { tick: true, big }); } } if (t > q.to) delete w[k]; }
           if (w.deadly) { if (t >= w.deadly.next) { w.deadly.next += 3; if (up) deal(u, 29 * w.deadly.n * roll(), 'Deadly Poison IV', { tick: true, extra: true }); } if (t > w.deadly.to) delete w.deadly; } if (w.hemo && t > w.hemo.to) delete w.hemo;

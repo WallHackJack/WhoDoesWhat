@@ -40,7 +40,7 @@ G.STANCES = [BATTLE, DEFENSIVE, BERSERKER];
 
 // The warrior's rules for a fight: what specs.js calls sim(g, s). T: what the talents give, see fury.js.
 G.warrior = (g, T, { deal, miss, units, raid, me }) => {
-  const W = g.war = { T }, on = (n) => g.P.buffs[n], any = Math.random, shaman = raid.some((r, i) => i !== me && r.cls === 'Shaman' && r.role !== 'ranged'), up = (u) => g.up(units[u]);
+  const W = g.war = { T }, on = (n) => g.P.buffs[n], any = Math.random, up = (u) => g.up(units[u]);
   const hear = (kind, o) => { for (const f of g.hears) f(kind, o); };
   let drip = null, back = 0, calm = 0, angry = 0;
   W.gain = (n) => { g.P.rage = Math.max(0, Math.min(100, g.P.rage + n)); };
@@ -57,7 +57,7 @@ G.warrior = (g, T, { deal, miss, units, raid, me }) => {
     const f = on('Flurry'); if (big && T.flurry) g.buff('Flurry', 15, 3); else if (f && spends && --f.n <= 0) delete g.P.buffs.Flurry;
     if (big && T.deep) { const w = g.wounds[u], q = w.deep, left = q ? q.n * q.ticks : 0; w.deep = { name: 'Deep Wound', from: g.t, to: g.t + 12.05, next: q ? q.next : g.t + 3, every: 3, ticks: 4, n: (left + (main ? 82 : 58)) / 4 }; }
   };
-  const windfury = (u) => { if (shaman && any() < .2) { const big = any() < crit(); deal(u, 290 * might() * rnd() * (big ? 2 : 1), 'Windfury Totem', { extra: true, big }); W.gain(RAGE * T.speed[0] * (big ? 2 : 1)); struck(u, big); } };
+  const windfury = (u) => { if (g.windfury() && any() < .2) { const big = any() < crit(); deal(u, 290 * might() * rnd() * (big ? 2 : 1), 'Windfury Totem', { extra: true, big }); W.gain(RAGE * T.speed[0] * (big ? 2 : 1)); struck(u, big); } };
   const dodged = () => { g.P.dodged = { from: g.t, to: g.t + 5 }; };
   // One hit of an ability on whom the player fights, or on `u`: false if it missed. Few do, with the hit from talents and gear.
   W.hit = (name, n, { sure, more = 0, main = true, u = g.P.foe, quiet } = {}) => {

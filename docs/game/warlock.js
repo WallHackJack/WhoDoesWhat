@@ -26,7 +26,7 @@ G.warlockTalents = (has) => { const n = (k) => has[k] || 0; return {
 const on = (g, k) => g.P.buffs[k], CURSES = { elements: 'Curse of the Elements', reckless: 'Curse of Recklessness' }, BANES = { agony: 'Bane of Agony', doom: 'Bane of Doom' }, OWN = ['corruption', 'agony', 'siphon'];
 const power = (g) => W.sp + (on(g, 'Superior Spellblasting Potion') ? 33 : 0);
 // What all damage on this one is multiplied by. Shadow damage has more to it.
-const might = (g, u, shadow = true) => { const T = g.talents, w = g.wounds[u]; return (shadow ? T.shadow * (on(g, 'Burning Shadow') ? T.imp : 1) * (w.weak ? 1 + T.vulnerable : 1) : 1) * (w.elements ? 1.1 : 1) * (1 + G.kitMight(g.P)); };
+const might = (g, u, shadow = true) => { const T = g.talents, w = g.wounds[u]; return (shadow ? T.shadow * (on(g, 'Burning Shadow') ? T.imp : 1) * (w.weak ? 1 + T.vulnerable : 1) : 1) * (w.elements || g.helps('Curse of the Elements') ? 1.1 : 1) * (1 + G.kitMight(g.P)); };
 const odds = (g) => g.talents.crit + G.kitCrit(g.P) + (on(g, 'Analyzing Weaknesses') ? .05 : 0);
 const lands = (g, u, name) => { if (Math.random() >= W.miss - (on(g, 'Eye of the Beast') ? .07 : 0)) return true; g.miss(u, name, 'Resist'); return false; };
 const wise = (g, u) => { if (g.judged(u) && Math.random() < W.wise) g.P.mana = Math.min(g.most('mana'), g.P.mana + 59); };

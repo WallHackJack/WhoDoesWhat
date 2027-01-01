@@ -44,6 +44,7 @@ G.guildies = async () => {
 const plain = (who) => who.split('-')[0];
 // The same pull with other people in it, picked the way a raid leader would. Everybody goes to a place of their own role; melee and ranged stand in for each other when it is short.
 // Always a warrior and a Feral or Balance druid if the guild has them, nearly always a paladin (Judgement of Wisdom, blessings), and then what the others of ../replay/owed.js bring:
+// what the player's own spec gets from others (support.js) above the rest,
 // a shaman's Windfury for the melee, a warlock's curses, a hunter, a mage, a priest; no more than two of a class where that can be. Luck decides between what is about as good, so raids differ; the same seed gives the same raid.
 // `seat` = the place the player takes: they count for the raid instead of who sits there, and nobody the raid needs is put there.
 const LEADER = [ // [what it is worth to have one, who is one]
@@ -51,14 +52,14 @@ const LEADER = [ // [what it is worth to have one, who is one]
   [35, (r) => r.cls === 'Shaman' && r.spec !== 'Elemental'], [8, (r) => r.cls === 'Shaman'], [28, (r) => r.cls === 'Warlock'], [22, (r) => r.cls === 'Priest'], [20, (r) => r.cls === 'Mage'], [20, (r) => r.cls === 'Hunter'], [12, (r) => r.cls === 'Rogue'],
   [10, (r) => r.cls === 'Priest' && r.spec === 'Shadow'], [12, (r) => r.role === 'tank' && r.cls === 'Warrior'],
 ], SWAP = { melee: 'ranged', ranged: 'melee' };
-const NEEDED = LEADER.slice(0, 5).map((w) => w[1]).filter((_, i) => i !== 2);
+const NEEDED = [...LEADER.slice(0, 5).map((w) => w[1]).filter((_, i) => i !== 2), (r) => r.cls === 'Warlock'];
 G.fillWith = (P, people, seed, seat = -1) => {
   let n = seed % 2147483647 || 1; const rnd = () => (n = n * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 9; i++) rnd();
-  const all = people.slice().sort((a, b) => (a.name < b.name ? -1 : 1)).map((p) => ({ ...p, luck: rnd() * 14 })), wish = LEADER.map(([w, of], i) => [i < 2 ? w : w * (.55 + rnd() * .9), of]), S = G.spec, slots = P.raid.map((r, i) => i).filter((i) => i !== seat);
+  const all = people.slice().sort((a, b) => (a.name < b.name ? -1 : 1)).map((p) => ({ ...p, luck: rnd() * 14 })), S = G.spec, wish = [...LEADER.map(([w, of], i) => [i < 2 ? w : w * (.55 + rnd() * .9), of]), ...(seat >= 0 ? G.supportWishes(S) : [])], slots = P.raid.map((r, i) => i).filter((i) => i !== seat);
   const you = seat >= 0 && S ? [{ cls: S.cls, spec: S.spec, role: S.role }] : [], fits = (p, r) => p.role === r.role || p.role === SWAP[r.role];
   const worth = (got) => {
-    let v = 0; const raid = you.slice(), many = {}; for (const i of slots) { const p = got[i], r = P.raid[i]; raid.push(p ? { ...p, role: r.role } : r); v += p ? p.luck - (p.role === r.role ? 0 : 70) : -150; }
-    for (const [w, of] of wish) if (raid.some(of)) v += w; for (const r of raid) for (const k of [r.cls, r.cls + r.spec]) many[k] = (many[k] || 0) + 1; for (const k in many) v -= 5 * (many[k] - 1) ** 2; return v;
+    let v = 0; const raid = [], many = {}; for (const i of slots) { const p = got[i], r = P.raid[i]; raid.push(p ? { ...p, role: r.role } : r); v += p ? p.luck - (p.role === r.role ? 0 : 70) : -150; }
+    for (const [w, of] of wish.slice(0, LEADER.length)) if (raid.some(of) || you.some(of)) v += w; for (const [w, of] of wish.slice(LEADER.length)) if (raid.some(of)) v += w; /* what helps the player has to come from somebody else */ for (const r of raid.concat(you)) for (const k of [r.cls, r.cls + r.spec]) many[k] = (many[k] || 0) + 1; for (const k in many) v -= 5 * (many[k] - 1) ** 2; return v;
   };
   // From a few raids drawn at random, one place after another is given to whoever makes the raid better, until nobody does.
   let best = null, top = -1e9; for (let go = 0; go < 4; go++) {

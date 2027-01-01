@@ -51,17 +51,18 @@ G.sim = (plan, how) => {
   const harmed = (u, n) => { g.dealt[u] += n; const w = units[u]; if (w.live && g.dealt[u] >= plan.pool[u] && g.up(w)) { g.slay(w); if (b.fell) b.fell(w, g.t); } };
 
   // ---- damage by the player ----
+  const help = G.support(g, { raid, me, units }, !!B.endless); g.aided = help.aided; g.helps = help.helps; g.windfury = help.windfury; // what the others of the raid do for it (support.js)
   const crit = (name) => s.crit(name), might = (name) => (s.might ? s.might(name) : 1), roll = () => .9 + Math.random() * .2;
   const deal = (u, n, name, { big = false, tick = false, extra = false } = {}) => {
-    n = Math.round(n * b.takes(u)); if (n < 1 || units[u].live && !g.up(units[u])) return; if (b.starts && !g.fighting()) g.begin();
+    n = Math.round(n * b.takes(u) * help.share(u, name, tick)); if (n < 1 || units[u].live && !g.up(units[u])) return; if (b.starts && !g.fighting()) g.begin();
     g.done[me] += n;
     tell({ u, n, name, big, tick, mine: true }); hear('hit', { u, n, name, big, tick, extra }); if (!tick && !extra && S.powers.mana && g.judged(u) && Math.random() < WISDOM.often) g.P.mana = Math.min(g.most('mana'), g.P.mana + WISDOM.mana); if (g.tank) g.tank.mine(u, n); harmed(u, n);
   };
   // Judgement of Wisdom is on a boss from a few seconds in, for as long as a paladin of the raid lives: about every other direct hit gives mana back.
   const paladins = raid.map((r, i) => i).filter((i) => i !== me && raid[i].cls === 'Paladin'), WISDOM = { often: .5, mana: 59, from: 3 }; // 48% to 54% of the hits in two evenings' logs, nothing for damage over time
   g.judged = (u) => (b.given ? b.given(u).some((q) => q.name === 'Judgement of Wisdom') : g.t > WISDOM.from && (!u || !!units[u].main) && paladins.some((i) => !g.mates[i].dead));
-  // The raid's own debuffs on an enemy, [{ name, n }]: for the target's frame and the grade. Only Judgement of Wisdom does something by itself: what the others add to a hit is in every spec's numbers, since those come from raids that had them up.
-  g.given = (u) => (b.given ? b.given(u) : g.judged(u) ? [{ name: 'Judgement of Wisdom' }] : []);
+  // The raid's own debuffs on an enemy, [{ name, n }]: for the target's frame and the grade. Judgement of Wisdom is counted here, the rest in support.js.
+  g.given = (u) => { const own = b.given ? b.given(u) : [], l = help.given(u); return own.concat(l.filter((q) => (q.name !== 'Judgement of Wisdom' || !b.given && g.judged(u)) && !own.some((o) => o.name === q.name))); };
   const miss = (u, name, how) => { tell({ u, word: how, name, mine: true }); hear('miss', { u, name, how }); };
   const behind = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(g.P.z - b.z), g.P.x - b.x), b.f) > PI / 2; }, facing = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(b.z - g.P.z), b.x - g.P.x), g.P.f) < PI / 2; };
   // How a blow of a spec that says so (slips) fails: '' = it lands. Only one from the front can be parried.
@@ -217,7 +218,7 @@ G.sim = (plan, how) => {
   }
 
   g.step = (dt, keys) => {
-    g.now += dt; g.dt = dt; g.t += dt; const t = g.t; if (g.over === 'won') { player(dt, keys); teammates(Math.min(g.won, D.len - 2), dt); return; }
+    g.now += dt; g.dt = dt; g.t += dt; const t = g.t; if (S.powers.mana && !g.over && g.fighting()) { const less = help.mana(); if (less) g.P.mana = Math.max(0, g.P.mana - less * dt); } if (g.over === 'won') { player(dt, keys); teammates(Math.min(g.won, D.len - 2), dt); return; }
     if (g.tank) g.tank.move(t, dt); g.boss = bossAt(t); player(dt, keys); if (g.over !== 'lost') mechanics(t); teammates(t, dt); wounds(t);
     if ((b.beaten ? b.beaten() : g.dealt[0] >= plan.pool[0]) && !g.over && t > 5) { g.over = 'won'; g.ended = g.now; g.won = t; stop(t); if (boss.dies > t) { boss.dies = t; boss.acts.push({ act: 'die', t, w: [0, 99] }); } b.won(); for (const u of units) if (u.live) g.slay(u, t); g.P.auto = false; }
     if (!g.over && !B.endless && t > D.len - 2) { g.over = 'lost'; g.ended = g.now; }

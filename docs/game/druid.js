@@ -107,7 +107,7 @@ const HEALING = /^(Healing Touch|Regrowth|Rejuvenation|Lifebloom|Swiftmend|Wild 
 // own: what only this spec has, each called beside the druids' own rule of that name: { reset(P), tick(t, dt), after(a), running(w), haste(), calm(name) } (specs.js, caster.js).
 // wrap: (rules) => rules, a healer's own go round these (resto.js).
 G.druidSim = (g, s, { talents: T, start = '', crit, might, own = {}, wrap = (rules) => rules }) => {
-  const { raid, me, units, living } = s, stormy = raid.some((r, i) => i !== me && r.cls === 'Shaman' && r.role !== 'ranged'), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const { raid, me, units, living } = s, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   g.talents = T; g.living = living; g.hears.push((kind, o) => { if (kind === 'hit' && !o.tick) g.critted = o.big; });
   Object.assign(g, {
     // Into a form, or '' = out of all. Any shift frees them from a root. Furor keeps part of the energy a cat had, and of what would have come back since.
@@ -138,7 +138,7 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might, own = {}, wrap = (rul
     slips: (name) => (name === 'Melee' ? animal(g.P) && SLIPS.white : PAWS.test(name) && SLIPS.hit),
     swings: () => (g.P.casting && !g.P.casting.a.moves ? null : g.P.form === 'cat' ? { hands: [['mh', D.cat.every, D.cat.white, .08]] } : g.P.form === 'bear' ? { hands: [['mh', D.bear.every, D.bear.white, .08]] } : { hands: [['mh', 3, 120, .08]] }),
     swing(k, u) { if (g.P.form !== 'bear' || !g.P.maul) return false; g.P.maul = false; g.strike('Maul', g.maul || 428, { times: 2.3 }); g.give('rage', 5); return true; },
-    struck() { flows(); if (g.P.form === 'bear') g.give('rage', 12 + (g.critted && T.frenzy ? 5 : 0)); /* a guess, 12 a swing */ if (stormy && Math.random() < .13) { const big = Math.random() < .4; g.deal(g.P.foe, 182 * g.roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } },
+    struck() { flows(); if (g.P.form === 'bear') g.give('rage', 12 + (g.critted && T.frenzy ? 5 : 0)); /* a guess, 12 a swing */ if (g.windfury() && Math.random() < .13) { const big = Math.random() < .4; g.deal(g.P.foe, 182 * g.roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } },
     tick(t, dt) {
       const P = g.P; if (!g.fighting() && P.form === 'cat' && P.energy >= 100 && !P.buffs.Poised) g.buff('Poised', 1e9); for (const w of g.wounds) { for (const k of ['rip', 'rake']) if (w[k]) w[k].n = w[k].size() * might(w[k].name); for (const k of ['faerie', 'roar']) if (w[k] && t > w[k].to) delete w[k]; }
       for (const q of g.hots) if (t >= q.next && t <= q.to) { q.next += q.every; to(g, q.i, q.n, q.name); } g.hots = g.hots.filter((q) => t <= q.to); if (g.storm && t > g.storm.to) g.storm = null;
