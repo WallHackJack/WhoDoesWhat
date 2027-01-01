@@ -137,6 +137,7 @@ return {
   bars: [0],
   hue: { 'Lunar Fire': '#58c0ff', 'Lunar Mark': '#9fdcff', Starfall: '#7f9dff', 'Astral Bulwark': '#c9dcff', 'Lunar Cascade': '#58c0ff', 'Umbral Mark': '#b04dff', 'Umbral Fire': '#8a2be2', Singularity: '#c46bff' },
   casts: [...spells.flatMap(([name]) => done(name).map((t, i) => ({ unit: 0, name, from: begun(name, t), to: t }))), ...cascades.flatMap((q) => [{ unit: 0, name: 'Lunar Cascade', from: q.s, to: q.from }, { unit: 0, name: 'Lunar Cascade', from: q.from, to: q.to, channel: true }]), ...holes.map((q) => ({ unit: 0, name: 'Singularity', from: q.t, to: q.to, channel: true }))],
+  warns: falls.map((f) => ({ t: f.t, text: 'Starfall', color: '#9db4ff', small: true })), // the cast is out: three seconds to step aside
   marks: cascades.flatMap((q) => [{ name: 'Astral Bulwark', from: (shields.find((a) => Math.abs(a.from - q.s) < 5) || { from: q.s }).from, to: q.to, color: '#bcd4ff' }, { name: 'Umbral Mark', from: q.dark, to: Math.min(q.light, F.LEN), color: '#8f4bd8' }]),
   shakes: [...waves.map((w) => ({ t: w.t, k: 1.1 })), ...bursts.map((q) => ({ t: q.t, k: .5 }))],
   unit: (u) => u.i ? null : { model: 'priestess', scale: BIG, acts: [...cascades.map((q) => ({ act: 'eclipse', t: q.dark, to: Math.min(q.light + 2, F.LEN + 60) })), ...swings.map((t) => ({ act: 'swing' + late(t), t })), ...spells.flatMap(([n, act]) => done(n).map((t) => ({ act: act + late(t), t }))), ...cascades.map((q) => ({ act: 'float', t: q.from - .8, to: q.to + .3 })), ...holes.map((q) => ({ act: 'float', t: q.t, to: q.to }))] },

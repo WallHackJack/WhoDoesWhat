@@ -183,10 +183,16 @@ const under = (p) => p.x > DECK.x0 && p.x < DECK.x1 && p.z > DECK.z0 && p.z < DE
       edge: (x, z) => { const d = Math.hypot(x, z); return d > R.edge(Math.atan2(-z, x)) - 8 && !under({ x, z }) ? [x / d, z / d] : null; } };
   },
 
-  // Nearly all of it is drawn by the replay's own fight.js, out of the lists filled above. Here only what a player has to see coming: how far a fire reaches, and the shade of the bridge.
+  // Nearly all of it is drawn by the replay's own fight.js, out of the lists filled above. Here only what a player has to see coming: how far a fire reaches, the shade of the bridge, and in letters that Starfall is out (never where: nothing shows that).
   view(g, { marks, glow }) {
-    const { cl, ease, hash } = REPLAY, E = REPLAY.eclipse;
+    const { cl, ease, hash } = REPLAY, E = REPLAY.eclipse, old = document.getElementById('fallen'), word = document.createElement('b'), still = matchMedia('(prefers-reduced-motion:reduce)').matches; if (old) old.remove(); word.id = 'fallen'; word.setAttribute('aria-hidden', 'true'); word.textContent = FALL;
+    word.style.cssText = "position:absolute;left:0;right:0;top:15%;text-align:center;pointer-events:none;color:#9db4ff;font:700 36px/1.1 Philosopher,Georgia,serif;letter-spacing:.04em;-webkit-text-stroke:7px #04070d;paint-order:stroke fill;visibility:hidden"; document.getElementById('hud').before(word);
+    function shout(t) {
+      const q = g.P.dead || g.over === 'won' ? null : g.spells.find((w) => w.n === FALL && t >= w.t && t < w.t + 1.4); word.style.visibility = q ? 'visible' : 'hidden'; if (!q) return; const s = t - q.t;
+      word.style.fontSize = cl(innerWidth * .026, 28, 36.4) + 'px'; word.style.opacity = cl((1.4 - s) / .4); word.style.transform = `scale(${still ? 1 : 1 + (1 - ease(s / .16)) * .9})`;
+    }
     function draw(t, ctx) {
+      shout(t);
       for (const q of g.spells) {
         if (q.n === WAVE && t > q.s && t < q.t + 10.2) { const k = ease((t - q.s) * 2) * ease((q.t + 10.2 - t) * 2); for (const [x, z] of [[7.5, -34.5], [22.5, -34.5]]) marks.put(x, z, 7.5, 3, '#7dffb0', .75 * k); for (let i = 0; i < 70; i++) { const u = (t * .3 + hash(i)) % 1; glow.put(DECK.x0 + 1 + hash(i + .3) * 28, u * 6.3, DECK.z0 + 1 + hash(i + .6) * 15, .45, i % 3 ? '#7dffb0' : '#ffffff', k * Math.sin(u * PI) * .9); } }
       }
