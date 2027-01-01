@@ -3,7 +3,7 @@ REPLAY.setup = (F) => {
 'use strict';
 const { cl, ease, lerp, env, hash } = REPLAY, { units, at, spot, done, starts, begun, hurtBy, volleys, auras } = F, PI = Math.PI, boss = units[0];
 const wails = volleys('Gruesome Wail', .8).map((q) => ({ t: q.t, hits: q.hits })), blows = done('Mournful Blow', 0), mists = done('Beseech the Mists', 0).map((t, i) => ({ t, s: begun('Beseech the Mists', t, 0) })), mend = auras('Renewing Fog').filter((a) => a.who < 0);
-const horrors = units.filter((u) => u.npc === 257495), agony = volleys('Writhing Agony', .8), swings = (u) => hurtBy('Melee', u).map((h) => h[0]);
+const horrors = units.filter((u) => u.npc === 257495 && !u.live), agony = volleys('Writhing Agony', .8), swings = (u) => hurtBy('Melee', u).map((h) => h[0]);
 const busy = [...wails.map((q) => q.t), ...blows], fog = (t) => horrors.reduce((a, u, i) => Math.max(a, env(t, mists[i].s, u.from + .5, u.dies, u.dies + 4)), 0);
 
 // ---- The real place, painted from its map: patches of ground and everything that stands on them, each at its true spot, for both views. The same kit serves six bosses. ----
@@ -102,7 +102,7 @@ return {
   shakes: [...wails.map((q) => ({ t: q.t, k: .6 })), ...blows.map((t) => ({ t, k: .6 }))],
   unit: (u) => u.npc === 250070 ? { model: 'gloomlurker', acts: [...swings(0).filter((t) => !busy.some((q) => Math.abs(q - t) < 1) && !mists.some((q) => t > q.s - .4 && t < q.t + .4)).map((t, i) => ({ act: i % 2 ? 'swipeR' : 'swipeL', t })), ...mists.map((q) => ({ act: 'mists', t: q.s, to: q.t })), ...wails.map((q) => ({ act: 'wail', t: q.t })), ...blows.map((t) => ({ act: 'blow', t }))] }
     : u.npc === 265113 ? { model: 'foglurker', acts: swings(u.i).map((t, i) => ({ act: i % 2 ? 'swipeR' : 'swipeL', t })) }
-    : u.npc === 257495 ? { model: 'horror', acts: [{ act: 'agony', t: u.from, to: u.dies }] } : null,
+    : u.live /* the game's own */ ? { model: 'horror', acts: [] } : u.npc === 257495 ? { model: 'horror', acts: [{ act: 'agony', t: u.from, to: u.dies }] } : null,
   tint: (t) => ['#5b7478', .1 + fog(t) * .2],
   room: { edge: here.edge, rim: 'none', seed: 71, yaw: -.9, floor: ['#7d8268', '#6a7059', '#585f4c', '#485041'], pool: null, stones: false, tracks: null, crystals: [], outside: ['#12181a', '#12181a', '#12181a'], ink: '#0b0f0e', shade: '#12181a', rise: 0, dim3d: 1, sky: ['#f0dfe8', '#5c6660', 2], sun: ['#ffd8d0', 2.4], fog: '#a3969f', back: '#a3969f', spikeGlow: '#0b1412', paint: here.paint, dress: here.dress },
   effects(t, ctx, { marks, glow, dust, chunk, much, three }) {
