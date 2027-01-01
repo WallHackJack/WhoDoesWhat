@@ -24,6 +24,9 @@ G.layout = (s, fresh) => ({ ...barsOf(s, fresh), moves: movesOf(s, fresh) });
 const barsOf = (s, fresh) => {
   const sub = s.id === 'subtlety', KEEP = sub ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id, PAGES = KEEP + '.pages', BARS = full(s), book = fresh ? BARS.map((q) => q.slice()) : load(KEEP, sub, BARS), pages = structuredClone(s.pages || {});
   if (!fresh) try { const l = s.pages && JSON.parse(localStorage.getItem(PAGES)); if (l) for (const k in pages) if (Array.isArray(l[k]) && l[k].length === book.length) pages[k] = l[k]; } catch (_) { }
+  // Crystal Charges are gone from the game: on bars kept from then the sapper charge takes their button, or a free one if they weren't there.
+  const OLD = 'Crystal Charge', NEW = 'Goblin Sapper Charge'; for (const q of book) if (q[0] === OLD) q[0] = NEW; for (const l of Object.values(pages)) l.forEach((n, i) => { if (n === OLD) l[i] = NEW; });
+  if (BARS.some((q) => q[0] === NEW) && !book.some((q) => q[0] === NEW) && !Object.values(pages).some((l) => l.includes(NEW))) { const i = book.findIndex((q, i) => i > 35 && !q[0]); if (i >= 0) book[i][0] = NEW; }
   withBack(book, pages); G.topKeys(book);
   // On bars kept from before that only once, so that whatever is changed later stays.
   let kept = null, done = null; try { kept = localStorage.getItem(KEEP); done = localStorage.getItem(KEEP + '.f4'); } catch (_) { }

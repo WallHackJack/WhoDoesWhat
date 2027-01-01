@@ -16,7 +16,8 @@
 //
 // An ability: turns: (P, g) => the name of another one its button is for now, like a macro (Shred is Ravage while prowling). art = a spell's picture by number, or icon = one by name (face: a letter instead). cost, power (which resource, if not the main one), cd (seconds), group (shares its cooldown), count (how many one has), tag, says (the tooltip's 'Instant' in other words).
 //   gcd: false = off the global cooldown, a number = its own. foe: 1 = needs an enemy, far: yards (5 = melee). back: from behind. open: needs stealth. ends: needs combo points. calm: not in combat. hush: neither breaks stealth nor starts the fight.
-//   aid: 1 = goes to a raider (healing.js). cast, channel: caster.js.
+//   aid: 1 = goes to a raider (healing.js). cast, channel: caster.js (every spec has it). aim: { far, r } = goes to a place on the floor that the player picks with the mouse: bombs.js.
+//   shared: seconds the others of its group wait, if that isn't its own cooldown.
 //   immune: bosses are; holds: seconds = such a one stuns adds. dagger, no: 'text' = never goes off. lit: (P, g) => its button is lit. use(g, points, on) = what it does; on = the raider it goes to, if g.press got one.
 //
 // sim(g, s) gives back (all but crit can be left out), s = { wound (a hit on the player), deal, miss, roll, tell, near, living, pos, any, clamp, units, raid, me, plan, flawless, random }:
@@ -54,9 +55,9 @@ G.KIT = {
   'Major Healthstone': { icon: 'inv_stone_04', cd: 120, gcd: false, count: 1, use: (g) => g.heal(1200, 'Major Healthstone'), hush: 1 },
   'Greater Shadow Protection Potion': { icon: 'inv_potion_23', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => { g.buff('Greater Shadow Protection Potion', 3600); g.P.shield = 1950 + Math.random() * 1300; }, hush: 1 },
   'Major Frenzy Potion': { art: 1251940, cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.buff('Major Frenzy Potion', 30), hush: 1 },
-  'Crystal Charge': { art: 15239, cd: 60, foe: 1, far: 30, gcd: false, group: 'bomb', count: 10, use: (g) => g.strike('Crystal Charge', 450, { sure: true, school: 4 }) },
-  'SAF-T Clever Dynamite': { icon: 'inv_misc_bomb_06', cd: 60, foe: 1, far: 30, gcd: false, group: 'bomb', count: 5, use: (g) => g.strike('SAF-T Clever Dynamite', 400, { sure: true, school: 4 }) },
   'Rewind': { icon: 'ability_evoker_rewind', gcd: false, hush: 1, says: 'Free, also when dead', about: 'Puts the whole fight back to 6 seconds earlier. Again for 6 more. Ctrl+Z does it too.', use: () => 0 }, // rewind.js does it
+  'Goblin Sapper Charge': { icon: 'spell_fire_selfdestruct', cd: 300, group: 'bomb', shared: 60, gcd: false, count: 5, use: (g) => g.bombs.sapper() },
+  'SAF-T Clever Dynamite': { icon: 'inv_misc_bomb_06', cd: 60, group: 'bomb', gcd: false, count: 5, far: 30, aim: { far: 30, r: 5 }, cast: 1, moves: 1, begin: (g) => g.show(), use: (g, n, at) => g.bombs.toss('SAF-T Clever Dynamite', at) },
   'Find Herbs': { art: 2383, gcd: false, use: () => 0, hush: 1 }, 'Find Minerals': { art: 1302279, gcd: false, use: () => 0, hush: 1 },
 };
 // What those of them do to every hit: more crits, more damage.
