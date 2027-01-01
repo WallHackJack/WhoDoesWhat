@@ -5,7 +5,7 @@
 'use strict';
 const R = REPLAY, { cl, ease } = R, TAU = Math.PI * 2, hard = (n) => cl((n - 400) / 2800);
 // [color, size, how it goes: from and to in turns of the arm]
-const CUTS = { Bloodthirst: ['#ff3b4a', 1.15], 'Heroic Strike': ['#ffb04a', 1.1], Cleave: ['#ffb04a', 1.25], Overpower: ['#ffe27a', 1.05], 'Spearing Strike': ['#ffd9a0', 1.05], Retaliation: ['#ffb27a', .9], Hamstring: ['#e9edf5', .7], 'Holy Strike': ['#ffd76a', 1.2], 'Seal of Command': ['#ffb04a', 1], 'Judgement of Command': ['#fff0b8', 1.1], Pummel: ['#e9edf5', .7], 'Windfury Totem': ['#bfe9ff', .9], Melee: ['#e9edf5', .55] };
+const CUTS = { Bloodthirst: ['#ff3b4a', 1.15], 'Heroic Strike': ['#ffb04a', 1.1], Cleave: ['#ffb04a', 1.25], Overpower: ['#ffe27a', 1.05], 'Spearing Strike': ['#ffd9a0', 1.05], Retaliation: ['#ffb27a', .9], Hamstring: ['#e9edf5', .7], 'Holy Strike': ['#ffd76a', 1.2], 'Seal of Command': ['#ffb04a', 1], 'Judgement of Command': ['#fff0b8', 1.1], Pummel: ['#e9edf5', .7], 'Windfury Totem': ['#bfe9ff', .9], 'Windfury Weapon': ['#8fdcff', 1.2], Stormstrike: ['#9fc0ff', 1.2], Melee: ['#e9edf5', .55] };
 
 G.blows = (g, view, claws = false) => {
   const cv = document.createElement('canvas'), c = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)'), { hash } = g.F; cv.id = 'blows'; cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; const over = document.getElementById('over'); over.parentNode.insertBefore(cv, over);

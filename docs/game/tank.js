@@ -6,14 +6,14 @@
 //   blows: { 'Khalith': { every: 2, n: 3000 } }  = who hits the tank, by name: how often, how hard before armor. Whoever is in it is led by threat, unless own: true (adds with a will of their own) or led: false.
 //   slams: { 'Rime Slam': { by: 'Chillhowl', every: 10, n: 2605, magic: true, first: 6 } } (name: if two do the same) = what else falls on whoever has him, every so many seconds.
 //   magic: /Rime Slam/ = names armor does nothing against. raw: /Crystal Breaker/ = g's wound() gets these before the tank's armor; all else it gets is what a raider in leather took.
-//   In sim(): caught(i) = raider i can't be hit or followed just now (in a web). fast(u) = he swings that much faster. grab(u) = the player taunted an add.
+//   In sim(): soft(u) = how many times as hard his weapons hit just now (armor torn open). caught(i) = raider i can't be hit or followed just now (in a web). fast(u) = he swings that much faster. grab(u) = the player taunted an add.
 //   swapped(u) = another tank is meant to have him just now, so that time isn't held against the player.
 //   lies: true = when he is away he lies where he fell. mine(u) = the file moves u.spot itself while u isn't up, home(u, t) = where the log has u, if F.at doesn't say it.
 //   flank: [1.3, 1.85] = the raid stands this far off his nose, in radians, for one whose tail hits too.
 //   heal: 1 = how much of the healing the tank gets here. front: 40 = his cone in front reaches this far, so the others stay out of it.
 // } and in sim(): led(t) = false while he goes the log's way though he is up. holds(u, t) = true while he stands and stares (casts() do that by themselves).
 // What a boss's file calls: g.base(t) instead of F.at(boss.g, t) = where he stands without his own moves. g.holder(u) = who has enemy u. g.tanks() = the living tanks, the player too. g.tank = null, or
-//   hit(u, n, name, { magic, sure }) = a hit on the tank before armor that can be dodged, parried and blocked, free(i, n) = a hit on a raider who shouldn't have him, sweep(name, angle, yards, share) = what his cone in front takes off everybody else in it, burn(i, share, name) = the same for one, lose(u) = whoever has him loses all threat, taunted(u, t) = the last taunt of the player on u.
+//   swap(u, i) = tank i takes u over now (a debuff), hit(u, n, name, { magic, sure }) = a hit on the tank before armor that can be dodged, parried and blocked, free(i, n) = a hit on a raider who shouldn't have him, sweep(name, angle, yards, share) = what his cone in front takes off everybody else in it, burn(i, share, name) = the same for one, lose(u) = whoever has him loses all threat, taunted(u, t) = the last taunt of the player on u.
 // What the spec gives back in sim() for it: table() = { miss, dodge, parry, block, crit, crush }, met(how, u) = what became of a swing, armor = what is left of a hit after it, value = what a block takes off, threat() = what all threat is multiplied by.
 (function (G) {
 'use strict';
@@ -43,6 +43,8 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
   // Taunt: as much threat as the most hated has, and he comes over for a while at least
   T.taunt = (u, len = 3, equal = true) => { if (equal) th[u][me] = Math.max(th[u][me], T.top(u)); who[u] = me; forced[u] = { i: me, to: g.t + len }; T.taunts[u] = busy = g.t; if (b.grab) b.grab(units[u]); };
   T.give = (u, i, len = 3) => { th[u][i] = Math.max(th[u][i], T.top(u) * 1.02); who[u] = i; forced[u] = { i, to: g.t + len }; };
+  // Two tanks change over because of what a boss's blow left on one: no grade is lost while the other has him.
+  T.swap = (u, i) => { T.give(u, i, 6); wiped[u] = g.t; if (i === me) busy = g.t; };
   // His threat is wiped (a boss's own move): he turns to the most hated of the others until somebody taunts. Another tank does after two seconds, and neither that nor the player's way back costs any grade.
   T.lose = (u = M) => { const t = g.t; if (t - wiped[u] < 1) return; wiped[u] = t; const w = who[u], l = mates.filter((i) => alive(i) && i !== w && raid[i].role !== 'tank').sort((a, c) => th[u][c] - th[u][a]); th[u][w] = 0; for (const i of mates) if (raid[i].role === 'tank') th[u][i] = 0; forced[u] = null; if (l.length) { who[u] = l[0]; th[u][l[0]] = Math.max(th[u][l[0]], 1500); } hear('wiped', { u, i: who[u] }); };
   const choose = (u, t) => {
@@ -95,7 +97,7 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
   // ---- his swings ----
   T.hit = (u, n, name, o = {}) => {
     const c = s.table(u), front = g.facing(u), r = any(); let k = 0; const say = (word, how) => { tell({ me: true, word, name }); s.met(how, u); hear('met', { how, name, u }); return 0; };
-    if (g.P.dead || g.over) return 0; n *= .92 + any() * .16; if (on(u, 'demo')) n *= .8; let soak = 0, big = false;
+    if (g.P.dead || g.over) return 0; n *= .92 + any() * .16; if (on(u, 'demo')) n *= .8; if (b.soft && !o.magic) n *= b.soft(u); let soak = 0, big = false;
     if (o.magic) { if (any() < .06) return say('Resist', 'miss'); }
     else if (!o.sure) {
       if (r < (k += c.miss)) return say('Miss', 'miss'); if (r < (k += c.dodge)) return say('Dodge', 'dodge'); if (front && r < (k += c.parry)) return say('Parry', 'parry'); if (front && r < (k += c.block)) { soak = s.value; s.met('block', u); hear('met', { how: 'block', name, u }); }
