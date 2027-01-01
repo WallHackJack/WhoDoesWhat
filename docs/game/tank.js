@@ -6,7 +6,7 @@
 //   blows: { 'Khalith': { every: 2, n: 3000 } }  = who hits the tank, by name: how often, how hard before armor. Whoever is in it is led by threat, unless own: true (adds with a will of their own) or led: false.
 //   slams: { 'Rime Slam': { by: 'Chillhowl', every: 10, n: 2605, magic: true, first: 6 } } (name: if two do the same) = what else falls on whoever has him, every so many seconds.
 //   magic: /Rime Slam/ = names armor does nothing against. raw: /Crystal Breaker/ = g's wound() gets these before the tank's armor; all else it gets is what a raider in leather took.
-//   In sim(): caught(i) = raider i can't be hit or followed just now (in a web). fast(u) = he swings that much faster. grab(u) = the player taunted an add.
+//   In sim(): soft(u) = how many times as hard his weapons hit just now (armor torn open). caught(i) = raider i can't be hit or followed just now (in a web). fast(u) = he swings that much faster. grab(u) = the player taunted an add.
 //   lies: true = when he is away he lies where he fell. mine(u) = the file moves u.spot itself while u isn't up, home(u, t) = where the log has u, if F.at doesn't say it.
 //   flank: [1.3, 1.85] = the raid stands this far off his nose, in radians, for one whose tail hits too.
 //   heal: 1 = how much of the healing the tank gets here. front: 40 = his cone in front reaches this far, so the others stay out of it.
@@ -94,7 +94,7 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
   // ---- his swings ----
   T.hit = (u, n, name, o = {}) => {
     const c = s.table(u), front = g.facing(u), r = any(); let k = 0; const say = (word, how) => { tell({ me: true, word, name }); s.met(how, u); hear('met', { how, name, u }); return 0; };
-    if (g.P.dead || g.over) return 0; n *= .92 + any() * .16; if (on(u, 'demo')) n *= .8; let soak = 0, big = false;
+    if (g.P.dead || g.over) return 0; n *= .92 + any() * .16; if (on(u, 'demo')) n *= .8; if (b.soft && !o.magic) n *= b.soft(u); let soak = 0, big = false;
     if (o.magic) { if (any() < .06) return say('Resist', 'miss'); }
     else if (!o.sure) {
       if (r < (k += c.miss)) return say('Miss', 'miss'); if (r < (k += c.dodge)) return say('Dodge', 'dodge'); if (front && r < (k += c.parry)) return say('Parry', 'parry'); if (front && r < (k += c.block)) { soak = s.value; s.met('block', u); hear('met', { how: 'block', name, u }); }
