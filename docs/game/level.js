@@ -25,8 +25,10 @@ const HERE = {
   3491: { tank: [1.91, 1.54, 1.17, 0.89, 0.59], melee: [1.74, 1.52, 1.27, 1.04, 0.72], ranged: [1.63, 1.47, 1.28, 1.06, 0.7], healer: [1.77, 1.53, 1.31, 1.1, 0.81] },
   1084: { tank: [1.88, 1.59, 1.29, 1.03, 0.7], melee: [1.49, 1.31, 1.1, 0.86, 0.38], ranged: [1.58, 1.37, 1.13, 0.87, 0.44], healer: [0.97, 0.83, 0.68, 0.53, 0.31] },
 };
+// A boss without numbers of its own yet: the average over those that have them
+const AVERAGE = {}; { const all = Object.values(HERE); for (const role of Object.keys(all[0])) AVERAGE[role] = PARSES.map((_, i) => all.reduce((s, h) => s + h[role][i], 0) / all.length); }
 const MOST = 8; // nobody's hits grow by more than this
-const expects = (cls, spec, role, enc, parse) => { const n = (USUAL[cls] || {})[spec], q = (HERE[enc] || {})[role], k = PARSES.indexOf(+parse); return n && q ? n * q[k < 0 ? 3 : k] : 0; };
+const expects = (cls, spec, role, enc, parse) => { const n = (USUAL[cls] || {})[spec], q = (HERE[enc] || (WDW.REPLAYS[enc] ? AVERAGE : {}))[role], k = PARSES.indexOf(+parse); return n && q ? n * q[k < 0 ? 3 : k] : 0; };
 // What one of them does a second at that percentile, 50 without one; 0 for healers and what isn't known
 G.expects = (cls, spec, role, enc, parse) => (role === 'healer' ? 0 : expects(cls, spec, role, enc, parse));
 // How many times as much as the middle one each healer heals. The others get 1.
