@@ -25,8 +25,8 @@ G.druidTalents = (has) => { const n = (k) => has[k] || 0; return {
 const mana = (share) => Math.floor(BASE * share), none = () => 0, bled = (w) => !!(w && (w.rip || w.rake));
 // A blow: more on a bleeding enemy (Rend and Tear); true if it landed.
 const blow = (g, name, n) => g.strike(name, n * (bled(g.wounds[g.P.foe]) ? 1 + g.talents.tear : 1), { times: D.crits });
-// One that builds a combo point; a critical one can give another (Blood Frenzy).
-const build = (g, name, n) => { g.critted = false; if (!blow(g, name, n)) return false; g.gain(1 + (g.critted && Math.random() < g.talents.frenzy ? 1 : 0)); return true; };
+// One that builds a combo point; a critical one can give another (Blood Frenzy: each of 325 in a log did). Those two together look like more: a bigger number with two points beside it (hud.js, f.twin) and the claws of blows.js.
+const build = (g, name, n) => { g.critted = false; if (!blow(g, name, n)) return false; const two = g.critted && Math.random() < g.talents.frenzy; g.gain(two ? 2 : 1); if (two) { const f = g.floats.findLast((q) => q.mine && q.name === name && q.big); if (f) f.twin = true; for (const h of g.hears) h('twin', { u: g.P.foe, name }); } return true; };
 const to = (g, on, n, name) => { if (on === undefined || on === g.me) g.heal(n, name); else { const m = g.mates[on]; if (m && !m.dead) m.hurt = Math.max(0, m.hurt - n / g.F.raid[on].max); } };
 const nuke = (g, name, n) => { g.strike(name, n, { school: 8, times: 1.5 }); };
 

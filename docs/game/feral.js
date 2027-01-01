@@ -34,9 +34,10 @@ const WATCH = [['Rip', 'Rake', 'Clearcasting', 'Poised', 'Shifting Power', 'Faer
 G.SPECS.feral = G.druidSpec({
   id: 'feral', woes: { 'Rip': 'No rip', 'Ferocious Bite': 'All bark' }, spec: 'Feral', role: 'melee', body: 'leather', points: true, abilities: A, bars: BARS, pages: PAGES, watch: WATCH, called: { 'Thistle Tea': 'Restore Energy' },
   ready: (P) => [P.buffs.Clearcasting && ['The next ability is free', 'Clearcasting', '#7fd8ff', P.buffs.Clearcasting], P.buffs.Poised && ['The next ability costs 10 less', 'Poised', '#ffd23c', null], P.form === 'cat' && P.points === 5 && ['5 combo points', 'Rip', '#ff5a3c', null]].filter(Boolean),
+  files: ['caster.js', 'blows.js'], hud: (g, { view }) => ({ update: G.blows(g, view, true).draw }),
   grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [], wounds: { rip: 'Rip', rake: 'Rake', faerie: 'Faerie Fire' } },
   sim(g, s) {
-    const crit = (name) => (name === 'Ferocious Bite' ? .46 : name === 'Wrath' || name === 'Starfire' || name === 'Moonfire' ? .1 : g.P.form === 'bear' ? .24 : .37) + G.kitCrit(g.P), might = () => 1 + G.kitMight(g.P);
+    const crit = (name) => (name === 'Ferocious Bite' ? .46 : name === 'Wrath' || name === 'Starfire' || name === 'Moonfire' ? .1 : g.P.form === 'bear' ? .24 : .37) /* his: 110 of 301 on bosses, a Bite 54 of 105 */ + G.kitCrit(g.P), might = () => 1 + G.kitMight(g.P);
     return G.druidSim(g, s, { talents: T, start: 'cat', crit, might });
   },
 });
