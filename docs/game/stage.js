@@ -14,6 +14,8 @@ const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its 
   amethrax: { model: 'amethrax', acts: [['breaker', .9, 0], ['draw', .3, 2.4], ['burst', 2.4, 0]], key: '#efe4ff', rim: '#b04dff', floor: '#5a2aa8', air: '#d9a0ff', rise: .5, turn: -.95, size: 3.4 },
   dummies: { model: 'bigdummy', acts: [['hit', .3, .6], ['spin', .2, 1.6]], key: '#ffe9c4', rim: '#ffb04a', floor: '#7a5426', air: '#ffd98a', rise: .4, turn: -.95, size: 2.9 },
   gharalis: { model: 'sailback', acts: [['scream', .6, 2.2], ['gorge', .4, 2.2], ['maul', .8, 0]], key: '#fff0dc', rim: '#2fb8e8', floor: '#1d6472', air: '#7fd8e8', rise: .5, turn: -.95, size: 4.4 },
+  bandalar: { model: 'druid', acts: [['slash', .8, 0], ['force', .4, 2.6], ['wrath', 1.7, 0], ['roots', 2.6, 0]], key: '#fff0dc', rim: '#7fe04a', floor: '#3a5a1c', air: '#ffd9a0', rise: .6, turn: -.95, size: 2.9 },
+  gloomlurker: { model: 'gloomlurker', acts: [['wail', .6, 0], ['mists', .3, 2.6], ['blow', .8, 0]], key: '#eef5ea', rim: '#7fd8c0', floor: '#3a5a4c', air: '#c6dcd6', rise: .4, turn: -.95, size: 3.4 },
   'time-lost-battalion': { model: 'hunter', acts: [['brand', .5, 0], ['demon', .3, 3.4], ['kindle', .8, 0]], key: '#ffeccc', rim: '#8dff3a', floor: '#3a6a1c', air: '#ffcf6a', rise: .4, turn: -.95, size: 3.3 },
   tangleclaw: { model: 'elder', acts: [['summon', 1.1, 0], ['gather', .4, 2.4], ['swipeR', .5, 0]], key: '#ffe6c8', rim: '#5fe07a', floor: '#6a4a26', air: '#ffb46a', rise: .6, turn: -.95, size: 3.9 },
 };
