@@ -52,10 +52,10 @@ G.SPECS.subtlety = {
   grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [[13965, 0, 0, 0]], wounds: { rupture: 'Rupture', garrote: 'Garrote', hemo: 'Hemorrhage', mark: 'Death Mark' } },
 
   // Sizes, crits and how often things go off: his own pulls of Sonya on Dec 28 (Hemorrhage 402 and 26% crits, a Rupture tick 194, a Garrote tick 249, both 27%, Death Mark 3,200), HITS for the other bosses.
-  // Crits: 28% in Barrow Deeps, 30% on Onyxia, in Hyjal 37% of 1,074 Hemorrhages and 33% of 2,762 ticks, 2 or 3 of every hundred thanks to the trinkets. Five Deadly Poisons tick for 195 to 225. Windfury comes after Hemorrhage and Ghostly Strike as well as after white hits.
+  // Crits: 28% in Barrow Deeps, 30% on Onyxia, in Hyjal 37% of 1,074 Hemorrhages and 33% of 2,762 ticks, 2 or 3 of every hundred thanks to the trinkets. Five Deadly Poisons tick for 195 to 225. Windfury comes after Hemorrhage and Ghostly Strike as well as after white hits. It did so 10 to 12 times a minute on bosses, which takes a quarter of them.
   sim(g, { deal, roll, units, raid, me }) {
     const crit = (name) => (!hyjal() ? G.boss && G.boss.enc === 1084 ? .28 : .255 : name === 'Rupture' || name === 'Garrote' ? .3 : .34) + G.kitCrit(g.P), might = (name) => (1 + G.kitMight(g.P)) * (name ? hits(name === 'Rupture' || name === 'Garrote') : 1);
-    const windfury = (u) => { if (!g.windfury() || Math.random() >= .2) return; const big = Math.random() < crit() + .05; deal(u, 326 * hits() * roll() * (big ? 2 : 1), 'Windfury Totem', { extra: true, big }); };
+    const windfury = (u) => { if (!g.windfury() || Math.random() >= .25) return; const big = Math.random() < crit() + .05; deal(u, 326 * hits() * roll() * (big ? 2 : 1), 'Windfury Totem', { extra: true, big }); };
     const poison = (u) => { if (Math.random() < .13) { const big = Math.random() < .13; deal(u, 124 * hits(1) * roll() * (big ? 1.5 : 1), 'Instant Poison VI', { big, extra: true }); } if (Math.random() < .3) { const w = g.wounds[u]; w.deadly = { n: Math.min(5, (w.deadly ? w.deadly.n : 0) + 1), to: g.t + 12, next: w.deadly ? w.deadly.next : g.t + 3, from: g.t }; } };
     Object.assign(g, {
       deathMark(n, cap) { g.act(); g.wounds[g.P.foe].mark = { from: g.t, to: g.t + 6, n, sum: 0, cap: cap * (hyjal() ? 1.025 : 1) * (g.P.buffs["Elune's Light"] ? 1.08 : 1) * might() }; },
