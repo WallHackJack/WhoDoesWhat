@@ -332,8 +332,8 @@ function grouped() {
   return groups.sort((a, b) => b[0].at - a[0].at);
 }
 
-const thisYear = (raid) => new Date(raid.at * 1000).getFullYear() === new Date().getFullYear();
-const day = (raid) => new Date(raid.at * 1000).toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric', year: thisYear(raid) ? undefined : '2-digit' });
+// Short, so it fits its column: the weekday and year show on hover.
+const day = (raid) => new Date(raid.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' });
 const time = (raid) => new Date(raid.at * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const some = (n, one, more) => (n ? [`${n} ${n > 1 ? more : one}`] : []);
 const outcome = (raid) => [...some(raid.kills, 'kill', 'kills'), ...some(raid.wipes, 'wipe', 'wipes')].join(', ');
