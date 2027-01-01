@@ -2,6 +2,11 @@
 // times were worked out from combat logs; the bars and their keys are laid out as WallhackJack's are in game.
 (function (G) {
 'use strict';
+// How hard the rogue hits each boss, 1 = Sonya: [weapons, bleeds]. From the same rogue's hits on all of them that were no crits (Dec 24 to 29): a boss's armor, what the raid puts on it and the attack power the raid gives are all in it.
+// Gharalis without his weak last turn and Nythus without his sleep, as both of them take more damage then here too. Umbrinoth: no numbers.
+const HITS = { 3337: [1.03, 1.07], 3338: [1.055, 1.07], 3339: [1.05, 1.045], 3340: [.995, .955], 3341: [1.157, 1.06], 3342: [1, 1.075], 3343: [1.065, 1.05], 3344: [1.09, 1.09], 3345: [1.03, 1.06], 3346: [1.025, 1.045], 3347: [.915, 1.02], 3348: [1.2, 1.05], 3349: [1.165, 1.035],
+  3483: [.953, 1.05], 3484: [.995, 1.05], 3485: [.78, 1.03], 3486: [.836, .99], 3487: [.963, 1.005], 3489: [.816, 1.045], 3491: [.938, 1.085], 1084: [.963, 1.03] };
+const hits = (bleeds) => ((G.boss && HITS[G.boss.enc]) || [1, 1])[bleeds ? 1 : 0], hyjal = () => !!G.boss && G.boss.enc >= 3337 && G.boss.enc <= 3349;
 const SHARE = [0, .28, .46, .64, .82, 1], RUP = [0, .72, .79, .86, .93, 1];
 // Costs and ranges are from the game's own data with his talents on top, checked against his energy before and after each press in two logs.
 // Boot Knife: a Shank makes the next finishing move 10 cheaper (g.cost). Dirty Deeds: Garrote and Cheap Shot cost 20 less, and Garrote works from the front.
@@ -46,12 +51,14 @@ G.SPECS.subtlety = {
   ready: (P) => [P.buffs['Ghostly Strike'] && ['Garrote without stealth', 'Garrote', '#c9b8ff', P.buffs['Ghostly Strike']], P.knife && ['Next finisher costs 10 less', 'Shank', '#ffd23c', null]].filter(Boolean),
   grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [[13965, 0, 0, 0]], wounds: { rupture: 'Rupture', garrote: 'Garrote', hemo: 'Hemorrhage', mark: 'Death Mark' } },
 
-  // Sizes, crits and how often things go off: his own pulls of Sonya on Dec 28 (Hemorrhage 402 and 26% crits, a Rupture tick 194, a Garrote tick 249, both 27%, Death Mark 3,200).
+  // Sizes, crits and how often things go off: his own pulls of Sonya on Dec 28 (Hemorrhage 402 and 26% crits, a Rupture tick 194, a Garrote tick 249, both 27%, Death Mark 3,200), HITS for the other bosses.
+  // Crits: 28% in Barrow Deeps, 30% on Onyxia, in Hyjal 37% of 1,074 Hemorrhages and 33% of 2,762 ticks, 2 or 3 of every hundred thanks to the trinkets. Five Deadly Poisons tick for 195 to 225. Windfury comes after Hemorrhage and Ghostly Strike as well as after white hits.
   sim(g, { deal, roll, units, raid, me }) {
-    const crit = () => .255 + G.kitCrit(g.P), might = () => 1 + G.kitMight(g.P);
-    const poison = (u) => { if (Math.random() < .11) { const big = Math.random() < .13; deal(u, 124 * roll() * (big ? 1.5 : 1), 'Instant Poison VI', { big, extra: true }); } if (Math.random() < .3) { const w = g.wounds[u]; w.deadly = { n: Math.min(5, (w.deadly ? w.deadly.n : 0) + 1), to: g.t + 12, next: w.deadly ? w.deadly.next : g.t + 3, from: g.t }; } };
+    const crit = (name) => (!hyjal() ? G.boss && G.boss.enc === 1084 ? .28 : .255 : name === 'Rupture' || name === 'Garrote' ? .3 : .34) + G.kitCrit(g.P), might = (name) => (1 + G.kitMight(g.P)) * (name ? hits(name === 'Rupture' || name === 'Garrote') : 1);
+    const windfury = (u) => { if (!g.windfury() || Math.random() >= .2) return; const big = Math.random() < crit() + .05; deal(u, 326 * hits() * roll() * (big ? 2 : 1), 'Windfury Totem', { extra: true, big }); };
+    const poison = (u) => { if (Math.random() < .13) { const big = Math.random() < .13; deal(u, 124 * hits(1) * roll() * (big ? 1.5 : 1), 'Instant Poison VI', { big, extra: true }); } if (Math.random() < .3) { const w = g.wounds[u]; w.deadly = { n: Math.min(5, (w.deadly ? w.deadly.n : 0) + 1), to: g.t + 12, next: w.deadly ? w.deadly.next : g.t + 3, from: g.t }; } };
     Object.assign(g, {
-      deathMark(n, cap) { g.act(); g.wounds[g.P.foe].mark = { from: g.t, to: g.t + 6, n, sum: 0, cap: cap * (g.P.buffs["Elune's Light"] ? 1.08 : 1) * might() }; },
+      deathMark(n, cap) { g.act(); g.wounds[g.P.foe].mark = { from: g.t, to: g.t + 6, n, sum: 0, cap: cap * (hyjal() ? 1.025 : 1) * (g.P.buffs["Elune's Light"] ? 1.08 : 1) * might() }; },
       spent() { g.P.points = Math.random() < .6 ? 1 : 0; }, // Ruthlessness
       refresh() { for (const n in g.P.cds) if (n !== 'Preparation' && G.ABILITIES[n] && G.ABILITIES[n].art && !/Shadowmeld|Elune|Breadth|Potion|Charge|Dynamite/.test(n)) delete g.P.cds[n]; },
     });
@@ -61,12 +68,12 @@ G.SPECS.subtlety = {
       speed: () => (g.P.buffs.Sprint ? 1.7 : 1) * (g.P.stealth && !g.P.buffs.Sprint ? .8 : 1),
       cost: (a, n) => n - (a.ends && g.P.knife ? 10 : 0), paid(a) { if (a.ends) g.P.knife = false; }, opens: (a) => (a.name === 'Garrote' || a.name === 'Ambush') && !!g.P.buffs['Ghostly Strike'],
       after(a) { if (a.open && !g.P.stealth) delete g.P.buffs['Ghostly Strike']; }, // an opener without stealth uses it up
-      missed: (name, paid) => g.energy(paid * .8 | 0), landed: (u, name, o) => { if (!o.school) poison(u); },
+      missed: (name, paid) => g.energy(paid * .8 | 0), landed: (u, name, o) => { if (o.school) return; poison(u); if (name !== 'Shank' && name !== 'Kick') windfury(u); },
       swings: () => ({ hands: [['mh', 2.6, 236, .08], ['oh', 1.5, 65, .13]], quick: g.P.buffs['Slice and Dice'] ? 1.3 : 1 }),
-      struck(k) { const u = g.P.foe; poison(u); if (Math.random() < .025) g.energy(20); /* his armor's set bonus */ if (k === 'mh' && g.windfury() && Math.random() < .2) { const big = Math.random() < .4; deal(u, 326 * roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } },
+      struck(k) { const u = g.P.foe; poison(u); if (Math.random() < .025) g.energy(20); /* his armor's set bonus */ if (k === 'mh') windfury(u); },
       late(t) {
-        g.wounds.forEach((w, u) => { const up = g.here(u); for (const k of ['rupture', 'garrote']) { const q = w[k]; if (!q) continue; if (t >= q.next && t <= q.to) { q.next += q.every; if (up) { const big = Math.random() < crit() + .01; deal(u, q.n * (w.hemo ? 1.4 : 1) * (.96 + Math.random() * .08) * (big ? 2 : 1), q.name, { tick: true, big }); } } if (t > q.to) delete w[k]; }
-          if (w.deadly) { if (t >= w.deadly.next) { w.deadly.next += 3; if (up) deal(u, 29 * w.deadly.n * roll(), 'Deadly Poison IV', { tick: true, extra: true }); } if (t > w.deadly.to) delete w.deadly; } if (w.hemo && t > w.hemo.to) delete w.hemo;
+        g.wounds.forEach((w, u) => { const up = g.here(u); for (const k of ['rupture', 'garrote']) { const q = w[k]; if (!q) continue; if (t >= q.next && t <= q.to) { q.next += q.every; if (up) { const big = Math.random() < crit(q.name) + .01; deal(u, q.n * (w.hemo ? 1.4 : 1) * (.96 + Math.random() * .08) * (big ? 2 : 1), q.name, { tick: true, big }); } } if (t > q.to) delete w[k]; }
+          if (w.deadly) { if (t >= w.deadly.next) { w.deadly.next += 3; if (up) deal(u, 39 * w.deadly.n * hits(1) * roll(), 'Deadly Poison IV', { tick: true, extra: true }); } if (t > w.deadly.to) delete w.deadly; } if (w.hemo && t > w.hemo.to) delete w.hemo;
           if (w.mark && t >= w.mark.to) { const m = w.mark; delete w.mark; if (up && m.sum) deal(u, m.sum, 'Death Mark', { extra: true, big: m.sum > m.cap * .8 }); } });
       },
       running: (w) => ({ 'Death Mark': w.mark, Rupture: w.rupture, Garrote: w.garrote, 'Slice and Dice': g.P.buffs['Slice and Dice'], 'Ghostly Strike': g.P.buffs['Ghostly Strike'], Sprint: g.P.buffs.Sprint, Evasion: g.P.buffs.Evasion }) };
