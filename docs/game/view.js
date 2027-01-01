@@ -20,7 +20,7 @@ G.view = (cv, g) => {
   const dress = (body) => { let f = wardrobe[body]; if (!f) { f = wardrobe[body] = R.figure({ ...raid[me], body }); f.body = body; f.g.scale.setScalar(body === 'bear' ? SIZE * 1.23 : SIZE); f.skins = skinsOf(f); scene.add(f.g); } if (figs[me] !== f) { figs[me].g.visible = false; f.g.visible = true; figs[me] = f; } };
   const spare = () => 0, kit = { marks, glow, dust, much: .6, label: spare, flat: null, three: scene, T, proj: null, ball: spare, chunk: spare, spike: spare };
   const fog = G.fog ? G.fog(scene, arena) : null, own = G.boss.view(g, { scene, arena, marks, glow, dust, raid, units }); // fog.js hides what is far off in the shadow phase
-  const ours = G.spec.view ? G.spec.view(g, { scene, marks, glow, dust, figs, raid, units, SIZE }) : null; const flash = new T.PointLight('#8fd8ff', 0, 60, 1.6); scene.add(flash);
+  const ours = G.spec.view ? G.spec.view(g, { scene, marks, glow, dust, figs, raid, units, SIZE }) : null; const bombs = G.bombView(g, { scene, marks, glow, dust }); const flash = new T.PointLight('#8fd8ff', 0, 60, 1.6); scene.add(flash);
   let W = 1, H = 1; const look = { yaw: 0, pitch: .34, dist: G.boss.dist || 17, x: 0, y: 0, z: 0, d: G.boss.dist || 17 };
 
   // What the ranged raiders send at the enemies.
@@ -61,7 +61,7 @@ G.view = (cv, g) => {
       else marks.put(p.x, p.z, .95, 1, r.color, .55, .12, 0, { y }); if (m.root > t && !hang) marks.put(p.x, p.z, 2.6, 3, '#ff4fd8', 1);
     });
     if (g.t > -1.2) try { if (sinceEnd >= 0) left = 1 - cl(sinceEnd / .5); F.effects(sinceEnd >= 0 ? Math.min(t, g.won) : t, ctx, kit); } catch (e) { if (!draw.said) console.error(draw.said = e); }
-    if (G.boss.finale) left = 1; own.draw(t, ctx); left = 1; bolts(t, ctx); mine(t, ctx); if (ours) ours.draw(t, ctx); marks.end(); glow.end(); dust.end(); scene.fog.near = 60; scene.fog.far = 170; if (arena.more) arena.more(t, ctx);
+    if (G.boss.finale) left = 1; own.draw(t, ctx); left = 1; bolts(t, ctx); mine(t, ctx); if (ours) ours.draw(t, ctx); bombs.draw(t); marks.end(); glow.end(); dust.end(); scene.fog.near = 60; scene.fog.far = 170; if (arena.more) arena.more(t, ctx);
     const tint = F.tint(t), dark = tint && g.over !== 'won' ? tint[1] : 0; arena.hemi.intensity = Q.sky[2] * (1 - dark * .75); arena.sun.intensity = Q.sun[1] * (1 - dark * 1.2);
     // the camera hangs behind the player's shoulders and never goes under the floor
     const near = 1 - Math.exp(-dt * 18); look.x = lerp(look.x, P.x, near); look.z = lerp(look.z, P.z, near); look.y = lerp(look.y, P.y, 1 - Math.exp(-dt * 10)); look.d = lerp(look.d, look.dist, 1 - Math.exp(-dt * 12)); const c = Math.cos(look.yaw), s = -Math.sin(look.yaw), h = 2.7; let d = look.d; if (look.pitch < 0) d = Math.min(d, (h - .5) / Math.sin(-look.pitch)); if (own.reach) d = own.reach(look, c, s, d);
@@ -70,7 +70,9 @@ G.view = (cv, g) => {
     const worn = P.body || raid[me].body; if (faces[worn]) api.portrait = faces[worn]; else if (++drawn > 2 && !P.stealth && !P.dead && t - P.last > .5) api.portrait = faces[worn] = shoot(); // not see-through, not in mid-swing, not lying down
     if (fog) fog(g, look, cam, H * gl.getPixelRatio()); arena.view(MIDDLE); gl.render(scene, cam); G.ctx = ctx;
   }
-  const api = { draw, look, gl, scene, portrait: null, proj(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, v3.z < 1]; }, lift: (u) => (u.i ? 0 : lift(0, Math.min(g.t, F.LEN - .5))), tall: (u) => u.tall * (g.minor(u) ? .6 : 1),
+  // The place on the floor under a point of the screen. Looking over the edge of it gives one far off in that direction.
+  const pick = (sx, sy) => { v3.set(sx / W * 2 - 1, 1 - sy / H * 2, .5).unproject(cam).sub(cam.position).normalize(); const at = (y) => { const k = v3.y < -.01 ? Math.min(90, (y - cam.position.y) / v3.y) : 90; return [cam.position.x + v3.x * k, cam.position.z + v3.z * k]; }; let p = at(g.P.y); for (let i = 0; i < 4; i++) p = at(G.ground(...p)); return p; };
+  const api = { draw, look, gl, scene, pick, portrait: null, proj(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H, v3.z < 1]; }, lift: (u) => (u.i ? 0 : lift(0, Math.min(g.t, F.LEN - .5))), tall: (u) => u.tall * (g.minor(u) ? .6 : 1),
     size(w, h) { W = w; H = h; gl.setPixelRatio(Math.min(devicePixelRatio, 1.5)); gl.setSize(w, h, false); cam.aspect = w / h; cam.setViewOffset(w, h, 0, h * .13, w, h); for (const s of [glow, dust]) s.m.uniforms.h.value = h * gl.getPixelRatio(); } };
   return api;
 };

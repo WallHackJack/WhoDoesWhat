@@ -136,7 +136,7 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might, own = {}, wrap = (rul
       if (a.name === 'Shifting Power' && P.energy >= 100) return 'Energy is full'; if (a.name === 'Rebirth' && g.fallen() < 0) return 'Nobody is dead'; return ''; },
     look(a) { const P = g.P; if (a.form && P.form !== a.form || a.open && P.stealth !== 'Prowl' || a.name === 'Rebirth' && g.fallen() < 0) return 'no'; if (a.near && P.foe >= 0 && g.far(P.foe) < a.near) return 'far'; return ''; },
     slips: (name) => (name === 'Melee' ? animal(g.P) && SLIPS.white : PAWS.test(name) && SLIPS.hit),
-    swings: () => (g.P.casting ? null : g.P.form === 'cat' ? { hands: [['mh', D.cat.every, D.cat.white, .08]] } : g.P.form === 'bear' ? { hands: [['mh', D.bear.every, D.bear.white, .08]] } : { hands: [['mh', 3, 120, .08]] }),
+    swings: () => (g.P.casting && !g.P.casting.a.moves ? null : g.P.form === 'cat' ? { hands: [['mh', D.cat.every, D.cat.white, .08]] } : g.P.form === 'bear' ? { hands: [['mh', D.bear.every, D.bear.white, .08]] } : { hands: [['mh', 3, 120, .08]] }),
     swing(k, u) { if (g.P.form !== 'bear' || !g.P.maul) return false; g.P.maul = false; g.strike('Maul', g.maul || 428, { times: 2.3 }); g.give('rage', 5); return true; },
     struck() { flows(); if (g.P.form === 'bear') g.give('rage', 12 + (g.critted && T.frenzy ? 5 : 0)); /* a guess, 12 a swing */ if (stormy && Math.random() < .13) { const big = Math.random() < .4; g.deal(g.P.foe, 182 * g.roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } },
     tick(t, dt) {

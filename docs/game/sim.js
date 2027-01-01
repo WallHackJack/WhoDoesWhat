@@ -104,7 +104,7 @@ G.sim = (plan, how) => {
     return lacks(a) ? 'poor' : a.foe && (!facing(P.foe) || a.back && !behind(P.foe)) ? 'off' : '';
   };
   g.cost = (a) => { const n = typeof a.cost === 'function' ? a.cost(g) : a.cost || 0; return s.cost ? s.cost(a, n) : n; };
-  g.left = (name) => { const a = G.ABILITIES[name], c = g.P.cds[a && a.group || name]; return c ? Math.max(0, c.to - g.t) : 0; };
+  g.cool = (a) => { const own = g.P.cds[a.name], all = a.group && g.P.cds[a.group]; return own && all ? (own.to > all.to ? own : all) : own || all; }; g.left = (name) => { const a = G.ABILITIES[name], c = a ? g.cool(a) : g.P.cds[name]; return c ? Math.max(0, c.to - g.t) : 0; };
   // on = the raider it is for (a heal), if the one who presses says so
   g.press = (name, on) => {
     const a = G.ABILITIES[name], P = g.P; if (!a || g.over) return; const no = g.why(a, on);
@@ -114,7 +114,7 @@ G.sim = (plan, how) => {
   };
   // It goes off: paid, on cooldown, done. gcd = false if the global cooldown was started already.
   g.fire = (a, on, gcd = a.gcd) => {
-    const P = g.P, { name } = a, kind = g.kind(a); g.paid = g.cost(a); hear('press', { name, on, kind, energy: P[kind], cost: g.paid, points: P.points, u: a.foe ? P.foe : -1 }); if (g.paid) P[kind] -= g.paid; if (s.paid) s.paid(a); if (gcd !== false) P.gcd = g.t + (gcd || GCD()); if (a.cd) P.cds[a.group || a.name] = { from: g.t, to: g.t + a.cd }; if (a.count) P.used[name] = (P.used[name] || 0) + 1;
+    const P = g.P, { name } = a, kind = g.kind(a); g.paid = g.cost(a); hear('press', { name, on, kind, energy: P[kind], cost: g.paid, points: P.points, u: a.foe ? P.foe : -1 }); if (g.paid) P[kind] -= g.paid; if (s.paid) s.paid(a); if (gcd !== false) P.gcd = g.t + (gcd || GCD()); if (a.cd) P.cds[a.shared ? a.name : a.group || a.name] = { from: g.t, to: g.t + a.cd }; if (a.shared) P.cds[a.group] = { from: g.t, to: g.t + a.shared }; if (a.count) P.used[name] = (P.used[name] || 0) + 1;
     if (a.fearless && P.fled > g.t) { P.fled = -99; for (const k in P.ills) if (P.ills[k].art === P.fright) delete P.ills[k]; } if (a.immune) { act(); if (b.stun && units[P.foe] && b.stun(units[P.foe], name, P.points)) { if (a.ends) P.points = 0; } else if (a.holds && units[P.foe].live) g.wounds[P.foe].stun = { from: g.t, to: g.t + a.holds }; else miss(P.foe, name, 'Immune'); } else a.use(g, P.points, on);
     if (s.after) s.after(a);
     if (a.foe && !a.hush) { P.stealth = false; P.auto = true; }
@@ -219,7 +219,8 @@ G.sim = (plan, how) => {
   Object.assign(g, { deal, miss, roll, facing, behind, near, keep: (x, z, m = 0) => b.keep(x, z, m) });
   g.halt = (t) => !!(b.busy && b.busy(t)); // the healers can't heal just now
   g.resting = (t) => !!(b.resting && b.resting(t)); // the boss isn't swinging just now
-  s = S.sim(g, { wound, deal, miss, roll, tell, near, living, pos, any, clamp: cl, units, raid, me, plan, flawless, random });
+  const hands = { wound, deal, miss, roll, tell, near, living, pos, any, clamp: cl, units, raid, me, plan, flawless, random }; s = S.sim(g, hands);
+  if (!g.castTime) { if (s.look) s.look = s.look.bind(s); s = G.caster(g, hands, s); } s = G.bombs(g, hands, s); // dynamite has a cast time for everybody
   if (S.role === 'tank') g.tank = G.tank(g, b, s, { units, raid, me, calm: flawless, F, wound, tell, living, hear, reach: REACH });
   Object.assign(g, { hang: b.hang, ill: b.ill, lit: b.lit, minor: b.minor, spec: s }); g.reset(); return g;
 };

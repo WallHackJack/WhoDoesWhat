@@ -3,13 +3,13 @@
 // Point at somebody and press a heal's key, or click them and press it: the click chooses them until another one is clicked, a second click lets go.
 (function (G) {
 'use strict';
-G.healFrames = (g, { $, make, raid, num, spell }) => {
+G.healFrames = (g, { $, make, tagged, raid, num, spell }) => {
   const H = g.H, me = g.me, box = $('raid'), n = raid.length, rows = Math.ceil(n / 5), cells = [], HOTS = G.spec.hots || [], NAMED = new Set(HOTS.map((q) => q[0])), flat = rows > 3;
   box.classList.add('heal'); box.classList.toggle('timed', !!HOTS.length); box.classList.toggle('flat', flat); box.classList.toggle('dense', rows > 5); /* forty people: rows low enough to stay under the bars above them */ box.style.setProperty('--rows', rows); document.getElementById('stage').classList.add('healing');
   H.order.forEach((i, k) => {
     if (k % 5 === 0) make('div', box, 'group'); const e = make('div', box.lastChild, 'one'), c = { i, e, was: '', on: '' }; e.style.setProperty('--c', raid[i].color); e.classList.toggle('me', i === me);
     c.fill = make('span', e, 'fill'); c.lost = make('span', e, 'lost'); c.come = make('span', e, 'come'); c.ward = make('span', e, 'ward'); if (raid[i].role === 'tank') { const q = make('img', e, 'tank'); q.src = '../art/ui/tank.webp'; q.alt = ''; }
-    make('span', e, 'nm').textContent = raid[i].name; c.gap = make('span', e, 'gap'); c.good = make('span', e, 'good'); c.ills = make('span', e, 'ills'); if (HOTS.length) { const l = make('span', e, 'hots'); c.hots = HOTS.map(([name, art, color]) => { const e = make('i', l), q = { name, e, bar: make('b', e), n: make('u', e), was: '' }; e.style.setProperty('--h', color); e.style.backgroundImage = `url(${spell(art)})`; return q; }); } cells.push(c);
+    tagged(make('span', e, 'nm'), i); c.gap = make('span', e, 'gap'); c.good = make('span', e, 'good'); c.ills = make('span', e, 'ills'); if (HOTS.length) { const l = make('span', e, 'hots'); c.hots = HOTS.map(([name, art, color]) => { const e = make('i', l), q = { name, e, bar: make('b', e), n: make('u', e), was: '' }; e.style.setProperty('--h', color); e.style.backgroundImage = `url(${spell(art)})`; return q; }); } cells.push(c);
     e.addEventListener('pointerenter', () => { g.hovered = i; }); e.addEventListener('pointerleave', () => { if (g.hovered === i) g.hovered = undefined; });
     e.addEventListener('pointerdown', (q) => { if (q.button) return; q.preventDefault(); if (!H.dead(i)) g.P.friend = g.P.friend === i ? undefined : i; });
   });
