@@ -13,11 +13,7 @@
 const EARLY = .45, PUSH = .5, of = (v, ...l) => (typeof v === 'function' ? v(...l) : v || 0);
 G.regen = ({ spirit = 0, share = 0, flat = 0 }) => (P, t) => of(flat, P, t) + of(spirit, P, t) * (t - P.spent < 5 ? of(share, P, t) : 1);
 G.caster = (g, s, rules) => {
-<<<<<<< HEAD
-  const all = G.ABILITIES, haste = () => (rules.haste ? rules.haste() : 1) * (g.hasty ? g.hasty() : 1), time = (a) => of(a.cast, g) / haste(), moving = (P) => P.going || P.air || !!P.pushed || !!P.run, takes = (a) => !!a.channel || time(a) > 0; let last = null;
-=======
   const all = G.ABILITIES, haste = () => (rules.haste ? rules.haste() : 1) * g.hurry(), time = (a) => of(a.cast, g) / haste(), moving = (P) => P.going || P.air || !!P.pushed || !!P.run, takes = (a) => !!a.channel || time(a) > 0; let last = null;
->>>>>>> origin/main
   for (const n in all) { const a = all[n]; if (!a.use) a.use = () => 0; if ((a.cast || a.channel) && !a.says) a.says = () => (a.channel ? `Channeled (${+(of(a.channel, g).time / haste()).toFixed(1)} sec)` : time(a) > 0 ? `${+time(a).toFixed(2)} sec cast` : 'Instant'); }
   const tell = (kind, o) => { for (const f of g.hears) f(kind, o); }, end = (c, bad) => { const P = g.P; P.casting = null; P.busy = 0; last = { ...c, at: g.now, bad }; };
   const stop = (why = 'Interrupted') => { const c = g.P.casting; if (!c) return false; end(c, c.channel && why === 'Interrupted' ? '' : why); if (c.channel) g.spans.push({ name: c.name, from: c.from, to: g.t, channel: true }); else g.P.gcd = Math.min(g.P.gcd, g.t); if (c.a.cut) c.a.cut(g, c); tell('cut', { name: c.name, channel: c.channel, why }); return true; };

@@ -15,7 +15,6 @@ G.sim = (plan, how) => {
   // Something a boss put on the player, and bad luck, for awards.js; what `o` can say is in sonya.js.
   g.asked = (name, o = {}) => hear('asked', { name, ...o }); g.unlucky = (name, line, title) => hear('unlucky', { name, line, title });
   // When the fight is on and for how long. Against a boss it runs from 0 to its end; where one fight comes after another on the same clock (dummies.js) the boss's file puts its own in, and g.zero is when this one began.
-  g.hasty = () => (b.hasty ? b.hasty() : 1); // what the boss's file makes everybody quicker by: casts, and the white hits of sim.js
   g.zero = 0; g.fighting = () => g.t >= 0; g.time = () => (g.over === 'won' ? g.won : g.t); g.begin = () => { g.t = 0; };
   let hitAt = 0;
   const say = (s) => { g.error = { s, at: performance.now() }; }, went = (name, no) => { if (no) for (let i = g.went.length - 1; i >= 0; i--) { const q = g.went[i]; if (q.name !== name) continue; if (!q.no || g.now - q.at > 4) break; q.no = no; q.at = q.again = g.now; return; } /* failing again shakes the crossed-out icon already there */ g.went.push({ name, no, at: g.now }); if (g.went.length > 8) g.went.shift(); }, alive = (i) => !g.mates[i].dead, tell = (o) => { o.at = g.now; g.floats.push(o); if (g.floats.length > 80) g.floats.shift(); if (o.mate !== undefined && o.n > 0 && !o.heal && !g.H) hear('struck', { i: o.mate, n: o.n, name: o.name }); /* a raider was hit: tally.js */ };
@@ -89,11 +88,7 @@ G.sim = (plan, how) => {
   g.hurry = () => (b.hurry ? b.hurry() : 1); g.gratis = () => !!(b.free && b.free());
   // The resource the big bar shows, what an ability costs of which, and how much of one fits
   g.main = () => (typeof S.power === 'function' ? S.power(g.P) : S.power); g.kind = (a) => a.power || g.main(); g.most = (k) => (typeof S.powers[k].max === 'function' ? S.powers[k].max(g.P) : S.powers[k].max);
-<<<<<<< HEAD
-  const lacks = (a) => g.cost(a) > g.P[g.kind(a)], GCD = g.gcd = () => (S.gcd || 1.5) / (s.haste ? s.haste() : 1) / (S.powers.mana ? g.hasty() : 1);
-=======
   const lacks = (a) => g.cost(a) > g.P[g.kind(a)], GCD = g.gcd = () => { const n = (S.gcd || 1.5) / (s.haste ? s.haste() : 1), q = S.cls !== 'Hunter' && g.main() === 'mana' ? g.hurry() : 1; return q > 1 ? Math.min(n, Math.max(1, n / q)) : n; };
->>>>>>> origin/main
   // Why something can't be pressed now, or ''
   // The player is still being run into the room (b.march): no step of their own yet, nothing on an enemy yet.
   g.marching = () => !!b.march && g.t < 0 && !g.over;
@@ -206,11 +201,7 @@ G.sim = (plan, how) => {
     if (P.foe >= 0 && !g.up(units[P.foe])) { const away = P.foe; if (b.next) P.foe = b.next(away); else if (away !== 0 || g.over) { P.foe = 0; } } if (s.tick) s.tick(t, dt); if (g.queued && P.gcd <= t && !(P.busy > t)) { const q = g.queued; g.queued = null; if (t - q.t < .5) g.press(q.name, q.on); }
     // white hits
     const sw = s.swings && s.swings(), can = sw && P.auto && !held && t >= 0 && !(P.stealth && t < P.safe) && P.foe >= 0 && g.up(units[P.foe]) && far(P.foe) <= arm(P.foe) && !(P.fled > t) && facing(P.foe);
-<<<<<<< HEAD
-    if (can) P.stealth = false; if (can && !g.fighting()) g.begin(); if (can) for (const [k, every, n, off] of sw.hands) if (t >= (P[k] || 0)) { P[k] = t + every / (sw.quick || 1) / g.hasty(); act(); if (s.swing && s.swing(k, P.foe)) continue; const own = s.slips && s.slips('Melee'), q = Math.random(), front = !behind(P.foe), how = own ? slip(P.foe, 'Melee') : q < off ? 'Miss' : q < (front ? .22 : .1) ? (front && Math.random() < .6 ? 'Parry' : 'Dodge') : ''; if (how) miss(P.foe, 'Melee', how); else { const big = Math.random() < crit('Melee'); deal(P.foe, n * might('Melee') * roll() * (big ? 2 : 1), 'Melee', { big }); if (s.struck) s.struck(k); } }
-=======
     if (can) P.stealth = false; if (can && !g.fighting()) g.begin(); if (can) for (const [k, every, n, off] of sw.hands) if (t >= (P[k] || 0)) { P[k] = t + every / (sw.quick || 1) / g.hurry(); act(); if (s.swing && s.swing(k, P.foe)) continue; const own = s.slips && s.slips('Melee'), q = Math.random(), front = !behind(P.foe), how = own ? slip(P.foe, 'Melee') : q < off ? 'Miss' : q < (front ? .22 : .1) ? (front && Math.random() < .6 ? 'Parry' : 'Dodge') : ''; if (how) miss(P.foe, 'Melee', how); else { const big = Math.random() < crit('Melee'); deal(P.foe, n * might('Melee') * roll() * (big ? 2 : 1), 'Melee', { big }); if (s.struck) s.struck(k); } }
->>>>>>> origin/main
     P.next = can ? Math.min(...sw.hands.map((q) => P[q[0]] || 0)) - t : 9;
   }
   function wounds(t) {

@@ -147,7 +147,7 @@ const parts = () => REPLAY.fight.parts, many = (P) => (P.raid.length > 12 ? 5 : 
       for (const [a, b, r] of ROCKS) { const d = Math.hypot(x - a, z - b), w = r + .7; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
       const d = Math.hypot(x, z), far = R.edge(Math.atan2(-z, x)) - 2 - m; return d > far ? [x * far / d, z * far / d] : [x, z];
     }
-    return { reset, where, tick, keep, aims, fell, hasty: () => (dreams(g.t) ? 1.15 : 1), dangers: () => [], drag: () => null, away: () => false, up: () => false, minor: () => false, resting: naps, holds: (u, t) => !u.i && (naps(t) || t >= dream[2] - 5 && t < dream[2] || L.bolts.some((q) => t >= q.s && t < q.t) || L.breaths.some((q) => t >= q.s && t < q.t)), takes: (u) => (!u && naps(g.t) ? 2 : 1), size: (u) => (u.i ? 5 : REACH),
+    return { reset, where, tick, keep, aims, fell, hurry: () => (dreams(g.t) ? 1.15 : 1), dangers: () => [], drag: () => null, away: () => false, up: () => false, minor: () => false, resting: naps, holds: (u, t) => !u.i && (naps(t) || t >= dream[2] - 5 && t < dream[2] || L.bolts.some((q) => t >= q.s && t < q.t) || L.breaths.some((q) => t >= q.s && t < q.t)), takes: (u) => (!u && naps(g.t) ? 2 : 1), size: (u) => (u.i ? 5 : REACH),
       swapped: () => !!g.tank && weak(me) > 0 && g.holder(0) !== me, life: () => 1 - .9 * cl(g.dealt[0] / (plan.pool[0] || 1)), // at a tenth he gives up
       edge: (x, z) => { const d = Math.hypot(x, z); return d > R.edge(Math.atan2(-z, x)) - 8 ? [x / d, z / d] : null; }, lit: () => new Set(up().map((u) => u.inside)),
       ill: (i, t) => { if (i === me) return []; const l = []; if (up().some((u) => u.inside === i)) l.push(ART['Crushing Brambles']); if (weak(i)) l.push(ART['Breath of Decay']); return l; },
