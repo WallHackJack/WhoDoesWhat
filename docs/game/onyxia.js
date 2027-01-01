@@ -97,6 +97,8 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
   },
 
   // A slow kill: what she did after her second roar on the ground comes again.
+  // She doesn't fall in the air: not before her first roar after she has landed
+  until: (P) => { const spat = P.casts.filter((q) => q[2] === 'Fireball').at(-1), down = spat && P.casts.find((q) => q[2] === 'Bellowing Roar' && q[1] === 'done' && q[0] > spat[0]); return down ? down[0] + 5 : 0; },
   lap(P, end) { const spat = P.casts.filter((q) => q[2] === 'Fireball').at(-1), down = P.casts.filter((q) => q[2] === 'Bellowing Roar' && q[1] === 'done' && (!spat || q[0] > spat[0])).map((q) => q[0]); return { from: Math.min(end - 20, Math.max(end - 60, (down[0] || 0) + 10)), gap: 2 }; },
   prepare({ P, D, plan, LEN, MORE, again, all, wrong, name, done, start, victims, at }) {
     plan.runup = { her: course(P.units[0].at, P.c), raid: P.raid.map((r) => (r.at.length ? course(r.at, P.c) : null)) };

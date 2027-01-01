@@ -51,10 +51,11 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
   },
 
   lap: (P, end) => ({ from: Math.max(5, end - 126), gap: 0 }), // about six Slashes, four Rains and three pairs of Marks come again
+  health: (P) => P.units[0].max > 1e6 ? P.units[0].max : HP,
   prepare({ P, D, plan, again, all, done, start, LEN, MORE }) {
     const add = (name, max, n) => Array.from({ length: n }, () => ({ name, max, live: true }));
     D.units = [{ ...P.units[0], to: LEN + MORE, died: false, at: again(P.units[0].at, true) }, ...add(IMP, 10000, 14), ...add(GUARD, 75000, 2), ...add(HOUND, 19000, 8), ...add(ROCK, 1, 16)]; D.auras = [];
-    plan.hits = plan.hits.map((h) => { const q = h.slice(); q[7] = 0; return q; }); plan.pool[0] = P.units[0].max > 1e6 ? P.units[0].max : HP; // whom each hit goes to is for aims() to say
+    plan.hits = plan.hits.map((h) => { const q = h.slice(); q[7] = 0; return q; }); plan.pool[0] = this.health(P); // whom each hit goes to is for aims() to say
     const marked = P.auras.filter((a) => a[1] === 'Mark of Chaos' && a[0] >= 0);
     plan.slashes = done('Infernal Slash').filter((t, i, l) => !i || t - l[i - 1] > 1).map((t) => ({ s: Math.max(t - 1.6, start('Infernal Slash', t)), t })); plan.rains = done('Rain of Chaos').map((t) => ({ t, e: t + 6 }));
     plan.marks = done('Marks of the Legion').map((t) => { const a = marked.find((q) => Math.abs(q[2] - t) < .6); return { t, who: a ? a[0] : -1 }; });

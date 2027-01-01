@@ -30,6 +30,9 @@
 #raiders .tank{position:relative;opacity:.55;cursor:not-allowed}#raiders .tank img+b+img{position:absolute;right:4px;top:4px;width:18px;border:0;border-radius:0}
 #raiders.many{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.many img{width:28px!important}.many b{font-size:13px!important}
 .how .crew:last-child{margin-bottom:0}
+/* the percentile everybody plays at, in Warcraft Logs' colors: the chosen one is filled with its own */
+.parses span{font-size:20px!important;font-weight:700;color:var(--q)}.parses [value="99"]+span{--q:#e268a8}.parses [value="95"]+span{--q:#ff8000}.parses [value="80"]+span{--q:#b04cf7}.parses [value="50"]+span{--q:#2a88ff}.parses [value="10"]+span{--q:#9d9d9d}
+.parses :checked+span{color:#fff;background:color-mix(in srgb,var(--q) 78%,#000);border-color:#fff;text-shadow:0 1px 3px #000}
 #go{min-height:clamp(52px,8vh,76px);font-size:clamp(26px,3.6vh,38px);background:linear-gradient(#b51d17,#6d0c08 55%,#8c1410);border:1px solid #000;outline:2px solid #c9a65a;outline-offset:-3px;text-shadow:0 2px 3px #000}#go:hover:enabled{filter:brightness(1.25)}
 #menu label:has(:focus-visible)>img,#menu :focus-visible+span,#raiders label:has(:focus-visible){outline:2px solid #fff}#go:focus-visible{outline-color:#ffe58a}
 @media (max-width:900px){#setup{grid-template-columns:minmax(0,1fr)}#boss{padding-top:34vh}#scene{position:absolute;height:100dvh}.row{flex-wrap:wrap}.row select,.row .either{flex-basis:100%}.crew{flex-wrap:wrap}.crew .either{flex-basis:60%}#menu .crew h3{flex:0 0 82px;margin-left:0}.how .crew:first-child .either{flex-basis:100%}#raiders b{font-size:13px}#specs{--i:clamp(18px,5.6vw,34px);gap:4px}}
