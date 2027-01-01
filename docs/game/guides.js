@@ -156,7 +156,7 @@ G.GUIDES = {
       ['Major Mana Potion', '2,250 mana missing and no Frenzy Potion planned: they share a cooldown.'],
       ['Feign Death', 'The boss turns to you, or his tank just lost him. Get up by moving.'],
     ],
-    never: ['Stand within 8 yards of the boss. Nothing can be shot from there.', 'Walk during the red part of the Auto Shot bar without having to.', 'Renew Serpent Sting before it has run out.', 'Keep Aspect of the Cheetah on. A hit dazes you, and the Hawk\'s Quick Shots are gone.'],
+    never: ['Stand within 8 yards of the boss. Nothing can be shot from there.', 'Walk during the red part of the Auto Shot bar without having to.', 'Renew Serpent Sting before it has run out.'],
     area: [['Explosive Trap', 'Where they will walk. It lies at your feet.'], ['Multi-Shot', 'Instead of Aimed Shot from two targets on. They share a cooldown.'], ['Volley', 'Three or more that stand still.']],
   },
   holy: {

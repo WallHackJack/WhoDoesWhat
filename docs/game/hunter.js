@@ -49,15 +49,16 @@ G.hunterSpells = () => ({
   'Raptor Strike': { art: 11585, cost: 100, cd: 6, foe: 1, use: (g) => g.strike('Raptor Strike', 390) }, 'Wing Clip': { art: 2974, cost: 80, foe: 1, use: (g) => g.strike('Wing Clip', 51) },
   'Disengage': { art: 11303, cost: 100, cd: 5, foe: 1, hush: 1, about: 'Lowers your threat on an enemy in melee range and stops the shooting.', use: (g) => { g.P.auto = false; } },
   'Feign Death': { art: 5384, cd: 30, hush: 1, says: 'Until you move or act', about: 'You lie down as if dead. Enemies nearly always lose interest in you.', use: (g) => { if (g.stop) g.stop(); g.hide('Feign Death', 360); } },
-  'Aspect of the Hawk': { art: 14322, cost: 110, hush: 1, lit: (P) => !!P.buffs['Aspect of the Hawk'], use: (g) => aspect(g, 'Aspect of the Hawk') },
-  'Aspect of the Cheetah': { art: 5118, cost: 40, hush: 1, lit: (P) => !!P.buffs['Aspect of the Cheetah'], use: (g) => aspect(g, 'Aspect of the Cheetah') },
-  'Trueshot Aura': { art: 20906, cost: 525, hush: 1, use: (g) => g.buff('Trueshot Aura', 1800) },
+  // The Hawk is always on by itself but while the Cheetah is; that ends with the next attack or when pressed again.
+  'Aspect of the Hawk': { art: 14322, no: ' ' },
+  'Aspect of the Cheetah': { art: 5118, cost: 40, hush: 1, about: 'You run 30% faster, but a hit dazes you. The Hawk comes back by itself with your next attack, or when you press this again.', lit: (P) => !!P.buffs['Aspect of the Cheetah'], use: (g) => aspect(g, 'Aspect of the Cheetah') },
+  'Trueshot Aura': { art: 20906, no: ' ' },
   'Major Mana Potion': { icon: 'inv_potion_76', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.give('mana', 1350 + Math.random() * 900), hush: 1 },
   'Demonic Rune': { icon: 'inv_misc_rune_04', cd: 120, gcd: false, count: 5, use: (g) => g.give('mana', 900 + Math.random() * 600), hush: 1 },
   // Not to press: what these buffs look like
   'Quick Shots': { art: 1311703, no: ' ' }, 'Rapid Killing': { art: 415407, no: ' ' }, 'Rapid Recuperation': { art: 1242512, no: ' ' },
 });
-const ASPECTS = ['Aspect of the Hawk', 'Aspect of the Cheetah'], aspect = (g, name) => { for (const n of ASPECTS) if (n !== name) delete g.P.buffs[n]; g.buff(name, 1e7); };
+const ASPECTS = ['Aspect of the Hawk', 'Aspect of the Cheetah'], aspect = (g, name) => { for (const n of ASPECTS) if (n !== name) delete g.P.buffs[n]; g.buff(name, 1e7); }, hawk = (g) => aspect(g, 'Aspect of the Hawk');
 
 // What a spec's sim(g, s) gives back, but for casts and mana (caster.js).
 G.hunterRules = (g, T, { units, me }) => {
@@ -75,7 +76,7 @@ G.hunterRules = (g, T, { units, me }) => {
     const p = P(), u = p.foe, free = p.auto && t >= 0 && !g.over && !p.stealth && !(p.fled > t) && !(p.held && t < p.held.to) && !(p.casting && p.casting.channel) && u >= 0 && g.up(units[u]) && g.far(u) <= g.reach(AUTO(), u) && !close(u) && g.facing(u);
     const still = !p.going && !p.air && !p.pushed && !p.run; p.late = !!p.auto && free && !still && t >= p.shot - H.wind;
     if (!free || !still) { p.wind = 0; return; } if (!g.fighting()) g.begin(); if (!p.wind && t >= p.shot - H.wind) p.wind = Math.max(p.shot, t + H.wind); if (!p.wind || t < p.wind) return;
-    p.wind = 0; p.shot = t + H.every / haste(g); tell('press', { name: 'Auto Shot', kind: 'mana', energy: p.mana, cost: 0, points: 0, u }); loose(g, 'Auto Shot', H.auto); tell('pressed', { name: 'Auto Shot', own: true });
+    if (on(g, 'Aspect of the Cheetah')) hawk(g); p.wind = 0; p.shot = t + H.every / haste(g); tell('press', { name: 'Auto Shot', kind: 'mana', energy: p.mana, cost: 0, points: 0, u }); loose(g, 'Auto Shot', H.auto); tell('pressed', { name: 'Auto Shot', own: true });
     if (on(g, 'Aspect of the Hawk') && Math.random() < T.quick) g.buff('Quick Shots', 12);
   }
 
@@ -90,9 +91,9 @@ G.hunterRules = (g, T, { units, me }) => {
 
   return {
     crit: (name) => H.crit + G.kitCrit(P()), might: () => 1 + G.kitMight(P()),
-    reset(p) { g.arrows = []; g.traps = []; g.stung = {}; g.rain = null; g.cat = { x: p.x - Math.cos(p.f + .7) * 3, z: p.z + Math.sin(p.f + .7) * 3, f: p.f, d: 0, v: 0, on: -1, next: 0, claw: 0, last: -9 }; Object.assign(p, { shot: 0, wind: 0, late: false, daze: -9 }); for (const n of ['Aspect of the Hawk', 'Trueshot Aura']) p.buffs[n] = { from: -60, to: n === 'Trueshot Aura' ? 1700 : 1e7 }; },
+    reset(p) { g.arrows = []; g.traps = []; g.stung = {}; g.rain = null; g.cat = { x: p.x - Math.cos(p.f + .7) * 3, z: p.z + Math.sin(p.f + .7) * 3, f: p.f, d: 0, v: 0, on: -1, next: 0, claw: 0, last: -9 }; Object.assign(p, { shot: 0, wind: 0, late: false, daze: -9 }); for (const n of ['Aspect of the Hawk', 'Trueshot Aura']) p.buffs[n] = { from: -60, to: 1e7 }; },
     why: (a) => (a.shot && P().foe >= 0 && g.up(units[P().foe]) && close(P().foe) ? 'Target too close' : ''), look: (a) => (a.shot && close(P().foe) ? 'far' : ''),
-    press(a) { if (a.name !== 'Feign Death') rise(); if (a.name !== 'Auto Shot') return false; P().auto = !P().auto; return true; },
+    press(a) { if (a.name !== 'Feign Death') rise(); if (on(g, 'Aspect of the Cheetah') && (a.foe && !a.hush || a.name === 'Aspect of the Cheetah')) { hawk(g); if (!a.foe) return true; } if (a.name !== 'Auto Shot') return false; P().auto = !P().auto; return true; },
     after(a) { if (!a.shot) return; const b = P().buffs, far = b['Sniper Shot']; if (far && a.name !== 'Sniper Shot' && --far.n < 1) delete b['Sniper Shot']; if (a.name !== 'Serpent Sting') delete b['Rapid Killing']; },
     speed: () => (P().daze > g.t ? .5 : on(g, 'Aspect of the Cheetah') ? 1.3 : 1), moved(own) { if (own > .1 || P().air) rise(); },
     guard(n) { if (n >= 1 && on(g, 'Aspect of the Cheetah')) { P().daze = g.t + 4; P().ills.Dazed = { from: g.t, to: g.t + 4, art: 5116 }; } return n; },
