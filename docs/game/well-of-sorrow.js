@@ -134,7 +134,7 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
       const d = Math.hypot(x, z), max = Math.min(FAR, wall(x, z)) - 2 - m; return d > max ? [x * max / d, z * max / d] : [x, z];
     }
     const mine = () => stacks(me);
-    return { reset, where, tick, keep, fell, aims, lies: true, free: () => mine() > 0, hurry: () => 1 + .03 * mine(), fast: () => (g.wild ? 2.5 : 1), grab: (u) => { if (u.live) { u.who = me; u.since = g.t; } }, dangers: () => [], drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, size: (u) => (u.i ? 5 : REACH),
+    return { reset, where, tick, keep, fell, aims, lies: true, free: () => mine() > 0, hurry: () => 1 + .03 * mine(), fast: () => (g.wild ? 2.5 : 1), grab: (u) => { if (u.live) { u.who = me; u.since = g.t; } }, dangers: () => g.loads.flatMap((c, i) => (c && c.n > 7 && i !== me && role(i) !== 'tank' ? [{ q: g.P, r: NEAR + .5, bad: [], only: i }] : [])), /* who knows better and carries a lot of it keeps away from the player */ drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, size: (u) => (u.i ? 5 : REACH),
       lit: () => new Set(up().filter((u) => u.who !== undefined && role(u.who) !== 'tank').map((u) => u.who)), ill: (i) => (i !== me && g.loads[i] ? [1293537] : []), won: () => { g.loads = raid.map(() => null); },
       edge: (x, z) => { const d = Math.hypot(x, z); return d > Math.min(FAR, wall(x, z)) - 7 ? [x / d, z / d] : null; },
       casts: () => g.spells.map((q) => ({ name: q.name, from: q.s, to: q.t })) };
