@@ -14,5 +14,6 @@ const plain = (v, seen = new Map()) => {
 };
 const during = async (mode, f) => { const db = await open(); try { return await new Promise((ok, no) => { const t = db.transaction(STORE, mode), q = f(t.objectStore(STORE)); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error); }); } finally { db.close(); } };
 G.keepFight = (fight) => { const x = plain(fight); return during('readwrite', (s) => { s.put(x); const all = s.getAllKeys(); all.onsuccess = () => all.result.sort().slice(0, -MOST).forEach((k) => s.delete(k)); }); };
+G.keptFights = () => during('readonly', (s) => s.getAll());
 G.keptFight = (id) => during('readonly', (s) => s.get(id));
 })(globalThis.GAME = globalThis.GAME || {});

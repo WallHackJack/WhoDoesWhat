@@ -1,0 +1,37 @@
+// The player's records: for every boss and spec the highest damage a second (healing for healers) and the highest grade, each from whichever kill it was. They stay in this browser (localStorage).
+// Only kills count, with the rewinds they had; a grade only if the fight was long enough for a sure one. The training dummies have none.
+(function (G) {
+'use strict';
+const KEY = 'wdw.game-scores', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } }, write = (l) => { try { localStorage.setItem(KEY, JSON.stringify(l)); } catch (_) { } };
+// As ../lanes.js has it, which the opening screen does without
+const letter = (n) => [[95, 'S'], [85, 'A'], [70, 'B'], [55, 'C'], [40, 'D'], [0, 'F']].find(([from]) => Math.round(n) >= from)[1];
+const whole = (n) => Math.round(n).toLocaleString('en-US'), clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, unit = (spec) => (G.SPECS[spec] && G.SPECS[spec].role === 'healer' ? 'HPS' : 'DPS');
+// One kill: { boss, spec, rate, score or null, seconds, rewinds, at }. Gives { rate: { n, old, best }, score: the same or null }: old = the record before it, best = it was beaten (or the first).
+const put = (all, q) => {
+  const mine = (all[q.boss] = all[q.boss] || {})[q.spec] = (all[q.boss] || {})[q.spec] || {}, o = {};
+  for (const k of ['rate', 'score']) { const n = q[k] === null || !(q[k] > 0) ? null : Math.round(q[k] * 1e4) / 1e4, old = mine[k] ? mine[k].n : null; if (n === null) { o[k] = null; continue; } o[k] = { n, old, best: old === null || n > old }; if (o[k].best) mine[k] = { n, seconds: Math.round(q.seconds), rewinds: q.rewinds || 0, at: q.at }; }
+  return o;
+};
+const how = (r) => `a kill in ${clock(r.seconds)}${r.rewinds ? ` with ${r.rewinds} ${r.rewinds > 1 ? 'rewinds' : 'rewind'}` : ''}, ${new Date(r.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+G.scores = {
+  add(q) { const all = read(), o = put(all, q); write(all); return o; }, of: (boss) => read()[boss] || {}, unit, whole, letter,
+  // The end of a fight in words: [{ title, line, best }], title for what was beaten
+  says(o, spec) {
+    const l = []; for (const [k, name, text] of [['rate', `Highest ${unit(spec)}`, (n) => whole(n)], ['score', 'Highest grade', (n) => `${letter(n)} ${Math.round(n)}`]]) { const q = o && o[k]; if (q) l.push({ k, best: q.best, title: q.best ? `${name}: ${text(q.n)}` : `${name.replace('Highest', 'Best')} ${text(q.old)}`, line: q.best ? (q.old === null ? 'The first one kept for this boss and spec' : `It was ${text(q.old)} before`) : 'Your record on this boss with this spec' }); } return l;
+  },
+  // What the opening screen shows under a boss's name: the chosen spec first, then the others that have killed it
+  show(box, boss, spec, icon) {
+    const all = G.scores.of(boss.id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }; box.textContent = ''; box.hidden = !!boss.endless; if (boss.endless) return;
+    const ids = Object.keys(all).filter((id) => G.SPECS[id]).sort((a, b) => (b === spec) - (a === spec) || ((all[b].score || {}).n || 0) - ((all[a].score || {}).n || 0)); if (!all[spec]) box.append(el('li', 'none', 'No kill with this spec yet'));
+    for (const id of ids) { const { rate, score } = all[id], S = G.SPECS[id], e = el('li', id === spec ? 'mine' : ''), pic = el('img'); pic.src = icon(S.cls, S.spec); pic.alt = WDW.specName(S.cls, S.spec); e.append(pic); if (score) e.append(el('b', `q-${letter(score.n)}`, `${letter(score.n)} ${Math.round(score.n)}`)); if (rate) e.append(el('b', '', whole(rate.n)), el('small', '', unit(id)));
+      e.title = [pic.alt, ...(score ? [`Highest grade: ${how(score)}`] : []), ...(rate ? [`Highest ${unit(id)}: ${how(rate)}`] : [])].join('\n'); box.append(e); }
+  },
+  // Once: the kills among the newest fights, which are kept for their full reports (keep.js), count as well.
+  async past() {
+    if (read().past || !G.keptFights) return false; const l = await G.keptFights(), all = read(); if (all.past) return false; all.past = 1;
+    for (const f of l) { const B = Object.values(G.BOSSES).find((b) => b.enc === f.art), cls = f.classes[f.who], name = f.specs[f.who], spec = Object.keys(G.SPECS).find((id) => G.SPECS[id].cls === cls && G.SPECS[id].spec === name); if (!B || !spec || f.drill || !f.detail.kill) continue;
+      const mine = f.detail.tally[f.who] || {}, sum = (o) => Object.values(o || {}).reduce((s, v) => s + v[1], 0), n = G.SPECS[spec].role === 'healer' ? sum(mine.healing) + sum(mine.shields) : sum(mine.damage); put(all, { boss: B.id, spec, rate: n / Math.max(1, f.detail.seconds), score: f.cut ? null : f.score, seconds: f.detail.seconds, rewinds: f.went.length, at: f.at }); }
+    write(all); return l.length > 0;
+  },
+};
+})(globalThis.GAME = globalThis.GAME || {});

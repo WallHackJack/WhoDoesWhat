@@ -88,7 +88,7 @@ G.ending = (g, grade, death, hud) => {
   function heading(W, said, medals) {
     const { el, clock } = W, M = G.spec.meter, n = M && M.mine ? M.mine(g) : g.done[g.me], { seconds } = said.detail, end = g.over === 'won' ? ['won', 'Victory'] : g.P.dead ? ['lost', 'Wasted'] : ['won', 'Fight over'];
     const pill = ({ kind, title, line }) => { const e = el('li', kind, title); W.tip(e, { name: title, line }); return e; };
-    return el('header', '', el('h1', end[0], end[1]), el('b', '', clock(seconds)), el('span', '', el('b', '', whole(n / Math.max(1, seconds))), ` ${M && M.word || 'damage'} a second`), ...(said.went.length ? [el('span', '', el('b', '', String(said.went.length)), said.went.length > 1 ? ' rewinds' : ' rewind')] : []), el('ul', 'pills', ...[...medals, ...said.named].map(pill)));
+    return el('header', '', el('h1', end[0], end[1]), el('b', '', clock(seconds)), el('span', '', el('b', '', whole(n / Math.max(1, seconds))), ` ${M && M.word || 'damage'} a second`), ...G.scores.says(g.best, G.spec.id).filter((q) => !q.best).slice(0, 1).map((q) => el('span', '', q.title)), ...(said.went.length ? [el('span', '', el('b', '', String(said.went.length)), said.went.length > 1 ? ' rewinds' : ' rewind')] : []), el('ul', 'pills', ...[...G.scores.says(g.best, G.spec.id).filter((q) => q.best).map((q) => ({ ...q, kind: 'record' })), ...medals, ...said.named].map(pill)));
   }
 
   // ---- the right side: what killed the player, and the raid's meter ----
