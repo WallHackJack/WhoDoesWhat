@@ -6,7 +6,7 @@ const FIRST = 'wdw.game-bars', WAS = { 10: 's-KeyT', 11: 'KeyT', 20: 's-M4', 21:
 // Bars kept when there were 24 buttons for potions: what was on the ones that are gone moves to a free button, with its key.
 const fewer = (l, BARS) => { const n = BARS.length, rest = l.slice(n); l = l.slice(0, n); const free = () => { const i = l.findIndex((q, i) => i > 35 && !q[0]); return i < 0 ? l.findIndex((q) => !q[0]) : i; }; for (const [name, key] of rest) { const i = name ? free() : -1; if (i >= 0) l[i] = [name, key || l[i][1]]; } for (const [name] of BARS.slice(36)) if (name && !l.some((q) => q[0] === name)) { const i = l.findIndex((q, i) => i > 35 && !q[0]); if (i >= 0) l[i][0] = name; } return l; };
 const load = (KEEP, first, BARS) => { const read = (k) => { try { const l = JSON.parse(localStorage.getItem(k)); if (Array.isArray(l) && (l.length === BARS.length || l.length === 60)) return l; } catch (_) { } return null; }; let l = read(KEEP); if (!l && first && (l = read(FIRST))) { const mine = Object.keys(WAS).filter((i) => l[i][1] === WAS[i]); for (const i of mine) l[i][1] = ''; for (const i of mine) if (!l.some((q) => q[1] === BARS[i][1])) l[i][1] = BARS[i][1]; } if (l && l.length > BARS.length) l = fewer(l, BARS); return l || BARS.map((q) => q.slice()); };
-const CODES = { M3: 'M3', M4: 'M4', M5: 'M5', WU: 'W↑', WD: 'W↓', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backquote: '`', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', CapsLock: 'Caps' };
+const CODES = { M3: 'M3', M4: 'M4', M5: 'M5', WU: 'W↑', WD: 'W↓', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backquote: '`', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', CapsLock: 'Caps', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', PageUp: 'PgUp', PageDown: 'PgDn' };
 const shown = (k) => { if (!k) return ''; const [, front, c] = k.match(/^((?:[cs]-)*)(.*)$/); return front + (CODES[c] || c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'N')); };
 // Rewind goes on a free button of any bars that don't have it yet, with Ctrl+Z; nothing else moves.
 const withBack = (book, pages) => { if ([book.map((q) => q[0]), ...Object.values(pages)].some((l) => l.includes('Rewind'))) return; const l = book.map((_, i) => i).filter((i) => !book[i][0] && Object.values(pages).every((p) => !p[i])), i = l.find((i) => i > 35 && !book[i][1]) ?? l.find((i) => !book[i][1]) ?? l[0]; if (i === undefined) return; for (const p of Object.values(pages)) p[i] = null; book[i][0] = 'Rewind'; if (!book.some((q) => q[1] === 'c-KeyZ')) book[i][1] = 'c-KeyZ'; };
@@ -20,7 +20,8 @@ const toF4 = (book, pages) => {
 
 // { KEEP, PAGES: where it is kept, book: [[ability, key]], pages: a druid's other abilities on the same buttons }
 const full = (s) => { const l = s.bars.slice(); while (l.length < 44) l.push(['', '']); return l; };
-G.layout = (s, fresh) => {
+G.layout = (s, fresh) => ({ ...barsOf(s, fresh), moves: movesOf(s, fresh) });
+const barsOf = (s, fresh) => {
   const sub = s.id === 'subtlety', KEEP = sub ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id, PAGES = KEEP + '.pages', BARS = full(s), book = fresh ? BARS.map((q) => q.slice()) : load(KEEP, sub, BARS), pages = structuredClone(s.pages || {});
   if (!fresh) try { const l = s.pages && JSON.parse(localStorage.getItem(PAGES)); if (l) for (const k in pages) if (Array.isArray(l[k]) && l[k].length === book.length) pages[k] = l[k]; } catch (_) { }
   withBack(book, pages); G.topKeys(book);
@@ -30,16 +31,23 @@ G.layout = (s, fresh) => {
   return { KEEP, PAGES, book, pages };
 };
 G.keyName = shown;
-// Keys no button can have: those one walks with and those the browser keeps (it never lets go of Ctrl+N, Ctrl+T and Ctrl+W).
-const TAKEN = /^(KeyW|KeyA|KeyS|KeyD|Space|Tab|Escape|F5|F11|F12|Arrow.*|Shift.*|Control.*|Alt.*|Meta.*)$/, KEPT = /^c-(s-)?Key[NTW]$/;
-G.noKey = (code, k) => TAKEN.test(code) || KEPT.test(k);
+// What one moves with: { what: [keys] }, each spec's own, as its bars are. Turning with the keys is strafing while the right mouse button is held (boot.js).
+G.MOVES = { fwd: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA'], right: ['KeyD'], turnl: ['ArrowLeft'], turnr: ['ArrowRight'], jump: ['Space'] };
+G.MOVED = { fwd: 'Forward', back: 'Back', left: 'Strafe left', right: 'Strafe right', turnl: 'Turn left', turnr: 'Turn right', jump: 'Jump' };
+const movesOf = (s, fresh) => { let m = null; if (!fresh) try { m = JSON.parse(localStorage.getItem(namesOf(s)[3])); } catch (_) { } return Object.fromEntries(Object.entries(G.MOVES).map(([k, l]) => [k, (m && Array.isArray(m[k]) ? m[k] : l).slice()])); };
+G.keepMoves = (s, m) => { try { localStorage.setItem(namesOf(s)[3], JSON.stringify(m)); } catch (_) { } };
+// Which way a key moves one, or ''.
+G.moveOf = (moves, code) => Object.keys(moves).find((k) => moves[k].includes(code)) || '';
+// Keys no button can have: those one moves with, unless Shift or Ctrl is held too, and those the browser keeps (it never lets go of Ctrl+N, Ctrl+T and Ctrl+W).
+const TAKEN = /^(Tab|Escape|F5|F11|F12|Shift.*|Control.*|Alt.*|Meta.*)$/, KEPT = /^c-(s-)?Key[NTW]$/;
+G.noKey = (code, k, moves) => TAKEN.test(code) || KEPT.test(k) || k === code && !!moves && !!G.moveOf(moves, code);
 // Other bars for a spec, all at once (import.js). The ones before are kept until the next time, for `swapBack`.
-const WASBARS = '.was', namesOf = (s) => { const L = s.id === 'subtlety' ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id; return [L, L + '.pages', L + '.f4']; };
-G.swapBars = (s, book, pages) => {
-  const [K, P, F] = namesOf(s), now = [K, P, F].map((k) => localStorage.getItem(k)); let was = null; try { was = JSON.parse(localStorage.getItem(K + WASBARS)); } catch (_) { }
-  const next = [JSON.stringify(book), s.pages ? JSON.stringify(pages) : null, '1']; // imported twice in a row without a change between: the bars to go back to stay the player's own
-  localStorage.setItem(K + WASBARS, JSON.stringify({ old: was && was.put === now[0] + now[1] ? was.old : now, put: next[0] + next[1] })); [K, P, F].forEach((k, i) => (next[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, next[i])));
+const WASBARS = '.was', namesOf = (s) => { const L = s.id === 'subtlety' ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id; return [L, L + '.pages', L + '.f4', L + '.moves']; };
+G.swapBars = (s, book, pages, moves) => {
+  const all = namesOf(s), K = all[0], now = all.map((k) => localStorage.getItem(k)); let was = null; try { was = JSON.parse(localStorage.getItem(K + WASBARS)); } catch (_) { }
+  const next = [JSON.stringify(book), s.pages ? JSON.stringify(pages) : null, '1', moves ? JSON.stringify(moves) : now[3]]; // imported twice in a row without a change between: the bars to go back to stay the player's own
+  localStorage.setItem(K + WASBARS, JSON.stringify({ old: was && was.put === now[0] + now[1] ? was.old : now, put: next[0] + next[1] })); all.forEach((k, i) => (next[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, next[i])));
 };
 G.hasOldBars = (s) => { try { return !!localStorage.getItem(namesOf(s)[0] + WASBARS); } catch (_) { return false; } };
-G.swapBack = (s) => { const l = namesOf(s), { old } = JSON.parse(localStorage.getItem(l[0] + WASBARS)); l.forEach((k, i) => (old[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, old[i]))); localStorage.removeItem(l[0] + WASBARS); };
+G.swapBack = (s) => { const l = namesOf(s), { old } = JSON.parse(localStorage.getItem(l[0] + WASBARS)); l.forEach((k, i) => (old[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, old[i]))); localStorage.removeItem(l[0] + WASBARS); };
 })(globalThis.GAME = globalThis.GAME || {});

@@ -9,3 +9,6 @@
 #import .cells{display:grid;grid-template-columns:repeat(12,var(--k));gap:9px 8px}#import .ab.none i{background:#0c0a14;outline-color:#4b4558}#import .ab.none kbd{opacity:.5}#import .ab.macro i{outline:2px solid #6fc3ff}
 #import .notes{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:15px;line-height:1.35;color:#dcd7e6}#import .notes b{color:var(--gold)}
 @media (max-width:760px){#import{padding:0}#import .frame{height:100%}#import header,#import footer,#import .sheet{padding-inline:12px}#import .sheet{flex:1;align-content:start}#import .line{grid-template-columns:minmax(0,1fr)}#import .cells{grid-template-columns:repeat(6,minmax(0,var(--k)));--k:clamp(38px,12vw,50px)}}
+/* the keys one moves with: here and while keys are changed in pause */
+.ways{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.ways>b{margin-right:6px;font:700 17px/1.2 Philosopher,Georgia,serif;color:#fff}.ways span{display:flex;align-items:center;gap:8px;padding:4px 6px 4px 10px;border:1px solid #4a5b7a;border-radius:4px;background:#16223a;font-size:15px;color:#cdd6e6}.ways kbd{min-width:24px;padding:0 6px;border:1px solid #000;border-radius:4px;background:#f3e9cd;color:#1b1206;font:700 13px/20px system-ui,sans-serif;text-align:center}
+#card .ways{justify-content:center;max-width:900px;pointer-events:auto}#card .ways span:hover{outline:2px solid #5fff7a}
