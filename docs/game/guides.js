@@ -223,7 +223,7 @@ G.GUIDES = {
       ['Grounding Totem', 'Just before a spell aimed at you. Put Windfury Totem back down after it.'],
       ['Tremor Totem', 'Before a fear, never after. It takes the place of Strength of Earth.'],
     ],
-    never: ['Leave the boss without your totems and not call them.', 'Cast Lightning Bolt without charges: you stand still for two and a half seconds and your weapon stops.', 'Stay a Ghost Wolf beside the boss: a wolf swings no weapon.'],
+    never: ['Follow the boss away from your totems without calling them.', 'Cast Lightning Bolt without charges: you stand still for two and a half seconds and your weapon stops.', 'Stay a Ghost Wolf beside the boss: a wolf swings no weapon.'],
     area: [['Magma Totem', 'Three or more enemies that stay together, instead of Searing Totem.'], ['Fire Nova', 'Hits everything within 10 yards of the totem. First of all with two or more.'], ['Chain Lightning', 'With Clearcasting, if there are three.']],
   },
   holy: {

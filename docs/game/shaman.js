@@ -68,7 +68,8 @@ G.shamanSpells = (T) => ({
   'Ghost Wolf': { art: 1238640, cost: (g) => (g.P.body === 'wolf' ? 0 : 100), cast: (g) => (T.quick || g.P.body === 'wolf' ? 0 : 2), hush: 1, lit: (P) => P.body === 'wolf', about: 'You run 40% faster, but a wolf swings no weapon. Any other ability makes you a shaman again.', use: (g) => g.wolf(g.P.body !== 'wolf') },
   'Healing Wave': { art: 10396, cost: 560, cast: 3, hush: 1, use: (g, n, i) => to(g, i, 1580 * g.roll(), 'Healing Wave') },
   'Lesser Healing Wave': { art: 10468, cost: 380, cast: 1.5, hush: 1, use: (g, n, i) => to(g, i, 930 * g.roll(), 'Lesser Healing Wave') },
-  'Stoneform': { art: 11717, cd: 180, gcd: false, hush: 1, use: (g) => { g.buff('Stoneform', 8); for (const k in g.P.ills) if (/Wounds|Bite|Knives|Blight|Poison|Miasma|Rotting/.test(k)) delete g.P.ills[k]; } },
+  'Cure Poison': { art: 526, cost: 137, hush: 1, about: 'Takes one poison off you.', needs: (g) => (Object.values(g.P.ills).some((q) => q.poison) ? '' : 'Nothing to cure'), use: (g) => { delete g.P.ills[Object.keys(g.P.ills).find((k) => g.P.ills[k].poison)]; } },
+  'Stoneform': { art: 11717, cd: 180, gcd: false, hush: 1, use: (g) => { g.buff('Stoneform', 8); for (const k in g.P.ills) if (g.P.ills[k].poison || g.P.ills[k].disease || /Wounds|Bite|Knives|Blight|Poison|Miasma|Rotting/.test(k)) delete g.P.ills[k]; } },
   'Major Mana Potion': { icon: 'inv_potion_76', cd: 120, gcd: false, group: 'potion', count: 5, hush: 1, use: (g) => g.give('mana', 1350 + Math.random() * 900) },
   'Demonic Rune': { icon: 'inv_misc_rune_04', cd: 120, gcd: false, count: 5, hush: 1, use: (g) => g.give('mana', 900 + Math.random() * 600) },
   'Clearcasting': { art: 16870, no: ' ' }, // not to press: for its picture
