@@ -186,11 +186,15 @@ WDW.readyPanel = function (sheet, detail, who) {
   const ready = WDW.readyAt(sheet, detail, who);
   if (!ready) return [];
   const missed = spare(sheet, ready), also = [...new Map(ready.also.map((s) => [nameOf(s), s])).values()].map((s) => ({ extra: true, name: nameOf(s), had: [s], best: [], weight: 0 }));
+  // What each of them added, as the other rows say it (worth.js); blank where nobody can say
+  const worth = WDW.worth && sheet.role !== 'healer' ? WDW.worth(WDW.look(detail, who), sheet) : null, rate = (n) => (n >= 9.95 ? String(Math.round(n)) : n.toFixed(1)); let sum = 0;
+  const gave = (p) => { const q = worth && p.had.length ? worth.worn(p.had) : null; if (!q) return ''; sum += q.dps; const e = el('small', 'gave guess', `~${rate(q.dps)} dps`); WDW.tip(e, { name: `${[...new Set(p.had.map(nameOf))].join(' and ')}: about ${rate(q.dps)} DPS`, line: `${q.line}. An estimate, and already in the abilities' own numbers, so don't add it to them` }); return e; };
   const note = (p) => (p.extra ? 'Also on' : p.bonus ? (p.had.length ? 'Bonus' : 'Bonus, not on') : p.unseen ? "Can't tell" : p.had.length ? [...new Set(p.had.map(nameOf))].join(' and ') : 'Missing');
-  const item = (p) => el('li', stateOf(p), face(p, 30), el('span', '', el('b', '', p.name), el('span', 'note', note(p))));
+  const item = (p) => el('li', stateOf(p), face(p, 30), el('span', '', el('b', '', p.name), el('span', 'note', note(p), ' ', gave(p))));
   // With none of several on, one stands for them all until it is pressed.
   const folded = missed.length > 1 && missed.length === suits(sheet).length, rows = inOrder(ready, [...(folded ? [{ ...missed[0], fold: true }] : missed), ...also]);
-  return [el('div', 'ready', el('h5', '', 'Ready at the pull ', el('b', over(ready.share), percent(ready.share)), el('span', 'worth ' + (Math.round(ready.points) < 0 ? 'down' : 'up'), `${signed(ready.points)} on the grade`)),
+  const head = el('h5', '', 'Ready at the pull ', el('b', over(ready.share), percent(ready.share)), el('span', 'worth ' + (Math.round(ready.points) < 0 ? 'down' : 'up'), `${signed(ready.points)} on the grade`));
+  const box = el('div', 'ready', head,
     el('ul', '', ...rows.map((p) => {
       if (!p.fold) return item(p);
       const icon = WDW.SPELLS[p.best[0]], button = el('button', 'fold', el('span', 'ready-icon spare', WDW.picture(icon[2], icon[1], 30)), el('span', '', el('b', '', `${missed.length} bonus items`), el('span', 'note', 'None on. Show them')));
@@ -198,7 +202,9 @@ WDW.readyPanel = function (sheet, detail, who) {
       const row = el('li', 'spare', button);
       button.addEventListener('click', () => row.replaceWith(...missed.map(item)));
       return row;
-    })))];
+    })));
+  if (sum) { const all = el('small', 'gave guess', `~${rate(sum)} dps in all`); WDW.tip(all, { name: `About ${rate(sum)} DPS from what was on at the pull`, line: "All the estimates below added up. Already in the abilities' own numbers" }); head.append(all); }
+  return [box];
 };
 
 // What it all cost: each thing they had on, and a stone or oil for each weapon.

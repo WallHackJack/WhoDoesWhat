@@ -34,3 +34,5 @@ div.ready .fold:hover b, div.ready .fold:hover .note { color: var(--text); }
 /* Past 100%, with bonus items. */
 .ready-row > .over, div.ready h5 b.over, .compare td.best b.over, .compare td b.over { color: #ff7ac8; font-weight: 700; }
 .meter:has(+ b.over) i, b.over + .meter i { box-shadow: inset -5px 0 #ff7ac8; }
+/* About how much damage a second each of them added (worth.js). */
+div.ready .gave { font: italic 600 12px/1.2 system-ui, sans-serif; color: #63d8c0; white-space: nowrap; } div.ready h5 .gave { font-size: 14px; }
