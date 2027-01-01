@@ -203,5 +203,27 @@ G.GUIDES = {
     never: ['Heroic Strike yourself out of rage for Shield Block and Revenge.', 'Turn your back on him: you can\'t block, dodge or parry.', 'Leave Defensive Stance while he is on you.'],
     area: [['Thunder Clap', 'Every time it is ready. It hits four.'], [['Sunder Armor', 'Cleave'], 'A Sunder on each of them. Cleave instead of Heroic Strike.']],
   },
+  retribution: {
+    gist: 'Swing three times under one seal, then change to the other: all its echoes strike at once.',
+    opener: [['Judgement', 'Seal of the Crusader'], 'pull', ['Seal of Command'], ['Holy Strike'], ['Consecration'], ["Elune's Light", 'and trinket'], ['Judgement'], ['Seal of Righteousness', 'at 3 echoes'], ['Seal of Command', 'after one swing']],
+    steps: [
+      ['Judgement', 'Ready. It costs no global cooldown, so press it with anything else.'],
+      ['Seal of Righteousness', 'You have 3 echoes of Command. Change before your next swing, which spends them.'],
+      ['Seal of Command', 'You have swung once under Righteousness.'],
+      ['Hammer of Wrath', 'Ready, and the boss is below 20% health.'],
+      ['Consecration', 'Ready. Stand so that the boss is in it.'],
+      ['Holy Strike', 'Ready.'],
+      ['Exorcism', 'Ready, against undead and demons only.'],
+    ],
+    big: [
+      [["Elune's Light", "Blackhand's Breadth", 'Major Frenzy Potion'], 'Together, as often as they are ready.'],
+      ['Major Mana Potion', '2,000 mana or more are gone. It shares its cooldown with the Frenzy Potion.'],
+      ['Demonic Rune', 'With it: it has a cooldown of its own.'],
+      ['Blessing of Freedom', 'You are rooted.'],
+      ['Divine Shield', 'You are about to die. It halves your damage for 12 seconds.'],
+    ],
+    never: ['Let Judgement of the Crusader fall off the boss. Your swings renew it, so it only goes when you are away for 40 seconds.', 'Change seals twice before a swing.', 'Run out of mana. Leave Consecration out first.'],
+    area: [[['Consecration', 'Holy Wrath'], 'Consecration first, on all of them. Holy Wrath right after a swing if they are undead or demons.']],
+  },
 };
 })(globalThis.GAME = globalThis.GAME || {});
