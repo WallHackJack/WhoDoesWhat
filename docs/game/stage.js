@@ -18,6 +18,7 @@ const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its 
   dummies: { model: 'bigdummy', acts: [['hit', .3, .6], ['spin', .2, 1.6]], key: '#ffe9c4', rim: '#ffb04a', floor: '#7a5426', air: '#ffd98a', rise: .4, turn: -.95, size: 2.9 },
   council: { model: 'baelin', acts: [['bear', .3, 2.4], ['roar', .7, 0], ['cat', .3, 2.4]], key: '#fff0dc', rim: '#4fe07a', floor: '#2a6a44', air: '#c8f08a', rise: .4, turn: -.95, size: 3.4 },
   gharalis: { model: 'sailback', acts: [['scream', .6, 2.2], ['gorge', .4, 2.2], ['maul', .8, 0]], key: '#fff0dc', rim: '#2fb8e8', floor: '#1d6472', air: '#7fd8e8', rise: .5, turn: -.95, size: 4.4 },
+  'wild-king': { model: 'king', acts: [['cast', .9, 0], ['spider', .4, 2.4], ['raven', .4, 2.4], ['lizard', .4, 2.4]], key: '#eafff0', rim: '#4fe08a', floor: '#1f6a42', air: '#a8ffc8', rise: -.4, turn: -.95, size: 3.1 },
   alaro: { model: 'minderel', acts: [['cast', .8, 0], ['channel', .3, 2.4], ['sweep', .6, 0]], key: '#eef4ff', rim: '#7fc4ff', floor: '#2f6f96', air: '#cfe8ff', rise: .5, turn: -.95, size: 3.4 },
   'ancient-of-decay': { model: 'decay', acts: [['putrefy', .2, 2.4], ['breath', .9, .4], ['strike', .9, 0]], key: '#f2ffd8', rim: '#a8d61c', floor: '#4a5a1a', air: '#d8ee6a', rise: .4, turn: -.95, size: 3 },
   bandalar: { model: 'druid', acts: [['slash', .8, 0], ['force', .4, 2.6], ['wrath', 1.7, 0], ['roots', 2.6, 0]], key: '#fff0dc', rim: '#7fe04a', floor: '#3a5a1c', air: '#ffd9a0', rise: .6, turn: -.95, size: 2.9 },
