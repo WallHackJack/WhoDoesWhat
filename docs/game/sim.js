@@ -64,6 +64,8 @@ G.sim = (plan, how) => {
   g.given = (u) => (b.given ? b.given(u) : g.judged(u) ? [{ name: 'Judgement of Wisdom' }] : []);
   const miss = (u, name, how) => { tell({ u, word: how, name, mine: true }); hear('miss', { u, name, how }); };
   const behind = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(g.P.z - b.z), g.P.x - b.x), b.f) > PI / 2; }, facing = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(b.z - g.P.z), b.x - g.P.x), g.P.f) < PI / 2; };
+  // How a blow of a spec that says so (slips) fails: '' = it lands. Only one from the front can be parried.
+  const slip = (u, name) => { const q = s.slips && s.slips(name); if (!q) return ''; const r = Math.random(); return r < q.miss ? 'Miss' : r < q.miss + q.dodge ? 'Dodge' : r < q.miss + q.dodge + q.parry && !behind(u) ? 'Parry' : ''; };
   const far = (u) => { const b = g.state(units[u], g.t); return Math.hypot(b.x - g.P.x, b.z - g.P.z); };
   // How near one has to be: a boss's size counts, an add has its own (b.size). What hangs in the air (b.high) is out of reach of weapons.
   const wide = (u) => (b.size ? b.size(units[u]) : REACH), high = (u) => !!b.high && b.high(units[u], g.t), arm = (u) => (high(u) ? -1 : wide(u));
@@ -72,7 +74,7 @@ G.sim = (plan, how) => {
   g.fear = (len, by, art) => { const P = g.P, t = g.t; if (P.dead || g.over) return false; if (s.fearless && s.fearless()) { tell({ me: true, word: 'Immune', name: by }); return false; } P.fled = t + len; P.flee = null; P.run = null; P.stealth = false; g.queued = null; P.fright = art; P.ills[by] = { from: t, to: t + len, art }; tell({ me: true, word: 'Feared', name: by, big: true }); return true; };
   const act = () => { g.P.last = g.t; };
   Object.assign(g, {
-    land(name) { const u = g.P.foe; act(); if (Math.random() < .03) { miss(u, name, Math.random() < .5 ? 'Miss' : 'Dodge'); if (s.missed) s.missed(name, g.paid); return false; } return true; },
+    land(name) { const u = g.P.foe; act(); const how = slip(u, name) || (!s.slips || !s.slips(name)) && Math.random() < .03 && (Math.random() < .5 ? 'Miss' : 'Dodge'); if (how) { miss(u, name, how); if (s.missed) s.missed(name, g.paid); return false; } return true; },
     strike(name, n, o = {}) { const u = o.on ?? g.P.foe; act(); if (!o.sure && !g.land(name)) return false; const big = Math.random() < crit(name); deal(u, n * might(name) * roll() * (big ? o.times || 2 : 1), name, { big }); if (s.landed) s.landed(u, name, o); return true; },
     bleed(key, name, len, every, n) { g.wounds[g.P.foe][key] = { name, from: g.t, to: g.t + len + .05, next: g.t + every, every, n: n * might(name) }; },
     dot(key, name, len, every, n, o = {}) { g.bleed(key, name, len, every, n); Object.assign(g.wounds[g.P.foe][key], { own: true, crit: o.crit, times: o.times || 2 }); return g.wounds[g.P.foe][key]; },
@@ -190,7 +192,7 @@ G.sim = (plan, how) => {
     if (P.foe >= 0 && !g.up(units[P.foe])) { const away = P.foe; if (b.next) P.foe = b.next(away); else if (away !== 0 || g.over) { P.foe = 0; } } if (s.tick) s.tick(t, dt); if (g.queued && P.gcd <= t && !(P.busy > t)) { const q = g.queued; g.queued = null; if (t - q.t < .5) g.press(q.name, q.on); }
     // white hits
     const sw = s.swings && s.swings(), can = sw && P.auto && !held && t >= 0 && !(P.stealth && t < P.safe) && P.foe >= 0 && g.up(units[P.foe]) && far(P.foe) <= arm(P.foe) && !(P.fled > t) && facing(P.foe);
-    if (can) P.stealth = false; if (can && !g.fighting()) g.begin(); if (can) for (const [k, every, n, off] of sw.hands) if (t >= (P[k] || 0)) { P[k] = t + every / (sw.quick || 1); act(); if (s.swing && s.swing(k, P.foe)) continue; const q = Math.random(), front = !behind(P.foe); if (q < off) miss(P.foe, 'Melee', 'Miss'); else if (q < (front ? .22 : .1)) miss(P.foe, 'Melee', front && Math.random() < .6 ? 'Parry' : 'Dodge'); else { const big = Math.random() < crit('Melee'); deal(P.foe, n * might('Melee') * roll() * (big ? 2 : 1), 'Melee', { big }); if (s.struck) s.struck(k); } }
+    if (can) P.stealth = false; if (can && !g.fighting()) g.begin(); if (can) for (const [k, every, n, off] of sw.hands) if (t >= (P[k] || 0)) { P[k] = t + every / (sw.quick || 1); act(); if (s.swing && s.swing(k, P.foe)) continue; const own = s.slips && s.slips('Melee'), q = Math.random(), front = !behind(P.foe), how = own ? slip(P.foe, 'Melee') : q < off ? 'Miss' : q < (front ? .22 : .1) ? (front && Math.random() < .6 ? 'Parry' : 'Dodge') : ''; if (how) miss(P.foe, 'Melee', how); else { const big = Math.random() < crit('Melee'); deal(P.foe, n * might('Melee') * roll() * (big ? 2 : 1), 'Melee', { big }); if (s.struck) s.struck(k); } }
     P.next = can ? Math.min(...sw.hands.map((q) => P[q[0]] || 0)) - t : 9;
   }
   function wounds(t) {

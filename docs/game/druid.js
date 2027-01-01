@@ -98,6 +98,9 @@ G.druidSpec = ({ mana: full = D.mana, gain = (P) => D.gain * (P.buffs.Innervate 
   hud: (g, o) => { const more = s.hud && s.hud(g, o), clear = omen(g, o); return { ...more, update(t) { clear.update(t); if (more) more.update(t); } }; },
   view: (g, o) => { const more = s.view && s.view(g, o); return { draw(t, ctx) { drawn(g, t, o); if (more) more.draw(t, ctx); } }; },
 });
+// How often an animal's blows fail: in a cat's log 23 of 403 from behind a boss (4 missed, 19 dodged), its white hits 2% and 4%. From the front they can be parried as well: the classic game's 14% for a boss,
+// which fits the log (about 6 in 30), but it has too few blows from there to measure it.
+const SLIPS = { hit: { miss: .01, dodge: .05, parry: .14 }, white: { miss: .02, dodge: .04, parry: .14 } }, PAWS = /^(Shred|Claw|Rake|Rip|Ferocious Bite|Ravage|Maul|Swipe)$/;
 const FORMS = { cat: 'Cat Form', bear: 'Dire Bear Form', owl: 'Moonkin Form' };
 // What a moonkin has to leave its form for. Everything else it can cast as it is, as the logs show; Tranquility and Swiftmend are a guess.
 const HEALING = /^(Healing Touch|Regrowth|Rejuvenation|Lifebloom|Swiftmend|Wild Growth|Tranquility)$/;
@@ -132,6 +135,7 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might, own = {}, wrap = (rul
       if (a.form && P.form !== a.form) return `Must be in ${FORMS[a.form]}`; if (a.open && P.stealth !== 'Prowl') return 'Must be prowling'; if (a.near && P.foe >= 0 && g.far(P.foe) < a.near) return 'Too close'; if (a.name === 'Maul' && P.maul) return 'Already waiting for the next swing';
       if (a.name === 'Shifting Power' && P.energy >= 100) return 'Energy is full'; if (a.name === 'Rebirth' && g.fallen() < 0) return 'Nobody is dead'; return ''; },
     look(a) { const P = g.P; if (a.form && P.form !== a.form || a.open && P.stealth !== 'Prowl' || a.name === 'Rebirth' && g.fallen() < 0) return 'no'; if (a.near && P.foe >= 0 && g.far(P.foe) < a.near) return 'far'; return ''; },
+    slips: (name) => (name === 'Melee' ? animal(g.P) && SLIPS.white : PAWS.test(name) && SLIPS.hit),
     swings: () => (g.P.casting ? null : g.P.form === 'cat' ? { hands: [['mh', D.cat.every, D.cat.white, .08]] } : g.P.form === 'bear' ? { hands: [['mh', D.bear.every, D.bear.white, .08]] } : { hands: [['mh', 3, 120, .08]] }),
     swing(k, u) { if (g.P.form !== 'bear' || !g.P.maul) return false; g.P.maul = false; g.strike('Maul', g.maul || 428, { times: 2.3 }); g.give('rage', 5); return true; },
     struck() { flows(); if (g.P.form === 'bear') g.give('rage', 12 + (g.critted && T.frenzy ? 5 : 0)); /* a guess, 12 a swing */ if (stormy && Math.random() < .13) { const big = Math.random() < .4; g.deal(g.P.foe, 182 * g.roll() * (big ? 1.9 : 1), 'Windfury Totem', { extra: true, big }); } },
