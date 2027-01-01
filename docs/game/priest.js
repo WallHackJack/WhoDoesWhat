@@ -28,6 +28,7 @@ G.priestSpells = (T) => { const cost = (name, n) => Math.round(n * T.cheap(name)
   'Divine Grace': { art: 1277378, cd: 600, ...heal('Divine Grace', 2030) },
   'Fade': { art: 10942, ...cheap('Fade', 330), cd: 30, use: (g) => g.buff('Fade', 10) }, // what it does is in threat.js
   'Dispel Magic': { art: 988, ...cheap('Dispel Magic', 248), aid: 1, far: 30, needs: (g, i) => (G.magicOn(g, i).length ? '' : 'Nothing to dispel'), use: (g, _, on) => { for (const k of G.magicOn(g, on).slice(0, 2)) { g.H.off(on, k); if (on === g.me) delete g.P.ills[k]; } } },
+  'Abolish Disease': { art: 552, ...cheap('Abolish Disease', 212), aid: 1, far: 30, needs: (g, i) => ([g.on[i], i === g.me ? g.P.ills : {}].some((l) => Object.values(l || {}).some((q) => q.disease)) ? '' : 'Nothing to cure'), use: (g, _, on) => { for (const l of on === g.me ? [g.on[on], g.P.ills] : [g.on[on]]) for (const k in l) if (l[k].disease) { delete l[k]; return; } } }, // a boss's file marks a disease with disease: 1
   'Inner Focus': { art: 14751, cd: 180, gcd: false, use: (g) => g.buff('Inner Focus', 3600), hush: 1, lit: (P) => !!P.buffs['Inner Focus'] },
   'Inner Fire': { art: 10952, ...cheap('Inner Fire', 315), use: (g) => g.buff('Inner Fire', 600), hush: 1, lit: (P) => !P.buffs['Inner Fire'] },
   'Smite': { icon: 'spell_holy_holysmite', ...cheap('Smite', 280), cast: 2.5 - T.quick, foe: 1, far: 30, use: (g) => { g.strike('Smite', 280, { times: 1.5 }); } },
@@ -48,7 +49,7 @@ G.priestRules = (g, s, T) => { g.talents = T; let lastHeal = '', focus = false; 
   calm: () => T.calm, still: 0,
   cost: (a, n) => (a.base && (up(g, 'Inner Focus') || g.P.spared > g.t) ? 0 : n),
   // Inner Focus is used up by the first spell with a price. A heal unlike the last one gives some of its price back.
-  paid(a) { const P = g.P; focus = !!(a.base && up(g, 'Inner Focus')); P.focused = focus; if (focus) delete P.buffs['Inner Focus']; if (T.litany && a.aid && a.base && a.name !== 'Dispel Magic') { if (lastHeal && lastHeal !== a.name && g.paid) g.give('mana', a.base * T.litany); lastHeal = a.name; } },
+  paid(a) { const P = g.P; focus = !!(a.base && up(g, 'Inner Focus')); P.focused = focus; if (focus) delete P.buffs['Inner Focus']; if (T.litany && a.aid && a.base && !/^(Dispel Magic|Abolish Disease)$/.test(a.name)) { if (lastHeal && lastHeal !== a.name && g.paid) g.give('mana', a.base * T.litany); lastHeal = a.name; } },
   after() { g.P.focused = false; },
   hurts: (i, n, name) => n * (harmful(name) ? (g.on[i].Inspiration ? .87 : 1) * (i === g.me && !up(g, 'Inner Fire') ? 1.1 : 1) : 1),
   hit(i) { const q = g.on[i]['Prayer of Mending']; if (!q) return; g.H.off(i, 'Prayer of Mending'); mend(g, i, 'Prayer of Mending', 855, { crit: .06 }); if (q.n < 2) return; const near = g.H.near(i, 20).sort((a, b) => g.H.share(a) - g.H.share(b))[0]; prayer(g, near ?? i, q.n - 1); },
