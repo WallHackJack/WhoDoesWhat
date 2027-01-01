@@ -27,7 +27,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
   colors: { 'Infernal Slash': '#ff6a2a', 'Rain of Chaos': '#8dff3a', 'Nether Tear': '#b45aff', 'Cave In': '#c99a5a' },
   // His own have no pictures on the site yet: these are the game's for like spells
   art: { 'Infernal Slash': 1313148, 'Rain of Chaos': 1282385, 'Mark of Doom': 603, 'Mark of Chaos': 24389, 'Legion Flame': 1290729, Hellfire: 11682, 'Fel Blast': 400625, 'Phase Explosion': 1315458, 'Leeching Strike': 20569, Bite: 19633, 'Cave In': 1284381 },
-  live: /^(Infernal Slash|Mark of Doom|Mark of Chaos|Legion Flame|Hellfire|Fel Blast|Phase Explosion|Leeching Strike|Bite)$/, sure: /^(Infernal Slash|Fel Blast|Mark of Doom|Phase Explosion)$/, unseen: { tanks: 100, rest: 330 }, // for healers: aimed by the game itself (healing.js)
+  live: /^(Infernal Slash|Mark of Doom|Mark of Chaos|Legion Flame|Hellfire|Fel Blast|Phase Explosion|Leeching Strike|Bite)$/, sure: /^(Infernal Slash|Fel Blast|Mark of Doom|Phase Explosion)$/, unseen: { tanks: 200, rest: 400 }, // for healers: aimed by the game itself (healing.js)
   ground: () => 0,
 
   // A pull nobody ever did. The tank has him look north, away from the raid, and brings him round to it for each Slash.

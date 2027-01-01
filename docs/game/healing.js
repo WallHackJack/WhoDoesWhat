@@ -14,7 +14,7 @@ const HEALS = { Priest: 'Flash Heal', Paladin: 'Flash of Light', Druid: 'Regrowt
 const EACH = 900, CAST = 1.8, SPARE = .8; // the other healers: a heal, how long it takes, how much of an even share of the damage they heal
 // What one healer is asked to heal in a second. Up to EVEN that is simply the damage there is, shared out; what is over it counts less and less, so it never gets past EVEN + OVER: one healer alone can just about do that (real ones and the
 // playable specs heal 600 to 1,000), and each healer more makes it easier for all. The hits themselves are made smaller for it, the raiders' by more than the tanks', whose part is at most TANKS of it. Nobody heals themselves for it.
-const EVEN = 550, OVER = 200, SLOPE = 900, TANKS = .6;
+const EVEN = 550, OVER = 150, SLOPE = 900, TANKS = .6;
 // A tank who is alone by choice saves themselves with a cooldown of their own: under this much health, for so many seconds, this much of every hit is left, and again after so long (once a fight, that is).
 const WALL = { under: .35, len: 10, left: .4, every: 300, names: { Warrior: 'Shield Wall', Druid: 'Barkskin', Paladin: 'Divine Protection' } };
 G.healing = (g, s, rules) => {

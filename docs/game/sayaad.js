@@ -23,7 +23,7 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
   from: { 'Out With a Bang': 'The Sayaad', 'Passion Nova': 'The Sayaad', 'Wicked Discharge': 'The Sayaad' },
   colors: { 'Passion Nova': '#ff4f9a', 'Primal Attraction': '#ff8ad0', 'Ravish': '#ff3b5f' }, art: ART, dark: /^(Out With a Bang|Wicked Discharge|Passion Nova)$/,
   live: /^(Out With a Bang|Wicked Discharge|Passion Nova|Heartbreak)$/, // for healers: worked out here
-  sure: /^Passion Nova$/,
+  sure: /^(Passion Nova|Wicked Discharge)$/, unseen: { tanks: 0, rest: 180 },
   ground: (x, z) => (Math.abs(z - 14.3) < 5.2 && (Math.abs(x - 15.7) < 2 || Math.abs(x + 34.5) < 2) ? .9 : 0), // the two stone benches
 
   // A pull nobody ever did, for a browser without one: their own timings. The two are held apart, one at each end of the hall.
