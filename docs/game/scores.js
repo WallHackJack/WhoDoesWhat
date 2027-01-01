@@ -9,7 +9,7 @@ const whole = (n) => Math.round(n).toLocaleString('en-US'), clock = (s) => `${Ma
 // One kill: { boss, spec, rate, score or null, seconds, rewinds, at }. Gives { rate: { n, old, best }, score: the same or null }: old = the record before it, best = it was beaten (or the first).
 const put = (all, q) => {
   const mine = (all[q.boss] = all[q.boss] || {})[q.spec] = (all[q.boss] || {})[q.spec] || {}, o = {};
-  for (const k of ['rate', 'score']) { const n = q[k] === null || !(q[k] > 0) ? null : Math.round(q[k] * 10) / 10, old = mine[k] ? mine[k].n : null; if (n === null) { o[k] = null; continue; } o[k] = { n, old, best: old === null || n > old }; if (o[k].best) mine[k] = { n, seconds: Math.round(q.seconds), rewinds: q.rewinds || 0, at: q.at }; }
+  for (const k of ['rate', 'score']) { const n = q[k] === null || !(q[k] > 0) ? null : Math.round(q[k] * 1e4) / 1e4, old = mine[k] ? mine[k].n : null; if (n === null) { o[k] = null; continue; } o[k] = { n, old, best: old === null || n > old }; if (o[k].best) mine[k] = { n, seconds: Math.round(q.seconds), rewinds: q.rewinds || 0, at: q.at }; }
   return o;
 };
 const how = (r) => `a kill in ${clock(r.seconds)}${r.rewinds ? ` with ${r.rewinds} ${r.rewinds > 1 ? 'rewinds' : 'rewind'}` : ''}, ${new Date(r.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
