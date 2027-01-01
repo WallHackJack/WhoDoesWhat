@@ -5,6 +5,9 @@
 #boss{align-self:end}#place{margin:0;font:700 clamp(16px,1.5vw,22px) Philosopher,Georgia,serif;color:#d9cfee;text-shadow:0 1px 4px #000}
 #menu h2{text-align:left;font-size:clamp(38px,4.7vw,84px);line-height:1;margin:0 0 clamp(10px,2vh,22px);text-shadow:0 3px 0 #000,0 0 28px #000}
 #menu h3{margin:0 0 6px;font-size:17px;line-height:1.2;color:#e6dcc0}
+/* the records on this boss: the chosen spec's first and brighter */
+#best{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 clamp(8px,1.6vh,18px);padding:0;list-style:none;font-size:15px;color:#d9cfee;text-shadow:0 1px 3px #000}#best[hidden]{display:none}#best li{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px 0 3px;border:1px solid #000;border-radius:5px;background:#0b0814b8;box-shadow:inset 0 0 0 1px #4b4558}#best .mine{box-shadow:inset 0 0 0 1px #c9a65a}#best .none{padding-left:10px}#best img{width:24px;border-radius:3px}#best b{font-size:17px;color:var(--q,#fff)}#best small{font-size:12px;margin-left:-3px}
+#bosses b{position:absolute;left:-3px;top:-4px;min-width:18px;padding:0 2px;font-size:15px;line-height:18px;text-align:center;color:var(--q);background:#0b0814;border:1px solid var(--q);border-radius:4px;pointer-events:none}#bosses b[hidden]{display:none}
 /* the bosses, raid by raid, two raids to a line: the largest one next to a single boss on a wide screen, in two rows of seven on others */
 #boss{container-type:inline-size}#bosses{--b:clamp(40px,(100cqw - 210px)/9,76px);display:flex;flex-wrap:wrap;gap:clamp(8px,1.6vh,16px) clamp(14px,3cqw,36px)}.long>div{max-width:calc(7*var(--b) + 48px)}
 @container (min-width:900px){#bosses{--b:clamp(40px,(100cqw - 210px)/14,84px)}.long>div{max-width:none}}@container (max-width:560px){.raid:nth-child(2){order:1}.raid:nth-child(n+4){order:2}}

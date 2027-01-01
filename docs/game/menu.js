@@ -32,6 +32,9 @@ G.menu = async (load) => {
   }
   const named = () => { $('chosen').textContent = WDW.specName(G.spec.cls, G.spec.spec); $('chosen').style.color = G.spec.color; $('how').hidden = !G.GUIDES[G.spec.id]; }; named(); $('how').addEventListener('click', () => G.guide.open(G.spec.id)); $('bring').addEventListener('click', () => G.bring.open(G.spec.id));
 
+  const best = () => G.scores.show($('best'), G.boss, G.spec.id, icon), badges = () => { for (const r of document.querySelectorAll('#bosses input')) { const q = (G.scores.of(r.value)[G.spec.id] || {}).score, e = r.parentNode.querySelector('b') || r.parentNode.appendChild(el('b')); e.hidden = !q; e.className = q ? `q-${G.scores.letter(q.n)}` : ''; e.textContent = q ? G.scores.letter(q.n) : ''; } }; badges(); // the highest grade with this spec on each boss's picture
+  setTimeout(() => G.scores.past().then((more) => { if (more && !go.disabled) { best(); badges(); } }).catch((e) => console.warn(e)), 300);
+
   // ---- the raid ----
   let kills = [], own = null, pull = null, asked = 0, guild = null;
   const day = (at) => new Date(at * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -58,7 +61,7 @@ G.menu = async (load) => {
   };
   const members = async () => { if (guild) return; try { guild = await G.guildies(); } catch (e) { console.error(e); guild = { people: [] }; } if (!guild.people.length) { form.fill.value = 'log'; form.fill[1].disabled = true; form.fill[1].parentNode.title = 'No raids kept in this browser yet'; } };
   const face = async () => {
-    const mine = ++asked, B = G.boss = G.BOSSES[form.boss.value] || G.BOSSES.sonya; go.disabled = true; document.title = $('title').textContent = B.name; $('place').textContent = B.raid; go.textContent = B.go || 'Pull'; $('menu').dataset.boss = B.id; stage.show(B); let l = []; try { l = await G.kills(B); } catch (e) { console.error(e); } if (mine !== asked) return;
+    const mine = ++asked, B = G.boss = G.BOSSES[form.boss.value] || G.BOSSES.sonya; go.disabled = true; document.title = $('title').textContent = B.name; $('place').textContent = B.raid; best(); go.textContent = B.go || 'Pull'; $('menu').dataset.boss = B.id; stage.show(B); let l = []; try { l = await G.kills(B); } catch (e) { console.error(e); } if (mine !== asked) return;
     kills = l; form.pull.textContent = ''; kills.forEach((k, i) => form.pull.add(new Option(day(k.at), i))); form.pull.add(new Option('Practice pull', 'none')); const last = kept.pulls && kept.pulls[B.id], i = kills.findIndex((k) => k.key === last); if (last === 'none') form.pull.value = 'none'; else if (i >= 0) form.pull.value = i; await pick();
   };
 
@@ -68,7 +71,7 @@ G.menu = async (load) => {
   form.pull.addEventListener('change', () => { kept.pulls = { ...kept.pulls, [G.boss.id]: kills[form.pull.value] ? kills[form.pull.value].key : 'none' }; save(); pick(); });
   form.addEventListener('change', (e) => {
     const n = e.target.name; if (n === 'boss') { kept.boss = form.boss.value; face(); }
-    if (n === 'spec') { kept.spec = G.use(form.spec.value).id; named(); delete kept.name; delete kept.slot; if (G.boss.seat) pick(); else if (own && !go.disabled) people(); }
+    if (n === 'spec') { kept.spec = G.use(form.spec.value).id; named(); best(); badges(); delete kept.name; delete kept.slot; if (G.boss.seat) pick(); else if (own && !go.disabled) people(); }
     if (n === 'health') kept.health = form.health.value;
     if (n === 'fill') { kept.fill = form.fill.value; const mine = ++asked; if (form.fill.value === 'guild') { go.disabled = true; members().then(() => { if (mine === asked) own ? people() : pick(); }); } else if (own) people(); else pick(); }
     if (n === 'who') { kept.slot = +form.who.value; kept.name = own.raid[kept.slot].name; people(); $('raiders').querySelector(':checked').focus(); }
