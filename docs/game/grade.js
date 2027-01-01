@@ -15,21 +15,31 @@ G.gradeNeeds = NEEDS;
 G.record = (g) => {
   const now = () => g.t - g.zero, { F, me } = g, { units, raid } = F, white = raid.map((r) => r.role === 'tank' || r.role === 'melee'); let l;
   const stretch = (spans, t) => { const last = spans.at(-1); if (last && t - last[1] <= 4) last[1] = Math.max(last[1], t); else spans.push([t, t + .5]); };
-  const fresh = () => { l = { casts: [], hits: [], auras: [], live: new Map(), gains: [], marks: [], tally: {}, dps: [], units: new Map(), spells: {}, at: 0, press: null, dead: null, healing: {}, over: {}, shields: {}, mended: {}, blows: [] }; };
+  const fresh = () => { l = { casts: [], hits: [], auras: [], live: new Map(), gains: [], marks: [], tally: {}, dps: [], units: new Map(), spells: {}, at: 0, press: null, dead: null, healing: {}, over: {}, shields: {}, mended: {}, blows: [], kept: [], crits: [], ground: [], first: new Map() }; };
   const idOf = (name) => { const n = (G.spec.called || {})[name] || name, id = potion(n) || n; l.spells[id] = potion(n) ? WDW.SPELLS[id][1] : n; return id; };
   const unit = (i) => { if (!l.units.has(i)) l.units.set(i, { guid: guid(i), name: units[i].name, max: g.plan.pool[i] || units[i].max || 1, damage: 0, hp: [], melee: [], shot: [], from: {}, seen: now() }); return l.units.get(i); };
   fresh();
   // What landed hardest, for the end's report: the best of every three seconds
   const blow = (name, n, big, on) => { const t = Math.max(0, now()), k = Math.floor(t / 3), b = l.blows[k]; if (!b || n > b.n) l.blows[k] = { t, name, n, big, on }; };
+  // What a hit or a heal came from, as `landed` in ../fights.js has it: the first press still on its way, or the one that hit others just now. A tick belongs to the newest press on that target.
+  const credit = (name, n, big, tick, on, heals) => {
+    const mine = []; for (let i = l.casts.length - 1; i >= 0 && mine.length < 40; i--) { const c = l.casts[i]; if (!tick && g.now - c.now > WDW.FLIES) break; if (!c.failed && (c.name === name || WDW.comesOf(name, l.spells[c.spell]))) mine.push(c); } if (!mine.length) return;
+    const at = (c) => heals ? c.aim : c.u; let c;
+    if (tick) c = mine.find((q) => at(q) === on) || mine[0]; else { c = mine.find((q) => { const f = l.first.get(q); return f && g.now - f.t < .4 && !f.on.has(on); }) || mine.findLast((q) => !l.first.has(q)) || mine[0]; if (!l.first.has(c)) l.first.set(c, { t: g.now, on: new Set() }); const f = l.first.get(c); f.on.add(on); c.foes = f.on.size; if (big) { c.crit = Math.max(c.crit || 0, n); c.crits = (c.crits || 0) + 1; } }
+    const q = tick ? 'ticked' : 'dealt', was = c[q] || [0, 0]; c[q] = [was[0] + n, was[1] + 1]; if (heals) c.healed = true;
+  };
+  // What hits an area, each time with all it did, as `burned` in ../fights.js has it.
+  const laid = (spell, now) => { const q = { now, spell, last: now, hits: 0, crits: 0, amount: 0, foes: new Set() }; l.ground.push(q); return q; };
+  const burned = (name, o) => { const span = WDW.GROUND[name]; if (!span) return; const q = l.ground.findLast((q) => q.spell === name && q.now <= g.now - span[0] && g.now - q.now < span[1]) || laid(name, g.now - Math.max(0, span[0])); q.hits++; q.first = q.first ?? g.now; q.last = g.now; q.amount += o.n; if (o.big) q.crits++; q.foes.add(guid(o.u)); };
   const hear = (kind, o) => {
     if (kind === 'reset') return fresh(); const t = now();
-    if (kind === 'press') { const a = G.ABILITIES[o.name]; l.press = { now: g.now, who: ME, spell: idOf(o.name), on: o.u >= 0 ? guid(o.u) : '', energy: Math.round(o.energy), cap: g.most(o.kind), cost: o.cost, points: o.points, name: o.name, u: o.u }; l.casts.push(l.press); if (a.ends) l.press.ends = true;
+    if (kind === 'press') { const a = G.ABILITIES[o.name]; l.press = { now: g.now, who: ME, spell: idOf(o.name), on: o.u >= 0 ? guid(o.u) : '', energy: Math.round(o.energy), cap: g.most(o.kind), cost: o.cost, points: o.points, name: o.name, u: o.u, aim: o.on }; l.casts.push(l.press); if (a.ends) l.press.ends = true; if (WDW.GROUND[o.name]) laid(o.name, g.now);
       if (o.name === 'Death Mark') { const buffs = g.P.buffs, lit = !!buffs["Elune's Light"]; l.press.lit = lit; } }
     else if (kind === 'pressed') { const p = l.press; l.press = null; if (p && p.name === 'Death Mark') { const m = g.wounds[p.u].mark; if (m) l.marks.push({ now: p.now, who: ME, on: p.on, u: p.u, hits: [], n: p.points, ref: m, power: (m.cap / G.spec.SHARE[p.points] - (p.lit ? 190 : 0) - 2000) / .95 }); } }
     else if (kind === 'miss') { if (l.press && l.press.name === o.name) l.press.failed = true; }
     else if (kind === 'energy') l.gains.push({ who: ME, now: g.now, spell: l.press ? l.press.spell : 0, amount: o.n - o.over, over: o.over });
-    else if (kind === 'healed') { const d = o.shield ? l.shields : l.healing, q = d[o.name] = d[o.name] || [0, 0, 0], w = o.i === me ? ME : raid[o.i].name, by = l.mended[w] = l.mended[w] || {}, m = by[o.name] = by[o.name] || [0, 0, 0]; q[0]++; q[1] += o.n; m[o.shield ? 2 : 0] += o.n; m[1] += o.over || 0; if (o.over) l.over[o.name] = (l.over[o.name] || 0) + o.over; if (!o.tick) blow(o.name, o.n, false, w); }
-    else if (kind === 'hit') { const u = unit(o.u); if (!o.tick && !o.extra) blow(o.name, o.n, o.big, units[o.u].name); u.damage += o.n; if (o.name === 'Melee' && !o.extra) { stretch(u.melee, t); stretch(u.from[ME] = u.from[ME] || [], t); }
+    else if (kind === 'healed') { credit(o.name, o.n, false, o.tick, o.i, true); const d = o.shield ? l.shields : l.healing, q = d[o.name] = d[o.name] || [0, 0, 0], w = o.i === me ? ME : raid[o.i].name, by = l.mended[w] = l.mended[w] || {}, m = by[o.name] = by[o.name] || [0, 0, 0]; q[0]++; q[1] += o.n; m[o.shield ? 2 : 0] += o.n; m[1] += o.over || 0; if (o.over) l.over[o.name] = (l.over[o.name] || 0) + o.over; if (!o.tick) blow(o.name, o.n, false, w); }
+    else if (kind === 'hit') { const u = unit(o.u); credit(o.name, o.n, o.big, o.tick, o.u); burned(o.name, o); if (WDW.KEEP_HITS.test(o.name) && !(o.tick && o.name === 'Lacerate')) l.kept.push({ now: g.now, who: ME, spell: o.name, amount: o.n, crit: !!o.big }); if (o.big && o.tick && WDW.BLEED_TICKS[o.name]) l.crits.push({ now: g.now, who: ME, spell: o.name, on: guid(o.u), amount: o.n }); if (!o.tick && !o.extra) blow(o.name, o.n, o.big, units[o.u].name); u.damage += o.n; if (o.name === 'Melee' && !o.extra) { stretch(u.melee, t); stretch(u.from[ME] = u.from[ME] || [], t); }
       const d = l.tally[o.name] = l.tally[o.name] || [0, 0, 0]; d[0]++; d[1] += o.n; if (o.big) d[2]++; const s = Math.max(0, Math.floor(t)); l.dps[s] = (l.dps[s] || 0) + o.n;
       const m = l.marks.findLast((q) => q.u === o.u && q.landed === undefined); if (m) { if (o.name === 'Death Mark') { m.landed = g.now; m.amount = o.n; } else if (!o.extra) m.hits.push([t, o.name, o.n, o.big ? 1 : 0]); } }
   };
@@ -55,6 +65,8 @@ G.record = (g) => {
     const open = new Set(l.marks.filter((m) => m.landed === undefined && m.ref.to - g.zero > T && !g.over).map((m) => m.now)), waits = (c) => c.name === 'Death Mark' && open.has(c.now);
     const x = { enc: G.boss.enc, seconds: T, kill: won, units: list, foes, spells: { ...l.spells, 1: 'Deepening Shadows' }, spec: { [ME]: G.spec.spec }, gear: { [ME]: own.gear || [] },
       casts: l.casts.filter((c) => !waits(c)).map((c) => ({ ...c, t: sofar(c.now), begun: sofar(c.now) })), marks: l.marks.filter((m) => !open.has(m.now)).map((m) => ({ ...m, t: sofar(m.now), landed: m.landed === undefined ? undefined : sofar(m.landed) })),
+      hits: l.kept.map((h) => ({ ...h, t: sofar(h.now) })), crits: l.crits.map((h) => ({ ...h, t: sofar(h.now) })),
+      ground: { [ME]: l.ground.map((q) => ({ ...q, t: sofar(q.now), last: sofar(q.last), first: q.first === undefined ? undefined : sofar(q.first) })).sort((a, b) => a.t - b.t) },
       gains: l.gains.map((q) => ({ ...q, t: sofar(q.now) })), auras: [...l.auras.map((a) => ({ on: a.on, by: a.by, spell: a.spell, from: a.from, to: Math.min(T, a.to ?? a.ends), steps: [[a.from, 1]] })), ...(g.plan.nights || []).filter((q) => q.t < T).map((q) => ({ on: ME, by: guid(0), spell: 1, from: q.t, to: Math.min(q.e, T), steps: [[q.t, 1]] }))].filter((a) => a.from < T),
       tally: { [ME]: { damage: l.tally } }, dps: { [ME]: l.dps }, deaths: l.dead && l.dead.t < T ? [l.dead] : [] };
     // what the raid keeps on the enemies from the first second on (g.given), but for the player's own Judgement of Wisdom above

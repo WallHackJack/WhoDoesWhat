@@ -197,14 +197,18 @@ const withPoints = (c) => (c.points > 0 && !WDW.SPELLS[c.spell] ? ` with ${c.poi
 // A press that came to nothing: gray, smaller and in front of the ones beside it. One that hit
 // critically has a yellow border.
 const FAILED = { MISS: 'Missed', DODGE: 'Dodged', PARRY: 'Parried', IMMUNE: 'Immune', EVADE: 'Evaded', RESIST: 'Resisted', DEFLECT: 'Deflected', REFLECT: 'Reflected' };
-const how = (c) => cutting(c) + (c.foes > 1 ? `. Hit ${c.foes} enemies` : '') + (c.clash ? `. Wasted: ${c.clash}` : '') + (c.failed ? `. ${FAILED[c.failed]}` : c.crit ? (c.crits > 1 ? `. ${c.crits} critical hits, the biggest for ${whole(c.crit)}` : `. Critical for ${whole(c.crit)}`) : '');
+// What it did, where the fight says so for each press: only fights from the game do (game/grade.js). `dealt` and `ticked` = [amount, times], `healed` = it was healing.
+const didAll = (c) => (c.failed ? 0 : (c.dealt ? c.dealt[0] : 0) + (c.ticked ? c.ticked[0] : 0));
+const alone = (c) => !!c.dealt && c.dealt[1] === 1;
+const what = (c) => (c.failed || !(c.dealt || c.ticked) ? '' : (c.dealt ? `. ${c.healed ? 'Healed' : alone(c) ? 'Hit for' : `${c.dealt[1]} hits for`} ${whole(c.dealt[0])}${alone(c) && c.crit ? ', a critical' : ''}` : '') + (c.ticked ? `. ${c.ticked[1]} tick${c.ticked[1] === 1 ? '' : 's'} for ${whole(c.ticked[0])}` : ''));
+const how = (c) => cutting(c) + what(c) + (c.foes > 1 ? `. Hit ${c.foes} enemies` : '') + (c.clash ? `. Wasted: ${c.clash}` : '') + (c.failed ? `. ${FAILED[c.failed]}` : c.crit && !alone(c) ? (c.crits > 1 ? `. ${c.crits} critical hits, the biggest for ${whole(c.crit)}` : `. Critical for ${whole(c.crit)}`) : '');
 // What it cut off of the one before.
 function cutting(c) {
   if (!c.cut) return '';
   const n = c.cut.left < 10 ? c.cut.left.toFixed(1) : Math.round(c.cut.left);
   return `. Replaced the last one with ${n} seconds left${c.cut.was ? `, ${c.cut.was} point${c.cut.was === 1 ? '' : 's'} replaced by ${c.points}` : ''}${c.cut.clip ? ', cutting a tick short' : ''}`;
 }
-const asMissed = (node, c) => { if (c.failed) node.classList.add('failed'); else if (c.crit) node.classList.add('crit'); if (c.clash || (c.cut && (c.cut.clip || c.cut.left > WDW.CUT))) node.classList.add('cut'); return node; };
+const asMissed = (node, c) => { if (didAll(c) >= 1) node.dataset.did = Math.round(didAll(c)); if (c.failed) node.classList.add('failed'); else if (c.crit) node.classList.add('crit'); if (c.clash || (c.cut && (c.cut.clip || c.cut.left > WDW.CUT))) node.classList.add('cut'); return node; };
 
 // About how many pixels long the bars are.
 let rail = 0; // set by whoever shows a report in a page of its own
@@ -799,6 +803,7 @@ function hitsLane(look, sheet, under, behind = []) {
   for (const m of all) {
     const [word, letter] = m.rank === null ? ['', 'B'] : RANKS[m.rank];
     const bar = piece('hit q-' + letter, m.t, undefined, seconds, `${word} ${name}`.trim(), `Pressed at ${clock(m.t)}${m.has.length ? `: ${m.has.join(', ')}` : ''}. ` + (m.burst ? `Hit for ${whole(m.burst)}${m.crit ? ', a critical' : ''}.` : 'No hit was logged.'));
+    if (m.burst) bar.dataset.did = Math.round(m.burst);
     if (under) {
       if (m.rank === null) bar.classList.add('plain');
       const press = pressed.find((p) => Math.abs(parseFloat(p.dataset.at) - m.t) < 0.001);
@@ -1796,11 +1801,24 @@ WDW.tempoGo = function (boss, who) {
 };
 // One raider's report without the rest of the page, for the end of a fight in game/ (game/ending.js):
 // { look, sheet, grade, parts: what raiderFight draws, pace: damage a second }. `kit` is what they are asked for, `wide` how many pixels long the bars are.
+// What each press did, written beside it where there is room before the next one.
+function numbered(parts) {
+  const from = (e) => parseFloat((/([\d.]+)%/.exec(e.style.left) || [0, 0])[1]) / 100 * railWidth();
+  for (const box of new Set(parts.flatMap((p) => [...p.querySelectorAll('.track > [data-did]')].map((e) => e.parentNode)))) {
+    const all = [...box.children].filter((e) => e.matches('.press, .mark-at, .hit, .block, .count, .owner')).map((e) => [from(e), e]).sort((a, b) => a[0] - b[0]);
+    all.forEach(([x, e], i) => {
+      if (!e.dataset.did) return;
+      const text = whole(+e.dataset.did), next = all.slice(i + 1).find(([y]) => y > x + 1), room = (next ? next[0] : railWidth()) - x - (e.matches('.block') ? parseFloat(e.style.width) || 30 : e.matches('.iconed') ? 30 : 6);
+      if (room >= text.length * 7 + 5) e.append(el('b', 'did', text));
+    });
+  }
+}
 WDW.raiderReport = function (result, who, kit, wide) {
   const { detail } = result.pulls[0], sheet = WDW.sheetsFor(result.classes[who], result.specs[who])[0];
   WDW.lend(result); shown = result; fight = 0; unread = new Set(); kits = { [who]: kit }; rail = wide; played = new Map([[who, result.specs[who]]]);
   WDW.markCuts(result.pulls);
   const grade = WDW.grade(sheet, detail, who, kit), parts = raiderFight({ who, sheet, pulls: [grade] }, 0);
+  numbered(parts);
   return { look: WDW.look(detail, who), sheet, grade, parts, pace: pace(detail, who) };
 };
 // Everyone's grade in one pull: [{ name, className, letter, score, who }], `who` as above. No pull of a reset boss has any.

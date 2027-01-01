@@ -5,7 +5,7 @@
 // A boss has the health the raid of the log took off them, or what the middle raider of each spec would for fill-ins and practice raids, so a better raid kills sooner. The player's own damage is not touched, it is their spec's file.
 //
 // Where the numbers come from: the statistics Warcraft Logs shows everybody for the last two weeks of December 2026, those five percentiles of each spec on every boss here,
-// boiled down to one number a spec and five a boss and role. That is off by 5% on average, 31% at most.
+// boiled down to one number a spec and five a boss and role. That is off by 6% on average, 46% at most (but for Demonology on 3347).
 (function (G) {
 'use strict';
 // What the middle one does a second, over all bosses; healers: heals
@@ -23,10 +23,24 @@ const HERE = {
   3489: { tank: [2.13, 1.76, 1.41, 1.1, 0.64], melee: [1.66, 1.44, 1.19, 0.95, 0.6], ranged: [1.7, 1.53, 1.32, 1.08, 0.7], healer: [1.71, 1.51, 1.3, 1.09, 0.77] },
   3490: { tank: [1.29, 1.07, 0.88, 0.71, 0.5], melee: [1.31, 1.19, 1.06, 0.92, 0.68], ranged: [1.19, 1.11, 0.99, 0.87, 0.65], healer: [1.62, 1.47, 1.29, 1.11, 0.82] },
   3491: { tank: [1.91, 1.54, 1.17, 0.89, 0.59], melee: [1.74, 1.52, 1.27, 1.04, 0.72], ranged: [1.63, 1.47, 1.28, 1.06, 0.7], healer: [1.77, 1.53, 1.31, 1.1, 0.81] },
+  3483: { tank: [2.71, 2.22, 1.75, 1.37, 0.93], melee: [2.51, 2.2, 1.84, 1.49, 1.01], ranged: [2.24, 1.97, 1.66, 1.36, 0.93], healer: [2.86, 2.5, 2.11, 1.75, 1.29] },
+  3337: { tank: [2.65, 2.24, 1.83, 1.51, 1.11], melee: [2.13, 1.94, 1.71, 1.46, 1.04], ranged: [2.24, 2.05, 1.82, 1.55, 1.07], healer: [1.6, 1.36, 1.11, 0.89, 0.58] },
+  3338: { tank: [2.41, 1.97, 1.52, 1.12, 0.54], melee: [1.93, 1.69, 1.41, 1.12, 0.75], ranged: [1.77, 1.53, 1.26, 1.01, 0.64], healer: [2.03, 1.71, 1.34, 1.04, 0.69] },
+  3339: { tank: [1.77, 1.47, 1.19, 0.95, 0.65], melee: [1.52, 1.38, 1.2, 1.01, 0.67], ranged: [1.45, 1.32, 1.15, 0.95, 0.57], healer: [1.58, 1.36, 1.12, 0.9, 0.59] },
+  3340: { tank: [2.15, 1.82, 1.48, 1.2, 0.87], melee: [1.85, 1.68, 1.46, 1.23, 0.81], ranged: [1.69, 1.55, 1.37, 1.16, 0.76], healer: [1.55, 1.34, 1.12, 0.91, 0.62] },
+  3341: { tank: [1.95, 1.56, 1.22, 0.96, 0.65], melee: [1.85, 1.63, 1.37, 1.07, 0.5], ranged: [1.6, 1.45, 1.25, 1.02, 0.53], healer: [1.7, 1.45, 1.19, 0.93, 0.57] },
+  3342: { tank: [1.73, 1.46, 1.2, 0.97, 0.68], melee: [1.5, 1.33, 1.13, 0.91, 0.51], ranged: [1.48, 1.31, 1.11, 0.9, 0.58], healer: [1.85, 1.61, 1.34, 1.09, 0.74] },
+  3343: { tank: [2.15, 1.77, 1.39, 1.08, 0.7], melee: [1.76, 1.6, 1.4, 1.16, 0.73], ranged: [1.6, 1.46, 1.27, 1.05, 0.64], healer: [1.82, 1.59, 1.35, 1.11, 0.76] },
+  3344: { tank: [2.1, 1.71, 1.27, 0.92, 0.55], melee: [1.9, 1.69, 1.4, 1.07, 0.64], ranged: [1.84, 1.63, 1.37, 1.08, 0.67], healer: [1.5, 1.25, 0.92, 0.62, 0.31] },
+  3347: { tank: [2.86, 2.38, 1.89, 1.43, 0.8], melee: [2.1, 1.88, 1.63, 1.36, 0.94], ranged: [2.59, 2.27, 1.9, 1.52, 0.91], healer: [1.88, 1.66, 1.42, 1.18, 0.81] }, // without Demonology for the last two of ranged: half of its raiders do next to nothing there
+  3348: { tank: [2.17, 1.84, 1.52, 1.26, 0.94], melee: [2.24, 2.06, 1.83, 1.59, 1.15], ranged: [1.91, 1.77, 1.58, 1.34, 0.78], healer: [1.95, 1.75, 1.52, 1.27, 0.9] },
+  3349: { tank: [2.11, 1.79, 1.48, 1.23, 0.9], melee: [1.94, 1.78, 1.58, 1.36, 0.96], ranged: [1.66, 1.49, 1.29, 1.08, 0.76], healer: [1.55, 1.35, 1.14, 0.93, 0.65] },
   1084: { tank: [1.88, 1.59, 1.29, 1.03, 0.7], melee: [1.49, 1.31, 1.1, 0.86, 0.38], ranged: [1.58, 1.37, 1.13, 0.87, 0.44], healer: [0.97, 0.83, 0.68, 0.53, 0.31] },
 };
+// A boss without numbers of its own yet: the average over those that have them
+const AVERAGE = {}; { const all = Object.values(HERE); for (const role of Object.keys(all[0])) AVERAGE[role] = PARSES.map((_, i) => all.reduce((s, h) => s + h[role][i], 0) / all.length); }
 const MOST = 8; // nobody's hits grow by more than this
-const expects = (cls, spec, role, enc, parse) => { const n = (USUAL[cls] || {})[spec], q = (HERE[enc] || {})[role], k = PARSES.indexOf(+parse); return n && q ? n * q[k < 0 ? 3 : k] : 0; };
+const expects = (cls, spec, role, enc, parse) => { const n = (USUAL[cls] || {})[spec], q = (HERE[enc] || (WDW.REPLAYS[enc] ? AVERAGE : {}))[role], k = PARSES.indexOf(+parse); return n && q ? n * q[k < 0 ? 3 : k] : 0; };
 // What one of them does a second at that percentile, 50 without one; 0 for healers and what isn't known
 G.expects = (cls, spec, role, enc, parse) => (role === 'healer' ? 0 : expects(cls, spec, role, enc, parse));
 // How many times as much as the middle one each healer heals. The others get 1.

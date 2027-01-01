@@ -432,3 +432,8 @@ img.spell { border-radius: 3px; flex: none; }
 /* A phone has no height for rows of them: one to swipe through. */
 @media (max-width: 480px) { .faces { flex-wrap: nowrap; } #raider-now { max-width: 38%; } }
 @media (max-width: 480px) and (pointer: coarse) { .faces { scrollbar-width: none; } }
+/* what a press did, beside it */
+.did { position: absolute; left: 100%; top: 50%; translate: 0 -50%; margin-left: 4px; font: 600 12px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000, 0 1px 2px #000; white-space: nowrap; pointer-events: none; }
+.press.iconed > .did { margin-left: 6px; }
+.hit > .did, .block > .did { top: auto; bottom: 7px; translate: none; }
+.crit > .did { color: #ffe566; }
