@@ -45,6 +45,7 @@ G.SPECFILES = [
   'priest.js', 'holy.js', 'shadow.js',
   'hunter.js', 'marksman.js',
   'warlock.js', 'affliction.js',
+  'paladin.js', 'retribution.js',
 ];
 G.SPECS = {};
 // What anybody can have on their bars.
