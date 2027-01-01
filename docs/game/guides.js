@@ -203,6 +203,29 @@ G.GUIDES = {
     never: ['Stand within 8 yards of the boss. Nothing can be shot from there.', 'Begin Aimed or Sniper Shot when an Auto Shot is less than about a second away. Arcane Shot fits there.', 'Walk while Auto Shot is being cast without having to. It tries again half a second later.', 'Renew Serpent Sting before it has run out.'],
     area: [['Explosive Trap', 'Where they will walk. It lies at your feet.'], ['Multi-Shot', 'Instead of Aimed Shot from two targets on. They share a cooldown.'], ['Volley', 'Three or more that stand still.']],
   },
+  // Bots, damage a second: on Chillhowl bolts at 5 charges 978 and at 3 874, on Sonya 522 to 557 and 539 (no difference beyond chance), so the grade's rule stands. On Sonya without Flame Shock 490, without Fire Nova 493, Magma Totem on one enemy 507.
+  enhancement: {
+    gist: 'Hit with the weapon as much as you can, throw an instant bolt at every fifth charge, and keep a fire totem by the boss for Fire Nova.',
+    opener: [['Searing Totem', 'in the countdown'], 'pull', ['Flame Shock', 'on the way in'], ['Stormstrike'], ['Totemic Call', 'if they stand far off'], ['Fire Nova'], ['Rage of the Farseer', "with Elune's Light"], ['Earth Shock'], ['Lightning Bolt', 'at 5 charges']],
+    steps: [
+      ['Lightning Bolt', 'Five charges of Maelstrom Weapon: it is instant and free. More charges are lost while you wait.'],
+      ['Stormstrike', 'Whenever it is ready. The next bolt or Earth Shock does 20% more.'],
+      ['Flame Shock', 'It ran out.'],
+      ['Earth Shock', 'Shocks are ready and Flame Shock still has 2 seconds or more. They share one cooldown.'],
+      ['Fire Nova', 'The boss is inside the ring round your fire totem.'],
+      ['Searing Totem', 'No fire totem is standing. It lasts 55 seconds.'],
+      ['Lightning Shield', 'It ran out and nothing else is ready.'],
+    ],
+    big: [
+      [['Rage of the Farseer', "Elune's Light", "Blackhand's Breadth"], 'Together, as soon as you stand at the boss. Nothing here uses the global cooldown.'],
+      ['Totemic Call', 'The fight moved on: all totems come to your feet. Out of 30 yards Windfury is gone, and Fire Nova hits only what is near its totem.'],
+      [['Major Mana Potion', 'Demonic Rune'], 'Under two thirds mana.'],
+      ['Grounding Totem', 'Just before a spell aimed at you. Put Windfury Totem back down after it.'],
+      ['Tremor Totem', 'Before a fear, never after. It takes the place of Strength of Earth.'],
+    ],
+    never: ['Follow the boss away from your totems without calling them.', 'Cast Lightning Bolt without charges: you stand still for two and a half seconds and your weapon stops.', 'Stay a Ghost Wolf beside the boss: a wolf swings no weapon.'],
+    area: [['Magma Totem', 'Three or more enemies that stay together, instead of Searing Totem.'], ['Fire Nova', 'Hits everything within 10 yards of the totem. First of all with two or more.'], ['Chain Lightning', 'With Clearcasting, if there are three.']],
+  },
   holy: {
     gist: 'Prayer of Mending every 10 seconds, then the heal that fits the wound.', first: 'Before the pull',
     opener: [['Inner Fire'], ['Prayer of Mending', 'on the tank'], 'pull', ['Power Word: Shield', 'who gets hit next'], ['Renew', 'on the tank']],
