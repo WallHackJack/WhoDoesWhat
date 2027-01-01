@@ -95,6 +95,29 @@ G.GUIDES = {
     never: ['Wait while somebody is under 80%. That is most of your grade.', 'Press a heal again that is still running. It starts over, and you lose its last tick and its Bloom.', 'Swiftmend a small wound.'],
     area: [['Wild Growth', 'It heals the whole group of the one you point at: a row of the raid frames is a group.']],
   },
+  shadow: {
+    gist: 'Keep Shadow Word: Pain and Devouring Plague up, Mind Blast every 6 seconds, Mind Flay in between.',
+    opener: [['Mind Blast', 'lands with the pull'], 'pull', ['Shadow Word: Pain'], ['Devouring Plague'], ['Shadow Word: Death'], ['Vampiric Embrace'], ["Elune's Light", 'and trinket'], ['Mind Blast'], ['Mind Flay']],
+    steps: [
+      ['Shadowform', 'You are not in it. Healing spells take you out.'],
+      ['Shadow Word: Pain', 'It ran out.'],
+      ['Devouring Plague', 'It ran out.'],
+      ['Mind Blast', 'Ready.'],
+      ['Shadow Word: Death', 'Ready, and you can spare a fifth of your health. It crits more under 20%.'],
+      ['Vampiric Embrace', 'It ran out and your group is being hurt.'],
+      ['Mind Flay', 'Everything else. Let all three ticks go by: the last one hits hardest. Its range is only 24 yards.'],
+    ],
+    big: [
+      [['Inner Focus', 'Mind Blast'], 'Together, as often as they are ready.'],
+      [["Elune's Light", 'Eye of the Beast'], 'As often as they are ready.'],
+      ['Major Mana Potion', '2,250 mana missing.'],
+      ['Dark Rune', '1,500 mana missing and healthy.'],
+      ['Power Word: Shield', 'Before a big hit, or before Shadow Word: Death. You stay in Shadowform.'],
+      ['Fade', 'Something is after you.'],
+    ],
+    never: ['Stop Mind Flay after two ticks, unless you have to move.', 'Renew Shadow Word: Pain or Devouring Plague before it has run out.', 'Shadow Word: Death when a hit is about to land and you are low. It can kill you.'],
+    area: [['Shadow Word: Pain', 'On each of them, as long as they live 12 seconds or more.'], ['Devouring Plague', 'On the one that dies first. It jumps to two others nearby.']],
+  },
   fury: {
     gist: 'Whirlwind and Bloodthirst on cooldown. Heroic Strike only eats rage you can\'t use.',
     opener: [['Bloodrage', 'just before'], 'pull', ['Berserker Rage', '10 rage'], ['Reckless Swings', 'more rage'], ['Death Wish'], ['Recklessness', 'right after'], ['Whirlwind'], ['Bloodthirst'], ["Elune's Light", 'as Recklessness ends']],
@@ -202,6 +225,28 @@ G.GUIDES = {
     ],
     never: ['Heroic Strike yourself out of rage for Shield Block and Revenge.', 'Turn your back on him: you can\'t block, dodge or parry.', 'Leave Defensive Stance while he is on you.'],
     area: [['Thunder Clap', 'Every time it is ready. It hits four.'], [['Sunder Armor', 'Cleave'], 'A Sunder on each of them. Cleave instead of Heroic Strike.']],
+  },
+  retribution: {
+    gist: 'Swing three times under one seal, then change to the other: all its echoes strike at once.',
+    opener: [['Judgement', 'Seal of the Crusader'], 'pull', ['Seal of Command'], ['Holy Strike'], ['Consecration'], ["Elune's Light", 'and trinket'], ['Judgement'], ['Seal of Righteousness', 'at 3 echoes'], ['Seal of Command', 'after one swing']],
+    steps: [
+      ['Judgement', 'Ready. It costs no global cooldown, so press it with anything else.'],
+      ['Seal of Righteousness', 'You have 3 echoes of Command. Change before your next swing, which spends them.'],
+      ['Seal of Command', 'You have swung once under Righteousness.'],
+      ['Hammer of Wrath', 'Ready, and the boss is below 20% health.'],
+      ['Consecration', 'Ready. Stand so that the boss is in it.'],
+      ['Holy Strike', 'Ready.'],
+      ['Exorcism', 'Ready, against undead and demons only.'],
+    ],
+    big: [
+      [["Elune's Light", "Blackhand's Breadth", 'Major Frenzy Potion'], 'Together, as often as they are ready.'],
+      ['Major Mana Potion', '2,000 mana or more are gone. It shares its cooldown with the Frenzy Potion.'],
+      ['Demonic Rune', 'With it: it has a cooldown of its own.'],
+      ['Blessing of Freedom', 'You are rooted.'],
+      ['Divine Shield', 'You are about to die. It halves your damage for 12 seconds.'],
+    ],
+    never: ['Let Judgement of the Crusader fall off the boss. Your swings renew it, so it only goes when you are away for 40 seconds.', 'Change seals twice before a swing.', 'Run out of mana. Leave Consecration out first.'],
+    area: [[['Consecration', 'Holy Wrath'], 'Consecration first, on all of them. Holy Wrath right after a swing if they are undead or demons.']],
   },
 };
 })(globalThis.GAME = globalThis.GAME || {});
