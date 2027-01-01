@@ -69,5 +69,5 @@ G.use = (id) => {
   G.topKeys = (l) => { ['F1', 'F2', 'F3', 'F4', 'F6', 'F7', 'F8', 'F9'].forEach((k, i) => { const q = l[36 + i]; if (q && !q[1] && !l.some((o) => o[1] === k)) q[1] = k; }); };
   G.WATCH = s.watch; G.BARS = s.bars.slice(); while (G.BARS.length < 44) G.BARS.push(['', '']); s.color = WDW.CLASSES[s.cls].color; return s;
 };
-G.art = (n) => { const a = G.ABILITIES[n] || {}; return a.art ? `../art/spells/${a.art}.webp` : a.icon && !a.face ? `../art/icons/${a.icon}.webp` : ''; };
+G.art = (n) => { const a = G.ABILITIES[n] || { art: G.boss && G.boss.art && G.boss.art[n] }; return a.art ? `../art/spells/${a.art}.webp` : a.icon && !a.face ? `../art/icons/${a.icon}.webp` : ''; };
 })(globalThis.GAME = globalThis.GAME || {});

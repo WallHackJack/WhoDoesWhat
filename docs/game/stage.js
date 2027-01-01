@@ -14,6 +14,7 @@ const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its 
   amethrax: { model: 'amethrax', acts: [['breaker', .9, 0], ['draw', .3, 2.4], ['burst', 2.4, 0]], key: '#efe4ff', rim: '#b04dff', floor: '#5a2aa8', air: '#d9a0ff', rise: .5, turn: -.95, size: 3.4 },
   dummies: { model: 'bigdummy', acts: [['hit', .3, .6], ['spin', .2, 1.6]], key: '#ffe9c4', rim: '#ffb04a', floor: '#7a5426', air: '#ffd98a', rise: .4, turn: -.95, size: 2.9 },
   gharalis: { model: 'sailback', acts: [['scream', .6, 2.2], ['gorge', .4, 2.2], ['maul', .8, 0]], key: '#fff0dc', rim: '#2fb8e8', floor: '#1d6472', air: '#7fd8e8', rise: .5, turn: -.95, size: 4.4 },
+  nythus: { model: 'dreamdragon', acts: [['dream', .3, 2.6], ['breath', 2.6, 0], ['root', .9, 0], ['bolt', 1.8, 0]], key: '#fff3d2', rim: '#3dffa0', floor: '#1f6a42', air: '#a6ffcf', rise: .5, turn: -.95, size: 3.1 },
   tangleclaw: { model: 'elder', acts: [['summon', 1.1, 0], ['gather', .4, 2.4], ['swipeR', .5, 0]], key: '#ffe6c8', rim: '#5fe07a', floor: '#6a4a26', air: '#ffb46a', rise: .6, turn: -.95, size: 3.9 },
 };
 G.stage = (cv, load) => {

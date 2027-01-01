@@ -7,6 +7,7 @@
 //   slams: { 'Rime Slam': { by: 'Chillhowl', every: 10, n: 2605, magic: true, first: 6 } } (name: if two do the same) = what else falls on whoever has him, every so many seconds.
 //   magic: /Rime Slam/ = names armor does nothing against. raw: /Crystal Breaker/ = g's wound() gets these before the tank's armor; all else it gets is what a raider in leather took.
 //   In sim(): caught(i) = raider i can't be hit or followed just now (in a web). fast(u) = he swings that much faster. grab(u) = the player taunted an add.
+//   swapped(u) = another tank is meant to have him just now, so that time isn't held against the player.
 //   lies: true = when he is away he lies where he fell. mine(u) = the file moves u.spot itself while u isn't up, home(u, t) = where the log has u, if F.at doesn't say it.
 //   flank: [1.3, 1.85] = the raid stands this far off his nose, in radians, for one whose tail hits too.
 //   heal: 1 = how much of the healing the tank gets here. front: 40 = his cone in front reaches this far, so the others stay out of it.
@@ -50,7 +51,7 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
     for (const i of l) if (i !== who[u] && th[u][i] > th[u][who[u]] * PULL[raid[i].role] + 400) who[u] = i;
   };
   const mind = (t, dt) => {
-    let off = null; for (const u of units) { if (!says(u) || u.live || !g.up(u) || !there(u, t)) continue; choose(u.i, t); const w = who[u.i]; if (raid[w].role !== 'tank') off = off || u; if (u.i === M && t > 2 && !(who[M] !== me && (t - wiped[M] < 12 || wiped[M] > 0 && raid[who[M]].role === 'tank'))) { T.all += dt; if (w === me) T.had += dt; } }
+    let off = null; for (const u of units) { if (!says(u) || u.live || !g.up(u) || !there(u, t)) continue; choose(u.i, t); const w = who[u.i]; if (raid[w].role !== 'tank') off = off || u; if (u.i === M && t > 2 && !(b.swapped && b.swapped(u)) && !(who[M] !== me && (t - wiped[M] < 12 || wiped[M] > 0 && raid[who[M]].role === 'tank'))) { T.all += dt; if (w === me) T.had += dt; } }
     if (off) { T.lost += dt; T.alert = { u: off.i, i: who[off.i] }; const o = mates.find((i) => raid[i].role === 'tank' && alive(i)); if (T.lost > (t - wiped[off.i] < 12 ? 2 : 5) && o !== undefined) T.give(off.i, o); } else { T.lost = 0; T.alert = null; }
   };
 
