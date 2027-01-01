@@ -37,6 +37,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
   },
 
   lap: (P, end) => ({ from: Math.max(5, end - 29), gap: 0 }), // he hardly moves: a slow kill has his last half minute again
+  health: (P) => (P.units[0].max > 1e5 ? P.units[0].max + 8e4 : 0), // his own, and about what the raid does to his totems and rocks (a guess)
   prepare({ P, D, plan, me, LEN, MORE, again, all, done, start }) {
     const add = (name, max, n) => Array.from({ length: n }, () => ({ name, max, live: true }));
     D.units = [{ ...P.units[0], to: LEN + MORE, died: false, at: again(P.units[0].at, true) }, ...['Earth', 'Fire', 'Water', 'Wind'].flatMap((k) => add(k + ' Totem', k === 'Wind' ? 24444 : 19643, 2)), ...add('Raging Rumbler', 8730, ROCKS), ...add('Crushing Waters', 3492, 4)]; D.auras = [];

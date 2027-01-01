@@ -42,18 +42,6 @@ G.guildies = async () => {
   const people = enough ? often.concat(all.filter((p) => p.times < 2 && NEEDED.some((of) => of(p) && !often.some(of)))) : all; try { localStorage.setItem(GUILD, JSON.stringify({ key, people })); } catch (_) { } return { guild, people };
 };
 const plain = (who) => who.split('-')[0];
-// What each raider ever did best, out of all raids kept here: { 'name|class|spec': { [boss]: [damage a second, healing a second, [the times of those kills]] } }. Kept in this browser like the people above; only new raids are read.
-const BESTS = 'wdw.game-bests';
-G.bests = async () => {
-  const raids = (await ask('raids')).filter((r) => r.kind !== 'need' && !r.brief && !WDW.isDungeon(r)), now = Object.fromEntries(raids.map((r) => [r.id, r.opened])); let kept = null; try { kept = JSON.parse(read(BESTS)); } catch (_) { }
-  if (!kept || kept.v !== 1 || Object.keys(kept.raids).some((id) => kept.raids[id] !== now[id])) kept = { v: 1, raids: {}, all: {} };
-  const { all } = kept; let more = false;
-  for (const r of raids) if (!(r.id in kept.raids)) {
-    try { for (const [who, cls, spec, enc, at, dps, hps] of await ask('feats', r.id)) { const k = [plain(who), cls, spec].join('|'), o = all[k] || (all[k] = {}), q = o[enc] || (o[enc] = [0, 0, []]); q[0] = Math.max(q[0], dps); q[1] = Math.max(q[1], hps); if (!q[2].some((t) => Math.abs(t - at) < 90)) q[2].push(Math.round(at)); } } catch (e) { console.warn(e); }
-    kept.raids[r.id] = r.opened; more = true;
-  }
-  if (more) try { localStorage.setItem(BESTS, JSON.stringify(kept)); } catch (_) { } return all;
-};
 // The same pull with other people in it, picked the way a raid leader would. Everybody goes to a place of their own role; melee and ranged stand in for each other when it is short.
 // Always a warrior and a Feral or Balance druid if the guild has them, nearly always a paladin (Judgement of Wisdom, blessings), and then what the others of ../replay/owed.js bring:
 // a shaman's Windfury for the melee, a warlock's curses, a hunter, a mage, a priest; no more than two of a class where that can be. Luck decides between what is about as good, so raids differ; the same seed gives the same raid.
@@ -94,21 +82,25 @@ G.crew = (rows) => G.CREW.map(([cls, spec, role, , body], i) => ({ name: G.CREW.
 // Makes the engine's pull and the game's plan out of one: { D, plan }. `me` = whose place the player takes. What belongs to the boss is added by its own prepare().
 G.prepare = (P, me, how = {}) => {
   if (G.boss.trim) P = G.boss.trim(P);
-  const blows = G.level(P, G.boss.enc), strong = G.rally(P, blows.filter((h) => h[8] !== 2), G.boss.enc, { me, pool: blows.reduce((s, h) => s + (h[8] !== 1 && h[0] <= P.len ? h[2] : 0), 0), damage: how.damage, bests: how.bests, lives: how.mates === 'flawless' || how.aims === 'random' || G.spec.role === 'healer' }); // level.js; h[8]: crew.js
-  const B = G.boss, S0 = G.spec, LEN = B.ends ? B.ends(P) : P.len, MORE = 100, D = { ...P, kill: false }, end = LEN - 1.5, at = (rows, t) => { let i = 0; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; return rows[i]; };
+  const ENC = G.boss.enc, blows = G.level(P, ENC), lives = how.mates === 'flawless' || how.aims === 'random' || G.spec.role === 'healer', left = blows.filter((h) => h[8] !== 2), strong = lives ? G.rally(P, left, me) : left; // level.js; h[8]: crew.js
+  const even = { me, parse: how.parse, pool: G.boss.health && G.boss.health(P) || blows.reduce((s, h) => s + (h[8] !== 1 && h[0] <= P.len ? h[2] : 0), 0), gone: G.gone(P, lives) }, about = G.even(P, strong, ENC, { ...even, len: P.len }).alone;
+  const B = G.boss, S0 = G.spec, LEN = B.ends ? B.ends(P) : P.len, MORE = Math.round(Math.max(100, about * 1.5 + 60 - LEN)) /* a slow raid needs longer than the log, and nobody loses for lack of time */, D = { ...P, kill: false }, end = LEN - 1.5, at = (rows, t) => { let i = 0; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; return rows[i]; };
   // A slow kill needs more of the fight than the log has: what comes after `from` comes again, `gap` seconds after the end. move(row, lap) puts a place somewhere else that time.
   const { from, gap, move } = B.lap(P, end, at), span = end - from + gap, laps = []; for (let s = span; from + s < LEN + MORE; s += span) laps.push(s);
   const again = (l, place) => { const head = l.filter((r) => r[0] <= end), part = head.filter((r) => r[0] >= from); return head.concat(...laps.map((s, k) => part.map((r) => { const q = place && move ? move(r, k) : r.slice(); q[0] = r[0] + s; return q; }))); };
   D.len = LEN + MORE; const S = P.spells, name = (h) => S[h[3]];
   D.raid = P.raid.map((r) => ({ ...r, at: again(r.at.length ? r.at : [[0, ...P.c, 0, 1]], true), ...(r.dead && { dead: r.dead.map((d) => [d[0], d[1] >= LEN - 1 ? 1e9 : d[1], ...d.slice(2)]) }) }));
   const lost = D.raid[me]; D.raid[me] = { ...lost, name: 'You', cls: S0.cls, spec: S0.spec, role: S0.role, max: S0.hp, color: S0.color, body: S0.body, race: S0.race, dead: undefined };
-  const hits = again(strong), all = again(P.casts), wrong = again(P.hurt), done = (n) => all.filter((c) => c[2] === n && c[1] === 'done').map((c) => c[0]), start = (n, t) => { const c = all.findLast((q) => q[2] === n && q[1] === 'start' && q[0] < t && q[0] > t - 6); return c ? c[0] : t - .5; };
+  const hits = G.even(P, again(strong), ENC, { ...even, len: LEN + MORE }).hits, all = again(P.casts), wrong = again(P.hurt), done = (n) => all.filter((c) => c[2] === n && c[1] === 'done').map((c) => c[0]), start = (n, t) => { const c = all.findLast((q) => q[2] === n && q[1] === 'start' && q[0] < t && q[0] > t - 6); return c ? c[0] : t - .5; };
   const place = (t) => { const r = at(D.units[0].at, t); return { x: r[1] - P.c[0], z: P.c[1] - r[2] }; }, victims = (n, a, b) => [...new Set(wrong.filter((h) => name(h) === n && h[0] >= a && h[0] <= b && h[1] !== me).map((h) => h[1]))];
   const plan = { len: LEN, me, hits: hits.filter((h) => h[1] !== me && h[2] > 0).sort((a, b) => a[0] - b[0]), pool: P.units.map((u, i) => blows.reduce((s, h) => s + (h[7] === i && h[8] !== 1 ? h[2] : 0), 0)), thin: P.thin || 1, lost: lost.name, power: P.power || [], hurt: wrong, heals: again(P.heals || []), mend: G.mending(P, B.enc, how), names: S };
+  const tend = plan.mend.filter((_, i) => i !== me && P.raid[i].role === 'healer'); plan.tend = tend.length ? tend.reduce((a, b) => a + b, 0) / tend.length : 1; // what all healers but the player do, against the middle
+  // Some fights can't be over before a certain part of them, whoever plays: with everybody at their best there is as much more health as that takes, and a little is left then.
+  const until = B.until ? B.until(P) : 0; if (until) plan.pool[0] = Math.max(plan.pool[0], Math.round((plan.hits.reduce((s, h) => s + (h[7] === 0 && h[0] < until ? h[2] : 0), 0) + until * G.expects(S0.cls, S0.spec, S0.role, ENC, 99)) / .97));
   const ours = B.prepare({ P, D, plan, me, LEN, MORE, from, laps, again, all, wrong, name, done, start, place, victims, at });
   D.units.forEach((u, i) => { if (u.live) { Object.assign(u, { from: 1e9, to: 1e9, died: false, at: [[0, ...P.c, 0, 1]] }); plan.pool[i] = u.max; } }); // adds of the game's own (g.spawn in sim.js)
   // Places and people of what is in `ours` are the game's to choose, so the replay engine isn't told of them.
   D.casts = all.filter((c) => !ours.test(c[2])).sort((a, b) => a[0] - b[0]); D.hurt = wrong.filter((h) => name(h) === 'Melee').sort((a, b) => a[0] - b[0]); D.hits = plan.hits.slice(); D.heals = []; D.press = P.press.filter((p) => p[0] < 0); D.power = D.raid.map(() => ({ k: 0, max: 0, at: [] })); D.summons = P.summons;
-  delete how.bests; /* done with, and going back in time (rewind.js) needn't carry it */ return { D, plan };
+  return { D, plan };
 };
 })(globalThis.GAME = globalThis.GAME || {});

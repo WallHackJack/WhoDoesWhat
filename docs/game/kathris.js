@@ -27,7 +27,7 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
   enc: ENC, id: 'kathris', name: 'Kathris the Haunted', raid: 'Hyjal Summit', stands: [0, 0], files: [], reach: 8.5, start: 8, dist: 20, dark: /^(Shrouding Bolt|Haunt|Tortured Mind|Aura of Fear|Fractured Soul|Shadow Vent|Malady)$/,
   from: { Malady: 'Fragmented Soul' }, colors: { [BOLT]: '#a45cff', Haunt: '#6fe8ff', Shriek: '#ffffff', [TETHER]: '#48b8ff' },
   art: { [BOLT]: 11661, Haunt: 1269554, Shriek: 1269546, [TETHER]: 1270498, 'Soul Rip': 1286299, [OUT]: 1269557, [VENT]: 1270427, Malady: 1270427, [MIND]: 6215, [FRIGHT]: 6215, 'Soul Vigor': 1270187 },
-  live: /^(Shrouding Bolt|Haunt|Shriek|Tortured Mind|Shadow Vent|Aura of Fear|Fractured Soul|Malady|Cause Insanity)$/, sure: /^(Shrouding Bolt|Haunt|Shriek|Tortured Mind|Shadow Vent|Aura of Fear|Fractured Soul|Malady)$/,
+  live: /^(Shrouding Bolt|Haunt|Shriek|Tortured Mind|Shadow Vent|Aura of Fear|Fractured Soul|Malady|Cause Insanity)$/, sure: /^(Shrouding Bolt|Haunt|Shriek|Tortured Mind|Shadow Vent|Aura of Fear|Fractured Soul|Malady)$/, unseen: { tanks: -200, rest: 0 } /* no blows while she holds a tether */,
   ground: () => 0,
 
   // A pull nobody ever did, for a browser without one: her own timings.
@@ -38,7 +38,7 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
       for (let t = -1; t <= LEN; t += .5) { const k = R.cl((t + 1) / 2.5); o.push([t, ...put(R.lerp(from[0], home[0], k), R.lerp(from[1], home[1], k)), Math.atan2(-(HZ - home[1]), HX - home[0]), 1]); } return o; });
     const main = { Mage: 'Arcane Blast', Warlock: 'Shadow Bolt', Hunter: 'Auto Shot', Priest: 'Smite' }, hits = [], hurt = [];
     G.CREW.forEach(([cls, , role, dps], i) => { const step = role === 'melee' ? .9 : role === 'tank' ? 1.5 : 1.9, each = (dps || 330) * step; for (let t = .6 + i * .13; t < LEN; t += step * (.9 + R.hash(t + i) * .2)) hits.push([t, i, Math.round(each * (.7 + R.hash(t * 3 + i) * .6)), 1, 0, 0, spell(main[cls] || 'Melee'), 0]); });
-    for (let t = 1.5; t < LEN; t += 3.4) hurt.push([t, 0, 1750, 0, 0, 0]);
+    for (let t = 1.5; t < LEN; t += 2.6) hurt.push([t, 0, 1750, 0, 0, 0]);
     // what the rest of it does to ten raiders: only for how much the healers have to be able to heal
     for (let t = 5; t < LEN; t += 1) hurt.push([t, 2 + t % 8, 500, spell('Haunt'), 0, 0]);
     return { id: 'kathris', name: 'Kathris the Haunted', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Kathris the Haunted', max: 1.3e6, from: 0, to: LEN, died: true, at: [[-1, ...put(HX, HZ), -1.75, 1], [LEN, ...put(HX, HZ), -1.75, 1]] }], raid, spells: S, hits, heals: [], hurt, casts: [], summons: [], chase: [], press: [], power: [], auras: [] };

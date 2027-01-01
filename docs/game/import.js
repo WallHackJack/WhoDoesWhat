@@ -23,10 +23,10 @@ function draw() {
   };
   line(-1, 36, 8); for (let r = 0; r < 3; r++) line(r, r * 12, 12);
   if (plan.moves) { const e = el('div', 'ways', out); el('b', '', e, 'Moving'); for (const k in G.MOVED) if (plan.moves[k].length) { const w = el('span', '', e, G.MOVED[k]); el('kbd', '', w, plan.moves[k].map(G.keyName).join(' ')); } }
-  const notes = el('ul', 'notes', out), note = (title, s) => { if (!s) return; const e = el('li', '', notes); el('b', '', e, title); e.append(' ' + s); }, lost = plan.lost.filter((n) => !/^(an|a) /.test(n)), rest = plan.lost.length - lost.length;
+  const notes = el('ul', 'notes', out), note = (title, s) => { if (!s) return; const e = el('li', '', notes); el('b', '', e, title); e.append(' ' + s); }, alone = plan.lost.filter((n) => all[n] && all[n].no === ' '), gone = plan.lost.filter((n) => !alone.includes(n)), lost = gone.filter((n) => !/^(an|a) /.test(n)), rest = gone.length - lost.length;
   if (out.querySelector('.macro')) note('Blue edge:', 'a macro, now the one ability it is there for.');
   if (!plan.keys) note('No keys:', 'the text has none for these bars. Set them here with Change keys, in pause.');
-  note('Not in the game:', few([...lost, ...(rest ? ['a few other things'] : [])])); note('Without a key:', plan.stuck.length ? `${few(plan.stuck.map(([n, k]) => `${n} (${k})`))}. The game can’t use those keys.` : ''); note('From your stealth, stance and form bars:', plan.moved.length ? `${few(plan.moved)}. They are on free buttons.` : ''); note('No room for:', few(plan.noRoom)); note('Added, as they weren’t on your bars:', few(plan.extra));
+  note('On by itself in the game:', alone.length ? few(alone) : ''); note('Not in the game:', few([...lost, ...(rest ? ['a few other things'] : [])])); note('Without a key:', plan.stuck.length ? `${few(plan.stuck.map(([n, k]) => `${n} (${k})`))}. The game can’t use those keys.` : ''); note('From your stealth, stance and form bars:', plan.moved.length ? `${few(plan.moved)}. They are on free buttons.` : ''); note('No room for:', few(plan.noRoom)); note('Added, as they weren’t on your bars:', few(plan.extra));
   use.disabled = false;
 }
 

@@ -8,7 +8,7 @@ const RUN = 7;
 
 G.sim = (plan, how) => {
   const F = R.fight, { units, raid, D } = F, me = plan.me, boss = units[0], flawless = how.mates === 'flawless', random = how.aims === 'random';
-  const LEAD = G.boss.lead ?? 3, B = G.boss, first = B.first || 0, REACH = B.reach, baseActs = units.map((u) => u.acts.slice()); const THIN = plan.thin || 1; // how much longer everybody waits for a heal than with the log's healers (crew.js)
+  const LEAD = G.boss.lead ?? 3, B = G.boss, first = B.first || 0, REACH = B.reach, baseActs = units.map((u) => u.acts.slice()); const THIN = (plan.thin || 1) / (plan.tend || 1); // how much longer everybody waits for a heal than with the log's healers (crew.js) at the middle percentile (level.js)
   let b = null, s = null; // the boss's own side of the fight and the spec's, each from its file
   const S = G.spec, START = Math.max(S.near || 6, B.start || 0) /* a big one can't be begun at from inside it */, powers = Object.entries(S.powers);
   const g = { plan, how, F, me, hears: [] }, hear = (kind, o) => { for (const f of g.hears) f(kind, o); }; // what grade.js and mark.js follow the player by
@@ -137,7 +137,7 @@ G.sim = (plan, how) => {
 
   function mechanics(t) {
     const P = g.P; b.tick(t); if (g.tank) g.tank.tick(t, g.dt);
-    for (const k in P.ills) { const q = P.ills[k]; if (t >= q.to) delete P.ills[k]; else if (q.next && t >= q.next) { q.next += q.every || 3; wound(q.n * roll(), k, false, true); } }
+    for (const k in P.ills) { const q = P.ills[k]; if (!q) continue; /* all of them go when one of them kills */ if (t >= q.to) delete P.ills[k]; else if (q.next && t >= q.next) { q.next += q.every || 3; wound(q.n * roll(), k, false, true); } }
     // the healers
     if (!g.tank && !(s.heals && s.heals(t)) && !P.dead && P.hp < P.max) { if (P.hp < P.max * .85 && !g.nextHeal) g.nextHeal = t + ((P.hp < P.max * .4 ? 2 : 3) + Math.random() * 2) * THIN; if (g.nextHeal && t >= g.nextHeal && !(b.busy && b.busy(t))) { g.nextHeal = 0; const h = any(living().filter((i) => i !== me && raid[i].role === 'healer' && !(g.mates[i].root > t + 9) /* caught in something for long */)); if (h !== undefined) g.heal(950 * roll(), HEALS[raid[h].cls], raid[h].name); } }
   }

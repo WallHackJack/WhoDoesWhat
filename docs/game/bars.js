@@ -27,6 +27,8 @@ const barsOf = (s, fresh) => {
   // Crystal Charges are gone from the game: on bars kept from then the sapper charge takes their button, or a free one if they weren't there.
   const OLD = 'Crystal Charge', NEW = 'Goblin Sapper Charge'; for (const q of book) if (q[0] === OLD) q[0] = NEW; for (const l of Object.values(pages)) l.forEach((n, i) => { if (n === OLD) l[i] = NEW; });
   if (BARS.some((q) => q[0] === NEW) && !book.some((q) => q[0] === NEW) && !Object.values(pages).some((l) => l.includes(NEW))) { const i = book.findIndex((q, i) => i > 35 && !q[0]); if (i >= 0) book[i][0] = NEW; }
+  // What is on by itself now has no button (`no: ' '`), nor on bars kept from when it had one. Its key stays there for something else.
+  const own = (n) => ((s.abilities || {})[n] || {}).no === ' '; for (const q of book) if (own(q[0])) q[0] = ''; for (const l of Object.values(pages)) l.forEach((n, i) => { if (own(n)) l[i] = ''; });
   withBack(book, pages); G.topKeys(book);
   // On bars kept from before that only once, so that whatever is changed later stays.
   let kept = null, done = null; try { kept = localStorage.getItem(KEEP); done = localStorage.getItem(KEEP + '.f4'); } catch (_) { }
