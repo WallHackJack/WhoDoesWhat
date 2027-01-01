@@ -82,7 +82,7 @@ G.ending = (g, grade, death, hud) => {
     // ---- around it ----
     const top = heading(W, said, face, [...head.querySelectorAll('.medals li')].map((m) => ({ kind: 'medal', title: m.firstChild.textContent, line: m.lastChild.textContent })));
     const fixes = [...said.tips.map((s) => el('li', '', s)), ...head.querySelectorAll('.fixes li')].slice(0, 3);
-    return { top, fixes: fixes.length ? el('ol', 'first', ...fixes) : null, clock: timed(rep.look, big, moments), called: `Cooldowns and ${marks ? 'Death Marks' : moments.querySelector('.label').textContent.toLowerCase()}` };
+    return { top, fixes: fixes.length ? el('ol', 'first', ...fixes) : null, clock: timed(rep.look, big, moments, ...lanes(/^Special/).filter((l) => l.querySelector('.label').textContent === 'Explosives')), called: `Cooldowns and ${marks ? 'Death Marks' : moments.querySelector('.label').textContent.toLowerCase()}` };
   }
 
   const whole = (n) => Math.round(n).toLocaleString('en-US');
