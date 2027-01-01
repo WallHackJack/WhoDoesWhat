@@ -454,12 +454,31 @@ WDW.sheetsFor = (className, spec) => WDW.SHEETS.filter((s) => s.className === cl
 // for one too short to say anything about.
 const SHORTEST = 45;
 WDW.grade = function (sheet, detail, who, kit) {
-  const best = gradeOver(sheet, detail, who, kit);
+  const grade = gradeOne(sheet, detail, who, kit), other = grade && WDW.otherForm(sheet, detail, who, kit);
+  return other && other.instead ? null : grade;
+};
+// A druid who was both a cat and a tanking bear in one fight did two jobs by halves, and only the one done
+// better counts (Jack: don't punish hybrids), unless the other took over three quarters of it. Gives
+// { sheet, grade, own, instead } for the other form, or null where there was none; `instead` if only that counts.
+const MOSTLY = 0.75;
+WDW.otherForm = function (sheet, detail, who, kit) {
+  if (sheet.key !== 'cat' && sheet.key !== 'bear') return null;
+  const look = WDW.look(detail, who);
+  if (!WDW.asBear(look).tanked) return null;
+  const twin = WDW.SHEETS.find((s) => s.key === (sheet.key === 'cat' ? 'bear' : 'cat')), own = gradeOne(sheet, detail, who, kit), grade = gradeOne(twin, detail, who, kit);
+  if (!own || !grade) return null;
+  const lower = own.score < grade.score || (own.score === grade.score && sheet.key === 'cat');
+  return { sheet: twin, grade, own, instead: lower && own.seconds <= (own.seconds + grade.seconds) * MOSTLY };
+};
+function gradeOne(sheet, detail, who, kit) {
+  let best = gradeOver(sheet, detail, who, kit);
+  const prompt = sheet.prompt && length(sheet.prompt(WDW.look(detail, who))) ? gradeOver({ ...sheet, within: sheet.prompt }, detail, who, kit) : null;
+  if (prompt && (!best || prompt.score > best.score)) best = prompt;
   // Leaving out area damage that was worth it (sheets.js) is there to help, never to cost.
   if (!sheet.whole || !WDW.worthIt(WDW.look(detail, who)).length) return best;
   const whole = gradeOver({ ...sheet, within: sheet.whole }, detail, who, kit);
   return !best || (whole && whole.score > best.score) ? whole : best;
-};
+}
 function gradeOver(sheet, detail, who, kit) {
   const look = WDW.look(detail, who), within = sheet.within ? sheet.within(look) : look.spans;
   // Not there, or only for the first moments of it.

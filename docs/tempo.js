@@ -1382,6 +1382,9 @@ function raiderFight(raider, index) {
   const other = healer || rail ? [] : worths(look, sheet, valued);
 
   const first = grade && fixes(grade, 3);
+  // A druid who tanked as a bear for some of it: what that did to the grade.
+  const twin = WDW.otherForm(sheet, detail, who, kit), served = sheet.key === 'cat' && WDW.asBear(look).tanked ? WDW.spans.length(WDW.asBear(look).bear) : 0;
+  const instead = !grade && twin && twin.instead ? `Not counted. They were a ${twin.sheet.key} in this fight too and did better at that (${twin.grade.letter}, ${Math.round(twin.grade.score)}), so only that grade counts.` : '';
   const others = pulls.map((g, i) => (g && i !== index ? { g, look: WDW.look(shown.pulls[i].detail, who) } : null)).filter(Boolean);
   // Nothing they plan around went without a press it had time for, whether the grade asks for it or not.
   const spent = [...drawn.filter((bar) => isBig(bar) && !struck(bar)), ...rest].every((bar) => { if (bar.saved && !bar.burst) return true; const u = look.uses(bar.spells, bar.cooldown, bar.resets, bar.shared); return bar.saved ? u.used || !u.possible : u.used >= u.possible; });
@@ -1389,10 +1392,10 @@ function raiderFight(raider, index) {
     burst: Math.max(0, ...(sheet.strikes ? others.flatMap((o) => sheet.strikes.all(o.look).map((m) => m.burst)) : [])) });
   return [el('article', 'graded', el('div', 'graded-head',
     grade ? WDW.badge(grade.letter, grade.score, true) : el('div', 'badge big none', el('b', '', '?')),
-    el('div', 'graded-name', WDW.raiderLabel(who, sheet.specs[0]), el('p', 'note', sheet.title + (detail.spec && detail.spec[who] === 'Feral' && sheet.role === 'healer' ? ' in Feral talents' : '') + (look.deaths.length ? `, died at ${look.deaths.map((d) => clock(d.t)).join(' and ')}` : ''))),
+    el('div', 'graded-name', WDW.raiderLabel(who, sheet.specs[0]), el('p', 'note', sheet.title + (detail.spec && detail.spec[who] === 'Feral' && sheet.role === 'healer' ? ' in Feral talents' : '') + (look.deaths.length ? `, died at ${look.deaths.map((d) => clock(d.t)).join(' and ')}` : '')), ...(grade && served ? [el('p', 'note', `Tanked as a bear for ${clock(served)}: left out of this grade`)] : [])),
     grade ? el('div', 'fixes', el('h5', '', first.length ? 'Fix this first' : 'Nothing to fix'), first.length ? el('ol', '', ...first.map((m) => el('li', '', m.fix(m), el('span', 'worth', `${Math.round(m.lost)} points`))))
       : el('p', 'note', 'Full marks nearly everywhere. Go again!'))
-      : el('p', 'note', sheet.short || 'Too short to grade.')),
+      : el('p', 'note', instead || sheet.short || 'Too short to grade.')),
   ...(medals.length ? [el('ul', 'medals', ...medals.map((m) => el('li', '', el('b', '', m.name), el('span', '', m.line))))] : []),
   ...(grade ? [marksList(grade)] : []),
   ...WDW.readyPanel(sheet, detail, who),

@@ -400,19 +400,51 @@ WDW.sweeps = function (look) {
 // Whichever of the two fits how they fought, and when it was worth it.
 WDW.trips = (look) => (look.casts(CAT_PRESSES).length < 8 ? WDW.sweeps(look) : WDW.hops(look));
 WDW.worthIt = (look) => WDW.spans.union(WDW.trips(look).filter((h) => h.worth).map((h) => [h.from, h.to]));
+// What time as a bear was: { bear, spared, tanked, lost, usual }. Enough of a tank's work (Jack) is
+// losing three quarters of a full health bar a minute as a bear, half a bar in all, and half as much again
+// as the raider in the middle of the raid lost meanwhile, with a few blows landed. Where everybody is hurt a lot
+// a bear's armor hides the last of these, so half a minute of it with eight blows landed a minute does too. What the log says of
+// everybody's health is enough for it, so raids read long ago have it too. It goes by the fight, not by each
+// stretch: who tanked in it isn't asked about a taunt that came to nothing.
+// `spared` is what a cat isn't asked about: with the tanking, the seconds to get going again as well.
+// Without it only somebody who was a bear for most of the fight is spared, or for under 15 seconds in all,
+// to live through something; for the rest it was time lost.
+const TANKS = { rate: 0.75, all: 0.5, times: 1.5, blows: 3, steady: 8, from: 30 }, AGAIN = 4, BRIEF = 15;
+WDW.asBear = function (look) {
+  if (look.bearing) return look.bearing;
+  const { detail } = look, { seconds, health = {} } = detail, bear = cross(look.up(WDW.BEAR_FORMS, 'self', 'anyone'), look.alive), long = length(bear);
+  const lost = (who, when) => { const all = health[who] || []; let sum = 0; for (let i = 1; i < all.length; i++) if (all[i][1] < all[i - 1][1] && inside(when, all[i][0])) sum += all[i - 1][1] - all[i][1]; return sum; };
+  const others = Object.keys(health).filter((who) => who !== look.who).map((who) => [who, length(cross(bear, WDW.look(detail, who).alive))]).filter(([, time]) => time > long / 2).map(([who, time]) => lost(who, bear) / time * 60).sort((a, b) => a - b);
+  const mine = long ? lost(look.who, bear) : 0, rate = long ? mine / long * 60 : 0, usual = others[Math.floor(others.length / 2)] || 0, blows = ((((detail.tally || {})[look.who] || {}).taken || {}).Melee || [0])[0];
+  const tanked = mine >= TANKS.all && rate >= TANKS.rate && blows >= TANKS.blows && (rate >= usual * TANKS.times || (long >= TANKS.from && blows / long * 60 >= TANKS.steady)), known = (health[look.who] || []).length > 1;
+  const spared = tanked ? WDW.spans.union(bear.map(([a, b]) => [a, Math.min(seconds, b + AGAIN)])) : !known || long < BRIEF || long > length(look.alive) / 2 ? bear : [];
+  return look.bearing = { bear, spared, tanked, lost: mine, rate, usual };
+};
+WDW.BEAR_FORMS = ['Dire Bear Form', 'Bear Form'];
+// Whether any of these moments fell in such a stretch.
+WDW.catTanking = (look, times) => look.casts(CAT_PRESSES).length >= 8 && WDW.asBear(look).tanked && times.some((t) => inside(WDW.asBear(look).bear, t));
+// For the marks that go by the whole fight: the same raider, with no time to press anything while tanking.
+WDW.offDuty = function (look) {
+  const b = WDW.asBear(look);
+  if (!b.tanked) return look;
+  return look.offDuty ??= Object.assign(Object.create(look), { spans: WDW.spans.without(look.spans, b.spared), cappedSpans: null });
+};
 const CAT_OPENER = [
   { name: 'Ravage', spells: ['Ravage', 'Shred', 'Pounce'] }, { name: 'Rake', spells: ['Rake'] },
   { name: 'Combat potion', any: true, spells: FRENZY.spells }, { name: 'Shred', spells: ['Shred'] },
   { name: 'Rip', spells: ['Rip'] }, { name: 'Shifting Power', spells: ['Shifting Power'] }];
+const aside = (mark) => ({ ...mark, get: (look, within, kit) => mark.get(WDW.offDuty(look), within, kit) });
 const cat = {
   key: 'cat', className: 'Druid', specs: ['Feral', 'Guardian'], title: 'Feral Cat', role: 'damage', melee: true,
   short: 'Too little time as a cat to grade.',
   strikes: { spell: 'Ferocious Bite', name: 'Bites', low: true, all: (look) => WDW.bites(look).map((b) => ({ ...b, rank: b.good ? 3 : b.safe ? 1 : 0,
     has: [`${b.points} points`, b.energy === null ? 'free' : `${b.energy} energy${b.clear ? ' on Clearcasting' : ''}`, b.rip ? `${b.rip.toFixed(1)} seconds of Rip left` : b.stone ? 'on a totem, which can\'t bleed' : b.dry ? 'nothing bleeding on the target, where any bleed would add 10 to 16%' : 'no Rip up', ...(b.last ? ['the boss about to die'] : [])] })) },
   opener: CAT_OPENER,
-  // Only the time in cat form is a cat's to answer for, and not a Hurricane that was worth it.
-  whole: (look) => (look.casts(CAT_PRESSES).length < 8 ? [] : WDW.spans.without(look.spans, look.up(['Dire Bear Form', 'Bear Form'], 'self', 'anyone'))),
+  // Time as a bear isn't a cat's to answer for where it was spent tanking, and not a Hurricane that was worth it either.
+  whole: (look) => (look.casts(CAT_PRESSES).length < 8 ? [] : WDW.spans.without(look.spans, WDW.asBear(look).spared)),
   within: (look) => WDW.spans.without(cat.whole(look), WDW.worthIt(look)),
+  // The same with the first seconds after tanking in it, for who was going again at once.
+  prompt: (look) => (WDW.asBear(look).tanked && look.casts(CAT_PRESSES).length >= 8 ? WDW.spans.without(look.spans, WDW.spans.union([...WDW.asBear(look).bear, ...WDW.worthIt(look)])) : []),
   bars: [
     { name: 'Rip', on: 'boss', spells: ['Rip'] },
     // 10 to 16% by druid in our logs, told from 39 Bites with no bleed on the target, with points,
@@ -426,7 +458,7 @@ const cat = {
     { name: 'Claw', spells: ['Claw'], ticks: true, optional: true, says: 'All red: each should have been a Shred, from behind the target. A Claw costs 45 energy and does about 72% of the damage of a Shred, which costs 60' },
     { name: 'Clearcasting', on: 'self', spells: ['Clearcasting'], proc: true, freed: true },
     { ...WDW.LESS_ARMOR, on: 'boss', by: 'anyone' },
-    { name: 'Dire Bear Form', on: 'self', spells: ['Dire Bear Form', 'Bear Form'], proc: true, says: "Time as a bear isn't graded" },
+    { name: 'Dire Bear Form', on: 'self', spells: ['Dire Bear Form', 'Bear Form'], proc: true, says: "Time as a bear isn't graded where they took enough to have been tanking. Otherwise a cat's work is still asked for" },
     ELUNE, BREADTH, FRENZY, TEA,
     INNERVATE, BARKSKIN,
   ],
@@ -440,10 +472,10 @@ const cat = {
       // One with nothing bleeding has no Rip up either, so it is counted here already.
       fix: (m) => { const dry = m.bad.filter((b) => b.dry).length; return `Bite at 5 points, and only with 3 seconds of Rip left. Off at ${m.bad.slice(0, 4).map((b) => clock(b.t)).join(', ')}.${dry ? ` ${dry === 1 ? 'One' : dry} had nothing bleeding on the target.` : ''}`; } },
     capped(8),
-    big(10, [ELUNE, FRENZY, TEA]),
+    aside(big(10, [ELUNE, FRENZY, TEA])),
     { ...kept('faerie', WDW.LESS_ARMOR.name, WDW.LESS_ARMOR.spells, 4, 0.6, 0.97, 8, 'anyone') },
     lastPoints(5, 'Ferocious Bite'), tea(3), innervate(4, true), freed(3), weaker(25, ['Rip']), clipped(8),
-    opener(5, CAT_OPENER),
+    { ...opener(5, CAT_OPENER), get: (look) => (WDW.asBear(look).tanked && WDW.asBear(look).bear.some(([a]) => a < 25) ? null : opener(5, CAT_OPENER).get(look)) },
   ],
 };
 

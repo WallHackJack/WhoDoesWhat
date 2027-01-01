@@ -540,7 +540,7 @@ sheet('balance', 'Druid', 'Balance', 'Balance Druid', 'damage', {
   ],
   medals: [['Stargazer', 'timely', 1, 'Every Starfire on Eclipse']],
 });
-const BEAR = ['Dire Bear Form', 'Bear Form'];
+const BEAR = WDW.BEAR_FORMS;
 const bearing = (look) => (look.casts(['Maul', 'Lacerate', 'Swipe', 'Primal Bite']).length < 8 ? [] : cross(look.spans, look.up(BEAR, 'self', 'anyone')));
 const lacerates = (look) => look.auras(['Lacerate'], 'boss', 'me');
 const lacerated = (look, t) => Math.max(0, ...lacerates(look).filter((a) => a.from <= t && a.to >= t).map((a) => (a.steps.filter(([at]) => at <= t).at(-1) || [0, 1])[1]));
@@ -779,6 +779,8 @@ WDW.stacking = function (look) {
       const later = late.t - early.t <= PATIENCE && (!next || next.t >= late.t + first.cooldown);
       if (share < 1 && ((!sooner && !later) || elsewhere(one, b) || elsewhere(other, a) || instead(few.name, b.t) || instead(more.name, a.t))) continue;
       const spent = share < 1 && [[few, a], [more, b]].some(([c, p]) => c.name === 'Blade Flurry' && (WDW.flurried(look, p.t) || {}).big);
+      // Pressed while a cat was tanking as a bear, it was for that.
+      if (share < 1 && WDW.catTanking(look, [a.t, b.t])) continue;
       pairs.push({ weight: Math.max(few.cooldown, more.cooldown), share: spent ? 1 : share, presses: [[first.name, early.t], [second.name, late.t]] });
     }
   }
