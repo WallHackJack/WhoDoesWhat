@@ -3,18 +3,20 @@
 //   Unnerving Mist (guides: about 23 yards): nobody sees further, all fight long. It lifts when he dies.
 //   Beseech the Mists: 3 seconds of casting at 0:30 and every 43.7 after: a Mist-Forgotten Horror, 21, 27 and 42 yards from him. 39,416 health, it never moves and never swings.
 //   Writhing Agony: 3 seconds after it came and every 3 from then on, 328 to everybody, 74 yards off too, until it is dead. The raid's first hits came after 4.5 to 5.5 seconds, it lived for 15 to 20.
-//   Renewing Fog: 10% of the Horror's health every second while he is within 30 yards of it. Still so at 29, gone at 33. Twice the tank dragged him off for it.
+//   Renewing Fog: 10% of the Horror's health every second while he is within 30 yards of it. Still so at 29, gone at 33. Only the Horror's, never his own. Both times one came up that close they took him to the other tree; the one 42 yards away they left where it was. So he moves for nothing else.
 //   Gruesome Wail: every 17 to 20 seconds, no cast, 1,507 before armor to everybody within 30 yards: 1,050 in leather, 1,250 to 1,350 in cloth, 650 on a paladin in plate.
 //   Mournful Blow: every 36 seconds on his tank, 6,475 before armor. It can be parried, and then nothing comes of it. One who stood in the open flew 45 yards in a second and a half; one with something at his back stayed where he was.
-//     Its text says that all threat is gone. In the log he stayed on the same tank every time, so with teammates as tanks he only turns to somebody else about every other time.
+//     The raid holds him at a dead tree for that: a tank with a trunk behind them isn't moved at all. Two trees stand where they did it. At the second one the trunk was a little to the side and the tank slid past it.
+//     Its text says that all threat is gone. In the log he stayed on the same tank every time, and a guide (Mobalytics) calls that part broken, so nobody loses threat here.
 //   He swings every 2.4 seconds for 3,700. Two Foglurkers come at 0:08, 1,203,540 health each and not there to be killed: every 3 seconds for 3,500 on the other tank.
 // Guesses: that a Horror may come up anywhere 20 to 50 yards from him (guides say within 50), its health in a smaller raid (as much less as there are fewer people, half at least), one Foglurker for ten raiders or for one tank alone, and the places in the practice pull.
 (function (G) {
 'use strict';
 const PI = Math.PI, TAU = PI * 2, ENC = 3338, HORROR = 'Mist-Forgotten Horror', KIN = 'Foglurker', WAIL = 'Gruesome Wail', BLOW = 'Mournful Blow', MISTS = 'Beseech the Mists', AGONY = 'Writhing Agony', MEND = 'Renewing Fog';
 const LOUD = 30, NEAR = 30, SEE = 24, HEALTH = 39416, ROUND = 43.7, SKIN = { robe: 1.25, owl: .9, leather: 1, cat: .97, mail: .84, plate: .75, bear: .38 };
-// What stands in the hollow: x, z, radius. As in replay/fights/gloomlurker/fight.js (mounds, dead trunks, the ruin).
-const SOLID = [[40, 76, 17], [4, 78, 8], [-9, 74, 12], [-78, 38, 8], [-78, 62, 13], [-19, 61, 3.6], [-28, 62, 3], [-23, 75, 4.5], [22, 62, 1.4], [-62, 44, 1.4], [84, 60, 1.6], [-62, -72, 1.5], [-34, 54, 2.6]];
+// What stands in the hollow: x, z, radius. As in replay/fights/gloomlurker/fight.js. The first two are the dead trees the raid holds him at.
+const TREES = [[-7.2, 29.9, 1.4], [27.2, -20.3, 1.4], [-20.5, 41.5, 1.3], [17, -59, 1.4], [63, 18, 1.3]], FALLEN = [[28, -54], [36, -52], [43, -47], [50, -40], [56, -33], [61, -25], [63, -18]];
+const SOLID = [...TREES, ...FALLEN.flatMap(([x, z], i, l) => (l[i + 1] ? [0, .33, .66].map((k) => [x + (l[i + 1][0] - x) * k, z + (l[i + 1][1] - z) * k, 2]) : [[x, z, 1.8]])), [35, 71, 17], [-1, 73, 8], [-14, 69, 12], [-83, 33, 8], [-83, 57, 13], [-24, 56, 3.6], [-33, 57, 3], [-28, 70, 4.5], [17, 57, 1.4], [-67, 39, 1.4], [79, 55, 1.6], [-67, -77, 1.5], [-39, 49, 2.6]];
 const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
 
 (G.BOSSES = G.BOSSES || {}).gloomlurker = {
@@ -28,10 +30,11 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
   // A pull nobody ever did, for a browser without one: his own timings.
   practice() {
     const { c, room } = WDW.REPLAYS[ENC], LEN = 150, R = REPLAY, put = (x, z) => [c[0] + x, c[1] - z], S = ['Melee'], spell = (n) => { let i = S.indexOf(n); if (i < 0) i = S.push(n) - 1; return i; };
-    const WAY = [[0, -38, 16], [3, -38, 16], [9, -11, 20], [82, -11, 20], [90, 17, -19], [125, 17, -19], [134, -9, 20], [LEN, -9, 20]], along = (t) => { let i = WAY.findLastIndex((q) => t >= q[0]); if (i < 0) i = 0; const a = WAY[i], b = WAY[Math.min(i + 1, WAY.length - 1)], k = b[0] > a[0] ? R.ease((t - a[0]) / (b[0] - a[0])) : 0; return [R.lerp(a[1], b[1], k), R.lerp(a[2], b[2], k)]; };
+    const WAY = [[0, -38, 16], [3, -38, 16], [10, -11, 23], [81, -11, 23], [96, 19.3, -20.3], [126, 19.3, -20.3], [141, -11, 23], [LEN, -11, 23]], along = (t) => { let i = WAY.findLastIndex((q) => t >= q[0]); if (i < 0) i = 0; const a = WAY[i], b = WAY[Math.min(i + 1, WAY.length - 1)], k = b[0] > a[0] ? R.ease((t - a[0]) / (b[0] - a[0])) : 0; return [R.lerp(a[1], b[1], k), R.lerp(a[2], b[2], k)]; };
+    const nose = (t) => { const [x] = along(t); return t < 10 ? R.lerp(0, -1.067, R.cl((t - 3) / 6)) : R.lerp(-1.067, 0, R.cl((x + 11) / 30.3)); }; // where the tank stands to him: a trunk behind them
     const rows = (at, f = () => 0, from = -1) => { const o = []; for (let t = from; t <= LEN; t += .5) o.push([t, ...put(...at(t)), f(t), 1]); return o; };
     const raid = G.crew((i, role) => { // the tanks in front of him, melee behind him, the rest in a loose half circle within sight
-      const a = role === 'tank' ? 1.1 + i * 1.3 : role === 'melee' ? -2.1 + (i - 2) * .6 : -2.7 + (i - 5) * .62, r = role === 'tank' ? 5 : role === 'melee' ? 5.4 : 15 + (i % 3) * 2, home = (t) => { const [x, z] = along(t - (role === 'tank' ? 0 : .6)), k = R.cl((3 - t) / 4); return [R.lerp(x + Math.cos(a) * r, x + 10 + (i % 4) * 2.5, k), R.lerp(z - Math.sin(a) * r, z + 12 + (i >> 2) * 3, k)]; };
+      const a0 = role === 'tank' ? i * 1.3 : role === 'melee' ? -3.2 + (i - 2) * .6 : -3.8 + (i - 5) * .62, r = role === 'tank' ? 5.2 : role === 'melee' ? 5.4 : 15 + (i % 3) * 2, home = (t) => { const late = t - (role === 'tank' ? 0 : .6), [x, z] = along(late), a = a0 + nose(late), k = R.cl((3 - t) / 4); return [R.lerp(x + Math.cos(a) * r, x + 10 + (i % 4) * 2.5, k), R.lerp(z - Math.sin(a) * r, z + 12 + (i >> 2) * 3, k)]; };
       return rows(home, (t) => { const [x, z] = home(t), [X, Z] = along(t); return Math.atan2(-(Z - z), X - x); }); });
     const main = { Mage: 'Arcane Blast', Warlock: 'Shadow Bolt', Hunter: 'Auto Shot', Priest: 'Smite' }, hits = [], casts = [], hurt = [], every = (n, name, at) => G.CREW.forEach((_, i) => hurt.push([at, i, n, spell(name), 0, 0]));
     G.CREW.forEach(([cls, , role, dps], i) => { const step = role === 'melee' ? .9 : role === 'tank' ? 1.5 : 1.9, each = (dps || 330) * step; for (let t = 1.5 + i * .13; t < LEN; t += step * (.9 + R.hash(t + i) * .2)) hits.push([t, i, Math.round(each * (.7 + R.hash(t * 3 + i) * .6)), 1, 0, 0, spell(main[cls] || 'Melee'), 0]); });
@@ -39,8 +42,8 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
     for (const t of [35.2, 70.4, 106.8, 142]) { casts.push([t, 'done', BLOW, 0, 0]); hurt.push([t, 0, 2450, spell(BLOW), 0, 0]); } casts.sort((a, b) => a[0] - b[0]);
     for (const t of [17, 34, 51, 69.1, 86.1, 105.6, 126.2, 143.3]) every(1000, WAIL, t);
     for (let t = 2; t < LEN; t += 2.9) hurt.push([t, 0, 1250, 0, 0, 0]); for (let t = 10; t < LEN; t += 4.2) hurt.push([t, 1, 1150, 0, 0, 1]); hurt.sort((a, b) => a[0] - b[0]);
-    const beside = (t) => { const [x, z] = along(t), k = R.ease((t - 8) / 4); return [R.lerp(x - 22, x - 6.5, k), R.lerp(z - 16, z - 5.5, k)]; };
-    return { id: 'gloomlurker', name: 'Old Gloomlurker', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Old Gloomlurker', npc: 250070, max: 1428900, from: 0, to: LEN, died: true, at: rows(along, () => 1.1) }, { name: KIN, npc: 265113, max: 1203540, from: 8, to: LEN, died: false, at: rows(beside, () => .6, 7) }],
+    const beside = (t) => { const [x, z] = along(t), k = R.ease((t - 8) / 4), a = nose(t) + 1.3; return [R.lerp(x - 22, x + Math.cos(a) * 9, k), R.lerp(z - 16, z - Math.sin(a) * 9, k)]; };
+    return { id: 'gloomlurker', name: 'Old Gloomlurker', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Old Gloomlurker', npc: 250070, max: 1428900, from: 0, to: LEN, died: true, at: rows(along, nose) }, { name: KIN, npc: 265113, max: 1203540, from: 8, to: LEN, died: false, at: rows(beside, () => .6, 7) }],
       raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras: [] };
   },
 
@@ -48,6 +51,10 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
   prepare({ P, D, plan, me, LEN, MORE, from, laps, again, wrong, name, done, start }) {
     const n = P.raid.length, max = Math.round(HEALTH * Math.max(.5, Math.min(1, n / 20))), kin = P.units.map((u, i) => i).filter((i) => i && P.units[i].name === KIN).slice(0, 2), old = P.units.filter((u) => u.name === HORROR), index = new Map(kin.map((i, k) => [i, k + 1])), first = kin.length + 1;
     D.units = [{ ...P.units[0], to: LEN + MORE, died: false, at: again(P.units[0].at, true) }, ...kin.map((i) => ({ ...P.units[i], to: LEN + MORE, died: false, at: again(P.units[i].at, true) })), ...Array.from({ length: 3 }, () => ({ name: HORROR, max, live: true }))]; D.auras = [];
+    // A tank who slipped off the tree flew, he ran after them and both came back: here the trunk held, so neither goes anywhere.
+    const calm = (l, t) => { const a = l.filter((w) => w[0] <= t).pop(), off = (w) => Math.hypot(w[1] - a[1], w[2] - a[2]), then = a ? l.filter((w) => w[0] > t && w[0] < t + 14) : [], out = then.findIndex((w) => off(w) > 7), back = out < 0 ? -1 : then.findIndex((w, i) => i > out && off(w) < 7); if (back > 0) { const still = []; for (let k = t; k < then[back][0]; k += .5) still.push([k, ...a.slice(1)]); l.splice(l.indexOf(then[0]), back, ...still); } }; // a row every half second: a silent stretch is filled by the engine with a guess
+    for (const q of wrong) if (name(q) === BLOW) { calm(D.units[0].at, q[0]); if (q[1] !== me) calm(D.raid[q[1]].at, q[0]); }
+    { const l = D.units[0].at; for (let i = 1; i < l.length; i++) { const a = l[i - 1], w = l[i], d = Math.hypot(w[1] - a[1], w[2] - a[2]), most = 9 * Math.max(.02, w[0] - a[0]); if (d > most) l[i] = [w[0], a[1] + (w[1] - a[1]) * most / d, a[2] + (w[2] - a[2]) * most / d, ...w.slice(3)]; } } // never faster than a walk of nine yards a second, also where a round begins again
     const pools = plan.pool.slice(), horrors = (h) => h[7] > 0 && (P.units[h[7]] || {}).name === HORROR; plan.loose = !plan.hits.some(horrors); plan.pool = D.units.map((u, i) => (i ? u.max : pools[0]));
     const at = [0, ...laps], near = (t, u) => at.some((s) => Math.abs(u.from + s - t) < 1.5);
     plan.mists = done(MISTS).map((t) => { const u = old.find((u) => near(t, u)), r = u && u.at[0]; return { t, s: start(MISTS, t), spot: r ? { x: r[1] - P.c[0], z: P.c[1] - r[2] } : null, crew: u ? [...new Set(P.hits.filter((h) => h[7] === P.units.indexOf(u) && h[1] !== me).map((h) => h[1]))] : [] }; });
@@ -61,15 +68,15 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
     const R = REPLAY, { F, plan, me } = g, { units, raid } = F, boss = units[0], horrors = units.filter((u) => u.live), kin = units.filter((u) => u.name === KIN), led = G.spec.role === 'tank', away = random || led || plan.loose; // away: the log doesn't say where the Horrors come up and who goes for them
     if (g.how.tanks === 1) kin.slice(1).forEach((u) => { u.hide = true; });
     const up = () => horrors.filter((u) => g.up(u)), dps = (i) => /melee|ranged/.test(raid[i].role), tanks = () => living().filter((i) => raid[i].role === 'tank'), resist = () => .86 + Math.random() * .14, skin = (i) => SKIN[raid[i].body] || 1;
-    const threat = g.threat = G.threat(g, { wound, wrong, living, pos, tell, flawless, keep, busy, main: () => tanks()[0] ?? -1 });
-    const reset = () => { Object.assign(g, { mists: plan.mists.map((q) => ({ ...q })), wails: plan.wails.map((q) => ({ ...q })), blows: plan.blows.map((q) => ({ ...q })), pulses: [], loose: null, healed: 0 }); for (const u of horrors) { u.found = 0; u.crew = []; u.mend = -9; u.next = 1e9; } threat.reset(); };
+    const reset = () => { Object.assign(g, { mists: plan.mists.map((q) => ({ ...q })), wails: plan.wails.map((q) => ({ ...q })), blows: plan.blows.map((q) => ({ ...q })), pulses: [], loose: null, healed: 0 }); for (const u of horrors) { u.found = 0; u.crew = []; u.mend = -9; u.next = 1e9; } };
     // Real harm to a teammate if a healer plays, else what shows on their bar
     const struck = (i, n, by, big) => { if (i === me) return wound(n, by, big); const m = g.mates[i]; if (m.dead) return; if (g.H) return g.H.hurt(i, n, by); if (big) tell({ mate: i, n: Math.round(n), name: by }); if (raid[i].role !== 'tank') m.hurt = Math.min(flawless ? .6 : random ? .97 : .4, m.hurt + n / raid[i].max); };
 
     // ---- the Horrors ----
     // Somewhere out of sight. The tank drags him off soon after, so with the log's way it is a place he is far from by then; a player who tanks has to see to that alone.
-    const lie = (t) => { const b = g.boss, path = led ? [] : [8, 11, 14, 17, 20].map((s) => F.at(boss.g, t + s)); let best = null, top = -1e9;
-      for (let k = 0; k < 60; k++) { const a = Math.random() * TAU, r = 21 + Math.random() * 28, x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r, [X, Z] = keep(x, z, 8); if (Math.hypot(X - x, Z - z) > .1) continue; const hid = Math.min(0, dist(g.P, { x, z }) - SEE - 2), score = Math.min(0, ...path.map((p) => dist(p, { x, z }) - NEAR - 3)) + hid; if (score > top) { top = score; best = { x, z }; } if (score === 0) break; }
+    // He leaves for the other tree only if the log's way does so now: then it is close to him, else out of reach of his fog. For a player who tanks it is either, by luck.
+    const lie = (t) => { const b = g.boss, path = led ? [] : [0, 4, 8, 12, 17, 20].map((s) => F.at(boss.g, t + s)), goes = led ? Math.random() < .5 : dist(path[0], path[4]) > 15; let best = null, top = -1e9;
+      for (let k = 0; k < 60; k++) { const a = Math.random() * TAU, r = goes ? 21 + Math.random() * 7.5 : NEAR + 2.5 + Math.random() * 16, x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r, [X, Z] = keep(x, z, 8); if (Math.hypot(X - x, Z - z) > .1) continue; const hid = Math.min(0, dist(g.P, { x, z }) - SEE - 2) * .5, score = Math.min(0, ...(goes ? path.slice(4) : path).map((p) => dist(p, { x, z }) - NEAR - 2)) + hid; if (score > top) { top = score; best = { x, z }; } if (score === 0) break; }
       if (!best) { const [x, z] = keep(b.x * -.5, b.z * -.5, 8); best = { x, z }; } return best; };
     const rise = (q, t) => {
       const u = horrors.find((w) => !g.up(w) && (w.from > 1e8 || t > w.dies + 1.8)); if (!u) return; const p = !away && q.spot || lie(t); g.spawn(u, { x: p.x, z: p.z, f: Math.atan2(-(g.boss.z - p.z), g.boss.x - p.x) });
@@ -96,18 +103,20 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
       for (const q of g.blows) {
         if (!q.set && t >= q.t - .6) { q.set = true; boss.acts.push({ act: 'blow', t: q.t }); } if (q.hit || t < q.t) continue; const w = g.holder(0); if (w === undefined || w < 0 || dist(pos(w), g.boss) > 11) { q.hit = true; continue; }
         q.hit = true; q.at = { x: pos(w).x, z: pos(w).z }; g.shake = { at: g.now, k: .6 };
-        if (w === me && g.tank) { if (g.tank.hit(0, 6475, BLOW) && !g.P.dead) { thrown(g.boss, 45, 1.5); g.tank.lose(0); } }
-        else if (w !== me) { const m = g.mates[w]; if (Math.random() < .25) { tell({ mate: w, word: 'Parry', name: BLOW }); continue; } struck(w, 2450, BLOW, true); if (away && !led) { const d = dist(m, g.boss) || 1; m.fly = { t, x: (m.x - g.boss.x) / d * 17, z: (m.z - g.boss.z) / d * 17 }; } if (g.tank) g.tank.lose(0); else if (Math.random() < .5) threat.lose(w, { room: 35 }); }
+        if (w === me && g.tank) { if (g.tank.hit(0, 6475, BLOW) && !g.P.dead) { const far = room(g.P, g.boss); g.asked(BLOW, { to: t + .1, one: true, by: [], ok: () => far < 4 }); if (far < 4) tell({ me: true, word: 'The tree held you', name: BLOW, big: true }); else { tell({ me: true, word: 'Nothing behind you', name: BLOW, big: true }); thrown(g.boss, far, 1.5 * Math.max(.4, far / 45)); } } }
+        else if (w !== me) { if (Math.random() < .25) { tell({ mate: w, word: 'Parry', name: BLOW }); continue; } struck(w, 2450, BLOW, true); }
       }
     }
+    // How far a blow can throw somebody before something stops them
+    const room = (p, q) => { const d = dist(p, q) || 1, dx = (p.x - q.x) / d, dz = (p.z - q.z) / d; let far = 45; for (const [x, z, r] of SOLID) { const ahead = (x - p.x) * dx + (z - p.z) * dz, side = Math.abs((x - p.x) * dz - (z - p.z) * dx); if (ahead > 0 && side < r + .9) far = Math.min(far, Math.max(0, ahead - r - .5)); } return far; };
     // Without a tank he goes for whoever is closest.
     function rage(t) {
-      const dt = g.dt || 0; if (tanks().length) { g.loose = null; return; } const l = living().filter((i) => i !== me || !g.P.stealth); if (!l.length) return; const b = g.loose || (g.loose = { x: g.boss.x, z: g.boss.z, f: g.boss.f, d: 0, v: 0, next: t + 1 }), who = l.reduce((m, i) => (dist(pos(i), b) < dist(pos(m), b) ? i : m)), p = pos(who), d = dist(p, b); b.v = 0; if (busy(t)) return;
+      const dt = g.dt || 0; if (tanks().length) { const l = g.loose, p = l && F.at(boss.g, t), d = l && dist(p, l); if (!l) return; if (g.tank || d < 1) { g.loose = null; return; } const k = Math.min(1, 8.5 * dt / d); l.x += (p.x - l.x) * k; l.z += (p.z - l.z) * k; l.v = 8.5; l.d += 8.5 * dt; return; } const l = living().filter((i) => i !== me || !g.P.stealth); if (!l.length) return; const b = g.loose || (g.loose = { x: g.boss.x, z: g.boss.z, f: g.boss.f, d: 0, v: 0, next: t + 1 }), who = l.reduce((m, i) => (dist(pos(i), b) < dist(pos(m), b) ? i : m)), p = pos(who), d = dist(p, b); b.v = 0; if (busy(t)) return;
       if (d > 5) { const k = Math.min(1, 8 * dt / d); [b.x, b.z] = keep(b.x + (p.x - b.x) * k, b.z + (p.z - b.z) * k, 1); b.v = 8; b.d += 8 * dt; } b.f = R.turn(b.f, Math.atan2(-(p.z - b.z), p.x - b.x), Math.min(1, dt * 8));
       if (d < 8 && t >= b.next) { b.next = t + 2.4; boss.acts.push({ act: Math.random() < .5 ? 'swipeL' : 'swipeR', t }); const n = 2500 * (.9 + Math.random() * .2); if (who === me) wound(n, 'Melee', true); else if (g.H) g.H.hurt(who, n, 'Melee'); else { const m = g.mates[who]; tell({ mate: who, n: Math.round(n), name: 'Melee', big: true }); m.hurt += .4; if (m.hurt >= 1) m.dead = { t, kept: true }; } }
     }
-    const where = (t, p) => { if (g.tank) return p; const l = g.loose; if (l) return Object.assign(p, { x: l.x, z: l.z, f: l.f, v: l.v, d: l.d }); if (away && t > 0) { const i = g.tanks()[0]; if (i !== undefined && !busy(t) && dist(pos(i), p) > 1) { const a = Math.atan2(-(pos(i).z - p.z), pos(i).x - p.x); p.f = g.boss ? R.turn(g.boss.f, a, Math.min(1, (g.dt || 0) * 5)) : a; } } return threat.lead(t, p); };
-    function tick(t) { if (t < 0) return; hunt(t); shout(t); threat.tick(t); rage(t); }
+    const where = (t, p) => { if (g.tank) return p; const l = g.loose; if (l) return Object.assign(p, { x: l.x, z: l.z, f: l.f, v: l.v, d: l.d }); if (away && t > 0) { const i = g.tanks()[0]; if (i !== undefined && !busy(t) && dist(pos(i), p) > 1) { const a = Math.atan2(-(pos(i).z - p.z), pos(i).x - p.x); p.f = g.boss ? R.turn(g.boss.f, a, Math.min(1, (g.dt || 0) * 5)) : a; } } return p; };
+    function tick(t) { if (t < 0) return; hunt(t); shout(t); rage(t); }
 
     // ---- whom the raid hits ----
     // Those who went for the Horror, once it is found. The others stay on him, and come to help if it takes long.
@@ -120,7 +129,7 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
       for (const [a, b, r] of SOLID) { const d = Math.hypot(x - a, z - b), w = r + .7; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
       const d = Math.hypot(x, z), max = pond(x, z) - 2 - m; return d > max ? [x * max / d, z * max / d] : [x, z];
     }
-    return { reset, where, tick, keep, aims, fell: free, dangers: () => threat.chase(), drag: () => null, away: () => false, up: () => true, minor: () => false, takes: () => 1, size: (u) => (u.i ? 5.5 : 7), lit: () => new Set(threat.who >= 0 ? [threat.who] : []), ill: () => [],
+    return { reset, where, tick, keep, aims, fell: free, dangers: () => [], drag: () => null, away: () => false, up: () => true, minor: () => false, takes: () => 1, size: (u) => (u.i ? 5.5 : 7), lit: () => new Set(), ill: () => [],
       won: () => { for (const u of horrors) free(u); }, edge: (x, z) => { const d = Math.hypot(x, z); return d > pond(x, z) - 8 ? [x / d, z / d] : null; },
       casts: () => g.mists.filter((q) => q.set).map((q) => ({ name: MISTS, from: q.s, to: q.t })) };
   },
@@ -128,16 +137,21 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
   // His mists, wails and blows, the Horrors' pain and what mends them, drawn as in the replay. Where a Horror was found is marked on the screen: pings go through the mist.
   view(g, { scene, marks, glow, dust, units }) {
     const { cl, ease, lerp, hash, env } = REPLAY, horrors = units.filter((u) => u.live), v = new THREE.Vector3(); let cam = null;
-    const old = document.getElementById('ping'), box = document.createElement('div'); if (old) old.remove(); box.id = 'ping'; box.innerHTML = '<svg viewBox="0 0 40 40" width="40" height="40"><path d="M20 3 37 20 20 37 3 20Z" fill="#e0452f" stroke="#04070d" stroke-width="3"/><path d="M20 11v11M20 26v4" stroke="#fff" stroke-width="4"/></svg><b></b>'; document.getElementById('hud').before(box);
-    box.style.cssText = 'position:absolute;left:0;top:0;width:40px;text-align:center;pointer-events:none;visibility:hidden;color:#fff;font-family:Philosopher,Georgia,serif;will-change:transform'; const far = box.lastChild; far.style.cssText = 'display:block;margin:-4px -20px 0;font-size:20px;-webkit-text-stroke:4px #04070d;paint-order:stroke fill';
-    const was = scene.onBeforeRender; scene.onBeforeRender = (...a) => { cam = a[2]; was.apply(scene, a); };
-    const ping = (t) => {
-      const u = horrors.filter((u) => u.found && g.up(u))[0], d = u && dist(u.spot, g.P), on = !!u && d > SEE - 5 && !!cam && !g.over; box.style.visibility = on ? 'visible' : 'hidden'; if (!on) return;
-      v.set(u.spot.x, 9.5, u.spot.z).applyMatrix4(cam.matrixWorldInverse); const back = v.z > -.5; if (back) v.z = -.5; v.applyMatrix4(cam.projectionMatrix); let x = (v.x + 1) / 2, y = (1 - v.y) / 2; if (back) { x = v.x > 0 ? 1 : 0; y = .5; }
-      x = cl(x, .04, .96) * innerWidth; y = cl(y, .16, .6) * innerHeight; box.style.transform = `translate(${(x - 20).toFixed(1)}px,${(y - 40 + Math.sin(t * 5) * 3).toFixed(1)}px)`; const s = `${Math.round(d)} yd`; if (far.textContent !== s) far.textContent = s;
+    document.querySelectorAll('.ping').forEach((q) => q.remove());
+    const sign = (svg) => { const box = document.createElement('div'); box.className = 'ping'; box.innerHTML = `<svg viewBox="0 0 40 40" width="40" height="40">${svg}</svg><b></b>`; document.getElementById('hud').before(box); box.style.cssText = 'position:absolute;left:0;top:0;width:40px;text-align:center;pointer-events:none;visibility:hidden;color:#fff;font-family:Philosopher,Georgia,serif;will-change:transform'; box.lastChild.style.cssText = 'display:block;margin:-4px -20px 0;font-size:20px;-webkit-text-stroke:4px #04070d;paint-order:stroke fill'; return box; };
+    const box = sign('<path d="M20 3 37 20 20 37 3 20Z" fill="#e0452f" stroke="#04070d" stroke-width="3"/><path d="M20 11v11M20 26v4" stroke="#fff" stroke-width="4"/>'), was = scene.onBeforeRender; scene.onBeforeRender = (...a) => { cam = a[2]; was.apply(scene, a); };
+    const posts = G.spec.role === 'tank' ? TREES.slice(0, 2).map(([x, z]) => ({ x, z, box: sign('<path d="M15 37 17 9l6-3 2 31ZM17 20 6 14M24 17l10-7M18 27 8 25M24 27l9-3" fill="#8a7458" stroke="#04070d" stroke-width="5" stroke-linejoin="round"/><path d="M15 37 17 9l6-3 2 31ZM17 20 6 14M24 17l10-7M18 27 8 25M24 27l9-3" fill="#8a7458" stroke="#c9ad84" stroke-width="2"/>') })) : []; // where a tank can stand against Mournful Blow
+    const pin = (box, p, bob, high) => {
+      const d = p ? dist(p, g.P) : 0, on = d > SEE - 5 && !!cam && !g.over; box.style.visibility = on ? 'visible' : 'hidden'; if (!on) return;
+      v.set(p.x, 9.5, p.z).applyMatrix4(cam.matrixWorldInverse); const back = v.z > -.5; if (back) v.z = -.5; v.applyMatrix4(cam.projectionMatrix); let x = (v.x + 1) / 2, y = (1 - v.y) / 2; if (back) { x = v.x > 0 ? 1 : 0; y = .5; }
+      x = cl(x, .04, .96) * innerWidth; y = cl(y, high, .6) * innerHeight; box.style.transform = `translate(${(x - 20).toFixed(1)}px,${(y - 40 + bob).toFixed(1)}px)`; const n = `${Math.round(d)} yd`; if (box.lastChild.textContent !== n) box.lastChild.textContent = n;
     };
+    const ping = (t) => { const u = horrors.find((u) => u.found && g.up(u)); pin(box, u && u.spot, Math.sin(t * 5) * 3, .16); for (const q of posts) pin(q.box, q, 0, .1); };
+    // A trunk between the camera and the player turns to glass: whoever tanks has one right behind them
+    const trunks = []; scene.traverse((o) => { if (o.name === 'trunk') { const mats = new Map(); o.traverse((m) => { if (!m.isMesh) return; if (!mats.has(m.material)) mats.set(m.material, m.material.clone()); m.material = mats.get(m.material); m.material.transparent = true; }); trunks.push({ o, mats: [...mats.values()], a: 1 }); } });
+    const fade = () => { if (!cam) return; const P = g.P, cx = cam.position.x - P.x, cz = cam.position.z - P.z, l = Math.hypot(cx, cz) || 1; for (const q of trunks) { const dx = q.o.position.x - P.x, dz = q.o.position.z - P.z, k = (dx * cx + dz * cz) / l, side = Math.abs(dx * cz - dz * cx) / l; q.a += ((k > 0 && k < l + 4 && side < 4.5 ? .16 : 1) - q.a) * .15; for (const m of q.mats) { m.opacity = q.a; m.depthWrite = q.a > .9; } } };
     function draw(t, ctx) {
-      const b = ctx.u[0], fx = Math.cos(b.f), fz = -Math.sin(b.f); ping(t);
+      const b = ctx.u[0], fx = Math.cos(b.f), fz = -Math.sin(b.f); ping(t); fade();
       for (const q of g.mists) { const k = env(t, q.s, q.s + .6, q.t, q.t + 1.6); if (k < .01) continue; marks.put(b.x, b.z, 9, 3, '#a9d9cf', .7 * k); for (let i = 0; i < 160; i++) { const w = (t * (.3 + hash(i) * .25) + hash(i + .3)) % 1, r = 34 * (1 - w) + 2, a = hash(i + .6) * TAU + w * 1.6; dust.put(b.x + Math.cos(a) * r, 2.4 + w * w * 7, b.z + Math.sin(a) * r, 2.6 + (1 - w) * 2, '#dceaea', .2 * k * Math.min(1, w * 5) * (1 - w * .5)); } for (const s of [1, -1]) glow.put(b.x + fx + fz * s * 5, 13, b.z + fz - fx * s * 5, 3.2 + Math.sin(t * 8) * .4, '#9ff0d8', .8 * k); }
       for (const q of g.wails) { const s = t - q.t; if (s < -.3 || s > 1.5) continue; const o = q.hit ? q : b, hy = 9.2; if (s < 0) { glow.put(o.x + fx * 2, hy, o.z + fz * 2, 5 * (1 + s / .3), '#c9a6ff', .8); continue; } const k = 1 - s / 1.5;
         for (let i = 0; i < 5; i++) { const u = s * 1.5 - i * .13; if (u > 0 && u < 1) marks.put(o.x, o.z, LOUD * u + 1, 1, i % 2 ? '#d7c2ff' : '#9f7be0', (1 - u) * 1.1, .3 + u * .5); } marks.put(o.x, o.z, LOUD, 4, '#cdb2ff', 1.1 * k, ease(s * 1.1));
