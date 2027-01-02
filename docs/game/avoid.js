@@ -46,7 +46,7 @@ G.avoid = (g) => {
     return { score: hurt * (1 - part) + dealt * part, n: Math.round(n), hits: list.reduce((s, q) => s + q.hits, 0), rows: list.map((q) => ({ ...q, n: Math.round(q.n) })), can: !!can, handled };
   } };
 };
-// [[name, line, 'good' or 'bad' or '']]. Fights kept before version 175 have no `handled`.
+// [[name, line, 'good' or 'bad' or '']]. Fights kept before version 181 have no `handled`.
 G.avoid.lines = (q) => { const h = q.handled, left = h ? h.all - h.done : 0; return [
   ...(q.can === false ? [] : [['Avoidable damage', q.hits ? `${whole(q.n)} taken: ${q.rows.map((r) => `${r.name} ${whole(r.n)}${r.hits > 1 ? ` (${r.hits} hits)` : ''}`).join(', ')}` : 'None', q.hits ? 'bad' : 'good']]),
   ...(h && h.all ? [[h.title || 'Mechanics', `${h.done} of ${h.all} aimed at you handled${h.what ? `: ${h.what}` : ''}`, left ? '' : 'good']] : []), ...(left ? [['Went wrong', h.failed, 'bad']] : []),
