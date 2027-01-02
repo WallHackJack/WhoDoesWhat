@@ -40,7 +40,7 @@ G.hud = (g, view) => {
   const drop = (e) => {
     if (!drag) return; const { i, name } = drag, up = e.type === 'pointerup', k = up ? under(e) : -1, gone = up && off(e, k); drag.e.remove(); drag = null; if (i >= 0) slots[i].b.classList.remove('from'); slots.forEach((o) => o.b.classList.remove('over')); bars.classList.remove('lift');
     if (k >= 0 && k !== i) { const a = on(k); put(k, name); if (i >= 0) put(i, a); else if (a && !has(a)) G.spare.off(bars0, a); keep(); paint(); } if (k >= 0 && paused) hint(k);
-    if (gone) G.sure(name, (yes) => { if (yes) { put(i, ''); if (!has(name)) G.spare.off(bars0, name); keep(); paint(); } free(); }); else free();
+    if (gone) G.askOff(name, (yes) => { if (yes) { put(i, ''); if (!has(name)) G.spare.off(bars0, name); keep(); paint(); } free(); }); else free();
   };
   addEventListener('pointermove', move); for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, drop); addEventListener('keydown', (e) => { if (drag && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); drop(e); } }, true);
   // A key or a mouse button: true if a button of the bars has it.
