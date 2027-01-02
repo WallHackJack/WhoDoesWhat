@@ -103,7 +103,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
     const beside = (k) => ({ x: g.boss.x + Math.cos(k * PI / 2 + PI / 4) * 2.6, z: g.boss.z - Math.sin(k * PI / 2 + PI / 4) * 2.6 });
     // Four raiders of the ten, each image its own. The log's boss walks where he walked, so nobody is picked who stands where he will be: the tank would have led him elsewhere.
     function pick(c) {
-      const l = living(), stops = g.tank ? [{ x: g.boss.x, z: g.boss.z }] : []; for (let t = c.t + (g.tank ? 1e9 : 5); t < Math.min(c.to, c.t + 20); t += 2) stops.push(plan.home(t)); const block = (i) => stops.filter((p) => dist(p, pos(i)) < BURN + 4).length, order = l.map((i) => ({ i, k: block(i) * 10 + Math.random() })).sort((a, b) => a.k - b.k).map((q) => q.i);
+      const l = g.targets(BURN + 2), stops = g.tank ? [{ x: g.boss.x, z: g.boss.z }] : []; for (let t = c.t + (g.tank ? 1e9 : 5); t < Math.min(c.to, c.t + 20); t += 2) stops.push(plan.home(t)); const block = (i) => stops.filter((p) => dist(p, pos(i)) < BURN + 4).length, order = l.map((i) => ({ i, k: block(i) * 10 + Math.random() })).sort((a, b) => a.k - b.k).map((q) => q.i);
       c.who = [null, null, null, null]; if (!random) for (const h of c.hurt) if (h.k >= 0 && h.k < 4 && c.who[h.k] === null && l.includes(h.who) && !c.who.includes(h.who)) c.who[h.k] = h.who;
       for (let k = 0; k < 4; k++) if (c.who[k] === null) c.who[k] = order.find((i) => !c.who.includes(i)) ?? any(l.length ? l : [me]);
       if (c.who.includes(me)) g.asked('Arcane Cascade', { to: c.t + 2.1 });
@@ -136,7 +136,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
       }
 
       for (const q of g.runes) {
-        if (!q.set && t >= q.t) { q.set = true; const can = l.filter(caster); if (random || q.who >= 0 && !l.includes(q.who)) q.who = can.length ? any(can) : -1; if (q.who === me) P.ills['Runic Tempest'] = { from: t, to: t + 12, art: 1295659 }; }
+        if (!q.set && t >= q.t) { q.set = true; const can = g.targets(RUNE + 1).filter(caster); if (random || q.who >= 0 && !l.includes(q.who)) q.who = can.length ? any(can) : -1; if (q.who === me) P.ills['Runic Tempest'] = { from: t, to: t + 12, art: 1295659 }; }
         if (q.set && !q.hit && t >= q.t + 1) { q.hit = true; if (q.who < 0) continue; const o = pos(q.who); if (near(P, o, RUNE)) wound(451 * soak(), 'Runic Tempest'); for (const i of l) if (i !== me && near(g.mates[i], o, RUNE)) wrong(i, .07, 'Runic Tempest', calm); }
       }
 

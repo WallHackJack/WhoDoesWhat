@@ -79,7 +79,7 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
       if (stacks(me)) { const q = g.pools.find((q) => ready(q, t) && dist(q, g.P) < WIDE); g.soaking = q ? (g.soaking || 0) + (g.dt || 0) : 0; if (q && g.soaking > SOAK) wash(me, t, q); } else g.soaking = 0;
     }
     function pick(q, t) {
-      const l = living().filter((i) => !g.loads[i] && t > g.safe[i] && !(i === me && g.P.stealth)), who = random ? [] : q.who.filter((i) => l.includes(i)); while (who.length < 3 && who.length < l.length) { const i = any(l.filter((i) => !who.includes(i))); who.push(i); }
+      const l = living().filter((i) => !g.loads[i] && t > g.safe[i] && !(i === me && g.P.stealth)), who = random ? [] : q.who.filter((i) => l.includes(i)); if (g.lucky && l.includes(me)) who[0] = me; /* free and quicker casts: what one wants for a parse */ while (who.length < 3 && who.length < l.length) { const i = any(l.filter((i) => !who.includes(i))); who.push(i); }
       if (!g.got && t > 30 && l.includes(me) && !who.includes(me)) who[0] = me; q.took = who.slice(0, 3); for (const i of q.took) give(i, t);
     }
     // Teammates wash on purpose only, one to a puddle, and leave one to a player who needs it. Not for the last stretch, and never so that nobody is left before the Well.
@@ -96,7 +96,7 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
     // ---- the Tears ----
     function weep(t) { const a0 = luck() * TAU, b = g.boss; for (let k = 0; k < 3; k++) { let x, z, ok = false; for (let n = 0; n < 12 && !ok; n++) { const a = a0 + k * TAU / 3 + (luck() - .5) * (.9 + n * .3), r = 13 + luck() * 4; [x, z] = keep(b.x + Math.cos(a) * r, b.z - Math.sin(a) * r, 2); ok = Math.hypot(x - MID[0], z - MID[1]) > 11.5 && !g.globs.some((q) => t < q.land && dist(q, { x, z }) < 9); } g.globs.push({ t, land: t + .6 + luck() * .3, x, z }); } }
     function rise(q) {
-      const u = tears.find((w) => !g.up(w) && (w.from > 1e8 || g.t > w.dies + 1.7)); if (!u) return; g.spawn(u, { x: q.x, z: q.z, f: Math.atan2(-(g.boss.z - q.z), g.boss.x - q.x) + PI }); const l = living(), soft = l.filter((i) => /melee|ranged/.test(role(i)) && i !== me), you = l.includes(me) && !g.P.stealth && role(me) !== 'healer' && luck() < YOU;
+      const u = tears.find((w) => !g.up(w) && (w.from > 1e8 || g.t > w.dies + 1.7)); if (!u) return; g.spawn(u, { x: q.x, z: q.z, f: Math.atan2(-(g.boss.z - q.z), g.boss.x - q.x) + PI }); const l = living(), soft = l.filter((i) => /melee|ranged/.test(role(i)) && i !== me), you = l.includes(me) && !g.P.stealth && role(me) !== 'healer' && !g.lucky && luck() < YOU;
       Object.assign(u, { who: you ? me : soft.length ? any(soft) : any(l), since: g.t, taken: g.t + 4 + luck() * 5, mad: 0, next: g.t + 1.6 + luck() }); if (u.who === me && !g.tank) { tell({ me: true, word: 'It is after you', name: TEAR, big: true }); g.asked(TEAR, { to: g.t + 9, one: true }); }
     }
     function crawl(t) {

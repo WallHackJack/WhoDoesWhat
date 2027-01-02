@@ -26,7 +26,7 @@ G.threat = (g, { wound, wrong, living, pos, tell, flawless, keep, busy, main }) 
   const free = (i, name) => g.t >= ((used[i] || {})[name] || -99), spend = (i, name, cd) => { (used[i] = used[i] || {})[name] = g.t + cd; };
   // Whom he goes for: not a tank, not somebody hidden
   function pick(not = -1) {
-    const l = living().filter((i) => i !== not && !tanks.includes(i) && !(i === me && (g.P.stealth || g.P.spared > g.t))); if (!l.length) return -1; const all = l.reduce((s, i) => s + g.done[i], 0) / l.length || 1, w = l.map((i) => .12 + (g.done[i] / all) ** 1.5); let r = Math.random() * w.reduce((a, b) => a + b, 0); return l[w.findIndex((n) => (r -= n) <= 0)] ?? l[0];
+    const l = g.targets().filter((i) => i !== not && !tanks.includes(i) && !(i === me && (g.P.stealth || g.P.spared > g.t))); if (!l.length) return -1; const all = l.reduce((s, i) => s + g.done[i], 0) / l.length || 1, w = l.map((i) => .12 + (g.done[i] / all) ** 1.5); let r = Math.random() * w.reduce((a, b) => a + b, 0); return l[w.findIndex((n) => (r -= n) <= 0)] ?? l[0];
   }
   function go(i) {
     T.who = i; q.hits = 0; q.next = Math.max(q.next, g.t + 1); q.slip = null; if (i < 0) return;

@@ -104,8 +104,8 @@ const under = (p) => p.x > DECK.x0 && p.x < DECK.x1 && p.z > DECK.z0 && p.z < DE
 
     // ---- Lunar and Umbral Mark ----
     function marks(q, t) {
-      const dark = q.n === MARK[1] ? 1 : 0, l = living().filter((i) => !tankish(i)), rest = mixed(l.filter((i) => i !== me)), log = !random && q.log.filter((w) => l.includes(w.i)); let got = log && log.length ? log.map((w) => w.i) : rest.slice(0, MANY);
-      if (l.includes(me) && !got.includes(me) && Math.random() < (log && log.length ? YOU * .7 : YOU)) { if (got.length >= MANY) got[0] = me; else got.push(me); }
+      const dark = q.n === MARK[1] ? 1 : 0, l = living().filter((i) => !tankish(i)), rest = mixed(g.targets(10).filter((i) => i !== me && !tankish(i))), log = !random && q.log.filter((w) => l.includes(w.i)); let got = log && log.length ? log.map((w) => w.i) : rest.slice(0, MANY);
+      if (l.includes(me) && !got.includes(me) && !g.lucky && Math.random() < (log && log.length ? YOU * .7 : YOU)) { if (got.length >= MANY) got[0] = me; else got.push(me); }
       for (const i of got) {
         const w = { who: i, from: t, to: 1e9, dark, name: q.n, ...(dark ? E.VIOLET : E.BLUE), n: 0 }; E.marks.push(w); const len = log && log.find((o) => o.i === i);
         if (i === me) { g.P.ills[q.n] = { from: t, to: 1e9 /* until it is dispelled */, next: t + EVERY[dark], every: EVERY[dark], n: SUM[dark] * .9, art: G.BOSSES.priestess.art[q.n], magic: 1 }; tell({ me: true, word: dark ? 'Mark: to the edge' : 'Mark: run out', name: '', big: true }); w.late = t + (calm ? LONG : 3.5 + Math.random() * 3.5); g.asked(q.n, { to: t + 12, ok: () => (w.spot ? dist(w.spot, w.her) > (dark ? 15 : 9) && !w.hit : null) }); }
