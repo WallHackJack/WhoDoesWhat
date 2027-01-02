@@ -17,7 +17,7 @@ const CAN = {
   dellynar: { spells: ['Arcane Cascade', 'Inexorable Advance', 'Overflowing Mana'] },
   gharalis: { spells: ['Rotting Spit', 'Boiling Water'] },
   kathris: { spells: ['Shadow Vent'] },
-  nythus: { spells: ['Breath of Decay'], tank: ['Breath of Decay'] },
+  nythus: { spells: ['Breath of Decay', 'Falling'], tank: ['Breath of Decay'] },
   onyxia: { spells: ['Flame Breath', 'Breath', 'Tail Sweep', 'Cleave', 'Wing Buffet', 'Lava Eruption', 'Blast Nova', 'Ignite Weapon', 'Whelp Bite'], tank: ['Flame Breath', 'Cleave', 'Wing Buffet', 'Ignite Weapon'] },
   // the Singularity pulls at everybody all along (a tick); only its heart is to be kept away from
   priestess: { spells: ['Starfall', 'Lunar Cascade', 'Gravity Well', 'Collapsing Star', 'Umbral Collapse', 'Lunar Expulsion', 'Umbral Expulsion', 'Singularity'], tank: ['Lunar Expulsion', 'Umbral Expulsion'], but: (g, o) => o.name === 'Singularity' && o.tick || o.name === 'Lunar Cascade' && g.open /* nobody hides from it */ },
