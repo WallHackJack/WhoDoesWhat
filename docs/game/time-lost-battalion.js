@@ -4,20 +4,23 @@
 // Out of the one kill we have a log of (Dec 29, 172 seconds, 20 raiders), before resistances unless said otherwise. The shares of health are from the guides and fit it: the log has 50% four to five seconds before each arrival, and they left with 26% to 29%.
 //   Vaelorian, 485,826: two blades, 4,500 and 2,250 every 2.3 seconds. Chaos Brand every 16.6, on the tank: 8 seconds, 690 each, and a patch of Fel Fire every second where they stand, 1,031 a second to anybody in it, gone after about 11.
 //     Fel Kindling: 1.5 seconds of casting, then 344 each second to 4 or 5 raiders and those next to them until it is dispelled (after 1 to 5). Metamorphosis, 3 seconds after the next one came: 3 seconds of casting, then a demon, whose Chaotic Attack hit five standing together for 1,340.
-//   Basaltus, 528,693: 6,700 every 3.5 seconds. Curse of the Mountain every 15: the tank is rooted, decursed after 2. Boulder Toss every 16, 2 seconds of casting: he turns around to the raid. It hit nobody.
+//   Basaltus, 528,693: 6,700 every 3.5 seconds. Curse of the Mountain every 15: the tank is rooted, decursed after 2. Boulder Toss every 16, 2 seconds of casting: he turns around to the raid. 3,209 to whom it hits (nobody in that kill).
 //     Avalanche Wave, 4 seconds of casting: everybody is thrown up for 2 seconds, 1,210 near him after armor, half of it 25 yards off. His last deed of his first turn too.
 //   Astraea, 428,670: 2,300 every 1.8. Phasic Rend on the tank, 1,000; ten seconds later it goes off on the whole raid, 620 each after resistances, 1,000 on the tanks. Arcane Bloom every 11 to 30: one raider; dispelled it throws those near and is on another one 2 seconds later, four times.
 //     Prismatic Aegis, 29 seconds in: a shield of 60,000, broken after 8 seconds. One raider was hit meanwhile, 2,199.
 //   The host, three each time, from the same corner: Huntress and two Archers, then Dryad, Archer and Treant Sapling, then the first again. 18,516 and 8,991 health.
 //     Arrow: 2 seconds of casting, anybody, 260 to 430. Glaive every 6 to 10: 1,320, and an eighth less for each of up to four more. Poison Spear 1,087 to up to three, then 172 a second for 10 and slow.
 // Whoever comes back (or comes) goes for somebody who is no tank first: one blow, 1,400 to 4,400.
-// Guesses: how hard the boulder hits (the guides say deadly; 5,200 here), how wide and fast it rolls; what falls from the sky during the Aegis (a guide has missiles of 2,300; where and how often is made up), what the Bloom does when it goes off (850), how near is near for the Kindling (6), the Bloom (8) and the
+// Guesses: how wide and fast it rolls; what falls from the sky during the Aegis (a guide has missiles of 2,300; where and how often is made up), what the Bloom does when it goes off (850), how near is near for the Kindling (6), the Bloom (8) and the
 //   Chaotic Attack (8: the guides say 8 or 10), how often the demon strikes, where the host stands, all places of the practice pull. Ten raiders meet fewer of the host and a smaller shield. Crush Armor and the Druid of the Claw, which guides name, are in no log of ours and not in here.
+// Before the nerf of Dec 16 (FIRST, out of nine pulls of Dec 10 to 15): 809,710, 881,155 and 714,450 health and a quarter more in every blow. The Kindling took one raider more, the Chaotic Attack did 1,675 within 10 yards, a boulder 8,023, what falls during the Aegis 2,783. Its shield was two thirds bigger (Blizzard's notes; the logs have it up 12 seconds instead of 7).
+// Blizzard also names the Phasic Rend, but the logs have it as now. Turns and times were the same.
 (function (G) {
 'use strict';
-const PI = Math.PI, TAU = PI * 2, ENC = 3339, NEVER = 1e9, FIRE = 3.1, KINDLE = 6, BLOOM = 8, CHAOS = 8, ROLL = 4.5, SPEED = 17, FAR = 52, ORB = 4, YOU = .3; // YOU: how often something picks the player: a choice of the game
+const PI = Math.PI, TAU = PI * 2, ENC = 3339, NEVER = 1e9, FIRE = 3.1, KINDLE = 6, BLOOM = 8, ROLL = 4.5, SPEED = 17, FAR = 52, ORB = 4, YOU = .3; // YOU: how often something picks the player: a choice of the game
 const NAMES = ['Vaelorian', 'Basaltus', 'Astraea'], [V, B, A] = [0, 1, 2], HUES = ['#8dff3a', '#ffb04a', '#d58cff'], MAX = [485826, 528693, 428670], SIZE = [9, 12.5, 8.5];
 const SWING = [{ every: 1.15, n: 3375 }, { every: 3.5, n: 6700 }, { every: 1.8, n: 2400 }];
+const NOW = { kindle: 0, chaos: [1340, 8, 2600], boulder: 3209, shield: 6e4, orb: 2300 }, FIRST = { kindle: 1, chaos: [1675, 10, 3250], boulder: 8023, shield: 1e5, orb: 2850 }, nums = () => (G.boss && G.boss.early ? FIRST : NOW);
 // What they do and when: the first time, then every so often, for their first turn and their second
 const DEEDS = [
   { brand: [[5.1, 16.6], [4, 16.6]], kindle: [[13.2, 19], [12, 19]] },
@@ -67,6 +70,7 @@ const parts = () => REPLAY.fight.parts, turnOf = (k) => k % 3;
     // The tank each of them had, out of who was hit by whom
     const tanks = P.raid.map((_, i) => i).filter((i) => P.raid[i].role === 'tank'); plan.tanks = own.map((u) => { const n = (i) => P.hurt.filter((h) => h[1] === i && h[5] === u && P.spells[h[3]] === 'Melee').length; return tanks.slice().sort((a, b) => n(b) - n(a)); });
     const pool = own.map((i) => plan.pool[i] || 0), many = P.raid.length > 12 ? 1 : .5, sum = pool.reduce((a, b) => a + b, 0), host = HOST.filter((_, k) => many === 1 || k !== 1).reduce((n, [, max, c]) => n + max * c, 0) * .9, all = MAX.reduce((a, b) => a + b, 0); plan.big = many === 1;
+    G.sorer(plan, P, { Melee: 1.25 });
     plan.pool = pool.map((n, u) => Math.max(2e4, P.made ? (sum - host) * MAX[u] / all : n)); // nobody hit the host in the made-up one, so that was all on the three
     for (const h of plan.hits) h[7] = to(h[7]); for (const h of plan.hurt) h[5] = to(h[5]);
     D.units = [...NAMES.map((name, u) => ({ ...(P.units[own[u]] || P.units[0]), name, from: u ? -99 : 0, to: LEN + MORE, died: false })), ...HOST.flatMap(([name, max, n]) => Array.from({ length: n }, () => ({ name, max, live: true })))]; D.auras = []; D.summons = [];
@@ -74,8 +78,8 @@ const parts = () => REPLAY.fight.parts, turnOf = (k) => k % 3;
   },
 
   sim(g, { wound, near, living, pos, tell, any, thrown }) {
-    const R = REPLAY, { cl, lerp } = R, { F, plan, me } = g, { units, raid } = F, three = units.slice(0, 3), host = units.filter((u) => u.live), L = parts(), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .8 + Math.random() * .2, dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead), role = (i) => raid[i].role;
-    const all = raid.map((_, i) => i), dps = (i) => role(i) === 'melee' || role(i) === 'ranged', BIG = plan.big, SHIELD = Math.round(6e4 * cl(raid.length / 20, .4, 1.3)), LISTS = ['comings', 'waves', 'curses', 'brands', 'patches', 'kindled', 'kindles', 'metas', 'chaos', 'rends', 'cuts', 'booms', 'blooms', 'shields', 'arrows', 'glaives', 'spears', 'slow'];
+    const R = REPLAY, N = nums(), CHAOS = N.chaos[1], { cl, lerp } = R, { F, plan, me } = g, { units, raid } = F, three = units.slice(0, 3), host = units.filter((u) => u.live), L = parts(), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .8 + Math.random() * .2, dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead), role = (i) => raid[i].role;
+    const all = raid.map((_, i) => i), dps = (i) => role(i) === 'melee' || role(i) === 'ranged', BIG = plan.big, SHIELD = Math.round(N.shield * cl(raid.length / 20, .4, 1.3)), LISTS = ['comings', 'waves', 'curses', 'brands', 'patches', 'kindled', 'kindles', 'metas', 'chaos', 'rends', 'cuts', 'booms', 'blooms', 'shields', 'arrows', 'glaives', 'spears', 'slow'];
     // stage: whose arrival was last, 0 to 5. S[u]: what there is to know of each of the three.
     let stage, came, next, S, seats, wave, waved, called, busy, loose, meta, strikes, aegis;
     const spots = three.map(() => ({ x: 0, z: 0, f: 0, d: 0, v: 0, h: 1, seen: 1 }));
@@ -157,16 +161,16 @@ const parts = () => REPLAY.fight.parts, turnOf = (k) => k % 3;
       for (const q of L.brands) if (t < q.to && t >= q.next && !dead(q.who)) { q.next += 1; hurt(q.who, 480, 'Chaos Brand', { tick: true, sure: true }); const p = pos(q.who); if (!L.patches.some((o) => t - o.t < 9 && dist(o, p) < 2)) L.patches.push({ t, x: p.x, z: p.z }); }
       const P = g.P, live = L.patches.filter((q) => t - q.t < 10.5); if (live.some((q) => t - q.t > .5 && near(P, q, FIRE + .2)) && !P.air) { const p = P.ills['Fel Fire'] = P.ills['Fel Fire'] || { from: t, next: t + .3, every: 1, n: 950, art: 1313148, bare: true }; p.to = t + .08; }
       if (tock) for (const i of living()) if (i !== me && !g.calm && live.some((q) => t - q.t > 1.5 && near(g.mates[i], q, FIRE - .4)) && role(i) !== 'tank') hurt(i, 900 * soak(), 'Fel Fire', { tick: true });
-      for (const q of L.kindles) if (!q.done && t >= q.t) { q.done = true; const n = BIG ? 4 : 2, l = []; if (!P.dead && !g.lucky && role(me) !== 'tank' && Math.random() < YOU + .05) l.push(me); while (l.length < n) { const o = g.targets(KINDLE + 1).filter((i) => i !== me && !l.includes(i) && role(i) !== 'tank'); if (!o.length) break; l.push(any(o)); }
+      for (const q of L.kindles) if (!q.done && t >= q.t) { q.done = true; const n = (BIG ? 4 : 2) + N.kindle, l = []; if (!P.dead && !g.lucky && role(me) !== 'tank' && Math.random() < YOU + .05) l.push(me); while (l.length < n) { const o = g.targets(KINDLE + 1).filter((i) => i !== me && !l.includes(i) && role(i) !== 'tank'); if (!o.length) break; l.push(any(o)); }
         for (const i of l) { const o = { who: i, from: t, next: t + .1, to: t + (i === me ? 4.5 : 2 + Math.random() * 3), run: wise() }; if (!frees(i)) o.to = t + 8; L.kindled.push(o); if (i === me) { P.ills['Fel Kindling'] = { from: t, to: o.to, art: 1290729, bare: true, magic: 1, long: 8 }; say('Fel Kindling: away from the others', '#8dff3a', true); g.asked('Fel Kindling', { to: o.to + .1, by: [], ok: () => !o.spread }); } else { if (g.H) g.H.aura(i, 'Fel Kindling', o.to - t, { bad: 1, magic: 1, art: 1290729 }); if (o.run && role(i) !== 'melee') g.mates[i].lure = { q: clear(i, 9), to: o.to }; } } }
       for (const q of L.kindled) { if (t >= q.to) continue; if (dead(q.who) || q.who === me && !P.ills['Fel Kindling'] || q.who !== me && g.H && !g.on[q.who]['Fel Kindling']) { q.to = t; continue; } if (t < q.next) continue; q.next += 1; const p = pos(q.who); for (const i of living()) if (i === q.who || near(pos(i), p, KINDLE)) { hurt(i, 320 * soak(), 'Fel Kindling', { tick: true, sure: true }); if (q.who === me && i !== me && t > q.from + 1.9) q.spread = true; } }
       // the demon: each blow goes round whoever he is on
       if (meta && t > meta.t && t >= meta.next && here(V)) { meta.next = t + 2.5; const i = holder(V); if (i >= 0) { const q = { i, t: t + 1.3 }; strikes.push(q); act(V, strikes.length % 2 ? 'cutR' : 'cutL', t + 1.3); if (i !== me && near(g.P, pos(i), CHAOS + 2)) g.asked('Chaotic Attack', { to: t + 1.4 }); } }
-      for (const q of strikes) if (!q.hit && t >= q.t) { q.hit = true; if (dead(q.i) || S[V].dead) continue; const p = pos(q.i); for (const i of living()) if (i === q.i || near(pos(i), p, CHAOS)) { if (i !== me && i !== q.i && sure() && role(i) !== 'tank') continue; L.chaos.push([t, i]); if (i === me && g.tank && i === q.i) g.tank.hit(V, 2600, 'Chaotic Attack', { sure: true }); else hurt(i, 1340 * (role(i) === 'tank' ? .6 : soak()), 'Chaotic Attack', { big: true }); } }
+      for (const q of strikes) if (!q.hit && t >= q.t) { q.hit = true; if (dead(q.i) || S[V].dead) continue; const p = pos(q.i); for (const i of living()) if (i === q.i || near(pos(i), p, CHAOS)) { if (i !== me && i !== q.i && sure() && role(i) !== 'tank') continue; L.chaos.push([t, i]); if (i === me && g.tank && i === q.i) g.tank.hit(V, N.chaos[2], 'Chaotic Attack', { sure: true }); else hurt(i, N.chaos[0] * (role(i) === 'tank' ? .6 : soak()), 'Chaotic Attack', { big: true }); } }
       if (strikes.length > 8) strikes = strikes.filter((q) => !q.hit);
     }
     function basaltus(t) {
-      const P = g.P; for (const q of g.rolls) { if (q.gone || t < q.t) continue; const p = along(q, t); q.at = p; if (p.d > FAR) { q.gone = true; continue; } for (const i of living()) { if (q.hit.has(i) || role(i) === 'tank' && i !== me || !near(pos(i), p, ROLL) || i === me && P.y > 4) continue; q.hit.add(i); if (i !== me && sure()) continue; hurt(i, 5200 * soak() * (role(i) === 'tank' ? .6 : 1), 'Boulder Toss', { big: true }); fling(i, { x: p.x - Math.cos(q.a) * 2, z: p.z + Math.sin(q.a) * 2 }, 12); } }
+      const P = g.P; for (const q of g.rolls) { if (q.gone || t < q.t) continue; const p = along(q, t); q.at = p; if (p.d > FAR) { q.gone = true; continue; } for (const i of living()) { if (q.hit.has(i) || role(i) === 'tank' && i !== me || !near(pos(i), p, ROLL) || i === me && P.y > 4) continue; q.hit.add(i); if (i !== me && sure()) continue; hurt(i, N.boulder * soak() * (role(i) === 'tank' ? .6 : 1), 'Boulder Toss', { big: true }); fling(i, { x: p.x - Math.cos(q.a) * 2, z: p.z + Math.sin(q.a) * 2 }, 12); } }
       if (g.rolls.length > 6) g.rolls.shift();
       for (const q of L.waves) if (!q.hit && t >= q.t && q.t < NEVER) { q.hit = true; const s = spots[B]; q.x = s.x; q.z = s.z; g.shake = { at: g.now, k: 1.4 }; const hard = L.waves.filter((w) => w.hit).length > 1 ? 1.25 : 1; for (const i of living()) hurt(i, 1180 * hard * lerp(1, .5, cl((dist(pos(i), q) - 6) / 24)) * soak() * (role(i) === 'tank' ? .7 : 1), 'Avalanche Wave', { big: true, sure: true }); if (!P.dead && !(P.held && t < P.held.to)) { P.pushed = P.run = null; P.vy = 22; P.y = Math.max(P.y, .01); P.air = true; } }
     }
@@ -181,7 +185,7 @@ const parts = () => REPLAY.fight.parts, turnOf = (k) => k % 3;
       }
       if (g.chain.length > 12) g.chain = g.chain.filter((q) => !q.done);
       if (aegis) { if (g.dealt[A] - aegis.from >= SHIELD) { drop(t); g.shake = { at: g.now, k: .6 }; tell({ u: A, word: 'Shattered', name: 'Prismatic Aegis' }); } else if (t >= aegis.next) { aegis.next = t + 1.5; const l = []; for (let n = 0; n < (BIG ? 3 : 2); n++) { const i = pick((i) => !l.includes(i), n ? 0 : YOU); if (i < 0) break; l.push(i); const p = pos(i); g.orbs.push({ x: p.x, z: p.z, s: t, t: t + 1.7, n: g.orbs.length }); if (i === me) g.asked('Prismatic Aegis', { to: t + 1.75 }); } } }
-      for (const q of g.orbs) if (!q.hit && t >= q.t) { q.hit = true; for (const i of living()) if (near(pos(i), q, ORB) && (i === me || !sure())) hurt(i, 2300 * soak() * (role(i) === 'tank' ? .7 : 1), 'Prismatic Aegis', { big: true }); } if (g.orbs.length > 24) g.orbs = g.orbs.filter((q) => t - q.t < 1.5);
+      for (const q of g.orbs) if (!q.hit && t >= q.t) { q.hit = true; for (const i of living()) if (near(pos(i), q, ORB) && (i === me || !sure())) hurt(i, N.orb * soak() * (role(i) === 'tank' ? .7 : 1), 'Prismatic Aegis', { big: true }); } if (g.orbs.length > 24) g.orbs = g.orbs.filter((q) => t - q.t < 1.5);
     }
 
     // ---- the host ----
@@ -255,7 +259,7 @@ const parts = () => REPLAY.fight.parts, turnOf = (k) => k % 3;
       if (on) for (const q of g.orbs) { const k = cl((t - q.s) / (q.t - q.s)), e = t - q.t; if (e < 0) { marks.put(q.x, q.z, ORB, 0, '#9fb0ff', .9 * ease(k * 6), k); marks.hint(q.x, q.z, ORB, 1, '#ffffff', .9, .14); const y = 26 * (1 - k * k) + .8, hue = ['#ff6bd0', '#7f8cff', '#5fe8ff', '#ffe07a'][q.n % 4]; for (let j = 0; j < 12; j++) glow.put(q.x, y + j * .7, q.z, 2.6 - j * .19, j ? hue : '#ffffff', .95 - j * .07); } else if (e < .6) { marks.put(q.x, q.z, ORB * 1.5, 4, '#c9e6ff', 1.3 * (1 - e / .6), ease(e * 2.4)); for (let j = 0; j < 30; j++) { const a = hash(j) * TAU, v = 4 + hash(j + .3) * 9; glow.put(q.x + Math.cos(a) * v * e, .5 + hash(j + .6) * 8 * e, q.z + Math.sin(a) * v * e, .9, j % 2 ? '#9fb0ff' : '#ffb0e8', 1 - e / .6); } } }
       // how near is too near: round whoever has it
       if (on) { for (const q of L.blooms) if (t >= q.from && t < q.to && at(q.who)) marks.hint(at(q.who).x, at(q.who).z, BLOOM, 1, '#ff6bd0', .95, .1); for (const q of L.kindled) if (t < q.to && at(q.who)) marks.hint(at(q.who).x, at(q.who).z, KINDLE, 1, '#8dff3a', .9, .1);
-        const m = L.metas.at(-1); if (m && t > m.s + 1 && t < m.to) { const i = g.holder(0), q = i >= 0 ? (g.tank ? at(i) : at(i)) : null; if (q) marks.hint(q.x, q.z, CHAOS, 1, '#b04dff', .95, .12); } }
+        const m = L.metas.at(-1); if (m && t > m.s + 1 && t < m.to) { const i = g.holder(0), q = i >= 0 ? (g.tank ? at(i) : at(i)) : null; if (q) marks.hint(q.x, q.z, nums().chaos[1], 1, '#b04dff', .95, .12); } }
       const w = g.words.at(-1), s = w ? t - w.at : 9, show = s >= 0 && s < 1.9 && !g.P.dead && on; word.style.visibility = show ? 'visible' : 'hidden'; if (!show) return;
       const said = w.s === 'Break her shield' && !G.hints.on ? 'Prismatic Aegis' : G.hints.plain(w.s); if (word.textContent !== said) word.textContent = said; word.style.color = w.c; word.style.fontSize = cl(innerWidth * (w.small ? .026 : .042), 26, w.small ? 38 : 60) + 'px'; word.style.opacity = cl((1.9 - s) / .4); word.style.transform = `scale(${still ? 1 : 1 + (1 - ease(s / .16)) * .8})`;
     }
@@ -264,4 +268,5 @@ const parts = () => REPLAY.fight.parts, turnOf = (k) => k % 3;
     return { draw, reach };
   },
 };
+G.twin('time-lost-battalion', { stout: [MAX[V], 809710], tank: { ...G.BOSSES['time-lost-battalion'].tank, blows: Object.fromEntries(NAMES.map((n, i) => [n, { ...SWING[i], n: SWING[i].n * 1.25 }])) } });
 })(globalThis.GAME = globalThis.GAME || {});
