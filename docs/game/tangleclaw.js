@@ -107,7 +107,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x)), kindOf = (u) => u.name.spl
         if (!q.set && t >= q.s) { q.set = true; const l = g.targets(JUMP + 1); if (g.random || !l.includes(q.who)) q.who = l.length ? any(l) : me; if (g.loose || g.call && g.call.t < q.t) { q.hit = q.off = true; continue; } if (q.who === me) g.asked('Chain Lightning', { to: q.t + .05, by: [], ok: () => (!q.path || q.path[0] !== me ? null : q.path.length < 2) }); /* it always hits; standing apart keeps it from the others */ boss.acts.push({ act: 'gather', t: q.s, to: q.t }, { act: 'bolt', t: q.t }); }
         if (q.set && !q.hit && t >= q.t) { q.hit = true; const l = living(); if (!l.includes(q.who)) q.who = any(g.targets()); q.path = [q.who];
           // Flawless teammates stand far enough from each other, though not from a player who comes to them.
-          for (;;) { const i = q.path.at(-1), p = pos(i), next = l.filter((k) => !q.path.includes(k) && dist(pos(k), p) < JUMP && (!g.flawless || k === me || i === me)).sort((a, b) => dist(pos(a), p) - dist(pos(b), p))[0]; if (next === undefined) break; q.path.push(next); }
+          for (;;) { const i = q.path.at(-1), p = pos(i), next = l.filter((k) => !q.path.includes(k) && dist(pos(k), p) < JUMP && ((g.slips ? Math.random() < g.often(.3) : !g.flawless) || k === me || i === me)).sort((a, b) => dist(pos(a), p) - dist(pos(b), p))[0]; if (next === undefined) break; q.path.push(next); }
           q.at = q.path.map((i) => ({ x: pos(i).x, z: pos(i).z })); for (const i of q.path) struck(i, N.bolt, 'Chain Lightning'); }
       }
     }

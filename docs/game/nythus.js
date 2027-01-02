@@ -140,7 +140,7 @@ const parts = () => REPLAY.fight.parts, many = (P) => (P.raid.length > 12 ? 5 : 
     // Whom the raid hits: brambles as in the log, all of them evenly; if some stand longer than there, more go for them.
     // A raid gets the player out last: who doesn't see to it themselves stays inside about twice as long. Healers and tanks can count on the others.
     const dps = (i) => /melee|ranged/.test(raid[i].role);
-    function aims(i, w, t) { const l = up(); if (!l.length) return 0; const own = l.find((u) => u.inside === i), n = i + Math.floor(t / 1.5), pick = own || l[n % l.length]; if (pick.inside === me && g.P.foe !== pick.i && !g.mender && !g.tank && n % 3 && t < pick.from + 16) return 0; return w.i || dps(i) && i % 4 !== 1 && t > pick.from + 10 ? pick.i : 0; }
+    function aims(i, w, t) { const l = up(); if (!l.length) return 0; const own = l.find((u) => u.inside === i), n = i + Math.floor(t / 1.5), pick = own || l[n % l.length]; if (i !== pick.inside && g.asleep(i, pick)) return 0; if (pick.inside === me && g.P.foe !== pick.i && !g.mender && !g.tank && n % 3 && t < pick.from + 16) return 0; return w.i || dps(i) && i % 4 !== 1 && t > pick.from + 10 ? pick.i : 0; }
     const ROCKS = [...L.RUBBLE.map(([x, z, s]) => [x, z, s * .9]), [BX, BZ, TRUNK]];
     function keep(x, z, m) {
       for (const [a, b, r] of ROCKS) { const d = Math.hypot(x - a, z - b), w = r + .7; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }

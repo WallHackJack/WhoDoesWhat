@@ -97,7 +97,7 @@ const open = (x, z) => { let a = Math.atan2(-z, x); if (a > PI / 2) a -= 2 * PI;
       if (t > 5 && L.furious.t > 1e8 && g.life(boss) < .15) { L.furious.t = t; act('rage', t); g.shake = { at: g.now, k: .7 }; }
       for (const q of g.shots) {
         if (q.f === undefined && t >= q.s) { const l = g.targets(12).filter((i) => i !== g.holder()), back = l.filter((i) => dist(pos(i), b) > 8), you = l.includes(me) && Math.random() < YOU; if (g.random || you || !l.includes(q.who)) { const w = you ? me : any(back.length ? back : l); if (w !== q.who) q.moved = true; q.who = w ?? me; }
-          q.f = ways(b, pos(q.who)); q.o = here(); q.n = 0; q.bad = g.flawless ? [] : q.moved && !g.random ? (q.who === me ? [] : [q.who]) : g.random ? clumsy(pos(q.who), Math.min(3, q.bad.length)) : q.bad; L.shots.push(q); for (let k = 1; k < 5; k++) L.ticks.push(q.t + k); act('multi', q.t, q.e); if (dist(P, b) > 1 && off(ways(b, P), q.f) < CONE) g.asked('Multi-Shot', { to: q.e + .05 }); }
+          q.f = ways(b, pos(q.who)); q.o = here(); q.n = 0; q.bad = g.flawless ? [] : q.moved && !g.calm ? (q.who === me ? [] : [q.who]) : g.random ? clumsy({ ...pos(q.who), bad: q.bad }, Math.min(3, q.bad.length)) : q.bad; L.shots.push(q); for (let k = 1; k < 5; k++) L.ticks.push(q.t + k); act('multi', q.t, q.e); if (dist(P, b) > 1 && off(ways(b, P), q.f) < CONE) g.asked('Multi-Shot', { to: q.e + .05 }); }
         while (q.f !== undefined && q.n < 4 && t >= q.t + q.n + 1) { q.n++; const a = ways(q.o, P), d = dist(P, q.o); if (d > .8 && d < 46 && off(a, q.f) < CONE && g.holder() !== me) wound(VOLLEY * roll(), 'Multi-Shot', true); if (q.n < 3) for (const i of q.bad) wrong(i, .135, 'Multi-Shot'); }
       }
       for (const q of g.barbs) {
@@ -122,7 +122,7 @@ const open = (x, z) => { let a = Math.atan2(-z, x); if (a > PI / 2) a -= 2 * PI;
         if (plan.made && t >= q.b && t < q.e) for (const m of g.mates) if (m.i !== me && !m.dead && m.root < t) { const v = iced(m, t) ? GUST * HELD : GUST - 1; m.ox += q.x * v * g.dt; m.oz += q.z * v * g.dt; }
       }
       // His blade. With the player as the tank it is rolled here.
-      for (const q of g.fires) if (!q.hit && t >= q.t) { q.hit = true; const h = g.holder(); if (h === undefined || h < 0 || !fiery(t) || g.tank && g.far(0) > 8 && h === me) continue; const p = pos(h), on = [{ x: p.x, z: p.z }]; if (h === me) g.tank && g.tank.hit(0, 3573, 'Burning Blade', { magic: true }); else { if (g.H) g.H.hurt(h, 2700 * roll(), 'Burning Blade'); if (near(P, p, 5)) { wound(2950 * roll(), 'Burning Blade', true); on.push({ x: P.x, z: P.z }); } } for (const i of g.flawless ? [] : q.bad) if (living().includes(i) && i !== h) { wrong(i, .43, 'Burning Blade'); on.push({ x: pos(i).x, z: pos(i).z }); } L.fires.push({ t, on, hits: [] }); }
+      for (const q of g.fires) if (!q.hit && t >= q.t) { q.hit = true; const h = g.holder(); if (h === undefined || h < 0 || !fiery(t) || g.tank && g.far(0) > 8 && h === me) continue; const p = pos(h), on = [{ x: p.x, z: p.z }]; if (h === me) g.tank && g.tank.hit(0, 3573, 'Burning Blade', { magic: true }); else { if (g.H) g.H.hurt(h, 2700 * roll(), 'Burning Blade'); if (near(P, p, 5)) { wound(2950 * roll(), 'Burning Blade', true); on.push({ x: P.x, z: P.z }); } } for (const i of g.flawless ? [] : g.slips ? living().filter((i) => i !== me && raid[i].role !== 'tank' && near(pos(i), p, 8) && Math.random() < g.often(.1)) : q.bad) if (living().includes(i) && i !== h) { wrong(i, .43, 'Burning Blade'); on.push({ x: pos(i).x, z: pos(i).z }); } L.fires.push({ t, on, hits: [] }); }
       if (g.tank) { const has = g.holder() === me && g.far(0) < 8;
         if (!fiery(t) && has && t >= g.chill.next) { g.chill.next = t + 4 + Math.random() * 4; if (Math.random() < .85) { const w = P.ills['Chilling Blade']; g.chill.n = w ? Math.min(4, g.chill.n + 1) : 1; P.ills['Chilling Blade'] = { from: w ? w.from : t, to: t + 15.1, next: w ? w.next : t + 2, every: 2, n: 340 * g.chill.n, stacks: g.chill.n, art: 1294273 }; } }
         for (const q of g.pierces) if (!q.hit && t >= q.t) { q.hit = true; if (has && g.tank.hit(0, 1302, 'Pierce Armor') > 0 && !P.dead) { g.pierced = t + 15; P.ills['Pierce Armor'] = { from: t, to: t + 15, art: 11198 }; } } }
@@ -134,9 +134,9 @@ const open = (x, z) => { let a = Math.atan2(-z, x); if (a > PI / 2) a -= 2 * PI;
     }
     function dangers(t) {
       const l = [], n = needed(t), windy = L.winds.some((q) => t > q.s - 3 && t < q.e + .3);
-      for (const q of g.shots) if (q.f !== undefined && t < q.e) for (const d of [7, 13, 20, 28]) l.push({ q: { x: q.o.x + Math.cos(q.f) * d, z: q.o.z - Math.sin(q.f) * d }, r: d * .58 + 1, bad: q.bad });
+      for (const q of g.shots) if (q.f !== undefined && t < q.e) for (const d of [7, 13, 20, 28]) l.push({ q: { x: q.o.x + Math.cos(q.f) * d, z: q.o.z - Math.sin(q.f) * d }, r: d * .58 + 1, bad: q.bad, slip: { key: q, at: q.e } });
       for (const q of L.traps) if (t > q.t + .4 && q.up === undefined) l.push({ q, r: TRAP + 1, bad: n && n.q === q ? [n.by] : [], anyhow: true });
-      if (!windy) for (const q of ice(t)) for (const r of raid.keys()) if (/ranged|healer/.test(role(r)) && r !== me) l.push({ q, r: ICE + .7, bad: [], only: r, cross: true });
+      if (!windy) for (const q of ice(t)) for (const r of raid.keys()) if (/ranged|healer/.test(role(r)) && r !== me) l.push({ q, r: ICE + .7, bad: [], only: r, cross: true, slip: false });
       return l;
     }
     function keep(x, z, m) { const d = Math.hypot(x, z) || 1, cliff = open(x, z), max = cliff ? (m ? EDGE - m : 200) : L.field(Math.atan2(-z, x)) - 3 - m; return d > max ? [x * max / d, z * max / d] : [x, z]; }

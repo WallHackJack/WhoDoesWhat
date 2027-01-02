@@ -108,7 +108,7 @@ const solid = () => REPLAY.fight.parts;
         const hands = living().filter((i) => i !== me && /Druid|Paladin|Shaman/.test(raid[i].cls)).length, order = []; for (const w of got) order.splice(Math.random() * (order.length + 1) | 0, 0, w); order.forEach((who, k) => S.cures.push({ who, t: q.t + (hands ? (g.flawless ? 1.5 : 2.2) + k * (hands > 2 ? 1.5 : hands > 1 ? 1.8 : 2.4) + Math.random() * .6 : 7 + Math.random() * 2) }));
       },
       calm(q) {
-        const t = q.t, w = S.calm = { t, e: t + 11.5, next: t + 3.5, who: -1, cut: false, on: units[MAVE].acts[units[MAVE].acts.push({ act: 'tranq', t, to: t + 11.5 }) - 1] }, tank = held().find((i) => i !== me && i !== his()), miss = !g.flawless && Math.random() < (g.random ? .35 : .15);
+        const t = q.t, w = S.calm = { t, e: t + 11.5, next: t + 3.5, who: -1, cut: false, on: units[MAVE].acts[units[MAVE].acts.push({ act: 'tranq', t, to: t + 11.5 }) - 1] }, tank = held().find((i) => i !== me && i !== his()), miss = !g.flawless && Math.random() < (g.slips ? g.often(.2) : g.random ? .35 : .15);
         w.kick = tank !== undefined && !miss ? t + 1.15 + Math.random() * .25 /* late, so the player can be first */ : t + (g.flawless ? 2.2 : 4) + Math.random() * 2.5; L.tranqs.push(w); g.asked(CALM, { to: w.kick + .1, by: [], ok: () => (w.mine ? true : null) });
       },
       bark(q) {

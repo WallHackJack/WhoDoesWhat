@@ -43,21 +43,27 @@ G.jolt = (g, k) => { const s = g.shake; if (!s || g.now - s.at > .35 || s.k <= k
 // A canvas over the fight, under the bars
 G.sheet = (id) => { const cv = document.createElement('canvas'); cv.id = id; cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; const over = document.getElementById('over'); over.parentNode.insertBefore(cv, over); return cv; };
 // The middle of what one sees of an enemy, on the screen, and how many pixels a yard is there. A tall one's head is above the screen and its feet are under the bars: what is hidden doesn't count.
+// From there it is pulled towards the middle of the screen, where the player looks: most of the way for the target, half of it for the others, so that one still tells them apart.
 G.spotter = (g, view) => (u) => {
-  const q = G.ctx && G.ctx.u[u]; if (!q) return null; const o = g.F.units[u], low = view.lift(o), tall = view.tall(o), H = innerHeight, at = (y) => view.proj(q.x, low + y, q.z), a = at(tall * .5), b = at(tall * .5 + 1), head = at(tall)[1], feet = at(0)[1]; if (!a[2]) return null;
-  return { x: a[0], y: head < H * .6 && feet > 0 ? (Math.max(head, H * .04) + Math.min(feet, H * .62)) / 2 : a[1], px: Math.min(90, Math.abs(a[1] - b[1])) };
+  const q = G.ctx && G.ctx.u[u]; if (!q) return null; const o = g.F.units[u], low = view.lift(o), tall = view.tall(o), W = innerWidth, H = innerHeight, mine = u === g.P.foe, pull = mine ? .8 : .5, at = (y) => view.proj(q.x, low + y, q.z), a = at(tall * .5), b = at(tall * .5 + 1), head = at(tall)[1], feet = at(0)[1];
+  if (!a[2]) return mine ? { x: W / 2, y: H * .35, px: H * .03 } : null; // behind the camera
+  const y = head < H * .6 && feet > 0 ? (Math.max(head, H * .04) + Math.min(feet, H * .62)) / 2 : a[1]; return { x: R.lerp(a[0], W / 2, pull), y: R.lerp(y, H * .35, pull), px: cl(Math.abs(a[1] - b[1]), H * .025, 90) };
 };
 // A blade's path: thin at both ends, white in the middle of the cut
 G.blade = (c) => (x, y, ang, len, w, from, to, col, a, bend = .12) => { if (to <= from) return; const at = (k, side) => { const s = (k - .5) * len, bow = (1 - (2 * k - 1) ** 2), off = bow * len * bend + side * w * Math.sin(Math.PI * cl((k - from) / (to - from))); return [x + Math.cos(ang) * s - Math.sin(ang) * off, y + Math.sin(ang) * s + Math.cos(ang) * off]; };
   for (const [m, ink, z] of [[1, col, a * .55], [.45, '#fff', a]]) { c.globalAlpha = z; c.fillStyle = ink; c.beginPath(); for (let i = 0; i <= 12; i++) c.lineTo(...at(from + (to - from) * i / 12, m)); for (let i = 12; i >= 0; i--) c.lineTo(...at(from + (to - from) * i / 12, -m)); c.fill(); } };
 
+// The resource bar, what is on it (combo points and the like) and the cooldown squares feel a hit too: k pixels, for a sixth of a second. Never instead of a stronger one that is still going on.
+G.nudge = () => { let at = -1e9, was = 0; return (k) => { const now = performance.now(); if (now - at < 170 && k < was) return; at = now; was = k; const a = Math.random() * 6.3, x = Math.cos(a) * k, y = Math.sin(a) * k, to = (n) => `${(x * n).toFixed(1)}px ${(y * n).toFixed(1)}px`, steps = { translate: ['0 0', to(1), to(-.7), to(.35), '0 0'] }; for (const e of document.querySelectorAll('#power, #bars .slot.watch')) { if (e.nudged) e.nudged.cancel(); e.nudged = e.animate(steps, 170); } }; };
+
 G.hits = (g, view) => {
-  const cv = G.sheet('hits'), c = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)'), spot = G.spotter(g, view), blade = G.blade(c); let list = [], W = 0, H = 0, n = 0, drew = false;
+  const cv = G.sheet('hits'), c = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)'), spot = G.spotter(g, view), blade = G.blade(c); const nudge = G.nudge(); let felt = null, list = [], W = 0, H = 0, n = 0, drew = false;
   g.hears.push((kind, o) => {
-    if (kind === 'reset' || kind === 'again') { list = []; return; }
-    if (kind === 'twin') { list = list.filter((q) => q.at !== g.now || q.name !== o.name || q.u !== o.u); return; } // blows.js has a larger one for it
+    if (kind === 'reset' || kind === 'again') { list = []; felt = null; return; }
+    const feel = (k) => { if (!felt || felt.at !== g.now || felt.k < k) felt = { at: g.now, k }; }; if (kind === 'hit' && o.name === 'Execute') feel(o.big ? 6 : 4);
+    if (kind === 'twin') { feel(6); list = list.filter((q) => q.at !== g.now || q.name !== o.name || q.u !== o.u); return; } // blows.js has a larger one for it
     if (kind !== 'hit') return; const q = G.lookOf(o, g.P.form); if (!q) return;
-    const small = AUTO.has(o.name) || SMALL.has(o.name) || CHANNELED.has(o.name); list.push({ at: g.now, u: o.u, name: o.name, kind: q[0], col: q[1], k: q[2] * (o.big ? 1.3 : 1), small, big: !!o.big, seed: ++n }); if (list.length > 24) list.shift();
+    const small = AUTO.has(o.name) || SMALL.has(o.name) || CHANNELED.has(o.name); feel(small ? o.big ? 1.6 : 1 : o.big ? 5 : 2.5); list.push({ at: g.now, u: o.u, name: o.name, kind: q[0], col: q[1], k: q[2] * (o.big ? 1.3 : 1), small, big: !!o.big, seed: ++n }); if (list.length > 24) list.shift();
     if (o.big && !small && !still.matches) G.jolt(g, .14);
   });
   const glow = (x, y, r, col, a) => { const f = c.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, '#fff'); f.addColorStop(.25, col); f.addColorStop(1, col + '00'); c.globalAlpha = a; c.fillStyle = f; c.fillRect(x - r, y - r, r * 2, r * 2); };
@@ -77,11 +83,12 @@ G.hits = (g, view) => {
     },
   };
   function draw() {
+    if (felt) { if (g.now - felt.at < .1 && !still.matches) nudge(felt.k * Math.max(.7, H / 1080)); felt = null; } // here and not as it is heard: Rewind goes through many hits at once
     if (W !== innerWidth || H !== innerHeight) { W = innerWidth; H = innerHeight; cv.width = W; cv.height = H; } if (drew) c.clearRect(0, 0, W, H); drew = false; const now = g.now; list = list.filter((q) => now - q.at < .4); if (!list.length) return; c.globalCompositeOperation = 'lighter';
     for (const q of list) {
       const s = now - q.at, at = G.ctx.u[q.u], p = spot(q.u); if (!p || s < 0 || G.sight(at.x, at.z) < .1) continue; drew = true;
-      // Far away it would be too small to notice. All of them land near the middle, never quite on the same place.
-      const px = Math.max(p.px, H * .02), wide = px * (q.small && q.kind !== 'burst' ? 1.3 : .6), x = p.x + (hash(q.seed * 5) - .5) * wide, y = p.y + (hash(q.seed * 7) - .5) * wide, m = hash(q.seed * 1.7) < .5 ? 1 : -1, lead = ease(cl(s / .07)), tail = ease(cl((s - .07) / .23));
+      // All of them land near the middle, never quite on the same place.
+      const px = p.px, wide = px * (q.small && q.kind !== 'burst' ? 1.3 : .6), x = p.x + (hash(q.seed * 5) - .5) * wide, y = p.y + (hash(q.seed * 7) - .5) * wide, m = hash(q.seed * 1.7) < .5 ? 1 : -1, lead = ease(cl(s / .07)), tail = ease(cl((s - .07) / .23));
       if (!q.small && q.kind !== 'burst' && s < .15) glow(x, y, px * (q.big ? 3 : 1.9) * q.k, q.col, (1 - s / .15) * (still.matches ? .2 : q.big ? .65 : .4));
       KINDS[q.kind](q, x, y, px, s, lead, tail, m, H * .62);
       if (!still.matches && (!q.small || q.big)) sparks(q, x, y, px, s, q.small ? 5 : q.big ? 18 : 8, (q.small ? 2 : q.big ? 4.5 : 3) * q.k, q.kind === 'shot' ? -Math.PI / 2 : undefined);

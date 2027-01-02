@@ -10,10 +10,13 @@
 //     Its text says that all threat is gone. In the log he stayed on the same tank every time, and a guide (Mobalytics) calls that part broken, so nobody loses threat here.
 //   He swings every 2.4 seconds for 3,700. Two Foglurkers come at 0:08, 1,203,540 health each and not there to be killed: every 3 seconds for 3,500 on the other tank.
 // Guesses: that a Horror may come up anywhere 20 to 50 yards from him (guides say within 50), its health in a smaller raid (as much less as there are fewer people, half at least), one Foglurker for ten raiders or for one tank alone, and the places in the practice pull.
+// Before the nerf of Dec 16 (FIRST, out of four pulls of Dec 11 and 13; his health, the Foglurkers and all times were as now): a Horror had 56,308 health and its Agony came every 2 seconds, the Wail did 2,010, the Blow 10,792, his swings 5,280.
+// On opening night, before the first nerf of Dec 10, Horrors had a third more health than that, his swings did a third more and the Wail a ninth: no log of that, and not in here.
 (function (G) {
 'use strict';
 const PI = Math.PI, TAU = PI * 2, ENC = 3338, HORROR = 'Mist-Forgotten Horror', KIN = 'Foglurker', WAIL = 'Gruesome Wail', BLOW = 'Mournful Blow', MISTS = 'Beseech the Mists', AGONY = 'Writhing Agony', MEND = 'Renewing Fog';
-const LOUD = 30, NEAR = 30, SEE = 24, HEALTH = 39416, ROUND = 43.7, SKIN = { robe: 1.25, owl: .9, leather: 1, cat: .97, mail: .84, plate: .75, bear: .38 };
+const LOUD = 30, NEAR = 30, SEE = 24, ROUND = 43.7, SKIN = { robe: 1.25, owl: .9, leather: 1, cat: .97, mail: .84, plate: .75, bear: .38 };
+const NOW = { horror: 39416, pain: 3, wail: 1030, blow: [6475, 2450] }, FIRST = { horror: 56308, pain: 2, wail: 1374, blow: [10792, 4080] }, nums = () => (G.boss && G.boss.early ? FIRST : NOW);
 // What stands in the hollow: x, z, radius. As in replay/fights/gloomlurker/fight.js. The first two are the dead trees the raid holds him at.
 const TREES = [[-7.2, 29.9, 1.4], [27.2, -20.3, 1.4], [-20.5, 41.5, 1.3], [17, -59, 1.4], [63, 18, 1.3]], FALLEN = [[28, -54], [36, -52], [43, -47], [50, -40], [56, -33], [61, -25], [63, -18]];
 const SOLID = [...TREES, ...FALLEN.flatMap(([x, z], i, l) => (l[i + 1] ? [0, .33, .66].map((k) => [x + (l[i + 1][0] - x) * k, z + (l[i + 1][1] - z) * k, 2]) : [[x, z, 1.8]])), [35, 71, 17], [-1, 73, 8], [-14, 69, 12], [-83, 33, 8], [-83, 57, 13], [-24, 56, 3.6], [-33, 57, 3], [-28, 70, 4.5], [17, 57, 1.4], [-67, 39, 1.4], [79, 55, 1.6], [-67, -77, 1.5], [-39, 49, 2.6]];
@@ -49,7 +52,7 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
 
   lap: (P, end) => ({ from: Math.max(5, end - 2 * ROUND), gap: 0 }), // two rounds: he stands about where he stood then
   prepare({ P, D, plan, me, LEN, MORE, from, laps, again, wrong, name, done, start }) {
-    const n = P.raid.length, max = Math.round(HEALTH * Math.max(.5, Math.min(1, n / 20))), kin = P.units.map((u, i) => i).filter((i) => i && P.units[i].name === KIN).slice(0, 2), old = P.units.filter((u) => u.name === HORROR), index = new Map(kin.map((i, k) => [i, k + 1])), first = kin.length + 1;
+    const n = P.raid.length, max = Math.round(nums().horror * Math.max(.5, Math.min(1, n / 20))), kin = P.units.map((u, i) => i).filter((i) => i && P.units[i].name === KIN).slice(0, 2), old = P.units.filter((u) => u.name === HORROR), index = new Map(kin.map((i, k) => [i, k + 1])), first = kin.length + 1;
     D.units = [{ ...P.units[0], to: LEN + MORE, died: false, at: again(P.units[0].at, true) }, ...kin.map((i) => ({ ...P.units[i], to: LEN + MORE, died: false, at: again(P.units[i].at, true) })), ...Array.from({ length: 3 }, () => ({ name: HORROR, max, live: true }))]; D.auras = [];
     // A tank who slipped off the tree flew, he ran after them and both came back: here the trunk held, so neither goes anywhere.
     const calm = (l, t) => { const a = l.filter((w) => w[0] <= t).pop(), off = (w) => Math.hypot(w[1] - a[1], w[2] - a[2]), then = a ? l.filter((w) => w[0] > t && w[0] < t + 14) : [], out = then.findIndex((w) => off(w) > 7), back = out < 0 ? -1 : then.findIndex((w, i) => i > out && off(w) < 7); if (back > 0) { const still = []; for (let k = t; k < then[back][0]; k += .5) still.push([k, ...a.slice(1)]); l.splice(l.indexOf(then[0]), back, ...still); } }; // a row every half second: a silent stretch is filled by the engine with a guess
@@ -57,7 +60,7 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
     { const l = D.units[0].at; for (let i = 1; i < l.length; i++) { const a = l[i - 1], w = l[i], d = Math.hypot(w[1] - a[1], w[2] - a[2]), most = 9 * Math.max(.02, w[0] - a[0]); if (d > most) l[i] = [w[0], a[1] + (w[1] - a[1]) * most / d, a[2] + (w[2] - a[2]) * most / d, ...w.slice(3)]; } } // never faster than a walk of nine yards a second, also where a round begins again
     const pools = plan.pool.slice(), horrors = (h) => h[7] > 0 && (P.units[h[7]] || {}).name === HORROR; plan.loose = !plan.hits.some(horrors); plan.pool = D.units.map((u, i) => (i ? u.max : pools[0]));
     const at = [0, ...laps], near = (t, u) => at.some((s) => Math.abs(u.from + s - t) < 1.5);
-    plan.mists = done(MISTS).map((t) => { const u = old.find((u) => near(t, u)), r = u && u.at[0]; return { t, s: start(MISTS, t), spot: r ? { x: r[1] - P.c[0], z: P.c[1] - r[2] } : null, crew: u ? [...new Set(P.hits.filter((h) => h[7] === P.units.indexOf(u) && h[1] !== me).map((h) => h[1]))] : [] }; });
+    G.sorer(plan, P, { Melee: (h) => (h[5] ? 1 : 1.43) }); plan.mists = done(MISTS).map((t) => { const u = old.find((u) => near(t, u)), r = u && u.at[0]; return { t, s: start(MISTS, t), spot: r ? { x: r[1] - P.c[0], z: P.c[1] - r[2] } : null, crew: u ? [...new Set(P.hits.filter((h) => h[7] === P.units.indexOf(u) && h[1] !== me).map((h) => h[1]))] : [] }; });
     if (plan.loose) plan.pool[0] = Math.max(1e5, plan.pool[0] - plan.mists.filter((q) => q.t < LEN).length * max); // nobody hit a Horror in it, so that was all on him
     plan.blows = done(BLOW).map((t) => ({ t })); plan.wails = wrong.filter((h) => name(h) === WAIL).map((h) => h[0]).sort((a, b) => a - b).filter((t, i, l) => !i || t - l[i - 1] > .8).map((t) => ({ t })).filter((q, i, l) => !i || q.t - l[i - 1].t > 5);
     plan.hits = plan.hits.map((h) => { const q = h.slice(); q[7] = horrors(h) ? first : index.get(h[7]) || 0; return q; });
@@ -65,7 +68,7 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
   },
 
   sim(g, { wound, wrong, thrown, living, pos, tell, any }) {
-    const R = REPLAY, { F, plan, me } = g, { units, raid } = F, boss = units[0], horrors = units.filter((u) => u.live), kin = units.filter((u) => u.name === KIN), led = G.spec.role === 'tank', away = () => g.random || led || plan.loose; // away: the log doesn't say where the Horrors come up and who goes for them
+    const R = REPLAY, N = nums(), { F, plan, me } = g, { units, raid } = F, boss = units[0], horrors = units.filter((u) => u.live), kin = units.filter((u) => u.name === KIN), led = G.spec.role === 'tank', away = () => g.random || led || plan.loose; // away: the log doesn't say where the Horrors come up and who goes for them
     if (g.how.tanks === 1) kin.slice(1).forEach((u) => { u.hide = true; });
     const up = () => horrors.filter((u) => g.up(u)), dps = (i) => /melee|ranged/.test(raid[i].role), tanks = () => living().filter((i) => raid[i].role === 'tank'), resist = () => .86 + Math.random() * .14, skin = (i) => SKIN[raid[i].body] || 1;
     const reset = () => { Object.assign(g, { mists: plan.mists.map((q) => ({ ...q })), wails: plan.wails.map((q) => ({ ...q })), blows: plan.blows.map((q) => ({ ...q })), pulses: [], loose: null, healed: 0 }); for (const u of horrors) { u.found = 0; u.crew = []; u.mend = -9; u.next = 1e9; } };
@@ -80,7 +83,7 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
       if (!best) { const [x, z] = keep(b.x * -.5, b.z * -.5, 8); best = { x, z }; } return best; };
     const rise = (q, t) => {
       const u = horrors.find((w) => !g.up(w) && (w.from > 1e8 || t > w.dies + 1.8)); if (!u) return; const p = !away() && q.spot || lie(t); g.spawn(u, { x: p.x, z: p.z, f: Math.atan2(-(g.boss.z - p.z), g.boss.x - p.x) });
-      Object.assign(u, { found: 0, mine: false, mend: -9, healAt: t + 1, next: t + 3, late: t + (g.flawless ? 3.5 : 5 + Math.random() * 1.5), crew: away() ? living().filter((i) => i !== me && dps(i)).filter((_, k) => k % 2 === 0) : q.crew, gone: { x: p.x, z: p.z } }); u.acts.push({ act: 'agony', t, to: t + 400 });
+      Object.assign(u, { found: 0, mine: false, mend: -9, healAt: t + 1, next: t + 3, late: t + (g.flawless ? 3.5 : 5 + Math.random() * (g.slips ? g.often(4) : 1.5)), crew: away() ? living().filter((i) => i !== me && dps(i)).filter((_, k) => k % 2 === 0).filter((_, k) => !k || !g.slips || Math.random() > g.often(.3)) /* some don't come along */ : q.crew, gone: { x: p.x, z: p.z } }); u.acts.push({ act: 'agony', t, to: t + 400 });
       if (!g.P.dead) { g.asked(HORROR, { to: t + 12, one: true, by: [], ok: () => (u.mine ? true : null) }); if (led) g.asked(MEND, { to: t + 11, one: true, by: [], ok: () => (!g.up(u) ? null : dist(g.boss, u.spot) > NEAR) }); }
       if (away()) u.crew.forEach((i, k) => { const m = g.mates[i], a = Math.atan2(m.z - p.z, m.x - p.x) + (k - u.crew.length / 2) * .35, r = m.melee ? 4 : 15, [x, z] = keep(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 2); m.lure = { q: { x, z, shut: false }, to: t + 60, v: 7.5 }; u.posts = u.posts || []; u.posts.push(m.lure.q); });
     };
@@ -90,7 +93,7 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
       for (const u of up()) {
         const p = u.spot; if (!u.found) { if (!g.P.dead && dist(g.P, p) < SEE - 1.5) found(u, t, me); else if (t > u.late) { const i = living().find((i) => i !== me && dist(pos(i), p) < 17); if (i !== undefined) found(u, t, i); else if (t > u.late + 9) found(u, t, u.crew.find((i) => !g.mates[i].dead) ?? me); } }
         if (dist(g.boss, p) < NEAR) { u.mend = t; if (t >= u.healAt) { u.healAt = t + 1; const n = Math.min(g.dealt[u.i], plan.pool[u.i] * .1); if (n > 1) { g.dealt[u.i] -= n; g.healed += n; tell({ u: u.i, n: Math.round(n), name: MEND, heal: true }); } } } else u.healAt = Math.max(u.healAt, t + 1);
-        if (t >= u.next) { u.next += 3; g.pulses.push({ t, x: p.x, z: p.z }); for (const i of living()) struck(i, 328 * resist(), AGONY); }
+        if (t >= u.next) { u.next += N.pain; g.pulses.push({ t, x: p.x, z: p.z }); for (const i of living()) struck(i, 328 * resist(), AGONY); }
       }
       while (g.pulses.length && t > g.pulses[0].t + 1) g.pulses.shift();
     }
@@ -99,12 +102,12 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
     // ---- what he does himself ----
     function busy(t) { return (g.mists || []).some((q) => t >= q.s && t < q.t + .2); }
     function shout(t) {
-      for (const q of g.wails) { if (!q.set && t >= q.t - .5) { q.set = true; boss.acts.push({ act: 'wail', t: q.t }); } if (!q.hit && t >= q.t) { q.hit = true; q.x = g.boss.x; q.z = g.boss.z; g.shake = { at: g.now, k: .6 }; q.who = living().filter((i) => dist(pos(i), g.boss) < LOUD); for (const i of q.who) struck(i, (i === me && g.tank ? 1030 : 1030 * skin(i)) * (.96 + Math.random() * .08), WAIL, true); } }
+      for (const q of g.wails) { if (!q.set && t >= q.t - .5) { q.set = true; boss.acts.push({ act: 'wail', t: q.t }); } if (!q.hit && t >= q.t) { q.hit = true; q.x = g.boss.x; q.z = g.boss.z; g.shake = { at: g.now, k: .6 }; q.who = living().filter((i) => dist(pos(i), g.boss) < LOUD); for (const i of q.who) struck(i, N.wail * (i === me && g.tank ? 1 : skin(i)) * (.96 + Math.random() * .08), WAIL, true); } }
       for (const q of g.blows) {
         if (!q.set && t >= q.t - .6) { q.set = true; boss.acts.push({ act: 'blow', t: q.t }); } if (q.hit || t < q.t) continue; const w = g.holder(0); if (w === undefined || w < 0 || dist(pos(w), g.boss) > 11) { q.hit = true; continue; }
         q.hit = true; q.at = { x: pos(w).x, z: pos(w).z }; g.shake = { at: g.now, k: .6 };
-        if (w === me && g.tank) { if (g.tank.hit(0, 6475, BLOW) && !g.P.dead) { const far = room(g.P, g.boss); g.asked(BLOW, { to: t + .1, one: true, by: [], ok: () => far < 4 }); if (far < 4) tell({ me: true, word: 'The tree held you', name: BLOW, big: true }); else { tell({ me: true, word: 'Nothing behind you', name: BLOW, big: true }); thrown(g.boss, far, 1.5 * Math.max(.4, far / 45)); } } }
-        else if (w !== me) { if (Math.random() < .25) { tell({ mate: w, word: 'Parry', name: BLOW }); continue; } struck(w, 2450, BLOW, true); }
+        if (w === me && g.tank) { if (g.tank.hit(0, N.blow[0], BLOW) && !g.P.dead) { const far = room(g.P, g.boss); g.asked(BLOW, { to: t + .1, one: true, by: [], ok: () => far < 4 }); if (far < 4) tell({ me: true, word: 'The tree held you', name: BLOW, big: true }); else { tell({ me: true, word: 'Nothing behind you', name: BLOW, big: true }); thrown(g.boss, far, 1.5 * Math.max(.4, far / 45)); } } }
+        else if (w !== me) { if (Math.random() < .25) { tell({ mate: w, word: 'Parry', name: BLOW }); continue; } struck(w, N.blow[1], BLOW, true); }
       }
     }
     // How far a blow can throw somebody before something stops them
@@ -173,4 +176,5 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
     return { draw, reach };
   },
 };
+G.twin('gloomlurker', { steady: true, tank: { ...G.BOSSES.gloomlurker.tank, blows: { 'Old Gloomlurker': { every: 2.4, n: 5285 }, [KIN]: { every: 3, n: 3500 } } } });
 })(globalThis.GAME = globalThis.GAME || {});

@@ -24,9 +24,9 @@ G.healing = (g, s, rules, plain) => {
   // What goes by how the raid plays (g.flawless, g.random), which can be changed in the middle of a fight: H.settle works it out again
   let rows = [], each = 0, fit = 1;
   const settle = () => {
-  const LIVE = typeof G.boss.live === 'function' ? G.boss.live(g.calm) : G.boss.live; rows = (plan.hurt || []).filter((r) => r[2] > 0 && r[1] !== me && !(LIVE && LIVE.test(S[r[3]])) && !(g.flawless && AVOID && AVOID.test(S[r[3]]))).sort((a, b) => a[0] - b[0]);
+  const LIVE = typeof G.boss.live === 'function' ? G.boss.live(g.calm) : G.boss.live; rows = (plan.hurt || []).filter((r) => r[2] > 0 && r[1] !== me && !(LIVE && LIVE.test(S[r[3]])) && !((g.flawless || g.slips) && AVOID && AVOID.test(S[r[3]]))).sort((a, b) => a[0] - b[0]);
   // What the fight does to the raid in a second, and what each of the others can give for it
-  const LEN = plan.len || 1, real = (g.flawless ? SURE ? plan.hurt.filter((r) => SURE.test(S[r[3]])).concat(rows) : rows : plan.hurt || []).filter((r) => r[0] < LEN && r[1] !== me), sum = (f) => real.reduce((n, r) => n + (f(r[1]) ? r[2] : 0), 0) / LEN;
+  const LEN = plan.len || 1, real = (g.flawless || g.slips ? SURE ? plan.hurt.filter((r) => SURE.test(S[r[3]])).concat(rows) : rows : plan.hurt || []).filter((r) => r[0] < LEN && r[1] !== me), sum = (f) => real.reduce((n, r) => n + (f(r[1]) ? r[2] : 0), 0) / LEN;
   const MORE = G.boss.unseen || {} /* what the game does a second that no row tells of */, tanks = Math.max(1, sum(held) + (MORE.tanks || 0)), rest = sum((i) => !held(i)) + (MORE.rest || 0); fit = Math.min(1, FIT * Math.max(2, plan.had || 2) / (tanks + rest)); const share = (tanks + rest) / (healers.length + 1) * fit * SPARE * Math.max(1, 1 / (plan.thin || 1)) /* more healers than the log had can do more than it took then */; each = plain ? MOST : Math.min(MOST, share); g.need = { tanks, rest, each, fit };
   };
   // own: what falls on whoever has the boss: his blows, and whatever hit tanks nine times out of ten

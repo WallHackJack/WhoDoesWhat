@@ -12,11 +12,15 @@
 //   Her blows on the tank: one every 2 seconds, 5,000 before armor, 1,500 to 2,000 after. The tank's only: her blows and the Bolt's first hit (shadow).
 // Guesses: that puddles stay to the end of the fight (43 seconds were seen), how close a soul has to come (4 yards), who stuns the souls and when, that a stun holds half as long each time, how long a lost mind lasts (8 seconds), what she does without a tank,
 //   how many souls and curses there are in a raid of another size (as many for each raider), and all places in the practice pull.
+// Before the nerf of Dec 16 (FIRST, out of two pulls of Dec 13 and four of Dec 15, which was halfway): 4,488,750 health instead of 3,588,543, souls 27,219 (34,023 on Dec 13, which nobody got through: all four pulls of Dec 15 did). Haunt came every 27 to 30 seconds, Shriek every 13, the Bolt every 23 and it left 25 seconds, not 15; Tortured Mind fell on a third of the raid for 2,500.
+// Our picks: souls have as much less health as the raid does less than 1,000 damage a second for each raider (that guild did 470 to one enemy, and its blows hit several souls at once, which the game's don't), or nobody could stop them; all damage dealers go for souls; and tanks take turns, one Bolt each.
+// Blows, Haunt, Shriek, Bolt, puddles, Malady and the tethers themselves were as now.
 (function (G) {
 'use strict';
-const PI = Math.PI, TAU = PI * 2, ENC = 3346, CX = -2, CZ = 27, RIM = 95, HX = -1, HZ = 20.5 /* where she holds them from */, SOULS = [5, 8, 10], AT = [.3, .2, .1], FULL = .4, SOUL = 9258;
+const PI = Math.PI, TAU = PI * 2, ENC = 3346, CX = -2, CZ = 27, RIM = 95, HX = -1, HZ = 20.5 /* where she holds them from */, SOULS = [5, 8, 10], AT = [.3, .2, .1], FULL = .4;
 const BURST = 8, POOL = 7, FEAR = 6, WALK = 3.7, YOU = .4, CAST = 3, RIP = 5, HOLD = 30, BOLT = 'Shrouding Bolt', TETHER = 'Soul Tether', MIND = 'Tortured Mind', FRIGHT = 'Aura of Fear', OUT = 'Fractured Soul', VENT = 'Shadow Vent'; // YOU: how often she takes the player's soul too
 const LONG = { [BOLT]: 1.5, Shriek: 2, Haunt: 1.5, [MIND]: .4 }, AGAIN = { [BOLT]: [25, 29], Shriek: [18, 20], Haunt: [42, 48], [MIND]: [50, 54] };
+const NOW = { max: 3588543, soul: 9258, again: AGAIN, shroud: 15, mind: 1800, minds: 1 / 4 }, FIRST_WEEK = { max: 4488750, soul: 27219, pace: 1000, again: { ...AGAIN, [BOLT]: [21, 25], Shriek: [12, 14.5], Haunt: [26.5, 30] }, shroud: 25, mind: 2500, minds: .35 }, nums = () => (G.boss && G.boss.early ? FIRST_WEEK : NOW);
 // Seconds after the start and after each tether at which each comes first
 const FIRST = [{ [BOLT]: 3.2, Shriek: 7.5, [MIND]: 16, Haunt: 19 }, { [MIND]: 0, Haunt: .8, [BOLT]: 6.7, Shriek: 10.2 }, { [BOLT]: 0, Haunt: 2.1, [MIND]: 9.4, Shriek: 11 }, { Shriek: 0, Haunt: 8.2, [MIND]: 15.5, [BOLT]: 17.5 }];
 const KICKS = /^(Kick|Pummel|Shield Bash|Skull Bash|Counterspell|Earth Shock|Wind Shear|Silence|Spell Lock|Rebuke|Bash)$/, CURES = /^Remove (Lesser )?Curse$/;
@@ -51,25 +55,26 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
     plan.parts = { P: [], T: tethers }; for (let k = 0, a = 0; k <= tethers.length; k++) { const b = tethers[k] ? tethers[k].a : end; if (b - a > 4 || !k) plan.parts.P[k] = { a, b }; a = tethers[k] ? tethers[k].b : end; }
     plan.rips = tethers.map((q) => P.auras.filter((a) => a[1] === 'Soul Rip' && a[2] > q.a && a[2] < q.b).map((a) => a[0]));
     const n = Math.max(5, P.raid.length), many = SOULS.map((k) => Math.max(2, Math.round(k * n / 20))); plan.many = many;
-    if (!P.units.some((u, i) => i && /Fragmented Soul/.test(u.name))) plan.pool[0] -= many.reduce((a, b) => a + b, 0) * SOUL; // nobody hit a soul in it, so that was all on her
-    D.units = [{ ...P.units[0], to: LEN + MORE, died: false, at: again(P.units[0].at, true) }, ...Array.from({ length: many[2] + 2 }, () => ({ name: 'Fragmented Soul', max: SOUL, live: true }))]; D.auras = [];
+    if (!P.units.some((u, i) => i && /Fragmented Soul/.test(u.name))) plan.pool[0] -= many.reduce((a, b) => a + b, 0) * NOW.soul * G.stout(P); // nobody hit a soul in it, so that was all on her
+    const N = nums(), each = plan.hits.reduce((s, h) => s + (h[0] < LEN ? h[2] : 0), 0) / LEN / Math.max(1, n - 1), soul = Math.max(NOW.soul, Math.round(N.soul * (N.pace ? Math.min(1, each / N.pace) : 1)));
+    D.units = [{ ...P.units[0], to: LEN + MORE, died: false, at: again(P.units[0].at, true) }, ...Array.from({ length: many[2] + 2 }, () => ({ name: 'Fragmented Soul', max: soul, live: true }))]; D.auras = [];
     plan.hits = plan.hits.map((h) => { const q = h.slice(); q[7] = h[7] && /Fragmented Soul/.test((P.units[h[7]] || {}).name) ? 1 : 0; return q; });
     return /^(Shrouding Bolt|Haunt|Shriek|Tortured Mind|Soul Tether|Soul Rip|Fractured Soul|Shadow Vent|Aura of Fear|Malady|Soul Vigor|Soul Siphon|Cause Insanity|Fragmented Soul|Summon .*)$/;
   },
 
   sim(g, { wound, wrong, living, pos, tell, any }) {
-    const R = REPLAY, { cl, ease, lerp } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], souls = units.filter((u) => u.live), all = raid.map((_, i) => i), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .74 + Math.random() * .26, up = () => souls.filter((u) => g.up(u)), dps = (i) => /melee|ranged/.test(raid[i].role);
-    const trail = souls.map((u) => ({ x: u.g.x.slice(), z: u.g.z.slice() })), claws = (a) => /^claw/.test(a.act), vigor = () => 1 + .02 * g.born, MANY = Math.ceil(raid.length / 2), MINDS = Math.max(1, Math.round(raid.length / 4));
+    const R = REPLAY, N = nums(), { cl, ease, lerp } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], souls = units.filter((u) => u.live), all = raid.map((_, i) => i), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .74 + Math.random() * .26, up = () => souls.filter((u) => g.up(u)), dps = (i) => /melee|ranged/.test(raid[i].role);
+    const trail = souls.map((u) => ({ x: u.g.x.slice(), z: u.g.z.slice() })), claws = (a) => /^claw/.test(a.act), vigor = () => 1 + .02 * g.born, MANY = Math.ceil(raid.length / 2), MINDS = Math.max(1, Math.round(raid.length * N.minds));
     const mixed = (l) => { const o = l.slice(); for (let i = o.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [o[i], o[k]] = [o[k], o[i]]; } return o; };
     let ids = 0;
     const reset = () => {
-      Object.assign(g, { part: { kind: 'P', k: 0, s: 0 }, nth: 0, spell: null, idle: 0, due: { ...FIRST[0] }, tether: null, rips: [], pools: [], born: 0, malady: null, haunts: [], bolts: [], shrieks: [], minds: {}, dread: {}, silence: -9, lostMinds: {}, loose: null, seats: raid.map(() => ({ x: 0, z: 0, k: -1 })), shroud: {}, vent: 0 });
+      Object.assign(g, { part: { kind: 'P', k: 0, s: 0 }, nth: 0, spell: null, idle: 0, due: { ...FIRST[0] }, tether: null, rips: [], pools: [], born: 0, malady: null, haunts: [], bolts: [], shrieks: [], minds: {}, dread: {}, silence: -9, lostMinds: {}, loose: null, seats: raid.map(() => ({ x: 0, z: 0, k: -1 })), shroud: {}, relief: null, vent: 0 });
       souls.forEach((u, i) => { u.g.x.set ? (u.g.x.set(trail[i].x), u.g.z.set(trail[i].z)) : 0; u.still = 0; u.stuns = 0; u.nap = 1e9; u.called = u.tone = undefined; }); delete g.P.held; ids = 0;
     };
 
     // ---- whom, where, when ----
     // The tank she is on: the nearest one alive, the player too if they are one
-    const tank = () => { if (g.tank) return g.holder(0); const l = living().filter((i) => raid[i].role === 'tank'); return l.length ? l.reduce((m, i) => (dist(pos(i), g.boss) < dist(pos(m), g.boss) ? i : m)) : -1; };
+    const fresh = (i) => !(g.shroud[i] && g.shroud[i].to > g.t), tank = () => { if (g.tank) return g.holder(0); let l = living().filter((i) => raid[i].role === 'tank'); if (N.pace && l.some(fresh)) l = l.filter(fresh); return l.length ? l.reduce((m, i) => (dist(pos(i), g.boss) < dist(pos(m), g.boss) ? i : m)) : -1; };
     // Real harm to a teammate, whatever the log says
     const worn = (i, n, by) => { const m = g.mates[i]; if (m.dead) return; if (g.H) return g.H.hurt(i, n, by); m.hurt += n * .6 / raid[i].max; if (m.hurt >= 1) m.dead = { t: g.t, kept: true }; };
     const struck = (i, n, by, big = true) => { const k = n * soak(); if (i === me) return wound(k, by, big); const m = g.mates[i]; if (m.dead) return; if (g.H) return g.H.hurt(i, k, by); if (big) tell({ mate: i, n: Math.round(k), name: by, big }); if (raid[i].role !== 'tank') m.hurt = Math.min(g.flawless ? .6 : g.random ? .97 : .4, m.hurt + k / raid[i].max); };
@@ -85,26 +90,26 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
     function cast(t) {
       const c = g.spell; if (c && t >= c.to) { g.spell = null; g.idle = t + .4; if (!c.cut) went(c, t); } if (g.spell || g.tether || t < g.idle || g.loose) return;
       if (g.nth < 3 && g.life(boss) <= AT[g.nth]) return begin(t);
-      const n = Object.keys(LONG).filter((k) => t >= g.due[k]).sort((a, b) => g.due[a] - g.due[b])[0]; if (!n) return; const [a, b] = AGAIN[n]; g.due[n] = t + a + Math.random() * (b - a);
+      const n = Object.keys(LONG).filter((k) => t >= g.due[k]).sort((a, b) => g.due[a] - g.due[b])[0]; if (!n) return; const [a, b] = N.again[n]; g.due[n] = t + a + Math.random() * (b - a);
       const q = g.spell = { name: n, s: t, to: t + LONG[n], t: t + LONG[n] };
       if (n === BOLT) { q.who = tank(); g.bolts.push(q); boss.acts.push({ act: 'bolt', t: q.t - .3 }); const w = q.who, p = w >= 0 && pos(w); if (p && w !== me && dist(g.P, p) < 11 && !g.P.dead) g.asked(BOLT, { to: q.t + .1, one: true }); }
       if (n === 'Haunt') { g.haunts.push(q); boss.acts.push({ act: 'haunt', t: q.t }); }
       if (n === MIND) { q.quiet = true; boss.acts.push({ act: 'whisper', t: q.t }); }
-      if (n === 'Shriek') { g.shrieks.push(q); boss.acts.push(q.act = { act: 'wail', t, to: q.to }); const kickers = living().filter((i) => i !== me && dps(i) && /Rogue|Warrior|Mage|Shaman/.test(raid[i].cls)); q.kick = !g.random || g.flawless || Math.random() < .67 ? (kickers.length || !g.random ? t + 1.7 + Math.random() * .2 /* the player first */ : 0) : 0; g.asked('Shriek', { to: q.to + .1, ok: () => (q.mine ? true : null) }); }
+      if (n === 'Shriek') { g.shrieks.push(q); boss.acts.push(q.act = { act: 'wail', t, to: q.to }); const kickers = living().filter((i) => i !== me && dps(i) && /Rogue|Warrior|Mage|Shaman/.test(raid[i].cls)); q.kick = !g.astray || Math.random() > (g.slips ? g.often(.2) : .33) ? (kickers.length || !g.random ? t + 1.7 + Math.random() * .2 /* the player first */ : 0) : 0; g.asked('Shriek', { to: q.to + .1, ok: () => (q.mine ? true : null) }); }
     }
     const cut = (mine) => { const q = g.spell; if (!q || q.name !== 'Shriek' || q.cut) return false; q.cut = true; q.mine = mine; q.to = q.act.to = g.t; tell({ u: 0, word: 'Interrupted', name: 'Shriek', mine }); return true; };
     function went(q, t) {
       const v = vigor(), l = living();
       if (q.name === BOLT) { let i = q.who; if (!l.includes(i)) i = tank(); if (i < 0) i = l.reduce((m, k) => (dist(pos(k), g.boss) < dist(pos(m), g.boss) ? k : m), l[0]); if (i === undefined) return; q.path = [i]; let n = 6500 * v;
         for (let k = 0; k < 2; k++) { const p = pos(i), next = l.filter((j) => !q.path.includes(j) && dist(pos(j), p) < 10).sort((a, b) => dist(pos(a), p) - dist(pos(b), p))[0]; if (next === undefined) break; q.path.push(i = next); }
-        q.at = q.path.map((i) => ({ x: pos(i).x, z: pos(i).z })); q.path.forEach((i, k) => { const w = g.shroud[i], more = w && w.to > t ? w.n : 0; if (!k) g.shroud[i] = { n: more + 1, to: t + 15 }; struck(i, n * (k ? 1 : 1 + more), BOLT); if (!k && i === me) g.P.ills[BOLT] = { from: t, to: t + 15, art: 11661, bare: true }; n *= .4; }); }
+        q.at = q.path.map((i) => ({ x: pos(i).x, z: pos(i).z })); q.path.forEach((i, k) => { const w = g.shroud[i], more = w && w.to > t ? w.n : 0; if (!k) g.shroud[i] = { n: more + 1, to: t + N.shroud }; struck(i, n * (k ? 1 : 1 + more), BOLT); if (!k && i === me) g.P.ills[BOLT] = { from: t, to: t + N.shroud, art: 11661, bare: true }; n *= .4; }); if (N.pace && g.tank) { const h = q.path[0], o = g.tanks().find((k) => k !== me && fresh(k)); if (h === me && o !== undefined) g.relief = { t: t + 1.5, who: o }; else if (h !== me && raid[h].role === 'tank' && fresh(me)) g.relief = { t: t + 1.5, who: me }; } }
       if (q.name === 'Haunt') { q.n = 0; q.next = t + 1; q.ghosts = []; g.shake = { at: g.now, k: .5 }; }
       if (q.name === MIND) { const got = mixed(l.filter((i) => i !== me)).slice(0, MINDS); if (l.includes(me) && !g.lucky && Math.random() < Math.max(.3, MINDS / raid.length)) got[0] = me; const cure = l.filter((i) => i !== me && /Mage|Druid/.test(raid[i].cls));
-        for (const i of got) { struck(i, 1800 * v, MIND); g.minds[i] = { from: t, to: t + 12, free: cure.length ? t + 2 + Math.random() * 6 : 1e9 }; if (i === me && !g.P.dead) g.P.ills[MIND] = { from: t, to: t + 12.1, art: 6215, bare: true }; } }
+        for (const i of got) { struck(i, N.mind * v, MIND); g.minds[i] = { from: t, to: t + 12, free: cure.length ? t + 2 + Math.random() * 6 : 1e9 }; if (i === me && !g.P.dead) g.P.ills[MIND] = { from: t, to: t + 12.1, art: 6215, bare: true }; } }
       if (q.name === 'Shriek') { g.shake = { at: g.now, k: .9 }; g.silence = t + 6; for (const i of l) struck(i, 2800, 'Shriek'); if (!g.P.dead) { g.P.ills.Silenced = { from: t, to: t + 6, art: 1269546, bare: true }; if (g.stop) g.stop(); } }
     }
     function after(t) {
-      const l = living();
+      const l = living(), r = g.relief; if (r && t >= r.t && !g.tether) { g.relief = null; if (l.includes(r.who) && g.holder(0) !== r.who) { g.tank.swap(0, r.who); g.tank.give(0, r.who, 30); /* and stays until the next Bolt */ if (r.who === me) tell({ me: true, word: 'She is yours again', name: 'Taunt', big: true }); else tell({ mate: r.who, word: 'Taunt', name: 'Taunt', big: true }); } }
       for (const q of g.haunts) if (q.next && t >= q.next && q.n < 5) { q.n++; q.next += 1; const got = mixed(g.targets()).slice(0, MANY); for (const i of got) { struck(i, 690 * vigor(), 'Haunt', false); q.ghosts.push({ t, i, side: (Math.random() - .5) * 9 }); } }
       const q = g.spell; if (q && q.name === 'Shriek' && q.kick && t >= q.kick) cut(false);
       for (const i in g.minds) { const m = g.minds[i]; if (!l.includes(+i)) { delete g.minds[i]; continue; } if (t >= m.free) { cure(+i); continue; } if (t >= m.to) { delete g.minds[i]; g.lostMinds[i] = t + 8; if (+i === me) { delete g.P.ills[MIND]; g.P.held = { to: t + 8, why: "You can't do that while charmed" }; g.P.ills['Cause Insanity'] = { from: t, to: t + 8, art: 6215, bare: true }; tell({ me: true, word: 'Charmed', name: 'Cause Insanity', big: true }); } else g.mates[i].root = t + 8; } }
@@ -121,14 +126,14 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
       const n = plan.many[q.k], l = living(), hold = tank(), log = !g.random && (plan.rips[q.k] || []).filter((i) => l.includes(i)), pool = mixed(l.filter((i) => i !== me && raid[i].role !== 'tank')), got = log && log.length ? log : pool.slice(0, n); if (!(log && log.length) && l.includes(me) && hold !== me && !g.lucky && Math.random() < YOU) got[0] = me;
       const taken = [], out = (i) => { // a place far out where nobody is, not too far to run to
         const p = pos(i); let best = null, top = -1e9; for (let k = 0; k < 60; k++) { const a = Math.random() * TAU, r = 30 + Math.random() * 24, x = HX + Math.cos(a) * r, z = HZ - Math.sin(a) * r, [X, Z] = keep(x, z, 3), s = { x: X, z: Z }, run = dist(p, s); if (run > 37) continue; const free = Math.min(13, ...taken.map((w) => dist(w, s)), ...l.filter((j) => !got.includes(j)).map((j) => dist(pos(j), s)), ...g.pools.map((w) => dist(w, s) + 1)), v = free * 3 + dist(s, { x: HX, z: HZ }) * .35 - run * .1; if (v > top) { top = v; best = s; } } best = best || p; taken.push(best); return best; };
-      for (const i of got) { if (i !== me) { cure(i); g.mates[i].root = Math.min(g.mates[i].root, t); delete g.lostMinds[i]; } /* nobody who has to run out loses their mind meanwhile */ const w = { id: ids++, i, s: t, to: t + RIP, lazy: g.random && !g.flawless && i !== me && Math.random() < .1 }; g.rips.push(w); if (i === me) { g.P.ills['Soul Rip'] = { from: t, to: t + RIP, art: 1286299 }; tell({ me: true, word: 'Soul Rip: run out', name: 'Soul Rip', big: true }); g.asked('Soul Rip', { to: t + RIP + .1, ok: () => (w.done ? !w.bad : null) }); } else if (!w.lazy) g.mates[i].lure = { q: out(i), to: t + RIP }; }
+      for (const i of got) { if (i !== me) { cure(i); g.mates[i].root = Math.min(g.mates[i].root, t); delete g.lostMinds[i]; } /* nobody who has to run out loses their mind meanwhile */ const w = { id: ids++, i, s: t, to: t + RIP, lazy: g.astray && i !== me && Math.random() < g.often(.1) }; g.rips.push(w); if (i === me) { g.P.ills['Soul Rip'] = { from: t, to: t + RIP, art: 1286299 }; tell({ me: true, word: 'Soul Rip: run out', name: 'Soul Rip', big: true }); g.asked('Soul Rip', { to: t + RIP + .1, ok: () => (w.done ? !w.bad : null) }); } else if (!w.lazy) g.mates[i].lure = { q: out(i), to: t + RIP }; }
       if (!got.includes(me) && !g.P.dead && got.some((i) => dist(pos(i), g.P) < BURST + 2)) g.asked(OUT, { to: t + RIP + .2, one: true });
     }
     function bursts(t) {
       for (const w of g.rips) { if (w.done || t < w.to) continue; w.done = true; const l = living(); if (!l.includes(w.i)) continue; const { x, z } = pos(w.i), near = l.filter((i) => dist(pos(i), { x, z }) < BURST); w.x = x; w.z = z;
         for (const i of near) { if (i !== me && w.i === me) { w.bad = true; wrong(i, 2100 * vigor() / raid[i].max, OUT, true); } else struck(i, 2100 * vigor(), OUT); } if (w.i === me && g.rips.some((o) => o !== w && o.to === w.to && dist(pos(o.i), { x, z }) < BURST)) w.bad = true;
         g.born++; const u = souls.find((q) => !g.up(q) && (q.from > 1e8 || t > q.dies + 1.8)); g.pools.push({ x, z, from: t + 3, n: g.pools.length });
-        if (u) { g.spawn(u, { x, z, f: Math.atan2(-(HZ - z), HX - x) }); u.called = raid[w.i].name; u.tone = raid[w.i].color; u.acts.push({ act: 'born', t }); u.still = t + .8; u.stuns = 0; u.nap = Math.random() < (g.flawless ? .95 : .8) ? t + (g.flawless ? 60 : 1.5 + Math.random() * 6.5) : 1e9; const k = Math.max(0, Math.floor((t + 1) * 20) - 40); for (let i = k; i < Math.min(k + 46, u.g.x.length); i++) { u.g.x[i] = x; u.g.z[i] = z; } } }
+        if (u) { g.spawn(u, { x, z, f: Math.atan2(-(HZ - z), HX - x) }); u.called = raid[w.i].name; u.tone = raid[w.i].color; u.acts.push({ act: 'born', t }); u.still = t + .8; u.stuns = 0; const quick = g.flawless || g.slips && Math.random() > g.often(.3); u.nap = Math.random() < (quick ? .95 : .8) ? t + (quick ? 60 : 1.5 + Math.random() * 6.5) : 1e9; const k = Math.max(0, Math.floor((t + 1) * 20) - 40); for (let i = k; i < Math.min(k + 46, u.g.x.length); i++) { u.g.x[i] = x; u.g.z[i] = z; } } }
     }
     const eaten = (l) => (l.length > 2 ? `${l.length} souls consumed` : `${l.map((u) => (u.called === 'You' ? 'Your' : u.called + "'s")).join(' and ')} soul${l.length > 1 ? 's' : ''} consumed`);
     function sick(n, t, whose) { const m = g.malady; g.malady = { whose, n: (m && m.to > t ? m.n : 0) + n, to: t + 5.05, next: m && m.to > t ? m.next : t + 1 }; if (!g.P.dead) g.P.ills.Malady = { from: t, to: t + 5, art: 1270427, bare: true }; g.shake = { at: g.now, k: 1 }; }
@@ -175,13 +180,13 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
     // Two of three go for the souls, whichever is nearest to her first; all of them if there are many or one is nearly there.
     function aims(i, w, t) {
       if (g.lostMinds[i] > t || g.P.fled && i === me) return -1; if (!dps(i)) return 0; const l = up().filter((u) => t > u.from + .8).sort((a, b) => dist(a.spot, g.boss) - dist(b.spot, g.boss)); if (!l.length) return 0;
-      if (i % 3 === 1 && l.length < 4 && dist(l[0].spot, g.boss) > 16) return 0; return (l[i % 3 ? 1 : 0] || l[0]).i;
+      if (!N.pace && i % 3 === 1 && l.length < 4 && dist(l[0].spot, g.boss) > 16) return 0; return (l[N.pace ? (i % 3 || dist(l[0].spot, g.boss) < 9 ? 0 : 1) : i % 3 ? 1 : 0] || l[0]).i;
     }
     // The court's wall
     function keep(x, z, m) { const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz), max = RIM - 2 - m; return d > max ? [CX + dx * max / d, CZ + dz * max / d] : [x, z]; }
-    const dangers = (t) => { const l = g.pools.filter((v) => t > v.from - 2.6).map((v) => ({ q: v, r: POOL + .5, bad: [], anyhow: true, cross: true, dare: t < v.from ? { key: 'p' + v.n, at: v.from } : { soak: 515 } })); if (g.tether && t > g.tether.s + .5) l.push({ q: g.boss, r: FEAR + .8, bad: [], anyhow: true }); for (const w of g.rips) if (!w.done && w.i !== me && !w.lazy) for (const i of all) if (i !== me && i !== w.i && dist(pos(i), pos(w.i)) < BURST + 3) l.push({ q: pos(w.i), r: BURST + .7, bad: [], only: i }); return l; };
+    const dangers = (t) => { const l = g.pools.filter((v) => t > v.from - 2.6).map((v) => ({ q: v, r: POOL + .5, bad: [], anyhow: true, cross: true, dare: t < v.from ? { key: 'p' + v.n, at: v.from } : { soak: 515 } })); if (g.tether && t > g.tether.s + .5) l.push({ q: g.boss, r: FEAR + .8, bad: [], anyhow: true }); for (const w of g.rips) if (!w.done && w.i !== me && !w.lazy) for (const i of all) if (i !== me && i !== w.i && dist(pos(i), pos(w.i)) < BURST + 3) l.push({ q: pos(w.i), r: BURST + .7, bad: [], only: i, slip: { key: w } }); return l; };
     const calmed = () => { g.rips = []; g.spell = g.tether = g.malady = null; g.minds = {}; g.haunts = []; g.bolts = []; g.shrieks = []; g.pools = []; g.silence = -9; };
-    return { reset, where, tick, keep, aims, dangers, seat, holds: () => !!g.tether, home: (u, t) => F.at(boss.g, clock(t)), stun: daze, from: (name) => (name === 'Malady' && g.malady ? (g.malady.whose === 'You' ? 'Your soul' : `${g.malady.whose}'s soul`) : ''), life: () => FULL * cl(1 - g.dealt[0] / (plan.pool[0] || 1)), drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, size: (u) => (u.i ? 5 : 8.5), lit: () => new Set(g.rips.filter((w) => !w.done).map((w) => w.i)), won: calmed, busy: (t) => t < g.silence, resting: () => !!g.tether,
+    return { reset, where, tick, keep, aims, dangers, seat, swapped: () => !!g.tank && !fresh(me) && g.holder(0) !== me, holds: () => !!g.tether, home: (u, t) => F.at(boss.g, clock(t)), stun: daze, from: (name) => (name === 'Malady' && g.malady ? (g.malady.whose === 'You' ? 'Your soul' : `${g.malady.whose}'s soul`) : ''), life: () => FULL * cl(1 - g.dealt[0] / (plan.pool[0] || 1)), drag: () => null, away: () => false, up: () => false, minor: () => false, takes: () => 1, size: (u) => (u.i ? 5 : 8.5), lit: () => new Set(g.rips.filter((w) => !w.done).map((w) => w.i)), won: calmed, busy: (t) => t < g.silence, resting: () => !!g.tether,
       mute: (a) => g.t < g.silence && g.kind(a) === 'mana' && g.cost(a) > 0,
       edge: (x, z) => { const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz); return d > RIM - 9 ? [dx / d, dz / d] : null; },
       ill: (i) => (i === me) ? [] /* theirs are in P.ills */ : [...(g.rips.some((w) => w.i === i && !w.done) ? [1286299] : []), ...(g.minds[i] ? [6215] : [])],
@@ -231,4 +236,5 @@ const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () =>
     return { draw, reach };
   },
 };
+G.twin('kathris', { stout: [NOW.max, FIRST_WEEK.max] });
 })(globalThis.GAME = globalThis.GAME || {});
