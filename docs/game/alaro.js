@@ -13,13 +13,18 @@
 // Guesses: that the tornado turns round after 5.5 seconds, who picks up what and when, how fast the enemies walk, what a Druid of the Claw does before it goes Berserk (2,600), that Prismatic Affliction comes again every 60 seconds, that the Huntresses wait on both sides, all places.
 // Left out: that Crystallize makes him take 25% more Fire damage, and that the tornado takes healing off those it has.
 // A raid of ten has enemies with as much less health as it does less damage, and the white bear half as much.
+// Before the nerf (FIRST_WEEK, out of a dozen pulls of Dec 13 to 17: this fight got its nerf only on Dec 18): Ala'ro 328,647 health, the Elder 1,428,900, the Huntresses 314,358 each. A quarter more in every blow of the Huntresses, a third more in his, 1,099 from a Sentinel.
+// Moonfire 2,366 and then 1,288 each time, the Cyclone every 23 seconds, Prismatic Affliction every 47, Bloom and Wither on one more, a Glaive jumps on twice as often.
+// Out of Blizzard's notes alone: the Enfeeble (half as much again) and the health of a Druid of the Claw (46,290). The raid the logs are of never won it then.
 (function (G) {
 'use strict';
-const PI = Math.PI, TAU = PI * 2, ENC = 3342, BEAR = 262918, LAID = .3045, WHOLE = .985, HELD = .95, GAIN = .0076, MINE = .2; // GAIN: what all healers together give Ala'ro a second. MINE: how much of that is left to a healer who plays
+const PI = Math.PI, TAU = PI * 2, ENC = 3342, LAID = .3045, WHOLE = .985, HELD = .95, GAIN = .0076, MINE = .2; // GAIN: what all healers together give Ala'ro a second. MINE: how much of that is left to a healer who plays
 const ELDER = 'Elder Minderel', HUNT = ['Huntress Aelandra', 'Huntress Sylandris'], GUARD = 'Blackthorne Sentinel', TALON = 'Druid of the Talon', CLAW = 'Druid of the Claw';
-const LOG = 1944839, HP = { [ELDER]: 914496, hunt: 251486, [GUARD]: 8700, [TALON]: 18516, [CLAW]: 27774 }, YOU = .3; // YOU: how often what picks anybody picks the player
+const NOW = { bear: 262918, hp: { [ELDER]: 914496, hunt: 251486, [GUARD]: 8700, [TALON]: 18516, [CLAW]: 27774 }, swing: 3793, girl: 2950, guard: 675, moon: [1330, 842], storm: 43.8, prism: 60, ill: 4, weak: 2340, leaps: [1, 2] };
+const FIRST_WEEK = { bear: 328647, hp: { [ELDER]: 1428900, hunt: 314358, [GUARD]: 8700, [TALON]: 18516, [CLAW]: 46290 }, swing: 5060, girl: 3690, guard: 1125, moon: [2360, 1288], storm: 23.1, prism: 47, ill: 5, weak: 3600, leaps: [2, 4] }, nums = () => (G.boss && G.boss.early ? FIRST_WEEK : NOW);
+const LOG = 1944839, YOU = .3; // YOU: how often what picks anybody picks the player
 const SPOT = [{ x: -9, z: -5 }, { x: -15, z: -34 }, { x: -15, z: 25 }], ISLES = [[31.1, -48.3], [23.1, 44.4]], SIDES = [[-38, -46], [-42, 40]], CAVES = [[-56, -34], [-58, 30]], MID = { x: 3, z: -4 }, POST = { x: -20, z: -8 }; // where the Elder and the Huntresses are held, where the others come from, and the tank's place later
-const RAGE = 12.5, RAYS = 5, TWIST = 3.6, OUT = 5.5, WAVES = { [GUARD]: [26.5, 20], [TALON]: [35.7, 30.8], [CLAW]: [65.4, 60.4] }, FIRST = { frost: 3.7, moon: 13.5, storm: 15, fairy: 18, prism: 54 }, AGAIN = { frost: 43, moon: 25.4, storm: 43.8, fairy: 33.5, prism: 60 };
+const RAGE = 12.5, RAYS = 5, TWIST = 3.6, OUT = 5.5, WAVES = { [GUARD]: [26.5, 20], [TALON]: [35.7, 30.8], [CLAW]: [65.4, 60.4] }, FIRST = { frost: 3.7, moon: 13.5, storm: 15, fairy: 18, prism: 54 }, AGAIN = { frost: 43, moon: 25.4, fairy: 33.5 };
 const KICKS = /^(Kick|Pummel|Shield Bash|Skull Bash|Counterspell|Earth Shock|Wind Shear|Silence|Spell Lock|Rebuke|Bash|Feral Charge|Silencing Shot|Arcane Torrent)$/, CURES = [['curse', /^Remove (Lesser )?Curse$/], ['poison', /^(Abolish|Cure) Poison$|^Cleanse$|^Purify$|^Poison Cleansing Totem$/], ['disease', /^(Abolish|Cure) Disease$|^Cleanse$|^Purify$|^Disease Cleansing Totem$/]];
 const STUNS = { 'Kidney Shot': (n) => 1 + n, Gouge: () => 4, 'Cheap Shot': () => 4, Blind: () => 10, 'Concussion Blow': () => 5, 'Freezing Trap': () => 6, Bash: () => 4, Pounce: () => 3, Intercept: () => 3, Charge: () => 1, 'Hammer of Justice': () => 6, 'War Stomp': () => 2, 'Psychic Scream': () => 6, 'Intimidating Shout': () => 6, 'Scatter Shot': () => 4, 'Concussive Shot': () => 0 };
 const ILLS = [{ name: 'Bloom', kind: 'poison', by: /Druid|Paladin|Shaman/, len: 30, art: 1328622, c: '#6fe04a' }, { name: 'Wither', kind: 'disease', by: /Priest|Paladin|Shaman/, len: 10, art: 1288560, c: '#a44dff' }, { name: 'Enfeeble', kind: 'curse', by: /Druid|Mage/, len: 10, art: 1288558, c: '#ff5fa8' }];
@@ -27,7 +32,7 @@ const dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), turnTo = (p, q) => Math
 const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])) l.splice(i, 1); };
 
 (G.BOSSES = G.BOSSES || {}).alaro = {
-  tank: { blows: { [ELDER]: { every: 1.9, get n() { return 3793 * hard.armor; } }, [HUNT[0]]: { every: 2, n: 2950 }, [HUNT[1]]: { every: 2, n: 2950 }, [GUARD]: { every: 2, n: 675, own: true }, [TALON]: { every: 2.2, n: 925, own: true }, [CLAW]: { every: 2.2, n: 2600, own: true } }, heal: 1.25, magic: /Moonfire|Lunar|Lucent|Bloom|Wither|Enfeeble|Cyclon|Thorns|Debilitate/ },
+  tank: { blows: { [ELDER]: { every: 1.9, get n() { return nums().swing * hard.armor; } }, [HUNT[0]]: { every: 2, get n() { return nums().girl; } }, [HUNT[1]]: { every: 2, get n() { return nums().girl; } }, [GUARD]: { every: 2, get n() { return nums().guard; }, own: true }, [TALON]: { every: 2.2, n: 925, own: true }, [CLAW]: { every: 2.2, n: 2600, own: true } }, heal: 1.25, magic: /Moonfire|Lunar|Lucent|Bloom|Wither|Enfeeble|Cyclon|Thorns|Debilitate/ },
   enc: ENC, id: 'alaro', name: "The Restoration of Ala'ro", raid: 'Hyjal Summit', files: [], reach: 8, first: 2, pair: true, start: 9, dist: 21, plain: /^Ala'ro$/,
   from: { Glaive: 'a Huntress', 'Lucent Beam': 'a Huntress', 'Lunar Rage': 'a Huntress', Berserk: CLAW, Debilitate: ELDER, [GUARD]: GUARD, [TALON]: TALON, [CLAW]: CLAW },
   colors: { 'Lucent Beam': '#bfe2ff', 'Lunar Rage': '#7fb4ff', Cyclone: '#b9f0d8', 'Prismatic Affliction': '#ff8ad0', Debilitate: '#a03cff' },
@@ -49,7 +54,7 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
   lap: (P, end) => ({ from: Math.max(5, end - 60), gap: 0 }),
   prepare({ P, D, plan, LEN, MORE, all, wrong }) {
     // As much health as the raid can take off them: theirs in full for the raids of the log, less for a smaller one
-    const real = P.units.some((u) => u.name === ELDER && u.max > 5e5), k = plan.size = real ? 1 : Math.min(1, plan.pool.reduce((a, b) => a + b, 0) * .85 / LOG), n = P.raid.length, put = (i) => [-1, 0, LEN + MORE].map((t) => [t, P.c[0] + SPOT[i].x, P.c[1] - SPOT[i].z, i ? turnTo(SPOT[i], SPOT[0]) : PI, 1]);
+    const real = P.units.some((u) => u.name === ELDER && u.max > 5e5), k = plan.size = real ? 1 : Math.min(1, plan.pool.reduce((a, b) => a + b, 0) * .85 / LOG), n = P.raid.length, HP = nums().hp, put = (i) => [-1, 0, LEN + MORE].map((t) => [t, P.c[0] + SPOT[i].x, P.c[1] - SPOT[i].z, i ? turnTo(SPOT[i], SPOT[0]) : PI, 1]);
     const main = (name, i, max) => ({ ...(P.units.find((u) => u.name === name) || {}), name, max: Math.round(max * k), from: -99, to: LEN + MORE, died: false, at: put(i) }), add = (name, many) => Array.from({ length: many }, () => ({ name, max: Math.round(HP[name] * k), live: true }));
     D.units = [main(ELDER, 0, HP[ELDER]), main(HUNT[0], 1, HP.hunt), main(HUNT[1], 2, HP.hunt), ...add(GUARD, 8), ...add(TALON, 8), ...add(CLAW, 3)]; D.auras = []; D.raid = D.raid.map((r) => ({ ...r, dead: undefined }));
     plan.hits = plan.hits.map((h) => { const q = h.slice(); q[7] = 0; return q; }); plan.pool = D.units.map((u) => u.max); all.length = 0; wrong.length = 0; plan.hurt = [];
@@ -57,14 +62,14 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
   },
 
   sim(g, { wound, wrong, living, pos, tell, any }) {
-    const R = REPLAY, { cl, ease } = R, { F, plan, me } = g, { units, raid } = F, L = parts(), [elder, aela, syla] = units, girls = [aela, syla], of = (n) => units.filter((u) => u.live && u.name === n), guards = of(GUARD), talons = of(TALON), claws = of(CLAW), adds = [...guards, ...talons, ...claws], up = (l) => l.filter((u) => g.up(u)), bear = units[L.BEAR], luck = Math.random, N = raid.length, many = (n) => Math.max(1, Math.round(n * N / 20));
+    const R = REPLAY, N0 = nums(), BEAR = N0.bear, GAINS = GAIN * NOW.bear / BEAR, { cl, ease } = R, { F, plan, me } = g, { units, raid } = F, L = parts(), [elder, aela, syla] = units, girls = [aela, syla], of = (n) => units.filter((u) => u.live && u.name === n), guards = of(GUARD), talons = of(TALON), claws = of(CLAW), adds = [...guards, ...talons, ...claws], up = (l) => l.filter((u) => g.up(u)), bear = units[L.BEAR], luck = Math.random, N = raid.length, many = (n) => Math.max(1, Math.round(n * N / 20));
     const role = (i) => raid[i].role, soft = () => living().filter((i) => role(i) !== 'tank'), soak = () => .72 + luck() * .16, seen = (i) => i !== me || !g.P.stealth, GUEST = -2, roots = raid.map((_, i) => i); let seat = [], due = [];
     const tanks = () => living().filter((i) => role(i) === 'tank' && (i !== me || !!g.tank)), heals = () => living().filter((i) => role(i) === 'healer');
 
     function reset() {
       for (const l of [L.drains, L.glaives, L.beams, L.rages, L.storms, L.caught, L.frost, L.moon, L.moons, L.sick, L.mad, L.moonlit, L.fairy]) l.length = 0;
       L.free = L.healed = L.prism = 1e9; L.health = (t) => cl(g.bear.k + g.bear.rate * (t - g.t)); L.drains.push({ u: 0, s: -3, t: -1, to: 1e9 });
-      Object.assign(g, { bear: { k: LAID, rate: GAIN, next: 3 }, part: 1, turned: 1e9, felled: [0, 0, 0], due: {}, spell: null, hits: [], waves: { [GUARD]: WAVES[GUARD][0], [TALON]: WAVES[TALON][0], [CLAW]: WAVES[CLAW][0] }, raged: [0, 0, 0], beam: [0, 15.8, 16.6], throws: [0, 3, 3.9], old: null }); hard.armor = 1;
+      Object.assign(g, { bear: { k: LAID, rate: GAINS, next: 3 }, part: 1, turned: 1e9, felled: [0, 0, 0], due: {}, spell: null, hits: [], waves: { [GUARD]: WAVES[GUARD][0], [TALON]: WAVES[TALON][0], [CLAW]: WAVES[CLAW][0] }, raged: [0, 0, 0], beam: [0, 15.8, 16.6], throws: [0, 3, 3.9], old: null }); hard.armor = 1;
       due = units.map(() => 2.5); bear.acts = [{ act: 'weak', t: -9, to: 1e9 }]; elder.acts = [{ act: 'channel', t: -9, to: 1e9 }];
       for (const u of girls) { const p = SPOT[u.i]; u.dies = 1e9; u.show = [-99, 1e9]; u.acts = []; u.spot = { x: p.x, z: p.z, f: turnTo(p, SPOT[0]), d: 0, v: 0, h: 1, seen: 1 }; } for (const u of adds) Object.assign(u, { who: undefined, stun: 0, dazed: 0, cast: null, drain: null, mad: 0, ring: 0, since: 0, next: 0 });
       seat = raid.map((r) => { const p = F.at(r.g, 0); return { x: p.x, z: p.z, f: p.f }; }); g.old = { ...SPOT[0], f: PI, d: 0, v: 0 };
@@ -96,11 +101,11 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
     function hunt(t) {
       for (const u of girls) {
         const i = u.i; if (g.felled[i]) continue; if (t > 3 && g.dealt[i] >= plan.pool[i]) { fall(u, t); continue; } const h = holder(u), s = u.spot, still = busy(u, t);
-        if (!g.tank && h >= 0) { if (still) s.v = 0; else walk(u, pos(h), 7.5, 3.6); if (!still && t >= due[i] && dist(pos(h), s) < 6) { due[i] = t + 1.9 + luck() * .2; act(u, { act: luck() < .5 ? 'swing' : 'swing2', t }); blow(u, h, 2950 * near30()); } }
-        if (!g.raged[i] && g.life(u) <= .5 && !L.beams.some((q) => q.u === i && t < q.t)) { g.raged[i] = t; const q = { u: i, s: t, t: t + 5, to: t + 20, next: t + 5, bad: g.flawless ? [] : soft().filter((k) => k !== me && luck() < .09) }; L.rages.push(q); act(u, { act: 'gather', t, to: t + 5 }); act(u, { act: 'rage', t: t + 5, to: t + 20 }); tell({ u: i, word: 'Lunar Rage', name: '' }); if (dist(g.P, s) < RAGE + 3) g.asked('Lunar Rage', { to: t + 7.2 }); }
+        if (!g.tank && h >= 0) { if (still) s.v = 0; else walk(u, pos(h), 7.5, 3.6); if (!still && t >= due[i] && dist(pos(h), s) < 6) { due[i] = t + 1.9 + luck() * .2; act(u, { act: luck() < .5 ? 'swing' : 'swing2', t }); blow(u, h, N0.girl * near30()); } }
+        if (!g.raged[i] && g.life(u) <= .5 && !L.beams.some((q) => q.u === i && t < q.t)) { g.raged[i] = t; const q = { u: i, s: t, t: t + 5, to: t + 20, next: t + 5, bad: g.flawless ? [] : soft().filter((k) => k !== me && luck() < g.often(.09)) }; L.rages.push(q); act(u, { act: 'gather', t, to: t + 5 }); act(u, { act: 'rage', t: t + 5, to: t + 20 }); tell({ u: i, word: 'Lunar Rage', name: '' }); if (dist(g.P, s) < RAGE + 3) g.asked('Lunar Rage', { to: t + 7.2 }); }
         const r = raging(u, t); if (r) { if (t >= r.next) { const first = r.next === r.t; r.next += 1; if (first) g.shake = { at: g.now, k: .7 }; for (const k of living()) if (dist(pos(k), s) < RAGE) { const n = (first ? 3637 : 2600) * soak(); if (k === me) wound(n, 'Lunar Rage', true); else if (g.H) g.H.hurt(k, n, 'Lunar Rage'); else wrong(k, n / raid[k].max, 'Lunar Rage'); } } continue; }
         // a glaive at whoever has her, and on to those who stand near
-        if (t >= g.throws[i] && h >= 0 && dist(pos(h), s) < 30 && !still) { g.throws[i] = t + 2.1 + luck() * .9; const way = [{ who: -1 - i, t }, { who: h, t: t + .25 + dist(pos(h), s) / 40 }], l = g.targets(); for (let k = 0; k < (N > 14 ? 2 : 1); k++) { const at = pos(way.at(-1).who), next = l.filter((j) => !way.some((w) => w.who === j) && dist(pos(j), at) < 9); if (!next.length) break; const j = any(next); way.push({ who: j, t: way.at(-1).t + .35 }); } L.glaives.push({ u: i, t, way, end: way.at(-1).t }); act(u, { act: 'hurl', t }); way.slice(1).forEach((w) => g.hits.push({ ...w, n: 1250 * near30(), by: 'Glaive', u })); }
+        if (t >= g.throws[i] && h >= 0 && dist(pos(h), s) < 30 && !still) { g.throws[i] = t + 2.1 + luck() * .9; const way = [{ who: -1 - i, t }, { who: h, t: t + .25 + dist(pos(h), s) / 40 }], l = g.targets(); for (let k = 0; k < N0.leaps[N > 14 ? 1 : 0]; k++) { const at = pos(way.at(-1).who), next = l.filter((j) => !way.some((w) => w.who === j) && dist(pos(j), at) < 9); if (!next.length) break; const j = any(next); way.push({ who: j, t: way.at(-1).t + .35 }); } L.glaives.push({ u: i, t, way, end: way.at(-1).t }); act(u, { act: 'hurl', t }); way.slice(1).forEach((w) => g.hits.push({ ...w, n: 1250 * near30(), by: 'Glaive', u })); }
         if (t >= g.beam[i] && t > 5) { g.beam[i] = t + 22 + luck() * 7; const l = (g.lucky ? g.targets(RAYS + 1).filter((k) => role(k) !== 'tank') : soft()).filter((k) => k !== me), i2 = soft().includes(me) && !g.lucky && seen(me) && luck() < YOU ? me : l.length ? any(l) : -1; if (i2 >= 0) { const p = pos(i2); L.beams.push({ u: i, s: t, t: t + 1, to: t + 21, r: RAYS, x: p.x, z: p.z, next: t + 1.9 }); act(u, { act: 'aim', t: t + 1 }); if (dist(g.P, p) < RAYS + .6) g.asked('Lucent Beam', { to: t + 5 }); } }
       }
       for (const q of L.beams) if (t >= q.next && t < q.to) { q.next += 1; for (const k of living()) if (dist(pos(k), q) < q.r) { if (k === me) wound(1080 * soak(), 'Lucent Beam', true); else if (g.H) g.H.hurt(k, 1080 * soak(), 'Lucent Beam'); } }
@@ -113,7 +118,7 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
     // ---- Ala'ro ----
     function mend(t) {
       if (g.mender) grows(t); if (g.part > 1) return; const b = g.bear, dt = g.dt || 0, all = raid.filter((r) => r.role === 'healer').length || 1, l = heals(), share = l.reduce((s, i) => s + (i === me ? (g.mender ? 1 - MINE * all : 1) : 1), 0) / all;
-      b.rate = GAIN * Math.max(0, share) * (plan.tend || 1); b.k = Math.min(top(), b.k + b.rate * dt); if (t >= b.next) { b.next += 3; b.k -= 34 / BEAR; }
+      b.rate = GAINS * Math.max(0, share) * (plan.tend || 1); b.k = Math.min(top(), b.k + b.rate * dt); if (t >= b.next) { b.next += 3; b.k -= 34 / BEAR; }
       if (b.k <= 0) { b.k = 0; tell({ u: 0, word: "Ala'ro is dead", name: '' }); for (const i of living()) if (i !== me) slay(i, 'Debilitate'); slay(me, 'Debilitate'); return; }
       if (b.k >= WHOLE && g.felled[1] && g.felled[2]) rise(t);
     }
@@ -127,14 +132,14 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
     // ---- Elder Minderel ----
     function fight(t) {
       if (g.part < 2) return; const h = holder(elder), b = g.boss;
-      if (!g.tank && h >= 0 && !frozen(t) && !g.spell && t >= due[0] && dist(pos(h), b) < 9) { due[0] = t + 1.8 + luck() * .2; act(elder, { act: luck() < .5 ? 'swing' : 'sweep', t }); blow(elder, h, 3793 * hard.armor); }
+      if (!g.tank && h >= 0 && !frozen(t) && !g.spell && t >= due[0] && dist(pos(h), b) < 9) { due[0] = t + 1.8 + luck() * .2; act(elder, { act: luck() < .5 ? 'swing' : 'sweep', t }); blow(elder, h, N0.swing * hard.armor); }
       if (hard.armor > 1 && !L.fairy.some((q) => t < q.to)) hard.armor = 1;
       if (t >= g.due.frost && !g.spell) { g.due.frost = t + AGAIN.frost; L.frost.push({ who: -1, from: t, to: t + 10 }); act(elder, { act: 'frozen', t, to: t + 10 }); if (bear.acts.length > 8) bear.acts.splice(1, 3); bear.acts.push({ act: 'roar', t }); tell({ u: 0, word: 'Crystallize', name: '' }); for (const k of ['storm', 'prism', 'moon', 'fairy']) g.due[k] = Math.max(g.due[k], t + 10 + (k === 'storm' ? 1 : k === 'prism' ? 4 : 0)); }
       if (frozen(t)) return; const q = g.spell;
       if (q) { if (t < q.to) return; g.spell = null; if (q.name === 'Cyclone') spin(t, q); else prism(t); return; }
-      if (t >= g.due.storm) { g.due.storm = t + AGAIN.storm; g.spell = { name: 'Cyclone', from: t, to: t + 2, f: b.f }; act(elder, { act: 'cast', t: t + 2 }); return; }
-      if (t >= g.due.prism) { g.due.prism = t + AGAIN.prism; g.spell = { name: 'Prismatic Affliction', from: t, to: t + 2 }; L.prism = t + 2; act(elder, { act: 'cast', t: t + 2 }); return; }
-      if (t >= g.due.moon) { g.due.moon = t + AGAIN.moon; act(elder, { act: 'cast', t }); const got = take(g.targets(), many(6.6)); L.moon.push({ t, hits: got.map((i) => [t, i]) }); for (const i of got) { hit(i, 1330 * soak(), 'Moonfire', true); L.moons.push({ who: i, from: t, to: t + 12 }); curse(i, 'Moonfire', { len: 12.1, every: 3, n: 842, art: 9835, magic: 1 }); } return; }
+      if (t >= g.due.storm) { g.due.storm = t + N0.storm; g.spell = { name: 'Cyclone', from: t, to: t + 2, f: b.f }; act(elder, { act: 'cast', t: t + 2 }); return; }
+      if (t >= g.due.prism) { g.due.prism = t + N0.prism; g.spell = { name: 'Prismatic Affliction', from: t, to: t + 2 }; L.prism = t + 2; act(elder, { act: 'cast', t: t + 2 }); return; }
+      if (t >= g.due.moon) { g.due.moon = t + AGAIN.moon; act(elder, { act: 'cast', t }); const got = take(g.targets(), many(6.6)); L.moon.push({ t, hits: got.map((i) => [t, i]) }); for (const i of got) { hit(i, N0.moon[0] * soak(), 'Moonfire', true); L.moons.push({ who: i, from: t, to: t + 12 }); curse(i, 'Moonfire', { len: 12.1, every: 3, n: N0.moon[1], art: 9835, magic: 1 }); } return; }
       if (t >= g.due.fairy && h >= 0) { g.due.fairy = t + AGAIN.fairy; act(elder, { act: 'cast', t }); L.fairy.push({ who: h, from: t, to: t + 25 }); hard.armor = 1.35; if (h === me) g.P.ills['Faerie Fire'] = { from: t, to: t + 25, art: 9907 }; }
     }
     const mixed = (l) => { const o = l.slice(); for (let i = o.length - 1; i > 0; i--) { const k = luck() * (i + 1) | 0; [o[i], o[k]] = [o[k], o[i]]; } return o; }, take = (l, n) => mixed(l).slice(0, n);
@@ -144,14 +149,14 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
       if (g.H) g.H.aura(i, name, o.len, { art: o.art, bad: 1, magic: o.magic, [o.kind || 'none']: 1, every: o.every, tick: o.every ? (k) => g.H.hurt(k, o.n * soak(), name) : undefined });
     }
     function prism(t) {
-      ILLS.forEach((o) => { for (const i of take(g.targets().filter((k) => o.kind !== 'poison' || !L.sick.some((q) => q.who === k && q.from === t)), many(4))) {
+      ILLS.forEach((o) => { for (const i of take(g.targets().filter((k) => o.kind !== 'poison' || !L.sick.some((q) => q.who === k && q.from === t)), many(o.name === 'Enfeeble' ? 4 : N0.ill))) {
         const cure = living().some((k) => k !== me && o.by.test(raid[k].cls) && role(k) !== 'tank') ? t + 2.5 + luck() * (g.flawless ? 2.5 : 5) : 1e9; L.sick.push({ who: i, from: t, to: t + o.len, c: o.c, o, cure }); curse(i, o.name, { len: o.len, every: o.name === 'Bloom' ? 1 : 0, n: 625, art: o.art, kind: o.kind }); if (o.name === 'Enfeeble') L.sick.at(-1).ends = t + o.len; } });
     }
     const has = (q) => (q.who === me ? !!g.P.ills[q.o.name] : !g.H || !!(g.on[q.who] || {})[q.o.name]);
     const cured = (q) => { q.to = g.t; if (q.who === me) delete g.P.ills[q.o.name]; else if (g.H) g.H.off(q.who, q.o.name); };
     function sick(t) {
       for (const q of L.sick) { if (q.to <= t && !q.ends) continue; if (!living().includes(q.who)) { q.to = Math.min(q.to, t); q.ends = 0; continue; }
-        if (q.ends && t >= q.ends - .1) { q.ends = 0; if (has(q)) { hit(q.who, 2340 * soak(), 'Enfeeble', true); if (q.who === me && !g.P.dead) { g.weak = t + 20; } } cured(q); continue; }
+        if (q.ends && t >= q.ends - .1) { q.ends = 0; if (has(q)) { hit(q.who, N0.weak * soak(), 'Enfeeble', true); if (q.who === me && !g.P.dead) { g.weak = t + 20; } } cured(q); continue; }
         if (t > q.from + .2 && !has(q)) { q.to = t; q.ends = 0; continue; } if (t >= q.cure) { q.ends = 0; cured(q); } }
       for (const q of L.moons) if (t > q.from + .2 && t < q.to && q.who === me && !g.P.ills.Moonfire) q.to = t;
     }
@@ -233,7 +238,7 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
     // The shore: land to the west, shallow water with two islands to the east, and the bear himself
     function keep(x, z, m) { const b = L.bear, d = Math.hypot(x - b.x, z - b.z), w = 7 + Math.min(m, 1); if (d < w) { x = b.x + (x - b.x) * w / (d || 1); z = b.z + (z - b.z) * w / (d || 1); } return [cl(x, -62 + m, 46 - m), cl(z, -66 + m, 62 - m)]; }
     const size = (u) => (!u.i ? 8 : u.i < 3 ? 6 : u.name === CLAW ? 6 : 5);
-    const dangers = (t) => { const l = []; for (const q of L.rages) if (t > q.s + .7 && t < q.to) l.push({ q: units[q.u].spot, r: RAGE + 1.6, bad: q.bad || [], anyhow: true }); for (const q of L.beams) if (t > q.s + .6 && t < q.to) l.push({ q, r: q.r + 1.2, bad: [], anyhow: true }); for (const q of L.storms) if (t < q.to) l.push({ q: eye(q, t + .25), r: TWIST + 3, bad: [], anyhow: true }); return l; };
+    const dangers = (t) => { const l = []; for (const q of L.rages) if (t > q.s + .7 && t < q.to) l.push({ q: units[q.u].spot, r: RAGE + 1.6, bad: q.bad || [], anyhow: true, slip: false }); for (const q of L.beams) if (t > q.s + .6 && t < q.to) l.push({ q, r: q.r + 1.2, bad: [], anyhow: true }); for (const q of L.storms) if (t < q.to) l.push({ q: eye(q, t + .25), r: TWIST + 3, bad: [], anyhow: true, slip: { key: q } }); return l; };
     return { reset, where, tick, aims, fell, dangers, keep, size, next, stun: daze, seat: (i) => seat[i], home: (u) => (u ? units[u].spot : g.boss), mine: (u) => u.i === 1 || u.i === 2, led: () => g.part > 1, holds: (u, t) => (u.i ? busy(u, t) : g.part < 2 || frozen(t)), resting: () => true, grab: (u) => { if (u.live) { u.who = me; u.since = g.t; } },
       away: () => false, up: (u) => (u.i === 1 || u.i === 2) && !g.felled[u.i], minor: () => false, drag: () => null, takes: (u) => (u === 0 && g.part < 2 ? .01 : 1) * (g.weak > g.t ? .75 : 1), beaten: () => g.part > 1 && g.dealt[0] >= plan.pool[0], lit: () => new Set([...up(claws).map((u) => u.who), ...L.caught.filter((q) => g.t < q.to).map((q) => q.who)]),
       pace: () => (g.P.ills.Wither ? .7 : 1) * (L.out(g.P.x, g.P.z) > 3 ? .7 : 1), hang: (i) => { if (i === me) return null; const q = L.caught.find((c) => c.who === i && g.t < c.to); return q ? { y: 3.6 * Math.min(1, (g.t - q.from) / .4, (q.to - g.t) / .4) } : null; },
@@ -268,4 +273,5 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
     return { draw, reach: (look, c, s, d) => { const h = Math.cos(look.pitch); for (let k = 1; k <= 12; k++) { const w = d * k / 12, x = look.x - c * h * w, z = look.z - s * h * w; if (Math.hypot(x - L.bear.x, z - L.bear.z) < 7.5 || g.part === 1 && Math.hypot(x - g.boss.x, z - g.boss.z) < 3.4) return Math.max(2.5, d * (k - 1) / 12); } return d; } };
   },
 };
+G.twin('alaro', { steady: true, health: (P) => 1.45 * P.hits.reduce((n, h) => n + (h[0] <= P.len ? h[2] : 0), 0) }); // the last for how long it can take
 })(globalThis.GAME = globalThis.GAME || {});

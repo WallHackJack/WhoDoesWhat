@@ -59,7 +59,7 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
     plan.hurt = plan.hurt.filter((h) => OWN.test(name(h)) && (h[5] === 0 || h[5] === 1)); // not what the raid did to its own while they were charmed
     D.units = P.units.map((u, i) => (i < 2 ? { ...u, from: -99, to: LEN + MORE, died: false, at: again(u.at, true) } : { ...u, name: 'left out', hide: true })); for (let i = 0; i < 2; i++) D.units.push({ live: true, name: 'Charmed', max: 8000 });
     // one health for both
-    plan.total = plan.pool[0] + plan.pool[1]; plan.pool[0] = plan.pool[1] = plan.total; D.units[0].max = D.units[1].max = plan.total; plan.made = P.raid.every((r) => r.made);
+    plan.total = plan.pool[0] + plan.pool[1]; plan.pool[0] = plan.pool[1] = plan.total; D.units[0].max = D.units[1].max = Math.round(plan.total / G.stout(P)) /* pull.js raises it again */; plan.made = P.raid.every((r) => r.made);
     const rows = (n, each) => { const l = P.auras.filter((a) => a[1] === n && a[0] >= 0 && a[2] < LEN - 1).sort((a, b) => a[2] - b[2]).map((a) => ({ t: a[2], to: a[3], who: a[0], u: -1 - a[5] === 1 ? 1 : 0 })), last = l.length ? l[l.length - 1].t : n === 'Out With a Bang' ? 15.8 - each : 25.6 - each; for (let t = last + each; t < LEN + MORE; t += each) l.push({ t, who: -1, u: 0 }, { t, who: -1, u: 1 }); return l; };
     plan.bangs = rows('Out With a Bang', BANG); plan.charms = rows('Primal Attraction', CHARM); for (const q of plan.charms) q.bad = wrong.some((h) => name(h) === 'Heartbreak' && h[1] === q.who && Math.abs(h[0] - q.to) < 1.5);
     // The log counts the health they had while charmed as their own
@@ -107,7 +107,7 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
     function take(row, t) {
       const b = at(row.u), G0 = shells.find((s) => !L.charms.some((q) => q.G === s && q.to > 1e8)), l = g.targets().filter((i) => raid[i].role !== 'tank' && !charmed(i) && !carrying(i)).sort((p, q) => dist(pos(q), b) - dist(pos(p), b)); if (!G0 || !l.length) return;
       const own = !g.random && row.who !== me && l.includes(row.who) && l[0] !== me && dist(pos(row.who), b) > 16 ? row.who : l[l.length > 2 && Math.random() < .2 ? 1 : 0], who = own, d = dist(pos(who), b), slack = Math.max(.2, (d - HEART) / PACE - .8);
-      const q = { who, u: row.u, from: t, to: 1e9, G: G0, hold: 0, slow: 0, stuns: 0, mine: 0, next: t + 1, bad: who !== me && !g.flawless && (g.random ? Math.random() < .2 : row.bad && who === row.who) }; q.wait = q.bad ? 7 : g.flawless ? 1 : 1.5 + Math.random() * 2.5; q.stun = q.bad ? 1e9 : t + Math.min(slack, q.wait + Math.random());
+      const q = { who, u: row.u, from: t, to: 1e9, G: G0, hold: 0, slow: 0, stuns: 0, mine: 0, next: t + 1, bad: who !== me && !g.flawless && (g.astray ? Math.random() < (g.slips ? g.often(.1) : .2) : row.bad && who === row.who) }; q.wait = q.bad ? 7 : g.flawless ? 1 : 1.5 + Math.random() * 2.5; q.stun = q.bad ? 1e9 : t + Math.min(slack, q.wait + Math.random());
       const need = Math.round(raid[who].max * N.charm / 2), p = pos(who); G0.name = who === me ? 'You' : raid[who].name; plan.pool[G0.i] = G0.max = need; L.charms.push(q); g.spawn(G0, { x: p.x, z: p.z, f: p.f }); q.cut = helpers(q); if (g.H && who !== me) g.on[who] = {};
       if (who === me) { const P = g.P; P.held = { to: 1e9, y: 0, why: `You are charmed by ${NAME[q.u]}` }; P.hp = P.max; P.pushed = P.run = null; P.ills['Primal Attraction'] = { from: t, to: 1e9, art: ART['Primal Attraction'], bare: true }; } else { const m = g.mates[who]; m.root = 1e9; m.lure = m.fly = null; tell({ mate: who, word: 'Charmed', name: 'Primal Attraction', big: true }); }
       calls.push({ who, u: q.u, t });
@@ -141,7 +141,7 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
       for (; nova < novas.length && novas[nova].t <= t; nova++) { const n = novas[nova], b = at(n.u); g.shake = { at: g.now, k: .3 }; for (const i of living()) if (near(pos(i), b, NOVA) && !charmed(i)) { if (i === me) n.hit = true; hits(i, N.nova * soak(), 'Passion Nova'); } }
     }
     function dangers(t) {
-      const l = L.bangs.map((q) => (q.went ? { q, r: WIDE + .8, bad: [], anyhow: true, dare: { soak: 732 } } : { q: pos(q.who), r: WIDE + 2, bad: [q.who] }));
+      const l = L.bangs.map((q) => (q.went ? { q, r: WIDE + .8, bad: [], anyhow: true, dare: { soak: 732 } } : { q: pos(q.who), r: WIDE + 2, bad: [q.who], slip: { key: q } }));
       for (const q of L.charms) if (q.to > 1e8 && t > q.from + q.wait - 1 && !L.bangs.some((b) => b.went && dist(b, q.G.spot) < WIDE + 3)) for (const i of q.cut) if (raid[i].role === 'melee') l.push({ q: q.G.spot, r: 9, bad: [i], only: i, anyhow: true });
       shift.forEach((o, u) => { if (o.X || o.Z) for (const m of g.mates) if ((raid[m.i].role === 'tank' || raid[m.i].role === 'melee') && dist(F.at(raid[m.i].g, t), home(u, t)) < 9 && !L.charms.some((q) => q.to > 1e8 && q.cut.includes(m.i))) l.push({ q: at(u), r: 13, bad: [m.i], only: m.i, anyhow: true }); }); return l;
     }
