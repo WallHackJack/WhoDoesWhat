@@ -1,7 +1,7 @@
 // How the teammates get about, for every boss: to the place the log (or the boss's file) has for them, round what is bad on the floor, to the enemy they hit with a weapon; and how they stand once they are there.
 // Mostly without a search for a way: they go straight, or along the edge of what is in between, pillars and patches alike. Only who gets nowhere for a second looks for one (way, below), at most one raider a step:
 // round everything if that isn't too far, else through what only hurts who stands in it (`cross: true` in a boss's dangers(); anything else there only after 5 seconds without a way), never through what round() gives, traps above all.
-//   go(m, l, t, dt, heed, round, won) moves raider m on by one step; l = their place { x, z, f } just now. near(m, u) = enemy u is in reach of their weapon, or not far out of it. aim(m, u, t) = whom the hit meant for u really goes to, -1 = nobody, they are too far away from everyone.
+//   go(m, l, t, dt, heed, round, won) moves raider m on by one step; l = their place { x, z, f } just now (pace: how fast they make for it, where a boss's file leads them by walks(i), and no run to the enemy of their own; exact: nor that, and no short steps saved: a tank in a log's raid, sim.js). near(m, u) = enemy u is in reach of their weapon, or not far out of it. aim(m, u, t) = whom the hit meant for u really goes to, -1 = nobody, they are too far away from everyone.
 //   m.x, m.z = where they stand, m.ox, m.oz = how far from their place they want to be (a boss's file may push that), m.on = the enemy they hit, m.seat = while they go to that one by themselves, m.wade = until when they walk through patches, m.still = they have arrived.
 (function (G) {
 'use strict';
@@ -21,7 +21,7 @@ G.steps = (g, b, { units, raid, F }) => {
   const safe = (m, heed) => !heed.some((h) => { if (!hot(h, m.i) || h.from) return false; const d = Math.hypot(m.x - h.q.x, m.z - h.q.z); return d < h.r - .3; });
   // Beside the enemy they hit, when their own place is too far from it or in something bad: where they come from if it is free there, else the nearest free place round it, not in front of a boss.
   function seat(m, l, t, dt, heed, round) {
-    const u = m.on, role = raid[m.i].role, on = (role === 'melee' || role === 'tank' && !g.tank) && u >= 0 && t >= 0 && t < (m.want || -9) + 3 && g.up(units[u]) && arm(u) > 0; if (!on) { m.seat = null; m.far = 0; return null; }
+    const u = m.on, role = raid[m.i].role, on = !l.exact && !(b.walks && b.walks(m.i)) && (role === 'melee' || role === 'tank' && !g.tank) && u >= 0 && t >= 0 && t < (m.want || -9) + 3 && g.up(units[u]) && arm(u) > 0; if (!on) { m.seat = null; m.far = 0; return null; }
     m.far = gap(m, u) > 1 ? (m.far || 0) + dt : 0; const home = gap(l, u) < (m.seat ? -.3 : 1.5) && free(m, l.x, l.z, heed, round); if (home || !m.seat && m.far < (units[u].live ? .1 : LATE)) { m.seat = null; return null; }
     const s = g.state(units[u], t), put = (a, r) => ({ x: s.x + Math.cos(a) * r, z: s.z - Math.sin(a) * r }), ok = (a, r, front) => { const p = put(a, r), [x, z] = b.keep(p.x, p.z, 1.5); return (front || role === 'tank' || Math.abs(turn(a - s.f)) > 1.2) && Math.hypot(x - p.x, z - p.z) < .5 && free(m, p.x, p.z, heed, round); };
     const close = Math.max(2, arm(u) - 1.5), long = arm(u) + 2.6; /* when he stands in the middle of something bad: as far off as a weapon still hits */ let a = m.seat ? m.seat.a : Math.atan2(-(m.z - s.z), m.x - s.x), r = m.seat ? m.seat.r : close;
@@ -70,7 +70,7 @@ G.steps = (g, b, { units, raid, F }) => {
     const o = Math.hypot(m.ox, m.oz); if (!o) { m.best = undefined; return; } if (m.still && !m.seat && !(m.wade > t) && o < 15 && !free(m, l.x, l.z, heed, round)) return; /* no use in creeping up to it while it is bad there */ if (m.wade > t && free(m, l.x + m.ox, l.z + m.oz, heed, round) && m.waded) { m.wade = 0; m.waded = false; } const wade = m.wade > t; if (wade && !free(m, l.x + m.ox, l.z + m.oz, heed, round)) m.waded = true;
     if (!(t - m.tried < .2)) m.best = undefined; m.tried = t;
     if (m.best === undefined || o < m.best - .3 || o > m.best + 1) { m.best = o; m.gain = t; if (!wade) m.slow = t; }
-    const step = Math.min(o, (m.seat || wade ? RUN : 5) * dt), ux = -m.ox / o, uz = -m.oz / o;
+    const step = Math.min(o, (l.pace || (m.seat || wade ? RUN : 5)) * dt), ux = -m.ox / o, uz = -m.oz / o;
     for (const k of TURNS) { if (k && o < 1) break; const a = k * (m.hand || 1), c = Math.cos(a), s = Math.sin(a), x = m.ox + (ux * c - uz * s) * step, z = m.oz + (ux * s + uz * c) * step; if (!free(m, l.x + x, l.z + z, heed, round, wade) || firm(l.x + x, l.z + z, l) > step * .4) continue; if (k) m.hand = a < 0 ? -1 : 1; m.ox = x; m.oz = z; break; }
     if (!wade && o > 1 && t - m.gain > 2.5 && free(m, l.x, l.z, heed, round)) { m.all = t - m.slow > 5; m.wade = t + 4; m.waded = false; m.gain = t; } // no way round. Nor through patches for 5 seconds: through whatever it is, but for what round() gives
   }
@@ -98,7 +98,7 @@ G.steps = (g, b, { units, raid, F }) => {
   // Where they want to be (x, z) is never quite still: the log's places shake, and so does the edge of what they keep out of. So once there, they stand until it is more than a short step away.
   function stand(m, l, x, z, t, dt, heed) {
     const k = Math.min(1, dt * 3), q = dt || 1e-3; m.gx1 = lerp(m.gx1 || 0, (x - m.wx) / q, k); m.gz1 = lerp(m.gz1 || 0, (z - m.wz) / q, k); const far = Math.hypot(x - m.wx, z - m.wz); m.wx = x; m.wz = z;
-    const o = Math.hypot(x - m.x, z - m.z); if (m.still && (o > .8 || o > .1 && !safe(m, heed))) m.still = false; let nx = m.x, nz = m.z;
+    const o = Math.hypot(x - m.x, z - m.z); if (m.still && (o > (l.exact ? .3 : .8) || o > .1 && !safe(m, heed))) m.still = false; let nx = m.x, nz = m.z;
     if (!m.still) { const s = Math.min(o, far + RUN * dt); if (o > .001) { nx += (x - m.x) / o * s; nz += (z - m.z) / o * s; } if (o - s < .1 && Math.hypot(m.gx1, m.gz1) < .8) m.still = true; }
     const step = Math.hypot(nx - m.x, nz - m.z), v = step / q; m.v = m.still ? lerp(m.v, 0, Math.min(1, dt * 12)) : lerp(m.v, Math.min(v, 14), Math.min(1, dt * 12)); m.d += Math.min(step, 1); m.ran = m.still ? 0 : (m.ran || 0) + step; // a step aside doesn't turn them
     const f = m.ran > 2 && m.v > 2.5 && step > .001 ? Math.atan2(-(nz - m.z), nx - m.x) : looks(m, l, t, nx, nz); m.f = R.turn(m.f, f, Math.min(1, dt * (m.glance ? 5 : 12))); m.x = nx; m.z = nz;
