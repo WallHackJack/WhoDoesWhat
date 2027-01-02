@@ -15,7 +15,7 @@ G.awards = (g) => {
   const wipe = () => { open = []; done = []; missed = 0; failed = []; luck = []; away = null; tags = []; box.textContent = ''; }; wipe();
   const tag = (kind, text) => { const e = document.createElement('p'); e.className = kind; e.textContent = text; box.append(e); tags.push({ e, to: g.now + LIVE }); if (tags.length > 3) tags.shift().e.remove(); };
   const good = (q) => { done.push({ ...q, t: g.time() }); tag('asked', q.name); };
-  const unlucky = (name, line, title) => { luck.push({ name, line, title, t: g.time() }); tag('luck', line); };
+  const unlucky = (name, line, title) => { if (g.P.dead) return; luck.push({ name, line, title, t: g.time() }); tag('luck', line); };
   g.hears.push((kind, o) => {
     if (kind === 'reset') wipe(); else if (kind === 'again') { tags = []; box.textContent = ''; } // the clock starts over, what the last fight earned stays
     else if (kind === 'asked') { if (o.one && open.some((q) => q.name === o.name)) return; open.push({ by: [o.name], ...o, to: o.to ?? g.t }); }
@@ -31,8 +31,8 @@ G.awards = (g) => {
   };
   return {
     update() {
-      if (!g.over || g.over === 'won' && away) watch();
-      open = open.filter((q) => { if (g.over) return false; if (!q.hit && g.t < q.to) return true; const ok = q.hit ? false : q.ok ? q.ok() : true; if (ok) good(q); else if (ok === false) { missed++; failed.push({ name: q.name, t: g.time() }); } return false; });
+      if (!g.P.dead && (!g.over || g.over === 'won' && away)) watch();
+      open = open.filter((q) => { if (g.over || g.P.dead) return false; if (!q.hit && g.t < q.to) return true; const ok = q.hit ? false : q.ok ? q.ok() : true; if (ok) good(q); else if (ok === false) { missed++; failed.push({ name: q.name, t: g.time() }); } return false; });
       tags = tags.filter((q) => { if (g.now < q.to) return true; q.e.remove(); return false; });
     },
     // Each with its time, for the end's report (ending.js): [{ kind: 'asked', 'failed' or 'luck', t, name, line }]

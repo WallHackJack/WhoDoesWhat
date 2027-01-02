@@ -33,7 +33,7 @@ G.fog = (scene, arena) => {
     else { m.vertexShader = m.vertexShader.replace('varying vec2 v;', 'varying vec2 v;varying vec2 vOn;').replace('v=position.xz;', 'v=position.xz;vOn=(modelMatrix*vec4(position,1.)).xz;'); m.fragmentShader = m.fragmentShader.replace('varying vec2 v;', `varying vec2 v;varying vec2 vOn;\n${NOISE}`).replace('if(o*a<.004)', 'o=min(1.,o)*(1.-veil(vOn));if(o*a<.004)'); } });
   const banks = R.motes(scene, 700, false), day = new T.Color(arena.Q.fog), dusk = new T.Color(COLOR); banks.m.depthTest = false;
   return (g, look, cam, tall) => {
-    const t = g.t, P = g.P; let k = M.always ? (g.over === 'won' ? 1 - cl((g.now - g.ended) / 3) : 1) : 0; if (g.over !== 'won') for (const q of g.plan.nights || []) k = Math.max(k, Math.min(cl((t - q.t + .9) / WAIT), 1 - cl((t - q.e) / WAIT)));
+    const t = g.t, P = g.P.dead ? look : g.P /* whoever is being watched: onlook.js */; let k = M.always ? (g.over === 'won' ? 1 - cl((g.now - g.ended) / 3) : 1) : 0; if (g.over !== 'won') for (const q of g.plan.nights || []) k = Math.max(k, Math.min(cl((t - q.t + .9) / WAIT), 1 - cl((t - q.e) / WAIT)));
     const near = ease(k); at[0] = P.x; at[1] = P.z; at[2] = lerp(62, CLEAR, near); at[3] = lerp(84, GONE, near); wave[0] = cl(k * 5); wave[1] = g.now;
     scene.fog.color.lerpColors(day, dusk, cl(k * 2)); scene.background.copy(scene.fog.color); banks.m.uniforms.h.value = tall;
     // banks of it drift round the edge, and a little low mist reaches in; thin where they would be between the camera and the player

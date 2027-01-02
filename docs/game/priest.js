@@ -58,7 +58,7 @@ G.priestRules = (g, s, T) => { g.talents = T; let lastHeal = '', focus = false; 
   healed(i, n, name, o) { if (!o.tick && n > 0) g.lights.push({ i, t: g.t, big: o.big }); },
   // Killed, they go on healing for fifteen seconds as a spirit that can't move and pays nothing.
   dying(by) { if (!T.redemption || g.saved) return false; const P = g.P; g.saved = true; if (g.stop) g.stop(''); Object.assign(P, { spared: g.t + 15, angel: { from: g.t, to: g.t + 15, by }, body: 'angel', root: g.t + 15, pushed: null, run: null, ills: {}, hp: 0, gcd: g.t }); g.buff('Spirit of Redemption', 15); return true; },
-  tick(t) { const P = g.P, q = P.angel; if (q && t >= q.to && !P.dead && g.over !== 'won') { if (g.stop) g.stop(''); P.dead = { t, by: q.by }; P.auto = false; g.over = 'lost'; g.ended = g.now; } g.lights = g.lights.filter((q) => t - q.t < 1.1); },
+  tick(t) { const P = g.P, q = P.angel; if (q && t >= q.to && !P.dead && g.over !== 'won') { if (g.stop) g.stop(''); P.dead = { t, by: q.by }; P.auto = false; } g.lights = g.lights.filter((q) => t - q.t < 1.1); },
   running: (w) => ({ 'Shadow Word: Pain': w.pain, 'Holy Fire': w.fire, 'Inner Focus': up(g, 'Inner Focus') }),
 }; };
 

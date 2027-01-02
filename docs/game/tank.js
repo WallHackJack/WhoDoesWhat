@@ -53,7 +53,7 @@ G.tank = (g, b, s, { units, raid, me, F, wound, tell, living, hear, reach }) => 
     for (const i of l) if (i !== who[u] && th[u][i] > th[u][who[u]] * PULL[raid[i].role] + 400) who[u] = i;
   };
   const mind = (t, dt) => {
-    let off = null; for (const u of units) { if (!says(u) || u.live || !g.up(u) || !there(u, t)) continue; choose(u.i, t); const w = who[u.i]; if (raid[w].role !== 'tank') off = off || u; if (u.i === M && t > 2 && !(b.swapped && b.swapped(u)) && !(who[M] !== me && (t - wiped[M] < 12 || wiped[M] > 0 && raid[who[M]].role === 'tank'))) { T.all += dt; if (w === me) T.had += dt; } }
+    let off = null; for (const u of units) { if (!says(u) || u.live || !g.up(u) || !there(u, t)) continue; choose(u.i, t); const w = who[u.i]; if (raid[w].role !== 'tank') off = off || u; if (u.i === M && t > 2 && !g.P.dead && !(b.swapped && b.swapped(u)) && !(who[M] !== me && (t - wiped[M] < 12 || wiped[M] > 0 && raid[who[M]].role === 'tank'))) { T.all += dt; if (w === me) T.had += dt; } }
     if (off) { T.lost += dt; T.alert = { u: off.i, i: who[off.i] }; const o = mates.find((i) => raid[i].role === 'tank' && alive(i)); if (T.lost > (t - wiped[off.i] < 12 ? 2 : 5) && o !== undefined) T.give(off.i, o); } else { T.lost = 0; T.alert = null; }
   };
 
@@ -104,10 +104,10 @@ G.tank = (g, b, s, { units, raid, me, F, wound, tell, living, hear, reach }) => 
       else if (r < (k += c.crit)) { n *= 2; big = true; } else if (name === 'Melee' && r < k + c.crush) { n *= 1.5; big = true; } }
     if (!soak) hear('met', { how: big ? 'big' : 'hit', name, u }); T.soak = soak; T.raw = true; T.by = u; wound(n, name, big); T.raw = false; T.soak = 0; return n;
   };
-  const harmed = (i, n, name) => { g.H.hurt(i, n, name); if (g.mates[i].dead) { T.fell++; hear('lostone', { i }); } };
+  const harmed = (i, n, name) => { g.H.hurt(i, n, name); if (g.mates[i].dead && !g.P.dead) { T.fell++; hear('lostone', { i }); } };
   // Somebody without a shield has him
   T.free = (i, n) => { const m = g.mates[i]; if (i === me || m.dead) return; harmed(i, n * .45, 'Melee'); };
-  T.burn = (i, share, name) => { const m = g.mates[i]; if (i === me || m.dead) return; T.spoilt++; harmed(i, share * raid[i].max, name); };
+  T.burn = (i, share, name) => { const m = g.mates[i]; if (i === me || m.dead) return; if (!g.P.dead) T.spoilt++; harmed(i, share * raid[i].max, name); };
   T.sweep = (name, a, far, share) => { const e = g.boss; for (const m of g.mates) { if (m.i === me || m.dead || raid[m.i].role === 'tank') continue; const dx = m.x - e.x, dz = m.z - e.z, w = Math.atan2(-dz, dx) - e.f; if (Math.hypot(dx, dz) < far && Math.abs(Math.atan2(Math.sin(w), Math.cos(w))) < a) T.burn(m.i, share, name); } };
   const swings = (t) => {
     for (const u of units) {
@@ -131,7 +131,7 @@ G.tank = (g, b, s, { units, raid, me, F, wound, tell, living, hear, reach }) => 
   // For the grade (grade.js): nine tenths of the time with him is good, all of it is full; every raider his cones hit or whom he killed off you costs.
   T.grade = () => (T.all < 5 ? null : .6 * Math.max(0, Math.min(1, (T.had / T.all - .7) / .28)) + .4 * Math.max(0, 1 - T.spoilt * .08 - T.fell * .3));
   T.tips = () => [T.fell && `${T.fell} ${T.fell > 1 ? 'raiders' : 'raider'} died to an enemy you should have had. Taunt as soon as one turns away.`, T.spoilt > 2 && `Your raid was hit ${T.spoilt} times by what the tank turns away from them.`, T.all > 5 && T.had / T.all < .95 && `Somebody else had the boss ${Math.round((1 - T.had / T.all) * 100)}% of the time.`].filter(Boolean).slice(0, 1);
-  T.tick = (t, dt) => { mind(t, dt); swings(t); slam(t); heals(t, dt); };
+  T.tick = (t, dt) => { mind(t, dt); if (g.P.dead) for (const u of units) if (who[u.i] === me) { /* whom mind() has nothing to say about: out of reach, or with a will of their own */ const l = living().filter(alive); who[u.i] = l.find((i) => raid[i].role === 'tank') ?? l[0] ?? me; } swings(t); slam(t); heals(t, dt); };
   return T;
 };
 })(globalThis.GAME);
