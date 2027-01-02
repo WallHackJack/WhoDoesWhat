@@ -7,6 +7,7 @@
 //   After she has landed: Bellowing Roar, 1.5 seconds, frightens everybody within 35 yards for up to 4 seconds, and lava breaks out of the cracks 0.3 to 1.1 seconds later, 3,780 within 5 yards.
 //   She has 3,989,203 health with 33 to 40 raiders. Weapons reach her from up to 16 yards off her middle.
 // Guesses: the shape of the cones, the edge of the Deep Breath, whom whelps go for and how soon a tank has them, how many eggs break, the floor's cracks (the replay's own), and all places of the practice pull.
+// Before the nerf of Dec 16 (five pulls of Dec 10 to 13): 6,044,247 health, guards 472,079, whelps 34,399. Everything she does was as now; Blizzard's notes say so too. A pull of after the nerf keeps its times in the air, so all the extra health comes on top at the end, on the ground.
 (function (G) {
 'use strict';
 const PI = Math.PI, ENC = 1084, REACH = 16, FIRE = 18118, LAVA = 5, BALL = 8, NOVA = 12, ROAR = 35, TAIL = 2, WHELP = 11262, GUARD = 267197;
@@ -103,9 +104,10 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
   prepare({ P, D, plan, LEN, MORE, again, all, wrong, name, done, start, victims, at }) {
     plan.runup = { her: course(P.units[0].at, P.c), raid: P.raid.map((r) => (r.at.length ? course(r.at, P.c) : null)) };
     const spot = (r) => ({ x: r[1] - P.c[0], z: P.c[1] - r[2] }), tanks = new Set(P.raid.map((r, i) => (r.role === 'tank' ? i : -1))), dps = (l) => l.filter((i) => !tanks.has(i));
-    D.units = P.units.map((u, i) => (!i ? { ...u, to: LEN + MORE, died: false, at: again(u.at, true) } : u.npc === WHELP || u.npc === GUARD ? { ...u, live: true } : { ...u, name: 'left out', hide: true }));
+    const firm = G.milder(P) ? 10 / 7 : 1; // pre-nerf: guards and whelps
+    D.units = P.units.map((u, i) => (!i ? { ...u, to: LEN + MORE, died: false, at: again(u.at, true) } : u.npc === WHELP || u.npc === GUARD ? { ...u, live: true, max: Math.round(u.max * firm) } : { ...u, name: 'left out', hide: true }));
     plan.adds = P.units.map((u, i) => (i && (u.npc === WHELP || u.npc === GUARD) ? { i, npc: u.npc, from: u.from, to: u.to, at: u.at.map((r) => ({ t: r[0], f: r[3], ...spot(r) })) } : null)).filter((q) => q && q.from < LEN);
-    for (let k = 0; k < 12; k++) D.units.push({ name: 'Onyxian Whelp', npc: WHELP, max: 24079, live: true, spare: true }); D.auras = [];
+    for (let k = 0; k < 12; k++) D.units.push({ name: 'Onyxian Whelp', npc: WHELP, max: Math.round(24079 * (G.boss.early ? 10 / 7 : 1)), live: true, spare: true }); D.auras = [];
     const from = (n) => all.filter((c) => c[2] === n && c[1] === 'done').map((c) => [c[0], c[3]]), hit = (n, a, b) => dps(victims(n, a, b));
     plan.cleaves = done('Cleave').map((t) => ({ t, bad: hit('Cleave', t - .3, t + .3) })); plan.flames = done('Flame Breath').map((t) => ({ t, bad: hit('Flame Breath', t - .3, t + .5) })); plan.buffets = done('Wing Buffet').map((t) => ({ t, bad: hit('Wing Buffet', t - .3, t + .3) })); plan.tails = done('Tail Sweep').map((t) => ({ t, bad: hit('Tail Sweep', t - .3, t + .5) }));
     plan.breaths = done('Breath').map((t) => ({ s: start('Breath', t), t, bad: victims('Breath', t - .1, t + 6) }));
@@ -248,4 +250,5 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
     return { draw, reach };
   },
 };
+G.twin('onyxia', { stout: [3989203, 6044247] });
 })(globalThis.GAME = globalThis.GAME || {});
