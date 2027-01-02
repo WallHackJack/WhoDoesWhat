@@ -19,6 +19,7 @@ const show = async () => {
     const { parts } = W.raiderReport({ pulls: [{ boss: q.boss, enc: q.art, kill: detail.kill, seconds, detail }], classes: q.classes, specs: q.specs }, q.who, q.kit); if (!parts.length) return say('Nothing was done in this fight.');
     const head = parts[0], badge = head.querySelector('.graded-head .badge') || head.querySelector('.badge');
     if (q.score !== null) { const b = W.badge(W.letter(q.score), q.score, true); if (badge) badge.replaceWith(b); else (head.querySelector('.graded-head') || head).prepend(b); W.tip(b, { name: `Grade ${W.letter(q.score)}, ${Math.round(q.score)}`, line: q.rough ? 'A rough one: a sure grade needs 45 seconds' : q.lift ? `${q.lift} of it for mechanics you handled` : 'As the game graded it' }); }
+    if (q.avoid) q.named = q.named.filter((n) => n.kind !== 'avoid').concat({ kind: 'avoid', title: `Avoidable damage: ${W.letter(q.avoid.score)}, ${Math.round(q.avoid.score)}`, line: q.avoid.hits ? `${q.avoid.n.toLocaleString('en-US')} taken: ${q.avoid.rows.map((r) => `${r.name}${r.hits > 1 ? ` ×${r.hits}` : ''} ${r.n.toLocaleString('en-US')}`).join(', ')}` : 'Nothing you could have got out of hit you' });
     const medals = head.querySelector('.medals'), named = q.named.map((n) => el('li', n.kind, el('b', '', n.title), n.line)); if (named.length) if (medals) medals.append(...named); else (head.querySelector('.graded-head') || head.firstChild).after(el('ul', 'medals', ...named));
     root.replaceChildren(...parts);
   };

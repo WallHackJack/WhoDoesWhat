@@ -1,6 +1,6 @@
 // The end of a fight: the site's own report on the player, in small. The page of the report (../tempo.js) and all it needs is read into a frame of its own, so that neither its looks nor its names meet the game's,
 // and only once a fight is over (its files are fetched ahead, which costs the fight nothing). It is one small card over the buttons, with Victory or Wasted (boot.js, death.js) large above it and the fight in sight around it:
-//   the grade (on hover: the grade over time with the mechanics, the luck and the rewinds on it), the fight in one line, the records and awards, what killed the player, and three things to do better.
+//   the grade (on hover: the grade over time with the mechanics, the luck and the rewinds on it), a smaller one for avoidable damage (avoid.js), the fight in one line, the records and awards, what killed the player, and three things to do better.
 //   On a click: every big cooldown over the Death Marks (for the other specs their hardest hits) on one clock, or the meter. Everything else the report has is only in the full one (report.js): Jack wants this small and clean. grade.js says what happened (X.report).
 (function (G) {
 'use strict';
@@ -8,7 +8,7 @@ const FILES = G.REPORT.files, LOOKS = [...G.REPORT.looks, 'game/ending.css'], WH
 const EDGES = [0, 40, 55, 70, 85, 95, 100], ROWS = 3;
 
 G.ending = (g, grade, death, hud) => {
-  const tally = G.tally(g); let sheet = '';
+  const tally = G.tally(g), avoid = G.avoid(g); let sheet = '';
   const stage = document.getElementById('stage'), box = document.createElement('div'), v = document.querySelector('script[src*="boot.js"]').src.split('?')[1] || '';
   box.id = 'ending'; box.hidden = true; stage.append(box); let frame = null, ready = null, turn = 0;
   // Into the browser's cache while nobody waits for it
@@ -27,7 +27,7 @@ G.ending = (g, grade, death, hud) => {
   // All a report needs, to draw it here or in a page of its own (report.js)
   function facts() {
     const said = grade.report(), raid = g.F.raid, classes = { [WHO]: G.spec.cls }, specs = { [WHO]: G.spec.spec }, last = grade.last(), long = said.detail.seconds >= 45, rough = grade.shown(); raid.forEach((r, i) => { if (i !== g.me) { classes[r.name] = r.cls; specs[r.name] = r.spec; } });
-    return { ...said, who: WHO, boss: G.boss.name, art: G.boss.home ? '' : G.boss.enc, drill: !!G.boss.endless, helped: !!(g.P.helped || g.P.slowed), classes, specs, kit: new Set([...(G.spec.grade.kit || []), ...(g.P.jujued ? ['Juju Flurry'] : [])]), score: last && (!last.short || long) ? last.score : rough ? rough.score : null, rough: !long, cut: !!last && !!last.short };
+    return { ...said, who: WHO, boss: G.boss.name, art: G.boss.home ? '' : G.boss.enc, drill: !!G.boss.endless, helped: !!(g.P.helped || g.P.slowed), classes, specs, kit: new Set([...(G.spec.grade.kit || []), ...(g.P.jujued ? ['Juju Flurry'] : [])]), score: last && (!last.short || long) ? last.score : rough ? rough.score : null, avoid: avoid.report(), rough: !long, cut: !!last && !!last.short };
   }
   const report = (W, q, wide) => W.raiderReport({ pulls: [{ boss: q.boss, kill: q.detail.kill, seconds: q.detail.seconds, detail: q.detail }], classes: q.classes, specs: q.specs }, WHO, q.kit, wide);
   // The link to the whole of it. The fight is only kept in this browser, apart from the raids, and only the newest few.
@@ -85,12 +85,17 @@ G.ending = (g, grade, death, hud) => {
     return { top, fixes: fixes.length ? el('ol', 'first', ...fixes) : null, clock: timed(rep.look, big, moments, ...lanes(/^Special/).filter((l) => l.querySelector('.label').textContent === 'Explosives')), called: `Cooldowns and ${marks ? 'Death Marks' : moments.querySelector('.label').textContent.toLowerCase()}` };
   }
 
+  // The grade for avoidable damage: what it was made of is in its tooltip.
+  function dodged(W, q) {
+    if (!q) return []; const { el } = W, l = W.letter(q.score), e = el('div', 'dodged', W.badge(l, q.score), el('small', '', 'Avoidable', el('br'), 'damage'));
+    W.tip(e, { name: `Avoidable damage: ${l}, ${Math.round(q.score)}`, line: q.hits ? `${whole(q.n)} taken. ${q.rows.map((r) => `${r.name}${r.hits > 1 ? ` ×${r.hits}` : ''} ${whole(r.n)}`).join(', ')}` : 'Nothing you could have got out of hit you' }); return [e];
+  }
   const whole = (n) => Math.round(n).toLocaleString('en-US');
   function heading(W, said, face, medals) {
     const { el, clock } = W, M = G.spec.meter, n = M && M.mine ? M.mine(g) : g.done[g.me], { seconds } = said.detail;
     const pill = ({ kind, title, line }) => { const e = el('li', kind, title); W.tip(e, { name: title, line }); return e; };
     const pills = [...(g.lucky ? [{ kind: 'luck', title: 'Parse mode', line: 'What picks raiders at random passed you by, unless it helps your damage. These fights have records of their own' }] : []), ...(g.P.helped ? [{ kind: 'luck', title: 'Always Crit', line: 'It was on in this fight, so it sets no records' }] : []), ...(g.P.slowed ? [{ kind: 'luck', title: 'Slow motion', line: 'It was on in this fight, so it sets no records' }] : []), ...G.scores.says(g.best, G.spec.id).filter((q) => q.best).map((q) => ({ ...q, kind: 'record' })), ...medals, ...said.named].map(pill);
-    return el('header', '', ...(face ? [face] : []), el('div', '', el('p', 'sum', el('b', '', clock(seconds)), el('span', '', el('b', '', whole(n / Math.max(1, seconds))), ` ${M && M.word || 'damage'} a second`), ...G.scores.says(g.best, G.spec.id).filter((q) => !q.best).slice(0, 1).map((q) => el('span', '', q.title)), ...(said.went.length ? [el('span', '', el('b', '', String(said.went.length)), said.went.length > 1 ? ' rewinds' : ' rewind')] : [])), ...(pills.length ? [el('ul', 'pills', ...pills)] : [])));
+    return el('header', '', ...(face ? [face] : []), ...dodged(W, said.avoid), el('div', '', el('p', 'sum', el('b', '', clock(seconds)), el('span', '', el('b', '', whole(n / Math.max(1, seconds))), ` ${M && M.word || 'damage'} a second`), ...G.scores.says(g.best, G.spec.id).filter((q) => !q.best).slice(0, 1).map((q) => el('span', '', q.title)), ...(said.went.length ? [el('span', '', el('b', '', String(said.went.length)), said.went.length > 1 ? ' rewinds' : ' rewind')] : [])), ...(pills.length ? [el('ul', 'pills', ...pills)] : [])));
   }
 
   // ---- what killed the player (one line, the rest on a click), and the meter ----
