@@ -26,6 +26,7 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
   colors: { 'Rotting Spit': '#c45cf0', 'Boiling Scream': '#ff7a3a' }, from: { 'Boiling Water': 'the lake' }, dark: /^(Rotting Spit|Reeking Miasma)$/,
   art: { 'Rotting Spit': SPIT, 'Boiling Scream': SCREAM, 'Boiling Water': SCREAM, 'Reeking Miasma': MIASMA, 'Vicious Bite': BITE, 'Piercing Wail': 18789 },
   live: /^(Rotting Spit|Boiling Scream|Boiling Water|Reeking Miasma|Vicious Bite)$/, sure: /^(Boiling Scream|Reeking Miasma)$/, // for healers: all worked out here, on this fight's own clock. The swings at the tanks are the log's
+  hint: (r, kind) => (kind === 1 && r === 8 ? true : undefined), // how far the Miasma reaches round its raider (hints.js)
   ground: (x, z) => -.95 * deep(x, z), // up to the waist
 
   // A pull nobody ever did, for a browser without one: their own timings.
@@ -191,7 +192,7 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
     // In a replay the stones on the rim sink away before the camera. Here one walks among them, so they stand.
     scene.traverse((m) => { if (m.isMesh && Object.hasOwn(m, 'onBeforeRender') && !m.calm) { const f = m.onBeforeRender, spot = { position: new T.Vector3() }; m.onBeforeRender = (r, s) => f(r, s, spot); } });
     function draw(t) {
-      if (g.over !== 'won') for (const q of L.globs) if (t > q.up && t < q.t) { const u = cl((t - q.up) / (q.t - q.up)); marks.put(q.x, q.z, GLOB, 0, '#d98aff', .9 * ease((t - q.up) * 4), u); marks.put(q.x, q.z, GLOB, 1, '#d98aff', .9, .12); }
+      if (g.over !== 'won') for (const q of L.globs) if (t > q.up && t < q.t) { const u = cl((t - q.up) / (q.t - q.up)); marks.put(q.x, q.z, GLOB, 0, '#d98aff', .9 * ease((t - q.up) * 4), u); marks.hint(q.x, q.z, GLOB, 1, '#d98aff', .9, .12); }
       // On her turn he lies about where the melee stand, between them and the camera: thinner for those close by.
       if (!g.P.dead) g.veil = (g.veil ?? 1) + ((!g.over && g.t > 1 && !g.up(REPLAY.fight.units[0]) && Math.hypot(g.P.x - g.boss.x, g.P.z - g.boss.z) < 16 ? .3 : 1) - (g.veil ?? 1)) * .08;
       const w = g.word, s = w ? t - w.at : 9, on = s >= 0 && s < 1.7 && !g.P.dead && g.over !== 'won'; word.style.visibility = on ? 'visible' : 'hidden'; if (!on) return;

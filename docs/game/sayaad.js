@@ -24,6 +24,7 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
   colors: { 'Passion Nova': '#ff4f9a', 'Primal Attraction': '#ff8ad0', 'Ravish': '#ff3b5f' }, art: ART, dark: /^(Out With a Bang|Wicked Discharge|Passion Nova)$/,
   live: /^(Out With a Bang|Wicked Discharge|Passion Nova|Heartbreak)$/, // for healers: worked out here
   sure: /^(Passion Nova|Wicked Discharge)$/, unseen: { tanks: 0, rest: 180 },
+  hint: (r, kind) => (kind === 1 ? true : undefined), // how far the ball on a raider will reach (hints.js)
   ground: (x, z) => (Math.abs(z - 14.3) < 5.2 && (Math.abs(x - 15.7) < 2 || Math.abs(x + 34.5) < 2) ? .9 : 0), // the two stone benches
 
   // A pull nobody ever did, for a browser without one: their own timings. The two are held apart, one at each end of the hall.
@@ -159,9 +160,9 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
     const say = (text, color, px, under, s) => { if (word.textContent !== text) word.textContent = text; word.style.color = color; word.style.fontSize = cl(innerWidth * px, 26, px * 1400) + 'px'; word.style.transform = `scale(${still ? 1 : 1 + (1 - ease(s / .16)) * .7})`; if (line.textContent !== under) line.textContent = under; line.style.fontSize = cl(innerWidth * .015, 17, 24) + 'px'; };
     function draw(t) {
       const { charm: q, bang, last, far, held } = g.over || g.P.dead ? {} : g.spec && g.sayaad(); let on = false; haze.style.opacity = 0; bar.style.visibility = 'hidden';
-      if (q) { on = true; const s = t - q.from, d = far(q); haze.style.opacity = ease(s / .5) * (still ? .85 : .8 + Math.sin(t * 5) * .15); say(`Charmed by ${NAME[q.u]}`, '#ff8ac4', .036, held(q) ? 'Stunned: your raid is hitting you free' : `${Math.ceil(d)} yards until your heart breaks`, s); bar.style.visibility = 'visible'; fill.style.width = g.life(q.G) * 100 + '%'; }
-      else if (bang) { on = true; const s = t - bang.s; say(`${Math.ceil(bang.t - t)}`, '#ff5fae', .05, 'Out With a Bang: carry it away from everybody', s % 1); }
-      else if (last && last.length) { on = true; const l = last.map((q) => g.F.raid[q.who].name); say(`${l.join(' and ')} ${l.length > 1 ? 'are' : 'is'} charmed`, '#ff8ac4', .024, `Stun them or hit them free before they reach ${l.length > 1 ? 'their boss' : NAME[last[0].u]}`, t - last[0].t); }
+      if (q) { on = true; const s = t - q.from, d = far(q); haze.style.opacity = ease(s / .5) * (still ? .85 : .8 + Math.sin(t * 5) * .15); say(`Charmed by ${NAME[q.u]}`, '#ff8ac4', .036, !G.hints.on ? '' : held(q) ? 'Stunned: your raid is hitting you free' : `${Math.ceil(d)} yards until your heart breaks`, s); bar.style.visibility = 'visible'; fill.style.width = g.life(q.G) * 100 + '%'; }
+      else if (bang) { on = true; const s = t - bang.s; say(`${Math.ceil(bang.t - t)}`, '#ff5fae', .05, G.hints.plain('Out With a Bang: carry it away from everybody'), s % 1); }
+      else if (last && last.length) { on = true; const l = last.map((q) => g.F.raid[q.who].name); say(`${l.join(' and ')} ${l.length > 1 ? 'are' : 'is'} charmed`, '#ff8ac4', .024, !G.hints.on ? '' : `Stun them or hit them free before they reach ${l.length > 1 ? 'their boss' : NAME[last[0].u]}`, t - last[0].t); }
       box.style.visibility = on ? 'visible' : 'hidden';
     }
     // The camera stays inside the hall.
