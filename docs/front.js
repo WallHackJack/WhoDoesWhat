@@ -7,28 +7,40 @@
 
 const start = document.getElementById('start'), stage = document.getElementById('live-fights'), name = document.getElementById('live-name');
 if (!stage) return;
-// Each has art/front/fights/<id>.json: that pull from `from` for 14 seconds. `near`: how many yards fill half the height.
+// Each has art/front/fights/<id>.json: that pull from `from` for 14 seconds. `near`: how many yards from the boss one sees up and down.
 const FIGHTS = [
-  { id: 'gharalis', name: 'Gharalis the Abyssal' },
-  { id: 'nythus', name: 'Nythus the Dreambound' },
-  { id: 'priestess', name: 'Priestess of the Eclipse', near: 15 },
-  { id: 'wild-king', name: 'The Wild King', near: 13 },
-  { id: 'kathris', name: 'Kathris the Haunted' },
-  { id: 'council', name: 'Council of Thorns' },
+  { id: 'chillhowl', name: 'Chillhowl', near: 15 },
+  { id: 'sonya', name: 'Sonya Darkhallow', near: 15 },
+  { id: 'gharalis', name: 'Gharalis the Abyssal', near: 19 },
+  { id: 'khalith', name: 'Khalith the Dreadspinner', near: 15 },
+  { id: 'dellynar', name: "Del'lynar Songwood", near: 15 },
   { id: 'bandalar', name: 'Bandalar, Summit Guardian', near: 13 },
+  { id: 'sayaad', name: 'Darlissa and Ravus', near: 15 },
+  { id: 'amethrax', name: 'Amethrax', near: 15 },
+  { id: 'council', name: 'Council of Thorns', near: 16 },
+  { id: 'tangleclaw', name: 'Elder Tangleclaw', near: 15 },
+  { id: 'umbrinoth', name: 'Umbrinoth', near: 18 },
+  { id: 'kathris', name: 'Kathris the Haunted', near: 14 },
+  { id: 'onyxia', name: 'Onyxia', near: 26 },
+  { id: 'well-of-sorrow', name: 'Well of Sorrow', near: 15 },
 ];
+// By encounter, for the guild page's own fights: how near one looks at each that is good enough to show.
+Object.defineProperty(WDW, 'GOOD_FIGHTS', { get: () => Object.fromEntries(Object.entries(WDW.REPLAYS).flatMap(([enc, { id }]) => FIGHTS.filter((f) => f.id === id).map((f) => [enc, f.near]))) });
 const LOOK = '2d', LONG = 10, FADE = 1, SLOW = 24; // seconds, and the frames a second under which the picture is better
 const version = new URL(document.currentScript.src).search, root = new URL('.', document.baseURI).href;
-const title = name.querySelector('b'), stop = name.querySelector('button'), small = matchMedia('(max-width: 860px), (pointer: coarse)');
+const title = name.querySelector('b'), [watch, stop] = name.querySelectorAll('button'), small = matchMedia('(max-width: 860px), (pointer: coarse)');
 let wanted = !matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData);
+const shown = document.getElementById('whole');
 let seen = false, given = false, at = -1, now = null, next = null, left = LONG, last = 0, count = null, going = false;
 
-WDW.showPull = async (id) => {
-  const got = await fetch(`art/front/fights/${id}.json${version}`), { pull, pictures, face, faces, from } = await got.json(), { near } = FIGHTS.find((f) => f.id === id);
-  return { pull, pictures: pictures.map((file) => root + file), face: root + face, faces: Object.fromEntries(faces.map((icon) => [icon, `${root}art/icons/${icon}.webp`])),
-    keep: { t: from, foe: -1, speed: 1, fits: [false, false], lens: [null, near ? Math.log(near * 3.43) : null] } };
+WDW.showPull = async (id, bar) => {
+  const got = await fetch(`art/front/fights/${bar ? 'bar' : id}.json${version}`), { pull, pictures, face, faces, from } = await got.json(), { near } = bar ? {} : FIGHTS.find((f) => f.id === id);
+  // The boss stands in the middle of what the boxes leave free, and is as large as if that were all there is.
+  const all = Math.min(stage.offsetHeight, stage.offsetWidth * 1.15), free = start.offsetHeight - 50;
+  return { pull, low: bar ? 44 : stage.offsetHeight - free, pictures: pictures.map((file) => root + file), face: root + face, faces: Object.fromEntries(faces.map((icon) => [icon, `${root}art/icons/${icon}.webp`])),
+    keep: { t: from, foe: -1, speed: 1, fits: [false, false], lens: [null, near ? Math.log(near * 3.43 * Math.max(1, all / free)) : null] } };
 };
-const runs = () => wanted && seen && !given && !small.matches && !document.hidden;
+const runs = () => wanted && seen && !shown.open && !given && !small.matches && !document.hidden;
 const player = (one) => { const w = one && one.frame.contentWindow; return w && w.REPLAY && w.REPLAY.ready && w.REPLAY.debug; };
 function make(n) {
   const frame = document.createElement('iframe');
@@ -46,6 +58,22 @@ function swap() {
   name.hidden = false;
   if (old) setTimeout(drop, FADE * 1000, old);
 }
+// The fight behind the title, whole, in the player as a raid's own Replay tab has it. The made-up pull is art/front/whole/<id>.json.
+watch.addEventListener('click', async () => {
+  const fight = FIGHTS[Math.max(0, at)], { from } = now ? await (await fetch(`art/front/fights/${fight.id}.json${version}`)).json() : { from: 0 }, t = now ? from + LONG - left : 0;
+  const frame = document.createElement('iframe'), got = fetch(`art/front/whole/${fight.id}.json${version}`).then((r) => r.text()).then((text) => JSON.parse(text.replaceAll('"@/', `"${root}`), (k, v) => (v && v.set ? new Set(v.set) : v)));
+  const { replayPull, replayOver } = WDW;
+  WDW.replayPull = async (w) => (w === frame.contentWindow ? { ...await got, keep: { t, play: true } } : replayPull(w));
+  WDW.replayOver = (w) => { if (w !== frame.contentWindow) replayOver(w); };
+  shown.addEventListener('close', () => { frame.remove(); Object.assign(WDW, { replayPull, replayOver }); run(); }, { once: true });
+  Object.assign(frame, { title: fight.name, src: `replay/index.html${version}&fight=${fight.id}` });
+  shown.querySelector('div').replaceChildren(frame);
+  shown.querySelector('b').textContent = fight.name;
+  shown.showModal();
+  // Given a moment, the player waits there.
+  const go = setInterval(() => { if (!frame.isConnected) clearInterval(go); else if (player({ frame })) { clearInterval(go); player({ frame }).play(true); } }, 200);
+});
+shown.querySelector('button').addEventListener('click', () => shown.close());
 // Too slow for it: the picture comes back and stays.
 function giveUp() { given = true; drop(now); drop(next); now = next = null; name.hidden = true; }
 
@@ -74,4 +102,77 @@ if (!wanted && !small.matches) name.hidden = false;
 // The page comes first.
 const begin = () => new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }).observe(start);
 addEventListener('load', () => (window.requestIdleCallback || setTimeout)(begin));
+
+// The beat bar further down: one raider after another in the same pull (art/front/fights/bar.json),
+// each from just before their spec's big moment. It shuts down between them like an old screen and boots
+// up again (`REPLAY.show` in replay/boot.js). `who` is the raider's place in that pull, `from` and `long` are seconds.
+const MOMENTS = [
+  { who: 3, spec: 'Enhancement Shaman', what: 'Maelstrom Weapon', from: 53.6, long: 9 },
+  { who: 7, spec: 'Subtlety Rogue', what: 'Death Mark', from: 43.4, long: 9.8 },
+  { who: 12, spec: 'Balance Druid', what: 'Eclipse', from: 31.5, long: 9.7 },
+  { who: 14, spec: 'Arcane Mage', what: 'Pyroblast', from: 48.5, long: 9.2 },
+  { who: 8, spec: 'Shadow Priest', what: 'Mind Blast', from: 43.6, long: 8 },
+  { who: 5, spec: 'Combat Rogue', what: 'Blade Flurry', from: 23.6, long: 9.2 },
+  { who: 9, spec: 'Marksmanship Hunter', what: 'Sniper Shot', from: 42.6, long: 8.4 },
+  { who: 6, spec: 'Assassination Rogue', what: 'Cold Blood', from: 13.2, long: 8.6 },
+  { who: 13, spec: 'Affliction Warlock', what: 'Wrack', from: 25, long: 9 },
+];
+const SPECS = { 'Subtlety Rogue': 'ability_stealth', 'Balance Druid': 'spell_nature_starfall', 'Enhancement Shaman': 'ability_shaman_stormstrike', 'Arcane Mage': 'spell_holy_magicalsentry', 'Shadow Priest': 'spell_shadow_shadowwordpain', 'Combat Rogue': 'ability_rogue_slicedice', 'Marksmanship Hunter': 'ability_marksmanship', 'Assassination Rogue': 'ability_rogue_eviscerate', 'Affliction Warlock': 'spell_shadow_deathcoil' };
+const box = document.getElementById('beat'), picks = document.getElementById('beat-picks'), tell = document.getElementById('beat-name');
+// `turn` is on or boots up next; `rest` seconds until it shuts down, then `gone` seconds of nothing.
+let near = false, on = false, hold = false, play = wanted, one = null, turn = 0, asked = true, rest = 0, gone = 0, before = 0, rate = null;
+const buttons = MOMENTS.map((m, n) => {
+  const b = document.createElement('button'), pic = document.createElement('img');
+  Object.assign(b, { type: 'button', className: 'quiet' });
+  pic.src = `art/icons/${SPECS[m.spec]}.webp`; pic.alt = ''; pic.width = pic.height = 26;
+  b.append(pic, m.spec.replace(/ \S+$/, ''));
+  b.title = `${m.spec}: ${m.what}`;
+  b.addEventListener('click', () => { play = asked = true; turn = n; rest = 0; mark(); wake(); });
+  picks.append(b);
+  return b;
+});
+function mark() {
+  buttons.forEach((b, n) => b.setAttribute('aria-pressed', n === turn));
+  tell.querySelector('b').textContent = MOMENTS[turn].what;
+  tell.querySelector('span').textContent = MOMENTS[turn].spec;
+}
+mark();
+const live = () => play && near && !shown.open && !hold && !small.matches && !document.hidden;
+function beat(t) {
+  const p = player(one);
+  if (!live()) { on = false; if (p) p.play(false); return; }
+  requestAnimationFrame(beat);
+  const d = Math.min(.25, (t - before) / 1000); before = t;
+  if (!p) return;
+  const show = one.frame.contentWindow.REPLAY.show;
+  rest -= d;
+  if (rest > 0) { // one is on: is it smooth?
+    if (rate && (rate.n++, rate.s += d) > 2.5) { if (rate.n / rate.s < SLOW) { hold = true; drop(one); one = null; box.classList.remove('live'); } rate = null; }
+    return;
+  }
+  if (!gone) {
+    show.off();
+    gone = one.ran ? .6 : .01;
+    if (!asked) { turn = (turn + 1) % MOMENTS.length; mark(); }
+    asked = true;
+    return;
+  }
+  gone -= d;
+  if (gone > 0) return;
+  const m = MOMENTS[turn];
+  show.on(m.who, m.from);
+  one.frame.classList.add('on'); box.classList.add('live');
+  if (!one.ran) rate = { n: 0, s: 0 };
+  one.ran = true; rest = m.long; gone = 0; asked = false;
+}
+function wake() {
+  if (on || !live()) return;
+  if (!one) { const frame = document.createElement('iframe'); Object.assign(frame, { tabIndex: -1, title: '', src: `replay/index.html${version}&show=2d&bar&fight=council` }); box.append(frame); one = { frame }; rest = gone = 0; asked = true; }
+  on = true; before = performance.now(); rate = null;
+  const p = player(one); if (p && one.ran) p.play(true);
+  requestAnimationFrame(beat);
+}
+small.addEventListener('change', wake);
+document.addEventListener('visibilitychange', wake);
+addEventListener('load', () => new IntersectionObserver(([e]) => { near = e.isIntersecting; wake(); }, { rootMargin: '120px' }).observe(box));
 })(globalThis.WDW = globalThis.WDW || {});

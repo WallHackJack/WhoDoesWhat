@@ -214,6 +214,12 @@ async function pictureOf(path, size) {
   canvas.getContext('2d').drawImage(img, 0, 0, size, size);
   return canvas.toDataURL('image/webp', 0.9);
 }
+// The font of the site's name, which goes along too: a saved file opens anywhere.
+async function nameFont() {
+  const answer = await fetch('new-rocker.woff2');
+  if (!answer.ok) throw new Error('no font');
+  return `@font-face{font-family:"New Rocker";src:url(data:font/woff2;base64,${await base64(await answer.arrayBuffer())}) format("woff2")}.top a:first-child{font-family:"New Rocker",serif;font-weight:400;letter-spacing:.035em}`;
+}
 const ADDON = 'https://www.curseforge.com/wow/addons/whodoeswhat';
 const coin = (picture, name) => (picture ? `<img src="${picture}" alt=" ${name}">` : ` ${name}`);
 function valueOf(value, gold, silver) {
@@ -226,17 +232,18 @@ function valueOf(value, gold, silver) {
 async function savePage(facts, fileName, bytes) {
   const site = new URL('.', location.origin + location.pathname).href;
   const [logo, gold, silver] = await Promise.all([['logo.png', 96], ['art/ui/gold.webp', 48], ['art/ui/silver.webp', 48]].map(([path, size]) => pictureOf(path, size).catch(() => '')));
+  const style = STYLE + await nameFont().catch(() => '');
   const away = 'target="_blank" rel="noopener"';
   const start = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="windows-1252">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${await hashOf(SCRIPT)}; style-src ${await hashOf(STYLE)}; img-src data:; base-uri ${location.origin}; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${await hashOf(SCRIPT)}; style-src ${await hashOf(style)}; img-src data:; font-src data:; base-uri ${location.origin}; form-action 'none'">
 <base href="${inPage(site)}">
 <title>${inPage(facts.title)}</title>
 ${logo && `<link rel="icon" href="${logo}">`}
-<style>${STYLE}</style>
+<style>${style}</style>
 </head>
 <body>
 <div class="top"><a href="./" ${away}>${logo && `<img src="${logo}" alt="" width="40" height="40">`}WhoDoesWhat</a><a href="about.html" ${away}>About</a><a href="${ADDON}" ${away}>Get the addon</a></div>

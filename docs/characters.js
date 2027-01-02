@@ -35,6 +35,7 @@ function mine() {
 function own(name, on) {
   const list = mine().filter((n) => n !== name);
   try { localStorage.setItem(MINE, JSON.stringify(on ? [...list, name] : list)); } catch (e) { console.warn(e); }
+  WDW.markTabs();
 }
 const remembered = () => { try { return localStorage.getItem(SEEN) || ''; } catch { return ''; } };
 const remember = (name) => { try { localStorage.setItem(SEEN, name); } catch { /* The first one next time. */ } };
@@ -50,6 +51,19 @@ function guildOf(raids) {
 }
 // For the other pages: [{ name, guild, raids }] of the visitor's own.
 WDW.myCharacters = () => mine().map((name) => { const raids = raidsOf(name); return { name, guild: guildOf(raids), raids: raids.length }; });
+
+// The numbers on the header's tabs, and the spec of whichever of theirs raided the most, as of their latest raid (top.js).
+let marking = 0;
+WDW.markTabs = async function () {
+  const turn = ++marking, list = mine(), raids = WDW.keptGroups().filter(([top]) => !WDW.isDungeon(top)).length;
+  const most = list.map((name) => [name, raidsOf(name)]).sort((a, b) => b[1].length - a[1].length)[0];
+  let face = '';
+  for (const raid of most ? most[1].reverse().slice(0, 8) : []) {
+    const look = (await faces([raid]).catch(() => new Map())).get(most[0]);
+    if (look && (face = WDW.specIcon(look.className, look.spec))) break;
+  }
+  if (turn === marking) WDW.countTabs({ raids, people: list.length, face });
+};
 
 // ---------------------------------------------------------------------------
 // One raider in one raid
@@ -499,6 +513,7 @@ WDW.hideCharacters = function () {
   WDW.hideTip();
   if (box()) box().replaceChildren();
 };
+WDW.keptReady().then(WDW.markTabs);
 // A raid was added, named or removed, here or in another tab.
-document.addEventListener('wdw-kept', () => { if (shownName && box() && box().childElementCount) show(shownName); });
+document.addEventListener('wdw-kept', () => { WDW.markTabs(); if (shownName && box() && box().childElementCount) show(shownName); });
 })(globalThis.WDW = globalThis.WDW || {});

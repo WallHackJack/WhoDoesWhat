@@ -7,17 +7,18 @@
 <meta name="referrer" content="no-referrer">
 <title>WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=333">
-<link rel="stylesheet" href="front.css?v=333">
-<link rel="stylesheet" href="tempo.css?v=333">
-<link rel="stylesheet" href="mechanics.css?v=333">
-<link rel="stylesheet" href="ready.css?v=333">
-<link rel="stylesheet" href="replay.css?v=333">
-<link rel="stylesheet" href="enchants.css?v=333">
-<link rel="stylesheet" href="totals.css?v=333">
-<link rel="stylesheet" href="characters.css?v=333">
-<link rel="stylesheet" href="week.css?v=333">
-<link rel="stylesheet" href="overview.css?v=333">
+<link rel="preload" href="new-rocker.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=342">
+<link rel="stylesheet" href="front.css?v=342">
+<link rel="stylesheet" href="tempo.css?v=342">
+<link rel="stylesheet" href="mechanics.css?v=342">
+<link rel="stylesheet" href="ready.css?v=342">
+<link rel="stylesheet" href="replay.css?v=342">
+<link rel="stylesheet" href="enchants.css?v=342">
+<link rel="stylesheet" href="totals.css?v=342">
+<link rel="stylesheet" href="characters.css?v=342">
+<link rel="stylesheet" href="week.css?v=342">
+<link rel="stylesheet" href="overview.css?v=342">
 </head>
 <body>
 <header id="top">
@@ -82,14 +83,15 @@
 <!-- The front page: a boss fight, and over it what the site is for, or the way to the visitor's guild (drawStart in totals.js). -->
 <section id="start" aria-labelledby="start-title">
   <div id="live-fights" aria-hidden="true"></div>
-  <div class="hero">
+  <div class="front-top">
     <h1 id="start-title">See how your raid really went</h1>
     <p id="start-about">Replay every boss in 3D, get a grade for every raider, and find out who drank what and what it cost.</p>
+    <p id="start-free">Free, with no sign-up. Import a log and go.</p>
     <dl id="start-sums" hidden></dl>
     <p class="ways"><button id="start-guild" type="button">Set your guild</button> <button id="start-last" class="quiet" type="button" hidden></button> <button id="start-raids" class="quiet" type="button">See your raids</button></p>
     <p class="ticker" hidden></p>
   </div>
-  <p id="live-name" hidden><b>Gharalis the Abyssal</b>Live replay of a real combat log. <button type="button">Pause</button></p>
+  <p id="live-name" hidden><b>Gharalis the Abyssal</b>Live replay. <button type="button">Watch this fight</button> <button type="button">Pause</button></p>
 </section>
 <main>
   <!-- What a link that asks for logs opens (request.js). -->
@@ -273,13 +275,14 @@
 
   <!-- What the site does (front.css). The raiders and the guild in the pictures are made up: no real ones here. -->
   <section id="shows" aria-labelledby="shows-title">
-    <h2 id="shows-title">What you get</h2>
+    <h2 id="shows-title">Free. Just drop in your log.</h2>
     <article class="show wide">
       <div>
-        <h3>Boss replays</h3>
-        <p>Your own pulls, from above or in 3D. Follow any raider, see every cast, and find out what killed whom.</p>
+        <h3>Your rotation on the beat</h3>
+        <p>Pick a raider in a replay and everything they press rolls in on the beat. Each spec has its own big moment, and the bar tells you how well it was played.</p>
       </div>
-      <a class="shot" href="art/front/replay.webp" target="_blank" title="Open it larger"><img src="art/front/replay.webp" alt="A boss fight replayed in 3D, with health bars, a damage meter and the casts of the raider being watched" width="1600" height="875" loading="lazy"></a>
+      <div id="beat" class="shot" role="img" aria-label="The beat bar of a raider in a boss fight: what they press slides in from the right, with a word for how well a big moment went"><p id="beat-name"><b></b><span></span></p></div>
+      <div id="beat-picks" role="group" aria-label="Spec on the beat bar"></div>
     </article>
     <article class="show">
       <div>
@@ -316,8 +319,20 @@
       </div>
       <a class="shot" href="art/front/enchants.webp" target="_blank" title="Open it larger"><img src="art/front/enchants.webp" alt="A table of raiders and gear slots, with missing enchants in red" width="1300" height="772" loading="lazy"></a>
     </article>
-    <p class="to-top"><button id="start-read" type="button">Read your combat log</button> <a class="button quiet" href="https://www.curseforge.com/wow/addons/whodoeswhat" target="_blank" rel="noopener noreferrer"><img class="cf" src="curseforge.svg" alt="" width="24" height="24">Get the addon</a></p>
+    <ul id="extras">
+      <li><img src="art/ui/tab-replay.webp" alt="" width="48" height="48" loading="lazy"><b>3D replays</b><span>Switch any replay to 3D, zoom in and turn the camera.</span></li>
+      <li><img src="art/ui/tab-bosses.webp" alt="" width="48" height="48" loading="lazy"><b>What killed you</b><span>Every death with the hits before it, and the gold in buffs it cost.</span></li>
+      <li><img src="art/ui/tab-week.webp" alt="" width="48" height="48" loading="lazy"><b>Weekly report</b><span>What to fix before the next raid, and who it is for.</span></li>
+      <li><img src="art/ui/tab-stats.webp" alt="" width="48" height="48" loading="lazy"><b>Damage per ability</b><span>What every button was worth, cooldowns and consumables too.</span></li>
+      <li><img src="art/ui/tab-tempo.webp" alt="" width="48" height="48" loading="lazy"><b>Raid buffs and debuffs</b><span>How long each was up, and which were missing.</span></li>
+      <li><img src="art/ui/tab-consumes.webp" alt="" width="48" height="48" loading="lazy"><b>Ready at the pull</b><span>Who pulled without a flask, food or buffs.</span></li>
+      <li><img src="art/ui/tab-guild.webp" alt="" width="48" height="48" loading="lazy"><b>One file for the guild</b><span>Save every raid in one file and drop it on Discord. One click adds them all.</span></li>
+      <li><img src="art/ui/tab-about.webp" alt="" width="48" height="48" loading="lazy"><b>Ask for a missing log</b><span>Send a link that says which raids you still need.</span></li>
+      <li><img src="art/ui/tab-overview.webp" alt="" width="48" height="48" loading="lazy"><b>Takes it into the game</b><span>Copy a raid into the addon and read the report there.</span></li>
+    </ul>
+    <p class="to-top"><button class="start-read" type="button">Read your combat log</button> <a class="button quiet" href="https://www.curseforge.com/wow/addons/whodoeswhat" target="_blank" rel="noopener noreferrer"><img class="cf" src="curseforge.svg" alt="" width="24" height="24">Get the addon</a></p>
   </section>
+  <dialog id="whole" aria-label="Boss replay"><p><b></b><span>An example with made-up names. Your own raids get this from their combat log.</span><button class="quiet" type="button">Close</button></p><div></div></dialog>
 
   <section id="guild" aria-label="Guild"></section>
 
@@ -351,58 +366,58 @@
 
   <footer>
     <p class="ticker" hidden></p>
-    <p class="addon"><a href="https://www.curseforge.com/wow/addons/whodoeswhat" target="_blank" rel="noopener noreferrer"><img class="cf" src="curseforge.svg" alt="" width="24" height="24">Get the WhoDoesWhat addon on CurseForge</a> <a href="about.html" target="_blank">About WhoDoesWhat</a></p>
+    <p class="addon"><a href="https://www.curseforge.com/wow/addons/whodoeswhat" target="_blank" rel="noopener noreferrer"><img class="cf" src="curseforge.svg" alt="" width="24" height="24">Get the WhoDoesWhat addon on CurseForge</a> <a href="about.html" target="_blank">About WhoDoesWhat</a> <a href="https://ko-fi.com/wallhackjack" target="_blank" rel="noopener noreferrer">Donate on Ko-fi</a></p>
     <p>Not affiliated with Warcraft Logs or Blizzard Entertainment. World of Warcraft, its item text and its pictures are © Blizzard Entertainment, Inc.</p>
   </footer>
 </main>
 <!-- Raise every v= with each change, here and in about.html, or browsers mix old files with new ones for ten minutes. -->
-<script src="top.js?v=333"></script>
-<script src="front.js?v=333"></script>
-<script src="items.js?v=333"></script>
-<script src="recipes.js?v=333"></script>
-<script src="prices.js?v=333"></script>
-<script src="bosses.js?v=333"></script>
-<script src="classes.js?v=333"></script>
-<script src="nerfs.js?v=333"></script>
-<script src="replay/fights.js?v=333"></script>
-<script src="replays.js?v=333"></script>
-<script src="fights.js?v=333"></script>
-<script src="lanes.js?v=333"></script>
-<script src="spells.js?v=333"></script>
-<script src="abilities.js?v=333"></script>
-<script src="marks.js?v=333"></script>
-<script src="sheets.js?v=333"></script>
-<script src="specs.js?v=333"></script>
-<script src="raid.js?v=333"></script>
-<script src="wcl.js?v=333"></script>
-<script src="share.js?v=333"></script>
-<script src="squeeze.js?v=333"></script>
-<script src="save.js?v=333"></script>
-<script src="tips.js?v=333"></script>
-<script src="tooltip.js?v=333"></script>
-<script src="report.js?v=333"></script>
-<script src="address.js?v=333"></script>
-<script src="kept.js?v=333"></script>
-<script src="mechanics.js?v=333"></script>
-<script src="replay-tab.js?v=333"></script>
-<script src="ready.js?v=333"></script>
-<script src="worth.js?v=333"></script>
-<script src="tempo.js?v=333"></script>
-<script src="gear.js?v=333"></script>
-<script src="enchants.js?v=333"></script>
-<script src="ranks-data.js?v=333"></script>
-<script src="ranks.js?v=333"></script>
-<script src="stats.js?v=333"></script>
-<script src="totals.js?v=333"></script>
-<script src="overview.js?v=333"></script>
-<script src="week.js?v=333"></script>
-<script src="worn.js?v=333"></script>
-<script src="characters.js?v=333"></script>
-<script src="pack.js?v=333"></script>
-<script src="request.js?v=333"></script>
-<script src="counter.js?v=333"></script>
-<script src="ingame.js?v=333"></script>
-<script src="app.js?v=333"></script>
-<script src="mass.js?v=333"></script>
+<script src="top.js?v=342"></script>
+<script src="front.js?v=342"></script>
+<script src="items.js?v=342"></script>
+<script src="recipes.js?v=342"></script>
+<script src="prices.js?v=342"></script>
+<script src="bosses.js?v=342"></script>
+<script src="classes.js?v=342"></script>
+<script src="nerfs.js?v=342"></script>
+<script src="replay/fights.js?v=342"></script>
+<script src="replays.js?v=342"></script>
+<script src="fights.js?v=342"></script>
+<script src="lanes.js?v=342"></script>
+<script src="spells.js?v=342"></script>
+<script src="abilities.js?v=342"></script>
+<script src="marks.js?v=342"></script>
+<script src="sheets.js?v=342"></script>
+<script src="specs.js?v=342"></script>
+<script src="raid.js?v=342"></script>
+<script src="wcl.js?v=342"></script>
+<script src="share.js?v=342"></script>
+<script src="squeeze.js?v=342"></script>
+<script src="save.js?v=342"></script>
+<script src="tips.js?v=342"></script>
+<script src="tooltip.js?v=342"></script>
+<script src="report.js?v=342"></script>
+<script src="address.js?v=342"></script>
+<script src="kept.js?v=342"></script>
+<script src="mechanics.js?v=342"></script>
+<script src="replay-tab.js?v=342"></script>
+<script src="ready.js?v=342"></script>
+<script src="worth.js?v=342"></script>
+<script src="tempo.js?v=342"></script>
+<script src="gear.js?v=342"></script>
+<script src="enchants.js?v=342"></script>
+<script src="ranks-data.js?v=342"></script>
+<script src="ranks.js?v=342"></script>
+<script src="stats.js?v=342"></script>
+<script src="totals.js?v=342"></script>
+<script src="overview.js?v=342"></script>
+<script src="week.js?v=342"></script>
+<script src="worn.js?v=342"></script>
+<script src="characters.js?v=342"></script>
+<script src="pack.js?v=342"></script>
+<script src="request.js?v=342"></script>
+<script src="counter.js?v=342"></script>
+<script src="ingame.js?v=342"></script>
+<script src="app.js?v=342"></script>
+<script src="mass.js?v=342"></script>
 </body>
 </html>

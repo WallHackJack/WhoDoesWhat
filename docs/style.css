@@ -18,7 +18,9 @@ html { overflow-anchor: none; scroll-padding-top: var(--bar, 0); }
    names, and Buffs, On-Use and Special. */
 @font-face { font-family: Philosopher; src: url(philosopher.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Philosopher; font-weight: 700; src: url(philosopher-bold.woff2) format("woff2"); font-display: swap; }
-/* The tabs and the site's name in the header bars. */
+/* The site's name, top left. */
+@font-face { font-family: "New Rocker"; src: url(new-rocker.woff2) format("woff2"); font-display: swap; }
+/* The tabs in the header bars. */
 @font-face { font-family: Barlow; font-weight: 600; src: url(barlow.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Barlow; font-weight: 600; src: url(barlow-ext.woff2) format("woff2"); font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF; }
 @font-face { font-family: Barlow; font-weight: 700; src: url(barlow-bold.woff2) format("woff2"); font-display: swap; }
@@ -36,7 +38,7 @@ h2 { font-size: 18px; line-height: 1.3; }
 #top { background: linear-gradient(#222941, #151a2b); border-bottom: 1px solid var(--rim); box-shadow: inset 0 1px 0 #ffffff14, 0 2px 12px #000a; }
 #top > div { display: flex; align-items: center; gap: 0 18px; max-width: 1240px; min-height: 68px; margin: 0 auto; padding: 0 16px; }
 /* As wide as the space before the guild's own tabs (totals.css). */
-#home { display: flex; align-items: center; gap: 11px; width: 212px; font: 700 27px/1 var(--bars); color: var(--gold); text-decoration: none; text-shadow: 0 1px 2px #000; }
+#home { display: flex; align-items: center; gap: 11px; width: 230px; font: 400 27px/1 "New Rocker", Philosopher, serif; letter-spacing: .035em; color: var(--gold); text-decoration: none; text-shadow: 0 1px 2px #000; }
 #home img { border-radius: 5px; box-shadow: 0 0 12px #2f8dff73; }
 #home:hover { color: #fff; }
 /* Tabs as in the addon's window: navy boxes on the bar's lower edge, the open one bronze with a gold line. */
@@ -48,6 +50,11 @@ h2 { font-size: 18px; line-height: 1.3; }
 #pages a { position: relative; display: flex; align-items: center; gap: 10px; padding: 0 18px 0 15px; font: 700 22px/1.1 var(--bars); color: #e3e8f5; text-decoration: none; text-shadow: 0 2px 3px #000c; border: solid #0006; border-width: 0 1px 0 0; box-shadow: inset 1px 0 #ffffff12; }
 #pages a:first-child { border-left-width: 1px; }
 #pages a::before, .bar-row > [role=tablist] button::before { content: ""; flex: none; width: 34px; height: 34px; background: 50% 50% / cover; border: 1px solid #000; border-radius: 5px; box-shadow: 0 0 0 1px #ffffff2b, 0 2px 5px #000a; }
+/* One of the visitor's own, in place of the picture. */
+#pages a > img { box-sizing: content-box; flex: none; width: 34px; height: 34px; border: 1px solid #000; border-radius: 5px; box-shadow: 0 0 0 1px #ffffff2b, 0 2px 5px #000a; }
+#pages a:has(> img)::before { display: none; }
+#pages a > small { padding: 2px 8px; font: 600 14px/1.3 var(--bars); color: #b9c3dd; text-shadow: none; background: #ffffff1c; border-radius: 10px; }
+#pages a[aria-current] > small { color: inherit; background: #ffd10026; }
 #pages a:hover { color: #fff; background: linear-gradient(#2f478a, #1c2e5c); }
 #pages a[aria-current] { color: var(--gold); background: radial-gradient(120% 90% at 50% 110%, #ffb62e66, #0000 70%), linear-gradient(#4a3a19, #6b4f17); box-shadow: inset 0 -4px 0 var(--gold), inset 0 1px 0 #ffffff26, 0 0 22px #ffb62e33; }
 #pages a[aria-current]::before, .bar-row > [role=tablist] button[aria-selected=true]::before { box-shadow: 0 0 0 1px var(--gold), 0 0 12px #ffc64a80; }
@@ -465,9 +472,9 @@ footer .addon { display: flex; flex-wrap: wrap; justify-content: center; gap: 4p
 }
 @media (max-width: 1160px) {
   #top > div { gap: 0 12px; }
-  #home { width: 190px; font-size: 24px; }
+  #home { width: 208px; font-size: 24px; }
   #pages a { gap: 7px; padding: 0 11px; font-size: 19px; }
-  #pages a::before { width: 28px; height: 28px; }
+  #pages a::before, #pages a > img { width: 28px; height: 28px; }
 }
 /* The pages on a line of their own, the picture over the word. */
 @media (max-width: 1060px) {
@@ -475,8 +482,10 @@ footer .addon { display: flex; flex-wrap: wrap; justify-content: center; gap: 4p
   #home { width: auto; font-size: 20px; }
   #pages { order: 1; flex: 1 0 100%; margin: 7px -12px 0; border-top: 1px solid #0006; }
   #pages a { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 5px; min-width: 0; padding: 7px 4px 9px; font-size: 15px; }
-  #pages a::before { width: 28px; height: 28px; }
+  #pages a::before, #pages a > img { width: 28px; height: 28px; }
   #pages #to-guild { flex: 1.6 1 0; }
+  /* On the picture's corner. */
+  #pages a > small { position: absolute; top: 3px; left: calc(50% + 9px); padding: 1px 6px; font-size: 12px; color: #fff; background: #33426f; box-shadow: 0 0 0 1px #0009; }
   .top-buttons button { font-size: 14px; padding: 3px 8px; }
 }
 /* No room for it all on one line: the raid above, the tabs under it. */
