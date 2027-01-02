@@ -1,4 +1,4 @@
-// The window that brings one's own action bars into the game: paste what the addon Myslot exports, look at the bars it makes, take them. It opens from the spec picker and from pause. The reading is done in myslot.js, which is loaded with the spells' names when the window is opened.
+// The window that brings one's own action bars into the game: paste what the addon Myslot exports, look at the bars it makes, take them. It opens from the Keybindings screens (keys.js, and pause). The reading is done in myslot.js, which is loaded with the spells' names when the window is opened.
 (function (G) {
 'use strict';
 const $ = (id) => document.getElementById(id), el = (tag, cls, into, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (into) into.append(e); return e; };
@@ -25,7 +25,7 @@ function draw() {
   if (plan.moves) { const e = el('div', 'ways', out); el('b', '', e, 'Moving'); for (const k in G.MOVED) if (plan.moves[k].length) { const w = el('span', '', e, G.MOVED[k]); el('kbd', '', w, plan.moves[k].map(G.keyName).join(' ')); } }
   const notes = el('ul', 'notes', out), note = (title, s) => { if (!s) return; const e = el('li', '', notes); el('b', '', e, title); e.append(' ' + s); }, alone = plan.lost.filter((n) => all[n] && all[n].no === ' '), gone = plan.lost.filter((n) => !alone.includes(n)), lost = gone.filter((n) => !/^(an|a) /.test(n)), rest = gone.length - lost.length;
   if (out.querySelector('.macro')) note('Blue edge:', 'a macro, now the one ability it is there for.');
-  if (!plan.keys) note('No keys:', 'the text has none for these bars. Set them here with Change keys, in pause.');
+  if (!plan.keys) note('No keys:', 'the text has none for these bars. Set them under Keybindings.');
   note('On by itself in the game:', alone.length ? few(alone) : ''); note('Not in the game, or of no use in it:', few([...lost, ...(rest ? ['a few other things'] : [])])); note('Without a key:', plan.stuck.length ? `${few(plan.stuck.map(([n, k]) => `${n} (${k})`))}. The game can’t use those keys.` : ''); note('From your stealth, stance and form bars:', plan.moved.length ? `${few(plan.moved)}. They are on free buttons.` : ''); note('No room for:', few(plan.noRoom)); note('Added, as they weren’t on your bars:', few(plan.extra));
   use.disabled = false;
 }
