@@ -15,7 +15,7 @@ WDW.guildTop = function (names, title, raids, figures) {
   h2.style.setProperty('--letters', Math.max(8, title.length > 18 ? Math.max(Math.ceil(title.length * 0.6), ...words.map((w) => w.length)) : title.length));
   names.prepend(h2);
   const top = el('div', 'hero', names, ...(figures.length ? [el('dl', 'hero-sums', ...figures.map(([name, n, text]) => el('div', name, el('dt', '', text), el('dd', '', n.toLocaleString()))))] : []));
-  if (raids.length) top.append(el('div', 'hero-share', button('', 'Share with guild', () => document.getElementById('save').click()), el('small', '', 'One file with every raid: guildmates open it and see all of this.')));
+  if (raids.length) top.append(el('div', 'hero-share', button('', 'Share with guild', () => document.getElementById('save').click()), el('small', '', 'One file with all your raids in it')));
   top.append(WDW.guildFights(top, raids));
   return top;
 };
