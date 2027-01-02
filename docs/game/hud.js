@@ -111,7 +111,7 @@ G.hud = (g, view) => {
   function size() {
     W = innerWidth; H = innerHeight; const d = Math.min(devicePixelRatio, 2); cv.width = W * d; cv.height = H * d; S = Math.max(.62, Math.min(1.3, H / 1300, W / 1760)); document.documentElement.style.setProperty('--s', S); const place = (o, x, y, k = 50) => { o.b.style.left = x * S + 'px'; o.b.style.bottom = y * S + 'px'; o.b.style.setProperty('--k', k * S + 'px'); };
     // how far the resource bar, the cooldowns and the cast bar come down: close over the potions, or over a healer's raid frames
-    const low = !g.mender ? 150 : raid.length > 10 ? 95 : 135; document.documentElement.style.setProperty('--low', low);
+    const low = !g.mender ? 255 : raid.length > 10 ? 95 : 135; document.documentElement.style.setProperty('--low', low);
     // a narrow window has no room for all of it between the middle and the meter: then it goes left
     const off = Math.min(0, W / 2 / S - 1003); slots.forEach((o, i) => { const q = G.spot(cells, i, held); o.b.classList.toggle('rest', q.rest); place(o, q.x + off, q.y, q.k); });
     place({ b: drawn }, G.DRAWN[0] + off, G.DRAWN[1], G.DRAWN[2]);
