@@ -88,7 +88,7 @@ document.head.append(style);
 document.getElementById('foot').before(box);
 
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
-const icon = (name) => { const e = el('i'), q = D.icons[name]; if (q) e.style.backgroundPosition = `${q[0] % 16 / 15 * 100}% ${D.rows > 1 ? (q[0] / 16 | 0) / (D.rows - 1) * 100 : 0}%`; else { e.className = 'none'; e.textContent = '?'; } return e; };
+const icon = (name) => { const e = el('i'), q = D.icons[name]; if (q) e.style.backgroundPosition = `${q[0] % 16 / 15 * 100}% ${D.rows > 1 ? (q[0] / 16 | 0) / (D.rows - 1) * 100 : 0}%`; else { e.className = 'none'; e.textContent = '?'; } return R.tipOn ? R.tipOn(e, name) : e; };
 let key = '', parts = [], shown = -1, closed = '', nth = '';
 const known = new Map();
 function build(i, d, most) {

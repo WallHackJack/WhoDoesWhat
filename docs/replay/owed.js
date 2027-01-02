@@ -20,7 +20,7 @@ const PICTURE = 'url(data:image/webp;base64,UklGRugNAABXRUJQVlA4INwNAACwMQCdASpA
 // `up` = what is on `who` now. The raid's own come first, always in the same order, so a slot stays where it is as it fills and empties.
 R.owed = (who, t, up) => {
   const u = who < 0 && units[-1 - who]; if (!u || !u.main || u.friend || t < 0 || t >= D.len || t >= u.dies) return up;
-  const rest = up.slice(), first = WANTED.map((w) => { const n = rest.findIndex((a) => w.names.includes(a.name)); return n < 0 ? { name: 'No ' + w.names[0], n: 0, gone: w.at + 1 } : rest.splice(n, 1)[0]; });
+  const rest = up.slice(), first = WANTED.map((w) => { const n = rest.findIndex((a) => w.names.includes(a.name)); return n < 0 ? { name: 'No ' + w.names[0], n: 0, gone: w.at + 1, either: w.names } : rest.splice(n, 1)[0]; });
   return [...first, ...rest];
 };
 R.owed.draw = (e, a) => { const p = document.createElement('span'); p.style.cssText = `position:absolute;inset:0;opacity:.48;background:${PICTURE} ${(a.gone - 1) / (COUNT - 1) * 100}% 0/${COUNT * 100}% 100%`; e.className = 'gone'; e.append(p); };

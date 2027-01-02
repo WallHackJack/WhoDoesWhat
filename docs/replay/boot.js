@@ -29,6 +29,8 @@ globalThis.REPLAY = globalThis.REPLAY || {};
     R.keep = keep;
     R.grades = grades;
     R.over = () => parent.WDW.replayOver(window);
+    // What the game says about a buff, debuff or ability (tips.js): its own text, or that of the item it comes from.
+    R.about = (name) => { const W = parent.WDW, text = W.about(name).replace(/^<\d+>$/, '') /* the game had none */, item = !text && Object.values(W.SPELLS).find((q) => q[1] === name); return text ? { text } : item && W.TIPS[item[0]] ? { rows: W.TIPS[item[0]].slice(1) } : null; };
     // Its ability icons, on one sheet as the engine wants them.
     const sheet = document.createElement('canvas'), c = sheet.getContext('2d');
     sheet.width = 768;
@@ -61,7 +63,7 @@ globalThis.REPLAY = globalThis.REPLAY || {};
     // A mistake in one picture must not stop the rest.
     const said = new Set(), careful = (name, otherwise) => { const f = R.fight[name]; if (f) R.fight[name] = (...a) => { try { return f(...a); } catch (e) { if (!said.has(name + e.message)) { said.add(name + e.message); console.error(`${fight}, ${name}:`, e); } return otherwise; } }; };
     for (const [name, otherwise] of [['effects', undefined], ['tint', null], ['lift', 0], ['dragged', false], ['raised', 0]]) careful(name, otherwise);
-    for (const file of ['ground.js', 'hunters.js', 'owed.js', 'slashes.js', 'gadgets.js', 'shields.js', 'pump.js', 'warn.js']) await load(file).catch(console.error);
+    for (const file of ['ground.js', 'hunters.js', 'owed.js', 'slashes.js', 'gadgets.js', 'shields.js', 'pump.js', 'warn.js', 'tips.js']) await load(file).catch(console.error);
     for (const file of ['beat.js', 'raidfx.js', 'room2d.js', 'view2d.js', 'main.js']) await load(file);
     if (!R.debug) throw new Error('main.js did not run');
     // How far down the fights to pick from reach, for what the player puts in the same corner (deaths.js).
