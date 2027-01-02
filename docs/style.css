@@ -18,7 +18,9 @@ html { overflow-anchor: none; scroll-padding-top: var(--bar, 0); }
    names, and Buffs, On-Use and Special. */
 @font-face { font-family: Philosopher; src: url(philosopher.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Philosopher; font-weight: 700; src: url(philosopher-bold.woff2) format("woff2"); font-display: swap; }
-/* The tabs and the site's name in the header bars. */
+/* The site's name, top left. */
+@font-face { font-family: "New Rocker"; src: url(new-rocker.woff2) format("woff2"); font-display: swap; }
+/* The tabs in the header bars. */
 @font-face { font-family: Barlow; font-weight: 600; src: url(barlow.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Barlow; font-weight: 600; src: url(barlow-ext.woff2) format("woff2"); font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF; }
 @font-face { font-family: Barlow; font-weight: 700; src: url(barlow-bold.woff2) format("woff2"); font-display: swap; }
@@ -36,7 +38,7 @@ h2 { font-size: 18px; line-height: 1.3; }
 #top { background: linear-gradient(#222941, #151a2b); border-bottom: 1px solid var(--rim); box-shadow: inset 0 1px 0 #ffffff14, 0 2px 12px #000a; }
 #top > div { display: flex; align-items: center; gap: 0 18px; max-width: 1240px; min-height: 68px; margin: 0 auto; padding: 0 16px; }
 /* As wide as the space before the guild's own tabs (totals.css). */
-#home { display: flex; align-items: center; gap: 11px; width: 212px; font: 700 27px/1 var(--bars); color: var(--gold); text-decoration: none; text-shadow: 0 1px 2px #000; }
+#home { display: flex; align-items: center; gap: 11px; width: 230px; font: 400 27px/1 "New Rocker", Philosopher, serif; letter-spacing: .035em; color: var(--gold); text-decoration: none; text-shadow: 0 1px 2px #000; }
 #home img { border-radius: 5px; box-shadow: 0 0 12px #2f8dff73; }
 #home:hover { color: #fff; }
 /* Tabs as in the addon's window: navy boxes on the bar's lower edge, the open one bronze with a gold line. */
@@ -465,7 +467,7 @@ footer .addon { display: flex; flex-wrap: wrap; justify-content: center; gap: 4p
 }
 @media (max-width: 1160px) {
   #top > div { gap: 0 12px; }
-  #home { width: 190px; font-size: 24px; }
+  #home { width: 208px; font-size: 24px; }
   #pages a { gap: 7px; padding: 0 11px; font-size: 19px; }
   #pages a::before { width: 28px; height: 28px; }
 }
