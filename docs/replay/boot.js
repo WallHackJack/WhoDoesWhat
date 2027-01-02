@@ -28,7 +28,7 @@ globalThis.REPLAY = globalThis.REPLAY || {};
   try {
     if (parent === window || !/^[a-z-]+$/.test(fight)) { parent === window && location.replace('../'); return; }
     await load('util.js');
-    const { pull, pictures, face, faces, keep, grades } = await (show ? parent.WDW.showPull(fight) : parent.WDW.replayPull(window)), own = {};
+    const { pull, pictures, face, faces, keep, grades } = await (show ? parent.WDW.showPull(fight, bar) : parent.WDW.replayPull(window)), own = {};
     // The parts about one raider's play aren't seen there.
     R.load = show ? (src) => (bar ? /^(meter|deaths|finale|warn|tips)\b/ : /^(spec|moments?|meter|deaths|finale|warn|tips)\b/).test(src) ? Promise.resolve() : load(src) : load;
     R.pull = pull;
