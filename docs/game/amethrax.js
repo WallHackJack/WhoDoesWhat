@@ -140,7 +140,7 @@ const hit = (q, p, more = 0) => { const d = near2(q, p); return d < LONG + more 
     }
     const AWAY = { x: 1e5, z: 1e5 };
     function dangers(t) {
-      const l = threat.chase(); for (const q of g.stones) if (t >= q.s + 1.4) { const p = q.up ? q : q.o; if (p) l.push({ q: p, r: q.up ? BURN + 1.5 : 14, cross: q.up, bad: (q.late || []).filter((w) => t < w.to).map((w) => w.i), anyhow: t > plan.len || q.t > plan.len }); }
+      const l = threat.chase(); for (const q of g.stones) if (t >= q.s + 1.4) { const p = q.up ? q : q.o; if (p) l.push({ q: p, r: q.up ? BURN + 1.5 : 14, cross: q.up, bad: (q.late || []).filter((w) => t < w.to).map((w) => w.i), anyhow: t > plan.len || q.t > plan.len, ...(q.up && { dare: { key: q, soak: 440, ...(flawless && { every: 1, by: 'Unstable Amethyst', r: BURN }) } }) }); }
       for (const q of g.breaks) if (q.set && !q.hit && q.f !== undefined) { const w = q.o || { ...F.at(boss.g, q.t), f: q.f }; w.f = q.f; const skip = [...tanks, ...q.bad];
         if (t > q.s - 1.4) l.push({ from: (x, z) => { const p = { x, z }; if (!hit(w, p, 2.5)) return AWAY; const d = near2(w, p) * Math.cos(apart(to(w, p), w.f)); return { x: w.x + Math.cos(w.f) * d, z: w.z - Math.sin(w.f) * d }; }, r: 40, bad: skip });
         if (q.turned && q.tank >= 0) l.push({ q: q.spot, r: 4, bad: [q.tank], only: q.tank, anyhow: true }); }
