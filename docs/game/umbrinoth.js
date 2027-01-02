@@ -62,7 +62,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
     return /^(Infernal Slash|Marks? of .*|Nether Tear|Cave In|Infernal Call|Hellfire|Phase .*|Fel .*|Leeching Strike|Berserk|Might of the Legion)$/; // the Rain is always for everybody, so the replay's own draws it
   },
 
-  sim(g, { wound, wrong, near, living, pos, tell, any, flawless, random }) {
+  sim(g, { wound, wrong, near, living, pos, tell, any }) {
     const R = REPLAY, { cl } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], of = (n) => units.filter((u) => u.live && u.name === n), imps = of(IMP), guards = of(GUARD), hounds = of(HOUND), rocks = of(ROCK), up = (l) => l.filter((u) => g.up(u)), fire = () => .7 + Math.random() * .2, luck = Math.random;
     for (const u of rocks) if (!u.whole) { u.whole = true; u.scale /= .6; } // `minor` draws them smaller, these are not
     const role = (i) => raid[i].role, tanks = () => living().filter((i) => role(i) === 'tank'), soft = () => living().filter((i) => role(i) !== 'tank'), curing = raid.some((r, i) => i !== me && /Druid|Mage/.test(r.cls)), cures = () => living().some((i) => i !== me && (curing ? /Druid|Mage/.test(raid[i].cls) : role(i) === 'healer')), frees = () => living().some((i) => i !== me && (/Priest|Paladin/.test(raid[i].cls) || role(i) === 'healer'));
@@ -71,7 +71,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
     const reset = () => { g.slashes = plan.slashes.map((q) => ({ ...q })); g.rains = plan.rains.map((q) => ({ ...q, n: 0 })); g.marks = plan.marks.map((q) => ({ ...q })); g.flames = []; g.blasts = []; g.booms = []; g.tears = []; g.stage = 0; g.queue = []; g.spell = null; g.cave = null; g.loose = null; g.wild = false; g.dumped = 0; g.mine = {}; g.hunted = {}; for (const u of units) if (u.live) Object.assign(u, { who: undefined, last: false, boom: 0, stun: 0, dazed: 0, next: 0, shot: null, drains: false }); boss.acts.push(...g.slashes.map((q) => ({ act: 'slash', t: q.t })), ...g.marks.map((q) => ({ act: 'mark', t: q.t }))); boss.acts.sort((a, b) => a.t - b.t); };
 
     // What is done to a raider. For a healer it is real; else a teammate shows it, and can fall of it only where the log's mistakes are to be made at random (wrong() in sim.js).
-    const hit = (i, n, by, big) => { if (i === me) return wound(n, by, big); if (g.H) return g.H.hurt(i, n, by); const m = g.mates[i]; if (m.dead) return; tell({ mate: i, n: Math.round(n), name: by, big: true }); m.hurt = Math.min(flawless ? .55 : .8, m.hurt + n / raid[i].max * .7); };
+    const hit = (i, n, by, big) => { if (i === me) return wound(n, by, big); if (g.H) return g.H.hurt(i, n, by); const m = g.mates[i]; if (m.dead) return; tell({ mate: i, n: Math.round(n), name: by, big: true }); m.hurt = Math.min(g.flawless ? .55 : .8, m.hurt + n / raid[i].max * .7); };
     const slay = (i, by) => { if (i === me) return wound(1e6, by, true); if (g.H) return g.H.hurt(i, 1e6, by); const m = g.mates[i]; if (!m.dead) { m.dead = { t: g.t, kept: true }; tell({ mate: i, word: 'Dead', name: by, big: true }); } };
     const cone = () => { const b = g.boss; return living().filter((i) => off(turnTo(b, pos(i)), b.f) < WIDE && dist(pos(i), b) < LONG); };
 
@@ -97,9 +97,9 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
     // ---- Marks of the Legion ----
     function mark(q, t) {
       if (!q.set && t >= q.t) { q.set = true; const l = living(), b = g.boss; if (!l.length) { q.over = q.gone = true; return; }
-        q.doom = l.reduce((a, i) => (dist(pos(i), b) < dist(pos(a), b) ? i : a)); q.flame = t + 1.05; q.cured = t + (flawless ? 2.2 + luck() * 1.2 : 2.4 + luck() * 3.8);
+        q.doom = l.reduce((a, i) => (dist(pos(i), b) < dist(pos(a), b) ? i : a)); q.flame = t + 1.05; q.cured = t + (g.flawless ? 2.2 + luck() * 1.2 : 2.4 + luck() * 3.8);
         if (q.doom === me) { g.P.ills['Mark of Doom'] = { from: t, to: t + 10, art: 603, long: 10 }; tell({ me: true, word: 'Mark of Doom', name: '', big: true }); g.asked('Mark of Doom', { to: t + 10.1, by: ['Legion Flame'], ok: () => (q.burst ? q.burst < 2 : null) }); } else if (near(g.P, pos(q.doom), 6)) g.asked('Mark of Doom', { to: q.cured + .05 });
-        const rest = g.targets().filter((i) => i !== q.doom && role(i) !== 'tank'), own = !random && q.who >= 0; q.who = own && rest.includes(q.who) ? q.who : rest.includes(me) && !g.P.stealth && luck() < YOU ? me : any(rest.filter((i) => i !== me).length ? rest.filter((i) => i !== me) : rest);
+        const rest = g.targets().filter((i) => i !== q.doom && role(i) !== 'tank'), own = !g.random && q.who >= 0; q.who = own && rest.includes(q.who) ? q.who : rest.includes(me) && !g.P.stealth && luck() < YOU ? me : any(rest.filter((i) => i !== me).length ? rest.filter((i) => i !== me) : rest);
         if (q.who === undefined) q.gone = true;
         else if (q.who === me) { g.P.ills['Mark of Chaos'] = { from: t, to: t + 10, art: 24389, long: 10, magic: 1 }; tell({ me: true, word: 'Mark of Chaos', name: '', big: true }); g.asked('Mark of Chaos', { to: t + 16, by: ['Hellfire'], ok: () => (q.at ? dist(q.at, g.boss) > 33 : null) }); }
         else { const [x, z] = DUMPS[g.dumped++ % DUMPS.length]; q.dump = { x, z }; g.mates[q.who].lure = { q: q.dump, to: t + 10.2 }; if (g.H) g.H.aura(q.who, 'Mark of Chaos', 10.3, { art: 24389, bad: 1, magic: 1 }); } }
@@ -126,7 +126,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
       const l = q.side === 'north' ? imps : q.side === 'east' ? guards : hounds, u = l.find((w) => !g.up(w) && (w.from > 1e8 || g.t > w.dies + 1.7)); if (!u) return; const a = luck() * TAU, r = l === guards ? 0 : 1.5 + luck() * 3, [x, z] = keep(q.x + Math.cos(a) * r, q.z + Math.sin(a) * r, 1), t = g.t; g.spawn(u, { x, z, f: turnTo({ x, z }, g.boss) });
       Object.assign(u, { who: undefined, last: false, boom: 0, stun: 0, dazed: 0, shot: null, drains: false, since: t, mad: 0, hits: 0, next: t + 1.5 + luck() });
       if (l === guards) { daze(u, 3); const s = g.targets().filter((k) => role(k) !== 'tank'), mine = s.includes(me) && !g.P.stealth && luck() < YOU, far = s.filter((k) => k !== me && role(k) === 'ranged'), others = s.filter((k) => k !== me); u.who = mine || !others.length ? me : any(far.length ? far : others); if (g.mates[u.who]) g.mates[u.who].ring = 0; if (u.who === me) after(u); }
-      else if (l === hounds) { u.drains = true; u.next = t + 3; u.freed = t + (flawless ? 4 + i * .3 : 5 + luck() * 6); u.acts.push({ act: 'drain', t: t + .5, to: t + 60, w: [-.1, 60] }); }
+      else if (l === hounds) { u.drains = true; u.next = t + 3; u.freed = t + (g.flawless ? 4 + i * .3 : 5 + luck() * 6); u.acts.push({ act: 'drain', t: t + .5, to: t + 60, w: [-.1, 60] }); }
       else { const s = g.targets(); u.who = s.includes(me) && !g.P.stealth && luck() < YOU ? me : any(s); }
     }
     const after = (u) => { u.since = g.t; tell({ me: true, word: 'It is after you', name: GUARD, big: true }); g.asked(GUARD, { to: g.t + 12, one: true, by: ['Leeching Strike'] }); };
@@ -141,7 +141,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
     // An imp whose health is gone blinks to somebody, with next to nothing left, and bursts there
     function fell(u, t) {
       if (u.name !== IMP || u.last || g.over) return; const x0 = u.spot.x, z0 = u.spot.z, l = g.targets(BURST + 6); if (!l.length) return; const i = l.includes(me) && luck() < YOU ? me : any(l), a = luck() * TAU, r = 2 + luck() * 4, p = pos(i), [x, z] = keep(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 1); g.booms.push({ t, x: x0, z: z0, blink: true });
-      g.spawn(u, { x, z, f: luck() * TAU }); g.dealt[u.i] = plan.pool[u.i] * .94; Object.assign(u, { last: true, cut: false, boom: t + 1.7, shot: null, who: i }); u.acts = [{ act: 'burst', t, to: t + 1.7, w: [-.1, 1.9] }]; u.bad = flawless ? [] : soft().filter((k) => k !== me && near(pos(k), u.spot, BURST)).filter(() => luck() < .12); if (near(g.P, u.spot, BURST)) g.asked('Phase Explosion', { to: t + 1.75 });
+      g.spawn(u, { x, z, f: luck() * TAU }); g.dealt[u.i] = plan.pool[u.i] * .94; Object.assign(u, { last: true, cut: false, boom: t + 1.7, shot: null, who: i }); u.acts = [{ act: 'burst', t, to: t + 1.7, w: [-.1, 1.9] }]; u.bad = g.flawless ? [] : soft().filter((k) => k !== me && near(pos(k), u.spot, BURST)).filter(() => luck() < .12); if (near(g.P, u.spot, BURST)) g.asked('Phase Explosion', { to: t + 1.75 });
     }
     const walk = (u, p, v, stop) => { const s = u.spot, d = dist(p, s), dt = g.dt || 0; s.v = 0; if (d > stop) { const k = Math.min(1, v * dt / d); [s.x, s.z] = keep(s.x + (p.x - s.x) * k, s.z + (p.z - s.z) * k, 0); s.v = v; s.d += v * dt; } s.f = R.turn(s.f, turnTo(s, p), Math.min(1, dt * 8)); return d; };
     function demons(t) {

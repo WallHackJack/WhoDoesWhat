@@ -56,8 +56,8 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
     return /^Wild Slash$/;
   },
 
-  sim(g, { wound, wrong, living, pos, tell, any, flawless, random }) {
-    const R = REPLAY, { F, plan, me } = g, { units, raid } = F, boss = units[0], luck = () => Math.random(), soak = () => .76 + luck() * .24, trees = units.filter((u) => u.live), up = () => trees.filter((u) => g.up(u)), calm = flawless || random, COUNT = big(raid) ? 7 : 4;
+  sim(g, { wound, wrong, living, pos, tell, any }) {
+    const R = REPLAY, { F, plan, me } = g, { units, raid } = F, boss = units[0], luck = () => Math.random(), soak = () => .76 + luck() * .24, trees = units.filter((u) => u.live), up = () => trees.filter((u) => g.up(u)), COUNT = big(raid) ? 7 : 4;
     const tanks = () => living().filter((i) => raid[i].role === 'tank' && (i !== me || !!g.tank)), turn = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), ahead = (p, far = LONG) => { const b = g.boss, d = dist(p, b); return d < far && (d < 1 || Math.abs(turn(Math.atan2(-(p.z - b.z), p.x - b.x), b.f)) < FRONT); };
     const reset = () => {
       g.slashes = plan.slashes.map((q) => ({ ...q })); g.roots = plan.roots.map((q) => ({ ...q })); g.storms = plan.storms.map((q) => ({ ...q })); g.waves = plan.waves.map((q) => ({ ...q, n: 0 })); g.bound = []; g.clouds = []; g.loose = null; for (const u of trees) u.who = undefined;
@@ -65,7 +65,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
     };
     // Harm a teammate comes to because of what was left undone is real, whatever the log says; what nobody gets out of kills none but in a healer's fight, where all health is real.
     const worn = (i, n, by) => { const m = g.mates[i]; if (m.dead) return; if (g.H) return g.H.hurt(i, n, by); m.hurt += n / raid[i].max; if (m.hurt >= 1) m.dead = { t: g.t, kept: true, by }; };
-    const struck = (i, n, by) => { const m = g.mates[i]; if (m.dead) return; if (g.H) return g.H.hurt(i, n, by); tell({ mate: i, n: Math.round(n), name: by, big: true }); if (random) m.hurt = Math.min(flawless ? .6 : .95, m.hurt + n / raid[i].max); };
+    const struck = (i, n, by) => { const m = g.mates[i]; if (m.dead) return; if (g.H) return g.H.hurt(i, n, by); tell({ mate: i, n: Math.round(n), name: by, big: true }); if (g.random) m.hurt = Math.min(g.flawless ? .6 : .95, m.hurt + n / raid[i].max); };
 
     // ---- Wild Slash ----
     function slash(q, t) {
@@ -88,7 +88,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
         const p = pos(u.who), a = n * 2.4, gx = p.x + Math.cos(a) * 2.2, gz = p.z + Math.sin(a) * 2.2, d = dist(p, s);
         if (d > 3.4) { const w = Math.hypot(gx - s.x, gz - s.z) || 1, k = Math.min(w, WALK * dt) / w; [s.x, s.z] = keep(s.x + (gx - s.x) * k, s.z + (gz - s.z) * k, 0); s.v = WALK; s.d += WALK * dt; } s.f = R.turn(s.f, Math.atan2(-(p.z - s.z), p.x - s.x), Math.min(1, dt * 7));
         if (d > 5 || t < u.next) return; u.next = t + CLAW * (.95 + luck() * .1); u.acts.push({ act: u.hits++ % 2 ? 'hitL' : 'hitR', t }); if (u.acts.length > 12) u.acts.splice(1, 4); const tank = raid[u.who].role === 'tank';
-        if (u.who === me) g.tank ? g.tank.hit(u.i, (big(raid) ? 1070 : 850) * lone, 'Treant') : wound(700 * (.88 + luck() * .24), 'Treant'); else if (g.H) worn(u.who, (tank ? plan.claw : 700) * (.85 + luck() * .3), 'Treant'); else if (!tank && !flawless) worn(u.who, 300, 'Treant');
+        if (u.who === me) g.tank ? g.tank.hit(u.i, (big(raid) ? 1070 : 850) * lone, 'Treant') : wound(700 * (.88 + luck() * .24), 'Treant'); else if (g.H) worn(u.who, (tank ? plan.claw : 700) * (.85 + luck() * .3), 'Treant'); else if (!tank && !g.flawless) worn(u.who, 300, 'Treant');
       });
       // More than one call's worth of them is more than a tank can bear for long.
       const over = l.length - COUNT - 1; if (over > 0 && !g.H && keeper !== undefined && keeper !== me) worn(keeper, raid[keeper].max * (.05 + over * .05) * dt, 'Treant');
@@ -98,12 +98,12 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
 
     // ---- Entangling Roots ----
     const pick = (q, l, chance) => { // whom the log names, or luck; the player a little more often than that
-      let o = random ? [] : q.who.filter((i) => l.includes(i)); const rest = l.filter((i) => !o.includes(i)).sort(() => luck() - .5); while (o.length < q.n && rest.length) o.push(rest.pop()); const ours = l.includes(me) && !o.includes(me) && luck() < chance; if (ours) o[luck() * o.length | 0] = me; return o;
+      let o = g.random ? [] : q.who.filter((i) => l.includes(i)); const rest = l.filter((i) => !o.includes(i)).sort(() => luck() - .5); while (o.length < q.n && rest.length) o.push(rest.pop()); const ours = l.includes(me) && !o.includes(me) && luck() < chance; if (ours) o[luck() * o.length | 0] = me; return o;
     };
     const free = (q, t) => { q.to = Math.min(q.to, t); if (q.who === me) { if (g.P.root > t && g.P.ills[ROOTS]) g.P.root = -99; delete g.P.ills[ROOTS]; } else { const m = g.mates[q.who]; m.root = Math.min(m.root, t); if (g.H) g.H.off(q.who, ROOTS); } };
     function bind(q, t) {
       const own = g.H && G.ABILITIES['Dispel Magic'] && !G.ABILITIES['Dispel Magic'].no; // a healer who can dispel gets to: the others take their time then
-      for (const i of pick(q, g.targets(), YOU.roots)) { const w = { who: i, from: t, to: t + HOLD, free: t + (own ? 4.5 + luck() * 4 : flawless ? 1 + luck() * 3 : .8 + luck() * 6) }; g.bound.push(w);
+      for (const i of pick(q, g.targets(), YOU.roots)) { const w = { who: i, from: t, to: t + HOLD, free: t + (own ? 4.5 + luck() * 4 : g.flawless ? 1 + luck() * 3 : .8 + luck() * 6) }; g.bound.push(w);
         if (i === me) { const P = g.P; P.root = w.to; P.pushed = P.run = null; if (t >= P.safe) P.stealth = false; P.ills[ROOTS] = { from: t, to: w.to, art: 9853, magic: 1 }; tell({ me: true, word: 'Rooted', name: ROOTS, big: true }); } else { const m = g.mates[i]; m.root = w.to; m.lure = m.fly = null; tell({ mate: i, word: 'Rooted', name: ROOTS }); if (g.H) g.H.aura(i, ROOTS, HOLD, { art: 9853, bad: 1, magic: 1 }); } }
     }
     function roots(t) {
@@ -119,10 +119,10 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
       return best;
     }
     function storms(t) {
-      for (const q of g.storms) if (!q.hit && t >= q.t) { q.hit = true; const held = new Set(g.bound.filter((w) => w.from > q.t - 12).map((w) => w.who)), h = g.holder(0), l = g.targets(BURST + 1).filter((i) => !held.has(i) && (i !== h || i !== me && !random && q.who.includes(i))), goals = new Map(), got = pick(q, l, YOU.storm);
+      for (const q of g.storms) if (!q.hit && t >= q.t) { q.hit = true; const held = new Set(g.bound.filter((w) => w.from > q.t - 12).map((w) => w.who)), h = g.holder(0), l = g.targets(BURST + 1).filter((i) => !held.has(i) && (i !== h || i !== me && !g.random && q.who.includes(i))), goals = new Map(), got = pick(q, l, YOU.storm);
         for (const i of got) {
           const w = { who: i, from: t, to: t + FUSE, held: i === h }; g.clouds.push(w); if (i === me) { g.P.ills[STORM] = { from: t, to: w.to, art: 1250396, long: FUSE }; tell({ me: true, word: STORM, name: '', big: true }); g.asked(STORM, { to: w.to + .1, by: [], ok: () => (w.hit ? w.hit.every((k) => k === me) : null) }); continue; }
-          if (g.H) g.H.aura(i, STORM, FUSE, { art: 1250396, bad: 1 }); if (calm && !w.held && (flawless || luck() < .85) || !calm && !q.who.includes(i)) { w.goal = shelter(i, goals); if (w.goal) { goals.set(i, w.goal); g.mates[i].lure = { q: w.goal, to: w.to + .1, v: 8 }; } }
+          if (g.H) g.H.aura(i, STORM, FUSE, { art: 1250396, bad: 1 }); if (g.calm && !w.held && (g.flawless || luck() < .85) || !g.calm && !q.who.includes(i)) { w.goal = shelter(i, goals); if (w.goal) { goals.set(i, w.goal); g.mates[i].lure = { q: w.goal, to: w.to + .1, v: 8 }; } }
         }
         if (!got.includes(me) && !g.P.dead && !(g.P.root > t) && got.some((i) => dist(pos(i), g.P) < BURST + 2)) g.asked(STORM, { to: t + FUSE + .1 }); }
       for (const w of g.clouds) {

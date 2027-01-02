@@ -20,7 +20,7 @@
 const PULL = { melee: 1.1, ranged: 1.3, healer: 1.3, tank: 1.1 }, WALK = 8.5, THEIRS = .75, TANKS = 2.4;
 const turn = (a, b, most) => { const d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + Math.max(-most, Math.min(most, d)); };
 
-G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach }) => {
+G.tank = (g, b, s, { units, raid, me, F, wound, tell, living, hear, reach }) => {
   const B = G.boss, X = B.tank || {}, M = Math.max(0, units.findIndex((u) => (X.blows || {})[u.name] && !u.live)), // the one the raid's places go by
     L = [], T = { lost: 0, had: 0, all: 0, spoilt: 0, fell: 0 }, mates = raid.map((_, i) => i).filter((i) => i !== me), any = Math.random;
   const says = (u) => (X.blows || {})[u.name], led = (u) => { const q = says(u); return q && !q.own && q.led !== false && !u.live; };
@@ -36,9 +36,9 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
   const add = (u, i, n) => { th[u][i] = Math.max(0, th[u][i] + n); };
   T.mine = (u, n) => { if (n <= 0 || u < 0) return; busy = g.t; add(u, me, n * s.threat()); };
   T.theirs = (i, u, n) => {
-    const r = raid[i].role; if (born[u] === null) born[u] = g.t; if (r === 'healer' || g.t < Math.max(0, born[u]) + (calm ? 4 : 2)) return; add(u, i, n * (r === 'tank' ? TANKS : THEIRS));
+    const r = raid[i].role; if (born[u] === null) born[u] = g.t; if (r === 'healer' || g.t < Math.max(0, born[u]) + (g.flawless ? 4 : 2)) return; add(u, i, n * (r === 'tank' ? TANKS : THEIRS));
     // who knows better holds back while the tank is at it, and a second tank doesn't take him away
-    const most = r === 'tank' ? .85 : calm ? 1 : 0; const has = who[u]; if (most && has !== i && (has === me ? g.t - busy < 6 : raid[has].role === 'tank' && calm)) th[u][i] = Math.min(th[u][i], Math.max(has === me ? 600 : 380, th[u][has] * most));
+    const most = r === 'tank' ? .85 : g.flawless ? 1 : 0; const has = who[u]; if (most && has !== i && (has === me ? g.t - busy < 6 : raid[has].role === 'tank' && g.flawless)) th[u][i] = Math.min(th[u][i], Math.max(has === me ? 600 : 380, th[u][has] * most));
   };
   // Taunt: as much threat as the most hated has, and he comes over for a while at least
   T.taunt = (u, len = 3, equal = true) => { if (equal) th[u][me] = Math.max(th[u][me], T.top(u)); who[u] = me; forced[u] = { i: me, to: g.t + len }; T.taunts[u] = busy = g.t; if (b.grab) b.grab(units[u]); };
@@ -121,9 +121,9 @@ G.tank = (g, b, s, { units, raid, me, calm, F, wound, tell, living, hear, reach 
   };
   // The healers have the tank. What they can give lasts for a tank who does their part: it is worked out from how hard this boss hits.
   const HEAL = { Priest: 'Greater Heal', Paladin: 'Flash of Light', Druid: 'Healing Touch', Shaman: 'Healing Wave' }, hard = Object.values(X.blows || {}).filter((q) => !q.own).reduce((n, q) => Math.max(n, q.n / q.every), 1000) + Object.values(X.slams || {}).reduce((n, q) => n + q.n * 2 / q.every, 0);
-  const healers = mates.filter((i) => raid[i].role === 'healer'), RATE = (80 + hard * .17 * (X.heal || 1)) * (g.plan.tend || 1);
+  const healers = mates.filter((i) => raid[i].role === 'healer'), RATE = 80 + hard * .17 * (X.heal || 1);
   const heals = (t, dt) => {
-    const P = g.P; pool = Math.min(7000, (t < 0 ? 7000 : pool) + RATE * dt * (healers.length ? healers.filter(alive).length / healers.length : 0)); if (P.dead || t < 0) return; if (b.busy && b.busy(t)) return;
+    const P = g.P; pool = Math.min(7000, (t < 0 ? 7000 : pool) + RATE * (g.plan.tend || 1) * dt * (healers.length ? healers.filter(alive).length / healers.length : 0)); if (P.dead || t < 0) return; if (b.busy && b.busy(t)) return;
     for (const i of healers) {
       if (!alive(i) || g.mates[i].root > t || !casts[i] && (g.H.busy(i) || g.purse[i] < 1000)) continue; const low = P.hp / P.max; if (t < casts[i]) continue; if (casts[i] && low < .93) { const n = Math.min((low < .5 ? 2100 : 1100) * (.9 + any() * .2), Math.max(250, pool)); pool -= n; g.purse[i] -= n; g.H.heal(me, n, HEAL[raid[i].cls], { by: i }); casts[i] = 0; } if (!casts[i]) { if (P.hp / P.max < .93) casts[i] = t + ((low < .5 ? 1.5 : 2.4) + any() * .6) / (X.heal || 1), g.wait[i] = casts[i] + .1; else casts[i] = 0; } else casts[i] = 0;
     }

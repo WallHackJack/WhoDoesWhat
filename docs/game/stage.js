@@ -22,7 +22,7 @@ const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its 
   'wild-king': { model: 'king', acts: [['cast', .9, 0], ['spider', .4, 2.4], ['raven', .4, 2.4], ['lizard', .4, 2.4]], key: '#eafff0', rim: '#4fe08a', floor: '#1f6a42', air: '#a8ffc8', rise: -.4, turn: -.95, size: 3.1 },
   alaro: { model: 'minderel', acts: [['cast', .8, 0], ['channel', .3, 2.4], ['sweep', .6, 0]], key: '#eef4ff', rim: '#7fc4ff', floor: '#2f6f96', air: '#cfe8ff', rise: .5, turn: -.95, size: 3.4 },
   'ancient-of-decay': { model: 'decay', acts: [['putrefy', .2, 2.4], ['breath', .9, .4], ['strike', .9, 0]], key: '#f2ffd8', rim: '#a8d61c', floor: '#4a5a1a', air: '#d8ee6a', rise: .4, turn: -.95, size: 3 },
-  bandalar: { model: 'druid', acts: [['slash', .8, 0], ['force', .4, 2.6], ['wrath', 1.7, 0], ['roots', 2.6, 0]], key: '#fff0dc', rim: '#7fe04a', floor: '#3a5a1c', air: '#ffd9a0', rise: .6, turn: -.95, size: 2.9 },
+  bandalar: { model: 'druid', acts: [['slash', .8, 0], ['force', .4, 2.6], ['wrath', 1.7, 0], ['roots', 2.6, 0]], key: '#fff0dc', rim: '#7fe04a', floor: '#3a5a1c', air: '#ffd9a0', rise: .6, turn: -.6, size: 3.5 },
   stillwind: { model: 'tracker', acts: [['multi', .5, 2.2], ['wind', 3.1, 0], ['slash', .5, 0], ['arm', .7, 0]], key: '#f0f7ff', rim: '#4fc4ff', floor: '#2a5f9a', air: '#eaf8ff', rise: .4, turn: -.95, size: 3.3 },
   gloomlurker: { model: 'gloomlurker', acts: [['wail', .6, 0], ['mists', .3, 2.6], ['blow', .8, 0]], key: '#eef5ea', rim: '#7fd8c0', floor: '#3a5a4c', air: '#c6dcd6', rise: .4, turn: -.95, size: 3.4 },
   'time-lost-battalion': { model: 'hunter', acts: [['brand', .5, 0], ['demon', .3, 3.4], ['kindle', .8, 0]], key: '#ffeccc', rim: '#8dff3a', floor: '#3a6a1c', air: '#ffcf6a', rise: .4, turn: -.95, size: 3.3 },

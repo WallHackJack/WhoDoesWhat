@@ -92,12 +92,12 @@ const BLAST = 10, POOL = 7.25 /* 5.8 in the logs; the player wanted them a quart
     return /^(Shadow Barrage|Fan of Knives|Blink|Shadow Sphere)$/;
   },
 
-  sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, roll, any, off, flawless, random }) {
+  sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, roll, any, off }) {
     const R = REPLAY, { cl, ease, lerp } = R, { F, plan, me } = g, { units, raid, D } = F, boss = units[0];
     const avatar = units.find((u) => u.name === 'Avatar of Vengeance'), statues = units.filter((u) => u.name === 'Guardian Effigy'), spirits = units.filter((u) => u.name === 'Spirit of Vengeance');
     const gone = D.casts.filter((c) => c[2] === 'Assimilate' && c[1] === 'done').map((c) => c[0])[0] || 1e9, traps = R.traps;
     // The log's trapped raiders step on a trap where they stood. The room has none there, it leaves every spot free that somebody walked over: so this one comes up once nobody does any more.
-    if (!flawless && !random) for (const q of plan.snares) { const w = traps.find((w) => q.t >= w.from && q.t < w.to); if (!w) continue; const p = F.at(raid[q.who[0]].g, q.t); let up = w.from + .2; for (let t = w.from; t < q.t - .3; t += .1) if (raid.some((r, i) => i !== me && !F.down(i, t) && near(F.at(r.g, t), p, 1.9))) up = Math.min(t + .1, q.t - .4); q.trap = { x: p.x, z: p.z, u: 99, v: 99, kind: Math.floor(R.hash(q.t) * 3), turn: R.hash(q.t + 1) * TAU, late: up - w.from, free: q.who }; w.traps.push(q.trap); }
+    if (!g.flawless && !g.random) for (const q of plan.snares) { const w = traps.find((w) => q.t >= w.from && q.t < w.to); if (!w) continue; const p = F.at(raid[q.who[0]].g, q.t); let up = w.from + .2; for (let t = w.from; t < q.t - .3; t += .1) if (raid.some((r, i) => i !== me && !F.down(i, t) && near(F.at(r.g, t), p, 1.9))) up = Math.min(t + .1, q.t - .4); q.trap = { x: p.x, z: p.z, u: 99, v: 99, kind: Math.floor(R.hash(q.t) * 3), turn: R.hash(q.t + 1) * TAU, late: up - w.from, free: q.who }; w.traps.push(q.trap); }
     const late = traps.map((w) => w.traps.map((q) => q.late)), set = (t) => { const w = traps.find((q) => t >= q.from + .8 && t < q.to - .6); return w ? w.traps.filter((q) => !q.shut && t > w.from + q.late + .25) : []; };
     // A trap shuts on whoever steps on it, and holds everybody within 4 yards of them.
     const snap = (q, by, t, who = [], to = t + 6) => { const P = g.P; q.late = 1e9; q.shut = true;
@@ -122,14 +122,14 @@ const BLAST = 10, POOL = 7.25 /* 5.8 in the logs; the player wanted them a quart
     function tick(t) {
       const P = g.P;
       for (const q of g.barrages) {
-        if (!q.set && t >= q.s - .05) { q.set = true; const h = bossAt(q.s - .35), l = g.targets(BLAST + 1).filter((i) => !near(pos(i), h, HOP)), you = l.includes(me) && Math.random() < YOU, p = you ? P : random ? pos(any(l.length ? l : g.targets())) : null; q.moved = !!p; if (p) { q.x = p.x; q.z = p.z; } q.bad = flawless || you && !random ? [] : clumsy(q, q.bad.length); boss.acts.push({ act: 'barrage', t: q.s, to: q.t + .15 }); if (near(P, q, BLAST)) g.asked('Shadow Barrage', { to: q.t + .05 }); }
-        if (!q.hit && t >= q.t) { q.hit = true; if (near(P, q, BLAST)) { wound(3540 * roll(), 'Shadow Barrage', true); thrown(q, 38, 1.25); } for (const i of living()) if (i !== me && !q.bad.includes(i) && g.mates[i].root > t && near(g.mates[i], q, BLAST)) wrong(i, .5, 'Shadow Barrage', true); for (const i of q.bad) { wrong(i, .55, 'Shadow Barrage'); const m = g.mates[i]; if (random && !flawless && m.root < t) { const d = Math.hypot(m.x - q.x, m.z - q.z) || 1; m.fly = { t, x: (m.x - q.x) / d * 30, z: (m.z - q.z) / d * 30 }; } } g.shake = { at: g.now, k: .55 }; }
+        if (!q.set && t >= q.s - .05) { q.set = true; const h = bossAt(q.s - .35), l = g.targets(BLAST + 1).filter((i) => !near(pos(i), h, HOP)), you = l.includes(me) && Math.random() < YOU, p = you ? P : g.random ? pos(any(l.length ? l : g.targets())) : null; q.moved = !!p; if (p) { q.x = p.x; q.z = p.z; } q.bad = g.flawless || you && !g.random ? [] : clumsy(q, q.bad.length); boss.acts.push({ act: 'barrage', t: q.s, to: q.t + .15 }); if (near(P, q, BLAST)) g.asked('Shadow Barrage', { to: q.t + .05 }); }
+        if (!q.hit && t >= q.t) { q.hit = true; if (near(P, q, BLAST)) { wound(3540 * roll(), 'Shadow Barrage', true); thrown(q, 38, 1.25); } for (const i of living()) if (i !== me && !q.bad.includes(i) && g.mates[i].root > t && near(g.mates[i], q, BLAST)) wrong(i, .5, 'Shadow Barrage', true); for (const i of q.bad) { wrong(i, .55, 'Shadow Barrage'); const m = g.mates[i]; if (g.random && !g.flawless && m.root < t) { const d = Math.hypot(m.x - q.x, m.z - q.z) || 1; m.fly = { t, x: (m.x - q.x) / d * 30, z: (m.z - q.z) / d * 30 }; } } g.shake = { at: g.now, k: .55 }; }
       }
       // the puddles her Barrages leave stay for the whole fight
       if (!P.air && g.barrages.some((q) => q.hit && t > q.t + .6 && near(P, q, POOL))) { P.ills['Shadow Pool'] = { from: t, to: t + .2, art: 1305053, bare: true }; if (t >= g.poolAt) { g.poolAt = t + 1; wound(515, 'Shadow Pool'); } }
       for (const q of g.fans) {
         // She blinks to a raider at least 10 yards from her: the log's if they are far enough now, else any who is. With everybody closer she can't (80 Fans in three nights: never one closer).
-        const aim = () => { const h = q.from, l = g.targets(FAN + 1).filter((i) => raid[i].role !== 'tank' && Math.hypot(pos(i).x - h.x, pos(i).z - h.z) >= HOP), as = !random && l.includes(q.who); q.off = !l.length; if (q.off) { q.x = h.x; q.z = h.z; q.bad = []; return; } if (!as) { q.who = any(l); q.moved = true; } q.x = pos(q.who).x; q.z = pos(q.who).z; q.bad = flawless ? [] : as ? q.bad : random ? clumsy(q, q.bad.length) : q.who === me ? [] : [q.who]; };
+        const aim = () => { const h = q.from, l = g.targets(FAN + 1).filter((i) => raid[i].role !== 'tank' && Math.hypot(pos(i).x - h.x, pos(i).z - h.z) >= HOP), as = !g.random && l.includes(q.who); q.off = !l.length; if (q.off) { q.x = h.x; q.z = h.z; q.bad = []; return; } if (!as) { q.who = any(l); q.moved = true; } q.x = pos(q.who).x; q.z = pos(q.who).z; q.bad = g.flawless ? [] : as ? q.bad : g.random ? clumsy(q, q.bad.length) : q.who === me ? [] : [q.who]; };
         if (!q.set && t >= q.s - 1.2) { q.set = true; q.from = { x: g.boss.x, z: g.boss.z }; aim(); }
         if (!q.gone && t >= q.s) { q.gone = true; q.from = { x: g.boss.x, z: g.boss.z }; if (q.off || q.who === me || Math.hypot(q.x - g.boss.x, q.z - g.boss.z) < HOP) aim(); if (q.off) q.hit = true; else { boss.acts.push({ act: 'fan', t: q.t }); g.boss = bossAt(t); if (near(P, q, FAN)) g.asked('Fan of Knives', { to: q.t + .05 }); } }
         if (!q.hit && t >= q.t) { q.hit = true; if (near(P, q, FAN)) { wound(1850 * roll(), 'Fan of Knives', true); if (!P.dead) P.ills['Fan of Knives'] = { from: t, to: t + 15.1, next: t + 3, n: 1230, art: 1292396 }; } for (const i of q.bad) wrong(i, .32, 'Fan of Knives'); }
@@ -138,14 +138,14 @@ const BLAST = 10, POOL = 7.25 /* 5.8 in the logs; the player wanted them a quart
       // and then a Shadow Strike, on the tank
       if (g.tank) for (const q of g.kicks) if (!q.stab && t >= q.t + 1.2) { q.stab = true; if (g.holder() === me && g.up(boss) && g.far(0) < 12) P.ills['Shadow Strike'] = { from: t, to: t + 8.1, next: t + 2, every: 2, n: 1220, art: 603 }; }
       for (const q of g.calls) {
-        if (!q.set && t >= q.t) { q.set = true; const w = random || q.who < 0 ? any(g.targets(BEAM + 2).filter((i) => raid[i].role !== 'tank')) : q.who; q.who = w === undefined ? me : w; const p = pos(q.who); q.x = p.x; q.z = p.z; q.path = []; q.bad = flawless ? [] : clumsy(q, q.bad.length); q.s = q.t + 3; q.e = q.s + 10; if (q.who === me) { P.ills['Mark of the Raven'] = { from: t, to: q.e, art: 1310753, long: 13 }; g.asked('Mark of the Raven', { to: q.e }); }
+        if (!q.set && t >= q.t) { q.set = true; const w = g.random || q.who < 0 ? any(g.targets(BEAM + 2).filter((i) => raid[i].role !== 'tank')) : q.who; q.who = w === undefined ? me : w; const p = pos(q.who); q.x = p.x; q.z = p.z; q.path = []; q.bad = g.flawless ? [] : clumsy(q, q.bad.length); q.s = q.t + 3; q.e = q.s + 10; if (q.who === me) { P.ills['Mark of the Raven'] = { from: t, to: q.e, art: 1310753, long: 13 }; g.asked('Mark of the Raven', { to: q.e }); }
           R.rays.push({ u: q.u, s: q.s, e: q.e, who: q.who, end: (at) => q.path[cl(Math.round((at - q.s) * 20), 0, q.path.length - 1)] || { x: q.x, z: q.z } }); }
         if (q.set && t >= q.s && t < q.e) { const gone = q.who === me ? P.dead : g.mates[q.who].dead, p = pos(q.who); if (!gone) { const d = Math.hypot(p.x - q.x, p.z - q.z), k = Math.min(1, 4 * g.dt / (d || 1)); if (d > .3) { q.x += (p.x - q.x) * k; q.z += (p.z - q.z) * k; } } const n = Math.round((t - q.s) * 20); while (q.path.length <= n) q.path.push({ x: q.x, z: q.z });
-          if (t >= (q.burn || q.s)) { q.burn = t + 1; if (near(P, q, BEAM)) wound(1700 * roll(), 'Mark of the Raven', true); for (const i of q.bad) if (q.burns > 0 && near(g.mates[i], q, BEAM + 1.5)) { q.burns--; wrong(i, .26, 'Mark of the Raven'); } if (random && q.burns <= 0) q.bad = []; } }
+          if (t >= (q.burn || q.s)) { q.burn = t + 1; if (near(P, q, BEAM)) wound(1700 * roll(), 'Mark of the Raven', true); for (const i of q.bad) if (q.burns > 0 && near(g.mates[i], q, BEAM + 1.5)) { q.burns--; wrong(i, .26, 'Mark of the Raven'); } if (g.random && q.burns <= 0) q.bad = []; } }
       }
       const n = night(t); if (n && t >= (g.gnaw || 0) || g.gnaw > t + 2) { g.gnaw = t + 1; if (n) wound(138 + Math.random() * 7, 'Deepening Shadows'); } if (n) P.ills['Deepening Shadows'] = { from: n.t, to: n.e, art: 603 };
       const live = set(t), far = (m, q) => Math.hypot(q.x - m.x, q.z - m.z); if (!P.air && P.root < t) { const q = live.find((q) => near(P, q, 1.3)); if (q) snap(q, P, t); }
-      if (!flawless) for (const q of plan.snares) if (!q.done && t >= q.t) { q.done = true; if (!random) { if (q.trap && !q.trap.shut) snap(q.trap, g.mates[q.who[0]], t, q.who, q.to); continue; }
+      if (!g.flawless) for (const q of plan.snares) if (!q.done && t >= q.t) { q.done = true; if (!g.random) { if (q.trap && !q.trap.shut) snap(q.trap, g.mates[q.who[0]], t, q.who, q.to); continue; }
         // random targets: as often as in the log somebody walks into one, whoever is nearest
         const free = live.filter((q) => !q.shut), c = g.mates.filter((m) => m.i !== me && !m.dead && !m.fly && m.root < t && raid[m.i].role !== 'tank').flatMap((m) => free.map((q) => ({ m, q, d: far(m, q) }))).sort((a, b) => a.d - b.d)[0]; if (c) c.m.lure = { q: c.q, to: t + 3 }; }
       if (t >= g.soakAt || g.soakAt > t + 2) { g.soakAt = t + 1; for (const m of g.mates) if (m.i !== me && !m.dead && !m.fly && g.barrages.some((q) => q.hit && t > q.t + 1.5 && near(m, q, POOL - .4))) wrong(m.i, .08, 'Shadow Pool'); }
@@ -163,7 +163,7 @@ const BLAST = 10, POOL = 7.25 /* 5.8 in the logs; the player wanted them a quart
     }
 
     function dangers(t) {
-      const bad = []; for (const q of g.barrages) if (q.set && t < q.t) bad.push({ q, r: BLAST + 1.5, bad: q.bad, anyhow: q.moved, dare: { at: q.t } }); else if (q.hit) bad.push({ q, r: POOL + .7, bad: [], anyhow: true, cross: true, dare: { soak: 515, ...(flawless && { every: 1, by: 'Shadow Pool', r: POOL }) } });
+      const bad = []; for (const q of g.barrages) if (q.set && t < q.t) bad.push({ q, r: BLAST + 1.5, bad: q.bad, anyhow: q.moved, dare: { at: q.t } }); else if (q.hit) bad.push({ q, r: POOL + .7, bad: [], anyhow: true, cross: true, dare: { soak: 515, ...(g.flawless && { every: 1, by: 'Shadow Pool', r: POOL }) } });
       for (const q of g.fans) if (q.set && !q.off && t < q.t) bad.push({ q, r: FAN + 1, bad: q.bad, anyhow: q.moved, dare: { at: q.t } }); for (const q of g.calls) if (q.set && t < q.e) bad.push({ q, r: BEAM + 2.5, bad: q.bad, soft: t < q.s, dare: { at: q.s } });
       return bad;
     }
@@ -174,7 +174,7 @@ const BLAST = 10, POOL = 7.25 /* 5.8 in the logs; the player wanted them a quart
       return [x, z];
     }
     // Teammates go round the traps, and one who lands on one all the same is held like the player.
-    const round = (t) => [...new Set([...set(t), ...set(t + .8)])] /* those still up, and those about to come up */.map((q) => ({ q, r: 2.4, free: q.free || [] })), stepped = (m, t) => { if (flawless || m.fly || m.root > t) return; const q = set(t).find((q) => !(q.free && q.free.includes(m.i)) && near(m, q, 1.3)); if (q) snap(q, m, t); };
+    const round = (t) => [...new Set([...set(t), ...set(t + .8)])] /* those still up, and those about to come up */.map((q) => ({ q, r: 2.4, free: q.free || [] })), stepped = (m, t) => { if (g.flawless || m.fly || m.root > t) return; const q = set(t).find((q) => !(q.free && q.free.includes(m.i)) && near(m, q, 1.3)); if (q) snap(q, m, t); };
     return { reset, where, tick, dangers, round, stepped, keep, night, away: (t) => !!night(t), up: (u, t) => u.name !== 'Guardian Effigy' && t < gone, minor: (u) => u.name === 'Spirit of Vengeance', takes: (u) => (u === 0 && avatar && g.t > avatar.from && g.t < gone ? .01 : 1), drag: () => null,
       edge: (x, z) => { const c = Math.hypot(x - MX, z - MZ); return c > 42 ? [(x - MX) / c, (z - MZ) / c] : null; },
       ill: (i, t) => (i === me ? [] : (g.calls.some((q) => q.set && q.who === i && t < q.e) ? [1310753] : []).concat(night(t) ? [603] : [])), lit: (t) => new Set(g.calls.filter((q) => q.set && t < q.e).map((q) => q.who)),

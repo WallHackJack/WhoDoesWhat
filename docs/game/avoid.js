@@ -34,7 +34,7 @@ const LEFT = .75, LONG = 150, SHORT = 90;
 const PART = .4, MANY = 5, whole = (n) => Math.round(n).toLocaleString('en-US');
 
 G.avoid = (g) => {
-  const can = CAN[G.boss.id];
+  const can = CAN[G.boss.kin || G.boss.id];
   let rows; const clear = () => { rows = new Map(); }; clear();
   g.hears.push((kind, o) => {
     if (kind === 'reset') return clear();
