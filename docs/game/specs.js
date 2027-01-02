@@ -19,6 +19,7 @@
 //
 // An ability: turns: (P, g) => the name of another one its button is for now, like a macro (Shred is Ravage while prowling). art = a spell's picture by number, or icon = one by name (face: a letter instead). cost, power (which resource, if not the main one), cd (seconds), group (shares its cooldown), count (how many one has), tag, says (the tooltip's 'Instant' in other words).
 //   gcd: false = off the global cooldown, a number = its own. foe: 1 = needs an enemy, far: yards (5 = melee). back: from behind. open: needs stealth. ends: needs combo points. calm: not in combat. hush: neither breaks stealth nor starts the fight.
+//   next: 1 = waits for the next swing, with lit = it is waiting: the button stays bright until then and it pops up beside the bar.
 //   aid: 1 = goes to a raider (healing.js). cast, channel: caster.js (every spec has it). aim: { far, r } = goes to a place on the floor that the player picks with the mouse: bombs.js.
 //   shared: seconds the others of its group wait, if that isn't its own cooldown.
 //   immune: bosses are; holds: seconds = such a one stuns adds. dagger, no: 'text' = never goes off. bare: no log, grade or rule of the spec hears of it. lit: (P, g) => its button is lit. runs: (P, g) => it is on and goes by itself: a dashed line runs round its button, as round what WoW casts by itself. use(g, points, on) = what it does; on = the raider it goes to, if g.press got one.

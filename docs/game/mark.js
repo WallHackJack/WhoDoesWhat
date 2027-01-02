@@ -31,7 +31,7 @@ G.mark = (g) => {
       for (const [c, up] of [[a, 0], [b, m.landed === null ? 0 : -box.h * .5 - 34]]) { c.setTransform(box.d, 0, 0, box.d, (PAD + sx) * box.d, (PAD + sy + up) * box.d); c.save(); if (c === a) { c.beginPath(); c.roundRect(0, 0, f.w, f.h, 9); c.clip(); look.under(c, t, f); } else look.over(c, t, f); c.restore(); }
       power.style.translate = `${sx}px ${sy}px`; drew = true; }
     else if (drew) { clear(); drew = false; power.style.translate = ''; }
-    const list = g.over || !G.spec.ready ? [] : G.spec.ready(g.P), key = list.map((q) => q[0]).join(); if (key !== was) { const old = was.split(','); was = key; procs.textContent = ''; for (const [title, art, color] of list) { const e = document.createElement('div'); e.style.backgroundImage = `url(${G.art(art)})`; e.style.setProperty('--c', color); if (!old.includes(title)) e.className = 'new'; procs.append(e); } }
+    const list = g.over || !G.spec.ready ? [] : G.spec.ready(g.P), next = g.waiting(); if (next) list.push([`${next} goes with your next swing`, next, '#ffd04a', null]); const key = list.map((q) => q[0]).join(); if (key !== was) { const old = was.split(','); was = key; procs.textContent = ''; for (const [title, art, color] of list) { const e = document.createElement('div'); e.style.backgroundImage = `url(${G.art(art)})`; e.style.setProperty('--c', color); if (!old.includes(title)) e.className = 'new'; procs.append(e); } }
     list.forEach((q, i) => { if (q[3]) procs.children[i].style.setProperty('--used', 1 - (t - q[3].from) / (q[3].to - q[3].from)); else procs.children[i].style.setProperty('--used', 1); });
   } };
 };

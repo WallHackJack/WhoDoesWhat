@@ -96,8 +96,8 @@ G.warrior = (g, T, { deal, miss, units, raid, me }) => {
       if (a.opener && g.fighting()) return "You can't do that while in combat"; if (a.dodged && !P.dodged) return 'Only after your target dodges'; if (a.needs) { const no = a.needs(P, g); if (no) return no; } if (u < 0 || !up(u)) return ''; if (a.low && g.life(units[u]) > LEAST) return 'Only below 20% health'; return a.near && g.far(u) < a.near + G.boss.reach - 5 ? 'Target too close' : '';
     },
     look(a) { const no = this.why(a); return !no || G.STANCES.includes(a.name) ? '' : /close/.test(no) ? 'far' : 'no'; },
-    // Heroic Strike and Cleave wait for the next swing; a second press takes them back.
-    press(a) { if (!a.next) return false; const P = g.P; P.blow = P.blow === a.name ? '' : a.name; if (g.t >= 0) P.auto = true; return true; },
+    // Heroic Strike and Cleave wait for the next swing. Pressed again they go on waiting (sim.js); the other one takes their place.
+    press(a) { if (!a.next) return false; const P = g.P; P.blow = a.name; if (g.t >= 0) P.auto = true; return true; },
     // What a hit on the player does and gives. Plate takes more off a weapon's hit than the leather these were measured on (a guess).
     guard(n, by) {
       const P = g.P, blade = WEAPON.test(by); n *= (blade && !T.plate ? .78 : 1) * (P.stance === BERSERKER ? 1.1 : P.stance === DEFENSIVE ? .9 : 1) * (on('Death Wish') ? 1.05 : 1) * (on('Recklessness') ? 1.2 : 1);
