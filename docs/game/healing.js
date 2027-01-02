@@ -14,7 +14,7 @@
 // The other healers: [quick, big, for a group]. A heal's size (for a group: to each of up to five) and its cast time.
 const HEALS = { Priest: ['Flash Heal', 'Greater Heal', 'Prayer of Healing'], Paladin: ['Flash of Light', 'Holy Light', 'Holy Radiance'], Druid: ['Regrowth', 'Healing Touch', 'Wild Growth'], Shaman: ['Lesser Healing Wave', 'Healing Wave', 'Chain Heal'] }, KINDS = [[1000, 1.5], [2100, 2.3], [600, 2.3]];
 // MOST: what one of them can heal in a second and keep up (in the logs 315 to 650 with two of them and less to heal; the playable ones do 550 to 1,040). PURSE: seconds of that they can save up. SPARE: beside a healer who plays they do this much of an even share, and never more than MOST.
-const MOST = 800, PURSE = 5, SPARE = .8;
+const MOST = 800, PURSE = 5, SPARE = .8, FIRST = .75;
 // A pull is hard enough for the healers it came with: FIT a second for each. Only practice pulls of ten raiders against what really takes twenty are over that; their blows are made smaller once, and by the same however many healers are chosen.
 const FIT = 650;
 // A tank who is alone by choice saves themselves with a cooldown of their own: under this much health, for so many seconds, this much of every hit is left, and again after so long (once a fight, that is).
@@ -53,16 +53,16 @@ G.healing = (g, s, rules, plain) => {
     if (i === me) g.heal(n, name, by === me ? '' : raid[by].name); else { g.hp[i] = was + got; if (by === me && !o.quiet && got > 0) s.tell({ mate: i, n: got, heal: true, big: o.big }); }
     if (by === me) { for (const f of g.hears) f('healed', { i, n: got, over: n - got, name, big: o.big, tick: o.tick }); if (rules.healed) rules.healed(i, got, name, o); } return got;
   };
-  // ---- the other healers: the one worst off, tanks a little sooner, and not two of them on the same scratch; a group when many of it are hurt ----
+  // ---- the other healers: a tank under FIRST of their health before anybody else, then the one worst off (tanks a little sooner, the player like any other raider), and not two of them on the same scratch; a group when many of it are hurt ----
   H.busy = (h) => busy.some((q) => q.by === h);
   function others(t, dt) {
     for (const h of healers) {
       const q = busy.find((q) => q.by === h); if (dead(h)) { if (q) busy = busy.filter((x) => x !== q); continue; } g.purse[h] = Math.min(each * PURSE + KINDS[1][0], (g.purse[h] || 0) + each * (plan.mend ? plan.mend[h] : 1) * dt);
       const names = HEALS[raid[h].cls] || HEALS.Priest, pause = g.halt(t); if (q) { if (pause) q.to += dt; if (t >= q.to) { busy = busy.filter((x) => x !== q); for (const i of q.all) if (!dead(i)) H.heal(i, q.n * roll(), names[q.kind], { by: h, big: false }); } continue; }
-      if (pause || t < g.wait[h] || g.purse[h] < KINDS[0][0] || g.mates[h].root > t || g.tank && P().hp < P().max * (h !== healers.find((i) => !dead(i)) ? .65 : healers.length > 1 ? .9 : .6)) continue; /* a tank who plays comes first for one of them, for all when it gets close (tank.js) */
-      const left = (i) => (i === me ? P().hp : g.hp[i]) + H.coming(i), l = living().filter((i) => (i === h || apart(h, i) <= 60) && !(g.tank && i === me) /* a tank who plays: tank.js */); let on = -1, low = .9; for (const i of l) { const k = left(i) / max(i) - (held(i) ? .06 : 0); if (k < low) { low = k; on = i; } }
+      if (pause || t < g.wait[h] || g.purse[h] < KINDS[0][0] || g.mates[h].root > t || g.tank && P().hp < P().max * (h !== healers.find((i) => !dead(i)) ? .65 : healers.length > 1 ? .9 : FIRST)) continue; /* a tank who plays comes first for one of them, for all when it gets close (tank.js) */
+      const left = (i) => (i === me ? P().hp : g.hp[i]) + H.coming(i), l = living().filter((i) => (i === h || apart(h, i) <= 60) && !(g.tank && i === me) /* a tank who plays: tank.js */); const full = (i) => left(i) / max(i); let on = -1, low = .9; for (const i of l) { const k = full(i) - (held(i) ? full(i) < FIRST ? 1 : .1 : 0); if (k < low) { low = k; on = i; } } if (on >= 0) low = full(on);
       if (on < 0) { g.wait[h] = t + .3; continue; } const hurt = l.filter((i) => max(i) - left(i) > KINDS[2][0]).sort((a, b) => left(a) / max(a) - left(b) / max(b)).slice(0, 5), can = (k, n = 1) => g.purse[h] >= KINDS[k][0] * n;
-      const kind = low > .3 && !(held(on) && low < .5) && hurt.length > 3 && can(2, hurt.length) ? 2 : max(on) - left(on) > KINDS[1][0] && low > .15 && can(1) ? 1 : 0, all = kind === 2 ? hurt : [on], [n, cast] = KINDS[kind];
+      const kind = low > .3 && !(held(on) && low < FIRST) && hurt.length > 3 && can(2, hurt.length) ? 2 : max(on) - left(on) > KINDS[1][0] && low > .15 && can(1) ? 1 : 0, all = kind === 2 ? hurt : [on], [n, cast] = KINDS[kind];
       g.purse[h] -= n * all.length; g.wait[h] = t + cast + .1 + Math.random() * .4; busy.push({ by: h, all, n, kind, from: t, to: t + cast }); g.mates[h].last = t;
     }
   }
