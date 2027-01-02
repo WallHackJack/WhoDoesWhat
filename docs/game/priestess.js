@@ -193,7 +193,7 @@ const under = (p) => REPLAY.eclipse.under(p);
     }
     // The others walk to the nearest spot where no star comes down
     function dodge(q, t) {
-      if (!own(t)) return; q.react = q.react.filter((w) => { if (t < w.t) return true; const m = g.mates[w.i]; if (m.dead || m.lure || m.root > t) return false; if (g.loose && Math.random() < g.often(.1)) { q.stay.push(w.i); return false; }
+      if (!own(t)) return; q.react = q.react.filter((w) => { if (t < w.t) return true; const m = g.mates[w.i]; if (m.dead || m.lure || m.root > t) return false; if (g.astray && Math.random() < g.often(.1)) { q.stay.push(w.i); return false; }
         const free = (x, z) => q.stars.every((s) => Math.hypot(s.x - x, s.z - z) > LAND + .6) && E.spots.every((s) => Math.hypot(s.x - x, s.z - z) > (s.dark ? VOIDS : E.wide(s, t)) + .5); if (free(m.x, m.z)) return false;
         for (let r = 1.5; r < 18; r += 1.5) for (let k = 0; k < 16; k++) { const a = (k + w.i * 5) / 16 * TAU, [x, z] = keep(m.x + Math.cos(a) * r, m.z + Math.sin(a) * r, 1.5); if (free(x, z) && !blocked(m, { x, z })) { m.lure = { q: { x, z }, to: q.t + 3.1 }; return false; } } return false; });
     }

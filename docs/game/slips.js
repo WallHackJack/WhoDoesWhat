@@ -4,7 +4,7 @@
 //   dare: { at } = they stand where they are until it lands, and are put into its `bad`, so give the very list the blow goes by (q.bad), not a copy. Or the blow goes by where people stand, which is as good.
 //   anything else = they are some seconds late to leave; dare: { soak, every, by, r } is done to them here, else the boss's file does it.
 //   slip: { key, at } = the same by hand: what tells this one from the next if q is made anew each time or is a raider's place, and until when they stay. slip: false = nobody slips on it here (the file sees to it, or nobody could tell).
-// For mistakes that are no place on the floor: g.often(p) = the chance p of a mistake, more of it with many slips; g.loose = mistakes are to be made by the game's own luck (slips, or the log's mistakes with random targets), not at the log's times; g.asleep(i, u) in aims() = raider i is slow to go for the add u.
+// For mistakes that are no place on the floor: g.often(p) = the chance p of a mistake, more of it with many slips; g.astray = mistakes are to be made by the game's own luck (slips, or the log's mistakes with random targets), not at the log's times; g.asleep(i, u) in aims() = raider i is slow to go for the add u.
 // With slips the lists of who got it wrong in the log (`bad` in the plan's rows) are empty at the start of a try.
 (function (G) {
 'use strict';

@@ -138,7 +138,7 @@ const grove = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hy
       for (const [a, b, r] of SOLID) { const d = Math.hypot(x - a, z - b), w = r + .6; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
       const d = Math.hypot(x, z), max = grove(x, z) - 2 - m; return d > max ? [x * max / d, z * max / d] : [x, z];
     }
-    return { reset, where, tick, keep, dangers, seat, holds: (u, t) => foul(t), resting: foul, away: () => false, up: () => false, minor: (u) => u.live, takes: () => 1, drag: () => null, casts: () => [], lit: (t) => new Set(up().filter((u) => t > u.to - 2).flatMap((u) => living().filter((i) => (i === me || g.loose || (u.lazy || []).includes(i)) && dist(pos(i), u.spot) < BLAST))),
+    return { reset, where, tick, keep, dangers, seat, holds: (u, t) => foul(t), resting: foul, away: () => false, up: () => false, minor: (u) => u.live, takes: () => 1, drag: () => null, casts: () => [], lit: (t) => new Set(up().filter((u) => t > u.to - 2).flatMap((u) => living().filter((i) => (i === me || g.astray || (u.lazy || []).includes(i)) && dist(pos(i), u.spot) < BLAST))),
       edge: (x, z) => { const d = Math.hypot(x, z); return d > grove(x, z) - 7 ? [x / d, z / d] : null; }, won: () => { for (const u of caps) u.to = NEVER; g.sick = {}; },
       ill: (i) => { if (i === me) return []; const l = []; if (g.sick[i]) l.push(ART[MYCO]); if (stacks(g.scars, i)) l.push(ART[SCAR]); if (stacks(g.rot, i)) l.push(ART[ROT]); return l; } };
   },
