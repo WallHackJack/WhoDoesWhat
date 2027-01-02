@@ -187,7 +187,7 @@ const under = (p) => REPLAY.eclipse.under(p);
     }
     const pulls = (p, t) => { let x = 0, z = 0; const to = (q, v) => { const d = dist(p, q); if (d > .4) { x += (q.x - p.x) / d * v; z += (q.z - p.z) / d * v; } }; if (g.hole && t >= g.hole.t && t < g.hole.to) to(MID, PULL); for (const q of E.spots) if (q.dark && t > q.t + .5 && dist(p, q) < VOIDS) to(q, 1); return x || z ? [x, z] : null; };
     function dangers(t) {
-      const l = E.spots.map((q) => ({ q, r: (q.dark ? VOIDS : E.wide(q, t)) + .8, bad: [], anyhow: true, cross: true }));
+      const l = E.spots.map((q) => ({ q, r: (q.dark ? VOIDS : E.wide(q, t)) + .8, bad: [], anyhow: true, cross: true, dare: { soak: 515, every: 2, by: q.dark ? VOID : STAR, r: q.dark ? VOIDS : E.wide(q, t) } }));
       const p = t % ROUND; if (t > ROUND - 3 && (p > 139.4 || p < 14.4)) l.push({ q: MID, r: 23, bad: [], anyhow: true }); const f = burning(); if (f && f.other === undefined && t > f.from + .6) for (const i of all) if (i !== f.who && i !== me) l.push({ q: pos(f.who), r: EXPULSION + 1, bad: [], only: i }); return l;
     }
     return { reset, where, tick, keep, dangers, seat, home, resting, holds: (u, t) => resting(t), drag: (t) => (g.P.air ? null : pulls(g.P, t)), pace: () => (g.slow ? .9 : 1), away: () => false, up: () => false, minor: () => false, takes: () => 1, busy: () => false, casts: () => [],

@@ -175,7 +175,7 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
     }
     // Everybody hits whichever of the two it is the turn of.
     const main = () => (his() ? 0 : 1), aims = (i, u) => (left ? -1 : main());
-    const dangers = (t) => { const l = []; if (left) return l; for (const q of L.globs) if (t < q.to && t > q.up) l.push({ q, r: (q.hit ? POOL : GLOB) + 1.5, bad: q.bad, anyhow: true, cross: q.hit }); return l; };
+    const dangers = (t) => { const l = []; if (left) return l; for (const q of L.globs) if (t < q.to && t > q.up) l.push({ q, r: (q.hit ? POOL : GLOB) + 1.5, bad: q.bad, anyhow: true, cross: q.hit, dare: t < q.t ? { key: q.n, at: q.t } : t < q.arm ? { key: 'p' + q.n, at: q.arm } : { soak: 1000 } }); return l; };
     const keep = (x, z, m) => { for (const [a, b] of BLOCKS) { const d = Math.hypot(x - a, z - b); if (d < BLOCK) { x = a + (x - a) * BLOCK / (d || 1); z = b + (z - b) * BLOCK / (d || 1); } } const d = out(x, z), r = OUT - m; return d > r ? [MX + (x - MX) * r / d, MZ + (z - MZ) * r / d] : [x, z]; };
     return { reset, where: (t, p) => (g.tank ? p : look(t, p)), lies: true, mine: (u) => u.i === 1, holds: (u, t) => (u.i ? false : !his() || turn > 1 && t < since + 1.4), home: (u, t) => { if (!u) return F.at(beast.g, t); const [x, z] = at(t - since); return { x, z, f: 0 }; }, tick, aims, dangers, keep, minor: () => false, drag: () => null, takes: (u) => (left || (u ? 1 : 0) !== main() ? 0 : u || turn < 2 ? 1 : 1.2), size: (u) => (u.i ? 7 : 17),
       away: (t) => !his() || turn > 1 && t < since + 1.4, up: (u, t) => u.i === 1 && !left && !his() && t > since + 1.9, next: main, beaten: () => !!left && g.t > left + 2.5,
