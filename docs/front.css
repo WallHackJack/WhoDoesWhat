@@ -12,7 +12,7 @@
 #start::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: var(--scene); background: linear-gradient(#0000 50%, #0609148c 80%, var(--bg) 97%), radial-gradient(ellipse 72% 80% at 56% 42%, #0000 52%, #04060eb8 125%); }
 /* And behind the words, wherever they are. */
 .front-top::before { content: ""; position: absolute; z-index: -1; inset: 0 auto 0 -380px; width: 1080px; background: radial-gradient(closest-side, #060914e0 30%, #060914a8 58%, #0000); pointer-events: none; }
-.front-top { position: relative; max-width: 1040px; display: flex; flex-direction: column; justify-content: center; align-items: start; min-height: clamp(440px, 64vh, 860px); margin: 0 auto; padding: 48px 16px 108px; }
+.front-top { position: relative; max-width: 1040px; display: flex; flex-direction: column; justify-content: center; align-items: start; min-height: clamp(180px, 100vh - 466px, 900px); margin: 0 auto; padding: 28px 16px 86px; }
 .front-top h1 { max-width: 10em; text-wrap: balance; font: 700 56px/1.04 Philosopher, system-ui, sans-serif; text-shadow: 0 2px 0 #000, 0 4px 30px #000; overflow-wrap: anywhere; }
 /* A guild's name, as on its own page. */
 .front-top:has(#start-sums:not([hidden])) h1 { max-width: 12em; font: 900 50px/1.05 var(--epic); }
@@ -38,9 +38,13 @@ body:not(.loaded) .source { box-shadow: 0 10px 34px #000a; }
 .source { background: linear-gradient(#151d35, var(--panel) 90px); }
 
 /* What the site does, in pictures with made-up raiders. */
-#shows { margin-top: 64px; }
+#shows { margin-top: 34px; }
 #shows > h2, .about h2 { font: 700 38px/1.15 var(--bars); color: var(--gold); text-shadow: 0 2px 3px #000; }
 #shows > h2 { text-align: center; text-wrap: balance; }
+/* It looks out at the window's lower edge, with arrows: there is more below. */
+#shows > h2::before, #shows > h2::after { content: ""; display: inline-block; width: 13px; height: 13px; margin: 0 26px 9px; border: solid var(--gold); border-width: 0 3px 3px 0; transform: rotate(45deg); animation: more-below 1.6s ease-in-out infinite; }
+@keyframes more-below { 50% { transform: translateY(6px) rotate(45deg); } }
+@media (prefers-reduced-motion: reduce) { #shows > h2::before, #shows > h2::after { animation: none; } }
 .show { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px 36px; align-items: center; margin-top: 44px; }
 .show:nth-of-type(even) > div { order: 1; }
 .show:nth-of-type(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
@@ -72,7 +76,6 @@ body:not(.loaded) .source { box-shadow: 0 10px 34px #000a; }
 #extras b { font: 700 22px/1.15 var(--bars); color: #fff; }
 a.shot:hover { border-color: var(--gold); box-shadow: 0 0 0 1px #000, 0 14px 44px #000c, 0 0 60px #ffd1002e; }
 .to-top { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 52px; }
-#shows > h2 + .to-top { margin: 18px 0 0; }
 .to-top .pick { padding: 14px 30px; font-size: 21px; }
 
 /* The About page. */
@@ -104,6 +107,23 @@ a.shot:hover { border-color: var(--gold); box-shadow: 0 0 0 1px #000, 0 14px 44p
   /* Only the picture there: it is of the shaman. */
   #shows #beat { height: 260px; } #shows #beat-picks, #beat-name { display: none; }
 }
+/* Low windows, a laptop's: everything closer together, so that what comes below still shows. */
+@media (min-width: 861px) and (max-height: 860px) {
+  .front-top { padding: 18px 16px 74px; }
+  .front-top p { margin-top: 8px; }
+  .front-top .ways { margin-top: 14px; }
+  #start-sums { margin-top: 10px; } #start-sums dd { font-size: 26px; }
+  .front-top #start-guild:not(.quiet) { padding: 8px 20px; font-size: 19px; }
+  body:not(.loaded):not(.wanted) .source { padding: 14px 20px; }
+  body:not(.loaded):not(.wanted) .here { padding: 8px 0; gap: 4px; }
+  body:not(.loaded):not(.wanted) .here :is(.pick, button) { padding: 10px 20px; }
+  #shows { margin-top: 20px; }
+}
+@media (min-width: 861px) and (max-height: 720px) {
+  .front-top h1, .front-top:has(#start-sums:not([hidden])) h1 { max-width: none; font-size: 40px; }
+  .front-top p, .front-top .ways { max-width: none; }
+  #start-sums div { flex-direction: row-reverse; align-items: baseline; gap: 7px; }
+}
 @media (max-width: 640px) {
   #start + main { z-index: auto; }
   .front-top::before { display: none; }
@@ -121,6 +141,7 @@ a.shot:hover { border-color: var(--gold); box-shadow: 0 0 0 1px #000, 0 14px 44p
   #start-sums { gap: 6px 26px; margin-top: 12px; }
   #start-sums dd { font-size: 27px; }
   #shows { margin-top: 44px; }
+  #shows > h2::before, #shows > h2::after { display: none; }
   .show { margin-top: 32px; }
   .show h3 { font-size: 27px; }
   .show p { font-size: 16px; }
