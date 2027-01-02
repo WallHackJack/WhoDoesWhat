@@ -5,7 +5,8 @@
 // The big one never reached the Ala'ro fight until Dec 18 (wowhead.com/forever/news/384294):
 // Ala'ro had 328,647 health before, and 262,918 in logs since.
 //
-// A new nerf gets a line in VERSIONS and, where it cut a boss's health, a number in RAIDS.
+// A new nerf gets a line in VERSIONS (the last of each raid is its `now`, called Current) and in
+// NERFS and, where it cut a boss's health, a number in RAIDS.
 (function (WDW) {
 'use strict';
 
@@ -19,9 +20,19 @@ const VERSIONS = [
   { from: seconds('2026-12-15T18:00Z'), not: 'onyxia', label: '2nd nerf', about: 'Trash had 15% less health, and some boss abilities hit softer. The big nerf came a day later.' },
   { from: seconds('2026-12-17T01:45Z'), only: 'hyjal', label: "Nerfed, not Ala'ro", missed: ALARO,
     about: "The big nerf: nearly every boss had less health and hit softer. Blizzard's notes had Ala'ro's fight in it too, but that part never went live until Dec 18." },
-  { from: seconds('2026-12-17T01:45Z'), not: 'hyjal', label: 'Nerfed', about: { deeps: 'The big nerf: bosses have less health and hit softer.', onyxia: 'Onyxia has a third less health, and her guards and whelps 30% less.' } },
-  { from: seconds('2026-12-18T18:00Z'), only: 'hyjal', label: 'Nerfed', about: "The big nerf: nearly every boss has less health and hits softer, Ala'ro's fight too." },
+  { from: seconds('2026-12-17T01:45Z'), not: 'hyjal', label: 'Current', now: true, about: 'The big nerf: bosses have less health and hit softer.' },
+  { from: seconds('2026-12-18T18:00Z'), only: 'hyjal', label: 'Current', now: true, about: "The big nerf reached Ala'ro's fight too." },
 ];
+
+// Every nerf so far, oldest first, as the tooltip of Current lists them: the day in the US and a
+// few words. Sonya's of Dec 22 isn't in Blizzard's notes, but found in the game (foreverchanges.pro).
+const NERFS = {
+  deeps: [['Dec 10', 'Melee hits 25% softer, less health on early bosses'], ['Dec 15', 'Trash health down 15%, a few boss abilities softer'],
+    ['Dec 16', 'The big one: less damage on every boss but Umbrinoth, less health on most'], ['Dec 22', "Sonya's Shadow Spheres 25% softer"]],
+  hyjal: [['Dec 10', 'Melee hits 25% softer, less health on early bosses'], ['Dec 11', "Anara's Singularity and Starfall 35% softer"], ['Dec 14', 'Underdusk Frenzies hit much softer'],
+    ['Dec 15', 'Trash health down 15%, a few boss abilities softer'], ['Dec 16', "The big one: less damage on every boss, less health on most. Ala'ro's part didn't work"], ['Dec 18', "Ala'ro's part of it fixed"]],
+  onyxia: [['Dec 16', 'A third less health, guards and whelps 30% less']],
+};
 
 // The bosses by encounter id, with the part of their health at launch that the first and the big
 // nerf left them. The second took none. Umbrinoth was never nerfed.
@@ -49,19 +60,20 @@ WDW.raidVersion = function (raid) {
   const until = mine[mine.indexOf(last) + 1];
   const left = (boss) => (last.from < FIRST ? 1 : last.from < BIG || +boss === last.missed ? bosses[boss][1] : bosses[boss][2]);
   const cut = (part) => (part === 1 ? 'same' : `−${Math.round((1 - part) * 100)}%`);
-  const lines = [typeof last.about === 'string' ? last.about : last.about[key]];
+  const today = last.now && !during, lines = [today ? 'How the raid is today, after every nerf so far.' : last.about];
   if (during) {
     const before = [...new Set(raid.pulls.filter((p) => bosses[p[0]] && p[1] < last.from).map((p) => bosses[p[0]][0]))];
     lines.push(`It went live during this raid, around ${clock(last.from)}. Pulled before that: ${before.join(', ')}.`);
-  } else if (last.from) lines.push(`Live from about ${clock(last.from)}${until ? ` to ${clock(until.from)}` : ''}.`);
+  } else if (last.from && !today) lines.push(`Live from about ${clock(last.from)}${until ? ` to ${clock(until.from)}` : ''}.`);
   const list = () => {
     const rows = Object.keys(bosses).sort((a, b) => left(a) - left(b)).flatMap((boss) => {
       const missed = +boss === last.missed, row = [el('span', '', bosses[boss][0]), el('span', '', missed ? `${cut(left(boss))}, not ${cut(bosses[boss][2])}` : cut(left(boss)))];
       if (missed) for (const part of row) part.className = 'missed';
       return row;
     });
-    return [el('div', 'cuts', el('span', '', 'Boss health since launch'), ...rows)];
+    return [...(today ? [el('div', 'nerf-days', ...NERFS[key].flat().map((text) => el('span', '', text)))] : []), el('div', 'cuts', el('span', '', 'Boss health since launch'), ...rows)];
   };
-  return { label: during ? `${last.label}, mid-raid` : last.label, tip: { name: last.label, about: lines.join('\n\n'), ...(last.from ? { draw: list } : {}) } };
+  const label = during ? `${last.now ? 'Nerfed' : last.label}, mid-raid` : last.label;
+  return { label, tip: { name: label, about: lines.join('\n\n'), ...(last.from ? { draw: list } : {}) } };
 };
 })(globalThis.WDW = globalThis.WDW || {});

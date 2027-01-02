@@ -413,6 +413,8 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .tip p { margin: 0; }
 .tip .list { display: grid; grid-template-columns: auto auto; gap: 1px 18px; }
 .tip .list > :nth-child(even) { text-align: right; }
+.tip .nerf-days { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #ffffff2e; line-height: 1.3; }
+.tip .nerf-days :nth-child(odd) { color: var(--gold); white-space: nowrap; }
 .tip .ours section:has(> .cuts) { flex: 1; }
 .tip .cuts { display: grid; grid-template-columns: 1fr auto; gap: 1px 18px; }
 .tip .cuts :nth-child(odd):not(:first-child) { text-align: right; }
