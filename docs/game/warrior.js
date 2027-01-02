@@ -99,16 +99,10 @@ G.warrior = (g, T, { deal, miss, units, raid, me }) => {
       // stances have a second of cooldown among themselves: the last half of it the press waits
       const wait = turn(a) && g.left(turn(a)); if (wait > 0) return wait < .5 ? ' ' : 'Stance is not ready yet'; if (u < 0 || !up(u)) return ''; if (a.low && g.life(units[u]) > LEAST) return 'Only below 20% health'; return a.near && g.far(u) < a.near + G.boss.reach - 5 ? 'Target too close' : '';
     },
-<<<<<<< HEAD
     look(a) { const no = this.why(a); return !no || no === ' ' || /^Stance/.test(no) || G.STANCES.includes(a.name) ? '' : /close/.test(no) ? 'far' : 'no'; },
     // First the stance, which costs the rage it can't keep: if too little is left the stance is changed and the ability wants another press.
-    // Heroic Strike and Cleave wait for the next swing; a second press takes them back.
-    press(a) { const to = turn(a); if (to) { g.fire(G.ABILITIES[to]); if (g.P.rage < g.cost(a)) { g.error = { s: 'Not enough rage left after changing stance', cost: g.cost(a), at: performance.now() }; return true; } } if (!a.next) return false; const P = g.P; P.blow = P.blow === a.name ? '' : a.name; if (g.t >= 0) P.auto = true; return true; },
-=======
-    look(a) { const no = this.why(a); return !no || G.STANCES.includes(a.name) ? '' : /close/.test(no) ? 'far' : 'no'; },
     // Heroic Strike and Cleave wait for the next swing. Pressed again they go on waiting (sim.js); the other one takes their place.
-    press(a) { if (!a.next) return false; const P = g.P; P.blow = a.name; if (g.t >= 0) P.auto = true; return true; },
->>>>>>> origin/main
+    press(a) { const to = turn(a); if (to) { g.fire(G.ABILITIES[to]); if (g.P.rage < g.cost(a)) { g.error = { s: 'Not enough rage left after changing stance', cost: g.cost(a), at: performance.now() }; return true; } } if (!a.next) return false; const P = g.P; P.blow = a.name; if (g.t >= 0) P.auto = true; return true; },
     // What a hit on the player does and gives. Plate takes more off a weapon's hit than the leather these were measured on (a guess).
     guard(n, by) {
       const P = g.P, blade = WEAPON.test(by); n *= (blade && !T.plate ? .78 : 1) * (P.stance === BERSERKER ? 1.1 : P.stance === DEFENSIVE ? .9 : 1) * (on('Death Wish') ? 1.05 : 1) * (on('Recklessness') ? 1.2 : 1);
