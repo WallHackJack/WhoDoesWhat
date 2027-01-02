@@ -518,6 +518,7 @@ function drawStart() {
   $('start-title').textContent = known ? (guild ? `<${guild}>` : 'Your raids') : START[0];
   $('start-about').textContent = known ? span(mine) + (guild ? '' : ". Say which guild you're in, and they get a page of their own.") : START[1];
   $('start-sums').hidden = !known;
+  $('start-free').hidden = known;
   $('start-sums').replaceChildren(...[['raids', 'Raids', mine.length], ['kills', 'Kills', adding(mine, 'kills')], ['wipes', 'Wipes', adding(mine, 'wipes')]]
     .map(([name, title, n]) => el('div', name, el('dt', '', title), el('dd', '', n.toLocaleString()))));
   $('start-guild').textContent = guild ? (known ? "Open your guild's page" : `Open <${guild}>`) : 'Set your guild';

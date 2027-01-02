@@ -17,6 +17,7 @@
 /* A guild's name, as on its own page. */
 .front-top:has(#start-sums:not([hidden])) h1 { max-width: 12em; font: 900 50px/1.05 var(--epic); }
 .front-top p { max-width: 25em; margin-top: 14px; font-size: 18px; color: #ccd4e8; text-shadow: 0 1px 3px #000; }
+.front-top #start-free { font-weight: 700; color: var(--gold); }
 .front-top .ways { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; max-width: 400px; margin-top: 24px; }
 .front-top .ways button { margin: 0; }
 .front-top #start-guild:not(.quiet) { padding: 14px 28px; font-size: 23px; border-radius: 6px; }
@@ -39,7 +40,7 @@ body:not(.loaded) .source { box-shadow: 0 10px 34px #000a; }
 /* What the site does, in pictures with made-up raiders. */
 #shows { margin-top: 64px; }
 #shows > h2, .about h2 { font: 700 38px/1.15 var(--bars); color: var(--gold); text-shadow: 0 2px 3px #000; }
-#shows > h2 { text-align: center; }
+#shows > h2 { text-align: center; text-wrap: balance; }
 .show { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px 36px; align-items: center; margin-top: 44px; }
 .show:nth-of-type(even) > div { order: 1; }
 .show:nth-of-type(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
@@ -71,6 +72,7 @@ body:not(.loaded) .source { box-shadow: 0 10px 34px #000a; }
 #extras b { font: 700 22px/1.15 var(--bars); color: #fff; }
 a.shot:hover { border-color: var(--gold); box-shadow: 0 0 0 1px #000, 0 14px 44px #000c, 0 0 60px #ffd1002e; }
 .to-top { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 52px; }
+#shows > h2 + .to-top { margin: 18px 0 0; }
 .to-top .pick { padding: 14px 30px; font-size: 21px; }
 
 /* The About page. */
@@ -105,7 +107,7 @@ a.shot:hover { border-color: var(--gold); box-shadow: 0 0 0 1px #000, 0 14px 44p
 @media (max-width: 640px) {
   #start + main { z-index: auto; }
   .front-top::before { display: none; }
-  #live-fights { height: 250px; }
+  #live-fights { height: 250px; background-size: auto 520px; background-position: 55% 22%; }
   #start::before { height: 250px; background: linear-gradient(#06091400 30%, #060914cc 75%, #060914); }
   .front-top { min-height: 0; padding: 150px 16px 78px; }
   .front-top h1 { font-size: 38px; }
