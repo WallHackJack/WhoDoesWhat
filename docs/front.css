@@ -2,19 +2,22 @@
    do. about.html shows its pictures the same way. */
 .loaded #start, .loaded #shows, .wanted #start, .wanted #shows, .shared #start, .shared #shows { display: none; }
 #start { position: relative; isolation: isolate; overflow: hidden; background: #050812; }
-#film { position: absolute; z-index: -2; top: 0; right: 0; width: max(66%, 900px); height: 100%; object-fit: cover; object-position: 50% 42%; }
-/* Navy over it where the words are, and into the page under it. */
-#start::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(#0000 62%, var(--bg)), linear-gradient(90deg, #060914 max(34%, 100% - 900px), #060914d9 46%, #06091433 68%, #0000 85%); }
-.hero { max-width: 1040px; min-height: 430px; margin: 0 auto; padding: 58px 16px 104px; }
+#live-fights { position: absolute; z-index: -2; inset: 0; overflow: hidden; background: url(art/front/fight.webp) 62% 50% / cover; }
+/* Wider than the window: the boss stands right of the words. */
+#live-fights iframe { position: absolute; top: 0; left: 0; width: 115%; height: 100%; border: 0; pointer-events: none; opacity: 0; }
+#live-fights iframe.on { opacity: 1; transition: opacity 1s; }
+/* Dark towards every edge, more where the words are, and into the page under it. */
+#start::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(#0000 60%, #060914b3 86%, var(--bg)), linear-gradient(90deg, #060914e6, #060914b8 30%, #06091400 58%), radial-gradient(ellipse 62% 78% at 66% 46%, #0000 45%, #04060ecc 120%); }
+.hero { max-width: 1040px; display: flex; flex-direction: column; justify-content: center; align-items: start; min-height: clamp(440px, 64vh, 680px); margin: 0 auto; padding: 48px 16px 108px; }
 .hero h1 { max-width: 10em; text-wrap: balance; font: 700 56px/1.04 Philosopher, system-ui, sans-serif; text-shadow: 0 2px 0 #000, 0 4px 30px #000; overflow-wrap: anywhere; }
-.hero p { max-width: 30em; margin-top: 14px; font-size: 18px; color: #ccd4e8; text-shadow: 0 1px 3px #000; }
+.hero p { max-width: 25em; margin-top: 14px; font-size: 18px; color: #ccd4e8; text-shadow: 0 1px 3px #000; }
 .hero .ways { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; max-width: none; margin-top: 24px; }
 .hero .ways button { margin: 0; }
 .hero #start-guild:not(.quiet) { padding: 14px 28px; font-size: 23px; border-radius: 6px; }
 .hero .ticker { font-size: 15px; }
-#film-name { position: absolute; right: max(16px, 50% - 504px); bottom: 62px; margin: 0; font-size: 14px; color: #d5dcee; text-align: right; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
-#film-name b { display: block; font: 700 19px/1.2 Philosopher, system-ui, sans-serif; color: var(--gold); }
-#film-name button { padding: 0; font: inherit; color: inherit; text-decoration: underline; text-shadow: inherit; background: none; border: 0; box-shadow: none; }
+#live-name { position: absolute; right: max(16px, 50% - 504px); bottom: 62px; margin: 0; font-size: 14px; color: #d5dcee; text-align: right; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
+#live-name b { display: block; font: 700 19px/1.2 Philosopher, system-ui, sans-serif; color: var(--gold); }
+#live-name button { padding: 0; font: inherit; color: inherit; text-decoration: underline; text-shadow: inherit; background: none; border: 0; box-shadow: none; }
 /* Their guild, in numbers. */
 #start-sums { display: flex; flex-wrap: wrap; gap: 8px 34px; margin: 18px 0 0; }
 #start-sums div { display: flex; flex-direction: column-reverse; }
@@ -29,14 +32,14 @@ body:not(.loaded) .source { box-shadow: 0 10px 34px #000a; }
 
 /* What the site does, in pictures with made-up raiders. */
 #shows { margin-top: 64px; }
-#shows > h2, .about h2 { font: 700 32px/1.2 Philosopher, system-ui, sans-serif; color: var(--gold); }
+#shows > h2, .about h2 { font: 700 38px/1.15 var(--bars); color: var(--gold); text-shadow: 0 2px 3px #000; }
 #shows > h2 { text-align: center; }
 .show { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px 36px; align-items: center; margin-top: 44px; }
 .show:nth-of-type(even) > div { order: 1; }
 .show:nth-of-type(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .show.wide, .show.wide:nth-of-type(even) { grid-template-columns: minmax(0, 1fr); margin-top: 26px; }
 .show.wide > div { order: 0; max-width: 44em; margin: 0 auto; text-align: center; }
-.show h3 { margin: 0 0 8px; font: 700 26px/1.2 Philosopher, system-ui, sans-serif; color: #fff; }
+.show h3 { margin: 0 0 8px; font: 700 32px/1.15 var(--bars); color: #fff; text-shadow: 0 2px 3px #000; }
 .show p { font-size: 17px; color: #c3cbe0; }
 .show p + p { margin-top: 8px; }
 .shot { display: block; overflow: hidden; border: 1px solid var(--steel); border-radius: 8px; box-shadow: 0 0 0 1px #000, 0 14px 44px #000c, 0 0 60px #2b5bd02e; transition: border-color .15s, box-shadow .15s; }
@@ -61,12 +64,12 @@ a.shot:hover { border-color: var(--gold); box-shadow: 0 0 0 1px #000, 0 14px 44p
 .about :is(.steps, .cards) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 0; list-style: none; }
 .about .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; }
 .about :is(.steps, .cards) li, .aside { margin: 0; padding: 16px 18px 18px; color: #c3cbe0; background: linear-gradient(#151d35, var(--panel) 90px); border: 1px solid var(--line); border-radius: 6px; }
-.about :is(.steps, .cards) b { display: block; margin-bottom: 5px; font: 700 20px/1.25 Philosopher, system-ui, sans-serif; color: #fff; }
+.about :is(.steps, .cards) b { display: block; margin-bottom: 5px; font: 700 22px/1.2 var(--bars); color: #fff; }
 .steps { counter-reset: step; }
 .steps li { counter-increment: step; }
 .steps b::before { content: counter(step) ". "; color: var(--gold); }
 .about .aside { margin-top: 30px; border-left: 3px solid var(--gold); }
-.aside h3 { margin: 0 0 6px; font: 700 20px/1.25 Philosopher, system-ui, sans-serif; color: #fff; }
+.aside h3 { margin: 0 0 6px; font: 700 22px/1.2 var(--bars); color: #fff; }
 
 @media (max-width: 860px) {
   .show, .show:nth-of-type(even) { grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -74,19 +77,19 @@ a.shot:hover { border-color: var(--gold); box-shadow: 0 0 0 1px #000, 0 14px 44p
   .about :is(.steps, .cards) { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
-  #film { width: 100%; height: 250px; object-position: 50% 40%; }
+  #live-fights { bottom: auto; height: 250px; }
   #start::before { height: 250px; background: linear-gradient(#06091400 30%, #060914cc 75%, #060914); }
   .hero { min-height: 0; padding: 150px 16px 78px; }
   .hero h1 { font-size: 38px; }
   .hero p { margin-top: 8px; font-size: 16px; }
   .hero .ways { margin-top: 16px; }
   .about .intro h1 { font-size: 34px; }
-  #film-name { top: 10px; right: 12px; bottom: auto; font-size: 12.5px; }
-  #film-name b { font-size: 16px; }
+  #live-name { top: 10px; right: 12px; bottom: auto; font-size: 12.5px; }
+  #live-name b { font-size: 16px; }
   #start-sums { gap: 6px 26px; margin-top: 12px; }
   #start-sums dd { font-size: 27px; }
   #shows { margin-top: 44px; }
   .show { margin-top: 32px; }
-  .show h3 { font-size: 23px; }
+  .show h3 { font-size: 27px; }
   .show p { font-size: 16px; }
 }

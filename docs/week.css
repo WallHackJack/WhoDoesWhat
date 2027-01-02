@@ -109,5 +109,4 @@
 #guild-worn tbody th .plainly:hover { color: var(--gold); text-decoration: underline; }
 @media (max-width: 700px) { #guild-worn tbody th { min-width: 120px; } #guild-worn tbody th .plainly { margin-left: 0; } }
 /* Five tabs side by side on a phone. */
-@media (max-width: 640px) { #whole-tabs { max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none; } #whole-tabs button { flex: none; padding-inline: 8px; font-size: 14px; } #whole-raids small { display: none; } }
-@media (max-width: 400px) { #whole-tabs button { padding-inline: 6px; font-size: 13.5px; } }
+@media (max-width: 640px) { #whole-tabs { max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none; } #whole-tabs button { flex: none; padding: 9px 9px; font-size: 15.5px; } #whole-tabs button::before { width: 20px; height: 20px; } #whole-raids small { display: none; } }

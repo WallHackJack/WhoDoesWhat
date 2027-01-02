@@ -51,5 +51,6 @@ html.replay-seen:has(#replay > iframe) body { height: 100dvh; overflow: hidden; 
 /* Five tabs on a phone. */
 @media (max-width: 480px) {
   #tabs { max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none; }
-  #tabs button { flex: none; padding-inline: 8px; font-size: 14px; }
+  #tabs button { flex: none; padding: 9px 9px; font-size: 15.5px; }
+  #tabs button::before { width: 20px; height: 20px; }
 }
