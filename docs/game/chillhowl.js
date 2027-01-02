@@ -59,7 +59,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     const row = (l, t) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= t) i++; return l[i]; }, off = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
     // A boulder that hit nobody was meant for whoever he looked at: the log doesn't say.
     const tossed = done('Snowlder Toss').sort((a, b) => a - b), throws = tossed.filter((t, i) => t - tossed[i - 1] > .8 && t - tossed[i - 1] < 2.5), landed = wrong.filter((h) => name(h) === 'Snowlder Toss'), facing = (t) => { const b = row(D.units[0].at, t); let best = 0, low = 9; D.raid.forEach((r, i) => { const p = row(r.at, t), x = p[1] - b[1], y = p[2] - b[2], a = off(Math.atan2(y, x) - b[3]); if (Math.hypot(x, y) > 9 && a < low) { low = a; best = i; } }); return best; };
-    plan.tosses = throws.map((t) => { const l = landed.filter((h) => throws.findLast((q) => q < h[0] - .9) === t && h[0] < t + 4).map((h) => h[1]); return { t, who: l.includes(me) ? me : l.length ? l[0] : facing(t), bad: l.filter((i) => i !== me) }; });
+    plan.loose = P.raid.every((r) => r.made); plan.tosses = throws.map((t) => { const l = landed.filter((h) => throws.findLast((q) => q < h[0] - .9) === t && h[0] < t + 4).map((h) => h[1]); return { t, who: l.includes(me) ? me : l.length ? l[0] : facing(t), bad: l.filter((i) => i !== me) }; });
     // Stalagmites that hit at the same moment are one; two belong to a cast.
     const ups = done('Stalagmite Upheaval'), bursts = []; for (const h of wrong.filter((q) => name(q) === 'Stalagmite Upheaval').sort((a, b) => a[0] - b[0])) { const l = bursts.at(-1); if (l && h[0] - l.t < .08) l.who.push(h[1]); else bursts.push({ t: h[0], who: [h[1]] }); }
     plan.spikes = ups.map((t, n) => { const l = bursts.filter((q) => q.t > t + .3 && q.t < t + 5.5 && !(ups[n + 1] < q.t - .3)).slice(0, 2).map((q) => q.who.find((i, k) => q.who.indexOf(i) !== k) /* hit by both parts: it came for them */ ?? q.who.find((i) => i !== me) ?? me); while (l.length < 2) l.push(-1); return { t, who: l }; });
@@ -73,19 +73,66 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
   sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, any }) {
     const R = REPLAY, { cl, lerp } = R, N = nums(), { F, plan, me } = g, { units, raid } = F, boss = units[0], soak = () => .74 + Math.random() * .26, dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
     const reset = () => {
+      H = null;
       g.tosses = plan.tosses.map((q) => ({ ...q })); g.spikes = plan.spikes.map((q) => ({ ...q, up: null })); g.smashes = plan.smashes.map((q) => ({ ...q })); g.squalls = plan.squalls.map((q) => ({ ...q, n: 0 }));
       boss.acts.push(...g.tosses.map((q, i) => ({ act: i % 2 ? 'throwL' : 'throwR', t: q.t }))); boss.acts.sort((a, b) => a.t - b.t);
     };
     const squall = (t) => g.squalls.find((q) => t >= q.t && t < q.e);
+    // ---- a made-up pull without a tank who plays: the raid goes by the player ----
+    // No log says where anybody stands, so from four seconds on the places are made here. In the Squall the tank runs out towards the player, and once the Smash is down he takes him that way out of the snow. The melee stand
+    // round him near where the player does, run when the player runs or when they have to, and go back in with him. Casters and healers keep their place until he is too close to it or it is under snow.
+    // H = { x, z, f, v, d: him, who: has him, arc: the middle of where the melee stand, as an angle round him, pull: { q, s, x, z, a }: a way out that is going on, left: since when the player is out of reach in it, at: [i] = where the others go to }
+    let H = null; const ours = !!plan.loose && raid[me].role !== 'tank', hash = R.hash, angle = (p, q) => Math.atan2(q.z - p.z, q.x - p.x), turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), from = (p, a, r) => ({ x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r }), OUT = 27, FAR = 38;
+    const inSnow = (x, z, r = SMASH + 1.6) => g.smashes.some((q) => q.hit && Math.hypot(q.x - x, q.z - z) < r), inStone = (x, z, r = 1.6) => SOLID.some(([a, b, w]) => Math.hypot(a - x, b - z) < w + r) || Math.hypot(x, z) > den(x, z) - 2.5 - r || z < NORTH + r, clean = (p) => !inSnow(p.x, p.z) && !inStone(p.x, p.z);
+    // One step of his towards a place, round what stands in the den
+    function walk(to, v, dt) { const d = dist(H, to), step = Math.min(d, v * dt), a = angle(H, to), k = [0, .4, -.4, .8, -.8, 1.2, -1.2, 1.6, -1.6].map((w) => w * (H.side || 1)).find((w) => { const p = from(H, a + w, Math.min(d, 2)); return !inStone(p.x, p.z, 1); }) ?? 0; if (k) H.side = k < 0 ? -1 : 1; Object.assign(H, from(H, a + k, step)); }
+    // Which way out: the player's, or the nearest to it where he ends on clean ground with room round him, 28 yards from older snow
+    function wayOut(o, want, now) {
+      const P = g.P, apart = !P.dead && raid[me].role !== 'melee'; let best = want, low = 1e9;
+      for (let n = -12; n < 12; n++) {
+        const a = want + n * PI / 12, e = from(o, a, FAR - 7.7); let cost = Math.abs(n) * PI / 12 + (now === null ? 0 : Math.abs(turned(a - now)) * .3); for (let r = 10; r <= FAR; r += 4) { const p = from(o, a, r); if (inStone(p.x, p.z)) cost += 2; if (inSnow(p.x, p.z)) cost += .5; }
+        for (const [x, z, r] of SOLID) cost += Math.max(0, r + 9 - Math.hypot(e.x - x, e.z - z)) * .25; cost += Math.max(0, Math.hypot(e.x, e.z) - den(e.x, e.z) + 13) * .25 + Math.max(0, NORTH + 12 - e.z) * .25; for (const q of g.smashes) if (q.hit && dist(q, o) > 1) cost += Math.max(0, SMASH + 9 - dist(e, q)) * .3; if (apart) cost += Math.max(0, 18 - dist(e, P)) * .15; if (cost < low) { low = cost; best = a; }
+      } return best;
+    }
+    const wayOfMine = (i, n) => { const o = H.pull, P = g.P, a = o.a + (P.dead || dist(P, o) < 3 ? 0 : cl(turned(angle(o, P) - o.a), -.9, .9)) /* the player's side, but not where the snow would lie between them and him */, w = (n % 2 ? -1 : 1) * (.3 + (n >> 1) * .3); return [w, -w, w * 2, -w * 2, w * 3, -w * 3].map((k) => from(o, a + k, SMASH + 5)).find(clean) || from(o, o.a + w, SMASH + 5); };
+    const late = (i) => hash(i * 3.7 + (H.pull ? H.pull.s.t : 0)), follows = (i, t) => H.left !== null && t > H.left + .2 + late(i) * .8; // the player has run, and now so do they
+    function lead(t, dt) {
+      if (!ours || t < 4) return; if (g.over) { if (H) H.v = 0; return; } const P = g.P, b = g.boss; if (!H) { H = { x: b.x, z: b.z, f: b.f, v: 0, d: b.d || 0, who: -1, arc: null, pull: null, left: null, at: [] }; }
+      const up = g.mates.filter((m) => m.i !== me && !m.dead && m.wx !== undefined), role = (m) => raid[m.i].role; for (const m of up) { const p = H.at[m.i] || (H.at[m.i] = { to: { x: m.wx - m.ox, z: m.wz - m.oz } }); p.x = m.wx; p.z = m.wz; }
+      if (H.who < 0 || (H.who === me ? P.dead : g.mates[H.who].dead) || H.who === me) { const q = up.find((m) => role(m) === 'tank') || up.find((m) => role(m) === 'melee') || (P.dead ? up[0] : null); H.who = q ? q.i : me; }
+      // the way out
+      const s = squall(t); if (s && (!H.pull || H.pull.s !== s)) { H.pull = { s, q: g.smashes.find((q) => q.t > s.t && q.t < s.t + 14), x: H.x, z: H.z, a: null, next: t }; H.left = null; }
+      const o = H.pull, hit = o && (o.q ? o.q.hit : t >= o.s.e), gone = o ? dist(H, o) : 0, hp = pos(H.who);
+      if (o) {
+        if (t >= o.next && gone < 10) { o.next = t + .25; o.a = wayOut(o, !P.dead && dist(P, o) > 3 ? angle(o, P) : o.a ?? angle(o, hp), o.a); } if (!P.dead && dist(P, o) > G.boss.reach + 2) H.left ??= t; else H.left = null;
+        if (hit && (gone > FAR - 12 && !H.v || t > (o.q ? o.q.t : o.s.e) + 14)) { H.pull = null; settle(up.filter((m) => role(m) !== 'melee' && role(m) !== 'tank')); }
+      }
+      // he: still in his Squall and until the Smash is down, then after whoever has him
+      const stands = s || o && o.q && t < o.q.t + .5, d = dist(H, hp); H.go = !stands && d > (H.go ? 7.7 : G.boss.reach - .6); H.v = 0; if (H.go) { walk(hp, 8.5, dt); H.v = 8.5; H.d += 8.5 * dt; } if (!stands && d > 1) H.f = R.turn(H.f, Math.atan2(-(hp.z - H.z), hp.x - H.x), Math.min(1, dt * 6));
+      // round him, near the player, never in front of him. f turns the other way than the angles here.
+      const nose = -H.f, mine = !P.dead && dist(P, H) < G.boss.reach + 3 ? turned(angle(H, P) - nose) : PI, mid = Math.abs(mine) < 1.9 ? 1.9 * (mine < 0 ? -1 : 1) : mine; if (H.arc === null) H.arc = mid; const off = turned(mid - H.arc); if (Math.abs(off) > .6) H.turns = true; if (H.turns) { H.arc = turned(H.arc + Math.sign(off) * Math.min(Math.abs(off), 1.5 * dt)); if (Math.abs(off) < .05) H.turns = false; }
+      let n = 0, k = 0; for (const m of up) {
+        const i = m.i, r = role(m), p = H.at[i]; let to = null, v = s ? 4.2 : 7; const no = r === 'melee' ? n++ : r === 'tank' ? k++ : 0;
+        if (i === H.who) { if (o) to = from(o, o.a, hit ? FAR : OUT); else if (dist(p, H) > G.boss.reach) to = H; }
+        else if (r === 'tank') to = o && !(hit && gone > 15) ? from(o, o.a + .3, hit ? FAR : OUT) : from(H, nose + 1.3, 6.5);
+        else if (r === 'melee') { const runs = o && !hit && (follows(i, t) || o.q && t > o.q.t - 5 - late(i) * 1.2); if (o && hit && gone < 6) to = null; else if (runs) to = wayOfMine(i, no); else { let a = H.arc + (no % 2 ? -1 : 1) * (.45 + (no >> 1) * .45); a = turned(a); if (Math.abs(a) < 1.3) a = turned(H.arc - (a - H.arc) * 1.5); const r = 6.6 + i % 3 * .5; to = [0, .5, -.5, 1, -1, 1.5, -1.5, 2, -2].map((w) => from(H, nose + a + w, r)).find(clean) || from(H, nose + a, r); } }
+        else to = p.home || null;
+        if (to) p.to = { x: to.x, z: to.z }; p.pace = v; if (!m.fly) { m.ox = p.x - p.to.x; m.oz = p.z - p.to.z; } /* they go on from where they are (steps.js) */
+      }
+    }
+    // Those who stand off look for a place once he has come to rest: theirs, if it still does
+    function settle(l) { const taken = []; for (const m of l) { const p = H.at[m.i], fits = (q) => clean(q) && !taken.some((w) => dist(w, q) < 4); let best = null, low = 1e9; if (fits(p) && dist(p, H) > SMASH + 4 && dist(p, H) < 34) best = { x: p.x, z: p.z }; else for (let a = 0; a < 2 * PI; a += PI / 12) for (const r of [25, 28, 31]) { const q = from(H, a, r), c = dist(p, q) + (fits(q) ? 0 : 60); if (c < low) { low = c; best = q; } } p.home = best; taken.push(best); } }
+    const seat = (i, t) => { const l = F.at(raid[i].g, t), p = H && H.at[i]; return p ? { ...l, ...p.to, pace: p.pace, f: Math.atan2(-(H.z - p.z), H.x - p.x) } : l; };
     // he turns to whom he throws at
     function where(t, p) {
+      if (H) Object.assign(p, { x: H.x, z: H.z, f: H.f, v: H.v, d: H.d });
       for (const q of g.tosses || []) if (q.aim && t > q.t - .6 && t < q.t + .4) { const w = q.out ? q : pos(q.who); p.f = R.turn(p.f, Math.atan2(-(w.z - p.z), w.x - p.x), cl((t - q.t + .6) / .35) * cl((q.t + .4 - t) / .25)); }
       return p;
     }
     // A raider hit by a stalagmite. Nobody can step out of it, so even the flawless are hit, but it kills none of them.
     const struck = (i, n) => { if (i === me) return wound(n * soak(), 'Stalagmite Upheaval', true); const m = g.mates[i], k = n * soak(); if (m.dead) return; if (g.spec.harm && g.spec.harm(i, k / Math.min(6500, raid[i].max), 'Stalagmite Upheaval', true)) return; tell({ mate: i, n: Math.round(k), name: 'Stalagmite Upheaval', big: true }); if (g.random) m.hurt = Math.min(g.flawless ? .6 : .97, m.hurt + k / raid[i].max); };
     function tick(t) {
-      const P = g.P, b = g.boss;
+      lead(t, g.dt || 0); const P = g.P, b = g.boss;
       for (const q of g.tosses) {
         if (!q.aim && t >= q.t - .7) { q.aim = true; const l = g.targets(BLAST + 1), far = l.filter((i) => dist(pos(i), b) > 12); if (g.random || !l.includes(q.who)) q.who = l.length ? any(far.length ? far : l) : me; }
         if (!q.out && t >= q.t) { q.out = true; const p = pos(q.who); q.x = p.x; q.z = p.z; q.from = { x: b.x + Math.cos(b.f) * 1.5, z: b.z - Math.sin(b.f) * 1.5 }; q.land = q.t + cl(dist(p, b) / 15, .9, 3); q.bad = g.flawless ? [] : clumsy(q, q.bad.length); if (near(P, q, BLAST)) g.asked('Snowlder Toss', { to: q.land + .05 }); }
@@ -103,7 +150,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     }
     function dangers(t) {
       const l = []; for (const q of g.tosses) if (q.out && !q.hit) l.push({ q, r: BLAST + 1.5, bad: q.bad, dare: { at: q.land, n: 3535, by: 'Snowlder Toss', r: BLAST, far: 9 } });
-      for (const q of g.smashes) if (q.hit) l.push({ q, r: SMASH + 1, bad: [], cross: true }); else { const s = g.squalls.find((w) => w.t < q.t && w.t > q.t - 13); if (s && t >= s.t) l.push({ q: g.boss, r: lerp(5, SMASH + 2, cl((t - s.t) / 8.5)), bad: g.flawless ? [] : q.bad, dare: { key: q, at: q.t, n: 2977, by: 'Furious Smash', r: SMASH } }); }
+      for (const q of g.smashes) if (q.hit) l.push({ q, r: SMASH + 1, bad: [], cross: true }); else { const s = g.squalls.find((w) => w.t < q.t && w.t > q.t - 13); if (s && t >= s.t) l.push({ q: g.boss, r: ours ? lerp(5, SMASH + 2, cl((t - q.t + 5) / 4.2)) : lerp(5, SMASH + 2, cl((t - s.t) / 8.5)), bad: g.flawless ? [] : q.bad, dare: { key: q, at: q.t, n: 2977, by: 'Furious Smash', r: SMASH } }); }
       return l;
     }
     function keep(x, z, m) {
@@ -114,8 +161,8 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     // That last is how it plays in the game; one raider in the logs kept gaining 4 to 6 yards a second, which running alone can't do.
     const drag = (t) => { const s = squall(t), P = g.P, b = g.boss, d = dist(P, b), k = P.v > 1 ? AGAINST : DRAG; return s && !P.air && d < PULL && d > 1.5 ? [(b.x - P.x) / d * k, (b.z - P.z) / d * k] : null; };
     // In the log all of them run as the Squall begins. Who dares stays at him, and runs for the Smash.
-    const stay = (t) => { const s = squall(t) || g.squalls.find((w) => t >= w.t && t < w.t + 12), q = s && g.smashes.find((w) => w.t > s.t && w.t < s.t + 14); return q && t < q.t ? { key: q, from: s.t, at: q.t, r: SMASH, n: 2977, by: 'Furious Smash', drag: t < s.e ? DRAG : 0, bad: g.flawless ? [] : q.bad } : null; };
-    return { reset, where, tick, dangers, stay, keep, drag, holds: (u, t) => !!squall(t), away: () => false, up: () => false, minor: () => false, busy: (t) => !G.boss.early /* on opening night they healed all through it, 1,000 to 1,500 a second */ && g.squalls.some((q) => t > q.t + 1 && t < q.e + 1.2), /* healers run from the Squall too, and nobody casts while running */ takes: () => 1, won: () => { g.tosses = g.tosses.filter((q) => q.hit); g.spikes = g.spikes.filter((c) => c.up); /* no boulder or stalagmite of his lands any more */ }, lit: () => new Set(),
+    const stay = (t) => { const s = squall(t) || g.squalls.find((w) => t >= w.t && t < w.t + 12), q = s && g.smashes.find((w) => w.t > s.t && w.t < s.t + 14); return q && t < q.t ? { key: q, from: s.t, at: q.t, r: SMASH, n: 2977, by: 'Furious Smash', drag: t < s.e ? DRAG : 0, ...(ours && H && H.pull && { out: (i) => (raid[i].role === 'melee' ? wayOfMine(i, i) : H.at[i] ? H.at[i].to : g.mates[i]), off: (i) => raid[i].role === 'melee' && follows(i, t) }), bad: g.flawless ? [] : q.bad } : null; };
+    return { reset, where, ...(ours && { seat, walks: (i) => !!(H && H.at[i]) }), tick, dangers, stay, keep, drag, holds: (u, t) => !!squall(t), away: () => false, up: () => false, minor: () => false, busy: (t) => !G.boss.early /* on opening night they healed all through it, 1,000 to 1,500 a second */ && g.squalls.some((q) => t > q.t + 1 && t < q.e + 1.2), /* healers run from the Squall too, and nobody casts while running */ takes: () => 1, won: () => { g.tosses = g.tosses.filter((q) => q.hit); g.spikes = g.spikes.filter((c) => c.up); /* no boulder or stalagmite of his lands any more */ }, lit: () => new Set(),
       edge: (x, z) => { const d = Math.hypot(x, z); return d > den(x, z) - 9 || z < NORTH + 6 ? [x / d, z / d] : null; },
       ill: (i, t) => { if (i === me) return []; const m = g.mates[i], l = []; if (g.smashes.some((q) => q.hit && near(m, q, SMASH))) l.push(12579); if (squall(t) && near(m, g.boss, PULL)) l.push(1279949); if (raid[i].role === 'tank') l.push(1302609); return l; },
       casts: () => g.tosses.map((q) => ({ name: 'Snowlder Toss', from: q.t - 1.5, to: q.t })) };
@@ -145,6 +192,9 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     }
     // How far behind the player the camera can go before a pillar or the wall of the den is in the way.
     const reach = (look, c, s, d) => { const h = Math.cos(look.pitch); for (let k = 1; k <= 16; k++) { const w = d * k / 16, x = look.x - c * h * w, z = look.z - s * h * w; if (Math.hypot(x, z) > den(x, z) - 1 || z < NORTH - 3 || SOLID.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 1)) return Math.max(2.5, d * (k - 1) / 16); } return d; };
+    // The replay draws the Smash and its snow where the log had him. Here they belong where he really came down.
+    const { F } = g, logs = F.casts.filter((q) => q.name === 'Furious Smash').map((q) => ({ t: q.to, p: F.at(F.units[0].g, q.to) })), drawn = F.effects.own || F.effects, place = (x, z) => { const l = logs.find((q) => q.p.x === x && q.p.z === z), q = l && (g.smashes || []).find((w) => Math.abs(w.t - l.t) < .2); return q ? (q.hit ? q : g.boss) : null; };
+    F.effects = Object.assign((t, ctx, kit) => { let dx = 0, dz = 0; const marks = Object.create(kit.marks), dust = Object.create(kit.dust); marks.put = (x, z, ...o) => { const q = place(x, z); if (q) { dx = q.x - x; dz = q.z - z; return kit.marks.put(q.x, q.z, ...o); } return kit.marks.put(x, z, ...o); }; dust.put = (x, y, z, r, c, ...o) => (c === '#eef6ff' || c === '#d9efff' ? kit.dust.put(x + dx, y, z + dz, r, c, ...o) : kit.dust.put(x, y, z, r, c, ...o)); drawn(t, ctx, { ...kit, marks, dust }); }, { own: drawn });
     return { draw, reach };
   },
 };

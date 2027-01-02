@@ -6,7 +6,7 @@
 //   dare: { soak: what a moment in it costs } they stand in it until their health is too low for another; with every and by it is done here, within r yards, else the boss's file does it
 //   key: the same thing all along, if q isn't.
 // Without dare they get out at once, as they do from what kills.
-// And stay(t) among what its sim() gives back = { key, from, at, r, n, by, drag, bad } while everybody in the log is running from the boss though nothing has landed yet: the bold ones don't run yet, and hit on. drag: yards a second they are pulled at.
+// And stay(t) among what its sim() gives back = { key, from, at, r, n, by, drag, bad } while everybody in the log is running from the boss though nothing has landed yet: the bold ones don't run yet, and hit on. drag: yards a second they are pulled at, out(i) = where raider i runs to, if not to the log's place, off(i) = they run now.
 (function (G) {
 'use strict';
 const HEALS = 800 /* what a healer can do a second, as MOST in healing.js */, FEW = 1, ENOUGH = 1.6, RUN = 8, AWAY = 5 /* out of a pull, with jumps */, SLIP = .14, LAST = .2;
@@ -43,17 +43,17 @@ G.nerve = (g, { raid, me, units, boss, roll, wide }) => {
   // The blows the log has none of, because its raid had run already
   function hits(i, t, w) { const m = g.mates[i], far = dist(m, g.boss); if (t < w.blow || m.last > t - 1.5 || m.next < .5 || far > (m.melee ? wide + .5 : 38) || !g.up(units[0])) return; const step = m.melee ? 1.3 : 2; w.blow = t + step; g.swing(i, 0, Math.round(does[i] * step * roll())); }
   // The shortest way out of it with no pillar, wall or other danger in it: [where the log has them when it lands] first, then any.
-  function exit(w, D, b, r, others) {
+  function exit(w, D, b, r, near, others) { // near: how many yards more they run to go out on D's side, for each radian
     const to = Math.atan2(D.z - w.z, D.x - w.x), from = Math.atan2(w.z - b.z, w.x - b.x); let best = null, low = 1e9;
-    for (let k = -1; k < 16; k++) { const a = k < 0 ? to : from + k * Math.PI / 8, ux = Math.cos(a), uz = Math.sin(a); let far = 0, bad = 0; for (; far < r * 2 + 4; far++) { const x = w.x + ux * far, z = w.z + uz * far, [X, Z] = boss.keep(x, z, 1.5); if (Math.hypot(X - x, Z - z) > .3 || others.some((h) => Math.hypot(h.q.x - x, h.q.z - z) < h.r)) bad += 20; if (Math.hypot(x - b.x, z - b.z) > r) break; } const cost = far + bad - (k < 0 ? 2 : 0); if (cost < low) { low = cost; best = { ux, uz, far }; } } return best;
+    for (let k = -1; k < 16; k++) { const a = k < 0 ? to : from + k * Math.PI / 8, ux = Math.cos(a), uz = Math.sin(a); let far = 0, bad = 0; for (; far < r * 2 + 4; far++) { const x = w.x + ux * far, z = w.z + uz * far, [X, Z] = boss.keep(x, z, 1.5); if (Math.hypot(X - x, Z - z) > .3 || others.some((h) => Math.hypot(h.q.x - x, h.q.z - z) < h.r)) bad += 20; if (Math.hypot(x - b.x, z - b.z) > r) break; } const cost = far + bad + near * Math.abs(Math.atan2(Math.sin(a - to), Math.cos(a - to))) - (k < 0 ? 2 : 0); if (cost < low) { low = cost; best = { ux, uz, far }; } } return best;
   }
   function place(i, l, t, dt) {
     const s = boss.stay && !g.over ? boss.stay(t) : null, m = g.mates[i]; let w = held[i]; const end = () => { if (w && !w.done) { if (t >= w.at && !m.dead && dist(m, g.boss) < w.r) g.H.hurt(i, w.n * (.74 + Math.random() * .26), w.by); /* didn't make it */ w.done = true; m.ox = m.wx - l.x; m.oz = m.wz - l.z; } return l; };
     if (!s || m.dead) { end(); if (!s) held[i] = null; return l; } if (w && w.key !== s.key) w = held[i] = null;
     if (!w) { if (!fights(i) || !g.nerve || s.bad.includes(i) || m.lure || m.root > t || m.wx === undefined || t > s.from + 1) return l; w = held[i] = { key: s.key, at: s.at, r: s.r, n: s.n, by: s.by, x: m.wx, z: m.wz, blow: t + .5, left: early((s.at - s.from) * 1.2) }; m.ox = m.oz = 0; }
     if (w.done || m.lure) return end();
-    w.x = m.wx; w.z = m.wz; m.ox = m.oz = 0; /* pushed aside by something else meanwhile */ const b = g.boss; if (t >= (w.look || 0)) { w.look = t + .25; w.way = exit(w, F.at(raid[i].g, s.at), b, s.r + .6, boss.dangers(t).filter((h) => !h.dare && !h.from && (h.only === undefined || h.only === i))); } const { ux, uz } = w.way, far = w.go ? s.r + .6 - dist(w, b) : w.way.far, d = dist(w, b) || 1;
-    if (!w.go && (t > s.at - far / AWAY - w.left || share(i) < .3)) w.go = true;
+    w.x = m.wx; w.z = m.wz; m.ox = m.oz = 0; /* pushed aside by something else meanwhile */ const b = g.boss; if (t >= (w.look || 0)) { w.look = t + .25; w.way = exit(w, s.out ? s.out(i) : F.at(raid[i].g, s.at), b, s.r + .6, s.out ? 6 : 0, boss.dangers(t).filter((h) => !h.dare && !h.from && (h.only === undefined || h.only === i))); } const { ux, uz } = w.way, far = w.go ? s.r + .6 - dist(w, b) : w.way.far, d = dist(w, b) || 1;
+    if (!w.go && (t > s.at - far / AWAY - w.left || share(i) < .3 || s.off && s.off(i))) w.go = true;
     if (w.go) { m.on = -1; m.seat = null; /* nobody to run back to just now (steps.js) */ if (far <= 0) return end(); w.x += ux * AWAY * dt; w.z += uz * AWAY * dt; }
     else { const near = m.melee ? 7 : 11; if (s.drag && d > near) { const k = Math.min(d - near, s.drag * dt) / d; w.x += (b.x - w.x) * k; w.z += (b.z - w.z) * k; } hits(i, t, w); }
     return { ...l, x: w.x, z: w.z, f: w.go ? Math.atan2(-uz, ux) : Math.atan2(-(b.z - w.z), b.x - w.x) };
