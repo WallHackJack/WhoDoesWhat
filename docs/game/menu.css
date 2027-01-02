@@ -63,3 +63,6 @@
 #menu #early input{position:absolute;opacity:0}#early i{width:42px;height:22px;border-radius:11px;background:#16122a;box-shadow:inset 0 0 0 1px #8d80ad;transition:background .15s}#early i::after{content:"";display:block;width:16px;height:16px;margin:3px;border-radius:50%;background:#b9aed6;transition:transform .15s,background .15s}
 #early :checked+i{background:#7d1210;box-shadow:inset 0 0 0 1px #c9a65a}#early :checked+i::after{transform:translateX(20px);background:var(--gold)}#early:has(:checked){color:var(--gold)}#early :focus-visible+i{outline:2px solid #fff;outline-offset:2px}
 #over-bosses{transition:opacity .25s}.going #over-bosses{opacity:0;pointer-events:none}
+/* the player's character: race and gender, in the corner over it */
+#hero{position:absolute;left:clamp(16px,2.4vw,48px);top:clamp(14px,2.6vh,36px);display:flex;align-items:stretch;gap:6px}.inside #hero{display:none}#hero button{min-height:40px;padding:0;color:#ffe9b0}#hero button svg{display:block;width:20px;margin:auto}#race-back,#race-on{width:40px}#hero #race{width:112px;font-size:20px}#hero .either{margin-left:6px}#hero .either span{min-width:72px}
+#hero{transition:opacity .25s}.going #hero{opacity:0;pointer-events:none}@media (max-width:480px){#hero{left:10px;gap:4px}#hero #race{width:96px;font-size:18px}#hero .either span{min-width:62px}}
