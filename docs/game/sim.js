@@ -63,7 +63,7 @@ G.sim = (plan, how) => {
   const deal = (u, n, name, { big = false, tick = false, extra = false } = {}) => {
     n = Math.round(n * b.takes(u) * help.share(u, name, tick) * worn(name)); if (n < 1 || units[u].live && !g.up(units[u])) return; if (b.starts && !g.fighting()) g.begin();
     g.done[me] += n;
-    tell({ u, n, name, big, tick, mine: true }); hear('hit', { u, n, name, big, tick, extra }); if (!tick && !extra && S.powers.mana && g.judged(u) && Math.random() < WISDOM.often) g.P.mana = Math.min(g.most('mana'), g.P.mana + WISDOM.mana); if (g.tank) g.tank.mine(u, n); harmed(u, n);
+    tell({ u, n, name, big, tick, mine: true }); hear('hit', { u, n, name, big, tick, extra }); if (big && !tick) delete g.P.buffs['Analyzing Weaknesses']; if (!tick && !extra && S.powers.mana && g.judged(u) && Math.random() < WISDOM.often) g.P.mana = Math.min(g.most('mana'), g.P.mana + WISDOM.mana); if (g.tank) g.tank.mine(u, n); harmed(u, n);
   };
   // Judgement of Wisdom is on a boss from a few seconds in, for as long as a paladin of the raid lives: about every other direct hit gives mana back.
   const paladins = raid.map((r, i) => i).filter((i) => i !== me && raid[i].cls === 'Paladin'), WISDOM = { often: .5, mana: 59, from: 3 }; // 48% to 54% of the hits in two evenings' logs, nothing for damage over time
@@ -113,7 +113,7 @@ G.sim = (plan, how) => {
     if (a.foe && (!w || !g.up(w)) || a.open && !P.stealth && !(s.opens && s.opens(a)) || a.ends && !P.points) return 'no'; const own = s.look ? s.look(a) : ''; if (own) return own; if (a.foe && far(P.foe) > g.reach(a)) return 'far';
     return lacks(a) ? 'poor' : a.foe && (!facing(P.foe) || a.back && !behind(P.foe)) ? 'off' : '';
   };
-  g.cost = (a) => { if (g.gratis()) return 0; const n = typeof a.cost === 'function' ? a.cost(g) : a.cost || 0; return s.cost ? s.cost(a, n) : n; };
+  g.cost = (a) => { if (g.gratis()) return 0; const n = typeof a.cost === 'function' ? a.cost(g) : a.cost || 0; const m = s.cost ? s.cost(a, n) : n; return m > 0 && g.P.buffs['Burst of Knowledge'] && g.kind(a) === 'mana' ? Math.max(0, m - 150) : m; };
   g.cool = (a) => { const own = g.P.cds[a.name], all = a.group && g.P.cds[a.group]; return own && all ? (own.to > all.to ? own : all) : own || all; }; g.left = (name) => { const a = G.ABILITIES[name], c = a ? g.cool(a) : g.P.cds[name]; return c ? Math.max(0, c.to - g.t) : 0; };
   // on = the raider it is for (a heal), if the one who presses says so
   g.press = (name, on) => {
@@ -142,6 +142,7 @@ G.sim = (plan, how) => {
   // ---- damage to the player and the others ----
   const wound = (n, by, crush, tick) => { const P = g.P, guard = 'Greater Shadow Protection Potion'; if (P.dead || P.spared > g.t || g.over === 'won') return;
     if (P.buffs[guard] && B.dark && B.dark.test(by)) { const q = Math.min(n, P.shield); P.shield -= q; n -= q; if (P.shield < 1) delete P.buffs[guard]; if (n < 1) { tell({ me: true, word: 'Absorb', name: by }); return; } }
+    if (P.buffs['Damage Sigmoid'] && P.sigmoid > 0) { const q = Math.min(n, P.sigmoid); P.sigmoid -= q; n -= q; if (P.sigmoid < 1) { delete P.buffs['Damage Sigmoid']; for (const u of g.foes()) { const at = g.state(u, g.t); if (Math.hypot(at.x - P.x, at.z - P.z) < 5 + u.reach) deal(u.i, 90 + Math.random() * 20, 'Damage Sigmoid', { extra: true }); } } if (n < 1) { tell({ me: true, word: 'Absorb', name: by }); return; } }
     if (s.guard) { n = s.guard(n, by); if (n < 1) { tell({ me: true, word: 'Absorb', name: by }); return; } }
     P.hp = Math.max(0, P.hp - n); if (g.t >= P.safe) P.stealth = false; hear('hurt', { n, name: by, by: b.from && b.from(by) || B.from && B.from[by], tick }); if (!P.hp && s.dying && s.dying(by)) return; if (P.hp > 0) tell({ me: true, n: Math.round(n), name: by, big: crush }); /* death.js draws the blow that kills */ else { P.dead = { t: g.t, by }; P.auto = false; g.over = 'lost'; g.ended = g.now; } };
   const wrong = (i, share, by, mine) => { const m = g.mates[i]; if (m.dead || flawless && !mine || s.harm && s.harm(i, share, by, mine)) return; tell({ mate: i, n: Math.round(share * raid[i].max), name: by, big: true }); if (!random && !mine) return; m.hurt += share; if (m.hurt >= 1) { if (random) m.dead = { t: g.t }; else m.hurt = .95; } };
@@ -221,7 +222,7 @@ G.sim = (plan, how) => {
   }
 
   g.step = (dt, keys) => {
-    g.now += dt; g.dt = dt; g.t += dt; const t = g.t; if (S.powers.mana && !g.over && g.fighting()) { const less = help.mana(); if (less) g.P.mana = Math.max(0, g.P.mana - less * dt); } if (g.over === 'won') { player(dt, keys); teammates(Math.min(g.won, D.len - 2), dt); return; }
+    g.now += dt; g.dt = dt; g.t += dt; const t = g.t; if (S.powers.mana && !g.over && g.fighting()) { const less = help.mana(); if (less) g.P.mana = Math.max(0, g.P.mana - less * dt); } if (g.P.buffs['Second Wind'] && !g.P.dead && S.powers.mana) g.P.mana = Math.min(g.most('mana'), g.P.mana + (B.raid === 'Hyjal Summit' ? 126 : 63) * dt); /* twice as much in the mountains, as in the logs */ if (g.over === 'won') { player(dt, keys); teammates(Math.min(g.won, D.len - 2), dt); return; }
     if (g.tank) g.tank.move(t, dt); g.boss = bossAt(t); player(dt, keys); if (g.over !== 'lost') mechanics(t); teammates(t, dt); wounds(t);
     if ((b.beaten ? b.beaten() : g.dealt[0] >= plan.pool[0]) && !g.over && t > 5) { g.over = 'won'; g.ended = g.now; g.won = t; stop(t); if (boss.dies > t) { boss.dies = t; boss.acts.push({ act: 'die', t, w: [0, 99] }); } b.won(); for (const u of units) if (u.live) g.slay(u, t); g.P.auto = false; }
     if (!g.over && !B.endless && t > D.len - 2) { g.over = 'lost'; g.ended = g.now; }

@@ -14,7 +14,7 @@
 //   view(g, { scene, marks, glow, dust, figs, raid, units }) => { draw(t, ctx) } for what only they show in the fight, hud(g, { $, make, raid, num, spell, auras }) => { update(t) } for frames of their own (own: true in what it gives back = hud.js leaves #raid alone),
 //   woes: { ability: title } = whose misses are bad luck worth an award on the end card (awards.js), with that award's name; openers, finishers and whatever waits 10 seconds or more count without being named. Other bad luck: g.unlucky(name, line, title). Never graded.
 //   idle: [names] = abilities of the class, or of everybody, that do nothing at all for this spec in this game: they aren't in it, so no bar has them, nor do kept and imported ones (G.can, bars.js).
-//   big: [potion, trinket, trinket] = what is on Shift+3, Shift+4 and Shift+5 (bars.js): the same kind of thing on the same key for every spec. Put the same on those keys in `bars`.
+//   big: [potion, trinket, trinket] = what is on Shift+3, Shift+4 and Shift+5 (bars.js): the same kind of thing on the same key for every spec. Put the same on those keys in `bars`. The player can wear other trinkets instead (trinkets.js).
 //   meter: { title, word, rows: (g) => [[amount, raider]], mine: (g) => amount } instead of the damage.
 //
 // An ability: turns: (P, g) => the name of another one its button is for now, like a macro (Shred is Ravage while prowling). art = a spell's picture by number, or icon = one by name (face: a letter instead). cost, power (which resource, if not the main one), cd (seconds), group (shares its cooldown), count (how many one has), tag, says (the tooltip's 'Instant' in other words).
@@ -56,18 +56,22 @@ G.SPECS = {};
 G.KIT = {
   'Shadowmeld': { art: 9913, cd: 120, gcd: false, use: (g) => g.hide('Shadowmeld', 1e9), hush: 1 },
   "Elune's Light": { art: 24907, cd: 180, gcd: false, use: (g) => g.buff("Elune's Light", 15), hush: 1 },
-  "Blackhand's Breadth": { art: 1318944, cd: 300, gcd: false, tag: 'T1', use: (g) => g.buff("Blackhand's Breadth", 20), hush: 1 },
+  "Blackhand's Breadth": { art: 1318944, cd: 300, gcd: false, tag: 'T1', worn: 1, group: 'trinket', shared: 20, use: (g) => g.buff("Blackhand's Breadth", 20), hush: 1 },
   'Healing Potion': { icon: 'inv_potion_54', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.heal(1050 + Math.random() * 700, 'Healing Potion'), hush: 1 },
   'Major Healthstone': { icon: 'inv_stone_04', cd: 120, gcd: false, count: 1, use: (g) => g.heal(1200, 'Major Healthstone'), hush: 1 },
   'Greater Shadow Protection Potion': { icon: 'inv_potion_23', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => { g.buff('Greater Shadow Protection Potion', 3600); g.P.shield = 1950 + Math.random() * 1300; }, hush: 1 },
   'Major Frenzy Potion': { art: 1251940, cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.buff('Major Frenzy Potion', 30), hush: 1 },
   'Major Spellblasting Potion': { icon: 'inv_potione_4', cd: 120, gcd: false, group: 'potion', count: 5, about: 'Increases spell damage by 47 for 30 seconds.', use: (g) => g.buff('Major Spellblasting Potion', 30), hush: 1 },
-  // Trinkets. Those for casters make each other wait half a minute, as in the logs.
-  'Talisman of Ascendance': { icon: 'inv_misc_gem_pearl_04', cd: 60, gcd: false, tag: 'T1', group: 'trinket', shared: 30, about: 'For 20 seconds each of your next 5 damage or healing spells adds 40 spell damage and 75 healing to those after it. Gone after the sixth.', use: (g) => { g.buff('Talisman of Ascendance', 20); g.P.buffs['Talisman of Ascendance'].n = 0; }, hush: 1 },
-  'Eye of the Beast': { art: 1287840, cd: 330, gcd: false, tag: 'T2', group: 'trinket', shared: 30, use: (g) => g.buff('Eye of the Beast', 20), hush: 1 },
-  'Analyzing Weaknesses': { art: 1291101, cd: 360, gcd: false, tag: 'T2', group: 'trinket', shared: 30, use: (g) => g.buff('Analyzing Weaknesses', 20), hush: 1 },
-  'Serenity Field': { art: 1291103, cd: 360, gcd: false, tag: 'T2', group: 'trinket', shared: 30, about: 'Increases your spirit by 72 for 15 seconds: mana comes back faster.', use: (g) => g.buff('Serenity Field', 15), hush: 1 },
-  'Cannonball Runner': { art: 6251, cd: 300, gcd: false, tag: 'T2', about: 'Puts a cannon in front of you for 10 seconds. It fires at the enemies there, 85 to 139 Holy damage to each.', use: (g) => g.bombs.cannon() }, 'Cannon Fire': { art: 6251, no: ' ' }, // bombs.js
+  // Trinkets (worn: 1): one wears two of them (trinkets.js). Those with a buff for damage make each other wait as long as the logs show, half a minute for casters. Those for mana don't.
+  'Talisman of Ascendance': { icon: 'inv_misc_gem_pearl_04', cd: 60, gcd: false, tag: 'T1', worn: 1, group: 'trinket', shared: 30, about: 'For 20 seconds each of your next 5 damage or healing spells adds 40 spell damage and 75 healing to those after it. Gone after the sixth.', use: (g) => { g.buff('Talisman of Ascendance', 20); g.P.buffs['Talisman of Ascendance'].n = 0; }, hush: 1 },
+  'Eye of the Beast': { art: 1287840, cd: 330, gcd: false, tag: 'T2', worn: 1, group: 'trinket', shared: 30, use: (g) => g.buff('Eye of the Beast', 20), hush: 1 },
+  'Analyzing Weaknesses': { art: 1291101, cd: 360, gcd: false, tag: 'T2', worn: 1, group: 'trinket', shared: 30, use: (g) => g.buff('Analyzing Weaknesses', 20), hush: 1 },
+  'Serenity Field': { art: 1291103, cd: 360, gcd: false, tag: 'T2', worn: 1, about: 'Increases your spirit by 72 for 15 seconds: mana comes back faster.', use: (g) => g.buff('Serenity Field', 15), hush: 1 },
+  'Burst of Knowledge': { art: 15646, cd: 360, gcd: false, tag: 'T2', worn: 1, use: (g) => g.buff('Burst of Knowledge', 10), hush: 1 }, // g.cost in sim.js
+  'Second Wind': { art: 15604, cd: 900, gcd: false, tag: 'T2', worn: 1, use: (g) => g.buff('Second Wind', 10), hush: 1 }, // the mana: sim.js
+  'Sanctified Orb': { art: 24865, cd: 300, gcd: false, tag: 'T2', worn: 1, use: (g) => g.give('mana', 319 + Math.random() * 42), hush: 1 },
+  'Damage Sigmoid': { art: 21956, cd: 300, gcd: false, tag: 'T2', worn: 1, group: 'trinket', shared: 20, use: (g) => { g.buff('Damage Sigmoid', 15); g.P.sigmoid = 450; }, hush: 1 }, // what it takes and its burst: sim.js
+  'Cannonball Runner': { art: 6251, cd: 300, gcd: false, tag: 'T2', worn: 1, about: 'Puts a cannon in front of you for 10 seconds. It fires at the enemies there, 85 to 139 Holy damage to each.', use: (g) => g.bombs.cannon() }, 'Cannon Fire': { art: 6251, no: ' ' }, // bombs.js
   'Rewind': { icon: 'ability_evoker_rewind', gcd: false, hush: 1, says: 'Free, also when dead', about: 'Puts the whole fight back to 6 seconds earlier. Again for 6 more. Ctrl+Z does it too.', use: () => 0 }, // rewind.js does it
   'Juju Flurry': { icon: 'inv_misc_monsterscales_17', cd: 60, gcd: false, about: 'Your weapon swings 3% faster for 20 seconds. Shares its cooldown with nothing.', use: (g) => { g.buff('Juju Flurry', 20); g.P.jujued = true; }, hush: 1 },
   'Always Crit': { icon: 'ability_warrior_savageblow', gcd: false, hush: 1, bare: 1, says: 'Free', about: 'Everything that can be a critical hit or heal is one, until you press it again. Fights with it set no records.', runs: (P) => P.sure, use: (g) => { g.P.sure = !g.P.sure; g.P.helped = true; } }, // not in the real game; helped: it was on in this fight
@@ -75,7 +79,7 @@ G.KIT = {
   'SAF-T Clever Dynamite': { icon: 'inv_misc_bomb_06', cd: 60, group: 'bomb', gcd: false, count: 5, far: 30, aim: { far: 30, r: 5 }, cast: 1, moves: 1, begin: (g) => g.show(), use: (g, n, at) => g.bombs.toss('SAF-T Clever Dynamite', at) },
 };
 // What those of them do to every hit: more crits, more damage.
-G.sure = (P) => (P.sure ? 9 : 0); /* Always Crit: for what goes by a chance of its own */ G.kitCrit = (P) => G.sure(P) + (P.buffs["Elune's Light"] ? .1 : 0) + (P.buffs["Blackhand's Breadth"] ? .05 : 0); G.kitMight = (P) => (P.buffs['Major Frenzy Potion'] ? .05 : 0);
+G.sure = (P) => (P.sure ? 9 : 0); /* Always Crit: for what goes by a chance of its own */ G.kitCrit = (P) => G.sure(P) + (P.buffs["Elune's Light"] ? .1 : 0) + (P.buffs["Blackhand's Breadth"] ? .05 : 0) + (P.buffs['Analyzing Weaknesses'] ? .05 : 0); G.kitMight = (P) => (P.buffs['Major Frenzy Potion'] ? .05 : 0);
 // Spell damage (or healing) from the potion and the talisman: a spec adds it to each of its spells by that spell's share. P.drew: somebody asked, so what is being cast is a damage or healing spell and counts for the talisman
 // (sim.js, caster.js). P.lent: a channel keeps what it began with.
 const TALISMAN = 'Talisman of Ascendance'; G.ascended = (P) => (P.buffs[TALISMAN] ? P.buffs[TALISMAN].n : 0);
@@ -84,14 +88,17 @@ G.ascend = (P) => { const b = P.buffs[TALISMAN]; if (!b) return; if (b.n >= 5) d
 // What Serenity Field's 72 spirit give, in mana a second outside of casting.
 G.serene = (P, n) => (P.buffs['Serenity Field'] ? n : 0);
 G.EFFECTS = { 'Juju Flurry': { haste: .03, len: 20 }, 'Major Frenzy Potion': { might: .05, len: 30 }, 'Mighty Rage Potion': { might: .03, rage: 60, len: 20 } }; // the same for the report's estimates (../worth.js), where the game differs from what the text says
-// Everything a spec can do: its own and what everybody has, without what does nothing for it.
-G.can = (s) => { const all = { ...G.KIT, ...s.abilities }; for (const n of s.idle || []) delete all[n]; return all; };
+// Everything a spec can do: its own and what everybody has, without what does nothing for it and the trinkets it doesn't wear.
+G.can = (s) => { const all = { ...G.KIT, ...s.abilities }; for (const n of s.idle || []) delete all[n]; const on = G.trinkets.of(s); for (const n in all) if (all[n].worn && !on.includes(n)) delete all[n]; return all; };
 // Play this one.
 G.use = (id) => {
   const s = G.spec = G.SPECS[id] || Object.values(G.SPECS)[0], A = G.ABILITIES = G.can(s); for (const n in A) A[n].name = n;
   // The eight buttons over the bars: F1 to F9 without F5, which reloads the page. Only a button without a key gets one, and only a key nobody has.
   G.topKeys = (l) => { ['F1', 'F2', 'F3', 'F4', 'F6', 'F7', 'F8', 'F9'].forEach((k, i) => { const q = l[36 + i]; if (q && !q[1] && !l.some((o) => o[1] === k)) q[1] = k; }); };
-  G.WATCH = s.watch; G.BARS = s.bars.slice(); while (G.BARS.length < 44) G.BARS.push(['', '']); s.color = WDW.CLASSES[s.cls].color; return s;
+  G.WATCH = s.watch.map((row) => G.trinkets.dress(s, row)); G.BARS = s.bars.map(([n, k]) => [G.trinkets.dress(s, [n])[0], k]);
+  // The grade asks only for trinkets that are worn. Those for damage that take another's place are asked for like it.
+  if (s.grade && s.grade.kit) { const q = s.grade, on = G.trinkets.of(s); q.all = q.all || q.kit; q.kit = new Set([...q.all].filter((n) => !(G.KIT[n] || {}).worn || on.includes(n))); for (const n of ["Blackhand's Breadth", 'Eye of the Beast', 'Analyzing Weaknesses']) if (on.includes(n)) q.kit.add(n); q.had = q.had || q.gear || []; q.gear = q.had.filter((x) => x[0] !== 13965 || on.includes("Blackhand's Breadth")); }
+  while (G.BARS.length < 44) G.BARS.push(['', '']); s.color = WDW.CLASSES[s.cls].color; return s;
 };
 G.art = (n) => { const a = G.ABILITIES[n] || { art: G.boss && G.boss.art && G.boss.art[n] }; return a.art ? `../art/spells/${a.art}.webp` : a.icon && !a.face ? `../art/icons/${a.icon}.webp` : ''; };
 })(globalThis.GAME = globalThis.GAME || {});
