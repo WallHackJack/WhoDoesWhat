@@ -10,8 +10,7 @@ const SHOW = 12, FULL = 45, MIDDLE = 78, EVERY = .5;
 const potion = (n) => WDW.potionSpells.find((id) => WDW.SPELLS[id][1] === n) || (n === 'Healing Potion' ? WDW.potionSpells.find((id) => /Healing Potion/.test(WDW.SPELLS[id][1])) : null);
 // Bombs too: the report knows an explosive by its number (WDW.BLASTS).
 const bomb = (n) => (G.ABILITIES[n] && G.ABILITIES[n].group === 'bomb' ? WDW.BLASTS.find((id) => WDW.SPELLS[id] && WDW.SPELLS[id][1] === n) : null);
-const NEEDS = ['items.js', 'fights.js', 'lanes.js', 'marks.js', 'sheets.js', 'specs.js', 'mechanics.js'];
-G.gradeNeeds = NEEDS;
+const NEEDS = G.gradeNeeds; // boot.js has it, so that they can be fetched early
 
 // ---- writing it down ----
 G.record = (g) => {
