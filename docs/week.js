@@ -378,6 +378,29 @@ async function draw() {
   forget();
 }
 
+// Which boss it was goes with the raiders' pulls.
+function nameBosses(raiders, nights) {
+  for (const r of raiders) for (const p of r.pulls) { const pull = nights.find((n) => n.raid === p.raid).facts.pulls[p.i]; p.boss = pull.boss; p.kill = pull.kill; }
+}
+
+// The best of the latest week that has any fights to grade, for the guild's Overview (overview.js). `raids` is [{ raid, sums }].
+WDW.bestOfWeek = async function (box, raids) {
+  for (const week of weeksOf(raids.map((r) => r.raid))) {
+    const nights = raids.filter(({ raid }) => within(week.from, week.to)(raid) && !raid.brief).map((r) => ({ ...r }));
+    if (!nights.length) continue;
+    const list = el('div', 'char-records');
+    box.replaceChildren(WDW.section(week.key === 'last' ? 'Best of the last 7 days' : `Best of the ${week.name.toLowerCase().replace(/of .*/, `of ${day(week.from)}`)}`, '', list));
+    if (!await reading(list, nights, 'facts', factsOf, () => box.isConnected)) return;
+    const sum = WDW.addRaids(nights), raiders = raidersOf(nights, sum);
+    nameBosses(raiders, nights);
+    const tiles = bestOf(raiders, sum);
+    if (!tiles.length) continue;
+    list.replaceChildren(...tiles);
+    return;
+  }
+  box.replaceChildren();
+};
+
 // Fills in `key` of every night with a bar in `box` meanwhile. False if the page has gone on to something else.
 async function reading(box, nights, key, work, current) {
   const wait = el('div', 'char-wait', el('p', 'note', 'Reading the raids…'), el('progress')), bar = wait.lastChild;
@@ -401,8 +424,7 @@ async function restOf(box, { nights, lacking, earlier, sum }, current) {
   sum.count = nights.length;
   const was = earlier.length ? Object.assign(WDW.addRaids(earlier), { count: earlier.length }) : null;
   const raiders = raidersOf(nights, sum), told = nights.some((n) => n.facts), deaths = told ? nights.reduce((s, n) => s + (n.facts ? n.facts.pulls.reduce((d, p) => d + p.deaths, 0) : 0), 0) : null;
-  // Which boss it was goes with the pulls.
-  for (const r of raiders) for (const p of r.pulls) { const pull = nights.find((n) => n.raid === p.raid).facts.pulls[p.i]; p.boss = pull.boss; p.kill = pull.kill; }
+  nameBosses(raiders, nights);
 
   const parts = [figures(sum, was, deaths)], section = (title, note, ...inner) => parts.push(WDW.section(title, note, ...inner));
   const best = bestOf(raiders, sum);

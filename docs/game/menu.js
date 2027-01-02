@@ -2,6 +2,20 @@
 (function (G) {
 'use strict';
 const KEEP = 'wdw.game', $ = (id) => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+// A select with a list of our own over it. The select stays what the form knows; the page fills it as ever.
+let drops = 0; const drop = (s) => {
+  const box = el('div', 'drop'), b = el('button'), ul = el('ul'), id = `drop${++drops}`; let at = 0; b.type = 'button'; ul.id = id; ul.hidden = true; s.before(box); box.append(s, b, ul); s.tabIndex = -1; s.setAttribute('aria-hidden', 'true');
+  for (const [k, v] of [['role', 'combobox'], ['aria-haspopup', 'listbox'], ['aria-controls', id], ['aria-expanded', 'false']]) b.setAttribute(k, v); ul.setAttribute('role', 'listbox'); for (const k of ['aria-label', 'aria-labelledby']) if (s.hasAttribute(k)) { b.setAttribute(k, s.getAttribute(k)); ul.setAttribute(k, s.getAttribute(k)); }
+  const write = (to, o) => { to.textContent = ''; to.title = o.title; to.append(el('b', '', o.dataset.name || o.text)); if (o.dataset.when) to.append(el('i', '', o.dataset.when)); };
+  const mark = (i) => { at = Math.max(0, Math.min(s.length - 1, i)); [...ul.children].forEach((l, k) => l.classList.toggle('at', k === at)); const l = ul.children[at]; if (l) { b.setAttribute('aria-activedescendant', l.id); if (!ul.hidden) l.scrollIntoView({ block: 'nearest' }); } };
+  const shut = () => { ul.hidden = true; b.setAttribute('aria-expanded', 'false'); b.removeAttribute('aria-activedescendant'); }, open = () => { ul.hidden = false; b.setAttribute('aria-expanded', 'true'); mark(s.selectedIndex); };
+  const draw = () => { box.hidden = s.hidden; shut(); ul.textContent = ''; [...s.options].forEach((o, i) => { const l = el('li'); l.id = `${id}-${i}`; l.setAttribute('role', 'option'); l.setAttribute('aria-selected', i === s.selectedIndex); write(l, o); ul.append(l); }); const o = s.options[s.selectedIndex]; if (o) write(b, o); else b.textContent = ''; };
+  const take = (i) => { shut(); if (i === s.selectedIndex) return; s.selectedIndex = i; s.dispatchEvent(new Event('change', { bubbles: true })); };
+  new MutationObserver(draw).observe(s, { childList: true, attributes: true, attributeFilter: ['hidden'] }); s.addEventListener('change', draw); draw();
+  b.addEventListener('click', (e) => (ul.hidden ? open() : e.detail ? shut() : take(at))); b.addEventListener('blur', shut); // a click by key has no detail
+  ul.addEventListener('mousedown', (e) => e.preventDefault()); ul.addEventListener('click', (e) => { const l = e.target.closest('li'); if (l) take([...ul.children].indexOf(l)); }); ul.addEventListener('mousemove', (e) => { const l = e.target.closest('li'); if (l && !l.classList.contains('at')) mark([...ul.children].indexOf(l)); });
+  b.addEventListener('keydown', (e) => { const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: s.length - 1 }[e.key]; if (to !== undefined) { e.preventDefault(); if (ul.hidden) open(); else mark(to); } else if (e.key === 'Escape' && !ul.hidden) { e.preventDefault(); e.stopPropagation(); shut(); } });
+};
 // The raids with their bosses in order, by encounter. Those with a file of their own (G.BOSSES) can be played, the rest wait in their place with a padlock. A boss of no raid here makes a group of its own, by its `raid`.
 const RAIDS = [
   ['Barrow Deeps', [[3483, 'Well of Sorrow'], [3491, 'Chillhowl'], [3489, 'Khalith the Dreadspinner'], [3484, 'Amethrax'], [3486, 'Elder Tangleclaw'], [3485, 'Torment of the Sayaad'], [3487, "Del'lynar Songwood"], [3488, 'Umbrinoth'], [3490, 'Sonya Darkhallow']]],
@@ -19,7 +33,7 @@ G.menu = async (load) => {
   const rows = $('rows'); G.settings.draw(rows);
   // Two screens: who one is and whom one fights, then the raid and how it goes. All of it is kept.
   const turn = (on) => { $('first').hidden = on; $('second').hidden = !on; $('menu').classList.toggle('two', on); (on ? go : $('play')).focus({ preventScroll: true }); };
-  $('play').addEventListener('click', () => turn(true)); $('less').addEventListener('click', () => turn(false)); if (G.inside) $('play').textContent = 'Next'; addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('second') && !$('second').hidden && !$('menu').classList.contains('going') && !document.querySelector('#import,#guide')) { e.preventDefault(); e.stopImmediatePropagation(); turn(false); } }, true);
+  $('play').addEventListener('click', () => turn(true)); $('less').addEventListener('click', () => turn(false)); if (G.inside) $('play').textContent = 'Next'; addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('.drop ul:not([hidden])') && $('second') && !$('second').hidden && !$('menu').classList.contains('going') && !document.querySelector('#import,#guide')) { e.preventDefault(); e.stopImmediatePropagation(); turn(false); } }, true);
 
   // ---- the bosses ----
   // A boss as it was before its nerf is one of its own in G.BOSSES (early: true, kin: the id of today's). It has no picture of its own: the switch above the pictures turns all of them into their early selves, and those without one get a padlock for that long.
@@ -105,7 +119,7 @@ G.menu = async (load) => {
   const face = async () => {
     const mine = ++asked, B = G.boss = G.BOSSES[version(form.boss.value)] || G.BOSSES.sonya; go.disabled = true; document.title = B.name; $('title').textContent = (B.early && G.BOSSES[B.kin] || B).name; letters(); $('place').textContent = B.raid + (B.early ? ', pre-nerf' : ''); best(); go.textContent = G.inside ? 'Restart with these' : B.go || 'Pull'; $('menu').dataset.boss = B.id; stage.show(B); let l = []; try { l = await G.kills(B); } catch (e) { console.error(e); } if (mine !== asked) return;
     kills = l; form.pull.textContent = ''; const called = (k) => `${k.name}, ${new Date(k.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })}`; // two on one day get the time as well
-    kills.forEach((k, i) => { const e = new Option(kills.some((q) => q !== k && called(q) === called(k)) ? `${k.name}, ${day(k.at)}` : called(k), i); e.title = [k.name, k.guild && `<${k.guild}>`, day(k.at)].filter(Boolean).join('\n'); form.pull.add(e); });
+    kills.forEach((k, i) => { const e = new Option(kills.some((q) => q !== k && called(q) === called(k)) ? `${k.name}, ${day(k.at)}` : called(k), i); [e.dataset.name, e.dataset.when] = [k.name, e.text.slice(k.name.length + 2)]; e.title = [k.name, k.guild && `<${k.guild}>`, day(k.at)].filter(Boolean).join('\n'); form.pull.add(e); });
     const last = kept.pulls && kept.pulls[B.id], i = kills.findIndex((k) => k.key === last || Math.abs(k.at - +String(last).split(':')[1]) < 60); if (i >= 0) form.pull.value = i;
     // Before there were two ways the list of logs had an entry for none, and guild members could stand in for those of a log
     const real = form.from[1]; real.disabled = !kills.length; real.parentNode.title = kills.length ? 'The raid of one of your logs. You take the place of somebody in it' : `None of your logs has a kill of ${B.name}`; form.from.value = kills.length && (kept.from ? kept.from === 'log' : last !== 'none' && kept.fill !== 'guild') ? 'log' : 'made'; await pick();
@@ -113,8 +127,11 @@ G.menu = async (load) => {
 
   // Until version 89 there was one choice for both, then words instead of numbers
   if (kept.mates === 'best') { kept.mates = 'flawless'; kept.damage = 'top'; } if (!kept.parse) kept.parse = { top: 95, own: 80 }[kept.damage] || 50; delete kept.damage; try { localStorage.removeItem('wdw.game-bests'); } catch (_) { }
-  G.settings.fill(rows, kept, false); delete kept.wearer; form.health.value = kept.health === 'low' ? 'low' : 'full'; form.fill.value = kept.fill === 'guild' ? 'guild' : 'made'; form.boss.value = G.BOSSES[kept.boss] ? kept.boss : 'sonya'; form.early.checked = !!kept.early; age(); kept.seed = kept.seed || 1;
+  // Guild members come along unless one says otherwise. Before version 246 it was the other way round, so what was kept then is asked anew, once.
+  if (!kept.mates2) { if (!kept.from && kept.fill === 'guild') kept.from = 'made'; delete kept.fill; kept.mates2 = 1; }
+  G.settings.fill(rows, kept, false); delete kept.wearer; form.health.value = kept.health === 'low' ? 'low' : 'full'; form.fill.value = kept.fill === 'made' ? 'made' : 'guild'; form.boss.value = G.BOSSES[kept.boss] ? kept.boss : 'sonya'; form.early.checked = !!kept.early; age(); kept.seed = kept.seed || 1;
   badges();
+  drop(form.pull); drop(form.count);
   form.pull.addEventListener('change', () => { kept.pulls = { ...kept.pulls, [G.boss.id]: kills[form.pull.value].key }; save(); pick(); });
   form.addEventListener('change', (e) => {
     const n = e.target.name; if (n === 'boss') { left = null; kept.boss = form.boss.value; face(); }
