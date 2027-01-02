@@ -10,7 +10,7 @@ G.tally = (g) => {
     if (kind === 'reset') clear(); else if (!g.fighting() && !g.over) return;
     else if (kind === 'hurt') add(took[me], o.name, o.n); else if (kind === 'struck') { add(took[o.i], o.name, o.n); last[o.i] = o.name; } else if (kind === 'healed' && (g.mender || o.i !== g.me)) add(own, o.name, o.n); else if (kind === 'heal' && !o.by && !g.mender) add(own, o.name, o.n); });
   const fell = (i, t) => (i === me ? g.P.dead ? g.P.dead.t : 1e9 : g.mates[i].dead ? g.mates[i].dead.t : 1e9) >= t;
-  const length = () => Math.max(1, g.over === 'won' ? g.won : g.P.dead ? g.P.dead.t : g.time());
+  const length = () => Math.max(1, g.time());
   // By the log, for whoever isn't a healer: what hit the others there, but for what the boss's file aims itself
   const hits = () => { const live = typeof G.boss.live === 'function' ? G.boss.live(g.calm) : G.boss.live; const all = took.map((o) => ({ ...o })); if (!g.H && !G.boss.endless) for (const h of plan.hurt || []) if (h[0] >= 0 && h[0] <= length() && h[1] !== me && h[2] > 0 && !(live && live.test(S[h[3]])) && fell(h[1], h[0])) add(all[h[1]], S[h[3]], h[2]); return all; };
   const heals = () => { const all = g.H ? g.mended.slice() : raid.map(() => 0); if (!g.mender) all[me] = sum(own); return all; };

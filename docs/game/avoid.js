@@ -44,7 +44,7 @@ G.avoid = (g) => {
     if (!can || kind !== 'hurt' || g.t < 0 || !can.spells.includes(o.name) || g.tank && (g.tank.raw || (can.tank || []).includes(o.name)) || can.but && can.but(g, o)) return;
     const q = rows.get(o.name) || { name: o.name, n: 0, hits: 0 }; q.n += Math.min(o.n, g.P.max); /* some blows do a million */ q.hits++; rows.set(o.name, q); });
   return { report(handled) {
-    const list = [...rows.values()].sort((a, b) => b.n - a.n), n = list.reduce((s, q) => s + q.n, 0), time = Math.max(SHORT, g.over === 'won' ? g.won : g.P.dead ? g.P.dead.t : g.time());
+    const list = [...rows.values()].sort((a, b) => b.n - a.n), n = list.reduce((s, q) => s + q.n, 0), time = Math.max(SHORT, g.P.dead ? g.P.dead.t : g.time());
     const { done, all } = handled, hurt = 100 * LEFT ** (n / g.P.max * LONG / time), dealt = 100 * (done + 1) / (all + 1), part = can ? PART * Math.min(1, all / MANY) : 1; if (!can && !all) return null;
     return { score: hurt * (1 - part) + dealt * part, n: Math.round(n), hits: list.reduce((s, q) => s + q.hits, 0), rows: list.map((q) => ({ ...q, n: Math.round(q.n) })), can: !!can, handled };
   } };
