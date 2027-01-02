@@ -334,7 +334,7 @@ function askFor(guild, raids, title, ...more) {
     own.disabled = true;
     fill(guild, raids);
   });
-  return el('div', 'asking', el('p', '', el('b', '', title), ' ', ...more), own);
+  return el('div', 'ask-row', el('p', '', el('b', '', title), ' ', ...more), own);
 }
 const lacksLog = (raid) => raid.kind === 'need' || lesser(raid);
 // The guild's raids that need one.
@@ -463,7 +463,7 @@ async function draw(again) {
   }
   if (!raids.length) {
     tabs(0);
-    box.replaceChildren(whose, ...asks(), ...(only ? [only] : []), ...notes, el('p', 'empty', !there.length ? 'No raids here yet. Press New import at the top to read a combat log, or to open the file somebody from your guild sent you.'
+    box.replaceChildren(whose, ...WDW.askBox(asks()), ...(only ? [only] : []), ...notes, el('p', 'empty', !there.length ? 'No raids here yet. Press New import at the top to read a combat log, or to open the file somebody from your guild sent you.'
       : 'None of these raids came from a combat log. Turn off the switch above to count the ones from Warcraft Logs too.'));
     return;
   }
@@ -565,9 +565,9 @@ function paint(raids, prices, { whose, asks, notes, only, all, every, needs }, w
   WDW.giveWorn({ box: worn, raids: every });
   WDW.giveWeek({ box: week, raids: every, needs, asks: (some) => asking(shownGuild, some) });
   $('guild').replaceChildren(whose,
-    panel('sums', ...asks(false), el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...figures)), ...notes, used, raiders,
+    panel('sums', ...WDW.askBox(asks(false)), el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...figures)), ...notes, used, raiders,
       el('p', 'note', WDW.finePrint(WDW.priceLine(), [...words, WDW.unpriced(unknown)]))),
-    panel('raids', ...asks(), WDW.guildList(shownGuild || '')), panel('bosses', ...(bosses ? [bosses] : [])), week, worn);
+    panel('raids', WDW.guildList(shownGuild || '', asks())), panel('bosses', ...(bosses ? [bosses] : [])), week, worn);
   openTab(tab);
 }
 
