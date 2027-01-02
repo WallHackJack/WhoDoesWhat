@@ -20,7 +20,7 @@ const FIT = 650;
 // A tank who is alone by choice saves themselves with a cooldown of their own: under this much health, for so many seconds, this much of every hit is left, and again after so long (once a fight, that is).
 const WALL = { under: .35, len: 10, left: .4, every: 300, names: { Warrior: 'Shield Wall', Druid: 'Barkskin', Paladin: 'Divine Protection' } };
 G.healing = (g, s, rules, plain) => {
-  const { raid, me, plan, roll } = s, P = () => g.P, S = plan.names || [], AVOID = G.boss.avoid, SURE = G.boss.sure /* what the game aims itself, but nobody gets out of */, held = (i) => raid[i].role === 'tank', healers = raid.map((_, i) => i).filter((i) => raid[i].role === 'healer' && i !== me), H = g.H = {}, worn = G.gear.by(g.how);
+  const { raid, me, plan, roll } = s, P = () => g.P, S = plan.names || [], AVOID = G.boss.avoid, SURE = G.boss.sure /* what the game aims itself, but nobody gets out of */, held = (i) => raid[i].role === 'tank', healers = raid.map((_, i) => i).filter((i) => raid[i].role === 'healer' && i !== me), H = g.H = {}, worn = G.gear.by(g.how, g);
   // What goes by how the raid plays (g.flawless, g.random), which can be changed in the middle of a fight: H.settle works it out again
   let rows = [], each = 0, fit = 1;
   const settle = () => {

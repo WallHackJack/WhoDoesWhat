@@ -53,7 +53,7 @@ const A = { ...G.druidSpells(T, H),
 // His caster bar. What only a cat or a bear can use makes room for the moonkin's own, and the side buttons get the two spells pressed most.
 const KEYS = { KeyR: 'Insect Swarm', 's-KeyB': 'Entangling Roots', KeyZ: 'Moonkin Form', 's-Digit1': 'Demonic Rune', 's-Digit3': 'Major Spellblasting Potion', 's-Digit4': 'Talisman of Ascendance', 's-Digit5': 'Eye of the Beast', M5: 'Starfire', M4: 'Wrath', M3: 'Insect Swarm' };
 const BARS = G.DRUID.bars.map(([n, k]) => [KEYS[k] ?? n, k]); BARS[39] = ['Rebirth', ''];
-const WATCH = [['Moonfire', 'Insect Swarm', 'Starfire', "Nature's Grace", 'Clearcasting', 'Faerie Fire', 'Barkskin', 'Innervate'], ["Elune's Light", 'Major Spellblasting Potion', 'Talisman of Ascendance', 'Eye of the Beast', 'Major Mana Potion', 'Demonic Rune', 'Moonkin Form', 'Tranquility', 'Rebirth']];
+const WATCH = [['Faerie Fire', "Nature's Grace", 'Starfire', 'Moonfire', 'Insect Swarm', 'Clearcasting', 'Innervate', 'Barkskin'], ['Rebirth', 'Demonic Rune', "Elune's Light", 'Major Spellblasting Potion', 'Talisman of Ascendance', 'Eye of the Beast', 'Major Mana Potion', 'Moonkin Form', 'Tranquility']];
 
 G.SPECS.balance = G.druidSpec({
   id: 'balance', idle: ['Remove Curse', "Nature's Grasp", 'Revive', 'Gift of the Wild', 'Hibernate', 'Travel Form', 'Aquatic Form', 'Growl', 'Challenging Roar', 'Thorns', 'Major Frenzy Potion', 'Juju Flurry'], woes: { 'Starfire': 'Lost star', 'Moonfire': 'New moon' }, spec: 'Balance', role: 'ranged', body: 'leather', near: 25, hp: M.hp, mana: M.mana, gain: (P) => M.gain + (P.buffs.Innervate ? M.innervate : 0),

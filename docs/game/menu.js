@@ -36,7 +36,7 @@ G.menu = async (load) => {
   const all = Object.entries(WDW.CLASSES).flatMap(([cls, { specs }]) => Object.keys(specs).map((spec) => ({ cls, spec, id: Object.keys(G.SPECS).find((q) => G.SPECS[q].cls === cls && G.SPECS[q].spec === spec) })));
   for (const { cls, spec, id } of [...all.filter((q) => q.id), ...all.filter((q) => !q.id)]) {
     const l = el(id ? 'label' : 'span', id ? '' : 'locked'); l.title = WDW.specName(cls, spec) + (id ? '' : ': locked'); if (id) { const r = Object.assign(el('input'), { type: 'radio', name: 'spec', value: id, checked: id === G.spec.id }); r.setAttribute('aria-label', l.title); l.append(r); }
-    const two = el('span', 'pair'); two.append(img(`../art/icons/classicon_${cls.toLowerCase()}.webp`), img(icon(cls, spec))); l.append(two); $('specs').append(l);
+    const coin = img(`../art/icons/classicon_${cls.toLowerCase()}.webp`); coin.className = 'coin'; l.append(img(icon(cls, spec)), coin); $('specs').append(l);
   }
   const named = () => { $('chosen').textContent = WDW.specName(G.spec.cls, G.spec.spec); $('chosen').style.color = G.spec.color; $('how').hidden = !G.GUIDES[G.spec.id]; G.trinkets.show($('trinkets'), G.spec); $('gist').textContent = (G.GUIDES[G.spec.id] || {}).gist || ''; }; named(); $('how').addEventListener('click', () => G.guide.open(G.spec.id)); for (const k of ['keys', 'keys-too']) $(k).addEventListener('click', () => G.keys.open(named)); // the trinkets say their keys
 
