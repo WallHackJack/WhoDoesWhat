@@ -1,7 +1,7 @@
 // Taking abilities off the bars and getting them back, for the fight's bars (hud.js) and the Keybindings screen (keys.js).
 //   G.spare.of(s, L, page) = names of the abilities that aren't on this page of the bars and can be put there: what was taken off by hand (kept as `.off` beside the bars), and what the spec starts with and no page has any more. What a spec leaves out on purpose isn't offered.
 //   G.spare.off(L, name) = it was taken off; G.spare.clear(KEEP) = nothing is any more; G.spare.gone(KEEP) = the names
-//   G.sure(name, then) = asks, and calls then(yes). Nothing else hears the mouse or the keys meanwhile.
+//   G.askOff(name, then) = asks, and calls then(yes). Nothing else hears the mouse or the keys meanwhile.
 //   G.tray({ names(), lift(name, event) }) = those abilities as a row to drag from; its paint() shows it anew
 //   G.beside(x, y, buttons) = so close to one of the buttons that it was most likely meant for one, not for taking off
 (function (G) {
@@ -18,7 +18,7 @@ const called = (name) => (G.ABILITIES[name] || {}).name || name, face = (e, name
 
 let box = null, done = null;
 const answer = (yes) => { if (!box) return; const f = done; box.remove(); box = done = null; f(yes); };
-G.sure = (name, then) => {
+G.askOff = (name, then) => {
   answer(false); done = then; box = el('div', '', document.getElementById('stage')); box.id = 'sure'; const card = el('div', '', box), row = el('div'); card.setAttribute('role', 'alertdialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-labelledby', 'sure-title'); card.setAttribute('aria-describedby', 'sure-text');
   face(el('i', '', card), name); el('h2', '', card, 'Are you sure?').id = 'sure-title'; el('p', '', card, `This takes ${called(name)} off your bars. You can put it back in Keybindings.`).id = 'sure-text'; card.append(row);
   for (const [text, yes] of [['Keep it', false], ['Take it off', true]]) { const b = el('button', yes ? 'main' : '', row, text); b.type = 'button'; b.addEventListener('click', () => answer(yes)); if (!yes) b.focus({ preventScroll: true }); }
