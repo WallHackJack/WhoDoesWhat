@@ -20,7 +20,7 @@ G.kills = async (boss) => {
 G.keptPull = async (boss, k) => {
   const one = await ask('replay', k.raid, k.key);
   const { c, room } = WDW.REPLAYS[boss.enc]; if (!one) throw new Error('not kept');
-  return WDW.wholeReplay(one, { id: boss.kin || boss.id, name: boss.name, kill: true, c, room, where: '' });
+  return Object.assign(WDW.wholeReplay(one, { id: boss.kin || boss.id, name: boss.name, kill: true, c, room, where: '' }), { at: k.at });
 };
 
 // The visitor's guild's raiders, out of the last raids kept here: { guild, people: [{ name, cls, spec, role }] }. Their own characters are left out, and so is anyone
@@ -85,10 +85,11 @@ G.CREW = [['Druid', 'Guardian', 'tank', 0, 'bear'], ['Warrior', 'Protection', 't
 G.crew = (rows) => G.CREW.map(([cls, spec, role, , body], i) => ({ name: G.CREW.filter((w) => w[0] === cls).length > 1 ? `${spec} ${cls}` : `${cls}`, cls, spec, role, made: true, max: role === 'tank' ? 16000 : cls === 'Rogue' ? 7178 : 6400, at: rows(i, role), color: WDW.CLASSES[cls].color, body }));
 
 // A boss as it was before Blizzard made it easier, out of today's file: G.twin('chillhowl', { stout: [533456, 781132], ... }) makes G.BOSSES['chillhowl-first']. Its file asks G.boss.early for its numbers; what it says here (tank, health) stands instead of today's.
-// `stout` = the first enemy's health now and then: all the health a log of today gives is raised by as much (a log from before already has it). G.sorer(plan, P, { Melee: 1.3, ... }) does the same to what hits the raid in the log or the practice pull, for the healers; a number, or a function of the row. G.milder(P) = whether that is needed. A practice pull is today's too: practice() keeps today's health.
+// `stout` = the first enemy's health now and then: all the health a log of today gives is raised by as much (a log from before already has it). G.sorer(plan, P, { Melee: 1.3, ... }) does the same to what hits the raid in the log or the practice pull, for the healers; a number, or a function of the row. G.milder(P) = whether that is needed: by his health, or for a boss whose health stayed the same (`steady: true` instead of stout) by the day of the pull. A practice pull is today's too: practice() keeps today's health.
+const NERFED = Date.parse('2026-12-17T01:45Z') / 1000; // the big nerf (../nerfs.js)
 G.twin = (id, o) => { const B = G.BOSSES[id]; G.BOSSES[id + '-first'] = { ...B, id: id + '-first', kin: id, early: true, tag: 'Pre-nerf', name: B.name + ', pre-nerf', ...o }; };
 G.stout = (P) => { const q = G.boss.stout; return q && P.units[0].max < (q[0] + q[1]) / 2 ? q[1] / q[0] : 1; };
-G.milder = (P) => G.stout(P) !== 1;
+G.milder = (P) => (G.boss.steady ? !!G.boss.early && !(P.at < NERFED) : G.stout(P) !== 1);
 G.sorer = (plan, P, more) => { if (!G.milder(P)) return; plan.hurt = plan.hurt.map((h) => { const k = more[P.spells[h[3]]]; if (!k) return h; const q = h.slice(); q[2] *= typeof k === 'function' ? k(h) : k; return q; }); };
 
 // Makes the engine's pull and the game's plan out of one: { D, plan }. `me` = whose place the player takes. What belongs to the boss is added by its own prepare().
