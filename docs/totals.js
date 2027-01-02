@@ -514,7 +514,7 @@ function asksGuild(there) {
 // The start page: to the guild's page or to their raids, for who has any.
 function drawStart() {
   const guild = WDW.myGuild(), all = inGuilds(), mine = all.filter((raid) => raid.kind !== 'need' && (!guild || raid.guild === guild)).sort((a, b) => a.at - b.at);
-  const known = !!mine.length, last = mine.at(-1);
+  const known = !!mine.length;
   $('start-title').textContent = known ? (guild ? `<${guild}>` : 'Your raids') : START[0];
   $('start-about').textContent = known ? span(mine) + (guild ? '' : ". Say which guild you're in, and they get a page of their own.") : START[1];
   $('start-sums').hidden = !known;
@@ -523,10 +523,6 @@ function drawStart() {
     .map(([name, title, n]) => el('div', name, el('dt', '', title), el('dd', '', n.toLocaleString()))));
   $('start-guild').textContent = guild ? (known ? "Open your guild's page" : `Open <${guild}>`) : 'Set your guild';
   $('start-guild').className = known ? '' : 'quiet';
-  $('start-last').hidden = !known;
-  $('start-last').textContent = known ? `Latest raid: ${nameOf(last)}` : '';
-  $('start-last').onclick = () => WDW.openKept(last.id);
-  $('start-raids').hidden = !WDW.keptGroups().length;
 }
 const adding = (raids, what) => raids.reduce((sum, raid) => sum + (raid[what] || 0), 0);
 const START = [$('start-title').textContent, $('start-about').textContent];
