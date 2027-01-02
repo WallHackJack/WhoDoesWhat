@@ -222,9 +222,9 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .kept-top button { font-size: 14px; padding: 4px 12px; }
 .kept-dungeons { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--soft); }
 .kept-dungeons input { accent-color: var(--gold); }
-.kept-head, .kept li { display: grid; grid-template-columns: 36px 78px minmax(0, 1fr) minmax(0, 170px) 40px 46px 54px 112px 54px 30px; gap: 0 10px; align-items: center; padding: 0 6px; }
+.kept-head, .kept li { display: grid; grid-template-columns: 36px 78px minmax(0, 1fr) minmax(0, 150px) 124px 40px 46px 54px 112px 54px 30px; gap: 0 10px; align-items: center; padding: 0 6px; }
 .kept-head { margin-top: 10px; padding-bottom: 3px; font-size: 13px; color: var(--gold); border-bottom: 1px solid var(--line); border-left: 3px solid transparent; }
-.kept-head span:nth-child(n+5):nth-child(-n+8), .kept-kills, .kept-wipes, .kept-who, .kept-gold { text-align: right; }
+.kept-head span:nth-child(n+6):nth-child(-n+9), .kept-kills, .kept-wipes, .kept-who, .kept-gold { text-align: right; }
 .kept ul { list-style: none; margin: 0 0 8px; padding: 0; }
 .kept li { position: relative; min-height: 48px; border-left: 3px solid transparent; font-size: 15px; }
 .kept li:nth-child(even) { background: #ffffff08; }
@@ -234,7 +234,7 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 /* All of a row opens it, but for the buttons on it. */
 .kept li .kept-open { position: absolute; inset: 0; padding: 0; background: none; }
 .kept li > :not(.kept-open) { position: relative; pointer-events: none; }
-.kept li :is(button:not(.kept-open), [title], .lesser) { pointer-events: auto; cursor: pointer; }
+.kept li :is(button:not(.kept-open), [title], .lesser, .nerfs) { pointer-events: auto; cursor: pointer; }
 .kept .face, .edit-icon .face { width: 36px; height: 36px; }
 .edit-icon .face { width: 32px; height: 32px; }
 .kept .face img, .edit-icon .face img { width: 100%; height: 100%; }
@@ -250,6 +250,8 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .kept li .kept-guild button, .kept li .kept-edit { padding: 2px 9px; font-size: 14px; background: var(--raised); border: 1px solid #565b66; }
 .kept li .kept-guild button { margin-right: 5px; }
 .kept li .kept-guild button:hover, .kept li .kept-edit:hover { background: var(--line); }
+.kept-version { font-size: 14px; line-height: 1.25; color: var(--soft); }
+.nerfs { text-decoration: underline dotted; text-underline-offset: 3px; }
 .kept-kills { color: var(--kill); }
 .kept-wipes { color: var(--wipe); }
 .kept-gold { white-space: nowrap; font-size: 14px; }
@@ -267,6 +269,7 @@ dialog h2 { font-size: 24px; color: var(--gold); }
   .kept ul { margin-top: 8px; border-top: 1px solid var(--line); }
   .kept li { grid-template-columns: 36px repeat(5, auto) minmax(0, 1fr) auto auto; gap: 0 8px; padding: 6px; }
   .kept li .face { grid-row: 1 / 3; }
+  .kept-version { grid-area: 3 / 2 / 4 / 8; }
   .kept-name { grid-area: 1 / 2 / 2 / 8; }
   .kept-day { grid-area: 2 / 2; }
   .kept-kills { grid-area: 2 / 3; }
@@ -278,7 +281,7 @@ dialog h2 { font-size: 24px; color: var(--gold); }
   .kept-guild { grid-area: 2 / 5 / 3 / 8; }
   .kept-edit { grid-area: 1 / 8 / 3 / 9; }
   .kept li > .kept-drop { grid-area: 1 / 9 / 3 / 10; }
-  .kept-also { grid-row: 3; }
+  .kept-also { grid-row: 4; }
   .kept-top input[type=text] { flex: 1 1 160px; }
 }
 #mass { width: min(760px, calc(100vw - 24px)); }
@@ -410,6 +413,11 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .tip p { margin: 0; }
 .tip .list { display: grid; grid-template-columns: auto auto; gap: 1px 18px; }
 .tip .list > :nth-child(even) { text-align: right; }
+.tip .ours section:has(> .cuts) { flex: 1; }
+.tip .cuts { display: grid; grid-template-columns: 1fr auto; gap: 1px 18px; }
+.tip .cuts :nth-child(odd):not(:first-child) { text-align: right; }
+.tip .cuts :first-child { grid-column: 1 / -1; color: var(--soft); }
+.tip .cuts .missed { color: #ffb74d; }
 .tip .about { color: var(--gold); white-space: pre-line; }
 .tip .ours { margin-top: 6px; padding-top: 6px; border-top: 1px solid #ffffff2e; }
 
