@@ -110,7 +110,7 @@ const hit = (q, p, more = 0) => { const d = near2(q, p); return d < LONG + more 
       const far = (f) => { for (let d = 6; d < 40; d += 2) if (within(b.x + Math.cos(f) * d, b.z - Math.sin(f) * d)[0] < 3) return d - 2; return 40; };
       if (threat.who >= 0) { q.turned = true; return void (q.spot = at); }
       if (g.flawless) { const at2 = others().map((i) => F.at(raid[i].g, q.t)), n = (f) => at2.filter((p) => hit({ ...at, f }, p, 2)).length; if (n(q.f)) { let best = null; for (let i = 0; i < 36; i++) { const f = q.f + i / 36 * 2 * PI, c = n(f) * 100 + apart(f, q.f) * 4 + (far(f) < 7 ? 6 : 0); if (!best || c < best.c) best = { c, f }; } q.f = best.f; q.turned = true; } }
-      else if (g.random && Math.random() < ASTRAY) { const l = others(), i = !g.P.dead && Math.random() < YOU ? me : l.length ? any(l) : me; q.f = to(b, pos(i)) + (Math.random() < .5 ? -1 : 1) * (.16 + Math.random() * .2); q.turned = q.astray = true; const c = l.filter((k) => hit({ ...at, f: q.f }, pos(k))); q.bad = c.length ? [any(c)] : []; }
+      else if (g.random && Math.random() < ASTRAY) { const l = others(), f0 = q.f, aim = () => to(b, pos(!g.P.dead && !g.lucky && Math.random() < YOU ? me : l.length ? any(l) : me)) + (Math.random() < .5 ? -1 : 1) * (.16 + Math.random() * .2); q.f = aim(); for (let n = 0; g.lucky && n < 9 && hit({ ...at, f: q.f }, g.P, 2); n++) q.f = n < 8 ? aim() : f0; /* parse mode: over the others, not the player */ q.turned = q.astray = true; const c = l.filter((k) => hit({ ...at, f: q.f }, pos(k))); q.bad = c.length ? [any(c)] : []; }
       const d = Math.min(far(q.f), 9); q.spot = { x: b.x + Math.cos(q.f) * d, z: b.z - Math.sin(q.f) * d };
     }
     // He stands still for what he casts, whoever holds him, and looks where his Breaker goes.

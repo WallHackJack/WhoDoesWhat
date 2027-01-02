@@ -27,13 +27,13 @@ const on = (g, k) => g.P.buffs[k], CURSES = { elements: 'Curse of the Elements',
 const power = (g) => W.sp + G.kitSpell(g.P);
 // What all damage on this one is multiplied by. Shadow damage has more to it.
 const might = (g, u, shadow = true) => { const T = g.talents, w = g.wounds[u]; return (shadow ? T.shadow * (on(g, 'Burning Shadow') ? T.imp : 1) * (w.weak ? 1 + T.vulnerable : 1) : 1) * (w.elements || g.helps('Curse of the Elements') ? 1.1 : 1) * (1 + G.kitMight(g.P)); };
-const odds = (g) => g.talents.crit + G.kitCrit(g.P) + (on(g, 'Analyzing Weaknesses') ? .05 : 0);
+const odds = (g) => g.talents.crit + G.kitCrit(g.P);
 const lands = (g, u, name) => { if (Math.random() >= W.miss - (on(g, 'Eye of the Beast') ? .07 : 0)) return true; g.miss(u, name, 'Resist'); return false; };
 const wise = (g, u) => { if (g.judged(u) && Math.random() < W.wise) g.P.mana = Math.min(g.most('mana'), g.P.mana + 59); };
 // A hit at once: half as much again on a crit.
 const hit = (g, u, name, n, { shadow = true, tick = false } = {}) => {
   if (!lands(g, u, name)) return 0; const big = Math.random() < odds(g); n *= might(g, u, shadow) * (on(g, 'Eureka!') ? 1.1 : 1) * (.94 + Math.random() * .12) * (big ? 1.5 : 1); g.deal(u, n, name, { big, tick });
-  if (big) { delete g.P.buffs['Analyzing Weaknesses']; if (name === 'Shadow Bolt' && g.talents.vulnerable) g.wounds[u].weak = { name: 'Shadow Vulnerability', from: g.t, to: g.t + 12 }; } return n;
+  if (big) { if (name === 'Shadow Bolt' && g.talents.vulnerable) g.wounds[u].weak = { name: 'Shadow Vulnerability', from: g.t, to: g.t + 12 }; } return n;
 };
 // Damage over time: n(q) = one tick before what might() adds. What ticks is run by late() below. The spell power is that of the moment it went up.
 const dot = (g, key, name, len, every, n, o = {}) => { const u = g.P.foe; if (!lands(g, u, name)) return false; g.wounds[u][key] = { name, from: g.t, to: g.t + len + .05, next: g.t + every, every, run: 0, sp: power(g), tick: n, ...o }; wise(g, u); return true; };
