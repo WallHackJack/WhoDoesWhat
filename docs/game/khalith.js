@@ -67,7 +67,7 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
     const where = (t) => { const q = g.P.dead && cageOf(me); if (q) open(q, t, true); return K; }; // whatever killed them in there
     const choose = () => {
       const l = g.targets().filter((i) => !cageOf(i)), others = l.filter((i) => i !== last && !(g.flawless && i !== me && (raid[i].role === 'tank' || dist(pos(i), K) < 11))), q = plan.fixes[turn++], you = others.includes(me) && Math.random() < (g.tank ? YOU * .6 : YOU); if (!l.length) return null;
-      const who = you ? me : !g.random && q && (g.flawless ? others : l).includes(q.who) ? q.who : any(others.length ? others : l); return { who, bad: who !== me && !g.flawless && !!q && q.bad && (g.random || who === q.who) };
+      const who = you ? me : !g.random && q && (g.flawless ? others : l).includes(q.who) ? q.who : any(others.length ? others : l); return { who, bad: g.slips ? who !== me && Math.random() < g.often(.2) : who !== me && !g.flawless && !!q && q.bad && (g.random || who === q.who) };
     };
     // ---- Coiled Gallows ----
     const up = (q, t) => .6 * ease((t - q.spun + .3) / .8) + L.hung(q, t);

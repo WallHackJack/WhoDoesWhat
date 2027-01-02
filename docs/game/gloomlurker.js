@@ -80,7 +80,7 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
       if (!best) { const [x, z] = keep(b.x * -.5, b.z * -.5, 8); best = { x, z }; } return best; };
     const rise = (q, t) => {
       const u = horrors.find((w) => !g.up(w) && (w.from > 1e8 || t > w.dies + 1.8)); if (!u) return; const p = !away() && q.spot || lie(t); g.spawn(u, { x: p.x, z: p.z, f: Math.atan2(-(g.boss.z - p.z), g.boss.x - p.x) });
-      Object.assign(u, { found: 0, mine: false, mend: -9, healAt: t + 1, next: t + 3, late: t + (g.flawless ? 3.5 : 5 + Math.random() * 1.5), crew: away() ? living().filter((i) => i !== me && dps(i)).filter((_, k) => k % 2 === 0) : q.crew, gone: { x: p.x, z: p.z } }); u.acts.push({ act: 'agony', t, to: t + 400 });
+      Object.assign(u, { found: 0, mine: false, mend: -9, healAt: t + 1, next: t + 3, late: t + (g.flawless ? 3.5 : 5 + Math.random() * (g.slips ? g.often(4) : 1.5)), crew: away() ? living().filter((i) => i !== me && dps(i)).filter((_, k) => k % 2 === 0) : q.crew, gone: { x: p.x, z: p.z } }); u.acts.push({ act: 'agony', t, to: t + 400 });
       if (!g.P.dead) { g.asked(HORROR, { to: t + 12, one: true, by: [], ok: () => (u.mine ? true : null) }); if (led) g.asked(MEND, { to: t + 11, one: true, by: [], ok: () => (!g.up(u) ? null : dist(g.boss, u.spot) > NEAR) }); }
       if (away()) u.crew.forEach((i, k) => { const m = g.mates[i], a = Math.atan2(m.z - p.z, m.x - p.x) + (k - u.crew.length / 2) * .35, r = m.melee ? 4 : 15, [x, z] = keep(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 2); m.lure = { q: { x, z, shut: false }, to: t + 60, v: 7.5 }; u.posts = u.posts || []; u.posts.push(m.lure.q); });
     };
@@ -121,7 +121,7 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
     // ---- whom the raid hits ----
     // Those who went for the Horror, once it is found. The others stay on him, and come to help if it takes long.
     function aims(i, w, t) {
-      if (w.name === KIN) return g.up(w) ? w.i : 0; if (!dps(i)) return 0; for (const u of up()) { if (!u.found || t < u.found + .6) continue; if (u.crew.includes(i) ? dist(pos(i), u.spot) < (g.mates[i].melee ? 9 : 36) : t > u.from + 20 && i % 2) return u.i; } return 0;
+      if (w.name === KIN) return g.up(w) ? w.i : 0; if (!dps(i)) return 0; for (const u of up()) { if (!u.found || t < u.found + .6 || g.asleep(i, u)) continue; if (u.crew.includes(i) ? dist(pos(i), u.spot) < (g.mates[i].melee ? 9 : 36) : t > u.from + 20 && i % 2) return u.i; } return 0;
     }
     // Nobody sees further than the mist lets them: no target, no cast past it, and the key for the next target leaves it out.
     const lost = (u) => !!u && g.over !== 'won' && dist(g.state(u, g.t), g.P) > SEE + (u.i ? 0 : 3), why = g.why, look = g.look, foes = g.foes; g.why = (a, on) => why(a, on) || (a.foe && lost(units[g.P.foe]) ? "You can't see your target" : ''); g.look = (a) => look(a) || (a.foe && lost(units[g.P.foe]) ? 'far' : ''); g.foes = () => foes().filter((u) => !lost(u));

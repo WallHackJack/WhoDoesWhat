@@ -89,7 +89,7 @@ const grove = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hy
     function fester(t) {
       for (const q of g.spread) {
         if (!q.got && t >= q.t - .75) { const l = g.targets(), log = !g.random && q.who.length ? q.who.map((w) => w.i).filter((i) => l.includes(i)) : []; q.got = log.length ? log : draw(l, plan.spread); boss.acts.push({ act: 'shake', t: q.t }); }
-        if (q.got && !q.hit && t >= q.t) { q.hit = true; for (const i of q.got) if (living().includes(i)) { const w = q.who.find((w) => w.i === i); infect(i, t, g.flawless || g.random || !w || i === me ? undefined : w.to); } }
+        if (q.got && !q.hit && t >= q.t) { q.hit = true; for (const i of q.got) if (living().includes(i)) { const w = q.who.find((w) => w.i === i); infect(i, t, g.calm || !w || i === me ? undefined : w.to); } }
       }
       for (const k in g.sick) { const i = +k, q = g.sick[i]; if (!q) continue; if (!living().includes(i) || (i === me ? !g.P.ills[MYCO] : g.H && !g.on[i][MYCO])) { delete g.sick[i]; continue; } /* cleansed by the player's own hand */ if (t >= q.free) { cure(i); continue; }
         if (t >= q.next) { q.next += 1; const n = SICK * q.n * scar(i); if (i === me) wound(n, MYCO, false, true); else if (g.H) g.H.hurt(i, n, MYCO); } }
@@ -105,7 +105,7 @@ const grove = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hy
       const lazy = g.flawless ? [] : g.random ? [] : q.bad;
       who.forEach((i) => { const u = caps.find((c) => !g.up(c) && (c.to === NEVER || t > c.to + 1.7)); if (!u) return; const p = pos(i), a = Math.random() * TAU; g.spawn(u, { x: p.x, z: p.z, f: a }); u.to = t + RIPE; u.who = i; u.acts.push({ act: 'ripe', t: u.to }); });
       const all = up().filter((u) => u.from === t); q.lazy = lazy; for (const i of lazy) if (l.includes(i)) { const u = all.slice().sort((a, b) => dist(a.spot, pos(i)) - dist(b.spot, pos(i)))[0]; if (u) u.lazy = [...(u.lazy || []), i]; }
-      if (g.random && !g.flawless) for (const u of draw(all, Math.round(q.many * .2 + Math.random() * .4))) u.lazy = clumsy(u.spot, 1);
+      if (g.slips) for (const u of all) u.lazy = []; else if (g.random && !g.flawless) for (const u of draw(all, Math.round(q.many * .2 + Math.random() * .4))) u.lazy = clumsy(u.spot, 1);
       if (!g.P.dead && all.some((u) => dist(u.spot, g.P) < BLAST)) g.asked(SPORE, { to: t + RIPE + .1, one: true });
     }
     function burst(t) {
@@ -138,7 +138,7 @@ const grove = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hy
       for (const [a, b, r] of SOLID) { const d = Math.hypot(x - a, z - b), w = r + .6; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
       const d = Math.hypot(x, z), max = grove(x, z) - 2 - m; return d > max ? [x * max / d, z * max / d] : [x, z];
     }
-    return { reset, where, tick, keep, dangers, seat, holds: (u, t) => foul(t), resting: foul, away: () => false, up: () => false, minor: (u) => u.live, takes: () => 1, drag: () => null, casts: () => [], lit: (t) => new Set(up().filter((u) => t > u.to - 2).flatMap((u) => living().filter((i) => (i === me || g.random && !g.flawless || (u.lazy || []).includes(i)) && dist(pos(i), u.spot) < BLAST))),
+    return { reset, where, tick, keep, dangers, seat, holds: (u, t) => foul(t), resting: foul, away: () => false, up: () => false, minor: (u) => u.live, takes: () => 1, drag: () => null, casts: () => [], lit: (t) => new Set(up().filter((u) => t > u.to - 2).flatMap((u) => living().filter((i) => (i === me || g.loose || (u.lazy || []).includes(i)) && dist(pos(i), u.spot) < BLAST))),
       edge: (x, z) => { const d = Math.hypot(x, z); return d > grove(x, z) - 7 ? [x / d, z / d] : null; }, won: () => { for (const u of caps) u.to = NEVER; g.sick = {}; },
       ill: (i) => { if (i === me) return []; const l = []; if (g.sick[i]) l.push(ART[MYCO]); if (stacks(g.scars, i)) l.push(ART[SCAR]); if (stacks(g.rot, i)) l.push(ART[ROT]); return l; } };
   },

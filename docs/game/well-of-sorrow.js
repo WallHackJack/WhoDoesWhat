@@ -74,7 +74,7 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
 
     // ---- Power Overwhelming ----
     const stacks = (i) => (g.loads[i] ? g.loads[i].n : 0);
-    function give(i, t) { g.loads[i] = { from: t, n: 1, next: t + STACK, at: (18 + (g.flawless ? luck() * 2 : 4 + luck() * 9)) * N.soon }; if (i === me) { g.got = true; g.P.ills[PO] = { from: t, to: 1e9, art: 1293537, bare: true, n: 1 }; tell({ me: true, word: PO, name: '', big: true }); } }
+    function give(i, t) { g.loads[i] = { from: t, n: 1, next: t + STACK, at: (18 + (g.flawless || g.slips && luck() > g.often(.2) ? luck() * 2 : 4 + luck() * 9)) * N.soon }; if (i === me) { g.got = true; g.P.ills[PO] = { from: t, to: 1e9, art: 1293537, bare: true, n: 1 }; tell({ me: true, word: PO, name: '', big: true }); } }
     function wash(i, t, pool) { const c = g.loads[i]; g.loads[i] = null; g.safe[i] = t + SAFE; g.washed.push({ i, t }); if (pool) pool.e = Math.min(pool.e, t + .6), pool.used = true; if (i === me) { delete g.P.ills[PO]; tell({ me: true, word: 'Washed off', name: PO, big: true }); if (c.n > 7) { const ok = c.n < 30; g.asked(PO, { to: t + .05, by: [], ok: () => (ok ? true : null) }); } } }
     function power(t) {
       for (const i of raid.keys()) { const c = g.loads[i]; if (!c) continue; if (!alive(i)) { g.loads[i] = null; if (i === me) delete g.P.ills[PO]; continue; }
@@ -96,7 +96,7 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
     // Who carries it keeps away from everybody: in the logs a stack hit a second raider only once in five to fourteen times. A place of their own, 9 yards from the others, melee still in reach.
     function apart(t) {
       const l = living(); for (const i of l) {
-        const c = g.loads[i], m = g.mates[i]; if (!c || i === me || c.n < 2 || m.root > t || g.pools.some((q) => q.by === i && ready(q, t))) continue; if (!g.flawless && c.n < 5) continue; // the log's mistakes: they are slow about it
+        const c = g.loads[i], m = g.mates[i]; if (!c || i === me || c.n < 2 || m.root > t || g.pools.some((q) => q.by === i && ready(q, t))) continue; if (c.slow === undefined) c.slow = g.slips ? luck() < g.often(.2) : !g.flawless; if (c.slow && c.n < 5) continue; // the log's mistakes: they are slow about it
         const clear = (q) => Math.min(9, ...l.filter((k) => k !== i).map((k) => dist(g.loads[k] && g.loads[k].spot || pos(k), q)));
         if (t >= (c.look || 0) && (!c.spot || clear(c.spot) < 8.3)) { c.look = t + .5; const close = /melee|tank/.test(role(i)), near = close ? [11.6] : [17, 23, 29]; let best = null; for (const r of near) for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, [x, z] = keep(HOME[0] + Math.cos(a) * r, HOME[1] + Math.sin(a) * r, 1), q = { x, z }; if (close && dist(q, g.boss) > REACH) continue; const v = clear(q) * 6 - dist(q, m) * .5; if (!best || v > best.v) best = { v, q }; } if (best) c.spot = best.q; }
         if (c.spot && dist(c.spot, m) > .6) m.lure = { q: via(m, c.spot), to: t + .3 }; else if (c.spot) m.lure = { q: c.spot, to: t + .3 };

@@ -72,7 +72,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
       const P = g.P, h = g.holder(0); if (!q.seen && t >= q.s) { q.seen = true; if (h !== me && ahead(P, LONG + 2)) g.asked(SLASH, { to: q.t + .05 }); else if (g.tank && h === me) g.asked(SLASH, { to: q.t + .1, by: [], ok: () => q.clean }); }
       if (q.hit || t < q.t) return; q.hit = true; Object.assign(q, { x: g.boss.x, z: g.boss.z, f: g.boss.f }); g.shake = { at: g.now, k: .35 };
       if (h === me) { if (g.tank && dist(P, g.boss) < LONG) g.tank.hit(0, 5377, SLASH, { magic: true }); } else if (ahead(P)) wound(5377 * soak(), SLASH, true); if (g.tank) { q.clean = h !== me || !g.mates.some((m) => m.i !== me && !m.dead && raid[m.i].role !== 'tank' && ahead(m)); g.tank.sweep(SLASH, FRONT, LONG, .7); }
-      for (const i of living()) if (i !== me && i === h) struck(i, 5377 * soak(), SLASH); if (!g.tank) for (const i of q.bad) wrong(i, .7, SLASH);
+      for (const i of living()) if (i !== me && i === h) struck(i, 5377 * soak(), SLASH); if (!g.tank) for (const i of g.slips ? living().filter((i) => i !== me && raid[i].role === 'melee' && Math.random() < g.often(.04)) : q.bad) wrong(i, .7, SLASH);
     }
 
     // ---- Force of Nature: the Treants ----
@@ -122,7 +122,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
       for (const q of g.storms) if (!q.hit && t >= q.t) { q.hit = true; const held = new Set(g.bound.filter((w) => w.from > q.t - 12).map((w) => w.who)), h = g.holder(0), l = g.targets(BURST + 1).filter((i) => !held.has(i) && (i !== h || i !== me && !g.random && q.who.includes(i))), goals = new Map(), got = pick(q, l, YOU.storm);
         for (const i of got) {
           const w = { who: i, from: t, to: t + FUSE, held: i === h }; g.clouds.push(w); if (i === me) { g.P.ills[STORM] = { from: t, to: w.to, art: 1250396, long: FUSE }; tell({ me: true, word: STORM, name: '', big: true }); g.asked(STORM, { to: w.to + .1, by: [], ok: () => (w.hit ? w.hit.every((k) => k === me) : null) }); continue; }
-          if (g.H) g.H.aura(i, STORM, FUSE, { art: 1250396, bad: 1 }); if (g.calm && !w.held && (g.flawless || luck() < .85) || !g.calm && !q.who.includes(i)) { w.goal = shelter(i, goals); if (w.goal) { goals.set(i, w.goal); g.mates[i].lure = { q: w.goal, to: w.to + .1, v: 8 }; } }
+          if (g.H) g.H.aura(i, STORM, FUSE, { art: 1250396, bad: 1 }); if (g.calm && !w.held && (g.flawless || luck() > g.often(.15)) || !g.calm && !q.who.includes(i)) { w.goal = shelter(i, goals); if (w.goal) { goals.set(i, w.goal); g.mates[i].lure = { q: w.goal, to: w.to + .1, v: 8 }; } }
         }
         if (!got.includes(me) && !g.P.dead && !(g.P.root > t) && got.some((i) => dist(pos(i), g.P) < BURST + 2)) g.asked(STORM, { to: t + FUSE + .1 }); }
       for (const w of g.clouds) {
@@ -146,7 +146,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
     }
     // Whom the raid hits: the log's hits on a Treant go round those that are up, as they fell together there; one that is left standing for long gets help.
     function aims(i, w, t) { const l = up(); if (!l.length) return 0; if (w.i) { const k = l.filter((u) => t > u.from + 1.5); return k.length ? k[(Math.floor(t * 1.7) + i * 3) % k.length].i : 0; } const old = l.filter((u) => t > u.from + 30); return old.length && /melee|ranged/.test(raid[i].role) && i % 3 === 0 ? old[0].i : 0; }
-    function dangers(t) { const l = []; for (const w of g.clouds) if (!w.hit && !w.off && w.held && t > w.from + .8) l.push({ q: pos(w.who), r: BURST + 1, bad: [w.who] }); return l; } // a tank stays where he is, so the others step away
+    function dangers(t) { const l = []; for (const w of g.clouds) if (!w.hit && !w.off && w.held && t > w.from + .8) l.push({ q: pos(w.who), r: BURST + 1, bad: [w.who], slip: { key: w, at: w.to } }); return l; } // a tank stays where he is, so the others step away
     function keep(x, z, m) {
       for (const [a, b, r] of SOLID) { const d = Math.hypot(x - a, z - b), w = r + .7; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
       const d = Math.hypot(x, z), max = den(x, z) - 2 - m; return d > max ? [x * max / d, z * max / d] : [x, z];
