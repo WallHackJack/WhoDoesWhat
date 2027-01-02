@@ -49,10 +49,9 @@ G.menu = async (load) => {
   }; if (!Object.keys(early).length) form.early.disabled = true;
   setTimeout(() => G.scores.past().then((more) => { if (more && !go.disabled) { best(); badges(); } }).catch((e) => console.warn(e)), 300);
 
-  // ---- the player's character (looks.js): on show until a boss is clicked, and again when its looks or the spec change ----
-  let self = true; const look = () => G.looks.of(G.spec, kept.looks), hero = () => { const l = look(); self = true; $('race').textContent = l.race; form.sex.value = l.sex; stage.hero(G.spec, l); }, wear = (o) => { kept.looks = { ...kept.looks, [G.spec.cls]: { ...look(), ...o } }; save(); hero(); };
-  for (const [id, by] of [['race-back', -1], ['race-on', 1]]) $(id).addEventListener('click', () => wear({ race: G.looks.next(G.spec, look().race, by) })); $('race').addEventListener('click', hero);
-  $('bosses').addEventListener('click', (e) => { if (e.target.name === 'boss') { self = false; stage.show(G.BOSSES[version(e.target.value)]); } }); // also the one that is chosen already
+  // ---- the player's character (looks.js), before the boss ----
+  const look = () => G.looks.of(G.spec, kept.looks), hero = () => { const l = look(); $('race').textContent = l.race; form.sex.value = l.sex; stage.hero(G.spec, l); }, wear = (o) => { kept.looks = { ...kept.looks, [G.spec.cls]: { ...look(), ...o } }; save(); hero(); };
+  for (const [id, by] of [['race-back', -1], ['race-on', 1]]) $(id).addEventListener('click', () => wear({ race: G.looks.next(G.spec, look().race, by) }));
 
   // ---- how hard the player hits: in BiS, as the guild's best tenth or its average is geared, or as the same spec did in the chosen log (wearer.js) ----
   let outfit = null, tried = 0; const more = (f) => { const n = Math.round(f * 100 - 100), what = G.spec.role === 'healer' ? 'heal' : 'hit'; return n ? `You ${what} ${Math.abs(n)}% ${n > 0 ? 'harder' : 'softer'} than in average gear` : `You ${what} as in average gear`; };
@@ -97,7 +96,7 @@ G.menu = async (load) => {
   };
   const members = async () => { if (guild) return; try { guild = await G.guildies(); } catch (e) { console.error(e); guild = { people: [] }; } if (!guild.people.length) { form.fill.value = 'log'; form.fill[1].disabled = true; form.fill[1].parentNode.title = 'No raids kept in this browser yet'; } };
   const face = async () => {
-    const mine = ++asked, B = G.boss = G.BOSSES[version(form.boss.value)] || G.BOSSES.sonya; go.disabled = true; document.title = B.name; $('title').textContent = (B.early && G.BOSSES[B.kin] || B).name; $('place').textContent = B.raid + (B.early ? ', pre-nerf' : ''); best(); go.textContent = G.inside ? 'Restart with these' : B.go || 'Pull'; $('menu').dataset.boss = B.id; $('second').querySelector('h3').textContent = B.home ? 'Settings' : 'Raid and settings'; sums(); if (!self) stage.show(B); let l = []; try { l = await G.kills(B); } catch (e) { console.error(e); } if (mine !== asked) return;
+    const mine = ++asked, B = G.boss = G.BOSSES[version(form.boss.value)] || G.BOSSES.sonya; go.disabled = true; document.title = B.name; $('title').textContent = (B.early && G.BOSSES[B.kin] || B).name; $('place').textContent = B.raid + (B.early ? ', pre-nerf' : ''); best(); go.textContent = G.inside ? 'Restart with these' : B.go || 'Pull'; $('menu').dataset.boss = B.id; $('second').querySelector('h3').textContent = B.home ? 'Settings' : 'Raid and settings'; sums(); stage.show(B); let l = []; try { l = await G.kills(B); } catch (e) { console.error(e); } if (mine !== asked) return;
     kills = l; form.pull.textContent = ''; const called = (k) => `${k.name}, ${new Date(k.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })}`; // two on one day get the time as well
     kills.forEach((k, i) => { const e = new Option(kills.some((q) => q !== k && called(q) === called(k)) ? `${k.name}, ${day(k.at)}` : called(k), i); e.title = [k.name, k.guild && `<${k.guild}>`, day(k.at)].filter(Boolean).join('\n'); form.pull.add(e); });
     const none = new Option('No log, made-up raid', 'none'); none.title = (kills.length ? '' : `None of your logs has a kill of ${B.name}.\n`) + 'The boss fights as in real logs, and the raiders are made up.'; form.pull.add(none); const last = kept.pulls && kept.pulls[B.id], i = kills.findIndex((k) => k.key === last || Math.abs(k.at - +String(last).split(':')[1]) < 60); if (last === 'none') form.pull.value = 'none'; else if (i >= 0) form.pull.value = i; await pick();
