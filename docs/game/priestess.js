@@ -6,8 +6,9 @@
 //   Lunar Fire, in the dark Umbral Fire: on the tank, 2,030 or 2,650 at once. Every 4 seconds 1,302 or 2,791 to everybody within 20 yards of him (Venting); when it is dispelled 3,000 to everybody within 10 (Expulsion).
 //   Starfall: wherever a raider stands as the cast ends a star comes down 3.0 seconds later (all nine casts), 2,475 within 3 yards, twice at most where several stood together. Nothing shows where: who keeps standing is hit (Jack, and the logs agree).
 //   Lunar Cascade from the middle of the floor: three waves, 4, 7 and 10 seconds after the cast, 1,490 to everybody, who are thrown some 13 yards. Only those behind and below the ramp to the temple in the west, out of her sight, were never hit. Then the light goes out.
-//   Singularity, 15 seconds in the middle: about 150 a second to everybody, all are drawn in at 1 yard a second, and its heart (4 yards) does 3,907, again after 4.7 seconds. Then it is light again, and all of it starts over.
-//   Her blows on the tank: 4,650 before armor, one every 2 seconds; none during the Cascade and the Singularity. Astral Bulwark changed nothing one could see in the logs, so here it is only a picture. She has 1,159,124 health.
+//   Singularity, 15 seconds in the middle: about 150 a second to everybody, all are drawn in at 1 yard a second, however far away (in 12 pulls everybody alive had it, up to 89 yards off), and its heart (4 yards) does 3,907, again after 4.7 seconds.
+//     It stays there alone: she leaves the middle as soon as the 2 second cast is over, hits again 2 to 5 seconds later and casts on from 6.5 (first week) or 9 seconds into it. Then it is light again, and all of it starts over.
+//   Her blows on the tank: 4,650 before armor, one every 2 seconds; none from the Bulwark to the Cascade's end and while she casts the Singularity. Astral Bulwark changed nothing one could see in the logs, so here it is only a picture. She has 1,159,124 health.
 // Guesses: how high the ramp is, that the Mark never takes a tank, how many marks there are in a raid of another size (as many for each raider),
 //   when the healers dispel (the player's mark as soon as they stand alone at the edge, 7 seconds at most), what comes after 162 seconds (the same again), and all places in the practice pull.
 (function (G) {
@@ -22,7 +23,7 @@ const NOW = { clock: [[FIRE[0], 8.6, 1.5], [MARK[0], 12, 1.5], [FALL, 18.1, 2.5]
 const FIRST = { ...NOW, clock: [[MARK[0], 5.9, 1.5], [FIRE[0], 10.7, 1.5], [FALL, 15.6, 2.5], [MARK[0], 27.8, 1.5], [FALL, 33.7, 2.5], [FIRE[0], 42.4, 1.5], [MARK[0], 49.6, 1.5], [FALL, 52, 2.5], ['Astral Bulwark', 60.6, 2], [WAVE, 64.2, 1], [MARK[1], 81.2, 1.5], [FIRE[1], 90.9, 1.5], [MARK[1], 112.9, 1.5], [FIRE[1], 122.5, 1.5], [HOLE, 139.4, 2]],
   many: [6, 3], sum: [809, 1566], fire: [2341, 2650], vent: [2679, 2791], blast: [3750, 3780], out: 20, fall: 5768, hole: 264, beat: .5, max: 1287725 };
 const nums = () => (G.boss && G.boss.early ? FIRST : NOW);
-const AWAY = [[60.6, 79.5], [139.4, 157]]; // when she is in the middle and doesn't swing
+const AWAY = [[60.6, 79.5], [139.4, 141.4]]; // when she is in the middle and doesn't swing
 const VENTING = 20, LAND = 3, CORE = 4, PULL = 1, VOIDS = 9.7, HEART = 2.2, LONG = 7;
 const EVERY = [1, 3];
 const under = (p) => REPLAY.eclipse.under(p);
@@ -80,15 +81,15 @@ const under = (p) => REPLAY.eclipse.under(p);
     const stage = (t) => { const e = plan.end; if (t <= e) return t; const p = t % ROUND; if (p > 12 && p < e) return p; const span = Math.min(30, e - 12), w = (t - e) % (2 * span); return p < 12 && e > 30 ? 12 : e - (w < span ? w : 2 * span - w); };
     const glide = (q, t, p, v) => { const s = stage(t); if (q.s !== null && Math.abs(s - q.s) > 1.2) { q.x = q.at.x - p.x; q.z = q.at.z - p.z; } q.s = s; const d = Math.hypot(q.x, q.z), k = d ? Math.max(0, 1 - v * (g.dt || 0) / d) : 0; q.x *= k; q.z *= k; q.at = { x: p.x + q.x, z: p.z + q.z }; return { ...p, ...q.at }; };
     // The tanks don't leave her in a star or a void, and those who hit her go along. Not where it is all as in the log.
-    const foul = (x, z, t) => E.spots.reduce((n, q) => n + Math.max(0, (q.dark ? VOIDS : E.wide(q, t) + .6) + 4.5 - Math.hypot(q.x - x, q.z - z)), 0);
+    const foul = (x, z, t) => E.spots.reduce((n, q) => n + Math.max(0, (q.dark ? VOIDS : E.wide(q, t) + .6) + 4.5 - Math.hypot(q.x - x, q.z - z)), g.hole && t < g.hole.to ? Math.max(0, CORE + 12 - Math.hypot(MID.x - x, MID.z - z)) : 0);
     function steer(t) {
       const q = g.lean; if (g.tank || t < 0) return; const b = F.at(boss.g, stage(t));
       if (!own(t) || resting(t)) q.tx = q.tz = 0; else if (t >= q.next) { q.next = t + .5; if (!foul(b.x, b.z, t)) q.tx = q.tz = 0; else if (foul(b.x + q.tx, b.z + q.tz, t) > 0) { let low = 1e9; for (let r = 0; r < 40; r += 4) for (let k = 0; k < (r ? 16 : 1); k++) { const a = k / 16 * TAU, x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r, [X, Z] = keep(x, z, 6), cost = foul(X, Z, t) * 3 + Math.hypot(X - b.x, Z - b.z) * .3 + Math.hypot(X - b.x - q.x, Z - b.z - q.z) * .3; if (cost < low) { low = cost; q.tx = X - b.x; q.tz = Z - b.z; } } } }
       const dx = q.tx - q.x, dz = q.tz - q.z, d = Math.hypot(dx, dz), k = d ? Math.min(1, 5 * (g.dt || 0) / d) : 0; q.x += dx * k; q.z += dz * k;
     }
     const seat = (i, t) => { const p = t <= plan.end ? F.at(raid[i].g, t) : glide(g.seats[i], t, F.at(raid[i].g, stage(t)), 7), q = g.lean; if ((q.x || q.z) && /tank|melee/.test(raid[i].role)) { const b = F.at(boss.g, stage(t)), k = 1 - ease((dist(p, b) - 9) / 6); if (k > 0) { p.x += q.x * k; p.z += q.z * k; } } return p; }, home = (u, t) => (t <= plan.end ? F.at(boss.g, t) : F.at(boss.g, stage(t)));
-    const resting = (t) => { const p = t % ROUND; return t > 0 && (AWAY.some(([a, b]) => p >= a && p < b) || t > ROUND && p < 157 - ROUND); };
-    // For both long channels she goes to the middle, and then back to the fight.
+    const resting = (t) => { const p = t % ROUND; return t > 0 && AWAY.some(([a, b]) => p >= a && p < b); };
+    // For the Cascade and the Singularity's cast she goes to the middle, and then back to the fight.
     function where(t, p) {
       if (!g.tank && t > plan.end) { const q = glide(g.homes, t, F.at(boss.g, stage(t)), 6); p.x = q.x; p.z = q.z; }
       if (t < 0) return p; if (!g.tank) { steer(t); p.x += g.lean.x; p.z += g.lean.z; } if (resting(t)) { if (!g.away) g.away = { t, x: (g.boss || p).x, z: (g.boss || p).z }; const k = ease((t - g.away.t) / 1); p.x = lerp(g.away.x, MID.x, k); p.z = lerp(g.away.z, MID.z, k); p.v = 0; g.back = t; return p; }
@@ -188,7 +189,7 @@ const under = (p) => REPLAY.eclipse.under(p);
     const pulls = (p, t) => { let x = 0, z = 0; const to = (q, v) => { const d = dist(p, q); if (d > .4) { x += (q.x - p.x) / d * v; z += (q.z - p.z) / d * v; } }; if (g.hole && t >= g.hole.t && t < g.hole.to) to(MID, PULL); for (const q of E.spots) if (q.dark && t > q.t + .5 && dist(p, q) < VOIDS) to(q, 1); return x || z ? [x, z] : null; };
     function dangers(t) {
       const l = E.spots.map((q) => ({ q, r: (q.dark ? VOIDS : E.wide(q, t)) + .8, bad: [], anyhow: true, cross: true, dare: { soak: 515, every: 2, by: q.dark ? VOID : STAR, r: q.dark ? VOIDS : E.wide(q, t) } }));
-      const p = t % ROUND; if (t > ROUND - 3 && (p > 139.4 || p < 14.4)) l.push({ q: MID, r: 23, bad: [], anyhow: true }); const f = burning(); if (f && f.other === undefined && t > f.from + .6) for (const i of all) if (i !== f.who && i !== me) l.push({ q: pos(f.who), r: EXPULSION + 1, bad: [], only: i }); return l;
+      const p = t % ROUND; if (t > ROUND - 3 && (p > 139.4 || p < 14.4)) l.push({ q: MID, r: CORE + 6, bad: [], anyhow: true }); const f = burning(); if (f && f.other === undefined && t > f.from + .6) for (const i of all) if (i !== f.who && i !== me) l.push({ q: pos(f.who), r: EXPULSION + 1, bad: [], only: i }); return l;
     }
     return { reset, where, tick, keep, dangers, seat, home, resting, holds: (u, t) => resting(t), drag: (t) => (g.P.air ? null : pulls(g.P, t)), pace: () => (g.slow ? .9 : 1), away: () => false, up: () => false, minor: () => false, takes: () => 1, busy: () => false, casts: () => [],
       lit: () => new Set([...E.marks, ...E.fires].filter((w) => w.to > g.t).map((w) => w.who)),
@@ -201,11 +202,15 @@ const under = (p) => REPLAY.eclipse.under(p);
   view(g, { marks, glow }) {
     const { cl, ease, hash } = REPLAY, E = REPLAY.eclipse, old = document.getElementById('fallen'), word = document.createElement('b'), still = matchMedia('(prefers-reduced-motion:reduce)').matches; if (old) old.remove(); word.id = 'fallen'; word.setAttribute('aria-hidden', 'true'); word.textContent = FALL;
     word.style.cssText = "position:absolute;left:0;right:0;top:23%;text-align:center;pointer-events:none;color:#ffd95a;font:700 52px/1.1 Philosopher,Georgia,serif;letter-spacing:.04em;-webkit-text-stroke:7px #04070d;paint-order:stroke fill;visibility:hidden"; document.getElementById('hud').before(word);
-    const bar = document.createElement('i'), fill = document.createElement('i'); bar.style.cssText = 'display:block;width:4.2em;height:.16em;margin:.18em auto 0;border:2px solid #04070d;border-radius:5px;background:#04070dcc;overflow:hidden'; fill.style.cssText = 'display:block;height:100%;background:#ffd95a;transform-origin:0 50%'; bar.append(fill); word.append(bar);
-    // From the end of the cast until the stars are down, with the time left as a bar. Gold: her dress, the snow and the stars are all blue and white.
+    const bar = document.createElement('i'), fill = document.createElement('i'), small = word.cloneNode(), early = G.boss.early; small.id = 'burning'; small.style.top = '15%'; small.style.color = '#ffb27a'; word.before(small); const was = document.querySelectorAll('#burning'); if (was.length > 1) for (const e of was) if (e !== small) e.remove();
+    bar.style.cssText = 'display:block;width:4.2em;height:.16em;margin:.18em auto 0;border:2px solid #04070d;border-radius:5px;background:#04070dcc;overflow:hidden'; fill.style.cssText = 'display:block;height:100%;background:#ffd95a;transform-origin:0 50%'; bar.append(fill); word.append(bar);
+    // Starfall goes with her cast bar and is gone with it: that is when to step aside (Jack). In her first week it kills, so there it is as large as the other raid warnings. Gold: her dress, the snow and the stars are all blue and white.
+    // A tank who gets her fire: a small one, for a moment.
+    const pop = (e, s, len, px) => { e.style.fontSize = cl(innerWidth * px, px * 1000, px * 1400) + 'px'; e.style.opacity = cl((len - s) / .2); e.style.transform = `scale(${still ? 1 : 1 + (1 - ease(s / .18)) * .7})`; };
     function shout(t) {
-      const q = g.P.dead || g.over === 'won' ? null : g.spells.find((w) => w.n === FALL && t >= w.t && t < w.t + 3); word.style.visibility = q ? 'visible' : 'hidden'; if (!q) return; const s = t - q.t;
-      word.style.fontSize = cl(innerWidth * .034, 34, 56) + 'px'; word.style.opacity = cl((3 - s) / .25); word.style.transform = `scale(${still ? 1 : 1 + (1 - ease(s / .2)) * .7})`; fill.style.transform = `scaleX(${1 - s / 3})`;
+      const on = !g.P.dead && g.over !== 'won', q = on && g.spells.find((w) => w.n === FALL && t >= w.s && t < w.t + .2), f = on && E.fires.findLast((w) => t >= w.from && t < w.from + 1.8); word.style.visibility = q ? 'visible' : 'hidden'; small.style.visibility = f ? 'visible' : 'hidden';
+      if (q) { pop(word, t - q.s, q.t + .2 - q.s, early ? .046 : .034); fill.style.transform = `scaleX(${cl((t - q.s) / (q.t - q.s))})`; }
+      if (f) { const say = `${f.name} on ${f.who === g.me ? 'you' : g.F.raid[f.who].name}`; if (small.textContent !== say) small.textContent = say; pop(small, t - f.from, 1.8, .024); }
     }
     function draw(t, ctx) {
       shout(t);
