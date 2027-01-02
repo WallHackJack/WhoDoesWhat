@@ -62,7 +62,9 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     plan.tosses = throws.map((t) => { const l = landed.filter((h) => throws.findLast((q) => q < h[0] - .9) === t && h[0] < t + 4).map((h) => h[1]); return { t, who: l.includes(me) ? me : l.length ? l[0] : facing(t), bad: l.filter((i) => i !== me) }; });
     // Stalagmites that hit at the same moment are one; two belong to a cast.
     const ups = done('Stalagmite Upheaval'), bursts = []; for (const h of wrong.filter((q) => name(q) === 'Stalagmite Upheaval').sort((a, b) => a[0] - b[0])) { const l = bursts.at(-1); if (l && h[0] - l.t < .08) l.who.push(h[1]); else bursts.push({ t: h[0], who: [h[1]] }); }
-    plan.spikes = ups.map((t, n) => { const l = bursts.filter((q) => q.t > t + .3 && q.t < t + 5.5 && !(ups[n + 1] < q.t - .3)).slice(0, 2).map((q) => q.who.find((i) => i !== me) ?? me); while (l.length < 2) l.push(-1); return { t, who: l }; });
+    plan.spikes = ups.map((t, n) => { const l = bursts.filter((q) => q.t > t + .3 && q.t < t + 5.5 && !(ups[n + 1] < q.t - .3)).slice(0, 2).map((q) => q.who.find((i, k) => q.who.indexOf(i) !== k) /* hit by both parts: it came for them */ ?? q.who.find((i) => i !== me) ?? me); while (l.length < 2) l.push(-1); return { t, who: l }; });
+    // Before the nerfs each one went for anybody alike, tanks too: two in ten raiders a cast, the player no less than the others. A practice pull can't say whom.
+    if (G.boss.early && P.raid.every((r) => r.made)) for (const q of plan.spikes) q.who = [-1, -1];
     plan.smashes = done('Furious Smash').map((t) => ({ s: start('Furious Smash', t), t, bad: victims('Furious Smash', t - .3, t + .4) })); plan.squalls = done('Frigid Squall').map((t) => ({ t, e: Math.min(t + 10.2, plan.smashes.find((q) => q.s > t)?.s ?? 1e9) }));
     G.sorer(plan, P, { Melee: 1.48, Blizzard: FIRST.cold / NOW.cold });
     return /^Snowlder Toss$/;
