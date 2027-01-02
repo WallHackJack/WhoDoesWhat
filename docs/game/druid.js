@@ -52,7 +52,7 @@ G.druidSpells = (T, H) => {
     'Dash': { art: 9821, form: 'cat', cd: 300, gcd: false, hush: 1, use: (g) => g.buff('Dash', 15) },
     'Prowl': { art: 9913, form: 'cat', cd: 10, gcd: false, calm: 1, hush: 1, use: (g) => (g.P.stealth === 'Prowl' ? g.show() : g.hide('Prowl', 1e9)), lit: (P) => P.stealth === 'Prowl' },
     // bear
-    'Maul': bear({ art: 9881, cost: 15 - T.ferocity, foe: 1, gcd: false, clear: 1, use: (g) => { g.P.maul = true; }, lit: (P) => P.maul }),
+    'Maul': bear({ art: 9881, cost: 15 - T.ferocity, foe: 1, gcd: false, clear: 1, next: 1, says: 'Next melee', use: (g) => { g.P.maul = true; }, lit: (P) => P.maul }),
     'Swipe': bear({ art: 9908, cost: 20 - T.ferocity, foe: 1, clear: 1, use: (g) => g.around(g.P, 8, 3, (u) => g.strike('Swipe', H.swipe, { on: u, times: 2 })) }),
     'Demoralizing Roar': bear({ art: 9898, cost: 10, use: (g) => { g.act(); g.around(g.P, 10, 99, (u) => { g.wounds[u].roar = { from: g.t, to: g.t + 30 }; }); } }),
     'Bash': bear({ art: 8983, cost: 10, cd: 60, foe: 1, immune: 1 }), 'Growl': bear({ art: 6795, cd: 8, foe: 1, gcd: false, use: none }), 'Challenging Roar': bear({ art: 5209, cost: 15, cd: 600, use: (g) => g.act() }),
@@ -133,7 +133,7 @@ G.druidSim = (g, s, { talents: T, start = '', crit, might, own = {}, wrap = (rul
     press(a) { if (a.human && g.P.form && (g.P.form !== 'owl' || HEALING.test(a.name))) g.shift(''); return false; },
     cost: (a, n) => (!n ? n : free(a) ? 0 : poised(a) ? Math.max(0, n - 10) : n), paid(a) { if (free(a)) delete g.P.buffs.Clearcasting; else if (poised(a) && a.cost) delete g.P.buffs.Poised; }, missed: (name, paid) => { if (g.P.form === 'cat') g.energy(paid * .8 | 0); },
     why(a) { const P = g.P;
-      if (a.form && P.form !== a.form) return `Must be in ${FORMS[a.form]}`; if (a.open && P.stealth !== 'Prowl') return 'Must be prowling'; if (a.near && P.foe >= 0 && g.far(P.foe) < a.near) return 'Too close'; if (a.name === 'Maul' && P.maul) return 'Already waiting for the next swing';
+      if (a.form && P.form !== a.form) return `Must be in ${FORMS[a.form]}`; if (a.open && P.stealth !== 'Prowl') return 'Must be prowling'; if (a.near && P.foe >= 0 && g.far(P.foe) < a.near) return 'Too close';
       if (a.name === 'Shifting Power' && P.energy >= 100) return 'Energy is full'; if (a.name === 'Rebirth' && g.fallen() < 0) return 'Nobody is dead'; return ''; },
     look(a) { const P = g.P; if (a.form && P.form !== a.form || a.open && P.stealth !== 'Prowl' || a.name === 'Rebirth' && g.fallen() < 0) return 'no'; if (a.near && P.foe >= 0 && g.far(P.foe) < a.near) return 'far'; return ''; },
     slips: (name) => (name === 'Melee' ? animal(g.P) && SLIPS.white : PAWS.test(name) && SLIPS.hit),

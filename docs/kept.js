@@ -244,7 +244,10 @@ WDW.keepNeeded = async function (list) {
     const raid = { id: crypto.randomUUID(), kind: 'need', range: '', zone: from.zone, at: from.at, opened: 0, wcl: true, pulls,
       kills: pulls.filter((p) => p[2]).length, wipes: pulls.filter((p) => !p[2]).length, who: listOf(from.who).filter(word).slice(0, 100), copper: 0,
       codes: listOf(from.codes).filter((c) => typeof c === 'string' && /^(a:)?[A-Za-z0-9]{16}$/.test(c)).slice(0, 10), ...labelIn(from) };
-    if (WDW.isDungeon(raid) || raids.some((r) => sameRaid(r, raid))) continue;
+    // One here by name alone can still learn who was there.
+    const had = raids.filter((r) => sameRaid(r, raid));
+    for (const r of had) if (r.kind === 'need' && !r.who.length && raid.who.length) await amend(r, { who: raid.who });
+    if (WDW.isDungeon(raid) || had.length) continue;
     try { await change((lists) => lists.put(raid)); } catch (e) { console.warn(e); loose.set(raid.id, { raid, bytes: null }); }
     raids.push(raid);
     count++;

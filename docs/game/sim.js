@@ -120,8 +120,10 @@ G.sim = (plan, how) => {
   g.cost = (a) => { if (g.gratis()) return 0; const n = typeof a.cost === 'function' ? a.cost(g) : a.cost || 0; const m = s.cost ? s.cost(a, n) : n; return m > 0 && g.P.buffs['Burst of Knowledge'] && g.kind(a) === 'mana' ? Math.max(0, m - 150) : m; };
   g.cool = (a) => { const own = g.P.cds[a.name], all = a.group && g.P.cds[a.group]; return own && all ? (own.to > all.to ? own : all) : own || all; }; g.left = (name) => { const a = G.ABILITIES[name], c = a ? g.cool(a) : g.P.cds[name]; return c ? Math.max(0, c.to - g.t) : 0; };
   // on = the raider it is for (a heal), if the one who presses says so
+  // What waits for the next swing (`next` on an ability), by name, or '': its button stays lit until then, and it pops up beside the bar (mark.js). Pressing it again changes nothing and says nothing.
+  const waits = (a) => !!a.next && !!a.lit(g.P, g); g.waiting = () => { const a = g.P.dead || g.over ? null : Object.values(G.ABILITIES).find(waits); return a ? a.name : ''; };
   g.press = (name, on) => {
-    const a = G.ABILITIES[name], P = g.P; if (!a || g.over || P.dead) return; const no = g.why(a, on);
+    const a = G.ABILITIES[name], P = g.P; if (!a || g.over || P.dead) return; if (waits(a)) { if (g.t >= 0) P.auto = true; return; } const no = g.why(a, on);
     if (no) { if (no === ' ' && Math.max(P.gcd, P.busy || 0) - g.t < .5) { g.queued = { name, on, t: g.t }; return; } const why = no === ' ' ? 'Global cooldown' : no; say(why, g.cost(a)); went(name, why); return; }
     went(name, false); const early = (a.foe && !a.hush || b.starts && b.starts(a)) && !g.fighting(); if (early) g.begin(); // opening on her starts the fight
     if (a.bare) return void a.use(g); if (s.press && s.press(a, on)) return; g.fire(a, on);
