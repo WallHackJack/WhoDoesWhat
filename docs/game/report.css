@@ -3,3 +3,4 @@
 body>main{padding-top:0}
 .medals .asked{--a:#4fe3c1}.medals .luck{--a:#ff8ad8}.medals :is(.asked,.luck) b{color:var(--a)}
 #fight .save{margin-left:auto;padding:8px 14px;border:1px solid #ffffff2e;border-radius:8px;background:#ffffff0f;color:inherit;font:inherit;font-size:14px;cursor:pointer}#fight .save:hover,#fight .save:focus-visible{background:#ffffff1f}
+.mechanics{display:flex;align-items:center;gap:20px}.mechanics h3{margin:0;font-size:20px;color:var(--gold)}.mechanics .note{margin:2px 0 10px}.mechanics dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 18px;margin:0}.mechanics dt{font-weight:600}.mechanics dt.good{color:#4fe3c1}.mechanics dt.bad{color:#ff8a7c}.mechanics dd{margin:0}@media(max-width:620px){.mechanics{align-items:flex-start;gap:12px}.mechanics dl{grid-template-columns:1fr;gap:0}.mechanics dd{margin-bottom:7px}}

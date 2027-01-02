@@ -102,8 +102,8 @@ G.graded = (detail) => {
 G.grade = (g) => {
   WDW.readyAt = WDW.readyAt || (() => null); // flasks, food and enchants aren't part of the game, so its points for them are left out
   const awards = G.awards(g); if (!G.spec.grade) return { update() { awards.update(); }, follow: () => awards.update(), verdict: () => null, awards: () => awards.list(), score: () => null, last: () => null, heat: () => 0 };
-  // What the player did right when a mechanic was on them comes on top of the site's grade (awards.js).
-  const graded = () => { const l = G.graded(book.detail()); if (!l) return l; const own = g.tank ? g.tank.grade() : null /* a tank's own part: who had the boss and what his cones did to the raid */, score = Math.min(100, (own === null ? l.score : l.score * .65 + own * 35) + awards.lift()); return { ...l, plain: l.score, score, letter: WDW.letter(score) }; };
+  // How the player dealt with mechanics isn't in it: that has a grade of its own (avoid.js).
+  const graded = () => { const l = G.graded(book.detail()); if (!l) return l; const own = g.tank ? g.tank.grade() : null /* a tank's own part: who had the boss and what his cones did to the raid */, score = own === null ? l.score : l.score * .65 + own * 35; return { ...l, plain: l.score, score, letter: WDW.letter(score) }; };
   const { raid, me } = { raid: g.F.raid, me: g.me }, book = G.record(g), stage = document.getElementById('hud'), el = (tag, into, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; into.append(e); return e; };
   const fire = el('canvas', stage), box = el('div', stage), coin = el('div', box, 'badge'), letter = el('b', coin), points = el('span', coin); fire.id = 'gradefire'; box.id = 'grade'; box.setAttribute('role', 'img'); const c = fire.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
   let past = [], kept = null, went = []; // the grade over time, [[t, score]], and where the player came back to with a rewind
@@ -144,7 +144,7 @@ G.grade = (g) => {
   // A rewind starts the fight again and plays it up to where it goes back to: what was before that is kept.
   X.from = () => { kept = { past, went }; };
   X.back = () => { if (kept) { past = kept.past.filter(([t]) => t < g.time()); went = [...kept.went.filter((t) => t < g.time()), g.time()].filter((t) => t > 0 && g.fighting()); } };
-  X.report = () => ({ ...book.report(), past, went, events: awards.events(), named: awards.list(), lift: awards.lift(), tips: g.tank ? g.tank.tips() : [] });
+  X.report = () => ({ ...book.report(), past, went, events: awards.events(), named: awards.list(), handled: awards.handled(), tips: g.tank ? g.tank.tips() : [] });
   // What the coin shows, also of a fight too short for the site's own grade
   X.shown = () => (want === null || !last ? null : { letter: WDW.letter(want), score: Math.round(want), short: !!last.short });
   // What did how much, most first: [name, sum]

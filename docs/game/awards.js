@@ -1,10 +1,10 @@
 // The named awards of the end card, and their tags beside the grade while the fight goes on. Two kinds, each in a color of its own (grade.css):
-//   asked: what a boss did to the player that made them move or took their time, and they came through it. Each lifts the grade by a point, MOST at the most.
+//   asked: what a boss did to the player that made them move or took their time, and they came through it or not. It counts for the grade on mechanics (avoid.js), never for the main one (Jack).
 //   luck: what went wrong by bad luck alone. It is only shown.
 // Bosses and specs report through g.asked and g.unlucky (sim.js), said in sonya.js and specs.js. Being held (P.held) and running in fear (g.fear) are noticed here by themselves, and so are misses that hurt.
 (function (G) {
 'use strict';
-const MOST = 5, LIVE = 4.5, HOW = { Miss: 'missed', Dodge: 'was dodged', Resist: 'was resisted' };
+const LIVE = 4.5, HOW = { Miss: 'missed', Dodge: 'was dodged', Resist: 'was resisted' };
 // A miss is worth a word if the ability is rare: only from stealth, a finisher, or with a long wait. Others are named in the spec's `woes`.
 const dear = (name) => { const a = G.ABILITIES[name]; return !!a && (!!(G.spec.woes || {})[name] || !!a.open || !!a.ends || a.cd >= 10); };
 const count = (l) => { const m = new Map(); for (const s of l) m.set(s, (m.get(s) || 0) + 1); return [...m].map(([s, n]) => (n > 1 ? `${s} ×${n}` : s)).join(', '); };
@@ -14,7 +14,7 @@ G.awards = (g) => {
   let open, done, missed, luck, away, tags, failed;
   const wipe = () => { open = []; done = []; missed = 0; failed = []; luck = []; away = null; tags = []; box.textContent = ''; }; wipe();
   const tag = (kind, text) => { const e = document.createElement('p'); e.className = kind; e.textContent = text; box.append(e); tags.push({ e, to: g.now + LIVE }); if (tags.length > 3) tags.shift().e.remove(); };
-  const lift = () => Math.min(MOST, done.length), good = (q) => { const was = lift(); done.push({ ...q, t: g.time() }); tag('asked', `${q.name}${lift() > was ? ' +1' : ''}`); };
+  const good = (q) => { done.push({ ...q, t: g.time() }); tag('asked', q.name); };
   const unlucky = (name, line, title) => { luck.push({ name, line, title, t: g.time() }); tag('luck', line); };
   g.hears.push((kind, o) => {
     if (kind === 'reset') wipe(); else if (kind === 'again') { tags = []; box.textContent = ''; } // the clock starts over, what the last fight earned stays
@@ -35,15 +35,16 @@ G.awards = (g) => {
       open = open.filter((q) => { if (g.over) return false; if (!q.hit && g.t < q.to) return true; const ok = q.hit ? false : q.ok ? q.ok() : true; if (ok) good(q); else if (ok === false) { missed++; failed.push({ name: q.name, t: g.time() }); } return false; });
       tags = tags.filter((q) => { if (g.now < q.to) return true; q.e.remove(); return false; });
     },
-    lift,
     // Each with its time, for the end's report (ending.js): [{ kind: 'asked', 'failed' or 'luck', t, name, line }]
-    events: () => [...done.map((q) => ({ kind: 'asked', t: q.t, name: q.name, line: q.lost ? `Back in the fight after ${q.lost.toFixed(1)} seconds` : 'Handled' })), ...failed.map((q) => ({ kind: 'failed', t: q.t, name: q.name, line: 'It hit you' })), ...luck.map((q) => ({ kind: 'luck', t: q.t, name: q.title || 'Bad luck', line: q.line }))],
-    // [{ kind, title, line }]
+    events: () => [...done.map((q) => ({ kind: 'asked', t: q.t, name: q.name, line: q.lost ? `Back in the fight after ${q.lost.toFixed(1)} seconds` : 'Handled' })), ...failed.map((q) => ({ kind: 'failed', t: q.t, name: q.name, line: 'Went wrong' })), ...luck.map((q) => ({ kind: 'luck', t: q.t, name: q.title || 'Bad luck', line: q.line }))],
+    // For the grade on mechanics (avoid.js): what they came through and what not, and how long they were held or ran in fear, which is nobody's fault.
+    handled() {
+      const good = done.filter((q) => !q.lost), waits = done.filter((q) => q.lost), n = good.length;
+      return { done: n, all: n + missed, what: count(good.map((q) => q.name)), failed: count(failed.map((q) => q.name)), lost: Math.round(waits.reduce((s, q) => s + q.lost, 0)), held: count(waits.map((q) => q.name)), title: !n ? '' : n >= 4 && !missed ? 'Untouchable' : n >= 5 ? 'Hard to pin down' : n >= 3 ? 'Dancing shoes' : 'Light on your feet' };
+    },
+    // Bad luck: [{ kind, title, line }]
     list() {
-      const out = [], moved = done.filter((q) => !q.lost), waits = done.filter((q) => q.lost), n = moved.length, all = n + missed, up = Math.min(MOST, n), plus = (k) => (k ? `. +${k} to the grade` : '');
-      if (n) out.push({ kind: 'asked', title: n >= 4 && !missed ? 'Untouchable' : n >= 5 ? 'Hard to pin down' : n >= 3 ? 'Dancing shoes' : 'Light on your feet', line: `${n} of ${all} aimed at you handled: ${count(moved.map((q) => q.name))}${plus(up)}` });
-      if (waits.length) out.push({ kind: 'asked', title: 'Back in the fight', line: `${Math.round(waits.reduce((s, q) => s + q.lost, 0))} seconds lost to ${count(waits.map((q) => q.name))}${plus(lift() - up)}` });
-      const by = new Map(); for (const q of luck) { const k = q.title || 'Rotten luck'; by.set(k, [...(by.get(k) || []), q.line]); }
+      const out = [], by = new Map(); for (const q of luck) { const k = q.title || 'Rotten luck'; by.set(k, [...(by.get(k) || []), q.line]); }
       for (const [title, l] of by) out.push({ kind: 'luck', title, line: count(l) }); return out;
     },
   };

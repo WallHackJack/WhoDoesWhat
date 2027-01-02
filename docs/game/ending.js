@@ -1,6 +1,6 @@
 // The end of a fight: the site's own report on the player, in small. The page of the report (../tempo.js) and all it needs is read into a frame of its own, so that neither its looks nor its names meet the game's,
 // and only once a fight is over (its files are fetched ahead, which costs the fight nothing). It is one small card over the buttons, with Victory or Wasted (boot.js, death.js) large above it and the fight in sight around it:
-//   the grade (on hover: the grade over time with the mechanics, the luck and the rewinds on it), a smaller one for avoidable damage (avoid.js), the fight in one line, the records and awards, what killed the player, and three things to do better.
+//   the grade (on hover: the grade over time with the mechanics, the luck and the rewinds on it), a smaller one for mechanics and avoidable damage (avoid.js), the fight in one line, the records and awards, what killed the player, and three things to do better.
 //   On a click: every big cooldown over the Death Marks (for the other specs their hardest hits) on one clock, or the meter. Everything else the report has is only in the full one (report.js): Jack wants this small and clean. grade.js says what happened (X.report).
 (function (G) {
 'use strict';
@@ -27,7 +27,7 @@ G.ending = (g, grade, death, hud) => {
   // All a report needs, to draw it here or in a page of its own (report.js)
   function facts() {
     const said = grade.report(), raid = g.F.raid, classes = { [WHO]: G.spec.cls }, specs = { [WHO]: G.spec.spec }, last = grade.last(), long = said.detail.seconds >= 45, rough = grade.shown(); raid.forEach((r, i) => { if (i !== g.me) { classes[r.name] = r.cls; specs[r.name] = r.spec; } });
-    return { ...said, who: WHO, boss: G.boss.name, art: G.boss.home ? '' : G.boss.enc, drill: !!G.boss.endless, helped: !!(g.P.helped || g.P.slowed), classes, specs, kit: new Set([...(G.spec.grade.kit || []), ...(g.P.jujued ? ['Juju Flurry'] : [])]), score: last && (!last.short || long) ? last.score : rough ? rough.score : null, avoid: avoid.report(), rough: !long, cut: !!last && !!last.short };
+    return { ...said, who: WHO, boss: G.boss.name, art: G.boss.home ? '' : G.boss.enc, drill: !!G.boss.endless, helped: !!(g.P.helped || g.P.slowed), classes, specs, kit: new Set([...(G.spec.grade.kit || []), ...(g.P.jujued ? ['Juju Flurry'] : [])]), score: last && (!last.short || long) ? last.score : rough ? rough.score : null, avoid: avoid.report(said.handled), rough: !long, cut: !!last && !!last.short };
   }
   const report = (W, q, wide) => W.raiderReport({ pulls: [{ boss: q.boss, kill: q.detail.kill, seconds: q.detail.seconds, detail: q.detail }], classes: q.classes, specs: q.specs }, WHO, q.kit, wide);
   // The link to the whole of it. The fight is only kept in this browser, apart from the raids, and only the newest few.
@@ -52,7 +52,7 @@ G.ending = (g, grade, death, hud) => {
     for (const t of said.went) chart.append(piece('went', t, undefined, seconds, 'Rewind', `Back to ${clock(t)}`));
     for (const q of said.events.filter((q) => q.t <= seconds + .5)) { const e = piece(`pin ${q.kind}`, Math.max(0, Math.min(seconds, q.t)), undefined, seconds, q.name, `${q.line}, ${clock(Math.max(0, q.t))}`); e.style.top = `${high(at(q.t)) * 100}%`; chart.append(e); }
     const { score } = said, coin = score === null ? el('div', 'badge big none', el('b', '', '?')) : W.badge(W.letter(score), score, true);
-    const word = score === null ? 'No grade' : `Grade ${W.letter(score)}, ${Math.round(score)}`, why = score === null ? 'The fight was too short for one' : said.rough ? 'A rough one: a sure grade and what to do better need 45 seconds' : said.lift ? `${said.lift} of it for mechanics you handled` : '', face = el('div', 'rated', coin);
+    const word = score === null ? 'No grade' : `Grade ${W.letter(score)}, ${Math.round(score)}`, why = score === null ? 'The fight was too short for one' : said.rough ? 'A rough one: a sure grade and what to do better need 45 seconds' : '', face = el('div', 'rated', coin);
     if (past.length) { face.append(el('div', 'over-time', el('p', '', el('b', '', word), why), chart, el('p', 'ends', el('span', '', '0:00'), el('span', '', clock(seconds))))); coin.tabIndex = 0; coin.addEventListener('click', () => face.classList.toggle('open')); } else if (why) W.tip(coin, { name: word, line: why });
 
     // ---- every big cooldown in one strip ----
@@ -85,10 +85,10 @@ G.ending = (g, grade, death, hud) => {
     return { top, fixes: fixes.length ? el('ol', 'first', ...fixes) : null, clock: timed(rep.look, big, moments, ...lanes(/^Special/).filter((l) => l.querySelector('.label').textContent === 'Explosives')), called: `Cooldowns and ${marks ? 'Death Marks' : moments.querySelector('.label').textContent.toLowerCase()}` };
   }
 
-  // The grade for avoidable damage: what it was made of is in its tooltip.
+  // The grade on mechanics: what it was made of is in its tooltip.
   function dodged(W, q) {
-    if (!q) return []; const { el } = W, l = W.letter(q.score), e = el('div', 'dodged', W.badge(l, q.score), el('small', '', 'Avoidable', el('br'), 'damage'));
-    W.tip(e, { name: `Avoidable damage: ${l}, ${Math.round(q.score)}`, line: q.hits ? `${whole(q.n)} taken. ${q.rows.map((r) => `${r.name}${r.hits > 1 ? ` ×${r.hits}` : ''} ${whole(r.n)}`).join(', ')}` : 'Nothing you could have got out of hit you' }); return [e];
+    if (!q) return []; const { el } = W, l = W.letter(q.score), e = el('div', 'dodged', W.badge(l, q.score), el('small', '', 'Mechanics'));
+    W.tip(e, { name: `Mechanics: ${l}, ${Math.round(q.score)}`, line: G.avoid.lines(q).map(([name, line]) => `${name}: ${line}`).join('. ') }); return [e];
   }
   const whole = (n) => Math.round(n).toLocaleString('en-US');
   function heading(W, said, face, medals) {
