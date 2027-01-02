@@ -44,11 +44,11 @@ const extras = (book, pages, id) => {
 };
 
 // The three big cooldowns (`big` in the spec: potion, trinket, trinket) are on Shift+3, Shift+4 and Shift+5 for every spec. Kept bars get that once: each changes places with what was on that key; one that wasn't on the bars
-// at all takes the key, and what was there goes to a free button, or to one with something nobody misses (IDLE). GONE: trinkets that the two new ones take the place of.
-const BIG = ['s-Digit3', 's-Digit4', 's-Digit5'], GONE = { affliction: ['Eye of the Beast'], resto: ["Blackhand's Breadth"], balance: ['Major Frenzy Potion'] }, IDLE = { prot: ['Hamstring'] }, BEFORE = { 'Superior Spellblasting Potion': 'Major Spellblasting Potion' };
+// at all takes the key, and what was there goes to a free button, or to one with something nobody misses (IDLE). GONE: what the new ones take the place of. Trinkets that aren't worn are gone already (trinkets.js).
+const BIG = ['s-Digit3', 's-Digit4', 's-Digit5'], GONE = { balance: ['Major Frenzy Potion'] }, IDLE = { prot: ['Hamstring'] }, BEFORE = { 'Superior Spellblasting Potion': 'Major Spellblasting Potion' };
 // WHEEL: in the same way, the sapper charge is on the wheel up and the dynamite on the wheel down.
 const WHEEL = [['WU', 'WD'], ['Goblin Sapper Charge', 'SAF-T Clever Dynamite']];
-const reserve = (book, pages, s, keys = BIG, names = s.big) => {
+const reserve = (book, pages, s, keys = BIG, names = [s.big[0], ...G.trinkets.of(s)]) => {
   const all = Object.values(pages), clear = (i) => !book[i][0] && all.every((p) => !p[i]), lay = (i, n) => { book[i][0] = n; for (const p of all) p[i] = null; }, swap = (i, j) => { [book[i][0], book[j][0]] = [book[j][0], book[i][0]]; for (const p of all) [p[i], p[j]] = [p[j], p[i]]; };
   for (const q of book) { q[0] = BEFORE[q[0]] || q[0]; if ((GONE[s.id] || []).includes(q[0])) q[0] = ''; }
   const first = full(s), at = keys.map((k) => { let i = book.findIndex((q) => q[1] === k); if (i < 0) { const j = first.findIndex((q) => q[1] === k); if (j >= 0 && !book[j][1]) { book[j][1] = k; i = j; } } return i; });
@@ -61,7 +61,7 @@ const reserve = (book, pages, s, keys = BIG, names = s.big) => {
 };
 
 // { KEEP, PAGES: where it is kept, book: [[ability, key]], pages: a druid's other abilities on the same buttons }
-const full = (s) => { const l = s.bars.slice(); while (l.length < 44) l.push(['', '']); return l; };
+const full = (s) => { const l = s.bars.map(([n, k]) => [G.trinkets.dress(s, [n])[0], k]); while (l.length < 44) l.push(['', '']); return l; };
 // Strafing with A and D or with Q and E: one choice for all specs. What is on the keys it takes, with the modifier too, goes to the ones it leaves. A spec's bars get it once (`.strafe` says which they had last), so moving keys set by hand later stay.
 const STRAFE = 'wdw.game-strafe', PAIR = { ad: ['KeyA', 'KeyD'], qe: ['KeyQ', 'KeyE'] };
 const strafe = (book, moves, to) => ['left', 'right'].forEach((w, n) => {
@@ -80,7 +80,7 @@ const barsOf = (s, fresh) => {
   const OLD = 'Crystal Charge', NEW = 'Goblin Sapper Charge'; for (const q of book) if (q[0] === OLD) q[0] = NEW; for (const l of Object.values(pages)) l.forEach((n, i) => { if (n === OLD) l[i] = NEW; });
   let put = null; try { put = localStorage.getItem(KEEP + '.bombs'); } catch (_) { } if (!fresh && !put) bombs(book, pages, BARS);
   // What is on by itself (`no: ' '`), does nothing for this spec (`idle`) or isn't in the game any more has no button, nor on bars kept from when it had one. Its key stays there for something else.
-  const all = G.can(s), own = (n) => !!n && (all[n] ? all[n].no === ' ' : !BEFORE[n]); for (const q of book) if (own(q[0])) q[0] = ''; for (const l of Object.values(pages)) l.forEach((n, i) => { if (own(n)) l[i] = ''; });
+  G.trinkets.change(s, book, pages); const all = G.can(s), own = (n) => !!n && (all[n] ? all[n].no === ' ' : !BEFORE[n]); for (const q of book) if (own(q[0])) q[0] = ''; for (const l of Object.values(pages)) l.forEach((n, i) => { if (own(n)) l[i] = ''; });
   withBack(book, pages); G.topKeys(book);
   // On bars kept from before that only once, so that whatever is changed later stays.
   let kept = null, done = null; try { kept = localStorage.getItem(KEEP); done = localStorage.getItem(KEEP + '.f4'); } catch (_) { }

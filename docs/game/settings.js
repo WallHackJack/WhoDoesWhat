@@ -7,13 +7,13 @@ const KEEP = 'wdw.game', el = (tag, cls, text) => { const e = document.createEle
 const ROWS = [
   ['gear', 'Gear', false, [['bis', 'BiS', 'The best pieces that the top raiders of your spec wear'], ['top', 'Guild 10%', 'Geared like the best tenth of your guild'], ['guild', 'Guild average', 'Geared like the average of your guild'], ['log', 'Spec in log', 'About the damage that the raider of your spec did in the chosen log, if you play well. Healers get that raider\'s gear']]],
   ['parse', 'Raid damage', true, [['99', '99', 'The whole raid plays like the best 1 in 100 of their specs on this boss, healers too'], ['95', '95', 'The whole raid plays like the best 1 in 20 of their specs on this boss, healers too'], ['80', '80', 'The whole raid plays like the best 1 in 5 of their specs on this boss, healers too'], ['50', '50', 'The whole raid plays like the middle of their specs on this boss, healers too'], ['10', '10', '9 in 10 of their specs do better than this raid on this boss, healers too']]],
-  ['mates', 'Mechanics', true, [['flawless', 'Nail them', 'Nobody else makes a mistake'], ['log', "Log's mistakes", 'The others get wrong what they got wrong in the log'], ['lucky', 'Parse', 'For your best damage: what picks raiders at random passes you by, unless it helps you. Nobody else makes a mistake. Kept apart in your records']]],
-  ['aims', 'Targets', true, [['log', 'As the log', 'The boss picks whom he picked in the log'], ['random', 'Random', 'The boss picks somebody else each time']]],
+  ['mates', 'Mechanics', true, [['flawless', 'Nail them', 'Nobody else makes a mistake'], ['log', "Log's mistakes", 'The others get wrong what they got wrong in the log']]],
+  ['aims', 'Targets', true, [['log', 'As the log', 'The boss picks whom he picked in the log'], ['random', 'Random', 'The boss picks somebody else each time'], ['lucky', 'Parse', 'For your best damage: what picks raiders at random passes you by, unless it helps you, like the Well of Sorrow\'s Power Overwhelming. Kept apart in your records']]],
   ['hints', 'Damage hints', false, [['off', 'Off', 'Only what the game itself shows'], ['on', 'On', 'Circles where something will hit and how far it reaches, and a line on what to do about it']]],
 ];
 const PARSES = [99, 95, 80, 50, 10], chosen = (box, name) => { const r = box.querySelector(`input[name=${name}]:checked`); return r ? r.value : ''; };
 G.settings = {
-  // Fills box with the rows; trinkets go under the gear (trinkets.js fills that)
+  // Fills box with the rows; trinkets go under the gear (trinkets.js fills that, not in pause: they can't change in a fight)
   draw(box) {
     box.classList.add('settings');
     for (const [name, title, fights, list] of ROWS) {
@@ -23,19 +23,18 @@ G.settings = {
     }
   },
   // What is kept, put into the rows; what was never chosen or is from an old version gets the usual
-  fill(box, kept) { const now = { gear: ['bis', 'top', 'guild'].includes(kept.gear) ? kept.gear : 'log', parse: PARSES.includes(kept.parse) ? kept.parse : 50, mates: kept.mates || 'flawless', aims: kept.aims || 'log', hints: G.hints.on ? 'on' : 'off' }; for (const k in now) { const r = box.querySelector(`input[name=${k}][value="${now[k]}"]`); if (r) r.checked = true; } G.settings.tell(box); },
-  // The line under each row; in parse mode the targets are the mode's own (sim.js)
-  tell(box) { const lucky = chosen(box, 'mates') === 'lucky'; for (const r of box.querySelectorAll('input[name=aims]')) r.disabled = lucky; for (const [name, , , list] of ROWS) { const p = box.querySelector(`#set-${name}`).closest('section').querySelector('.about'); if (p) p.textContent = name === 'aims' && lucky ? 'Parse picks the targets itself' : (list.find((q) => q[0] === chosen(box, name)) || [])[2] || ''; } },
+  fill(box, kept) { if (kept.mates === 'lucky') { kept.mates = 'flawless'; kept.aims = 'lucky'; } /* parse mode once stood under Mechanics */ const now = { gear: ['bis', 'top', 'guild'].includes(kept.gear) ? kept.gear : 'log', parse: PARSES.includes(kept.parse) ? kept.parse : 50, mates: kept.mates || 'flawless', aims: kept.aims || 'log', hints: G.hints.on ? 'on' : 'off' }; for (const k in now) { const r = box.querySelector(`input[name=${k}][value="${now[k]}"]`); if (r) r.checked = true; } G.settings.tell(box); },
+  // The line under each row
+  tell(box) { for (const [name, , , list] of ROWS) { const p = box.querySelector(`#set-${name}`).closest('section').querySelector('.about'); if (p) p.textContent = (list.find((q) => q[0] === chosen(box, name)) || [])[2] || ''; } },
   // A few words on all of it, for the button that leads here
-  sum: (box, fights) => ROWS.filter((r) => r[0] !== 'hints' && (fights || !r[2]) && !(r[0] === 'aims' && chosen(box, 'mates') === 'lucky')).map(([name, , , list]) => { const q = list.find((q) => q[0] === chosen(box, name)); return !q ? '' : name === 'parse' ? `Raid at ${q[1]}` : name === 'gear' ? `${q[1]} gear` : name === 'aims' ? `Targets ${q[1].toLowerCase()}` : q[1]; }).filter(Boolean).join(' · '),
+  sum: (box, fights) => ROWS.filter((r) => r[0] !== 'hints' && (fights || !r[2])).map(([name, , , list]) => { const q = list.find((q) => q[0] === chosen(box, name)); return !q ? '' : name === 'parse' ? `Raid at ${q[1]}` : name === 'gear' ? `${q[1]} gear` : name === 'aims' ? `Targets ${q[1].toLowerCase()}` : q[1]; }).filter(Boolean).join(' · '),
   // How the raid plays, as G.sim wants it
-  how(box) { const m = chosen(box, 'mates'), lucky = m === 'lucky'; return { mates: m === 'log' ? 'log' : 'flawless', lucky, parse: +chosen(box, 'parse'), aims: lucky ? 'random' : chosen(box, 'aims') }; },
+  how: (box) => ({ mates: chosen(box, 'mates'), parse: +chosen(box, 'parse'), aims: chosen(box, 'aims') }),
   // In pause: every choice counts at once and is kept for the next fight. dress(kind) = { outfit, says } (menu.js)
   live(g, dress) {
-    const box = el('form'), read = () => { try { return JSON.parse(localStorage.getItem(KEEP)) || {}; } catch (_) { return {}; } }, seat = !!G.boss.seat; let asked = 0; G.settings.draw(box); G.settings.fill(box, { ...read(), gear: g.how.gear && g.how.gear.kind, ...(!seat && { parse: g.how.parse, mates: g.how.lucky ? 'lucky' : g.how.mates }) });
+    const box = el('form'), read = () => { try { return JSON.parse(localStorage.getItem(KEEP)) || {}; } catch (_) { return {}; } }, seat = !!G.boss.seat; let asked = 0; G.settings.draw(box); G.settings.fill(box, { ...read(), gear: g.how.gear && g.how.gear.kind, ...(!seat && { parse: g.how.parse, mates: g.how.mates, aims: g.how.aims }) });
     for (const s of box.querySelectorAll('.pulls')) s.hidden = seat; box.addEventListener('submit', (e) => e.preventDefault());
     const worn = box.querySelector('#worn'), clothes = async (put) => { const mine = ++asked, q = await dress(chosen(box, 'gear')); if (mine !== asked || !q) return; worn.textContent = q.says; if (put) g.change({ gear: q.outfit }); }; clothes(false);
-    if (G.trinkets && G.trinkets.show) G.trinkets.show(box.querySelector('#trinkets'), G.spec);
     box.addEventListener('change', (e) => { const n = e.target.name; if (!ROWS.some((r) => r[0] === n)) return; G.settings.tell(box); if (n === 'hints') { G.hints.on = chosen(box, n) === 'on'; return; } const kept = read(); kept[n] = n === 'parse' ? +chosen(box, n) : chosen(box, n); try { localStorage.setItem(KEEP, JSON.stringify(kept)); } catch (_) { } if (n === 'gear') clothes(true); else g.change(G.settings.how(box)); });
     return box;
   },

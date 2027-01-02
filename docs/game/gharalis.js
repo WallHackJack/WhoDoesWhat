@@ -188,7 +188,7 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
   // The globs, the pools, the clouds and her coming and going are drawn by the replay's own fight.js. Here: where a glob will land, and whose turn it is, in large letters as it changes.
   view(g, { scene, marks }) {
     const { cl, ease } = REPLAY, T = THREE, L = parts(), old = document.getElementById('whose'), word = document.createElement('b'), still = matchMedia('(prefers-reduced-motion:reduce)').matches; if (old) old.remove(); word.id = 'whose'; word.setAttribute('role', 'status');
-    word.style.cssText = "position:absolute;left:0;right:0;top:15%;text-align:center;pointer-events:none;font:700 60px/1.1 Philosopher,Georgia,serif;letter-spacing:.04em;-webkit-text-stroke:7px #04070d;paint-order:stroke fill;visibility:hidden"; document.getElementById('hud').before(word);
+    word.style.cssText = "position:absolute;left:0;right:0;top:var(--warn);text-align:center;pointer-events:none;font:700 60px/1.1 Philosopher,Georgia,serif;letter-spacing:.04em;-webkit-text-stroke:7px #04070d;paint-order:stroke fill;visibility:hidden"; document.getElementById('hud').before(word);
     // In a replay the stones on the rim sink away before the camera. Here one walks among them, so they stand.
     scene.traverse((m) => { if (m.isMesh && Object.hasOwn(m, 'onBeforeRender') && !m.calm) { const f = m.onBeforeRender, spot = { position: new T.Vector3() }; m.onBeforeRender = (r, s) => f(r, s, spot); } });
     function draw(t) {

@@ -4,9 +4,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'self'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="caster.css?v=188">
-<link rel="stylesheet" href="healing.css?v=188">
-<link rel="stylesheet" href="game.css?v=188"><link rel="stylesheet" href="menu.css?v=188"><link rel="stylesheet" href="grade.css?v=188"><link rel="stylesheet" href="death.css?v=188"><link rel="stylesheet" href="guide.css?v=188"><link rel="stylesheet" href="import.css?v=188">
+<link rel="stylesheet" href="caster.css?v=190">
+<link rel="stylesheet" href="healing.css?v=190">
+<link rel="stylesheet" href="game.css?v=190"><link rel="stylesheet" href="menu.css?v=190"><link rel="stylesheet" href="grade.css?v=190"><link rel="stylesheet" href="death.css?v=190"><link rel="stylesheet" href="guide.css?v=190"><link rel="stylesheet" href="import.css?v=190">
 </head><body>
 <div id="stage">
 <canvas id="world"></canvas><canvas id="over" aria-hidden="true"></canvas>
@@ -14,7 +14,7 @@
   <div id="raid"></div>
   <div id="me" class="unit"><div class="auras" id="buffs"></div><div class="auras bad" id="debuffs"></div><div class="body"><div class="face"></div><div class="plate"><b></b><div class="bar"><div></div><p></p></div></div></div></div>
   <div id="target" class="unit"><div class="auras" id="dots"></div><div class="body"><div class="plate"><b></b><div class="bar"><div></div><p></p></div><div id="cast"><div></div><p></p></div></div><div class="face boss"><img src="../art/bosses/3490.webp" alt=""></div></div></div>
-  <div id="power"><div id="points"><i></i><i></i><i></i><i></i><i></i></div><div class="bar"><div></div><p></p><s></s></div></div>
+  <div id="power"><div id="points"><i></i><i></i><i></i><i></i><i></i></div><div class="bar"><span class="in"><div></div><s></s></span><p></p></div></div>
   <div id="bars"></div>
   <div id="meter"><header>Damage done<span id="clock"></span></header></div>
   <div id="error" role="status"></div><div id="big"></div>
@@ -38,5 +38,5 @@
 </form></div>
 <div id="corner"><button id="slow" type="button" title="Half speed. This fight sets no records. Click to turn it off" hidden>Slow motion</button><span id="version"></span><button id="full" type="button" title="Full screen" aria-label="Full screen"></button><button id="open" type="button" title="Menu" aria-label="Menu" hidden></button></div>
 </div>
-<script src="boot.js?v=188"></script>
+<script src="boot.js?v=191"></script>
 </body></html>
