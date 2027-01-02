@@ -9,7 +9,7 @@ const T = {
   hit: { Melee: 569, 'Seal of Command': 865, 'Judgement of Command': 800, 'Seal of Righteousness': 276, 'Judgement of Righteousness': 795, 'Holy Strike': 795, Consecration: 99, 'Hammer of Wrath': 1085, Exorcism: 1200, 'Holy Wrath': 814, windfury: 635, flame: 162 },
 };
 const MANA = 5687, FLAT = 13; // mana a second from blessings and totems; Judgement of Wisdom is in sim.js
-const WATCH = [['Judgement', 'Holy Strike', 'Consecration', 'Hammer of Wrath', 'Exorcism', 'Vengeance', "Elune's Light", "Blackhand's Breadth"], ['Divine Shield', 'Lay on Hands', 'Hammer of Justice', 'Blessing of Freedom', 'Major Frenzy Potion', 'Cannonball Runner', 'Major Mana Potion', 'Demonic Rune', 'Juju Flurry']];
+const WATCH = [['Exorcism', 'Hammer of Wrath', 'Consecration', 'Judgement', 'Holy Strike', 'Vengeance', "Elune's Light", "Blackhand's Breadth"], ['Hammer of Justice', 'Lay on Hands', 'Major Mana Potion', 'Major Frenzy Potion', 'Cannonball Runner', 'Juju Flurry', 'Demonic Rune', 'Divine Shield', 'Blessing of Freedom']];
 // Nobody's own layout: what is pressed most on the side buttons and round W, as on the rogue's bars (rogue.js says how keys are written). The two seals one changes between are next to each other.
 const BARS = [
   ['Hammer of Justice', 's-KeyQ'], ['Cleanse', 's-KeyE'], ['Blessing of Freedom', 's-KeyR'], ['Blessing of Protection', 's-KeyF'], ['Lay on Hands', 's-Digit1'], ['Flash of Light', 's-Digit2'], ['Major Frenzy Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Divine Shield', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['', 's-WU'], ['Goblin Sapper Charge', 'WU'],

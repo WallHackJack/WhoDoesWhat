@@ -54,7 +54,7 @@ const PLAYED = 'Shadow Balance Subtlety Feral Fury Arcane Enhancement Marksmansh
 };
 const script = (S, enc) => { const mid = G.expects(S.cls, S.spec, S.role, enc); return Math.max((SCRIPT[enc] || [])[PLAYED.indexOf(S.spec)] || 1.35 * mid, 1.1 * mid); };
 // What has its own damage whoever throws it. Death Mark adds up hits that were already counted.
-const SAME = /Poison|Dynamite|Sapper|Grenade|Death Mark|Retribution Aura|Potion|Healthstone/;
+const SAME = /Poison|Dynamite|Sapper|Grenade|Death Mark|Retribution Aura|Potion|Healthstone|Cannon Fire|Damage Sigmoid|Flame Lash|Lightning Strike|Ancient Power|Prism of Duality|Cloud of Chained Essence|Behemoth Bones/;
 const MAIN = 15, OFF = 16, SHOT = 17, KINGS = 1.1, CRITS = .33 /* how often everything crits anyway */, KEEP = 'wdw.game-gear', LAST = 12, VERSION = document.currentScript.src.split('?')[1] || '';
 const read = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } }, cl = (v, a, b) => Math.min(b, Math.max(a, v));
 // As WDW.displayName has it: "First-Last-Normal-US" or "Name-Realm-US"
@@ -95,8 +95,10 @@ G.gear = {
     const T = await stats(), l = []; for (const p of await G.gear.people()) { const [spec] = Object.keys(p.sets).filter((k) => likeness(p.cls, k)).sort((a, b) => p.sets[b].at - p.sets[a].at); if (spec) { const q = likeness(p.cls, spec); l.push(factor(q, sum(q, p.sets[spec].gear, T))); } }
     if (!l.length) return { f: 1, lacks: 'No raids of your guild here yet:' }; l.sort((a, b) => b - a); const best = kind === 'top' ? l.slice(0, Math.ceil(l.length / 10)) : l; return { f: Math.min(Q.bis, best.reduce((s, f) => s + f, 0) / best.length) };
   },
+  // What so much more attack power (or spell damage, healing: `p`), and so many percent more crits and hits come to for a spec, as a number to multiply by
+  more: (S, { p = 0, c = 0, hit = 0 }) => { const Q = SPECS[S.spec]; return Q ? factor(Q, { p: Q.p + p, c: Q.c + c, w: Q.w, hit: Q.hit + hit, haste: Q.haste }) : 1; },
   // By how much a hit or heal of this name changes
-  by: (how) => (name) => (SAME.test(name) ? 1 : how && how.gear && how.gear.f || 1), // read at each hit: gear can be changed in the middle of a fight
+  by: (how, g) => (name) => (SAME.test(name) ? 1 : (how && how.gear && how.gear.f || 1) * (g ? G.trinkets.might(g) : 1)), // read at each hit: gear can be changed in the middle of a fight
   people: () => asked || (asked = (async () => {
     let mine = []; try { const l = JSON.parse(read('wdw.mine')); if (Array.isArray(l)) mine = l.filter((n) => typeof n === 'string'); } catch (_) { }
     const { guild, last, all } = await G.guildRaids(LAST), theirs = mine.flatMap((n) => all.filter((r) => (r.who || []).includes(n)).slice(0, LAST / 2)), list = [...new Set([...last, ...theirs])].sort((a, b) => b.at - a.at), ofGuild = new Set(last);

@@ -59,7 +59,7 @@ const A = {
 };
 const ills = (g) => Object.keys(g.P.ills).filter((k) => g.P.ills[k].magic);
 
-const WATCH = [['Mind Blast', 'Shadow Word: Pain', 'Devouring Plague', 'Shadow Word: Death', 'Vampiric Embrace', 'Mind Flay', 'Inner Focus', "Elune's Light"], ['Fade', 'Power Word: Shield', 'Psychic Scream', 'Major Spellblasting Potion', 'Talisman of Ascendance', 'Eye of the Beast', 'Major Mana Potion', 'Dark Rune']];
+const WATCH = [['Vampiric Embrace', 'Shadow Word: Death', 'Devouring Plague', 'Shadow Word: Pain', 'Mind Blast', 'Mind Flay', 'Inner Focus', "Elune's Light"], ['Psychic Scream', 'Fade', 'Major Mana Potion', 'Major Spellblasting Potion', 'Talisman of Ascendance', 'Eye of the Beast', 'Dark Rune', 'Power Word: Shield']];
 // Nobody's own layout: what is pressed most is on 1 to 4, round W, A, S and D and on the side buttons; shield, Fade and potions are where the Holy priest has them (rogue.js says how keys are written).
 const BARS = [
   ['Flash Heal', 's-KeyQ'], ['Greater Heal', 's-KeyE'], ['Dispel Magic', 's-KeyR'], ['Psychic Scream', 's-KeyF'], ['Inner Fire', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['Major Spellblasting Potion', 's-Digit3'], ['Talisman of Ascendance', 's-Digit4'], ['Shadowform', 'Digit5'], ['Eye of the Beast', 's-Digit5'], ['', 's-WU'], ['Goblin Sapper Charge', 'WU'],

@@ -23,12 +23,13 @@ G.bombs = (g, s, rules) => {
     toss(name, on) { const P = g.P, q = spot(on), d = dist(P, q); g.act(); air.push({ name, t: g.t, to: g.t + Math.max(.15, d / FLY), fx: P.x, fy: P.y, fz: P.z, x: q.x, z: q.z, far: d, n: n++ }); },
     sapper() { const P = g.P; g.act(); g.show(); bursts.push({ t: g.t, x: P.x, z: P.z, r: 10, n: n++ }); g.shake = { at: g.now, k: .7 }; blow(SAPPER, { x: P.x, z: P.z }, 10, 553, .25); s.wound(419 * (.75 + Math.random() * .5), SAPPER); },
   };
+  const T = G.trinkets.fight(g, s, rules);
   return {
     ...rules,
-    reset(P) { air.length = bursts.length = guns.length = n = 0; if (rules.reset) rules.reset(P); },
+    reset(P) { T.reset(P); air.length = bursts.length = guns.length = n = 0; if (rules.reset) rules.reset(P); },
     why(a, on) { if (a.aim) { if (g.marching()) return 'Not yet'; if (!(on && on.any) && dist(g.P, spot(on)) > a.aim.far) return 'Out of range'; } return rules.why ? rules.why(a, on) : ''; },
     tick(t, dt) {
-      for (let i = air.length; i--;) { const q = air[i]; if (t < q.to) continue; air.splice(i, 1); bursts.push({ t, x: q.x, z: q.z, r: 5, n: q.n }); if (!g.over) blow(q.name, q, 5, 417, .15); }
+      T.tick(t); for (let i = air.length; i--;) { const q = air[i]; if (t < q.to) continue; air.splice(i, 1); bursts.push({ t, x: q.x, z: q.z, r: 5, n: q.n }); if (!g.over) blow(q.name, q, 5, 417, .15); }
       for (let i = guns.length; i--;) { const q = guns[i]; if (t > q.to || g.over) { guns.splice(i, 1); continue; } if (t < q.next) continue; q.next += 1.62; if (!g.fighting()) continue;
         const l = g.foes().filter((u) => { if (g.high(u.i)) return false; const p = g.state(u, t); return dist(p, q) < GUN + u.reach * .85 && Math.cos(Math.atan2(-(p.z - q.z), p.x - q.x) - q.f) > .5; }); if (!l.length) continue;
         const p = g.state(l[0], t); q.shot = t; q.at = { x: p.x, z: p.z }; for (const u of l) { const big = Math.random() < CRIT + G.sure(g.P); s.deal(u.i, (85 + Math.random() * 54) * (big ? 1.5 : 1), 'Cannon Fire', { big, extra: true }); } }
@@ -54,8 +55,10 @@ G.bombView = (g, { scene, marks, glow, dust }) => {
       const k = cl(a / .22), bx = lerp(mx, q.at.x, k), bz = lerp(mz, q.at.z, k), by = lerp(y + 1.9, G.ground(q.at.x, q.at.z) + 2.2, k); if (k < 1) { for (let j = 0; j < 6; j++) glow.put(lerp(bx, mx, j * .06), by, lerp(bz, mz, j * .06), .9 - j * .12, j ? '#ffb43c' : '#fff6d0', .8); } else { const u = (a - .22) / .28; for (let j = 0; j < 14; j++) { const w = j * 2.4, r = u * 2.6 * hash(j + 3); glow.put(bx + Math.cos(w) * r, by + Math.sin(w * 1.7) * r, bz + Math.sin(w) * r, 1.2 * (1 - u), j % 3 ? '#ffe08a' : '#ffffff', 1 - u); } }
     });
   }
+  // The green cloud of a trinket (trinkets.js)
+  const cloud = (t) => { const q = g.P.cloud; if (!q || t > q.to) return; const k = Math.min(1, (t - q.from) * 2, (q.to - t) * 2), y = G.ground(q.x, q.z); ring(q.x, q.z, q.r, 1, '#7fd84a', .55 * k, .1); for (let j = 0; j < 26; j++) { const a = j * 2.4 + t * .25 * (j % 2 ? 1 : -1), r = q.r * Math.sqrt((j + .5) / 26) * .9, u = (t * .35 + hash(j)) % 1; dust.put(q.x + Math.cos(a) * r, y + .4 + u * 1.8, q.z + Math.sin(a) * r, 2.1, '#5f9f3a', .3 * k * Math.sin(u * Math.PI)); } };
   function draw(t) {
-    cannons(t);
+    cannons(t); cloud(t);
     const q = g.aiming; if (q) { const c = q.bad ? '#ff3a2a' : '#7dff8a'; ring(q.x, q.z, q.r, 1, c, .95, .28); ring(q.x, q.z, .5, 1, c, .9, .6); if (q.bad) ring(g.P.x, g.P.z, q.far, 1, c, .35, 0); }
     sticks.forEach((o) => { o.visible = false; });
     g.bombs.air.forEach((b, i) => { const at = (s) => { const k = cl((s - b.t) / (b.to - b.t)); return [lerp(b.fx, b.x, k), lerp(b.fy + 2.2, G.ground(b.x, b.z) + .4, k) + Math.sin(k * Math.PI) * (1.6 + b.far * .12), lerp(b.fz, b.z, k)]; }, [x, y, z] = at(t), o = sticks[i] || (sticks[i] = stick()); o.visible = true; o.position.set(x, y, z); o.rotation.set(t * 9 + b.n, b.n, t * 7); glow.put(x, y + .6, z, 1.1, '#ffb43c', .9); for (let j = 1; j < 8; j++) { const s = t - j * .022; if (s < b.t) break; const [X, Y, Z] = at(s); dust.put(X, Y + .3, Z, .35 + j * .05, '#8d8580', .3 * (1 - j / 8)); } ring(b.x, b.z, 5, 1, '#ff8f24', .5, .08); });
