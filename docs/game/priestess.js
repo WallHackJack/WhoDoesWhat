@@ -200,10 +200,12 @@ const under = (p) => REPLAY.eclipse.under(p);
   // Nearly all of it is drawn by the replay's own fight.js, out of the lists filled above. Here only what a player has to see coming: how far a fire reaches, the shelter below the ramp, and in letters that Starfall is out (never where: nothing shows that).
   view(g, { marks, glow }) {
     const { cl, ease, hash } = REPLAY, E = REPLAY.eclipse, old = document.getElementById('fallen'), word = document.createElement('b'), still = matchMedia('(prefers-reduced-motion:reduce)').matches; if (old) old.remove(); word.id = 'fallen'; word.setAttribute('aria-hidden', 'true'); word.textContent = FALL;
-    word.style.cssText = "position:absolute;left:0;right:0;top:15%;text-align:center;pointer-events:none;color:#9db4ff;font:700 36px/1.1 Philosopher,Georgia,serif;letter-spacing:.04em;-webkit-text-stroke:7px #04070d;paint-order:stroke fill;visibility:hidden"; document.getElementById('hud').before(word);
+    word.style.cssText = "position:absolute;left:0;right:0;top:23%;text-align:center;pointer-events:none;color:#ffd95a;font:700 52px/1.1 Philosopher,Georgia,serif;letter-spacing:.04em;-webkit-text-stroke:7px #04070d;paint-order:stroke fill;visibility:hidden"; document.getElementById('hud').before(word);
+    const bar = document.createElement('i'), fill = document.createElement('i'); bar.style.cssText = 'display:block;width:4.2em;height:.16em;margin:.18em auto 0;border:2px solid #04070d;border-radius:5px;background:#04070dcc;overflow:hidden'; fill.style.cssText = 'display:block;height:100%;background:#ffd95a;transform-origin:0 50%'; bar.append(fill); word.append(bar);
+    // From the end of the cast until the stars are down, with the time left as a bar. Gold: her dress, the snow and the stars are all blue and white.
     function shout(t) {
-      const q = g.P.dead || g.over === 'won' ? null : g.spells.find((w) => w.n === FALL && t >= w.t && t < w.t + 1.4); word.style.visibility = q ? 'visible' : 'hidden'; if (!q) return; const s = t - q.t;
-      word.style.fontSize = cl(innerWidth * .026, 28, 36.4) + 'px'; word.style.opacity = cl((1.4 - s) / .4); word.style.transform = `scale(${still ? 1 : 1 + (1 - ease(s / .16)) * .9})`;
+      const q = g.P.dead || g.over === 'won' ? null : g.spells.find((w) => w.n === FALL && t >= w.t && t < w.t + 3); word.style.visibility = q ? 'visible' : 'hidden'; if (!q) return; const s = t - q.t;
+      word.style.fontSize = cl(innerWidth * .034, 34, 56) + 'px'; word.style.opacity = cl((3 - s) / .25); word.style.transform = `scale(${still ? 1 : 1 + (1 - ease(s / .2)) * .7})`; fill.style.transform = `scaleX(${1 - s / 3})`;
     }
     function draw(t, ctx) {
       shout(t);
