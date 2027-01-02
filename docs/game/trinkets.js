@@ -34,7 +34,7 @@ const ODDS = { heart: .08, card: .04, tablet: .1, justice: .01, prism: .08, embl
 const fight = (g, s, rules) => {
   const S = G.spec, on = of(S), has = (n) => on.includes(n), luck = () => Math.random(), zap = (u, lo, hi, name) => { const big = luck() < .05 + G.sure(g.P); s.deal(u, (lo + luck() * (hi - lo)) * (big ? 1.5 : 1), name, { big, extra: true }); };
   const own = (n) => G.KIT[n].seal ? SEALS[S.cls] : G.KIT[n].gives || {}, all = (l, k) => l.reduce((t, n) => t + (own(n)[k] || 0), 0), usual = S.big.slice(1), more = (k) => all(on, k) - all(usual, k), P = S.role === 'healer' ? 'heal' : casts(S) ? 'sp' : 'ap';
-  const sum = (ap) => G.gear.more(S, { p: more(P) + ap, c: more('crit'), hit: more('hit') }), plain = sum(0), molten = sum(55); g.worth = () => (g.P.buffs['Molten Heart of the Mountain'] ? molten : plain);
+  const known = {}, sum = (ap, c) => known[ap + '/' + c] ??= G.gear.more(S, { p: more(P) + ap, c: more('crit') + c, hit: more('hit') }); g.worth = () => { const B = g.P.buffs; return sum((B['Molten Heart of the Mountain'] ? 55 : 0) + (B['Juju Might'] ? 40 : 0), B['Juju Guile'] ? .5 : 0); };
   g.trinkets = { cloud() { const p = g.P; g.act(); p.cloud = { x: p.x, z: p.z, r: CLOUD, from: g.t, to: g.t + 20.1, next: g.t + 2 }; } };
   g.hears.push((kind, o) => {
     if (kind === 'press' && o.kind === 'mana' && !g.over) { if (o.cost > 0 && has('Darkmoon Card: Blue Dragon') && luck() < ODDS.dragon) g.buff('Darkmoon Card: Blue Dragon', 15); if (o.u < 0 || !casts(S)) return; if (has('Draconic Infused Emblem') && luck() < ODDS.emblem) g.buff('Draconic Infused Emblem', 10); if (has('Prism of Duality') && luck() < ODDS.prism) g.P.prism = { u: o.u, t: g.t + .4 }; return; }
