@@ -24,7 +24,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
   colors: { [SLASH]: '#ffb23e', [ROOTS]: '#8fbf4a', [STORM]: '#8fb8ff', [FORCE]: '#6fe04a', [THORNS]: '#9c8b59' },
   art: { [SLASH]: 1250494, [ROOTS]: 9853, [STORM]: 1250396, [FORCE]: 1250320, [THORNS]: 9910, Treant: 1250320 },
   live: /^(Wild Slash|Heaven's Wrath|Treant)$/, sure: /^(Wild Slash|Treant|Thorns Aura)$/, // for healers: aimed by the game itself (healing.js). A Treant's blows are 'Melee' in the log; prepare() gives them a name of their own
-  ground: () => 0,
+  ground: () => 0, hint: (r, kind) => (kind === 1 && r === BURST ? true : undefined), // the storm's reach round its raider (hints.js)
 
   // A pull nobody ever did, for a browser without one: his own timings.
   practice() {
@@ -164,6 +164,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
     const vines = new T.InstancedMesh(new T.ConeGeometry(.3, 1, 6).translate(0, .5, 0), new T.MeshStandardMaterial({ color: '#ffffff', roughness: .9, flatShading: true }), ROOTED * EACH); vines.frustumCulled = false; vines.castShadow = true; for (let i = 0; i < ROOTED * EACH; i++) vines.setColorAt(i, new T.Color(i % 3 ? '#7d5630' : '#6f9c38')); scene.add(vines);
     const body = (ctx, i) => ctx.p[i];
     function draw(t, ctx) {
+      for (const q of g.slashes) if (q.seen && !q.hit) marks.hint(ctx.u[0].x, ctx.u[0].z, LONG, 5, '#8dff5a', .8, cl((t - q.s) / (q.t - q.s)), 0, { face: ctx.u[0].f, wide: FRONT * 2 });
       for (const q of g.slashes) { const s = t - q.t; if (!q.hit || s < 0 || s > 2.6) continue; for (let j = 0; j < 3; j++) { const r = 4.8 + j * 2.6; for (let i = 0; i < 40; i++) { const u = i / 39, a = q.f + (u - .5) * 2 * FRONT, x = q.x + Math.cos(a) * r, z = q.z - Math.sin(a) * r, w = Math.sin(u * PI), on = cl((s + .05) * 9 - u * 1.4); if (s < .55) { glow.put(x, 2.6 - u * 1.2 + j * .3, z, .6 + w * 1.7, '#ffc04a', on * w * (1 - ease((s - .12) / .4)) * 1.1); glow.put(x, 2.6 - u * 1.2 + j * .3, z, .35 + w * .5, '#fff6d0', on * w * (1 - ease((s - .1) / .3))); } if (on > .5) dust.put(x, .12, z, .35 + w * .5, '#3a2a14', .75 * w * (1 - ease((s - 1.4) / 1.2))); } } }
       let n = 0; for (const q of g.bound) { const s = t - q.from; if (s < 0 || t > q.to + .5) continue; const p = body(ctx, q.who), b = ctx.u[0], rise = ease(s / .18), off = ease((t - q.to) / .5), x = q.out ? q.out.x : p.x, z = q.out ? q.out.z : p.z; if (t >= q.to && !q.out) q.out = { x: p.x, z: p.z };
         if (s < .35) for (let i = 0; i < 22; i++) { const u = i / 22; glow.put(lerp(b.x, x, u), .3, lerp(b.z, z, u), 1, '#a8e85a', .9 * (1 - s / .35)); }
@@ -173,7 +174,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
       vines.count = n * EACH; vines.instanceMatrix.needsUpdate = true;
       for (const q of g.clouds) {
         if (q.off) continue; if (!q.hit) { const p = body(ctx, q.who), u = cl((t - q.from) / FUSE), k = ease((t - q.from) / .5), b = ctx.u[0], s = t - q.from; if (s < .5) for (let i = 0; i < 26; i++) { const w = i / 26; if (w < s * 5) glow.put(lerp(b.x, p.x, w), lerp(17, 10, w) + Math.sin(w * PI) * 3, lerp(b.z, p.z, w), 1.1, '#a8c8ff', .9 * (1 - s * 2)); }
-          marks.put(p.x, p.z, BURST, 1, '#a8c8ff', .95 * k, .16 + u * .22); marks.put(p.x, p.z, BURST, 0, '#4f78d8', (.25 + u * .35) * k, u); for (let i = 0; i < 34; i++) { const a = i * 2.4 + t * (.8 + u), r = Math.sqrt(i / 34) * 3.8; dust.put(p.x + Math.cos(a) * r, 10.5 + Math.sin(i * 1.7) * .7, p.z + Math.sin(a) * r, 2.6, i % 3 ? '#39466f' : '#6b7bb0', .42 * k); }
+          marks.hint(p.x, p.z, BURST, 1, '#a8c8ff', .95 * k, .16 + u * .22); marks.put(p.x, p.z, BURST, 0, '#4f78d8', (.25 + u * .35) * k, u); for (let i = 0; i < 34; i++) { const a = i * 2.4 + t * (.8 + u), r = Math.sqrt(i / 34) * 3.8; dust.put(p.x + Math.cos(a) * r, 10.5 + Math.sin(i * 1.7) * .7, p.z + Math.sin(a) * r, 2.6, i % 3 ? '#39466f' : '#6b7bb0', .42 * k); }
           const f = Math.floor(t * 14); for (let i = 0; i < 5 + u * 12; i++) { const a = hash(f + i) * TAU, r = hash(f + i + .4) * 3.4; glow.put(p.x + Math.cos(a) * r, 10 - hash(f + i + .7) * (2 + u * 7), p.z + Math.sin(a) * r, .5 + u * .7, '#cfe0ff', .9 * k); } continue; }
         const s = t - q.to, p = q.at; if (s < 0 || s > 6) continue; if (s < 1) { const f = Math.floor(s * 22); if (s < .42) for (let j = 0; j < 3; j++) { let x = 0, z = 0; for (let i = 0; i < 44; i++) { const y = i * .62; x = (x + (hash(i + f * 3 + j * 50) - .5) * (j ? 1.7 : 1)) * .93; z = (z + (hash(i + f * 5 + j * 70) - .5) * (j ? 1.7 : 1)) * .93; if (j && i > 24) break; glow.put(p.x + x, y, p.z + z, j ? .8 : 2.2, j ? '#7fa8ff' : '#dfeaff', (1 - s / .42) * (j ? .8 : 1.2)); } }
           glow.put(p.x, 2, p.z, 15 * (1 - s), '#a8c8ff', 1 - s); marks.put(p.x, p.z, BURST, 4, '#dce8ff', 1.3 * (1 - s), ease(s * 1.8)); marks.put(p.x, p.z, BURST, 3, '#8fb8ff', 1 - s); for (let i = 0; i < 60; i++) { const a = hash(i) * TAU, v = 4 + hash(i + .3) * 10; glow.put(p.x + Math.cos(a) * v * s, .5 + (3 + hash(i + .5) * 7) * s - 9 * s * s, p.z + Math.sin(a) * v * s, .6, '#a8c8ff', 1 - s); } }

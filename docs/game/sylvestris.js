@@ -185,9 +185,9 @@ const CURES = /^Remove (Lesser )?Curse$/, CURER = /^(Mage|Druid)$/;
     let mine = null;
     function draw(t) {
       let on = false; if (!g.over && !g.P.dead && t > 0) { const l = g.cursed(), me = l.find((o) => o.who === g.me), rest = l.filter((o) => o.who !== g.me); if (!l.length) mine = null; else if (mine === null) mine = g.curer() && key();
-        if (me) { on = true; say('me', `Ruination ${Math.ceil(me.to - t)}`, '#c98aff', .034, mine ? `${mine} on yourself` : 'Somebody has to lift the curse before it runs out'); }
+        if (me) { on = true; say('me', `Ruination ${Math.ceil(me.to - t)}`, '#c98aff', .034, !G.hints.on ? '' : mine ? `${mine} on yourself` : 'Somebody has to lift the curse before it runs out'); }
         else if (rest.length && mine) { on = true; say('rest', `Lift ${rest.length} ${rest.length > 1 ? 'curses' : 'curse'}`, '#c98aff', .026, rest.slice(0, 5).map((o) => g.F.raid[o.who].name).join(', ')); }
-        else if (g.graced(g.P.foe)) { on = true; say('grace' + g.P.foe, `${NAME[g.P.foe].split(' ')[0]} can't be hurt`, '#cfe0ff', .026, `Elune's Grace: go for ${NAME[1 - g.P.foe].split(' ')[0]}`); } }
+        else if (g.graced(g.P.foe)) { on = true; say('grace' + g.P.foe, `${NAME[g.P.foe].split(' ')[0]} can't be hurt`, '#cfe0ff', .026, G.hints.plain(`Elune's Grace: go for ${NAME[1 - g.P.foe].split(' ')[0]}`)); } }
       if (!on) was = ''; box.style.visibility = on ? 'visible' : 'hidden';
     }
     return { draw };

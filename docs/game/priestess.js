@@ -112,6 +112,17 @@ const under = (p) => REPLAY.eclipse.under(p);
       return best;
     }
 
+    // Where a burning tank runs: away from everybody (Jack), so that nobody is in reach as it is dispelled, and not through the others if there is another way.
+    function flee(i) {
+      const p = pos(i), t = g.t, l = living().filter((k) => k !== i).map(pos), R = EXPULSION + 2; let best = p, low = 1e9;
+      for (let r = 8; r <= 48; r += 4) for (let k = 0; k < 32; k++) {
+        const a = k / 32 * TAU, [x, z] = keep(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 2), s = { x, z }, run = dist(p, s) || 1, ux = (x - p.x) / run, uz = (z - p.z) / run; if (dist(s, { x: 15, z: -34 }) < 16) continue; let cost = run * .5 + Math.max(0, run - 30) * 2;
+        for (const q of l) { const d = dist(q, s), along = (q.x - p.x) * ux + (q.z - p.z) * uz; if (d < R) cost += 25 + (R - d); else if (d < VENTING + 1) cost += 4; if (along > 6 && along < run && Math.abs((q.x - p.x) * uz - (q.z - p.z) * ux) < 5) cost += 5; }
+        for (const q of E.spots) if (dist(q, s) < (q.dark ? VOIDS : E.wide(q, t)) + 1) cost += 30; if (cost < low) { low = cost; best = s; }
+      }
+      return best;
+    }
+
     // ---- Lunar and Umbral Mark ----
     function marks(q, t) {
       const dark = q.n === MARK[1] ? 1 : 0, MANY = Math.max(2, Math.round(raid.length * N.many[dark] / 20)), l = living().filter((i) => !tankish(i)), rest = mixed(g.targets(10).filter((i) => i !== me && !tankish(i))), log = !random && q.log.filter((w) => l.includes(w.i)); let got = log && log.length ? log.map((w) => w.i) : rest.slice(0, MANY); for (const i of rest) if (N !== NOW && got.length < MANY && !got.includes(i)) got.push(i);
@@ -136,14 +147,14 @@ const under = (p) => REPLAY.eclipse.under(p);
       const f = { who: i, from: t, to: 1e9, dark, name: q.n, other, next: t + 4 }; E.fires.push(f); struck(i, N.fire[dark], q.n);
       if (i === me) { g.P.ills[q.n] = { from: t, to: t + 20, art: 9835, magic: 1, long: 20 }; f.late = t + (other === undefined ? 3 : 9); tell({ me: true, word: other === undefined ? 'You burn' : 'You burn: run out', name: '', big: true }); if (other !== undefined) { g.tank.lose(0); g.tank.give(0, other, 6); } g.asked(q.n, { to: t + 11, ok: () => (f.burst === undefined ? null : f.burst < 1 && !f.vented) }); }
       else {
-        if (g.H) g.H.aura(i, q.n, 20, { art: 9835, bad: 1, magic: 1 }); if (other === undefined) f.late = t + 3 + Math.random(); else if (log) f.late = t + Math.max(2, Math.min(15, log.len)); else { f.late = t + 9; f.q = dump(i, 1); f.v = 0; if (other !== me) g.mates[i].lure = { q: f.q, to: t + 9.2 }; }
+        if (g.H) g.H.aura(i, q.n, 20, { art: 9835, bad: 1, magic: 1 }); if (other === undefined) f.late = t + 3 + Math.random(); else if (log) f.late = t + Math.max(2, Math.min(15, log.len)); else { f.late = t + 9; f.q = flee(i); f.v = 0; if (other !== me) g.mates[i].lure = { q: f.q, to: t + 9.2 }; }
         if (g.tank && other === me) { tell({ me: true, word: 'Taunt now', name: '', big: true }); g.asked(q.n, { to: t + 4, ok: () => g.holder(0) === me }); } else if (near(g.P, pos(i), EXPULSION + 2)) g.asked(BLAST[dark], { to: f.late + .2, one: true }); if (other !== undefined && other !== me) g.keeper = other;
       }
     }
     function burn(f, t) {
-      const i = f.who, p = pos(i), dead = !living().includes(i); f.x = p.x; f.z = p.z; if (g.tank && f.other === me && f.q && !f.off && g.holder(0) !== i && !dead) { f.off = true; g.mates[i].lure = { q: f.q, to: t + 8 }; f.late = t + 8; }
+      const i = f.who, p = pos(i), dead = !living().includes(i); f.x = p.x; f.z = p.z; if (g.tank && f.other === me && f.q && !f.off && g.holder(0) !== i && !dead) { f.off = true; f.q = flee(i); g.mates[i].lure = { q: f.q, to: t + 8 }; f.late = t + 8; }
       if (!dead && t >= f.next) { f.next += 4; E.vents.push({ t, x: p.x, z: p.z, dark: f.dark }); for (const k of living()) if (k !== i && dist(pos(k), p) < VENTING) { f.vented = true; struck(k, N.vent[f.dark], VENT[f.dark]); } }
-      const clear = alone(i, VENTING + 1), ready = f.other !== undefined && t > f.from + 2 && (i === me ? alone(i, EXPULSION + 2) && (clear || t > f.next - .5) : f.q && (clear || dist(p, f.q) < 1.6)); if (!(dead || gone(i, f.name) || t >= f.late || ready)) return;
+      const clear = alone(i, VENTING + 1), ready = f.other !== undefined && t > f.from + 2 && (i === me ? alone(i, EXPULSION + 2) && (clear || t > f.next - .5) : f.q && (clear || (dist(p, f.q) < 1.6 || t > f.next - .5) && alone(i, EXPULSION + 1) || dist(p, f.q) < 1.6 && t > f.next - .5)); if (!(dead || gone(i, f.name) || t >= f.late || ready)) return;
       f.to = t; lift(i, f.name); if (g.mates[i] && g.mates[i].lure && g.mates[i].lure.q === f.q) g.mates[i].lure = null; if (dead) return; E.bursts.push({ t, x: p.x, z: p.z, dark: f.dark, r: EXPULSION }); g.shake = { at: g.now, k: .35 }; f.burst = 0; for (const k of living()) if (dist(pos(k), p) < EXPULSION) { if (k !== i) f.burst++; struck(k, N.blast[f.dark] * (k === i ? .5 : 1), BLAST[f.dark]); }
     }
 
@@ -189,7 +200,9 @@ const under = (p) => REPLAY.eclipse.under(p);
     const pulls = (p, t) => { let x = 0, z = 0; const to = (q, v) => { const d = dist(p, q); if (d > .4) { x += (q.x - p.x) / d * v; z += (q.z - p.z) / d * v; } }; if (g.hole && t >= g.hole.t && t < g.hole.to) to(MID, PULL); for (const q of E.spots) if (q.dark && t > q.t + .5 && dist(p, q) < VOIDS) to(q, 1); return x || z ? [x, z] : null; };
     function dangers(t) {
       const l = E.spots.map((q) => ({ q, r: (q.dark ? VOIDS : E.wide(q, t)) + .8, bad: [], anyhow: true, cross: true, dare: { soak: 515, every: 2, by: q.dark ? VOID : STAR, r: q.dark ? VOIDS : E.wide(q, t) } }));
-      const p = t % ROUND; if (t > ROUND - 3 && (p > 139.4 || p < 14.4)) l.push({ q: MID, r: CORE + 6, bad: [], anyhow: true }); const f = burning(); if (f && f.other === undefined && t > f.from + .6) for (const i of all) if (i !== f.who && i !== me) l.push({ q: pos(f.who), r: EXPULSION + 1, bad: [], only: i }); return l;
+      const p = t % ROUND; if (t > ROUND - 3 && (p > 139.4 || p < 14.4)) l.push({ q: MID, r: CORE + 6, bad: [], anyhow: true }); const f = burning(); if (f && f.other === undefined && t > f.from + .6) for (const i of all) if (i !== f.who && i !== me) l.push({ q: pos(f.who), r: EXPULSION + 1, bad: [], only: i });
+      // whoever stands where the burning tank is running to makes room
+      if (f && f.q && f.who !== me && g.mates[f.who].lure) for (const i of all) if (i !== f.who && i !== me) l.push({ q: f.q, r: EXPULSION + 1.5, bad: [], only: i }); return l;
     }
     return { reset, where, tick, keep, dangers, seat, home, resting, holds: (u, t) => resting(t), drag: (t) => (g.P.air ? null : pulls(g.P, t)), pace: () => (g.slow ? .9 : 1), away: () => false, up: () => false, minor: () => false, takes: () => 1, busy: () => false, casts: () => [],
       lit: () => new Set([...E.marks, ...E.fires].filter((w) => w.to > g.t).map((w) => w.who)),
@@ -217,8 +230,9 @@ const under = (p) => REPLAY.eclipse.under(p);
       for (const q of g.spells) {
         if (q.n === WAVE && t > q.s && t < q.t + 10.2) { const k = ease((t - q.s) * 2) * ease((q.t + 10.2 - t) * 2); for (const x of [8, 15, 22]) marks.put(x, -35.5, 6, 3, '#7dffb0', .7 * k); for (let i = 0; i < 70; i++) { const u = (t * .3 + hash(i)) % 1; glow.put(3.5 + hash(i + .3) * 23, u * 3.4, -41.5 + hash(i + .6) * 11.5, .45, i % 3 ? '#7dffb0' : '#ffffff', k * Math.sin(u * PI) * .9); } }
       }
-      for (const f of E.fires) if (t < f.to) { const p = ctx.p[f.who], c = f.dark ? '#b04dff' : '#58c0ff'; marks.put(p.x, p.z, VENTING, 1, c, .55, .1); marks.put(p.x, p.z, nums().out, 0, '#ff5a6a', .5, cl((t - f.from) / (Math.min(f.late, f.from + 9) - f.from))); }
-      for (const w of E.marks) if (t < w.to && w.who === g.me) { const p = ctx.p[w.who]; marks.put(p.x, p.z, w.dark ? VOIDS : 3, 1, '#ffffff', .8, .12); }
+      for (const q of E.drops) if (t < q.t) marks.hint(q.x, q.z, q.r, 0, '#7f9dff', .8, cl(1 - (q.t - t) / LAND));
+      for (const f of E.fires) if (t < f.to) { const p = ctx.p[f.who], c = f.dark ? '#b04dff' : '#58c0ff'; marks.hint(p.x, p.z, VENTING, 1, c, .55, .1); marks.put(p.x, p.z, nums().out, 0, '#ff5a6a', .5, cl((t - f.from) / (Math.min(f.late, f.from + 9) - f.from))); }
+      for (const w of E.marks) if (t < w.to && w.who === g.me) { const p = ctx.p[w.who]; marks.hint(p.x, p.z, w.dark ? VOIDS : 3, 1, '#ffffff', .8, .12); }
     }
     // The camera stays within the wall of the room, out of the temple and on the player's side of the ramp
     const reach = (look, c, s, d) => { const h = Math.cos(look.pitch), v = Math.sin(look.pitch); for (let k = 1; k <= 24; k++) { const w = d * k / 24, x = look.x - c * h * w, z = look.z - s * h * w, y = look.y + 2.7 + v * w; if (E.onRamp(x, z) && y < E.slope(z) + .5 && (z > E.RAMP.under || y > E.slope(z) - 1.3) || Math.hypot(x - TEMPLE.x, z - TEMPLE.z) < 25.2 || Math.hypot(x, z) > REPLAY.edge(Math.atan2(-z, x)) + 7 && !(z < -20 && x > SIDE[0] - 5 && x < SIDE[1] + 5)) return Math.max(2.5, d * (k - 1) / 24); } return d; };

@@ -51,3 +51,10 @@
 @media (min-width:901px) and (max-height:800px){#specs{grid-template-columns:repeat(14,minmax(0,1fr))}#specs>label{grid-column:span 2}#specs>.locked{--i:17px}#worn{font-size:13px}}
 @media (min-width:901px) and (max-width:1200px){#menu h3.mine{white-space:nowrap;gap:8px;font-size:14px}#menu h3.mine .two{flex-wrap:nowrap;gap:5px}#menu h3.mine button{padding-inline:8px;font-size:14px}#chosen{font-size:18px!important}}
 @media (min-width:901px) and (max-height:660px){#raiders img{width:25px!important}#go{min-height:40px!important}}
+/* Pull was pressed: everything to choose goes, the boss stays and comes slowly closer until the fight behind it is ready, then all of it fades. Only transform and opacity move, as those go on while the page is busy. */
+#load{position:relative;height:0;opacity:0}#load i{position:absolute;left:0;top:0;width:min(420px,70vw);height:6px;border-radius:3px;background:#0b0814;box-shadow:0 0 0 1px #000,0 0 0 2px #8a713a;overflow:hidden}#load i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#b8862a,#ffe58a);transform-origin:0 50%;transform:scaleX(var(--done,.04));transition:transform .6s ease-out}
+#panel,#bosses,#best{transition:opacity .25s,transform .35s ease-in}#menu.going{overflow:hidden}.going :is(#panel,#bosses,#best){opacity:0;pointer-events:none}.going #panel{transform:translateX(40px)}.going #load{opacity:1;transition:opacity .3s .15s}
+#scene.still{transform-origin:27% 45%;animation:closer 7s ease-out forwards}@keyframes closer{to{transform:scale(1.16)}}
+#menu.gone{opacity:0;pointer-events:none;transition:opacity .45s ease-in}
+@media (prefers-reduced-motion:reduce){#scene.still{animation:none}.going #panel{transform:none}}
+#menu.going:not([data-boss]) #boss{opacity:0}

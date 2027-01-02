@@ -48,6 +48,8 @@ G.stage = (cv, load) => {
   const breath = (ms) => new Promise((ok) => setTimeout(ok, ms));
   // A model left behind goes, all but the last one: people go back and forth.
   const tidy = (last) => { for (const id in made) { const q = made[id]; if (q === now || q === last || id === want) continue; delete made[id]; scene.remove(q.o.root); q.o.root.traverse((m) => { if (!m.geometry) return; m.geometry.dispose(); for (const k of [].concat(m.material)) { for (const n in k) if (k[n] && k[n].isTexture) k[n].dispose(); k.dispose(); } }); } };
+  // A picture of it as it stands now, for the time the fight loads: it takes the canvas's place, and CSS moves it while the page is busy.
+  const still2d = () => { if (!now || !cv.classList.contains('there')) return; try { gl.render(scene, cam); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); c.id = 'scene'; c.className = 'there still'; c.setAttribute('aria-hidden', 'true'); cv.before(c); } catch (e) { console.warn(e); } };
   const frame = (ms) => {
     if (over) return; if (!still) requestAnimationFrame(frame); if (!now) { was = ms; return; } const dt = Math.min(.05, (ms - was) / 1000), t = ms / 1000; was = ms;
     const { m, o, s, tall } = now, b = { v: 0, d: 0 }, p = m.rest(t, b), mix = (p, q, k) => { if (k > 0) for (const n in q) p[n] = (p[n] || 0) + (q[n] - (p[n] || 0)) * k; }; now.t += dt;
@@ -86,7 +88,7 @@ G.stage = (cv, load) => {
     state: () => ({ want, now: now && now.id, seen: Object.keys(made).filter((id) => made[id].o.root.visible), kept: Object.keys(made) }),
     begin: () => rest().then(begin),
     // The fight draws with a context of its own, and a browser has only a few.
-    end() { over = true; removeEventListener('resize', size); removeEventListener('mousemove', move); if (gl) { gl.dispose(); gl.forceContextLoss(); } if (globalThis.REPLAY) R().models = {}; cv.remove(); },
+    end() { if (over) return; over = true; if (gl) still2d(); removeEventListener('resize', size); removeEventListener('mousemove', move); if (gl) { gl.dispose(); gl.forceContextLoss(); } if (globalThis.REPLAY) R().models = {}; cv.remove(); },
   };
 };
 })(globalThis.GAME = globalThis.GAME || {});

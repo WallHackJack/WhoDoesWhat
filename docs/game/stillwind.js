@@ -24,6 +24,7 @@ const open = (x, z) => { let a = Math.atan2(-z, x); if (a > PI / 2) a -= 2 * PI;
   from: { Falling: 'The plateau' },
   colors: { 'Multi-Shot': '#ffd08a', 'Serrated Barb': '#ff4a4a', 'Freezing Arrow': '#6fd0ff', 'Howling Wind': '#a8f0e4' },
   art: { 'Multi-Shot': 2643, 'Serrated Barb': 1287976, 'Freezing Arrow': 1240047, 'Freezing Trap': 14311, 'Burning Blade': 1294269, 'Chilling Blade': 1294273, 'Howling Wind': 439440, 'Pierce Armor': 11198, Falling: 130 },
+  hint: (r, kind) => (kind === 1 && r < 4 ? true : undefined), // how near to a trap sets it off (hints.js)
   ground: (x, z) => (over(x, z) ? -80 : 0),
 
   // A pull nobody ever did, for a browser without one: his own timings. Which way the wind blows is drawn anew each time.
