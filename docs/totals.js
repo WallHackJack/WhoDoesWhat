@@ -283,7 +283,7 @@ function openTab(name) {
     button.tabIndex = on ? 0 : -1;
     if (panel) panel.hidden = !on;
   }
-  if (name === TABS[0]) WDW.showBest();
+  if (name === TABS[0]) WDW.showOverview();
   // These are only worked out when they are looked at (week.js, worn.js).
   if (name === 'week') WDW.showWeek();
   if (name === 'worn') WDW.showWorn();
@@ -578,7 +578,7 @@ function paint(raids, prices, { whose, asks, notes, only, all, every, needs }, w
   WDW.giveWorn({ box: worn, raids: every });
   WDW.giveWeek({ box: week, raids: every, needs, asks: (some) => asking(shownGuild, some) });
   $('guild').replaceChildren(titled(whose, every, figures),
-    panel('sums', ...WDW.overview(every), WDW.section('Consumes', '', el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...rates))), ...warned,
+    panel('sums', ...WDW.overview(every, needs), WDW.section('Consumes', '', el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...rates))), ...warned,
       // The box says already that some lack a log.
       ...notes.filter((note) => !(warned.length && note.matches('.uncounted'))), used, raiders,
       el('p', 'note', WDW.finePrint(WDW.priceLine(), [...words, WDW.unpriced(unknown)]))),

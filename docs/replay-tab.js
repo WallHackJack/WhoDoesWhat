@@ -276,10 +276,26 @@ const USED = {
   "Invulnerability": ['inv_potion_62', '#e0c04a'],
   "Elixir of the Sages": ['inv_potion_165', '#7aa8e0'],
 };
+// A pull as the player wants it, with its pictures: `kept` is what replays.js read of it.
+WDW.pullToPlay = function (result, pull, kept) {
+  const { id, c, room } = WDW.REPLAYS[pull.enc], root = new URL('.', document.baseURI).href;
+  const got = WDW.wholeReplay(kept, { id, name: pull.boss, kill: pull.kill, c, room, where: `${WDW.raidName({ zone: result.zone })}, ${new Date(pull.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })}` }, pull.detail ? pull.detail.spells : {}, pull.detail ? pull.detail.casts : []);
+  const icons = {}, files = [], fileAt = new Map();
+  // A Subtlety rogue's Vanish has its square in a fight where it was never pressed too (spec-rogue.js).
+  const shown = got.raid.some((r) => r.cls === 'Rogue' && r.spec === 'Subtlety') ? ['Vanish'] : [];
+  for (const name of new Set([...got.auras.map((a) => a[1]), ...got.casts.map((a) => a[2]), ...got.press.map((p) => p[3]), ...got.spells, ...shown])) {
+    const number = USED[name] ? 0 : WDW.spellNumber(name), file = USED[name] ? `art/icons/${USED[name][0]}.webp` : number ? `art/spells/${number}.webp` : '';
+    if (!file) continue;
+    if (!fileAt.has(file)) { fileAt.set(file, files.length); files.push(root + file); }
+    icons[name] = [fileAt.get(file), USED[name] ? USED[name][1] : WDW.spellHue(name) || '#8b95a6'];
+  }
+  return { pull: Object.assign(got, { icons, rows: Math.max(1, Math.ceil(files.length / 16)) }), pictures: files, face: root + WDW.bossFace(pull.enc),
+    faces: Object.fromEntries(got.raid.map((r) => [r.icon, `${root}art/icons/${r.icon}.webp`])) };
+};
 WDW.replayPull = function (from) {
   if (!frame || from !== frame.contentWindow) throw new Error('not the one on the page');
-  const { pull, keep, shown: { all, result } } = playing, { id, c, room } = WDW.REPLAYS[pull.enc], root = new URL('.', document.baseURI).href;
-  const got = WDW.wholeReplay(all[WDW.pullKey(pull)], { id, name: pull.boss, kill: pull.kill, c, room, where: `${WDW.raidName({ zone: result.zone })}, ${new Date(pull.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })}` }, pull.detail ? pull.detail.spells : {}, pull.detail ? pull.detail.casts : []);
+  const { pull, keep, shown: { all, result } } = playing, root = new URL('.', document.baseURI).href;
+  const ready = WDW.pullToPlay(result, pull, all[WDW.pullKey(pull)]), got = ready.pull;
   // What only the raid itself can tell. The replay does without it too.
   got.take = result.pulls.filter((p) => p.enc === pull.enc && p.at <= pull.at).length; // the intro says "(Take 2)" from the second pull of a boss on
   try { if (pull.detail) got.marks = WDW.marksFor(pull.detail, got.raid); } catch (e) { console.error('No Death Marks for the replay', e); }
@@ -296,16 +312,6 @@ WDW.replayPull = function (from) {
       }
     }
   } catch (e) { console.error('No races for the replay', e); }
-  const icons = {}, files = [], fileAt = new Map();
-  // A Subtlety rogue's Vanish has its square in a fight where it was never pressed too (spec-rogue.js).
-  const shown = got.raid.some((r) => r.cls === 'Rogue' && r.spec === 'Subtlety') ? ['Vanish'] : [];
-  for (const name of new Set([...got.auras.map((a) => a[1]), ...got.casts.map((a) => a[2]), ...got.press.map((p) => p[3]), ...got.spells, ...shown])) {
-    const number = USED[name] ? 0 : WDW.spellNumber(name), file = USED[name] ? `art/icons/${USED[name][0]}.webp` : number ? `art/spells/${number}.webp` : '';
-    if (!file) continue;
-    if (!fileAt.has(file)) { fileAt.set(file, files.length); files.push(root + file); }
-    icons[name] = [fileAt.get(file), USED[name] ? USED[name][1] : WDW.spellHue(name) || '#8b95a6'];
-  }
-  return { pull: { ...got, icons, rows: Math.max(1, Math.ceil(files.length / 16)) }, pictures: files, face: root + WDW.bossFace(pull.enc),
-    keep, grades: gradesIn(pull, got.raid), faces: Object.fromEntries(got.raid.map((r) => [r.icon, `${root}art/icons/${r.icon}.webp`])) };
+  return { ...ready, keep, grades: gradesIn(pull, got.raid) };
 };
 })(globalThis.WDW = globalThis.WDW || {});

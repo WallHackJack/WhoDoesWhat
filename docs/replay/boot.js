@@ -8,7 +8,7 @@
 // With `show` (`show=3d` for 3D) it is the moving background of the front page (../front.js) instead:
 // only the fight, nothing to press, and it waits for the page to start it. With `bar` too it is the
 // front page's beat bar: the fight dimmed behind it, and `REPLAY.show` shuts the bar down and boots it
-// up again with another raider.
+// up again with another raider. A frame with a `pull` of its own gives that (../live.js).
 globalThis.REPLAY = globalThis.REPLAY || {};
 (async () => {
   'use strict';
@@ -28,7 +28,7 @@ globalThis.REPLAY = globalThis.REPLAY || {};
   try {
     if (parent === window || !/^[a-z-]+$/.test(fight)) { parent === window && location.replace('../'); return; }
     await load('util.js');
-    const { pull, pictures, face, faces, keep, grades, low } = await (show ? parent.WDW.showPull(fight, bar) : parent.WDW.replayPull(window)), own = {};
+    const { pull, pictures, face, faces, keep, grades, low } = await (frameElement.pull ? frameElement.pull() : show ? parent.WDW.showPull(fight, bar) : parent.WDW.replayPull(window)), own = {};
     // The parts about one raider's play aren't seen there.
     R.load = show ? (src) => (bar ? /^(meter|deaths|finale|warn|tips)\b/ : /^(spec|moments?|meter|deaths|finale|warn|tips)\b/).test(src) ? Promise.resolve() : load(src) : load;
     R.pull = pull;
