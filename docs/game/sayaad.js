@@ -9,8 +9,11 @@
 //   For whoever plays a tank: both hit about every 1.6 to 2 seconds, 600 to 780 after a tank's armor. Ravish every 11 to 15 seconds, tank only, Physical, 5,980 to 7,800 before armor, about 2,500 after. No stacks of anything, and nobody swapped. Tanks are never charmed.
 //   Love Crazed: faster and harder on the tanks while the two are close together. The log's hits on the tanks have it in them already.
 // Guesses: how the raid's stuns fall, a bit more than one raider in five the player for the marks (YOU), all places of the practice pull, stuns and roots last half as long each time.
+// Before Blizzard's cuts (the pre-nerf twin, FIRST below). Measured in a kill of Dec 15 2026 on Warcraft Logs, after the first cut and before the big one: Ravish 11,450, Passion Nova 1,489, Out With a Bang 2,605, blows 1.67 times today's, the circles and every timer as today.
+//   Worked out from Blizzard's notes: health (40% was cut off), another quarter of the blows (cut on Dec 10), and charmed raiders with three times their health instead of two and a half.
 (function (G) {
 'use strict';
+const NOW = { max: 582991, blow: 2250, ravish: 7000, nova: 1191, bang: 1823, charm: 2.5 }, FIRST = { max: 971652, blow: 5000, ravish: 10770, nova: 1489, bang: 2605, charm: 3 }, nums = () => (G.boss && G.boss.early ? FIRST : NOW);
 const PI = Math.PI, ENC = 3485, FUSE = 6, WIDE = 10, BURN = 732, NOVA = 30, PACE = 3.5, HEART = 6, YOU = .25, BANG = 30.4, CHARM = 40.1;
 const ART = { 'Out With a Bang': 1292406, 'Wicked Discharge': 1292412, 'Primal Attraction': 1292376, 'Heartbreak': 1308991, 'Passion Nova': 1293180, 'Ravish': 1292465 }, NAME = ['Darlissa', 'Ravus'], parts = () => REPLAY.fight.parts;
 const OWN = /^(Melee|Ravish|Passion Nova|Out With a Bang|Wicked Discharge|Heartbreak)$/;
@@ -18,7 +21,7 @@ const OWN = /^(Melee|Ravish|Passion Nova|Out With a Bang|Wicked Discharge|Heartb
 const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind': 8, 'Bash': 4, 'Pounce': 3, 'Entangling Roots': 8, 'Frost Nova': 8, 'Intercept': 3, 'Charge': 1, 'Concussion Blow': 5, 'Freezing Trap': 6 }, SLOWS = /^(Hamstring|Cone of Cold|Frostbolt|Piercing Howl|Thunder Clap|Slow)$/;
 
 (G.BOSSES = G.BOSSES || {}).sayaad = {
-  tank: { blows: { Darlissa: { every: 1.8, n: 2250 }, Ravus: { every: 1.8, n: 2250 } }, slams: { Ravish: { by: 'Darlissa', every: 13, n: 7000, first: 8 }, 'Ravish of Ravus': { name: 'Ravish', by: 'Ravus', every: 13, n: 7000, first: 14 } }, magic: /Nova|Bang|Discharge/, heal: 1.4 },
+  tank: { blows: { Darlissa: { every: 1.8, n: NOW.blow }, Ravus: { every: 1.8, n: NOW.blow } }, slams: { Ravish: { by: 'Darlissa', every: 13, n: NOW.ravish, first: 8 }, 'Ravish of Ravus': { name: 'Ravish', by: 'Ravus', every: 13, n: NOW.ravish, first: 14 } }, magic: /Nova|Bang|Discharge/, heal: 1.4 },
   enc: ENC, id: 'sayaad', name: 'Torment of the Sayaad', raid: 'Barrow Deeps', files: [], reach: 7, stands: [-9.7, 14.7], pair: true, start: 7,
   from: { 'Out With a Bang': 'The Sayaad', 'Passion Nova': 'The Sayaad', 'Wicked Discharge': 'The Sayaad' },
   colors: { 'Passion Nova': '#ff4f9a', 'Primal Attraction': '#ff8ad0', 'Ravish': '#ff3b5f' }, art: ART, dark: /^(Out With a Bang|Wicked Discharge|Passion Nova)$/,
@@ -40,32 +43,33 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
     });
     const main = { Mage: 'Arcane Blast', Warlock: 'Shadow Bolt', Hunter: 'Auto Shot', Priest: 'Smite' }, hits = [], casts = [], hurt = [];
     G.CREW.forEach(([cls, , role, dps], i) => { const step = role === 'melee' ? .9 : role === 'tank' ? 1.5 : 1.9, each = (dps || 330) * step; for (let t = 1.5 + i * .13; t < LEN; t += step * (.9 + R.hash(t + i) * .2)) hits.push([t, i, each * (.7 + R.hash(t * 3 + i) * .6), 1, 0, 0, spell(main[cls] || 'Melee'), side(i, role)]); });
-    const all = hits.reduce((s, h) => s + h[2], 0); for (const h of hits) h[2] = Math.round(h[2] * 582991 / all);
+    const all = hits.reduce((s, h) => s + h[2], 0); for (const h of hits) h[2] = Math.round(h[2] * NOW.max / all);
     novas.forEach((l, u) => { for (const t of l) casts.push([t - 2, 'start', 'Passion Nova', u, null], [t, 'done', 'Passion Nova', u, null]); }); tears.forEach((l, u) => { for (const t of l) { casts.push([t, 'done', 'Ravish', u, u]); hurt.push([t, u, 1500 + 500 * R.hash(t), spell('Ravish'), 0, u]); } });
     for (const l of novas) for (const t of l) G.CREW.forEach((_, i) => { if (i > 1 || R.hash(t) < .5) hurt.push([t, i, 800 + 260 * R.hash(t + i), spell('Passion Nova'), 0, l === novas[1] ? 1 : 0]); }); // for the other healers to reckon with
     for (let t = 2; t < LEN; t += 3.4) for (const u of [0, 1]) hurt.push([t + u * 1.5, u, 480 + 240 * R.hash(t + u), 0, 0, u]); // what is left of them after dodges, parries and shields: about 170 a second each, as in the logs
     const auras = [...beat(15.8, BANG).flatMap((t) => [0, 1].map((u) => [2 + Math.floor(R.hash(t + u) * 8), 'Out With a Bang', t, t + FUSE, 0, -1 - u, []])), ...beat(25.6, CHARM).flatMap((t) => [0, 1].map((u) => [u ? 2 : 3, 'Primal Attraction', t, t + 11, 0, -1 - u, []]))];
     for (const a of auras) if (a[5] === -1 || a[5] === -2) casts.push([a[2], 'done', a[1], -1 - a[5], a[0]]); casts.sort((a, b) => a[0] - b[0]); hurt.sort((a, b) => a[0] - b[0]);
-    return { id: 'sayaad', name: 'Torment of the Sayaad', where: '', kill: true, len: LEN, c, room, units: AT.map((q, i) => ({ name: NAME[i], max: 582991, from: 0, to: LEN, died: true, at: still(q) })), raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras };
+    return { id: 'sayaad', name: 'Torment of the Sayaad', where: '', kill: true, len: LEN, c, room, units: AT.map((q, i) => ({ name: NAME[i], max: NOW.max, from: 0, to: LEN, died: true, at: still(q) })), raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras };
   },
 
   // A slow kill: the last minute again. Marks and charms don't come again that way, they go on by their own clock.
   lap(P, end) { return { from: Math.max(5, end - 60), gap: 2 }; },
   prepare({ P, D, plan, LEN, MORE, again, wrong, name }) {
-    plan.hurt = wrong.filter((h) => OWN.test(name(h)) && (h[5] === 0 || h[5] === 1)); // not what the raid did to its own while they were charmed
+    if (G.boss.early) G.sorer(plan, P, { Melee: FIRST.blow / NOW.blow, Ravish: FIRST.ravish / NOW.ravish, 'Passion Nova': FIRST.nova / NOW.nova, 'Out With a Bang': FIRST.bang / NOW.bang });
+    plan.hurt = plan.hurt.filter((h) => OWN.test(name(h)) && (h[5] === 0 || h[5] === 1)); // not what the raid did to its own while they were charmed
     D.units = P.units.map((u, i) => (i < 2 ? { ...u, from: -99, to: LEN + MORE, died: false, at: again(u.at, true) } : { ...u, name: 'left out', hide: true })); for (let i = 0; i < 2; i++) D.units.push({ live: true, name: 'Charmed', max: 8000 });
     // one health for both
     plan.total = plan.pool[0] + plan.pool[1]; plan.pool[0] = plan.pool[1] = plan.total; D.units[0].max = D.units[1].max = plan.total; plan.made = P.raid.every((r) => r.made);
     const rows = (n, each) => { const l = P.auras.filter((a) => a[1] === n && a[0] >= 0 && a[2] < LEN - 1).sort((a, b) => a[2] - b[2]).map((a) => ({ t: a[2], to: a[3], who: a[0], u: -1 - a[5] === 1 ? 1 : 0 })), last = l.length ? l[l.length - 1].t : n === 'Out With a Bang' ? 15.8 - each : 25.6 - each; for (let t = last + each; t < LEN + MORE; t += each) l.push({ t, who: -1, u: 0 }, { t, who: -1, u: 1 }); return l; };
     plan.bangs = rows('Out With a Bang', BANG); plan.charms = rows('Primal Attraction', CHARM); for (const q of plan.charms) q.bad = wrong.some((h) => name(h) === 'Heartbreak' && h[1] === q.who && Math.abs(h[0] - q.to) < 1.5);
     // The log counts the health they had while charmed as their own
-    D.raid.forEach((r, i) => { if (r.max > 9500 && r.role !== 'tank' && i !== plan.me && P.auras.some((q) => q[0] === i && q[1] === 'Primal Attraction')) r.max = Math.round(r.max / 2.5); });
+    D.raid.forEach((r, i) => { if (r.max > 9500 && r.role !== 'tank' && i !== plan.me && P.auras.some((q) => q[0] === i && q[1] === 'Primal Attraction')) r.max = Math.round(r.max / (G.boss.early && !G.milder(P) ? FIRST : NOW).charm); });
     const did = P.raid.map(() => 0); for (const h of plan.hits) if (h[0] < LEN) did[h[1]] += h[2] / LEN; plan.rate = did.map((n) => REPLAY.cl(n, 400, 1000));
     D.auras = P.auras.filter((a) => a[1] === 'Love Crazed'); return /^$/;
   },
 
   sim(g, { wound, wrong, near, living, pos, tell, any, roll }) {
-    const R = REPLAY, { cl } = R, { F, plan, me } = g, { units, raid } = F, L = parts(), shells = units.filter((u) => u.live), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .72 + Math.random() * .2, dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead);
+    const N = nums(), R = REPLAY, { cl } = R, { F, plan, me } = g, { units, raid } = F, L = parts(), shells = units.filter((u) => u.live), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .72 + Math.random() * .2, dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead);
     const X = L.hall.map((p) => p[0]), Z = L.hall.map((p) => p[1]), W = [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)], novas = [0, 1].flatMap((u) => F.done('Passion Nova', u).map((t) => ({ u, t }))).sort((a, b) => a.t - b.t);
     let bang = 0, charm = 0, nova = 0, warned = 0, main = 0, shift = [], calls = [];
     const at = (u) => (u ? units[1].spot || F.at(units[1].g, g.t) : g.boss), home = (u, t) => g.base(t, u); // where the log (or whoever plays the tank) has them
@@ -85,8 +89,8 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
       if (!q.own) { const to = corner(who), m = g.mates[who]; if (to) { q.goal = to; m.lure = { q: to, to: q.t }; } }
     }
     function burst(q, t) {
-      const p = pos(q.who); Object.assign(q, { x: p.x, z: p.z, went: true, next: t + 1.5 }); if (dead(q.who)) { q.t = t; } else hits(q.who, 1823 * soak(), 'Out With a Bang'); let n = 0;
-      for (const i of living()) if (i !== q.who && near(pos(i), q, WIDE) && !charmed(i)) { n++; hits(i, 1823 * soak(), 'Out With a Bang'); }
+      const p = pos(q.who); Object.assign(q, { x: p.x, z: p.z, went: true, next: t + 1.5 }); if (dead(q.who)) { q.t = t; } else hits(q.who, N.bang * soak(), 'Out With a Bang'); let n = 0;
+      for (const i of living()) if (i !== q.who && near(pos(i), q, WIDE) && !charmed(i)) { n++; hits(i, N.bang * soak(), 'Out With a Bang'); }
       q.clean = !n && [0, 1].every((u) => dist(at(u), q) > WIDE + 1); g.shake = { at: g.now, k: q.who === me ? .5 : .25 }; if (q.who !== me) { const m = g.mates[q.who]; m.lure = null; m.root = -99; }
       if (!q.own) for (const u of [0, 1]) if (dist(at(u), q) < WIDE + 2) dodge(u, t);
     }
@@ -104,7 +108,7 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
       const b = at(row.u), G0 = shells.find((s) => !L.charms.some((q) => q.G === s && q.to > 1e8)), l = g.targets().filter((i) => raid[i].role !== 'tank' && !charmed(i) && !carrying(i)).sort((p, q) => dist(pos(q), b) - dist(pos(p), b)); if (!G0 || !l.length) return;
       const own = !g.random && row.who !== me && l.includes(row.who) && l[0] !== me && dist(pos(row.who), b) > 16 ? row.who : l[l.length > 2 && Math.random() < .2 ? 1 : 0], who = own, d = dist(pos(who), b), slack = Math.max(.2, (d - HEART) / PACE - .8);
       const q = { who, u: row.u, from: t, to: 1e9, G: G0, hold: 0, slow: 0, stuns: 0, mine: 0, next: t + 1, bad: who !== me && !g.flawless && (g.random ? Math.random() < .2 : row.bad && who === row.who) }; q.wait = q.bad ? 7 : g.flawless ? 1 : 1.5 + Math.random() * 2.5; q.stun = q.bad ? 1e9 : t + Math.min(slack, q.wait + Math.random());
-      const need = Math.round(raid[who].max * 1.25), p = pos(who); G0.name = who === me ? 'You' : raid[who].name; plan.pool[G0.i] = G0.max = need; L.charms.push(q); g.spawn(G0, { x: p.x, z: p.z, f: p.f }); q.cut = helpers(q); if (g.H && who !== me) g.on[who] = {};
+      const need = Math.round(raid[who].max * N.charm / 2), p = pos(who); G0.name = who === me ? 'You' : raid[who].name; plan.pool[G0.i] = G0.max = need; L.charms.push(q); g.spawn(G0, { x: p.x, z: p.z, f: p.f }); q.cut = helpers(q); if (g.H && who !== me) g.on[who] = {};
       if (who === me) { const P = g.P; P.held = { to: 1e9, y: 0, why: `You are charmed by ${NAME[q.u]}` }; P.hp = P.max; P.pushed = P.run = null; P.ills['Primal Attraction'] = { from: t, to: 1e9, art: ART['Primal Attraction'], bare: true }; } else { const m = g.mates[who]; m.root = 1e9; m.lure = m.fly = null; tell({ mate: who, word: 'Charmed', name: 'Primal Attraction', big: true }); }
       calls.push({ who, u: q.u, t });
     }
@@ -134,7 +138,7 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
       for (; bang < plan.bangs.length && plan.bangs[bang].t <= t; bang++) mark(plan.bangs[bang], t); for (; charm < plan.charms.length && plan.charms[charm].t <= t; charm++) take(plan.charms[charm], t);
       circles(t); for (const q of L.charms) walk(q, t);
       for (; warned < novas.length && novas[warned].t - 2 <= t; warned++) { const n = novas[warned]; if (dist(g.P, at(n.u)) < NOVA && !charmed(me)) { n.hit = false; g.asked('Passion Nova', { to: n.t + .1, by: [], ok: () => (n.hit ? null : true) }); } }
-      for (; nova < novas.length && novas[nova].t <= t; nova++) { const n = novas[nova], b = at(n.u); g.shake = { at: g.now, k: .3 }; for (const i of living()) if (near(pos(i), b, NOVA) && !charmed(i)) { if (i === me) n.hit = true; hits(i, 1191 * soak(), 'Passion Nova'); } }
+      for (; nova < novas.length && novas[nova].t <= t; nova++) { const n = novas[nova], b = at(n.u); g.shake = { at: g.now, k: .3 }; for (const i of living()) if (near(pos(i), b, NOVA) && !charmed(i)) { if (i === me) n.hit = true; hits(i, N.nova * soak(), 'Passion Nova'); } }
     }
     function dangers(t) {
       const l = L.bangs.map((q) => (q.went ? { q, r: WIDE + .8, bad: [], anyhow: true, dare: { soak: 732 } } : { q: pos(q.who), r: WIDE + 2, bad: [q.who] }));
@@ -170,4 +174,6 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
     return { draw, reach };
   },
 };
+{ const T = G.BOSSES.sayaad.tank, hit = (o, n) => Object.fromEntries(Object.entries(o).map(([k, q]) => [k, { ...q, n }]));
+  G.twin('sayaad', { stout: [NOW.max, FIRST.max], tank: { ...T, blows: hit(T.blows, FIRST.blow), slams: hit(T.slams, FIRST.ravish) } }); }
 })(globalThis.GAME = globalThis.GAME || {});
