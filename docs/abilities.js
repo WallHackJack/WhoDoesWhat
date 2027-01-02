@@ -1,7 +1,8 @@
 // What the game says about each ability, read in game on Dec 29 2026 with /jtgrab text on a
 // level 60 rogue, by the ability's name as the combat log has it. Numbers that grow with
 // gear are that character's. Eureka! is worded for every class, and the game has no text
-// for Leader of the Pack.
+// for Leader of the Pack. Insect Swarm was read at Rank 1 (123); 261 is Rank 5 worked out for
+// the same character: 186 and 94.8% of 79 spell power.
 (function (WDW) {
 'use strict';
 
@@ -301,7 +302,7 @@ WDW.ABILITIES = {
   "Inner Fire": "A burst of Holy energy fills the caster, increasing armor by 1,395. Each melee or ranged damage hit against the priest will remove one charge. Lasts 10 min or until 20 charges are used.",
   "Inner Focus": "When activated, reduces the Mana cost of your next spell by 100% and increases its critical effect chance by 25% if it is a non-periodic spell and capable of a critical effect.",
   "Innervate": "Increases the target's Mana regeneration by 400% and allows 100% of the target's Mana regeneration to continue while casting. Lasts 20 sec.",
-  "Insect Swarm": "The enemy target is swarmed by insects, decreasing their chance to hit with attacks by 2% and causing 123 Nature damage over 12 sec.",
+  "Insect Swarm": "The enemy target is swarmed by insects, decreasing their chance to hit with attacks by 2% and causing 261 Nature damage over 12 sec.",
   "Instant Poison VI": "Coats a weapon with poison that lasts for 30 minutes.\nEach strike has a 20% chance of poisoning the enemy which instantly inflicts 91 to 121 Nature damage. 250 charges.",
   "Intercept": "Charge an enemy, causing 66 damage and stunning it for 3 sec.",
   "Intimidating Shout": "The warrior shouts, causing the targeted enemy to cower in fear. Up to 5 enemies within 8 yds will flee in fear. Lasts 8 sec.",

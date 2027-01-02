@@ -225,9 +225,9 @@ const parts = () => REPLAY.fight.parts, turnOf = (k) => k % 3;
     const order = raid.map((_, i) => all.filter((k) => role(k) === role(i) && k < i).length), onHost = raid.map((_, i) => role(i) === 'ranged' ? order[i] % 2 === 1 : role(i) === 'melee' ? order[i] % 3 === 1 : false);
     const aims = (i) => { const l = up(); if (l.length && (onHost[i] || role(i) === 'tank' && i === spare())) { const arch = l.filter((u) => u.name === 'Archer'), close = l.filter((u) => u.name !== 'Archer'); return ((role(i) === 'ranged' ? arch[0] || close[0] : close[0] || arch[0])).i; } const u = main(); return here(u) ? u : -1; };
     const dangers = (t) => {
-      const l = []; for (const q of L.patches) if (t - q.t < 10.5) l.push({ q, r: FIRE + 1.1, bad: [], anyhow: true, cross: true });
+      const l = []; for (const q of L.patches) if (t - q.t < 10.5) l.push({ q, r: FIRE + 1.1, bad: [], anyhow: true, cross: true, dare: { soak: 900, every: 1, by: 'Fel Fire', r: FIRE } });
       for (const q of g.rolls) if (!q.gone && t > q.s + .35) l.push({ from: (x, z) => { const c = Math.cos(q.a), s = -Math.sin(q.a), on = cl((x - q.x) * c + (z - q.z) * s, q.at ? q.at.d - 4 : 0, FAR); return { x: q.x + c * on, z: q.z + s * on }; }, r: ROLL + 1.3, bad: [], anyhow: true });
-      if (meta && here(V) && t > meta.t - 1) { const i = holder(V); if (i >= 0) l.push({ q: pos(i), r: CHAOS + 1, bad: tanks }); } for (const q of g.orbs) if (!q.hit) l.push({ q, r: ORB + .8, bad: [] });
+      if (meta && here(V) && t > meta.t - 1) { const i = holder(V); if (i >= 0) l.push({ q: pos(i), r: CHAOS + 1, bad: tanks }); } for (const q of g.orbs) if (!q.hit) l.push({ q, r: ORB + .8, bad: [], dare: { at: q.t } });
       for (const q of g.chain) if (q.on && !q.done && !dead(q.who)) l.push({ q: pos(q.who), r: BLOOM + .6, bad: [q.who, ...tanks] }); for (const q of L.kindled) if (t < q.to && !dead(q.who)) l.push({ q: pos(q.who), r: KINDLE + .6, bad: [q.who, ...tanks] }); return l;
     }, tanks = all.filter((i) => role(i) === 'tank');
     const keep = (x, z, m) => { for (const [a, b, r] of POSTS) { const d = Math.hypot(x - a, z - b); if (d < r) { x = a + (x - a) * r / (d || 1); z = b + (z - b) * r / (d || 1); } } return [cl(x, WALLS[0] + m, WALLS[1] - m), cl(z, WALLS[2] + m, WALLS[3] - m)]; };

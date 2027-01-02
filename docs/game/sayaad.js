@@ -136,7 +136,7 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
       for (; nova < novas.length && novas[nova].t <= t; nova++) { const n = novas[nova], b = at(n.u); g.shake = { at: g.now, k: .3 }; for (const i of living()) if (near(pos(i), b, NOVA) && !charmed(i)) { if (i === me) n.hit = true; hits(i, 1191 * soak(), 'Passion Nova'); } }
     }
     function dangers(t) {
-      const l = L.bangs.map((q) => (q.went ? { q, r: WIDE + .8, bad: [], anyhow: true } : { q: pos(q.who), r: WIDE + 2, bad: [q.who] }));
+      const l = L.bangs.map((q) => (q.went ? { q, r: WIDE + .8, bad: [], anyhow: true, dare: { soak: 732 } } : { q: pos(q.who), r: WIDE + 2, bad: [q.who] }));
       for (const q of L.charms) if (q.to > 1e8 && t > q.from + q.wait - 1 && !L.bangs.some((b) => b.went && dist(b, q.G.spot) < WIDE + 3)) for (const i of q.cut) if (raid[i].role === 'melee') l.push({ q: q.G.spot, r: 9, bad: [i], only: i, anyhow: true });
       shift.forEach((o, u) => { if (o.X || o.Z) for (const m of g.mates) if ((raid[m.i].role === 'tank' || raid[m.i].role === 'melee') && dist(F.at(raid[m.i].g, t), home(u, t)) < 9 && !L.charms.some((q) => q.to > 1e8 && q.cut.includes(m.i))) l.push({ q: at(u), r: 13, bad: [m.i], only: m.i, anyhow: true }); }); return l;
     }

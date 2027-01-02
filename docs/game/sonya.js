@@ -8,7 +8,7 @@
 // More that it can have: first = the enemy they start beside and target (0), pair: true = more than one boss, each with its own casts (unit: in casts()). sim() can give back beaten() = the fight is won, next(u) = the target after u is gone,
 // tank: { blows ... } = who hits a player who tanks and how hard; with it goes what tank.js says at its top. g.tank is null for everybody else. Take F.at(boss.g, t) through g.base(t), and whom he is on from g.holder(u).
 //   lead = seconds before the fight starts (3 if left out). trim(P) = the pull with its first seconds cut off, for a boss whose fight begins later than the log.
-//   In sim(): march(t) = { x, z, f } while t < 0: the game runs the player in, their keys work from 0 on. whence(i, t) = where raider i is while t < 0 (the replay knows places from -1 on only). onyxia.js has all of these.
+//   In sim(): march(t) = { x, z, f } while t < 0: the game runs the player in, their keys work from 0 on. whence(i, t) = where raider i is while t < 0 (the replay knows places from -1 on only). onyxia.js has all of these; every boss without a march() gets the run in of rollout.js. enter = [x, z] where the raid comes in, for a boss that isn't in the list there.
 //   home = the folder of its model.js and fight.js if it is none of the replays', face = its picture then, seat() = whose place the player takes, so that the opening screen doesn't ask, go = what the start button says. endless, given(u), life(u), starts(ability), again(): one fight after another without an end, dummies.js.
 //   finale: true = view().draw goes on after the win instead of fading out, for a boss with an ending of its own.
 //   hurry() = how much quicker the player casts and swings (1.3 = by 30%), free() = nothing they press costs anything: their bar overflows with violet light. An entry of P.ills with n is a debuff that stacks, its number stands large beside that bar.
@@ -162,8 +162,8 @@ const BLAST = 10, POOL = 7.25 /* 5.8 in the logs; the player wanted them a quart
     }
 
     function dangers(t) {
-      const bad = []; for (const q of g.barrages) if (q.set && t < q.t) bad.push({ q, r: BLAST + 1.5, bad: q.bad, anyhow: q.moved }); else if (q.hit) bad.push({ q, r: POOL + .7, bad: [], anyhow: true, cross: true });
-      for (const q of g.fans) if (q.set && !q.off && t < q.t) bad.push({ q, r: FAN + 1, bad: q.bad, anyhow: q.moved }); for (const q of g.calls) if (q.set && t < q.e) bad.push({ q, r: BEAM + 2.5, bad: q.bad, soft: t < q.s });
+      const bad = []; for (const q of g.barrages) if (q.set && t < q.t) bad.push({ q, r: BLAST + 1.5, bad: q.bad, anyhow: q.moved, dare: { at: q.t } }); else if (q.hit) bad.push({ q, r: POOL + .7, bad: [], anyhow: true, cross: true, dare: { soak: 515, ...(flawless && { every: 1, by: 'Shadow Pool', r: POOL }) } });
+      for (const q of g.fans) if (q.set && !q.off && t < q.t) bad.push({ q, r: FAN + 1, bad: q.bad, anyhow: q.moved, dare: { at: q.t } }); for (const q of g.calls) if (q.set && t < q.e) bad.push({ q, r: BEAM + 2.5, bad: q.bad, soft: t < q.s, dare: { at: q.s } });
       return bad;
     }
     // The platform has a rim; who isn't the player (l = where the log has them) may be past it if the log says so. And nobody walks through a statue.
