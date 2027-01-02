@@ -11,7 +11,7 @@ body:not(.whole) #whole-tabs, .whole #tabs, .whole #switch, .whole #counts, .who
 /* A switch at the end of a heading's line. */
 .logs-only { display: flex; align-items: center; gap: 9px; order: 1; width: fit-content; font: 500 14px/1.2 system-ui, sans-serif; color: var(--soft); cursor: pointer; }
 .logs-only:hover, .logs-only:has(:checked) { color: var(--text); }
-.logs-only input { position: relative; width: 36px; height: 20px; margin: 0; appearance: none; background: #ffffff1a; border: 1px solid #6b6654; border-radius: 10px; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.logs-only input { position: relative; width: 36px; height: 20px; margin: 0; appearance: none; background: #ffffff1a; border: 1px solid var(--steel); border-radius: 10px; cursor: pointer; transition: background-color .15s, border-color .15s; }
 .logs-only input::before { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--soft); transition: translate .15s, background-color .15s; }
 .logs-only input:checked { background: #ffd10038; border-color: var(--gold); }
 .logs-only input:checked::before { translate: 16px 0; background: var(--gold); }
@@ -80,7 +80,7 @@ body:not(.whole) #whole-tabs, .whole #tabs, .whole #switch, .whole #counts, .who
 .stat .pieces { border-radius: 0; }
 .tallied .row:first-of-type { grid-template-columns: 204px 122px 98px 262px minmax(0, 1fr); }
 .hourly { font-size: 15px; color: var(--soft); }
-.columns { display: grid; grid-template-columns: 204px 122px 98px 262px minmax(0, 1fr); gap: 12px; align-items: center; margin-bottom: 4px; padding: 7px 10px 7px 12px; font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--text); background: var(--raised); border-bottom: 1px solid #5b5236; }
+.columns { display: grid; grid-template-columns: 204px 122px 98px 262px minmax(0, 1fr); gap: 12px; align-items: center; margin-bottom: 4px; padding: 7px 10px 7px 12px; font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--text); background: var(--raised); border-bottom: 1px solid var(--gilt); }
 .columns > :nth-child(-n+3) { text-align: right; }
 .columns > :first-child, .columns > :last-child { color: var(--soft); font-weight: 500; }
 .columns .tally span { text-align: center; color: var(--shade); }

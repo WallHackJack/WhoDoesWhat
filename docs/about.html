@@ -8,6 +8,7 @@
 <title>About WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="style.css?v=329">
+<link rel="stylesheet" href="front.css?v=329">
 </head>
 <body>
 <header id="top">
@@ -22,70 +23,78 @@
   </div>
 </header>
 <main class="about">
-  <h1>About WhoDoesWhat</h1>
-  <p>A website for looking back at your raid, and a free World of Warcraft addon for buffs, consumables and assignments.</p>
+  <div class="intro">
+    <h1>About WhoDoesWhat</h1>
+    <p>A website that shows how your raid went, and a free World of Warcraft addon that gets it ready for the next one.</p>
+    <p class="links">
+      <a class="button" href="./">Read a combat log</a>
+      <a class="button quiet" href="https://www.curseforge.com/wow/addons/whodoeswhat" target="_blank" rel="noopener noreferrer"><img class="cf" src="curseforge.svg" alt="" width="24" height="24">Get the addon on CurseForge</a>
+      <a class="button quiet" href="https://ko-fi.com/wallhackjack" target="_blank" rel="noopener noreferrer">Donate on Ko-fi</a>
+    </p>
+  </div>
 
-  <p class="links">
-    <a class="button" href="https://www.curseforge.com/wow/addons/whodoeswhat" target="_blank" rel="noopener noreferrer"><img class="cf" src="curseforge.svg" alt="" width="24" height="24">Get the Addon on CurseForge</a>
-    <a class="button quiet" href="https://ko-fi.com/wallhackjack" target="_blank" rel="noopener noreferrer">Donate on Ko-fi</a>
-  </p>
+  <a class="shot" href="art/front/replay.webp" target="_blank" title="Open it larger"><img src="art/front/replay.webp" alt="A boss fight replayed in 3D, with health bars, a damage meter and the casts of the raider being watched" width="1600" height="875" loading="lazy"></a>
 
-  <h2>This Website</h2>
-  <p>It reads a WoW combat log, or a Warcraft Logs report, and shows how each fight was played, what everyone used, and what it cost. Send a report to anyone as a single file that opens in their browser.</p>
-  <p>Combat logs are read in your browser and never uploaded.</p>
-  <p>It can also add up every raid your guild has done: see <a href="#guild">how to compile a full guild's data</a>.</p>
-  <p>Pick your own raiders under <a href="./#characters">Characters</a> to see their grades over time, their best pulls, their gear and what keeps killing them.</p>
+  <section>
+    <h2>Look at your raid</h2>
+    <ol class="steps">
+      <li><b>Record it</b>Tick Advanced Combat Logging in the game's Network options once, then type <code>/combatlog</code> at the start of the raid and again at the end.</li>
+      <li><b>Drop it here</b>Choose the newest <code>WoWCombatLog</code> file from your game's Logs folder on the <a href="./">front page</a>.</li>
+      <li><b>Look around</b>Replays, grades, consumables, stats, enchants and spell ranks each have a tab.</li>
+    </ol>
+    <p class="note">No log of your own? Paste a Warcraft Logs link instead. You need a free account there, and it misses what was used between fights.</p>
+  </section>
 
-  <h2>The Addon</h2>
-  <p>Type <code>/wdw</code> in game to open it. It runs on WoW Forever, Classic Era and TBC Anniversary.</p>
-  <ul>
-    <li><b>Buffs:</b> bars and a grid that show who is missing what, and a checklist for your own flasks, elixirs and food.</li>
-    <li><b>Reports for your guild:</b> import a raid's consumables from this website, and your whole guild can get them in game. Every raid adds to an all-time consumable leaderboard.</li>
-    <li><b>Paladin blessings:</b> a plan worked out from everyone's talents and roles, which works alongside PallyPower.</li>
-    <li><b>Assignments:</b> tanks, crowd control, misdirects, curses and other debuffs, shared with everyone in the raid who has the addon, with a button to whisper them to those who don't.</li>
-  </ul>
-  <p><a href="https://www.youtube.com/watch?v=g-M2CQ5YFB4" target="_blank" rel="noopener noreferrer">Watch the tour on YouTube</a></p>
+  <section id="guild">
+    <h2>Add up your whole guild</h2>
+    <article class="show">
+      <div>
+        <h3>Bring in all your logs at once</h3>
+        <p>Press <b>Mass import</b> on the front page and choose every log you have. Pick the raids to keep and say which guild they were with. Your guild then has its own tab at the top.</p>
+        <p>The same raid never counts twice, whoever's log it came from.</p>
+      </div>
+      <a class="shot" href="art/front/import.webp" target="_blank" title="Open it larger"><img src="art/front/import.webp" alt="A window that lists the raids found in three combat logs, each with a tick and a guild" width="1100" height="909" loading="lazy"></a>
+    </article>
+    <article class="show">
+      <div>
+        <h3>Share it on Discord</h3>
+        <p>On your guild's page, open <b>Options</b> and press <b>Save as a file</b>. Post the file, and whoever opens it can add all its raids to their own list with one button.</p>
+      </div>
+      <a class="shot tall" href="art/front/save.webp" target="_blank" title="Open it larger"><img src="art/front/save.webp" alt="A window that saves six raids as one file and says that it fits in a Discord message" width="992" height="1178" loading="lazy"></a>
+    </article>
+    <div class="aside">
+      <h3>Missing some raids?</h3>
+      <p>Paste their Warcraft Logs links on the front page. Your guild's page then says which raids still need a combat log. Press <b>Add my logs</b>, then <b>Request from someone else</b>, and send that link to your guild. Whoever opens it adds their logs and gets a small file to send back, which you drop on the front page.</p>
+    </div>
+  </section>
 
-  <h2 id="guild">How to Compile a Full Guild's Data</h2>
-  <p>One person lists the guild's raids on this site and sends out a link that asks for the missing combat logs. Everyone who has some adds them and sends back a small file.</p>
-  <h3>List the raids</h3>
-  <ol>
-    <li><b>List every raid.</b> On the <a href="./">front page</a>, paste all your guild's Warcraft Logs links into the <b>Report links</b> box. This shows which raids still need a combat log.</li>
-    <li><b>Add your combat logs.</b> Press <b>Mass import</b> on the start page and choose every <code>WoWCombatLog</code> file in your Logs folder, old ones too. Pick the raids you want and check the guild on the new ones.</li>
-    <li><b>Check the guilds.</b> Raids without one can be marked <b>Ours</b> or <b>Pug</b> under <b>Raids</b>. If those buttons aren't there yet, set the guild on one raid with <b>Edit</b>.</li>
-  </ol>
-  <h3>Ask for the missing logs</h3>
-  <ol>
-    <li><b>Send the link.</b> Open your guild's page, the tab with its name at the top, press <b>Add my logs</b>, then <b>Request from someone else</b>, and paste the link on your guild's Discord. It names the raids that need a combat log and who was in them, so everybody can look for their own name. The same page takes your own logs. Whoever has no log of a raid can read its Warcraft Logs report there with their own client ID, to look at in their own browser.</li>
-    <li><b>Guildmates open it</b> and add all their combat logs at once. The page finds the raids you asked for and gives them a small file to send back to you. Other raids they have are folded away, to add only if they want to.</li>
-    <li><b>Drop their files</b> on the front page, as many as you like. No raid is lost or counted twice.</li>
-  </ol>
-  <h3>Share the result</h3>
-  <p>On your guild's page, choose <b>Options</b> and <b>Save as a file</b>. Give it a name, take every raid or just a month's, and post the <code>.htm</code>. Whoever opens it gets a few numbers and a green button that adds every raid here, in full. Somebody who has the file and adds more logs can choose <b>Save only the raids you added</b> to send those back.</p>
-  <h3>How imports are sorted out</h3>
-  <ul>
-    <li><b>What counts as the same raid:</b> a boss pull in common, within a minute, with at least half the same raiders. Two groups in one night stay two raids.</li>
-    <li><b>Combat logs win:</b> a combat log takes the place of a Warcraft Logs copy, unless it's missing some of the pulls. Then both are kept.</li>
-    <li><b>Fuller copies win:</b> a log of half the night never replaces one of the whole night. Logs split over several files are joined, so add them together.</li>
-    <li><b>Names, guilds and icons stay:</b> what you gave a raid is kept when a better copy comes in, or when you add somebody's guild file.</li>
-    <li><b>Each raid counts once</b> in the guild totals, from the best copy there is. Only the Barrow Deeps, Hyjal Summit and Onyxia's Lair count.</li>
-    <li><b>Warcraft Logs raids are only named in the file,</b> with a link to the report. Their numbers aren't in it, and the file says how many raids its totals cover.</li>
-    <li><b>Every raid from a combat log is in the file in full,</b> with Tempo, Stats and Enchants, and stays that way when you add it to your list. Files saved before December 31, 2026 only had consumables, and adding a newer one upgrades those raids. Discord takes files up to 20 MB without Nitro, which is room for about 45 raids.</li>
-  </ul>
-  <p>If a log was started after the first boss, its raid can stay listed as "Needs a log" too. Remove that entry by hand with the × beside it.</p>
+  <section id="privacy">
+    <h2>Where your data stays</h2>
+    <ul>
+      <li><b>Combat logs are never uploaded.</b> They're read in your browser, on your computer.</li>
+      <li><b>Your raids are kept in this browser only.</b> Clearing its data removes them, so save a file of what you want to keep.</li>
+      <li><b>You choose what to share.</b> A saved file holds its raids with everybody's names. A link that asks for logs holds the raids it asks for and who was in them.</li>
+      <li><b>One number is counted.</b> Each new report adds one to the counter on the front page, kept by <a href="https://v2.jasoncameron.dev/abacus" target="_blank" rel="noopener noreferrer">Abacus</a>. Nothing about your raid goes with it.</li>
+    </ul>
+  </section>
 
-  <h2>Questions and Bugs</h2>
-  <p>Message <b>wallhackjack</b> on Discord, <a href="https://www.curseforge.com/wow/addons/whodoeswhat/comments" target="_blank" rel="noopener noreferrer">leave a comment on the addon's CurseForge page</a>, or <a href="https://github.com/WallHackJack/WhoDoesWhat/issues" target="_blank" rel="noopener noreferrer">report a bug</a>.</p>
+  <section id="addon">
+    <h2>The addon</h2>
+    <p>Type <code>/wdw</code> in game to open it. It runs on WoW Forever, Classic Era and TBC Anniversary.</p>
+    <ul class="cards">
+      <li><b>Buffs</b>Who is missing what, and a checklist for your own flasks, elixirs and food.</li>
+      <li><b>Reports for your guild</b>Bring a raid's consumables in from this site, and your guild sees them in game, with an all-time leaderboard.</li>
+      <li><b>Paladin blessings</b>A plan made from everyone's talents and roles. Works alongside PallyPower.</li>
+      <li><b>Assignments</b>Tanks, crowd control, misdirects and curses, shared with the raid or whispered.</li>
+    </ul>
+    <p><a href="https://www.youtube.com/watch?v=g-M2CQ5YFB4" target="_blank" rel="noopener noreferrer">Watch the tour on YouTube</a></p>
+  </section>
 
-  <h2>About That Counter</h2>
-  <p>The number of reports generated on the front page is kept by <a href="https://v2.jasoncameron.dev/abacus" target="_blank" rel="noopener noreferrer">Abacus</a>, a free counting service. Making a report sends it a plus one, and nothing about your raid.</p>
-  <p>Yes, anyone clever enough to find the address could pump it up to a billion. Please don't. It's one small number and we're fond of it.</p>
-
-  <h2>Support It</h2>
-  <p>WhoDoesWhat is free. If it helps your raid, you can <a href="https://ko-fi.com/wallhackjack" target="_blank" rel="noopener noreferrer">donate on Ko-fi</a>.</p>
-
-  <h2>Who Made What</h2>
-  <p>Made by <b>WallhackJack</b>, with <a href="https://claude.ai" target="_blank" rel="noopener noreferrer">Claude</a>, Anthropic's AI, helping to write the code.</p>
+  <section>
+    <h2>Questions and bugs</h2>
+    <p>Message <b>wallhackjack</b> on Discord, <a href="https://www.curseforge.com/wow/addons/whodoeswhat/comments" target="_blank" rel="noopener noreferrer">leave a comment on CurseForge</a>, or <a href="https://github.com/WallHackJack/WhoDoesWhat/issues" target="_blank" rel="noopener noreferrer">report a bug</a>.</p>
+    <p class="note">Made by <b>WallhackJack</b>, with <a href="https://claude.ai" target="_blank" rel="noopener noreferrer">Claude</a>, Anthropic's AI, helping to write the code. The raiders and the guild in the pictures are made up.</p>
+  </section>
 
   <footer>
     <p>Not affiliated with Warcraft Logs or Blizzard Entertainment. World of Warcraft, its item text and its pictures are © Blizzard Entertainment, Inc.</p>

@@ -1,0 +1,92 @@
+/* The front page: the moving picture on top (front.js), the boxes to read from, and what the site can
+   do. about.html shows its pictures the same way. */
+.loaded #start, .loaded #shows, .wanted #start, .wanted #shows, .shared #start, .shared #shows { display: none; }
+#start { position: relative; isolation: isolate; overflow: hidden; background: #050812; }
+#film { position: absolute; z-index: -2; top: 0; right: 0; width: max(66%, 900px); height: 100%; object-fit: cover; object-position: 50% 42%; }
+/* Navy over it where the words are, and into the page under it. */
+#start::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(#0000 62%, var(--bg)), linear-gradient(90deg, #060914 max(34%, 100% - 900px), #060914d9 46%, #06091433 68%, #0000 85%); }
+.hero { max-width: 1040px; min-height: 430px; margin: 0 auto; padding: 58px 16px 104px; }
+.hero h1 { max-width: 10em; text-wrap: balance; font: 700 56px/1.04 Philosopher, system-ui, sans-serif; text-shadow: 0 2px 0 #000, 0 4px 30px #000; overflow-wrap: anywhere; }
+.hero p { max-width: 30em; margin-top: 14px; font-size: 18px; color: #ccd4e8; text-shadow: 0 1px 3px #000; }
+.hero .ways { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; max-width: none; margin-top: 24px; }
+.hero .ways button { margin: 0; }
+.hero #start-guild:not(.quiet) { padding: 14px 28px; font-size: 23px; border-radius: 6px; }
+.hero .ticker { font-size: 15px; }
+#film-name { position: absolute; right: max(16px, 50% - 504px); bottom: 62px; margin: 0; font-size: 14px; color: #d5dcee; text-align: right; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
+#film-name b { display: block; font: 700 19px/1.2 Philosopher, system-ui, sans-serif; color: var(--gold); }
+#film-name button { padding: 0; font: inherit; color: inherit; text-decoration: underline; text-shadow: inherit; background: none; border: 0; box-shadow: none; }
+/* Their guild, in numbers. */
+#start-sums { display: flex; flex-wrap: wrap; gap: 8px 34px; margin: 18px 0 0; }
+#start-sums div { display: flex; flex-direction: column-reverse; }
+#start-sums dt { font-size: 14px; color: #ccd4e8; text-shadow: 0 1px 2px #000; }
+#start-sums dd { margin: 0; font-size: 34px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; text-shadow: 0 2px 6px #000; }
+#start-sums .raids dd { color: var(--gold); } #start-sums .kills dd { color: var(--kill); } #start-sums .wipes dd { color: var(--wipe); }
+/* The boxes stand over the picture's lower edge. */
+body:not(.loaded):not(.wanted):not(.shared) #start + main { padding-top: 0; }
+body:not(.loaded):not(.wanted) #sources { position: relative; margin-top: -58px; }
+body:not(.loaded) .source { box-shadow: 0 10px 34px #000a; }
+.source { background: linear-gradient(#151d35, var(--panel) 90px); }
+
+/* What the site does, in pictures with made-up raiders. */
+#shows { margin-top: 64px; }
+#shows > h2, .about h2 { font: 700 32px/1.2 Philosopher, system-ui, sans-serif; color: var(--gold); }
+#shows > h2 { text-align: center; }
+.show { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px 36px; align-items: center; margin-top: 44px; }
+.show:nth-of-type(even) > div { order: 1; }
+.show:nth-of-type(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.show.wide, .show.wide:nth-of-type(even) { grid-template-columns: minmax(0, 1fr); margin-top: 26px; }
+.show.wide > div { order: 0; max-width: 44em; margin: 0 auto; text-align: center; }
+.show h3 { margin: 0 0 8px; font: 700 26px/1.2 Philosopher, system-ui, sans-serif; color: #fff; }
+.show p { font-size: 17px; color: #c3cbe0; }
+.show p + p { margin-top: 8px; }
+.shot { display: block; overflow: hidden; border: 1px solid var(--steel); border-radius: 8px; box-shadow: 0 0 0 1px #000, 0 14px 44px #000c, 0 0 60px #2b5bd02e; transition: border-color .15s, box-shadow .15s; }
+.shot img { display: block; width: 100%; height: auto; }
+/* A window taller than it is wide. */
+.shot.tall { max-width: 420px; margin: 0 auto; }
+a.shot:hover { border-color: var(--gold); box-shadow: 0 0 0 1px #000, 0 14px 44px #000c, 0 0 60px #ffd1002e; }
+.to-top { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 52px; }
+.to-top .pick { padding: 14px 30px; font-size: 21px; }
+
+/* The About page. */
+.about .intro { text-align: center; margin: 14px 0 30px; }
+.about .intro h1 { font: 700 46px/1.1 Philosopher, system-ui, sans-serif; }
+.about .intro p { margin: 10px auto 0; max-width: 36em; font-size: 18px; color: #ccd4e8; }
+.about .intro .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: none; margin-top: 22px; }
+.about section { margin-top: 58px; scroll-margin-top: 20px; }
+.about section > h2 { margin-bottom: 14px; }
+.about section > p { margin-top: 12px; }
+.about .show { margin-top: 26px; }
+.about ul { margin: 0; padding-left: 22px; }
+.about li { margin-bottom: 8px; }
+.about :is(.steps, .cards) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 0; list-style: none; }
+.about .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; }
+.about :is(.steps, .cards) li, .aside { margin: 0; padding: 16px 18px 18px; color: #c3cbe0; background: linear-gradient(#151d35, var(--panel) 90px); border: 1px solid var(--line); border-radius: 6px; }
+.about :is(.steps, .cards) b { display: block; margin-bottom: 5px; font: 700 20px/1.25 Philosopher, system-ui, sans-serif; color: #fff; }
+.steps { counter-reset: step; }
+.steps li { counter-increment: step; }
+.steps b::before { content: counter(step) ". "; color: var(--gold); }
+.about .aside { margin-top: 30px; border-left: 3px solid var(--gold); }
+.aside h3 { margin: 0 0 6px; font: 700 20px/1.25 Philosopher, system-ui, sans-serif; color: #fff; }
+
+@media (max-width: 860px) {
+  .show, .show:nth-of-type(even) { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .show:nth-of-type(even) > div { order: 0; }
+  .about :is(.steps, .cards) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  #film { width: 100%; height: 250px; object-position: 50% 40%; }
+  #start::before { height: 250px; background: linear-gradient(#06091400 30%, #060914cc 75%, #060914); }
+  .hero { min-height: 0; padding: 150px 16px 78px; }
+  .hero h1 { font-size: 38px; }
+  .hero p { margin-top: 8px; font-size: 16px; }
+  .hero .ways { margin-top: 16px; }
+  .about .intro h1 { font-size: 34px; }
+  #film-name { top: 10px; right: 12px; bottom: auto; font-size: 12.5px; }
+  #film-name b { font-size: 16px; }
+  #start-sums { gap: 6px 26px; margin-top: 12px; }
+  #start-sums dd { font-size: 27px; }
+  #shows { margin-top: 44px; }
+  .show { margin-top: 32px; }
+  .show h3 { font-size: 23px; }
+  .show p { font-size: 16px; }
+}

@@ -14,8 +14,8 @@
 .week-raid, .week-raider { display: grid; gap: 12px; align-items: center; width: 100%; margin: 0 0 4px; padding: 0 12px 0 0; font: 16px/1.2 system-ui, sans-serif; text-align: center; color: var(--text); background: var(--panel); border: 0; border-radius: 0; box-shadow: none; text-shadow: none; font-variant-numeric: tabular-nums; }
 .week-raid { grid-template-columns: 48px minmax(0, 1fr) 48px 90px 70px 90px 64px 120px; }
 .week-raider { grid-template-columns: 48px minmax(0, 1.1fr) 84px 84px 60px 110px minmax(0, 1fr); min-height: 46px; padding-left: 9px; border-left: 3px solid var(--edge, transparent); }
-:is(button.week-raid, button.week-raider):hover:enabled { background: #1c1f25; color: var(--text); }
-:is(.week-raid, .week-raider).heads { padding-block: 7px; font-size: 14px; font-weight: 600; background: var(--raised); border-bottom: 1px solid #5b5236; }
+:is(button.week-raid, button.week-raider):hover:enabled { background: var(--over); color: var(--text); }
+:is(.week-raid, .week-raider).heads { padding-block: 7px; font-size: 14px; font-weight: 600; background: var(--raised); border-bottom: 1px solid var(--gilt); }
 .week-raider.heads button { margin: 0; font: inherit; color: var(--soft); text-align: inherit; text-decoration: none; }
 .week-raider.heads button:nth-child(2), .week-raider.heads button:last-child { text-align: left; }
 .week-raider.heads button:nth-child(6) { text-align: right; }
@@ -43,7 +43,7 @@
 .down-spell { display: grid; grid-template-columns: minmax(0, 200px) 96px 150px minmax(0, 1fr); gap: 12px; align-items: center; min-height: 46px; padding: 5px 12px; border-left: 3px solid var(--gold); }
 .down-spell.bare { border-color: var(--wipe); }
 .down-spell + .down-spell { border-top: 1px solid #ffffff12; }
-.down-raider.heads { font-size: 14px; font-weight: 600; background: var(--raised); border-bottom: 1px solid #5b5236; }
+.down-raider.heads { font-size: 14px; font-weight: 600; background: var(--raised); border-bottom: 1px solid var(--gilt); }
 .down-raider.heads > span { padding-block: 7px; }
 .down-raider.heads .down-spell { min-height: 0; border-color: transparent; }
 .down-spell .spell { display: flex; align-items: center; gap: 9px; min-width: 0; }

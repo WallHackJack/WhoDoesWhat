@@ -1,9 +1,14 @@
-/* The addon's own look: near-black panels, gold headings, green and red results. */
+/* The addon's own palette (Views/Theme.lua): navy surfaces, steel-blue edges, and gold for
+   whatever is picked. Every page of the site takes its colors from here. */
 :root {
   color-scheme: dark;
-  --bg: #0d0e11; --panel: #17191e; --raised: #1f2229; --line: #30343d;
-  --text: #e8e8ea; --soft: #a2a6b0; --gold: #ffd100; --herb: #6f9f4a;
-  --kill: #4dd959; --wipe: #ff5c50; --trash: #80848e;
+  --bg: #060914; --panel: #0e1424; --raised: #18203a; --line: #29345a;
+  --odd: #131a2e; --over: #1a2442; --title: #1a1f30;
+  --steel: #667aa8; --steel-low: #465684; --rim: #b38c2b; --gilt: #66551f;
+  --tab: #121c38; --tab-over: #1c2e5c; --tab-on: #423314;
+  --text: #e8eaf2; --soft: #a3adc8; --gold: #ffd100; --herb: #6f9f4a;
+  --kill: #4dd959; --wipe: #ff5c50; --trash: #7f88a3;
+  --bars: Barlow, "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -12,52 +17,39 @@ html { overflow-anchor: none; scroll-padding-top: var(--bar, 0); }
    names, and Buffs, On-Use and Special. */
 @font-face { font-family: Philosopher; src: url(philosopher.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Philosopher; font-weight: 700; src: url(philosopher-bold.woff2) format("woff2"); font-display: swap; }
+/* The tabs and the site's name in the header bars. */
+@font-face { font-family: Barlow; font-weight: 600; src: url(barlow.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Barlow; font-weight: 600; src: url(barlow-ext.woff2) format("woff2"); font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF; }
 button, #zone, #day, .whose h2, .title h4, .stretch b, .kind > .label, .stats .name { font-family: Philosopher, system-ui, sans-serif; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+body { margin: 0; background: radial-gradient(1100px 620px at 50% 0, #14204a66, transparent) no-repeat, var(--bg); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
 main { max-width: 1040px; margin: 0 auto; padding: 32px 16px 48px; }
 h1, h2, p, ol { margin: 0; }
 h1 { font-size: 30px; line-height: 1.2; color: var(--gold); }
 h2 { font-size: 18px; line-height: 1.3; }
 /* The header every page has. It scrolls away, so that only the bar under it takes up room. */
-#top { background: linear-gradient(#1a1d23, #121418); border-bottom: 1px solid #000; }
-#top > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 26px; max-width: 1040px; min-height: 58px; margin: 0 auto; padding: 0 16px; }
+#top { background: linear-gradient(#222941, #151a2b); border-bottom: 1px solid var(--rim); box-shadow: inset 0 1px 0 #ffffff14, 0 2px 12px #000a; }
+#top > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; max-width: 1040px; min-height: 58px; margin: 0 auto; padding: 0 16px; }
 /* As wide as the space before the guild's own tabs (totals.css). */
-#home { display: flex; align-items: center; gap: 10px; width: 196px; font: 700 23px/1 Philosopher, system-ui, sans-serif; color: var(--gold); text-decoration: none; }
-#home img { border-radius: 5px; }
+#home { display: flex; align-items: center; gap: 10px; width: 196px; font: 600 24px/1 var(--bars); color: var(--gold); text-decoration: none; text-shadow: 0 1px 2px #000; }
+#home img { border-radius: 5px; box-shadow: 0 0 12px #2f8dff73; }
 #home:hover { color: #fff; }
-#pages { display: flex; align-self: stretch; gap: 2px; }
-#pages a { display: flex; align-items: center; padding: 3px 14px 0; font: 19px/1.2 Philosopher, system-ui, sans-serif; color: var(--text); text-decoration: none; border-bottom: 3px solid transparent; }
-#pages a:hover { background: #ffffff0d; }
-#pages a[aria-current] { color: var(--gold); border-color: var(--gold); }
+/* Tabs as in the addon's window: navy boxes on the bar's lower edge, the open one bronze with a gold line. */
+#pages { display: flex; align-self: flex-end; gap: 3px; }
+#pages a { display: flex; align-items: center; min-height: 40px; padding: 0 17px; font: 600 17.5px/1.2 var(--bars); letter-spacing: .01em; color: #d9deed; text-decoration: none; background: var(--tab); border: 1px solid #2d3b68; border-bottom: 0; border-radius: 4px 4px 0 0; }
+#pages a:hover { color: #fff; background: var(--tab-over); }
+#pages a[aria-current] { color: var(--gold); background: linear-gradient(#55421a, var(--tab-on)); border-color: var(--rim); box-shadow: inset 0 -3px 0 var(--gold); }
 #to-guild { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top-buttons { display: flex; gap: 8px; margin-left: auto; }
-.top-buttons button { margin: 0; font-size: 16px; padding: 4px 12px; white-space: nowrap; }
+.top-buttons button { margin: 0; font: 600 15.5px/1.3 var(--bars); padding: 5px 13px; white-space: nowrap; }
 /* Options are a raid's or the guild's, which have the bar under this. */
 body:has(#bar[hidden]) #export { display: none; }
 /* The start page has the places to read from open already. */
 body:not(.loaded) #new { display: none; }
-#start { display: flex; flex-wrap: wrap; gap: 18px 32px; align-items: center; justify-content: space-between; }
-#start > div { flex: 1 1 360px; }
-#start p { color: var(--soft); max-width: 62ch; margin-top: 6px; }
-#start #start-ways { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0; }
-#start-ways button { margin: 0; }
-#start.known { padding: 26px 28px; background: linear-gradient(100deg, #ffd10024, #ffd10008 50%, transparent 80%), var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: 6px; }
-#start.known h1 { font: 34px/1.15 Philosopher, system-ui, sans-serif; }
-#start.known #start-guild { padding: 15px 28px; font-size: 23px; }
-.known + #wanted + .sources { margin-top: 20px; }
-.guest, .shared .own, .shared .sources, .shared #counts, .shared .top-buttons, .shared #pages, .shared #back, body:not(.wanted) #wanted, .loaded #wanted, .wanted .sources, .wanted #start, .wanted #kept-here { display: none; }
+.guest, .shared .own, .shared .sources, .shared #counts, .shared .top-buttons, .shared #pages, .shared #back, body:not(.wanted) #wanted, .loaded #wanted, .wanted .sources, .wanted #kept-here { display: none; }
 .shared .guest { display: block; margin-left: auto; font-size: 14px; }
-.about h2 { margin: 28px 0 8px; font-size: 20px; color: var(--gold); }
-main.about { max-width: 760px; }
-.about ul, .about ol { margin: 10px 0; padding-left: 22px; }
-.about h3 { margin: 18px 0 6px; font-size: 16px; }
-.about li { margin-bottom: 6px; }
-.about p + p { margin-top: 10px; }
-.about .links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
-.button { font: 17px Philosopher, system-ui, sans-serif; color: var(--gold); background: linear-gradient(#7d1210, #4d0806 55%, #650d0a); border: 1px solid #8f8468; border-radius: 4px; box-shadow: 0 0 0 1px #000, inset 0 1px 0 #ffffff26; text-shadow: 1px 1px 0 #000; padding: 7px 16px; text-decoration: none; }
+.button { font: 17px Philosopher, system-ui, sans-serif; color: var(--gold); background: linear-gradient(#7d1210, #4d0806 55%, #650d0a); border: 1px solid var(--rim); border-radius: 4px; box-shadow: 0 0 0 1px #000, inset 0 1px 0 #ffffff26; text-shadow: 1px 1px 0 #000; padding: 7px 16px; text-decoration: none; }
 .button:hover { color: #fff; }
-.button.quiet { color: var(--text); background: var(--raised); border-color: #565b66; }
-.about h1 + p { margin-top: 6px; color: var(--soft); max-width: 62ch; }
+.button.quiet { color: var(--text); background: var(--raised); border-color: var(--steel-low); }
 a { color: var(--gold); }
 code { font-size: .9em; background: var(--raised); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
 .note { color: var(--soft); font-size: 14px; }
@@ -67,7 +59,7 @@ code { font-size: .9em; background: var(--raised); padding: 1px 5px; border-radi
 .source h2 { margin-bottom: 4px; text-align: center; }
 .warn { color: #ffb74d; font-size: 14px; margin-bottom: 14px; }
 .source { display: flex; flex-direction: column; }
-#drop, #wanted-drop { border-style: dashed; }
+#drop, #wanted-drop { border: 1px dashed var(--steel); }
 /* The big buttons: what each box is there for. */
 .here { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: auto 0; padding: 20px 0; color: var(--soft); }
 #report .here { flex-direction: row; justify-content: center; padding: 16px 0 20px; }
@@ -75,7 +67,7 @@ code { font-size: .9em; background: var(--raised); padding: 1px 5px; border-radi
 .here .cog { flex: none; align-self: stretch; display: flex; align-items: center; width: auto; padding: 0 14px; }
 .here .cog::before { width: 28px; height: 28px; }
 .here .cog[hidden] { display: none; }
-.here .pick, .here button { box-sizing: border-box; width: 100%; max-width: 380px; margin: 0; padding: 15px 20px; font: 22px/1.3 Philosopher, system-ui, sans-serif; text-align: center; text-decoration: none; color: var(--gold); background: linear-gradient(#7d1210, #4d0806 55%, #650d0a); border: 1px solid #8f8468; border-radius: 6px; box-shadow: 0 0 0 1px #000, inset 0 1px 0 #ffffff26; text-shadow: 1px 1px 0 #000; }
+.here .pick, .here button { box-sizing: border-box; width: 100%; max-width: 380px; margin: 0; padding: 15px 20px; font: 22px/1.3 Philosopher, system-ui, sans-serif; text-align: center; text-decoration: none; color: var(--gold); background: linear-gradient(#7d1210, #4d0806 55%, #650d0a); border: 1px solid var(--rim); border-radius: 6px; box-shadow: 0 0 0 1px #000, inset 0 1px 0 #ffffff26; text-shadow: 1px 1px 0 #000; }
 .here .pick:hover { color: #fff; background: linear-gradient(#9c1a16, #650c09 55%, #80130f); }
 #wanted-drop .pick { max-width: 480px; padding: 22px 20px; font-size: 27px; }
 .source > .note { margin-bottom: 14px; text-align: center; }
@@ -105,9 +97,9 @@ form textarea { margin-bottom: 12px; }
 .masked:not(:placeholder-shown) { -webkit-text-security: disc; }
 select { width: auto; max-width: 100%; }
 /* The game's red buttons. */
-button { font-size: 17px; color: var(--gold); background: linear-gradient(#7d1210, #4d0806 55%, #650d0a); border: 1px solid #8f8468; border-radius: 4px; box-shadow: 0 0 0 1px #000, inset 0 1px 0 #ffffff26; text-shadow: 1px 1px 0 #000; padding: 7px 16px; cursor: pointer; }
+button { font-size: 17px; color: var(--gold); background: linear-gradient(#7d1210, #4d0806 55%, #650d0a); border: 1px solid var(--rim); border-radius: 4px; box-shadow: 0 0 0 1px #000, inset 0 1px 0 #ffffff26; text-shadow: 1px 1px 0 #000; padding: 7px 16px; cursor: pointer; }
 button:hover:enabled { color: #fff; background: linear-gradient(#9c1a16, #650c09 55%, #80130f); }
-button.quiet { color: var(--text); background: var(--raised); border-color: #565b66; }
+button.quiet { color: var(--text); background: var(--raised); border-color: var(--steel-low); }
 button.quiet:hover:enabled { background: var(--line); }
 button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
@@ -124,7 +116,7 @@ button:disabled { opacity: .5; cursor: default; }
 progress { width: 100%; height: 6px; margin-top: 8px; accent-color: var(--gold); }
 
 #unmade { margin-top: 20px; }
-dialog { width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 20px; color: var(--text); background: var(--panel); border: 1px solid #6b6654; border-radius: 6px; box-shadow: 0 0 0 1px #000, 0 16px 60px #000; }
+dialog { width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 20px; color: var(--text); background: var(--panel); border: 1px solid var(--steel); border-radius: 6px; box-shadow: 0 0 0 1px #000, 0 16px 60px #000; }
 dialog[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: #000b; }
 dialog h2 { font-size: 24px; color: var(--gold); }
@@ -140,7 +132,7 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 #log-note { margin: 4px 0 0; color: var(--soft); }
 #log-note:empty { display: none; }
 #log-note.bad { color: var(--wipe); }
-#add-log { display: inline-block; margin-top: 6px; padding: 4px 12px; border: 1px solid #565b66; border-radius: 4px; text-decoration: none; }
+#add-log { display: inline-block; margin-top: 6px; padding: 4px 12px; border: 1px solid var(--steel-low); border-radius: 4px; text-decoration: none; }
 #add-log:hover { background: var(--line); }
 #add-log.off { opacity: .5; pointer-events: none; }
 #logs progress { width: 100%; }
@@ -163,7 +155,7 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .stretch-raid:hover h3 { color: #fff; }
 
 /* The bar over a raid: which one, the tabs, and on Tempo the fight and the raider. */
-#bar { position: sticky; top: 0; z-index: 10; background: #121418f7; border-bottom: 1px solid var(--line); box-shadow: 0 4px 14px #0008; }
+#bar { position: sticky; top: 0; z-index: 10; background: #0d1326f7; border-bottom: 1px solid #344374; box-shadow: 0 4px 14px #0008; }
 .bar-row { display: flex; align-items: center; gap: 6px 14px; max-width: 1040px; margin: 0 auto; padding: 0 16px; min-height: 46px; }
 .bar-raid { min-width: 0; line-height: 1.25; }
 .bar-raid h2 { font-size: 20px; font-weight: 400; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -176,7 +168,7 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 #made { display: block; color: var(--soft); }
 #made:empty { display: none; }
 .opens::after { content: ""; display: inline-block; flex: none; width: 7px; height: 7px; margin: 0 1px 3px 9px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.drop { position: fixed; inset: calc(var(--bar, 52px) + 4px) auto auto 8px; margin: 0; padding: 10px; max-width: calc(100vw - 16px); max-height: calc(100dvh - var(--bar, 52px) - 16px); overflow-y: auto; color: var(--text); background: var(--panel); border: 1px solid #6b6654; border-radius: 6px; box-shadow: 0 0 0 1px #000, 0 12px 40px #000; }
+.drop { position: fixed; inset: calc(var(--bar, 52px) + 4px) auto auto 8px; margin: 0; padding: 10px; max-width: calc(100vw - 16px); max-height: calc(100dvh - var(--bar, 52px) - 16px); overflow-y: auto; color: var(--text); background: var(--panel); border: 1px solid var(--steel); border-radius: 6px; box-shadow: 0 0 0 1px #000, 0 12px 40px #000; }
 #exports { width: 330px; }
 #exports button { display: block; width: 100%; padding: 8px 10px; text-align: left; background: none; border: 0; box-shadow: none; }
 #exports button:hover:enabled { background: var(--raised); }
@@ -191,7 +183,7 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .loaded main { padding-top: 0; }
 #results { display: flow-root; }
 .importing .sources { padding-bottom: 20px; border-bottom: 1px solid var(--line); }
-.loaded #start, body:not(.people) #characters, .people #results, .loaded:not(.importing) .sources, body:not(.listing) #kept-here, .listing #results, .shared #kept-here { display: none; }
+body:not(.people) #characters, .people #results, .loaded:not(.importing) .sources, body:not(.listing) #kept-here, .listing #results, .shared #kept-here { display: none; }
 
 /* Warcraft Logs knows less than the combat log. Enchants are the same from both. */
 #less-sure { margin: 16px 0 14px; padding: 9px 14px; font-size: 14px; color: var(--soft); background: #ffb74d14; border: 1px solid #ffb74d66; border-left-width: 3px; border-radius: 4px; }
@@ -212,7 +204,7 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 #kept-here h2 { margin: 0; font: 400 32px/1.15 Philosopher, system-ui, sans-serif; }
 .kept .kept-top { margin-bottom: 14px; }
 .kept .kept-top > .note { margin-right: auto; font-size: 16px; }
-#back { flex: none; color: var(--soft); font: 15px/1.2 system-ui, sans-serif; text-decoration: none; }
+#back { flex: none; color: var(--soft); font: 600 16px/1.2 var(--bars); text-decoration: none; }
 #back::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 2px; border: solid; border-width: 0 0 2px 2px; transform: rotate(45deg); }
 #back:hover:enabled { color: var(--gold); }
 .kept h2 { color: var(--gold); margin-right: auto; }
@@ -247,7 +239,7 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 .kept-name .need { color: #ffb74d; }
 .kept-guild { min-width: 0; font-size: 14px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kept-guild.ours { color: var(--kill); }
-.kept li .kept-guild button, .kept li .kept-edit { padding: 2px 9px; font-size: 14px; background: var(--raised); border: 1px solid #565b66; }
+.kept li .kept-guild button, .kept li .kept-edit { padding: 2px 9px; font-size: 14px; background: var(--raised); border: 1px solid var(--steel-low); }
 .kept li .kept-guild button { margin-right: 5px; }
 .kept li .kept-guild button:hover, .kept li .kept-edit:hover { background: var(--line); }
 .kept-version { font-size: 14px; line-height: 1.25; color: var(--soft); }
@@ -335,17 +327,17 @@ dialog h2 { font-size: 24px; color: var(--gold); }
 
 .part { margin-top: 24px; }
 .part h3 { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; font-size: 19px; font-weight: 600; color: var(--gold); }
-.part h3::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, #5b5236, var(--line)); }
+.part h3::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--gilt), var(--line)); }
 .part h3 + .note { margin: -6px 0 10px; }
 
 /* One card: a colored bar that widens under the mouse and more once open. */
 .card { position: relative; margin-bottom: 4px; padding-left: 12px; background: var(--panel); cursor: pointer; scroll-margin: 8px; }
 .card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--edge); transition: width .2s ease-out; }
-.card:hover { background: #1c1f25; }
+.card:hover { background: var(--over); }
 .card:hover::before { width: 6px; }
 .card.open::before { width: 10px; }
-.raider:nth-of-type(odd) { background: #1c1e23; }
-.raider:nth-of-type(odd):hover { background: #21242a; }
+.raider:nth-of-type(odd) { background: var(--odd); }
+.raider:nth-of-type(odd):hover { background: var(--over); }
 .toggle { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 .card:has(.toggle:focus-visible) { outline: 2px solid var(--gold); }
 
@@ -466,11 +458,9 @@ footer .addon { display: flex; flex-wrap: wrap; justify-content: center; gap: 4p
   .stretch > div { padding-top: 4px; }
   #top > div { gap: 0 8px; min-height: 48px; padding: 6px 12px 0; }
   #home { width: auto; font-size: 20px; }
-  #pages { order: 1; flex: 1 0 100%; height: 40px; }
-  #pages a { padding: 3px 9px 0; font-size: 17px; }
+  #pages { order: 1; flex: 1 0 100%; margin-top: 7px; }
+  #pages a { min-height: 36px; padding: 0 10px; font-size: 16px; }
   #to-guild { flex: 0 1 auto; min-width: 0; }
   .top-buttons button { font-size: 14px; padding: 3px 8px; }
-  #start.known { padding: 18px; }
-  #start.known h1 { font-size: 28px; }
   #total { font-size: 25px; }
 }

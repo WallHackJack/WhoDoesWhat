@@ -170,6 +170,7 @@ for (const [link, open] of [['home', () => goHome()], ['to-guild', () => WDW.ope
 $('to-characters').hidden = !WDW.showCharacters;
 $('start-guild').addEventListener('click', () => WDW.openTotals());
 $('start-raids').addEventListener('click', () => toRaids());
+$('start-read').addEventListener('click', () => $('file').click());
 // Which page the header says this is.
 function here(link) {
   for (const id of ['to-guild', 'to-raids', 'to-characters']) if (id === link) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');

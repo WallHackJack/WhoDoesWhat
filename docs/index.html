@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://*.warcraftlogs.com https://abacus.jasoncameron.dev; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://*.warcraftlogs.com https://abacus.jasoncameron.dev; font-src 'self'; media-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="style.css?v=329">
+<link rel="stylesheet" href="front.css?v=329">
 <link rel="stylesheet" href="tempo.css?v=329">
 <link rel="stylesheet" href="mechanics.css?v=329">
 <link rel="stylesheet" href="ready.css?v=329">
@@ -77,17 +78,19 @@
   </div>
   <div id="raider-list" class="drop" popover></div>
 </div>
+<!-- The front page: a boss fight, and over it what the site is for, or the way to the visitor's guild (drawStart in totals.js). -->
+<section id="start" aria-labelledby="start-title">
+  <video id="film" poster="art/front/film.webp" data-src="art/front/film.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+  <div class="hero">
+    <h1 id="start-title">See how your raid really went</h1>
+    <p id="start-about">Replay every boss in 3D, get a grade for every raider, and find out who drank what and what it cost.</p>
+    <dl id="start-sums" hidden></dl>
+    <p class="ways"><button id="start-guild" type="button">Set your guild</button> <button id="start-last" class="quiet" type="button" hidden></button> <button id="start-raids" class="quiet" type="button">See your raids</button></p>
+    <p class="ticker" hidden></p>
+  </div>
+  <p id="film-name"><b>Nythus the Dreambound</b>From a real combat log. <button type="button">Pause</button></p>
+</section>
 <main>
-  <!-- The start page: the way to the guild, or what the site is for (start in app.js). -->
-  <section id="start">
-    <div>
-      <h1 id="start-title">See how your raid went</h1>
-      <p id="start-about">What everyone used and what it cost, how every fight was played, and the consumables the addon couldn't see.</p>
-      <p class="ticker" hidden></p>
-    </div>
-    <p id="start-ways"><button id="start-guild" type="button">Set your guild</button> <button id="start-raids" class="quiet" type="button">See your raids</button></p>
-  </section>
-
   <!-- What a link that asks for logs opens (request.js). -->
   <section id="wanted" aria-labelledby="wanted-title">
     <h2 id="wanted-title"></h2>
@@ -267,6 +270,54 @@
     </form>
   </dialog>
 
+  <!-- What the site does (front.css). The raiders and the guild in the pictures are made up: no real ones here. -->
+  <section id="shows" aria-labelledby="shows-title">
+    <h2 id="shows-title">What your combat log can tell you</h2>
+    <article class="show wide">
+      <div>
+        <h3>Watch every boss again</h3>
+        <p>Your own pulls, from above or in 3D. Follow any raider, see every cast, and find out what killed whom.</p>
+      </div>
+      <a class="shot" href="art/front/replay.webp" target="_blank" title="Open it larger"><img src="art/front/replay.webp" alt="A boss fight replayed in 3D, with health bars, a damage meter and the casts of the raider being watched" width="1600" height="875" loading="lazy"></a>
+    </article>
+    <article class="show">
+      <div>
+        <h3>A grade for every raider</h3>
+        <p>Every press on a timeline, graded by how your spec is played. It starts with what to fix first, and how many points each mistake cost.</p>
+      </div>
+      <a class="shot" href="art/front/tempo.webp" target="_blank" title="Open it larger"><img src="art/front/tempo.webp" alt="A raider's report: grade S, what to fix first, the opener and every cooldown on a timeline" width="1300" height="1025" loading="lazy"></a>
+    </article>
+    <article class="show">
+      <div>
+        <h3>Who used what, in gold</h3>
+        <p>Every flask, potion, stone and sapper in the raid, what it all cost, and how much of it was lost to deaths.</p>
+      </div>
+      <a class="shot" href="art/front/consumes.webp" target="_blank" title="Open it larger"><img src="art/front/consumes.webp" alt="A table of raiders with the gold each spent and the consumables they used" width="1300" height="950" loading="lazy"></a>
+    </article>
+    <article class="show">
+      <div>
+        <h3>Your whole guild, added up</h3>
+        <p>A page for your guild over all its raids: who was there, who spent the most, first kills, and what to fix this week.</p>
+      </div>
+      <a class="shot" href="art/front/guild.webp" target="_blank" title="Open it larger"><img src="art/front/guild.webp" alt="A guild's page: gold spent, raids, hours, kills and wipes, and a row for every raider" width="1300" height="950" loading="lazy"></a>
+    </article>
+    <article class="show">
+      <div>
+        <h3>Your own character over time</h3>
+        <p>Your grades raid by raid, your records, what keeps costing you points, and what keeps killing you.</p>
+      </div>
+      <a class="shot" href="art/front/character.webp" target="_blank" title="Open it larger"><img src="art/front/character.webp" alt="A page for one character: grade over six raids, records and recent raids" width="1300" height="903" loading="lazy"></a>
+    </article>
+    <article class="show">
+      <div>
+        <h3>Missing enchants and low spell ranks</h3>
+        <p>See at a glance who is missing an enchant, who has a cheaper one than they could, and who still casts an old rank.</p>
+      </div>
+      <a class="shot" href="art/front/enchants.webp" target="_blank" title="Open it larger"><img src="art/front/enchants.webp" alt="A table of raiders and gear slots, with missing enchants in red" width="1300" height="772" loading="lazy"></a>
+    </article>
+    <p class="to-top"><button id="start-read" type="button">Read your combat log</button> <a class="button quiet" href="https://www.curseforge.com/wow/addons/whodoeswhat" target="_blank" rel="noopener noreferrer"><img class="cf" src="curseforge.svg" alt="" width="24" height="24">Get the addon</a></p>
+  </section>
+
   <section id="guild" aria-label="Guild"></section>
 
   <section id="characters" aria-label="Characters"></section>
@@ -305,6 +356,7 @@
 </main>
 <!-- Raise every v= with each change, here and in about.html, or browsers mix old files with new ones for ten minutes. -->
 <script src="top.js?v=329"></script>
+<script src="front.js?v=329"></script>
 <script src="items.js?v=329"></script>
 <script src="recipes.js?v=329"></script>
 <script src="prices.js?v=329"></script>
