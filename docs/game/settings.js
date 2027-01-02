@@ -27,7 +27,6 @@ G.settings = {
   // The line under each row
   tell(box) { for (const [name, , , list] of ROWS) { const p = box.querySelector(`#set-${name}`).closest('section').querySelector('.about'); if (p) p.textContent = (list.find((q) => q[0] === chosen(box, name)) || [])[2] || ''; } },
   // A few words on all of it, for the button that leads here
-  sum: (box, fights) => ROWS.filter((r) => r[0] !== 'hints' && (fights || !r[2])).map(([name, , , list]) => { const q = list.find((q) => q[0] === chosen(box, name)); return !q ? '' : name === 'parse' ? `Raid at ${q[1]}` : name === 'gear' ? `${q[1]} gear` : name === 'aims' ? `Targets ${q[1].toLowerCase()}` : q[1]; }).filter(Boolean).join(' · '),
   // How the raid plays, as G.sim wants it
   how: (box) => ({ mates: chosen(box, 'mates'), parse: +chosen(box, 'parse'), aims: chosen(box, 'aims') }),
   // In pause: every choice counts at once and is kept for the next fight. dress(kind) = { outfit, says } (menu.js)

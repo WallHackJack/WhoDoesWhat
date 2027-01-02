@@ -1,6 +1,6 @@
 // The boss on the opening screen: the replays' own 3D model, alone in the dark, breathing and now and then showing what it does.
 // The player's own character stands before the boss (hero), in the figure they have in the fight, and does what their kind does: blows, a spell, a shot, and a cheer. Both are fitted to the room over the boss's name, see `lay`.
-// G.stage(canvas, load) gives { show(boss), hero(spec, look), begin(), end() }: nothing is loaded before begin(), so the menu comes first, and a boss is only shown once its shaders are ready, which the browser does beside the page. Without WebGL the canvas stays empty and the menu works all the same.
+// G.stage(canvas, load, glow) gives { show(boss), hero(spec, look), begin(), end() }: nothing is loaded before begin(), so the menu comes first, and a boss is only shown once its shaders are ready, which the browser does beside the page. Without WebGL the canvas stays empty and the menu works all the same.
 (function (G) {
 'use strict';
 const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its light, and what drifts through the air
@@ -46,24 +46,29 @@ const hero = (T, R, r) => {
   return { root, pose, shared: true, acts: { deed: act('deed'), cheer: act('cheer') }, count: (n) => { turn = n; } };
 };
 const ofHero = (r) => ({ hero: r, acts: [['deed', 1.2, 2.6], ...(r.cls === 'Hunter' ? [] : [['cheer', .2, 1.8]])], turn: -.6 });
-G.stage = (cv, load) => {
-  const $ = (id) => document.getElementById(id); let spot;
+G.stage = (cv, load, glow) => {
+  const $ = (id) => document.getElementById(id); let spot, tint;
   let gl = null, scene, cam, air, lights, floor, asked = 0, over = false, W = 0, H = 0; const now = { boss: null, hero: null }, want = { boss: null, hero: null }; const made = {}, mouse = { x: 0, y: 0, a: 0, b: 0 }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const R = () => globalThis.REPLAY, move = (e) => { mouse.x = e.clientX / innerWidth - .5; mouse.y = e.clientY / innerHeight - .5; };
   const soft = (T, stops) => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128); stops.forEach(([a, s]) => g.addColorStop(a, s)); x.fillStyle = g; x.fillRect(0, 0, 256, 256); return new T.CanvasTexture(c); };
   const size = () => { if (!gl) return; W = innerWidth; H = innerHeight; gl.setPixelRatio(Math.min(2, devicePixelRatio)); gl.setSize(W, H, false); cam.aspect = W / H; };
-  // Where the two stand: their feet just over the boss's name, the player on the left and a little nearer, the boss on the right, both as large as that room lets them be. A boss's `size` says how much wider than tall it is, `high` how far it rises over its own height.
-  const FOV = 2 * Math.tan(Math.PI / 12), NEAR = .12, TOP = 64 /* the buttons over them */, lay = () => {
-    const b = now.boss, tall = b ? b.tall : HIGH, c = cv.getBoundingClientRect(), box = $('boss').getBoundingClientRect(), feet = $('place').getBoundingClientRect().top - c.top + 6, room = Math.max(120, feet - TOP) * Math.min(1, box.width / (1.6 * Math.max(120, feet - TOP)));
-    const px = room * (2.75 / (b ? b.s.size : 2.75)) ** .7 / (b && b.s.high || 1), far = tall * H / (FOV * px), one = FOV * far / H, near = one * (1 - NEAR), up = tall * .62, mid = tall * .5;
-    cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.position.set(0, up, far); cam.lookAt(0, mid, 0); cam.updateMatrixWorld(); const y = spot.set(0, 0, far * NEAR).project(cam).y; cam.setViewOffset(W, H, W / 2 - (box.left - c.left + box.width / 2), (1 - y) / 2 * H - feet, W, H); cam.updateProjectionMatrix();
-    return { tall, far, up, mid, boss: { x: room * .24 * one, z: 0, k: 1 }, hero: { x: -room * .5 * near, z: far * NEAR, k: room * .6 * near / HIGH } };
+  // Where the two stand: their feet on the line over the boss's name, the boss on the left and as large as the room over it lets it be, the player on the right over the gear (#hero). A boss's `size` says how much wider than tall it is, `high` how far it rises over its own height.
+  // The player has the same size in this world whoever the boss is, and the boss its own beside them, a little less than true for the giants. So the camera goes out for a large one: `view` glides to what fits (`one` = yards a pixel at the boss), and what is lit glides with it.
+  const FOV = 2 * Math.tan(Math.PI / 12), NEAR = .12, TOP = 14, HUMAN = 3.05 /* as in the fight (view.js) */, FAR = 47 /* the floor, its light and what drifts are made for a camera this far off, and grow with it */; let view = null;
+  const lay = (dt) => {
+    const b = now.boss, c = cv.getBoundingClientRect(), box = $('boss').getBoundingClientRect(), me = $('hero').getBoundingClientRect(), feet = $('line').getBoundingClientRect().top - c.top, room = Math.min(Math.max(120, feet - TOP), box.width / 1.4);
+    const px = room * (2.75 / (b ? b.s.size : 2.75)) ** .7 / (b && b.s.high || 1), you = Math.max(room * .16, Math.min(room * .36, px / ((b ? b.tall : 10) / HUMAN) ** .8)), fit = { one: Math.log(HUMAN / you), room, feet, mid: box.left - c.left + box.width * .4, me: me.left - c.left + me.width / 2 };
+    const k = still || !view ? 1 : 1 - Math.exp(-dt * 5); view = view || { ...fit }; for (const n in fit) view[n] += (fit[n] - view[n]) * k; if (b) for (const [o, n] of [[lights.key, 'key'], [lights.rim, 'rim'], [lights.side, 'key'], [floor.material, 'floor'], [air.material, 'air']]) o.color.lerp(tint.set(b.s[n]), k);
+    const one = Math.exp(view.one), far = one * H / FOV, near = one * (1 - NEAR), high = view.room * one, K = far / FAR, l = lights.key;
+    floor.scale.setScalar(K); air.scale.setScalar(K); air.material.size = .3 * K; l.position.set(14, 20, 12).multiplyScalar(K); Object.assign(l.shadow.camera, { left: -16 * K, right: 16 * K, top: 20 * K, bottom: -8 * K, near: K, far: 70 * K }); l.shadow.camera.updateProjectionMatrix();
+    cam.far = far * 3; cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.position.set(0, high * .62, far); cam.lookAt(0, high * .5, 0); cam.updateMatrixWorld(); const y = spot.set(0, 0, far * NEAR).project(cam).y; cam.setViewOffset(W, H, W / 2 - view.mid, (1 - y) / 2 * H - view.feet, W, H); cam.updateProjectionMatrix();
+    return { far, high, boss: { x: 0, z: 0, k: b ? px * HUMAN / you / b.tall : 1 }, hero: { x: (view.me - view.mid) * near, z: far * NEAR, k: HUMAN * (1 - NEAR) / HIGH } };
   };
   const build = async () => {
     await load('../replay/three.min.js'); await load('../replay/kit3d.js'); await rest(); if (over) return;
     const T = THREE; gl = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); gl.debug.checkShaderErrors = false; /* asking for them is a wait of its own */ gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.15;
     scene = new T.Scene(); cam = new T.PerspectiveCamera(30, 1, .5, 200); const dir = (c, k, x, y, z) => { const l = new T.DirectionalLight(c, k); l.position.set(x, y, z); scene.add(l); return l; };
-    spot = new T.Vector3(); lights = { key: dir('#fff', 2.3, 14, 20, 12), rim: dir('#fff', 5, -16, 12, -12), side: dir('#fff', 1.1, -4, 6, 20), sky: new T.HemisphereLight('#8a86b8', '#120a1c', .8) }; scene.add(lights.sky);
+    spot = new T.Vector3(); tint = new T.Color(); lights = { key: dir('#fff', 2.3, 14, 20, 12), rim: dir('#fff', 5, -16, 12, -12), side: dir('#fff', 1.1, -4, 6, 20), sky: new T.HemisphereLight('#8a86b8', '#120a1c', .8) }; scene.add(lights.sky);
     const k = lights.key; k.castShadow = true; k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, { left: -16, right: 16, top: 20, bottom: -8, near: 1, far: 70 }); k.shadow.bias = -.0006; k.shadow.normalBias = .06;
     floor = new T.Mesh(new T.CircleGeometry(20, 48), new T.MeshStandardMaterial({ roughness: .75, transparent: true, alphaMap: soft(T, [[0, '#fff'], [.45, '#999'], [1, '#000']]) })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
     const n = 240, at = new Float32Array(n * 3); for (let i = 0; i < n; i++) { at[i * 3] = (Math.random() - .5) * 34; at[i * 3 + 1] = Math.random() * 22; at[i * 3 + 2] = (Math.random() - .5) * 30; }
@@ -78,15 +83,15 @@ G.stage = (cv, load) => {
   const still2d = () => { if (!now.boss || !cv.classList.contains('there')) return; try { gl.render(scene, cam); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); c.id = 'scene'; c.className = 'there still'; c.setAttribute('aria-hidden', 'true'); cv.before(c); } catch (e) { console.warn(e); } };
   const frame = (ms) => {
     if (over) return; if (!still) requestAnimationFrame(frame); const both = [now.boss, now.hero].filter(Boolean); if (!both.length) { was = ms; return; } const dt = Math.min(.05, (ms - was) / 1000), t = ms / 1000; was = ms;
-    const at = lay(), mix = (p, q, k) => { if (k > 0) for (const n in q) p[n] = (p[n] || 0) + (q[n] - (p[n] || 0)) * k; }; mouse.a += (mouse.x - mouse.a) * Math.min(1, dt * 4); mouse.b += (mouse.y - mouse.b) * Math.min(1, dt * 4);
+    const at = lay(dt), mix = (p, q, k) => { if (k > 0) for (const n in q) p[n] = (p[n] || 0) + (q[n] - (p[n] || 0)) * k; }; mouse.a += (mouse.x - mouse.a) * Math.min(1, dt * 4); mouse.b += (mouse.y - mouse.b) * Math.min(1, dt * 4);
     for (const w of both) {
-      const { m, o, s } = w, b = { v: 0, d: 0 }, p = m.rest(t, b), here = s.hero ? at.hero : at.boss, side = s.hero ? -1 : 1; w.t += dt;
+      const { m, o, s } = w, b = { v: 0, d: 0 }, p = m.rest(t, b), here = s.hero ? at.hero : at.boss, side = s.hero ? 1 : -1; w.t += dt;
       // One of its acts as it comes in, and another every nine seconds
       const [act, lead, held] = s.acts[w.n % s.acts.length], q = w.t - lead; if (o.count) o.count(w.n); if (!still) m.acts[act].pose(p, q, held, mix); if (q > held + 7.5) { w.t = 0; w.n++; }
       o.pose(p, t, b); w.age += dt; const come = still ? 1 : R().ease(w.age / .5); // each comes in from its own side, and they look at each other
-      o.root.rotation.y = (s.hero ? s.turn : -Math.PI - s.turn) + Math.sin(t * .25 + side) * .1 + mouse.a * .5 + (1 - come) * .8 * side; o.root.position.set(here.x + (1 - come) * at.tall * .5 * side, 0, here.z); o.root.scale.setScalar((m.scale3d || 1) * here.k);
+      o.root.rotation.y = (s.hero ? -Math.PI - s.turn : s.turn) + Math.sin(t * .25 + side) * .1 + mouse.a * .5 + (1 - come) * .8 * side; o.root.position.set(here.x + (1 - come) * at.high * .5 * side, 0, here.z); o.root.scale.setScalar((m.scale3d || 1) * here.k);
     }
-    cam.position.set(0, at.up + at.tall * mouse.b * .25, at.far); cam.lookAt(0, at.mid, 0);
+    cam.position.set(0, at.high * (.62 + mouse.b * .25), at.far); cam.lookAt(0, at.high * .5, 0);
     const a = air.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) + (now.boss ? now.boss.s.rise : .4) * dt * (1 + i % 3); if (y > 22) y = 0; if (y < 0) y = 22; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(t * .6 + i) * dt * .35); } a.needsUpdate = true;
     gl.render(scene, cam);
   };
@@ -106,15 +111,15 @@ G.stage = (cv, load) => {
     try {
       await begun; await (ready = ready || build());
       for (let k; !over && gl && (k = due());) {
-        const id = want[k], s = showOf(id); if (!s) { bad.add(id); continue; } if (!made[id]) try { await make(id); } catch (e) { console.warn('The boss cannot be shown', e); bad.add(id); } if (over) return; if (want[k] !== id || !made[id]) continue;
+        const id = want[k], s = showOf(id); if (s && !made[id]) try { await make(id); } catch (e) { console.warn('The boss cannot be shown', e); bad.add(id); } if (over) return; if (want[k] !== id) continue; if (!made[id]) { bad.add(id); if (now[k]) now[k].o.root.visible = false; now[k] = null; continue; }
         const last = now[k]; if (last) last.o.root.visible = false; const w = now[k] = Object.assign(made[id], { t: 0, n: 0, age: 0 }); w.o.root.visible = true;
-        if (k === 'boss') { lights.key.color.set(s.key); lights.rim.color.set(s.rim); lights.side.color.set(s.key); floor.material.color.set(s.floor); air.material.color.set(s.air); } tidy(last); if (still) requestAnimationFrame(frame);
+        if (k === 'boss') glow(id); tidy(last); if (still) requestAnimationFrame(frame);
       }
       if (now.boss || now.hero) cv.classList.add('there');
-    } catch (e) { console.warn('The boss cannot be shown', e); } finally { busy = false; }
+    } catch (e) { console.warn('The boss cannot be shown', e); } finally { busy = false; if (!now.boss) glow(want.boss); }
   };
-  // The one who was there goes at once, the other stays.
-  const ask = (k, id) => { want[k] = id; if (now[k] && now[k].id !== id) { now[k].o.root.visible = false; now[k] = null; } work(); };
+  // The one who was there stays until the next is ready.
+  const ask = (k, id) => { want[k] = id; if (!now[k] && k === 'boss') glow(id); work(); };
   return {
     show(boss) { ask('boss', boss.kin || boss.id); },
     hero(S, { race, sex }) { const id = `${S.id}, ${race}, ${sex}`; heroes[id] = { name: 'You', cls: S.cls, spec: S.spec, role: S.role, color: S.color, race, sex }; ask('hero', id); },
