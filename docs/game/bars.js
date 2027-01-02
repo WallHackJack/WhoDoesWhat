@@ -3,9 +3,11 @@
 'use strict';
 // Bars kept before the wheel and the side buttons were put right (first name) get those keys changed, unless they had been set by hand.
 const FIRST = 'wdw.game-bars', WAS = { 10: 's-KeyT', 11: 'KeyT', 20: 's-M4', 21: 'M4', 32: 's-M5', 33: 'M5', 34: 's-KeyG', 35: 'KeyG' };
+// The places of a bar: 0 to 35 the keys and the mouse, 36 to 43 the potions over them (`over`), and 44 and 45, which every spec has besides its own 44, are X without and with the modifier.
+const over = (i) => i > 35 && i < 44, OLDS = 44, X = ['KeyX', 's-KeyX'], withX = (l) => { for (const k of X) l.push(['', l.some((q) => q[1] === k) ? '' : k]); return l; };
 // Bars kept when there were 24 buttons for potions: what was on the ones that are gone moves to a free button, with its key.
 const fewer = (l, BARS) => { const n = BARS.length, rest = l.slice(n); l = l.slice(0, n); const free = () => { const i = l.findIndex((q, i) => i > 35 && !q[0]); return i < 0 ? l.findIndex((q) => !q[0]) : i; }; for (const [name, key] of rest) { const i = name ? free() : -1; if (i >= 0) l[i] = [name, key || l[i][1]]; } for (const [name] of BARS.slice(36)) if (name && !l.some((q) => q[0] === name)) { const i = l.findIndex((q, i) => i > 35 && !q[0]); if (i >= 0) l[i][0] = name; } return l; };
-const load = (KEEP, first, BARS) => { const read = (k) => { try { const l = JSON.parse(localStorage.getItem(k)); if (Array.isArray(l) && (l.length === BARS.length || l.length === 60)) return l; } catch (_) { } return null; }; let l = read(KEEP); if (!l && first && (l = read(FIRST))) { const mine = Object.keys(WAS).filter((i) => l[i][1] === WAS[i]); for (const i of mine) l[i][1] = ''; for (const i of mine) if (!l.some((q) => q[1] === BARS[i][1])) l[i][1] = BARS[i][1]; } if (l && l.length > BARS.length) l = fewer(l, BARS); return l || BARS.map((q) => q.slice()); };
+const load = (KEEP, first, BARS) => { const read = (k) => { try { const l = JSON.parse(localStorage.getItem(k)); if (Array.isArray(l) && (l.length === BARS.length || l.length === OLDS || l.length === 60)) return l; } catch (_) { } return null; }; let l = read(KEEP); if (!l && first && (l = read(FIRST))) { const mine = Object.keys(WAS).filter((i) => l[i][1] === WAS[i]); for (const i of mine) l[i][1] = ''; for (const i of mine) if (!l.some((q) => q[1] === BARS[i][1])) l[i][1] = BARS[i][1]; } if (l && l.length === 60) l = fewer(l, BARS.slice(0, OLDS)); if (l && l.length === OLDS) withX(l); return l || BARS.map((q) => q.slice()); };
 const CODES = { M3: 'M3', M4: 'M4', M5: 'M5', WU: 'W↑', WD: 'W↓', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backquote: '`', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', CapsLock: 'Caps', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', PageUp: 'PgUp', PageDown: 'PgDn' };
 // The modifier: the key one holds for the second set of buttons, Shift unless the player picked Ctrl or Alt, for every spec. Kept bars and the specs' files always write it `s-`, whichever it is, so nothing on the bars changes with it.
 // `c-` is the other one: Ctrl, or Shift when Ctrl is the modifier. on(e), other(e): is it held in this event; front: what a held key of the keyboard is written as, '' = not to be had.
@@ -15,7 +17,7 @@ const mate = () => (mod === 'ctrl' ? 'shift' : 'ctrl');
 G.mod = { get is() { return mod; }, set(m) { mod = m; try { localStorage.setItem(MOD, m); } catch (_) { } }, on: (e) => !!e[HELD[mod][0]], other: (e) => !!e[HELD[mate()][0]], front: (m) => (m === mod ? 's-' : m === mate() ? 'c-' : '') };
 const shown = (k) => { if (!k) return ''; const [, front, c] = k.match(/^((?:[cs]-)*)(.*)$/); return front.replace(/[cs]-/g, (q) => HELD[q === 's-' ? mod : mate()][1]) + (CODES[c] || c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'N')); };
 // Rewind goes on a free button of any bars that don't have it yet, with Ctrl+Z; nothing else moves.
-const withBack = (book, pages) => { if ([book.map((q) => q[0]), ...Object.values(pages)].some((l) => l.includes('Rewind'))) return; const l = book.map((_, i) => i).filter((i) => !book[i][0] && Object.values(pages).every((p) => !p[i])), i = l.find((i) => i > 35 && !book[i][1]) ?? l.find((i) => !book[i][1]) ?? l[0]; if (i === undefined) return; for (const p of Object.values(pages)) p[i] = null; book[i][0] = 'Rewind'; if (!book.some((q) => q[1] === 'c-KeyZ')) book[i][1] = 'c-KeyZ'; };
+const withBack = (book, pages) => { if ([book.map((q) => q[0]), ...Object.values(pages)].some((l) => l.includes('Rewind'))) return; const l = book.map((_, i) => i).filter((i) => !book[i][0] && Object.values(pages).every((p) => !p[i])), i = l.find((i) => over(i) && !book[i][1]) ?? l.find((i) => !book[i][1]) ?? l[0]; if (i === undefined) return; for (const p of Object.values(pages)) p[i] = null; book[i][0] = 'Rewind'; if (!book.some((q) => q[1] === 'c-KeyZ')) book[i][1] = 'c-KeyZ'; };
 
 // Rewind's key is F4: it swaps places with what is on that button, which gets the next free F key. Not if it has a key set by hand, or F4 has been moved. Ctrl+Z does it as well (boot.js), so no other button keeps that.
 const toF4 = (book, pages) => {
@@ -29,7 +31,7 @@ const bombs = (book, pages, BARS) => {
   const all = Object.values(pages), clear = (i) => book[i] && !book[i][0] && all.every((p) => !p[i]);
   for (const name of ['Goblin Sapper Charge', 'SAF-T Clever Dynamite']) {
     const at = BARS.findIndex((q) => q[0] === name); if (at < 0 || book.some((q) => q[0] === name) || all.some((p) => p.includes(name))) continue;
-    const i = clear(at) ? at : book.findIndex((_, i) => i > 35 && clear(i)) < 0 ? book.findIndex((_, i) => clear(i)) : book.findIndex((_, i) => i > 35 && clear(i)); if (i < 0) continue;
+    const i = clear(at) ? at : book.findIndex((_, i) => over(i) && clear(i)) < 0 ? book.findIndex((_, i) => clear(i)) : book.findIndex((_, i) => over(i) && clear(i)); if (i < 0) continue;
     book[i][0] = name; for (const p of all) p[i] = null; if (!book[i][1] && !book.some((q) => q[1] === BARS[at][1])) book[i][1] = BARS[at][1];
   }
 };
@@ -37,8 +39,8 @@ const bombs = (book, pages, BARS) => {
 // Always Crit is on F6, and what was there goes to the next free button of that row. Juju Flurry, for those who swing a weapon, is on Shift+3 if that is free (as on the player's own rogue and druid bars, we think), or else on a free button. Kept bars get both once.
 const SWINGS = /^(subtlety|fury|prot|feral|retribution|enhancement)$/;
 const extras = (book, pages, id) => {
-  const all = Object.values(pages), has = (n) => book.some((q) => q[0] === n) || all.some((p) => p.includes(n)), clear = (i) => !book[i][0] && all.every((p) => !p[i]), spare = (not) => { const l = book.map((_, i) => i).filter((i) => i !== not && clear(i)); return l.find((i) => i > 35) ?? l.find((i) => book[i][1]) ?? l[0] ; }, lay = (i, n) => { book[i][0] = n; for (const p of all) p[i] = null; };
-  if (!has('Always Crit')) { const at = book.findIndex((q) => q[1] === 'F6'); if (at >= 0 && clear(at)) lay(at, 'Always Crit'); else { const i = spare(at); if (i !== undefined) { if (at > 35 && i > 35) { book[i][0] = book[at][0]; for (const p of all) p[i] = p[at]; lay(at, 'Always Crit'); } else { lay(i, 'Always Crit'); if (at < 0 && !book[i][1]) book[i][1] = 'F6'; } } } }
+  const all = Object.values(pages), has = (n) => book.some((q) => q[0] === n) || all.some((p) => p.includes(n)), clear = (i) => !book[i][0] && all.every((p) => !p[i]), spare = (not) => { const l = book.map((_, i) => i).filter((i) => i !== not && clear(i)); return l.find((i) => over(i)) ?? l.find((i) => book[i][1]) ?? l[0] ; }, lay = (i, n) => { book[i][0] = n; for (const p of all) p[i] = null; };
+  if (!has('Always Crit')) { const at = book.findIndex((q) => q[1] === 'F6'); if (at >= 0 && clear(at)) lay(at, 'Always Crit'); else { const i = spare(at); if (i !== undefined) { if (over(at) && over(i)) { book[i][0] = book[at][0]; for (const p of all) p[i] = p[at]; lay(at, 'Always Crit'); } else { lay(i, 'Always Crit'); if (at < 0 && !book[i][1]) book[i][1] = 'F6'; } } } }
   if (SWINGS.test(id) && !has('Juju Flurry')) { const at = book.findIndex((q, i) => q[1] === 's-Digit3' && clear(i)), i = at < 0 ? spare(-1) : at; if (i !== undefined) lay(i, 'Juju Flurry'); }
   G.topKeys(book);
 };
@@ -55,13 +57,13 @@ const reserve = (book, pages, s, keys = BIG, names = [s.big[0], ...G.trinkets.of
   names.forEach((name, n) => {
     const i = at[n]; if (i < 0 || book[i][0] === name && all.every((p) => p[i] === null)) return;
     const from = book.findLastIndex((q, j) => q[0] === name && !at.includes(j) && all.every((p) => p[j] === null)), held = at.find((j) => j >= 0 && j !== i && book[j][0] === name); if (from >= 0 || held !== undefined) { swap(i, from >= 0 ? from : held); for (const p of all) p[i] = null; return; }
-    if (!clear(i)) { const free = book.map((_, j) => j).filter((j) => !at.includes(j)), twice = (j) => book[j][0] && book.some((q, k) => k !== j && q[0] === book[j][0]) && all.every((p) => p[j] === null), j = free.find((j) => j > 35 && clear(j)) ?? free.find((j) => clear(j) && book[j][1]) ?? free.find((j) => (IDLE[s.id] || []).includes(book[j][0])) ?? free.find(twice) ?? free.find(clear); if (j === undefined) return; if (!clear(j)) lay(j, ''); swap(i, j); }
+    if (!clear(i)) { const free = book.map((_, j) => j).filter((j) => !at.includes(j)), twice = (j) => book[j][0] && book.some((q, k) => k !== j && q[0] === book[j][0]) && all.every((p) => p[j] === null), j = free.find((j) => over(j) && clear(j)) ?? free.find((j) => clear(j) && book[j][1]) ?? free.find((j) => (IDLE[s.id] || []).includes(book[j][0])) ?? free.find(twice) ?? free.find(clear); if (j === undefined) return; if (!clear(j)) lay(j, ''); swap(i, j); }
     lay(i, name);
   });
 };
 
 // { KEEP, PAGES: where it is kept, book: [[ability, key]], pages: a druid's other abilities on the same buttons }
-const full = (s) => { const l = s.bars.map(([n, k]) => [G.trinkets.dress(s, [n])[0], k]); while (l.length < 44) l.push(['', '']); return l; };
+const full = (s) => { const l = s.bars.map(([n, k]) => [G.trinkets.dress(s, [n])[0], k]); while (l.length < OLDS) l.push(['', '']); return withX(l); };
 // Strafing with A and D or with Q and E: one choice for all specs. What is on the keys it takes, with the modifier too, goes to the ones it leaves. A spec's bars get it once (`.strafe` says which they had last), so moving keys set by hand later stay.
 const STRAFE = 'wdw.game-strafe', PAIR = { ad: ['KeyA', 'KeyD'], qe: ['KeyQ', 'KeyE'] };
 const strafe = (book, moves, to) => ['left', 'right'].forEach((w, n) => {
@@ -74,8 +76,8 @@ G.layout = (s, fresh) => {
   return L;
 };
 const barsOf = (s, fresh) => {
-  const sub = s.id === 'subtlety', KEEP = sub ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id, PAGES = KEEP + '.pages', BARS = full(s), book = fresh ? BARS.map((q) => q.slice()) : load(KEEP, sub, BARS), pages = structuredClone(s.pages || {});
-  if (!fresh) try { const l = s.pages && JSON.parse(localStorage.getItem(PAGES)); if (l) for (const k in pages) if (Array.isArray(l[k]) && l[k].length === book.length) pages[k] = l[k]; } catch (_) { }
+  const sub = s.id === 'subtlety', KEEP = sub ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id, PAGES = KEEP + '.pages', BARS = full(s), book = fresh ? BARS.map((q) => q.slice()) : load(KEEP, sub, BARS), pages = structuredClone(s.pages || {}), grown = (l) => { while (l.length < book.length) l.push(null); return l; }; for (const k in pages) grown(pages[k]);
+  if (!fresh) try { const l = s.pages && JSON.parse(localStorage.getItem(PAGES)); if (l) for (const k in pages) if (Array.isArray(l[k]) && (l[k].length === book.length || l[k].length === OLDS)) pages[k] = grown(l[k]); } catch (_) { }
   // Crystal Charges are gone from the game: on bars kept from then the sapper charge takes their button.
   const OLD = 'Crystal Charge', NEW = 'Goblin Sapper Charge'; for (const q of book) if (q[0] === OLD) q[0] = NEW; for (const l of Object.values(pages)) l.forEach((n, i) => { if (n === OLD) l[i] = NEW; });
   let put = null; try { put = localStorage.getItem(KEEP + '.bombs'); } catch (_) { } if (!fresh && !put) bombs(book, pages, BARS);
@@ -117,14 +119,19 @@ G.hasOldBars = (s) => { try { return !!localStorage.getItem(namesOf(s)[0] + WASB
 G.swapBack = (s) => { const l = namesOf(s), { old } = JSON.parse(localStorage.getItem(l[0] + WASBARS)); l.forEach((k, i) => (old[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, old[i]))); localStorage.removeItem(l[0] + WASBARS); };
 // ---- where the buttons stand, in the fight and on the Keybindings screen (keys.js) ----
 // The 36 under the potions go by their keys, not by the list. What Shift does with a key is right above it; with the mouse's buttons it is beside it, away from the mouse. Of each key: the left and the lower edge of its pair, how big, and which way the Shift one lies.
-const HOMES = {}, lay = (l, x, y, step, big, small, way = 'up') => l.split(' ').forEach((k, i) => { HOMES[k] = { x: x + i * step, y, big, small, way }; }); lay('KeyQ KeyE KeyR KeyF', -313, 2, 43, 40, 37); lay('Digit1 Digit2 Digit3 Digit4 Digit5', -128, 2, 52, 48, 44); lay('KeyZ KeyC KeyV KeyB', 144, 2, 43, 40, 37); ['M5', 'M4'].forEach((k, i) => lay(k, 327, 72.5 - i * 47, 0, 44, 35, 'left')); ['WU', 'M3', 'WD'].forEach((k, i) => lay(k, 481, 96 - i * 47, 0, 44, 35, 'right'));
+const HOMES = {}, lay = (l, x, y, step, big, small, way = 'up') => l.split(' ').forEach((k, i) => { HOMES[k] = { x: x + i * step, y, big, small, way }; }); lay('KeyQ KeyE KeyR KeyF', -245, 2, 54, 50, 44); lay('Digit1 Digit2 Digit3 Digit4 Digit5', -21, 2, 54, 50, 44); lay('KeyZ KeyX KeyC KeyV KeyB', -469, 2, 41, 38, 34); ['M5', 'M4'].forEach((k, i) => lay(k, 262, 72.5 - i * 47, 0, 44, 35, 'left')); ['WU', 'M3', 'WD'].forEach((k, i) => lay(k, 416, 96 - i * 47, 0, 44, 35, 'right'));
 const CELLS = Object.keys(HOMES).flatMap((k) => [k, 's-' + k]);
 // A button whose key has no place of its own (or that has none) stands where its first key did, or else in a place that is free, above if it goes with Shift.
-G.cells = (s, book, moves) => { const FULL = s.bars.map((q) => q[1]); const swapped = G.strafe.of(moves) === 'qe', mine = book.slice(0, 36).map((q) => (swapped ? q[1].replace(/Key[AD]$/, (k) => (k === 'KeyA' ? 'KeyQ' : 'KeyE')) : q[1])) /* strafing with Q and E, A and D stand where those did */, free = new Set(CELLS); const cells = mine.map((k) => (free.delete(k) ? k : '')); mine.forEach((_, i) => { if (!cells[i] && free.delete(FULL[i])) cells[i] = FULL[i]; }); mine.forEach((k, i) => { if (cells[i]) return; const l = [...free]; cells[i] = l.find((c) => c.startsWith('s-') === k.startsWith('s-')) || l[0]; free.delete(cells[i]); });  return cells; };
+G.cells = (s, book, moves) => {
+  const first = full(s), swapped = G.strafe.of(moves) === 'qe', at = book.map((_, i) => i).filter((i) => !over(i)), cells = [], free = new Set(CELLS), same = (a, b) => a.startsWith('s-') === b.startsWith('s-');
+  const mine = (i) => (swapped ? book[i][1].replace(/Key[AD]$/, (k) => (k === 'KeyA' ? 'KeyQ' : 'KeyE')) : book[i][1]); // strafing with Q and E, A and D stand where those did
+  const take = (i, k) => { if (!cells[i] && free.delete(k)) cells[i] = k; }; for (const i of at) take(i, mine(i)); for (const i of at) take(i, first[i][1]); for (const i of at) if (!cells[i]) take(i, [...free].find((c) => same(c, mine(i))) || [...free][0]);
+  return cells;
+};
 // Button i: left edge from the middle, lower edge, size, and whether the modifier (held or not) means its neighbor now.
-G.spot = (cells, i, held) => { if (i > 35) return { x: -198 + (i - 36) * 50, y: 103, k: 46, rest: false }; const up = cells[i].startsWith('s-'), { x, y, big, small, way } = HOMES[cells[i].replace('s-', '')], k = up === held ? big : small, mid = (big - k) / 2, out = (held ? small : big) + 3, inner = way === 'left' ? small + big + 3 - k : 0; return { k, rest: up !== held, ...(way === 'up' ? { x: x + mid, y: y + (up ? out : 0) } : { x: x + (way === 'left' ? inner - (up ? out : 0) : up ? out : 0), y: y + mid }) }; };
+G.spot = (cells, i, held) => { if (over(i)) return { x: -198 + (i - 36) * 50, y: 104, k: 46, rest: false }; const up = cells[i].startsWith('s-'), { x, y, big, small, way } = HOMES[cells[i].replace('s-', '')], k = up === held ? big : small, mid = (big - k) / 2, out = (held ? small : big) + 3, inner = way === 'left' ? small + big + 3 - k : 0; return { k, rest: up !== held, ...(way === 'up' ? { x: x + mid, y: y + (up ? out : 0) } : { x: x + (way === 'left' ? inner - (up ? out : 0) : up ? out : 0), y: y + mid }) }; };
 // Where the drawing of the mouse is: left and lower edge, width. And how far all of it reaches: left and right of the middle, and up.
-G.DRAWN = [413, 2, 64]; G.SPAN = [317, 565, 151];
+G.DRAWN = [348, 2, 64]; G.SPAN = [471, 500, 152];
 G.MOUSE = '<svg viewBox="0 0 64 140"><defs><linearGradient id="wheel"><stop offset="0" stop-color="#15121c"/><stop offset=".5" stop-color="#5d5670"/><stop offset="1" stop-color="#15121c"/></linearGradient></defs><path class="beam" d="M25 44L43 10V130L25 61z"/><rect class="body" x="2" y="30" width="38" height="80" rx="19"/><path d="M2.5 68H39.5M21 30.5V68"/><rect class="on" x="17" y="42" width="8" height="19" rx="4"/><path class="on" d="M2 51q-3 7 0 14h3v-14zM2 72q-3 7 0 14h3v-14z"/><rect x="42" y="2" width="20" height="136" rx="10" fill="url(#wheel)"/><path class="tread" d="M44 26H60M44 36H60M44 46H60M44 56H60M44 84H60M44 94H60M44 104H60M44 114H60"/><path class="tip" d="M46 19l6-10 6 10zM46 121l6 10 6-10z"/><circle class="tip" cx="52" cy="70" r="5"/></svg>';
 // A new key, for the movement `way` or else for button i: whatever had it before loses it. A movement's key takes the place of its first one. False if nothing can have that key.
 G.rebind = (s, book, moves, way, i, code, k) => {
