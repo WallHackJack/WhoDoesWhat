@@ -169,7 +169,6 @@ for (const [link, open] of [['home', () => goHome()], ['to-guild', () => WDW.ope
 });
 $('to-characters').hidden = !WDW.showCharacters;
 $('start-guild').addEventListener('click', () => WDW.openTotals());
-$('start-raids').addEventListener('click', () => toRaids());
 for (const button of document.querySelectorAll('.start-read')) button.addEventListener('click', () => $('file').click());
 // Which page the header says this is.
 function here(link) {

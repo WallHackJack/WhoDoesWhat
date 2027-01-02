@@ -1,13 +1,18 @@
 /* The top of the guild's page and its Overview (overview.js). */
 /* On both: on the body alone it would go to the window, which still makes room for what sticks out. */
 html:has(body.whole), body.whole { overflow-x: clip; }
+body.whole main { position: relative; isolation: isolate; }
+/* The fight (live.js) goes over the whole window behind the header, as high as that. */
+#guild-fights { position: absolute; z-index: -1; top: 0; left: calc(50% - 50vw); width: 100vw; overflow: hidden; background: url(art/front/fight.webp) 62% 50% / cover; }
+body:not(.whole) #guild-fights, .whole:not(.loaded) #guild-fights { display: none; }
+/* Wider than the window, so that the boss stands right of the name, and of one height on every tab. */
+#guild-fights iframe { position: absolute; top: 50%; left: 0; width: 142%; height: 480px; transform: translateY(-50%); border: 0; pointer-events: none; opacity: 0; }
+#guild-fights iframe.on { opacity: 1; transition: opacity 1s; }
 .hero { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: center; min-height: 168px; padding: 20px 0 22px; }
-/* As wide as the window: the night, and the light the boss stands in. */
-.hero::before { content: ""; position: absolute; z-index: -2; inset: 0 -50vw; background:
-  linear-gradient(transparent 60%, var(--bg)),
-  radial-gradient(620px 330px at calc(50% + 330px) 62%, color-mix(in srgb, var(--glow) 42%, transparent), transparent 72%),
-  linear-gradient(90deg, #0a1126, #131d3f 55%, #0c142c); border-bottom: 1px solid color-mix(in srgb, var(--glow) 35%, var(--line)); transition: background .3s; }
-.hero-boss { position: absolute; z-index: -1; right: -70px; bottom: 0; width: auto; height: 168px; pointer-events: none; }
+/* Dark edges all round, and behind the words. */
+.hero::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); background:
+  linear-gradient(#06091466, #0000 18%, #0000 64%, #060914d0 94%, var(--bg)),
+  linear-gradient(90deg, #060914e0, #060914b0 34%, #06091440 56%, #0000 70%, #06091440 88%, #060914a0); border-bottom: 1px solid var(--line); }
 .hero .whose { display: block; margin: 0; }
 .hero h2 { --wide: calc(.66 * var(--letters)); max-width: 820px; margin: 0; padding: .06em 0 .1em; font: 900 min(54px, 700px / var(--wide), (100vw - 32px) / var(--wide))/1.02 var(--epic); letter-spacing: .01em; text-wrap: balance; overflow-wrap: anywhere;
   color: transparent; background: linear-gradient(#fff6c8 14%, #ffd93b 42%, #c98a12 62%, #ffe27a 84%) text; background-origin: content-box; background-size: 100% 1.02em; filter: drop-shadow(0 1px 0 #6b3f00) drop-shadow(0 3px 0 #1c1000) drop-shadow(0 5px 16px #000); }
@@ -17,56 +22,38 @@ html:has(body.whole), body.whole { overflow-x: clip; }
 .hero-sums div { display: flex; flex-direction: column-reverse; }
 .hero-sums dt { font: 600 15px/1.2 var(--bars); color: #b9c3de; text-shadow: 0 1px 3px #000; }
 .hero-sums dd { margin: 0; font: 600 46px/1 var(--bars); color: var(--shade); text-shadow: 0 2px 0 #000, 0 3px 14px #000; font-variant-numeric: tabular-nums; }
-.hero-kill { display: none; position: absolute; right: 0; bottom: 14px; flex-direction: column; text-align: right; line-height: 1.25; text-shadow: 0 1px 3px #000, 0 0 10px #000; }
-.hero-kill b { font: 700 20px/1.25 Philosopher, system-ui, sans-serif; color: var(--gold); }
-.hero-kill small { font-size: 13px; color: #d6dcef; }
+.hero-share { display: none; position: absolute; right: 0; bottom: 50px; flex-direction: column; gap: 8px; align-items: end; text-align: right; }
+.hero-share button { margin: 0; padding: 14px 30px; font-size: 25px; box-shadow: 0 0 0 1px #000, inset 0 1px 0 #ffffff26, 0 6px 26px #000c; }
+.hero-share small { max-width: 22em; font-size: 14px; line-height: 1.35; color: #dfe5f3; text-shadow: 0 1px 2px #000, 0 0 8px #000, 0 0 14px #000; }
+.hero-fight { position: absolute; right: 0; bottom: 14px; font-size: 14px; color: #d6dcef; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
+.hero-fight b { margin-right: 10px; font: 700 16px/1.2 Philosopher, system-ui, sans-serif; color: var(--gold); }
+.hero-fight button { margin: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-shadow: inherit; background: none; border: 0; box-shadow: none; }
+.hero-fight button + button { margin-left: 12px; }
+.hero-fight button:hover { color: #fff; background: none; }
 /* In full on the Overview, half as high over the other tabs. */
-[data-tab=sums] .hero { min-height: 380px; }
-[data-tab=sums] .hero-boss { right: -110px; height: 400px; }
+[data-tab=sums] .hero { min-height: 470px; }
 [data-tab=sums] .hero h2 { font-size: min(92px, 800px / var(--wide), (100vw - 32px) / var(--wide)); }
-[data-tab=sums] .hero :is(.hero-sums, .hero-kill), [data-tab=sums] .hero-sums, [data-tab=sums] .hero-kill { display: flex; }
-#guild :is(.latest, .progress-raid) h4 { margin: 0; font: 700 23px/1.2 Philosopher, system-ui, sans-serif; color: var(--text); }
+[data-tab=sums] :is(.hero-sums, .hero-share) { display: flex; }
 
-.latest { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto auto; gap: 12px 20px; align-items: center; padding: 16px 18px; background: linear-gradient(100deg, #24335f8c, transparent 65%), var(--panel); border: 1px solid var(--line); border-radius: 6px; }
-.latest > .face, .latest > .face img { width: 72px; height: 72px; margin: 0; }
-.latest .what p { color: var(--soft); }
-.latest .won { font-size: 15px; color: var(--soft); white-space: nowrap; }
-.latest .won b { margin-left: 14px; font: 600 34px/1 var(--bars); color: var(--shade); }
-.latest > button { margin: 0; }
-.latest .foes { grid-column: 1 / -1; }
-.foes { display: flex; flex-wrap: wrap; gap: 8px; }
-.foe { position: relative; display: block; width: 52px; height: 52px; border: 2px solid var(--gilt); border-radius: 5px; }
-.foe .face, .foe .face img { width: 100%; height: 100%; margin: 0; border-radius: 3px; }
-.foe > b { position: absolute; right: -5px; bottom: -5px; min-width: 20px; padding: 2px 4px; font: 600 13px/1.1 var(--bars); text-align: center; color: #061006; background: var(--shade); border: 1px solid #000; border-radius: 9px; }
-.foe.dead { border-color: #c79a2a; box-shadow: 0 0 9px #ffd10038; }
-.foe.tried { border-color: #8d3a36; } .foe.tried .face { filter: saturate(.35) brightness(.7); } .foe.tried > b { color: #fff; background: #b3332a; }
-.foe.unmet { border-color: var(--line); } .foe.unmet .face { filter: grayscale(1) brightness(.38); }
-.progress-raids { display: flex; flex-wrap: wrap; gap: 12px; }
-.progress-raid { flex: var(--foes) 1 auto; display: grid; grid-template-columns: 1fr auto; align-content: start; align-items: baseline; gap: 10px 20px; padding: 13px 18px 18px; background: linear-gradient(#18224480, transparent 70px), var(--panel); border: 1px solid var(--line); border-radius: 6px; }
-.progress-raid p { color: var(--soft); white-space: nowrap; } .progress-raid p b { font: 600 24px/1 var(--bars); color: var(--text); }
-.progress-raid.clear { border-color: #7c6220; } .progress-raid.clear p b { color: var(--gold); }
-.progress-raid .foes { grid-column: 1 / -1; }
-/* As high as the tiles will be, so that the page under it stays where it is. */
-.week-best:not(:empty) .char-wait { min-height: 148px; }
+/* The worst downranks of the week, in a line each. */
+.low-few > div { display: grid; grid-template-columns: 32px minmax(0, 1fr) 84px 110px; gap: 12px; align-items: center; margin-bottom: 4px; padding: 7px 12px; background: var(--panel); }
+.low-few small { display: block; font-size: 13.5px; color: var(--soft); }
+.low-few .often { text-align: right; font-variant-numeric: tabular-nums; }
+/* About as high as what comes, so that the page under it stays where it is. */
+.week-best .char-wait { min-height: 420px; }
+.week-best .char-records + .char-wait { min-height: 270px; }
 .week-best .char-records { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+.week-best .char-pair + button { margin-top: 10px; }
 .week-best .char-record small { display: grid; justify-items: center; gap: 3px; }
 #guild .totals .figures b { font-size: 24px; } #guild .totals .figures .money, #guild .totals .figures .money span { font-size: 22px; color: var(--text); }
-.regulars { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-.regulars button { display: grid; justify-items: center; gap: 2px; min-width: 0; margin: 0; padding: 12px 8px; font: 16px/1.4 system-ui, "Segoe UI", sans-serif; text-shadow: none; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; box-shadow: none; cursor: pointer; }
-.regulars button:hover { border-color: var(--gilt); background: var(--raised); }
-.regulars button > b { font: 600 32px/1.1 var(--bars); color: var(--shade); } .regulars small { font-size: 13px; color: var(--soft); }
 
+@media (max-width: 860px), (pointer: coarse) { #guild-fights iframe, .hero-fight { display: none; } }
 @media (max-width: 700px) {
   .hero { min-height: 130px; }
-  .hero-boss { right: -60px; height: 130px; opacity: .75; }
-  [data-tab=sums] .hero { min-height: 0; padding-top: 210px; }
-  [data-tab=sums] .hero-boss { right: 50%; translate: 50%; top: 0; bottom: auto; height: 265px; opacity: 1; }
-  .hero::before { background: linear-gradient(transparent 60%, var(--bg)), radial-gradient(320px 210px at 50% 34%, color-mix(in srgb, var(--glow) 42%, transparent), transparent 75%), #0e1630; }
+  #guild-fights { background-position: 66% 30%; }
+  [data-tab=sums] .hero { min-height: 0; padding-top: 130px; }
+  .hero::before { background: linear-gradient(#06091440, #060914b8 42%, var(--bg)); }
   .hero-sums { gap: 10px 26px; } .hero-sums dd { font-size: 36px; }
-  [data-tab=sums] .hero-kill { position: static; margin: 18px 0 0; text-align: left; }
-  .regulars { grid-template-columns: repeat(2, minmax(0, 1fr)); } .regulars button:nth-child(5) { display: none; }
-  .latest { grid-template-columns: 56px minmax(0, 1fr); } .latest > .face, .latest > .face img { width: 56px; height: 56px; }
-  .latest .won, .latest > button { grid-column: 1 / -1; } .latest .won b:first-child { margin-left: 0; }
-  .foe { width: 46px; height: 46px; }
-  .progress-raid { flex-basis: 100%; }
+  .hero-share { position: static; align-items: stretch; margin: 20px 0 30px; text-align: left; }
+  .low-few > div { grid-template-columns: 32px minmax(0, 1fr) auto; } .low-few .often { grid-column: 2 / 4; text-align: left; font-size: 14px; color: var(--soft); }
 }

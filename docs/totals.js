@@ -283,7 +283,7 @@ function openTab(name) {
     button.tabIndex = on ? 0 : -1;
     if (panel) panel.hidden = !on;
   }
-  if (name === TABS[0]) WDW.showBest();
+  if (name === TABS[0]) WDW.showOverview();
   // These are only worked out when they are looked at (week.js, worn.js).
   if (name === 'week') WDW.showWeek();
   if (name === 'worn') WDW.showWorn();
@@ -514,7 +514,7 @@ function asksGuild(there) {
 // The start page: to the guild's page or to their raids, for who has any.
 function drawStart() {
   const guild = WDW.myGuild(), all = inGuilds(), mine = all.filter((raid) => raid.kind !== 'need' && (!guild || raid.guild === guild)).sort((a, b) => a.at - b.at);
-  const known = !!mine.length, last = mine.at(-1);
+  const known = !!mine.length;
   $('start-title').textContent = known ? (guild ? `<${guild}>` : 'Your raids') : START[0];
   $('start-about').textContent = known ? span(mine) + (guild ? '' : ". Say which guild you're in, and they get a page of their own.") : START[1];
   $('start-sums').hidden = !known;
@@ -523,10 +523,6 @@ function drawStart() {
     .map(([name, title, n]) => el('div', name, el('dt', '', title), el('dd', '', n.toLocaleString()))));
   $('start-guild').textContent = guild ? (known ? "Open your guild's page" : `Open <${guild}>`) : 'Set your guild';
   $('start-guild').className = known ? '' : 'quiet';
-  $('start-last').hidden = !known;
-  $('start-last').textContent = known ? `Latest raid: ${nameOf(last)}` : '';
-  $('start-last').onclick = () => WDW.openKept(last.id);
-  $('start-raids').hidden = !WDW.keptGroups().length;
 }
 const adding = (raids, what) => raids.reduce((sum, raid) => sum + (raid[what] || 0), 0);
 const START = [$('start-title').textContent, $('start-about').textContent];
@@ -578,7 +574,7 @@ function paint(raids, prices, { whose, asks, notes, only, all, every, needs }, w
   WDW.giveWorn({ box: worn, raids: every });
   WDW.giveWeek({ box: week, raids: every, needs, asks: (some) => asking(shownGuild, some) });
   $('guild').replaceChildren(titled(whose, every, figures),
-    panel('sums', ...WDW.overview(every), WDW.section('Consumes', '', el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...rates))), ...warned,
+    panel('sums', ...WDW.overview(every, needs), WDW.section('Consumes', '', el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...rates))), ...warned,
       // The box says already that some lack a log.
       ...notes.filter((note) => !(warned.length && note.matches('.uncounted'))), used, raiders,
       el('p', 'note', WDW.finePrint(WDW.priceLine(), [...words, WDW.unpriced(unknown)]))),
