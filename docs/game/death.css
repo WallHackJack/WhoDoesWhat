@@ -20,6 +20,7 @@
 @media(prefers-reduced-motion:reduce){#deaths .in{transition:none}#wasted.on b{animation-timing-function:step-start}}
 /* The player is dead, the raid fights on (onlook.js): only what tells of the raid and the boss stays */
 #stage.down #hud>:not(#raid):not(#meter):not(#target){visibility:hidden}@media(max-width:760px){#stage.down #meter,#stage.paused #deaths{visibility:hidden}}
+#stage.down #raid .one{pointer-events:auto;cursor:pointer}#stage.down #raid .one:hover{filter:brightness(1.25)}#raid .one[data-eye]{outline:3px solid #fff;outline-offset:0;z-index:2;opacity:1}
 #blackout{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .4s}#blackout.on{opacity:1}
 #onlook{position:absolute;left:50%;bottom:max(20px,5vh);translate:-50%;text-align:center;pointer-events:none;text-shadow:0 2px 0 #000,0 0 10px #000}#onlook b{display:block;font:700 34px/1.2 Philosopher,Georgia,serif;-webkit-text-stroke:4px #000;paint-order:stroke fill}#onlook p{margin:2px 0 12px;font-size:16px;min-height:22px}
 #onlook div{display:flex;gap:10px;justify-content:center}#onlook button{pointer-events:auto;min-width:150px;min-height:44px;font-size:19px}
