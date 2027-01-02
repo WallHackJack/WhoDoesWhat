@@ -230,7 +230,7 @@ WDW.openRequest = async function (hash) {
   document.body.classList.add('wanted');
   $('wanted-drop').after($('doing'));
   // They are in the list as well, by name, which is how Mass import knows they are needed.
-  await WDW.keepNeeded(asked.raids.map(({ roster, ...raid }) => (raid)));
+  await WDW.keepNeeded(asked.raids.map(({ roster, ...raid }) => ({ ...raid, who: roster.map(([name]) => name) })));
   before = new Set(WDW.keptGroups().flat().map((raid) => raid.id));
   draw();
   return '';

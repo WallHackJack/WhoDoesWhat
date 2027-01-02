@@ -94,6 +94,8 @@ body:not(.whole) #whole-tabs, .whole #tabs, .whole #switch, .whole #counts, .who
 /* Asking for the logs that are missing: on the totals, and the page the link opens (request.js). */
 .asking { display: flex; gap: 8px 20px; align-items: center; margin-top: 16px; padding: 9px 14px; font-size: 14px; color: var(--soft); background: #ffb74d14; border: 1px solid #ffb74d66; border-left-width: 3px; border-radius: 4px; }
 .asking b { color: #ffb74d; }
+.whose-raids { display: block; }
+.asking-not { margin: 10px 0 0; }
 .asking p { flex: 1; margin: 0; }
 #guild-raids .kept .asking { margin-top: 8px; }
 #guild-raids .kept-top { margin: 14px 0 0; padding: 0; }

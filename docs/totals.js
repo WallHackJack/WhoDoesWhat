@@ -303,17 +303,38 @@ function panel(name, ...children) {
   return box;
 }
 
-// The way to fill in those that need a combat log (request.js), or to ask others for them.
-function asking(guild, raids) {
+// The way to fill in those that need a combat log (request.js), or to ask others for them. For who has
+// said which characters are theirs, only the raids one of them was in, told by character. The rest, and
+// those that don't say who was there, get a plain line without the warning, or none if not `rest`.
+function asking(guild, raids, rest = true) {
   if (!guild || !raids.length) return [];
-  const own = el('button', '', 'Add my logs'), n = raids.length;
+  const mine = WDW.myCharacters ? WDW.myCharacters().map((c) => c.name) : [];
+  if (!mine.length) return [askFor(guild, raids, `${some(raids.length, 'raid')} still ${raids.length === 1 ? 'needs its' : 'need their'} combat log.`, 'Add yours, or ask somebody who was there.')];
+  const there = new Map(raids.map((raid) => [raid, whoIn(raid)])), ours = raids.filter((raid) => mine.some((name) => there.get(raid).has(name)));
+  const others = raids.filter((raid) => !ours.includes(raid)), silent = others.filter((raid) => !there.get(raid).size).length, out = [];
+  if (ours.length) {
+    const told = mine.map((name) => [name, ours.filter((raid) => there.get(raid).has(name)).reverse()]).filter(([, list]) => list.length)
+      .map(([name, list]) => el('span', 'whose-raids', `${name}: ${list.slice(0, 3).map((raid) => `${nameOf(raid)} (${new Date(raid.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })})`).join(', ')}${list.length > 3 ? ` and ${list.length - 3} more` : ''}`));
+    out.push(askFor(guild, ours, `${ours.length} of your raids still ${ours.length === 1 ? 'needs its' : 'need their'} combat log.`, ...told));
+  }
+  if (others.length && rest) {
+    const one = others.length === 1;
+    out.push(el('p', 'note asking-not', `${others.length} ${ours.length ? 'other ' : ''}${one ? 'raid lacks' : 'raids lack'} a combat log${silent ? (silent === others.length ? `, but ${one ? "it doesn't" : "they don't"} say who was there` : `, and ${silent} of them ${silent === 1 ? "doesn't" : "don't"} say who was there`) : ', without your characters'}. `,
+      plainly(one ? 'See it' : 'See them', () => fill(guild, others))));
+  }
+  return out;
+}
+// Everybody known to have been in a raid, from any copy of it.
+const whoIn = (raid) => new Set([raid, ...(WDW.keptGroups().find((group) => group.some((r) => r.id === raid.id)) || [])].flatMap((r) => r.who || []));
+const fill = async (guild, raids) => WDW.fillOwn((await WDW.requestLink(guild, raids)).link);
+function askFor(guild, raids, title, ...more) {
+  const own = el('button', '', 'Add my logs');
   own.type = 'button';
   own.addEventListener('click', async () => {
     own.disabled = true;
-    WDW.fillOwn((await WDW.requestLink(guild, raids)).link);
+    fill(guild, raids);
   });
-  return [el('div', 'asking', el('p', '', el('b', '', `${some(n, 'raid')} still ${n === 1 ? 'needs its' : 'need their'} combat log.`),
-    ' Add yours, or ask somebody who was there.'), own)];
+  return el('div', 'asking', el('p', '', el('b', '', title), ' ', ...more), own);
 }
 const lacksLog = (raid) => raid.kind === 'need' || lesser(raid);
 // The guild's raids that need one.
@@ -427,7 +448,7 @@ async function draw(again) {
   const whose = heading(picked, everyone, guilds);
   if (!guilds.length) whose.append(el('p', 'others', plainly(picked ? 'Not your guild?' : 'Set your guild', start)));
   const lacking = everyone.filter(lacksLog), only = reports ? logsSwitch(logsOnly) : null;
-  const asks = () => asking(picked, lacking);
+  const asks = (rest) => asking(picked, lacking, rest);
   const unset = picked ? there.filter((raid) => raid.guild === undefined).length : 0, lost = ofGuild.length - sumsOf.size;
   const notes = [
     unset && `${some(unset, 'raid has', 'raids have')} no guild set, so ${unset === 1 ? "it isn't" : "they aren't"} counted. `,
@@ -544,7 +565,7 @@ function paint(raids, prices, { whose, asks, notes, only, all, every, needs }, w
   WDW.giveWorn({ box: worn, raids: every });
   WDW.giveWeek({ box: week, raids: every, needs, asks: (some) => asking(shownGuild, some) });
   $('guild').replaceChildren(whose,
-    panel('sums', ...asks(), el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...figures)), ...notes, used, raiders,
+    panel('sums', ...asks(false), el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...figures)), ...notes, used, raiders,
       el('p', 'note', WDW.finePrint(WDW.priceLine(), [...words, WDW.unpriced(unknown)]))),
     panel('raids', ...asks(), WDW.guildList(shownGuild || '')), panel('bosses', ...(bosses ? [bosses] : [])), week, worn);
   openTab(tab);
