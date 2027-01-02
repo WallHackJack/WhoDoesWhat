@@ -140,7 +140,7 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
 
     // ---- whelps and guards ----
     const hatch = (x, z, n, t, who) => { const s = z > 2 ? 0 : 1, l = eggs.filter((e) => (e.z > 2 ? 0 : 1) === s && !g.cracked.includes(e)).sort((a, b) => dist(a, { x, z }) - dist(b, { x, z })); for (let k = 0; k < n && l[k]; k++) { g.cracked.push(l[k]); g.nests.push({ x: l[k].x, z: l[k].z, s: l[k].s, t: t + k * .35, who }); } };
-    const goal = (t, u) => { const l = living(), tank = tanks.filter((i) => l.includes(i)); return Math.random() < .55 && tank.length ? any(tank) : l.length ? any(l) : me; };
+    const goal = (t, u) => { const l = g.targets(), tank = tanks.filter((i) => l.includes(i)); return Math.random() < .55 && tank.length ? any(tank) : l.length ? any(l) : me; };
     const wake = (u, x, z, who, t, way) => { g.spawn(u, { x, z, f: Math.random() * 6.28 }); u.mind = { who, way, since: t, next: t + 2 + Math.random(), turn: u.i * 2.4 }; };
     function chase(u, t) {
       const s = u.spot, m = u.mind, b = pos(m.who), gone = m.who === me ? g.P.dead : g.mates[m.who].dead; if (gone) { m.who = goal(t, u); m.since = t; return; }
@@ -184,7 +184,7 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
       for (const q of g.tails) if (!q.hit && t >= q.t) { q.hit = true; const s = seen(P); if (low && s.a > TAIL && s.d < 36) { wound(680 * roll(), 'Tail Sweep', true); if (!P.dead) { thrown(b, 28 + Math.random() * 14, 1.3); P.swept = true; } }
         for (const i of random && !flawless ? living().filter((i) => i !== me && raid[i].role !== 'tank' && seen(g.mates[i]).a > TAIL && seen(g.mates[i]).d < 36) : q.bad) { wrong(i, .1, 'Tail Sweep'); const m = g.mates[i], d = dist(m, b) || 1; if (random && !m.dead) m.fly = { t, x: (m.x - b.x) / d * 24, z: (m.z - b.z) / d * 24 }; } }
       for (const q of g.balls) {
-        if (!q.aim && t >= q.s) { q.aim = true; const l = living(); if (random || !l.includes(q.who)) { q.who = l.length ? any(l) : me; q.bad = []; q.moved = true; } }
+        if (!q.aim && t >= q.s) { q.aim = true; const l = g.targets(BALL + 1); if (random || !l.includes(q.who)) { q.who = l.length ? any(l) : me; q.bad = []; q.moved = true; } }
         if (!q.out && t >= q.t) { q.out = true; const p = pos(q.who); q.x = p.x; q.z = p.z; q.from = { x: b.x + Math.cos(b.f) * 14, z: b.z - Math.sin(b.f) * 14, y: lift(t) + 6 }; q.land = q.t + cl(dist(p, b) / 65, .35, 1.6); }
         if (q.out && !q.hit) { const p = pos(q.who); q.x = p.x; q.z = p.z; if (t >= q.land) { q.hit = true; if (dist(P, q) < BALL) wound(3700 * soak(.8), 'Fireball', true); if (q.who !== me) { const i = q.who, m = g.mates[i]; if (g.H) g.H.hurt(i, 3300 * roll(), 'Fireball'); else if (!m.dead) { tell({ mate: i, n: Math.round(3300 * roll()), name: 'Fireball', big: true }); if (random) m.hurt = Math.min(flawless ? .5 : .97, m.hurt + 3000 / raid[i].max); } } sting(random ? living().filter((i) => i !== me && i !== q.who && dist(g.mates[i], q) < BALL) : q.bad, .42, 'Fireball'); g.shake = { at: g.now, k: dist(P, q) < 14 ? .45 : .12 }; } }
       }
@@ -195,7 +195,7 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
         if (!flawless) for (const i of random ? living().filter((i) => i !== me && hot(g.mates[i])) : q.bad.filter((i) => hot(g.mates[i]) || t > q.e)) if (!q.singed.includes(i)) { q.singed.push(i); wrong(i, .75, 'Breath'); } }
       for (const q of g.roars) {
         // The cracks light up as she draws breath: about every other one near her, and often the one closest to the player
-        if (!q.lit && t >= q.s) { q.lit = true; const near = knots.filter((k) => dist(k, b) < 46), l = near.filter(() => Math.random() < .45), mine = near.slice().sort((x, y) => dist(x, P) - dist(y, P))[0]; if (mine && Math.random() < .7 && !l.includes(mine)) l.push(mine); const waves = [.45, .7, .95]; for (const k of l) g.lavas.push({ x: k.x, z: k.z, s: q.s, t: q.t + any(waves), bad: [] });
+        if (!q.lit && t >= q.s) { q.lit = true; const near = knots.filter((k) => dist(k, b) < 46), l = near.filter((k) => Math.random() < .45 && !(g.lucky && dist(k, P) < LAVA + 1)), mine = near.slice().sort((x, y) => dist(x, P) - dist(y, P))[0]; if (mine && !g.lucky && Math.random() < .7 && !l.includes(mine)) l.push(mine); const waves = [.45, .7, .95]; for (const k of l) g.lavas.push({ x: k.x, z: k.z, s: q.s, t: q.t + any(waves), bad: [] });
           if (!random && !flawless) for (const h of q.lava) { const same = g.lavas.find((k) => k.s === q.s && dist(k, h) < LAVA); if (same) same.bad.push(h.who); else g.lavas.push({ x: h.x, z: h.z, s: q.s, t: q.t + h.d, bad: [h.who] }); } else if (!flawless) for (let k = 0; k < q.lava.length && l.length; k++) { const c = any(g.lavas.filter((k) => k.s === q.s)); c.bad = clumsy(c, 1); } }
         if (!q.told && t >= q.s) { q.told = true; const l = g.lavas.filter((k) => k.s === q.s && dist(P, k) < LAVA); if (l.length) g.asked('Lava Eruption', { to: Math.max(...l.map((k) => k.t)) + .05 }); }
         if (!q.hit && t >= q.t) { q.hit = true; g.shake = { at: g.now, k: .7 }; if (dist(P, b) < ROAR) g.fear(shaman && Math.random() < .45 ? 1 + Math.random() * 2.4 : 4, 'Bellowing Roar', 1259718); }

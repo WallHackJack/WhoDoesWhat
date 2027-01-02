@@ -15,6 +15,7 @@
 #menu input[type=radio]{position:absolute;opacity:0;pointer-events:none}#menu label{position:relative;cursor:pointer}#menu img{display:block}
 #bosses img{width:var(--b);aspect-ratio:1;border-radius:8px;border:2px solid #000;outline:2px solid #7d6a3c;background:#000;filter:brightness(.9) saturate(.9);transition:transform .15s,filter .15s}
 #bosses label:hover img{filter:none}#bosses :checked+img{outline:3px solid var(--gold);filter:none;transform:translateY(-3px);box-shadow:0 0 26px 4px var(--hue),0 8px 18px #000}
+#bosses .tag{position:absolute;z-index:1;left:2px;right:2px;bottom:2px;padding:1px 0 2px;border-radius:0 0 6px 6px;background:#0b0814e6;color:#ffd76a;font-size:clamp(10px,calc(var(--b)*.19),13px);line-height:1.1;font-weight:600;font-style:normal;text-align:center;white-space:nowrap;pointer-events:none}
 /* what can't be played yet: dim, with a padlock in the corner */
 .locked{position:relative;display:block;cursor:not-allowed}.locked img{filter:grayscale(.65) brightness(.6)}.locked:hover img{filter:grayscale(.3) brightness(.8)}#bosses .locked img{outline:1px solid #4b4558;filter:grayscale(.65) brightness(.5)}
 .locked::before,.locked::after{content:"";position:absolute;z-index:1}.locked::before{width:7px;height:6px;right:2px;bottom:8px;border:2px solid #d9d3e6;border-bottom:0;border-radius:4px 4px 0 0;filter:drop-shadow(0 0 1px #000)}.locked::after{width:11px;height:8px;right:0;bottom:0;border-radius:2px;background:#d9d3e6;box-shadow:0 0 0 1px #000}

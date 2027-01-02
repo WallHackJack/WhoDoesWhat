@@ -107,7 +107,7 @@ const parts = () => REPLAY.fight.parts, many = (P) => (P.raid.length > 12 ? 5 : 
 
     // ---- Crushing Brambles ----
     function grow(t, q) {
-      const l = living().filter((i) => !vines.some((u) => g.up(u) && u.inside === i) && !(g.tank && i === me && lone())), n = Math.max(q.who.length || 0, 1), picks = []; if (l.includes(me) && (!random && q.who.includes(me) || Math.random() < YOU)) picks.push(me);
+      const l = living().filter((i) => !vines.some((u) => g.up(u) && u.inside === i) && !(g.tank && i === me && lone())), n = Math.max(q.who.length || 0, 1), picks = []; if (l.includes(me) && !g.lucky && (!random && q.who.includes(me) || Math.random() < YOU)) picks.push(me);
       if (!random) for (const i of q.who) if (picks.length < n && i !== me && l.includes(i)) picks.push(i); while (picks.length < n) { const r = l.filter((i) => i !== me && !picks.includes(i)); if (!r.length) break; picks.push(any(r)); }
       L.grow.push(t); g.shake = { at: g.now, k: .9 }; boss.acts.push({ act: 'root', t });
       for (const i of picks) {

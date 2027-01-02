@@ -7,7 +7,7 @@ const RUN = 7;
 // Healers gave whoever had been hit some 100 to 350 health a second.
 
 G.sim = (plan, how) => {
-  const F = R.fight, { units, raid, D } = F, me = plan.me, boss = units[0], flawless = how.mates === 'flawless', random = how.aims === 'random';
+  const F = R.fight, { units, raid, D } = F, me = plan.me, boss = units[0], flawless = how.mates === 'flawless', random = how.aims === 'random', lucky = !!how.lucky;
   const LEAD = G.boss.lead ?? 3, B = G.boss, first = B.first || 0, REACH = B.reach, baseActs = units.map((u) => u.acts.slice());
   let b = null, s = null, walk = null /* how the teammates get about: steps.js */; // the boss's own side of the fight and the spec's, each from its file
   const S = G.spec, START = Math.max(S.near || 6, B.start || 0) /* a big one can't be begun at from inside it */, powers = Object.entries(S.powers);
@@ -143,6 +143,8 @@ G.sim = (plan, how) => {
   // Thrown away from a place: `far` yards in `time` seconds, through the air
   const thrown = (q, far, time, a = Math.atan2(-(g.P.z - q.z), g.P.x - q.x)) => { const P = g.P; if (P.dead || P.root > g.t) return; P.pushed = { a, t: g.t, time, v: far / time / .8 }; P.vy = 12 * time; P.air = true; };
   const near = (p, q, r) => Math.hypot(p.x - q.x, p.z - q.z) < r, living = () => raid.map((_, i) => i).filter((i) => (i === me ? !g.P.dead : alive(i)));
+  // Parse mode (how.lucky): what picks raiders at random passes the player by, and what helps their damage takes them first. So a boss's file draws from g.targets() where it would from living(), and asks g.lucky before chances of its own for the player. room = what comes down there is so many yards wide, so rather on somebody further from the player than that.
+  g.lucky = lucky; g.targets = (room = 0) => { const l = living(), rest = lucky ? l.filter((i) => i !== me) : l, off = lucky && room ? rest.filter((i) => !near(g.P, pos(i), room)) : rest; return off.length ? off : rest.length ? rest : l; };
   // The raiders who get it wrong: those of the log, or in a random fight as many, whoever is closest.
   const clumsy = (q, n) => (random ? living().filter((i) => i !== me && raid[i].role !== 'tank').sort((a, b) => Math.hypot(g.mates[a].x - q.x, g.mates[a].z - q.z) - Math.hypot(g.mates[b].x - q.x, g.mates[b].z - q.z)).slice(0, n) : q.bad);
 

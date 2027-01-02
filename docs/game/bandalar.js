@@ -77,7 +77,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
 
     // ---- Force of Nature: the Treants ----
     function rise(t) {
-      const u = trees.find((q) => q.from > 1e8 || q.dies < t - 1.8); if (!u) return; const b = g.boss, a = luck() * TAU, r = 7 + luck() * 15, [x, z] = keep(b.x + Math.cos(a) * r, b.z - Math.sin(a) * r, 2), l = living(), T = tanks(); if (!l.length) return; g.spawn(u, { x, z, f: a + PI }); u.acts.push({ act: 'grow', t });
+      const u = trees.find((q) => q.from > 1e8 || q.dies < t - 1.8); if (!u) return; const b = g.boss, a = luck() * TAU, r = 7 + luck() * 15, [x, z] = keep(b.x + Math.cos(a) * r, b.z - Math.sin(a) * r, 2), l = g.targets(), T = tanks(); if (!l.length) return; g.spawn(u, { x, z, f: a + PI }); u.acts.push({ act: 'grow', t });
       const mine = up().filter((q) => q !== u && q.who === me).length, k = luck(); u.who = l.includes(me) && !g.P.stealth && !g.tank && mine < 2 && k < YOU.tree ? me : k < .6 && T.length ? any(T.length > 1 ? T.filter((i) => i !== me) : T) : any(l.filter((i) => i !== me)) ?? me; u.since = t; u.mad = 0; u.next = t + 2.2 + luck(); u.hits = 0; if (u.who === me && !g.tank) g.asked('Treant', { to: t + 9, one: true });
     }
     function walk(t) {
@@ -103,7 +103,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
     const free = (q, t) => { q.to = Math.min(q.to, t); if (q.who === me) { if (g.P.root > t && g.P.ills[ROOTS]) g.P.root = -99; delete g.P.ills[ROOTS]; } else { const m = g.mates[q.who]; m.root = Math.min(m.root, t); if (g.H) g.H.off(q.who, ROOTS); } };
     function bind(q, t) {
       const own = g.H && G.ABILITIES['Dispel Magic'] && !G.ABILITIES['Dispel Magic'].no; // a healer who can dispel gets to: the others take their time then
-      for (const i of pick(q, living(), YOU.roots)) { const w = { who: i, from: t, to: t + HOLD, free: t + (own ? 4.5 + luck() * 4 : flawless ? 1 + luck() * 3 : .8 + luck() * 6) }; g.bound.push(w);
+      for (const i of pick(q, g.targets(), YOU.roots)) { const w = { who: i, from: t, to: t + HOLD, free: t + (own ? 4.5 + luck() * 4 : flawless ? 1 + luck() * 3 : .8 + luck() * 6) }; g.bound.push(w);
         if (i === me) { const P = g.P; P.root = w.to; P.pushed = P.run = null; if (t >= P.safe) P.stealth = false; P.ills[ROOTS] = { from: t, to: w.to, art: 9853, magic: 1 }; tell({ me: true, word: 'Rooted', name: ROOTS, big: true }); } else { const m = g.mates[i]; m.root = w.to; m.lure = m.fly = null; tell({ mate: i, word: 'Rooted', name: ROOTS }); if (g.H) g.H.aura(i, ROOTS, HOLD, { art: 9853, bad: 1, magic: 1 }); } }
     }
     function roots(t) {
@@ -119,7 +119,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
       return best;
     }
     function storms(t) {
-      for (const q of g.storms) if (!q.hit && t >= q.t) { q.hit = true; const held = new Set(g.bound.filter((w) => w.from > q.t - 12).map((w) => w.who)), h = g.holder(0), l = living().filter((i) => !held.has(i) && (i !== h || i !== me && !random && q.who.includes(i))), goals = new Map(), got = pick(q, l, YOU.storm);
+      for (const q of g.storms) if (!q.hit && t >= q.t) { q.hit = true; const held = new Set(g.bound.filter((w) => w.from > q.t - 12).map((w) => w.who)), h = g.holder(0), l = g.targets(BURST + 1).filter((i) => !held.has(i) && (i !== h || i !== me && !random && q.who.includes(i))), goals = new Map(), got = pick(q, l, YOU.storm);
         for (const i of got) {
           const w = { who: i, from: t, to: t + FUSE, held: i === h }; g.clouds.push(w); if (i === me) { g.P.ills[STORM] = { from: t, to: w.to, art: 1250396, long: FUSE }; tell({ me: true, word: STORM, name: '', big: true }); g.asked(STORM, { to: w.to + .1, by: [], ok: () => (w.hit ? w.hit.every((k) => k === me) : null) }); continue; }
           if (g.H) g.H.aura(i, STORM, FUSE, { art: 1250396, bad: 1 }); if (calm && !w.held && (flawless || luck() < .85) || !calm && !q.who.includes(i)) { w.goal = shelter(i, goals); if (w.goal) { goals.set(i, w.goal); g.mates[i].lure = { q: w.goal, to: w.to + .1, v: 8 }; } }

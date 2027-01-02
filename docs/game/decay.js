@@ -88,7 +88,7 @@ const grove = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hy
     }
     function fester(t) {
       for (const q of g.spread) {
-        if (!q.got && t >= q.t - .75) { const l = living(), log = !random && q.who.length ? q.who.map((w) => w.i).filter((i) => l.includes(i)) : []; q.got = log.length ? log : draw(l, plan.spread); boss.acts.push({ act: 'shake', t: q.t }); }
+        if (!q.got && t >= q.t - .75) { const l = g.targets(), log = !random && q.who.length ? q.who.map((w) => w.i).filter((i) => l.includes(i)) : []; q.got = log.length ? log : draw(l, plan.spread); boss.acts.push({ act: 'shake', t: q.t }); }
         if (q.got && !q.hit && t >= q.t) { q.hit = true; for (const i of q.got) if (living().includes(i)) { const w = q.who.find((w) => w.i === i); infect(i, t, flawless || random || !w || i === me ? undefined : w.to); } }
       }
       for (const k in g.sick) { const i = +k, q = g.sick[i]; if (!q) continue; if (!living().includes(i) || (i === me ? !g.P.ills[MYCO] : g.H && !g.on[i][MYCO])) { delete g.sick[i]; continue; } /* cleansed by the player's own hand */ if (t >= q.free) { cure(i); continue; }
@@ -98,10 +98,10 @@ const grove = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hy
 
     // ---- the mushrooms ----
     function grow(q, t) {
-      const l = living(); if (!l.length) return; let who = !random && q.who ? q.who.map((i) => (l.includes(i) ? i : any(l))) : null;
+      const l = g.targets(BLAST + 1); if (!l.length) return; let who = !random && q.who ? q.who.map((i) => (l.includes(i) ? i : any(l))) : null;
       if (!who) { who = draw(l.filter((i) => i !== me), q.many); if (l.includes(me) && (!who.length || Math.random() < Math.max(YOU, q.many / raid.length))) who[0] = me; }
       // Nobody gets to stand still: every other second one comes up under a player who hasn't moved since the last (the guides: they come up where you stood)
-      const stood = q.still && !g.P.dead && dist(q.still, g.P) < 2.5; if (stood && q.odd && !who.includes(me)) who[0] = me;
+      const stood = q.still && !g.P.dead && dist(q.still, g.P) < 2.5; if (stood && q.odd && !g.lucky && !who.includes(me)) who[0] = me;
       const lazy = flawless ? [] : random ? [] : q.bad;
       who.forEach((i) => { const u = caps.find((c) => !g.up(c) && (c.to === NEVER || t > c.to + 1.7)); if (!u) return; const p = pos(i), a = Math.random() * TAU; g.spawn(u, { x: p.x, z: p.z, f: a }); u.to = t + RIPE; u.who = i; u.acts.push({ act: 'ripe', t: u.to }); });
       const all = up().filter((u) => u.from === t); q.lazy = lazy; for (const i of lazy) if (l.includes(i)) { const u = all.slice().sort((a, b) => dist(a.spot, pos(i)) - dist(b.spot, pos(i)))[0]; if (u) u.lazy = [...(u.lazy || []), i]; }
