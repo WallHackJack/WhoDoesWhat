@@ -396,6 +396,9 @@ function groupBox(group, ours) {
   const guild = el('span', 'kept-guild' + (top.guild && top.guild === ours ? ' ours' : ''), guildText(top.guild));
   if (top.guild === undefined && ours) guild.append(button('quiet', () => setGuild(top, ours), 'Ours'), button('quiet', () => setGuild(top, ''), 'Pug'));
   if (top.guild === undefined && ours) guild.firstChild.title = `Set this raid's guild to <${ours}>`;
+  // How hard it was that day (nerfs.js).
+  const version = el('span', 'kept-version'), nerfs = WDW.raidVersion(top);
+  if (nerfs) { version.append(el('span', 'nerfs', nerfs.label)); WDW.tip(version.firstChild, nerfs.tip); }
   const when = cell('day', day(top));
   when.title = new Date(top.at * 1000).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
   // The zone if the name isn't that, and where it came from. Warcraft Logs gets a sign by the name.
@@ -410,12 +413,12 @@ function groupBox(group, ours) {
     title.append(sign);
   }
   const box = el('li', group.some((r) => r.id === current) ? 'on' : '', opens, iconOf(top, 36), when,
-    el('span', 'kept-name', title, ...(under ? [el('small', need ? 'need' : '', under, ...(need ? WDW.reportLinks(top.codes, 'Report').flatMap((link) => [' · ', link]) : []))] : [])), guild,
+    el('span', 'kept-name', title, ...(under ? [el('small', need ? 'need' : '', under, ...(need ? WDW.reportLinks(top.codes, 'Report').flatMap((link) => [' · ', link]) : []))] : [])), guild, version,
     cell('kills', top.kills || ''), cell('wipes', top.wipes || ''), cell('who', top.who.length || ''),
     el('span', 'kept-gold', ...(top.copper ? [WDW.money(top.copper)] : [])), edits, removing(group, name));
   for (const [part, words] of [['kills', some(top.kills, 'kill', 'kills')], ['wipes', some(top.wipes, 'wipe', 'wipes')], ['who', some(top.who.length, 'raider', 'raiders')]]) box.querySelector('.kept-' + part).title = words.join('');
-  // What has a tooltip lies over the button that opens the raid. A tap on the sign only explains it.
-  box.addEventListener('click', (e) => { if (!e.target.closest('button, a') && !(e.pointerType === 'touch' && e.target.closest('.lesser'))) act(); });
+  // What has a tooltip lies over the button that opens the raid. A tap on the sign or the version only explains it.
+  box.addEventListener('click', (e) => { if (!e.target.closest('button, a') && !(e.pointerType === 'touch' && e.target.closest('.lesser, .nerfs'))) act(); });
   if (rest.length) box.append(el('div', 'kept-also', 'Also kept:', ...rest.map((raid) => el('span', '',
     button('', () => WDW.openKept(raid.id), `${KINDS[raid.kind]}, ${raid.pulls.length > 1 || raid.kind !== 'link' ? outcome(raid) : `${day(raid)}, ${time(raid)}`}`),
     removing([raid], `the ${KINDS[raid.kind]} copy of ${name}`)))));
@@ -454,7 +457,7 @@ function build(place) {
   dungeons.addEventListener('change', () => { want.dungeons = dungeons.checked; draw(); });
   const box = el('label', 'kept-dungeons', dungeons, 'Dungeons');
   box.title = "Also show everything that isn't the Barrow Deeps, Hyjal Summit or Onyxia's Lair";
-  const head = el('div', 'kept-head', ...['', 'Date', 'Raid', 'Guild', 'Kills', 'Wipes', 'Raiders', 'Total', ''].map((text) => el('span', '', text)));
+  const head = el('div', 'kept-head', ...['', 'Date', 'Raid', 'Guild', 'Version', 'Kills', 'Wipes', 'Raiders', 'Total', ''].map((text) => el('span', '', text)));
   const parts = { count: el('p', 'note'), search, guild, dungeons, box, head, old: el('div'), list: el('ul'), rest: el('div', 'kept-rest') };
   const top = el('div', 'kept-top', ...(place === ofGuild ? [] : [el('h2', '', 'Your raids')]), parts.count, box, guild, search);
   // The guild's page has its name and how many raids above already.

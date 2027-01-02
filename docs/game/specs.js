@@ -1,4 +1,5 @@
 // The specs one can play. Each has a file of its own (rogue.js), read before the fight; a class with several specs keeps what they share in one file and has a small one for each.
+// What each of its hits looks like on the enemy is a line in LOOK, hits.js.
 // To add one: put its file in G.SPECFILES (a shared class file first) and G.SPECS.<id> = { ... } in it. The menu lists G.SPECS by itself. Nothing in sim.js, hud.js, view.js or grade.js should name a class.
 //
 // What a spec has to have:

@@ -62,7 +62,7 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
     }
     const where = (t) => { const q = g.P.dead && cageOf(me); if (q) open(q, t, true); return K; }; // whatever killed them in there
     const choose = () => {
-      const l = living().filter((i) => !cageOf(i)), others = l.filter((i) => i !== last && !(flawless && i !== me && (raid[i].role === 'tank' || dist(pos(i), K) < 11))), q = plan.fixes[turn++], you = others.includes(me) && Math.random() < (g.tank ? YOU * .6 : YOU); if (!l.length) return null;
+      const l = g.targets().filter((i) => !cageOf(i)), others = l.filter((i) => i !== last && !(flawless && i !== me && (raid[i].role === 'tank' || dist(pos(i), K) < 11))), q = plan.fixes[turn++], you = others.includes(me) && Math.random() < (g.tank ? YOU * .6 : YOU); if (!l.length) return null;
       const who = you ? me : !random && q && (flawless ? others : l).includes(q.who) ? q.who : any(others.length ? others : l); return { who, bad: who !== me && !flawless && !!q && q.bad && (random || who === q.who) };
     };
     // ---- Coiled Gallows ----
@@ -131,7 +131,7 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
       if (g.P.foe >= 0 && g.P.foe < 2) main = g.P.foe; for (const i of [0, 1]) if (!fallen[i] && t > 5 && g.dealt[i] >= plan.pool[i]) fall(i, t);
       walk(t); for (const q of L.cages) hangs(q, t); poison(t); loose(t); L.cages.forEach((q, i) => { if (q.dies < t - 3 && !(q.died && q.dies > t - 6)) L.cages.splice(i, 1); });
       // Arrax in her rage has the tank down after a while, and then takes whoever is next to her.
-      if (!g.tank && fallen[0] && !fallen[1] && t >= bite) { bite = t + .8; const a = g.state(arrax, t), l = living().filter((i) => near(pos(i), a, 14)).sort((p, q) => dist(pos(p), a) - dist(pos(q), a)); arrax.acts.push({ act: Math.floor(t / .8) % 2 ? 'biteL' : 'biteR', t }); const i = l.includes(me) && Math.random() < .5 ? me : l[0]; if (i === me) wound(2300 * soak(), 'Melee', true); else if (i !== undefined) wrong(i, .3, 'Melee'); }
+      if (!g.tank && fallen[0] && !fallen[1] && t >= bite) { bite = t + .8; const a = g.state(arrax, t), l = g.targets().filter((i) => near(pos(i), a, 14)).sort((p, q) => dist(pos(p), a) - dist(pos(q), a)); arrax.acts.push({ act: Math.floor(t / .8) % 2 ? 'biteL' : 'biteR', t }); const i = l.includes(me) && Math.random() < .5 ? me : l[0]; if (i === me) wound(2300 * soak(), 'Melee', true); else if (i !== undefined) wrong(i, .3, 'Melee'); }
     }
     // With one tank only, nobody holds her while that one hangs in a web: from two seconds on she bites whoever is next to her, though not as fast as in her rage.
     function loose(t) {

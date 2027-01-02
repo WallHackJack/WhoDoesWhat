@@ -95,16 +95,16 @@ const open = (x, z) => { let a = Math.atan2(-z, x); if (a > PI / 2) a -= 2 * PI;
       const P = g.P, b = g.boss; falls(t); if (P.dead) return;
       if (t > 5 && L.furious.t > 1e8 && g.life(boss) < .15) { L.furious.t = t; act('rage', t); g.shake = { at: g.now, k: .7 }; }
       for (const q of g.shots) {
-        if (q.f === undefined && t >= q.s) { const l = living().filter((i) => i !== g.holder()), back = l.filter((i) => dist(pos(i), b) > 8), you = l.includes(me) && Math.random() < YOU; if (random || you || !l.includes(q.who)) { const w = you ? me : any(back.length ? back : l); if (w !== q.who) q.moved = true; q.who = w ?? me; }
+        if (q.f === undefined && t >= q.s) { const l = g.targets(12).filter((i) => i !== g.holder()), back = l.filter((i) => dist(pos(i), b) > 8), you = l.includes(me) && Math.random() < YOU; if (random || you || !l.includes(q.who)) { const w = you ? me : any(back.length ? back : l); if (w !== q.who) q.moved = true; q.who = w ?? me; }
           q.f = ways(b, pos(q.who)); q.o = here(); q.n = 0; q.bad = flawless ? [] : q.moved && !random ? (q.who === me ? [] : [q.who]) : random ? clumsy(pos(q.who), Math.min(3, q.bad.length)) : q.bad; L.shots.push(q); for (let k = 1; k < 5; k++) L.ticks.push(q.t + k); act('multi', q.t, q.e); if (dist(P, b) > 1 && off(ways(b, P), q.f) < CONE) g.asked('Multi-Shot', { to: q.e + .05 }); }
         while (q.f !== undefined && q.n < 4 && t >= q.t + q.n + 1) { q.n++; const a = ways(q.o, P), d = dist(P, q.o); if (d > .8 && d < 46 && off(a, q.f) < CONE && g.holder() !== me) wound(VOLLEY * roll(), 'Multi-Shot', true); if (q.n < 3) for (const i of q.bad) wrong(i, .135, 'Multi-Shot'); }
       }
       for (const q of g.barbs) {
-        if (!q.on && t >= q.t) { const l = living(), to = []; for (const i of random ? [] : q.who) if (l.includes(i)) to.push(i); while (to.length < Math.min(BARBS, l.length)) { const i = any(l.filter((k) => !to.includes(k))); to.push(i); } q.o = here(); q.on = to.map((who) => ({ who, land: t + .08 + dist(pos(who), b) / 38 })); act('barb', q.t); L.barbs.push({ t: q.t, o: q.o, to: q.on.map((w) => Object.assign(w, { end: w.land + 15 })) }); }
+        if (!q.on && t >= q.t) { const l = g.targets(), to = []; for (const i of random ? [] : q.who) if (l.includes(i)) to.push(i); while (to.length < Math.min(BARBS, l.length)) { const i = any(l.filter((k) => !to.includes(k))); to.push(i); } q.o = here(); q.on = to.map((who) => ({ who, land: t + .08 + dist(pos(who), b) / 38 })); act('barb', q.t); L.barbs.push({ t: q.t, o: q.o, to: q.on.map((w) => Object.assign(w, { end: w.land + 15 })) }); }
         for (const w of q.on || []) if (!w.hit && t >= w.land) { w.hit = true; if (w.who === me) { wound(2050 * roll(), 'Serrated Barb', true); if (!P.dead) P.ills['Serrated Barb'] = { from: t, to: t + 15.1, next: t + 3, every: 3, n: 850, art: 1287976 }; } else if (living().includes(w.who)) wrong(w.who, .32, 'Serrated Barb', !!g.H); }
       }
       for (const q of g.arrows) {
-        if (!q.out && t >= q.t) { q.out = true; act('trap', q.t); const h = g.holder(), l = living().filter((i) => i !== h), back = l.filter((i) => dist(pos(i), b) > 9), second = random || !l.includes(q.who) || Math.random() < YOU ? (l.includes(me) && Math.random() < YOU ? me : any(back.length ? back : l)) : q.who;
+        if (!q.out && t >= q.t) { q.out = true; act('trap', q.t); const h = g.holder(), l = g.targets(ICE + 1).filter((i) => i !== h), back = l.filter((i) => dist(pos(i), b) > 9), second = random || !l.includes(q.who) || Math.random() < YOU ? (l.includes(me) && Math.random() < YOU ? me : any(back.length ? back : l)) : q.who;
           for (const who of [h, second]) { if (who === undefined || who < 0) continue; const p = pos(who), trap = { x: p.x, z: p.z, o: here(), s: q.t, t: q.t + Math.max(.17, dist(p, b) / 25) }; L.traps.push(trap); if (near(P, trap, 2.6) && who !== h) g.asked('Freezing Arrow', { to: trap.t + .05 }); } }
       }
       for (const q of L.traps) {
@@ -135,7 +135,7 @@ const open = (x, z) => { let a = Math.atan2(-z, x); if (a > PI / 2) a -= 2 * PI;
       const l = [], n = needed(t), windy = L.winds.some((q) => t > q.s - 3 && t < q.e + .3);
       for (const q of g.shots) if (q.f !== undefined && t < q.e) for (const d of [7, 13, 20, 28]) l.push({ q: { x: q.o.x + Math.cos(q.f) * d, z: q.o.z - Math.sin(q.f) * d }, r: d * .58 + 1, bad: q.bad });
       for (const q of L.traps) if (t > q.t + .4 && q.up === undefined) l.push({ q, r: TRAP + 1, bad: n && n.q === q ? [n.by] : [], anyhow: true });
-      if (!windy) for (const q of ice(t)) for (const r of raid.keys()) if (/ranged|healer/.test(role(r)) && r !== me) l.push({ q, r: ICE + .7, bad: [], only: r });
+      if (!windy) for (const q of ice(t)) for (const r of raid.keys()) if (/ranged|healer/.test(role(r)) && r !== me) l.push({ q, r: ICE + .7, bad: [], only: r, cross: true });
       return l;
     }
     function keep(x, z, m) { const d = Math.hypot(x, z) || 1, cliff = open(x, z), max = cliff ? (m ? EDGE - m : 200) : L.field(Math.atan2(-z, x)) - 3 - m; return d > max ? [x * max / d, z * max / d] : [x, z]; }

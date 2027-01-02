@@ -101,7 +101,7 @@ const solid = () => REPLAY.fight.parts;
       sun(q) { const who = hers(); L.suns.push({ t: q.t + 1.5, who, land: q.t + 1.7 }); units[MAVE].acts.push({ act: 'bolt', t: q.t + 1.5 }); S.flying.push({ t: q.t + 1.7, who, n: 1090, name: 'Sunfire' }); },
       moon(q) { const who = hers(), p = pos(who); units[STAR].acts.push({ act: 'call', t: q.t }); L.moons.push({ t: q.t, who, x: p.x, z: p.z }); struck(who, 1975, 'Moonfire'); },
       swarm(q) {
-        units[STAR].acts.push({ act: 'call', t: q.t }); L.calls.push(q.t); const n = Math.max(3, Math.round(raid.length / 4)), l = living(), log = random ? [] : (plan.swarms[S.swarms] || []).filter((i) => l.includes(i) && i !== me), got = []; S.swarms++;
+        units[STAR].acts.push({ act: 'call', t: q.t }); L.calls.push(q.t); const n = Math.max(3, Math.round(raid.length / 4)), l = g.targets(), log = random ? [] : (plan.swarms[S.swarms] || []).filter((i) => l.includes(i) && i !== me), got = []; S.swarms++;
         if (l.includes(me) && Math.random() < n / l.length + YOU / 2) got.push(me); for (const i of log) if (got.length < n && !got.includes(i)) got.push(i); while (got.length < Math.min(n, l.length)) { const i = any(l); if (!got.includes(i)) got.push(i); }
         for (const who of got) { L.swarms.push({ who, from: q.t, to: q.t + 21.05, next: q.t + 3 }); if (who === me) g.P.ills[SWARM] = { from: q.t, to: q.t + 21.05, art: ART[SWARM], poison: true }; struck(who, 1235, SWARM); }
         // who can cure a poison takes them off one by one; if nobody can, everybody sees to their own
@@ -112,12 +112,13 @@ const solid = () => REPLAY.fight.parts;
         w.kick = tank !== undefined && !miss ? t + 1.15 + Math.random() * .25 /* late, so the player can be first */ : t + (flawless ? 2.2 : 4) + Math.random() * 2.5; L.tranqs.push(w); g.asked(CALM, { to: w.kick + .1, by: [], ok: () => (w.mine ? true : null) });
       },
       bark(q) {
-        const both = S.barks.some((b) => b.e > q.t && b.u >= ELDER), r = Math.random(), free = [STAR, MAVE].filter((u) => !S.barks.some((b) => b.e > q.t && b.u === u)), u = !both && r < .45 ? BAEL : !both && r < .7 ? ELDER : any(free.length ? free : [STAR]);
+        const both = S.barks.some((b) => b.e > q.t && b.u >= ELDER), r = Math.random(), free = [STAR, MAVE].filter((u) => !S.barks.some((b) => b.e > q.t && b.u === u)); let u = !both && r < .45 ? BAEL : !both && r < .7 ? ELDER : any(free.length ? free : [STAR]);
+        if (g.lucky) { const far = free.filter((w) => w !== g.P.foe), all = [STAR, MAVE, BAEL, ELDER].filter((w) => w !== g.P.foe); u = far.length ? any(far) : all.find((w) => !S.barks.some((b) => b.e > q.t && b.u === w)) ?? all[0]; } // never on the one the player is hitting
         units[ELDER].acts.push({ act: 'call', t: q.t }); S.barks = S.barks.filter((b) => b.e > q.t && b.u !== u); S.barks.push({ u, t: q.t, e: q.t + 30 }); tell({ u, word: 'Barkskin', name: 'Barkskin' }); if (g.P.foe === u) { const on = u; g.asked('Barkskin', { to: q.t + 5, by: [], ok: () => (g.P.foe !== on ? true : null) }); }
       },
       seed(q) { const c = at(ELDER); let p = null; for (let k = 0; k < 12 && !p; k++) { const a = Math.random() * TAU, r = 10 + Math.random() * 6, [x, z] = keep(c.x + Math.cos(a) * r, c.z + Math.sin(a) * r, 5); if (Math.hypot(x - c.x, z - c.z) > 8) p = { x, z }; } p = p || { x: c.x - 11, z: c.z }; units[ELDER].acts.push({ act: 'call', t: q.t }); S.seeds.push({ t: q.t, ...p }); for (let i = 0; i < 6; i++) S.rises.push({ t: q.t + 5 + i * .5, i, ...p }); },
       storm(q) {
-        const c = at(ELDER), l = living().filter((i) => dist(pos(i), c) < 40), who = l.includes(me) && Math.random() < YOU ? me : l.length ? any(l) : me, p = pos(who), s = { s: q.t, t: q.t + 3, e: q.t + 33, next: q.t + 4.2, x: p.x, z: p.z, who }; S.storms.push(s); units[ELDER].acts.push({ act: 'surge', t: s.t });
+        const c = at(ELDER), l = g.targets(WIDE + 1).filter((i) => dist(pos(i), c) < 40), who = l.includes(me) && Math.random() < YOU ? me : l.length ? any(l) : me, p = pos(who), s = { s: q.t, t: q.t + 3, e: q.t + 33, next: q.t + 4.2, x: p.x, z: p.z, who }; S.storms.push(s); units[ELDER].acts.push({ act: 'surge', t: s.t });
         if (dist(g.P, s) < WIDE + 1) g.asked('Hurricane', { to: s.t + 1.3 }); const b = at(BAEL); if (!g.tank && dist(b, s) < WIDE + 5) { S.shift.t = s.t + (flawless ? .2 : 1.5); S.shift.from = s; }
       },
     };
@@ -140,8 +141,8 @@ const solid = () => REPLAY.fight.parts;
     }
 
     // ---- Treants ----
-    const prey = (not) => { const l = living().filter((i) => i !== not && !(i === me && g.P.stealth)); return any(l.length ? l : living()) ?? me; };
-    function rise(q, t) { const u = trees.find((w) => !g.up(w) && (w.from > 1e8 || t > w.dies + 1.7)); if (!u) return; const a = q.i * TAU / 6, [x, z] = keep(q.x + Math.cos(a) * 3.4, q.z + Math.sin(a) * 3.4, 1); g.spawn(u, { x, z, f: a }); const two = up().filter((w) => w.who === me).length > 1; u.who = !two && !g.tank && Math.random() < YOU && !g.P.dead && !g.P.stealth ? me : prey(g.tank || two ? -1 : me); u.since = t; u.mad = 0; u.next = t + 2.2 + Math.random(); if (u.who === me && !g.tank) { const was = S.bites; g.asked('Treant', { to: t + 7, one: true, by: [], ok: () => S.bites - was < 2 }); } }
+    const prey = (not) => { const l = g.targets().filter((i) => i !== not && !(i === me && g.P.stealth)); return any(l.length ? l : living()) ?? me; };
+    function rise(q, t) { const u = trees.find((w) => !g.up(w) && (w.from > 1e8 || t > w.dies + 1.7)); if (!u) return; const a = q.i * TAU / 6, [x, z] = keep(q.x + Math.cos(a) * 3.4, q.z + Math.sin(a) * 3.4, 1); g.spawn(u, { x, z, f: a }); const two = up().filter((w) => w.who === me).length > 1; u.who = !two && !g.tank && !g.lucky && Math.random() < YOU && !g.P.dead && !g.P.stealth ? me : prey(g.tank || two ? -1 : me); u.since = t; u.mad = 0; u.next = t + 2.2 + Math.random(); if (u.who === me && !g.tank) { const was = S.bites; g.asked('Treant', { to: t + 7, one: true, by: [], ok: () => S.bites - was < 2 }); } }
     function walk(t) {
       const dt = g.dt || 0, T = held().filter((i) => i !== me || g.tank); up().forEach((u, n) => {
         const s = u.spot, l = living(); s.v = 0; if (!l.length || t < u.from + 1.4 || g.wounds[u.i].stun) return; const gone = !l.includes(u.who) || u.who === me && g.P.stealth, loose = !has(u.who, 'tank');
@@ -172,7 +173,7 @@ const solid = () => REPLAY.fight.parts;
     const heal = g.heal; g.heal = (n, ...a) => heal(n * (g.P.ills['Emerald Weakness'] ? .85 : 1), ...a);
     // Beside Baelin in the log, beside him here
     const seat = (i, t) => { const p = F.at(raid[i].g, t), o = S.shift; if (g.tank || !(o.x || o.z)) return p; const h = F.at(units[BAEL].g, t); return Math.hypot(p.x - h.x, p.z - h.z) < 10 && /tank|melee/.test(raid[i].role) ? { ...p, x: p.x + o.x, z: p.z + o.z } : p; };
-    function dangers(t) { const l = []; for (const s of S.storms) if (t > s.s + (flawless ? .6 : 1.4) && t < s.e) l.push({ q: s, r: WIDE + 1.5, bad: [], anyhow: true, dare: { soak: 843 } }); for (const q of L.moons) if (t > q.t + .6 && t < q.t + 20) l.push({ q, r: 5.2, bad: held() }); return l; }
+    function dangers(t) { const l = []; for (const s of S.storms) if (t > s.s + (flawless ? .6 : 1.4) && t < s.e) l.push({ q: s, r: WIDE + 1.5, bad: [], anyhow: true, cross: true }); for (const q of L.moons) if (t > q.t + .6 && t < q.t + 20) l.push({ q, r: 5.2, bad: held(), cross: true }); return l; }
     function keep(x, z, m) {
       for (const [a, b, s] of L.rubble) { const d = Math.hypot(x - a, z - b), w = s + .5; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
       for (const [a, b, len] of L.sides) { const c = cl(z, b - len, b + len), d = Math.hypot(x - a, z - c), w = 1.7; if (d < w) { x = a + (x - a) * w / (d || 1); z = c + (z - c) * w / (d || 1); } }

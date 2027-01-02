@@ -16,11 +16,11 @@ G.menu = async (load) => {
   const save = () => { try { localStorage.setItem(KEEP, JSON.stringify(kept)); } catch (_) { } };
 
   // ---- the bosses ----
-  const open = Object.values(G.BOSSES), raids = RAIDS.map(([name, list]) => [name, list.map(([enc, name]) => open.find((B) => B.enc === enc) || { enc, name, locked: true })]), placed = new Set(raids.flatMap((r) => r[1]));
+  const open = Object.values(G.BOSSES), raids = RAIDS.map(([name, list]) => [name, list.flatMap(([enc, name]) => { const l = open.filter((B) => B.enc === enc); return l.length ? l : [{ enc, name, locked: true }]; })]), placed = new Set(raids.flatMap((r) => r[1]));
   for (const B of open) if (!placed.has(B)) { const r = raids.find((q) => q[0] === B.raid); if (r) r[1].push(B); else raids.push([B.raid, [B]]); }
   for (const [name, list] of raids) {
     const box = el('div', list.length > 9 ? 'raid long' : 'raid'), row = el('div'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', name); box.append(el('h3', '', name), row); $('bosses').append(box);
-    for (const B of list) { const l = el(B.locked ? 'span' : 'label', B.locked ? 'locked' : ''); l.title = B.name + (B.locked ? ': locked' : ''); if (!B.locked) { const r = Object.assign(el('input'), { type: 'radio', name: 'boss', value: B.id }); r.setAttribute('aria-label', B.name); l.append(r); } l.append(img(B.face || `../art/bosses/${B.enc}.webp`)); row.append(l); }
+    for (const B of list) { const l = el(B.locked ? 'span' : 'label', B.locked ? 'locked' : ''); l.title = B.name + (B.locked ? ': locked' : ''); if (!B.locked) { const r = Object.assign(el('input'), { type: 'radio', name: 'boss', value: B.id }); r.setAttribute('aria-label', B.name); l.append(r); } l.append(img(B.face || `../art/bosses/${B.enc}.webp`)); if (B.tag) l.append(el('i', 'tag', B.tag)); row.append(l); }
   }
 
   // ---- the specs: those in G.SPECS can be played ----
@@ -32,7 +32,7 @@ G.menu = async (load) => {
   }
   const named = () => { $('chosen').textContent = WDW.specName(G.spec.cls, G.spec.spec); $('chosen').style.color = G.spec.color; $('how').hidden = !G.GUIDES[G.spec.id]; }; named(); $('how').addEventListener('click', () => G.guide.open(G.spec.id)); $('bring').addEventListener('click', () => G.bring.open(G.spec.id));
 
-  const best = () => G.scores.show($('best'), G.boss, G.spec.id, icon, form.gear.value), badges = () => { for (const r of document.querySelectorAll('#bosses input')) { const q = (G.scores.of(r.value)[G.spec.id] || {}).score, e = r.parentNode.querySelector('b') || r.parentNode.appendChild(el('b')); e.hidden = !q; e.className = q ? `q-${G.scores.letter(q.n)}` : ''; e.textContent = q ? G.scores.letter(q.n) : ''; } }; badges(); // the highest grade with this spec on each boss's picture
+  const best = () => G.scores.show($('best'), G.boss, G.spec.id, icon, form.gear.value, lucky()), lucky = () => form.mates.value === 'lucky', badges = () => { for (const r of document.querySelectorAll('#bosses input')) { const q = (G.scores.of(r.value, lucky())[G.spec.id] || {}).score, e = r.parentNode.querySelector('b') || r.parentNode.appendChild(el('b')); e.hidden = !q; e.className = q ? `q-${G.scores.letter(q.n)}` : ''; e.textContent = q ? G.scores.letter(q.n) : ''; } }; badges(); // the highest grade with this spec on each boss's picture
   setTimeout(() => G.scores.past().then((more) => { if (more && !go.disabled) { best(); badges(); } }).catch((e) => console.warn(e)), 300);
 
   // ---- whose gear: a character's, of the class that is played, or BiS (wearer.js) ----
@@ -86,6 +86,8 @@ G.menu = async (load) => {
   // Until version 89 there was one choice for both, then words instead of numbers
   if (kept.mates === 'best') { kept.mates = 'flawless'; kept.damage = 'top'; } if (!kept.parse) kept.parse = { top: 95, own: 80 }[kept.damage] || 50; delete kept.damage; try { localStorage.removeItem('wdw.game-bests'); } catch (_) { }
   form.mates.value = kept.mates || 'flawless'; form.parse.value = [99, 95, 80, 50, 10].includes(kept.parse) ? kept.parse : 50; form.gear.value = kept.gear === 'bis' ? 'bis' : 'own'; form.health.value = kept.health === 'low' ? 'low' : 'full'; form.aims.value = kept.aims || 'log'; form.fill.value = kept.fill || 'log'; for (const k of ['healers', 'tanks']) form[k].value = [1, 2].includes(kept[k]) ? kept[k] : 0; form.boss.value = G.BOSSES[kept.boss] ? kept.boss : 'sonya'; kept.seed = kept.seed || 1;
+  // In parse mode the targets are the mode's own (sim.js)
+  const fixed = () => { for (const r of form.aims) r.disabled = lucky(); $('aims').title = lucky() ? 'Parse mode picks the targets' : ''; }; fixed(); badges();
   form.pull.addEventListener('change', () => { kept.pulls = { ...kept.pulls, [G.boss.id]: kills[form.pull.value] ? kills[form.pull.value].key : 'none' }; save(); pick(); });
   form.addEventListener('change', (e) => {
     const n = e.target.name; if (n === 'boss') { kept.boss = form.boss.value; face(); }
@@ -94,11 +96,11 @@ G.menu = async (load) => {
     if (n === 'health') kept.health = form.health.value;
     if (n === 'fill') { kept.fill = form.fill.value; const mine = ++asked; if (form.fill.value === 'guild') { go.disabled = true; members().then(() => { if (mine === asked) own ? people() : pick(); }); } else if (own) people(); else pick(); }
     if (n === 'who') { kept.slot = +form.who.value; kept.name = own.raid[kept.slot].name; people(); $('raiders').querySelector(':checked').focus(); }
-    if (n === 'healers' || n === 'tanks' || n === 'count') { kept[n === 'count' ? 'healers' : n] = +form[n].value; if (own && !go.disabled) people(); } if (n === 'mates' || n === 'aims' ) kept[n] = form[n].value; if (n === 'parse') kept.parse = +form.parse.value; save();
+    if (n === 'healers' || n === 'tanks' || n === 'count') { kept[n === 'count' ? 'healers' : n] = +form[n].value; if (own && !go.disabled) people(); } if (n === 'mates' || n === 'aims' ) kept[n] = form[n].value; if (n === 'mates') { fixed(); best(); badges(); } if (n === 'parse') kept.parse = +form.parse.value; save();
   });
   $('again').addEventListener('click', () => { kept.seed = 1 + Math.floor(Math.random() * 1e6); delete kept.name; delete kept.slot; if (pull) people(); save(); });
   await face(); clothes(); go.focus({ preventScroll: true }); stage.begin(); G.guide.asked();
   await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (pull && !go.disabled) ok(); })); save(); go.disabled = true; go.textContent = 'Loading…'; const own1 = G.boss.seat, me = own1 ? own1() : +form.who.value; stage.end(); await Promise.race([dressed, new Promise((ok) => setTimeout(ok, 8000))]); G.closePacks();
-  return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, gear: outfit, ...(own1 ? { mates: 'log', aims: 'log', healers: 0, tanks: 0, low: form.health.value === 'low' } : { mates: form.mates.value === 'log' ? 'log' : 'flawless', parse: +form.parse.value, aims: form.aims.value, healers: healers(), tanks: +form.tanks.value }) } };
+  return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, gear: outfit, ...(own1 ? { mates: 'log', aims: 'log', healers: 0, tanks: 0, low: form.health.value === 'low' } : { mates: form.mates.value === 'log' ? 'log' : 'flawless', lucky: lucky(), parse: +form.parse.value, aims: lucky() ? 'random' : form.aims.value, healers: healers(), tanks: +form.tanks.value }) } };
 };
 })(globalThis.GAME = globalThis.GAME || {});

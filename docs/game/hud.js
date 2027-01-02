@@ -63,7 +63,9 @@ G.hud = (g, view) => {
   const who = ours.own ? g.H ? g.H.order : [] : party.map((q) => q.i); $('raid').querySelectorAll('.one').forEach((e, k) => { const i = who[k], r = raid[i]; if (r) e.tipOf = () => { const m = i === me ? null : g.mates[i], hp = i === me ? g.P.hp / g.P.max : g.H ? g.H.share(i) : m.hp; return [r.name, [[`${r.spec || ''} ${r.cls}`, (m ? m.dead : g.P.dead) ? 'Dead' : `${Math.round(hp * 100)}% health`]]]; }; });
   if ($('grade')) $('grade').tipOf = grading; else setTimeout(() => { if ($('grade')) $('grade').tipOf = grading; }); function grading() { const v = G.live && G.live.verdict(); return v ? [`Grade ${v.letter}, ${v.score} out of 100`, [], v.tips.join('\n')] : [$('grade').getAttribute('aria-label') || 'Your grade']; }
 
+  const hits = G.hits(g, view); // what the player's hits look like: hits.js
   function update() {
+    hits.draw();
     const t = g.t, P = g.P, turned = S0.page ? S0.page(P) || '' : ''; slow++; if (turned !== page) { page = turned; paint(); }
     slots.forEach((o, i) => { const now = as(i), a = G.ABILITIES[now]; if (now !== o.shows) { o.shows = now; o.left = 0; picture(o.pic, now); } if (!a) { o.b.classList.remove('no', 'poor', 'far', 'off', 'lit', 'ready'); o.b.classList.add('empty'); o.left = 0; o.cd.style.background = ''; o.n.textContent = ''; return; } const c = g.cool(a), left = c ? c.to - t : 0, gcd = a.gcd !== false ? P.gcd - t : 0; if (c && left > gcd) wipe(o, left, c.to - c.from); else { wipe(o, gcd, 1); o.n.textContent = a.count ? '' : ''; }
       const how = g.look(a), b = o.b.classList; b.remove('empty'); const long = c && c.to - c.from > 1.5 ? left : 0; if (o.left > 0 && long <= 0) { b.remove('ready'); void o.b.offsetWidth; b.add('ready'); } o.left = long; for (const k of ['no', 'poor', 'far', 'off']) b.toggle(k, how === k); b.toggle('lit', !!a.lit && !!a.lit(P, g)); });
