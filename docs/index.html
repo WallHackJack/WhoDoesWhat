@@ -8,17 +8,17 @@
 <title>WhoDoesWhat</title>
 <link rel="icon" href="logo.png">
 <link rel="preload" href="new-rocker.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=341">
-<link rel="stylesheet" href="front.css?v=341">
-<link rel="stylesheet" href="tempo.css?v=341">
-<link rel="stylesheet" href="mechanics.css?v=341">
-<link rel="stylesheet" href="ready.css?v=341">
-<link rel="stylesheet" href="replay.css?v=341">
-<link rel="stylesheet" href="enchants.css?v=341">
-<link rel="stylesheet" href="totals.css?v=341">
-<link rel="stylesheet" href="characters.css?v=341">
-<link rel="stylesheet" href="week.css?v=341">
-<link rel="stylesheet" href="overview.css?v=341">
+<link rel="stylesheet" href="style.css?v=342">
+<link rel="stylesheet" href="front.css?v=342">
+<link rel="stylesheet" href="tempo.css?v=342">
+<link rel="stylesheet" href="mechanics.css?v=342">
+<link rel="stylesheet" href="ready.css?v=342">
+<link rel="stylesheet" href="replay.css?v=342">
+<link rel="stylesheet" href="enchants.css?v=342">
+<link rel="stylesheet" href="totals.css?v=342">
+<link rel="stylesheet" href="characters.css?v=342">
+<link rel="stylesheet" href="week.css?v=342">
+<link rel="stylesheet" href="overview.css?v=342">
 </head>
 <body>
 <header id="top">
@@ -91,7 +91,7 @@
     <p class="ways"><button id="start-guild" type="button">Set your guild</button> <button id="start-last" class="quiet" type="button" hidden></button> <button id="start-raids" class="quiet" type="button">See your raids</button></p>
     <p class="ticker" hidden></p>
   </div>
-  <p id="live-name" hidden><b>Gharalis the Abyssal</b>Live replay of a real combat log. <button type="button">Pause</button></p>
+  <p id="live-name" hidden><b>Gharalis the Abyssal</b>Live replay. <button type="button">Watch this fight</button> <button type="button">Pause</button></p>
 </section>
 <main>
   <!-- What a link that asks for logs opens (request.js). -->
@@ -332,6 +332,7 @@
     </ul>
     <p class="to-top"><button class="start-read" type="button">Read your combat log</button> <a class="button quiet" href="https://www.curseforge.com/wow/addons/whodoeswhat" target="_blank" rel="noopener noreferrer"><img class="cf" src="curseforge.svg" alt="" width="24" height="24">Get the addon</a></p>
   </section>
+  <dialog id="whole" aria-label="Boss replay"><p><b></b><span>An example with made-up names. Your own raids get this from their combat log.</span><button class="quiet" type="button">Close</button></p><div></div></dialog>
 
   <section id="guild" aria-label="Guild"></section>
 
@@ -370,53 +371,53 @@
   </footer>
 </main>
 <!-- Raise every v= with each change, here and in about.html, or browsers mix old files with new ones for ten minutes. -->
-<script src="top.js?v=341"></script>
-<script src="front.js?v=341"></script>
-<script src="items.js?v=341"></script>
-<script src="recipes.js?v=341"></script>
-<script src="prices.js?v=341"></script>
-<script src="bosses.js?v=341"></script>
-<script src="classes.js?v=341"></script>
-<script src="nerfs.js?v=341"></script>
-<script src="replay/fights.js?v=341"></script>
-<script src="replays.js?v=341"></script>
-<script src="fights.js?v=341"></script>
-<script src="lanes.js?v=341"></script>
-<script src="spells.js?v=341"></script>
-<script src="abilities.js?v=341"></script>
-<script src="marks.js?v=341"></script>
-<script src="sheets.js?v=341"></script>
-<script src="specs.js?v=341"></script>
-<script src="raid.js?v=341"></script>
-<script src="wcl.js?v=341"></script>
-<script src="share.js?v=341"></script>
-<script src="squeeze.js?v=341"></script>
-<script src="save.js?v=341"></script>
-<script src="tips.js?v=341"></script>
-<script src="tooltip.js?v=341"></script>
-<script src="report.js?v=341"></script>
-<script src="address.js?v=341"></script>
-<script src="kept.js?v=341"></script>
-<script src="mechanics.js?v=341"></script>
-<script src="replay-tab.js?v=341"></script>
-<script src="ready.js?v=341"></script>
-<script src="worth.js?v=341"></script>
-<script src="tempo.js?v=341"></script>
-<script src="gear.js?v=341"></script>
-<script src="enchants.js?v=341"></script>
-<script src="ranks-data.js?v=341"></script>
-<script src="ranks.js?v=341"></script>
-<script src="stats.js?v=341"></script>
-<script src="totals.js?v=341"></script>
-<script src="overview.js?v=341"></script>
-<script src="week.js?v=341"></script>
-<script src="worn.js?v=341"></script>
-<script src="characters.js?v=341"></script>
-<script src="pack.js?v=341"></script>
-<script src="request.js?v=341"></script>
-<script src="counter.js?v=341"></script>
-<script src="ingame.js?v=341"></script>
-<script src="app.js?v=341"></script>
-<script src="mass.js?v=341"></script>
+<script src="top.js?v=342"></script>
+<script src="front.js?v=342"></script>
+<script src="items.js?v=342"></script>
+<script src="recipes.js?v=342"></script>
+<script src="prices.js?v=342"></script>
+<script src="bosses.js?v=342"></script>
+<script src="classes.js?v=342"></script>
+<script src="nerfs.js?v=342"></script>
+<script src="replay/fights.js?v=342"></script>
+<script src="replays.js?v=342"></script>
+<script src="fights.js?v=342"></script>
+<script src="lanes.js?v=342"></script>
+<script src="spells.js?v=342"></script>
+<script src="abilities.js?v=342"></script>
+<script src="marks.js?v=342"></script>
+<script src="sheets.js?v=342"></script>
+<script src="specs.js?v=342"></script>
+<script src="raid.js?v=342"></script>
+<script src="wcl.js?v=342"></script>
+<script src="share.js?v=342"></script>
+<script src="squeeze.js?v=342"></script>
+<script src="save.js?v=342"></script>
+<script src="tips.js?v=342"></script>
+<script src="tooltip.js?v=342"></script>
+<script src="report.js?v=342"></script>
+<script src="address.js?v=342"></script>
+<script src="kept.js?v=342"></script>
+<script src="mechanics.js?v=342"></script>
+<script src="replay-tab.js?v=342"></script>
+<script src="ready.js?v=342"></script>
+<script src="worth.js?v=342"></script>
+<script src="tempo.js?v=342"></script>
+<script src="gear.js?v=342"></script>
+<script src="enchants.js?v=342"></script>
+<script src="ranks-data.js?v=342"></script>
+<script src="ranks.js?v=342"></script>
+<script src="stats.js?v=342"></script>
+<script src="totals.js?v=342"></script>
+<script src="overview.js?v=342"></script>
+<script src="week.js?v=342"></script>
+<script src="worn.js?v=342"></script>
+<script src="characters.js?v=342"></script>
+<script src="pack.js?v=342"></script>
+<script src="request.js?v=342"></script>
+<script src="counter.js?v=342"></script>
+<script src="ingame.js?v=342"></script>
+<script src="app.js?v=342"></script>
+<script src="mass.js?v=342"></script>
 </body>
 </html>

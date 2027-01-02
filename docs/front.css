@@ -25,6 +25,13 @@
 #live-name { position: absolute; right: max(16px, 50% - 504px); bottom: 72px; margin: 0; padding: 5px 12px 6px; background: #060914cc; border-radius: 6px; font-size: 14px; color: #d5dcee; text-align: right; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
 #live-name b { display: block; font: 700 19px/1.2 Philosopher, system-ui, sans-serif; color: var(--gold); }
 #live-name button { padding: 0; font: inherit; color: inherit; text-decoration: underline; text-shadow: inherit; background: none; border: 0; box-shadow: none; }
+#live-name button + button { margin-left: 8px; }
+/* One of those fights, whole. */
+#whole { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: #0b1424; color: var(--text); overflow: hidden; }
+#whole[open] { display: flex; flex-direction: column; }
+#whole p { flex: none; display: flex; align-items: center; gap: 4px 16px; padding: 8px 16px; background: linear-gradient(#222941, #151a2b); border-bottom: 1px solid var(--rim); }
+#whole b { font: 700 21px/1.2 var(--bars); color: var(--gold); white-space: nowrap; } #whole span { min-width: 0; font-size: 14.5px; color: var(--soft); } #whole button { margin: 0 0 0 auto; }
+#whole div { flex: 1; min-height: 0; } #whole iframe { display: block; width: 100%; height: 100%; border: 0; }
 /* Their guild, in numbers. */
 #start-sums { display: flex; flex-wrap: wrap; gap: 8px 34px; margin: 18px 0 0; }
 #start-sums div { display: flex; flex-direction: column-reverse; }

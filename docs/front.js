@@ -28,8 +28,9 @@ const FIGHTS = [
 Object.defineProperty(WDW, 'GOOD_FIGHTS', { get: () => Object.fromEntries(Object.entries(WDW.REPLAYS).flatMap(([enc, { id }]) => FIGHTS.filter((f) => f.id === id).map((f) => [enc, f.near]))) });
 const LOOK = '2d', LONG = 10, FADE = 1, SLOW = 24; // seconds, and the frames a second under which the picture is better
 const version = new URL(document.currentScript.src).search, root = new URL('.', document.baseURI).href;
-const title = name.querySelector('b'), stop = name.querySelector('button'), small = matchMedia('(max-width: 860px), (pointer: coarse)');
+const title = name.querySelector('b'), [watch, stop] = name.querySelectorAll('button'), small = matchMedia('(max-width: 860px), (pointer: coarse)');
 let wanted = !matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData);
+const shown = document.getElementById('whole');
 let seen = false, given = false, at = -1, now = null, next = null, left = LONG, last = 0, count = null, going = false;
 
 WDW.showPull = async (id, bar) => {
@@ -39,7 +40,7 @@ WDW.showPull = async (id, bar) => {
   return { pull, low: bar ? 44 : stage.offsetHeight - free, pictures: pictures.map((file) => root + file), face: root + face, faces: Object.fromEntries(faces.map((icon) => [icon, `${root}art/icons/${icon}.webp`])),
     keep: { t: from, foe: -1, speed: 1, fits: [false, false], lens: [null, near ? Math.log(near * 3.43 * Math.max(1, all / free)) : null] } };
 };
-const runs = () => wanted && seen && !given && !small.matches && !document.hidden;
+const runs = () => wanted && seen && !shown.open && !given && !small.matches && !document.hidden;
 const player = (one) => { const w = one && one.frame.contentWindow; return w && w.REPLAY && w.REPLAY.ready && w.REPLAY.debug; };
 function make(n) {
   const frame = document.createElement('iframe');
@@ -57,6 +58,22 @@ function swap() {
   name.hidden = false;
   if (old) setTimeout(drop, FADE * 1000, old);
 }
+// The fight behind the title, whole, in the player as a raid's own Replay tab has it. The made-up pull is art/front/whole/<id>.json.
+watch.addEventListener('click', async () => {
+  const fight = FIGHTS[Math.max(0, at)], { from } = now ? await (await fetch(`art/front/fights/${fight.id}.json${version}`)).json() : { from: 0 }, t = now ? from + LONG - left : 0;
+  const frame = document.createElement('iframe'), got = fetch(`art/front/whole/${fight.id}.json${version}`).then((r) => r.text()).then((text) => JSON.parse(text.replaceAll('"@/', `"${root}`), (k, v) => (v && v.set ? new Set(v.set) : v)));
+  const { replayPull, replayOver } = WDW;
+  WDW.replayPull = async (w) => (w === frame.contentWindow ? { ...await got, keep: { t, play: true } } : replayPull(w));
+  WDW.replayOver = (w) => { if (w !== frame.contentWindow) replayOver(w); };
+  shown.addEventListener('close', () => { frame.remove(); Object.assign(WDW, { replayPull, replayOver }); run(); }, { once: true });
+  Object.assign(frame, { title: fight.name, src: `replay/index.html${version}&fight=${fight.id}` });
+  shown.querySelector('div').replaceChildren(frame);
+  shown.querySelector('b').textContent = fight.name;
+  shown.showModal();
+  // Given a moment, the player waits there.
+  const go = setInterval(() => { if (!frame.isConnected) clearInterval(go); else if (player({ frame })) { clearInterval(go); player({ frame }).play(true); } }, 200);
+});
+shown.querySelector('button').addEventListener('click', () => shown.close());
 // Too slow for it: the picture comes back and stays.
 function giveUp() { given = true; drop(now); drop(next); now = next = null; name.hidden = true; }
 
@@ -120,7 +137,7 @@ function mark() {
   tell.querySelector('span').textContent = MOMENTS[turn].spec;
 }
 mark();
-const live = () => play && near && !hold && !small.matches && !document.hidden;
+const live = () => play && near && !shown.open && !hold && !small.matches && !document.hidden;
 function beat(t) {
   const p = player(one);
   if (!live()) { on = false; if (p) p.play(false); return; }
