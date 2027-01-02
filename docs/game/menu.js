@@ -32,7 +32,7 @@ G.menu = async (load) => {
     const l = el(id ? 'label' : 'span', id ? '' : 'locked'); l.title = WDW.specName(cls, spec) + (id ? '' : ': locked'); if (id) { const r = Object.assign(el('input'), { type: 'radio', name: 'spec', value: id, checked: id === G.spec.id }); r.setAttribute('aria-label', l.title); l.append(r); }
     const two = el('span', 'pair'); two.append(img(`../art/icons/classicon_${cls.toLowerCase()}.webp`), img(icon(cls, spec))); l.append(two); $('specs').append(l);
   }
-  const named = () => { $('chosen').textContent = WDW.specName(G.spec.cls, G.spec.spec); $('chosen').style.color = G.spec.color; $('how').hidden = !G.GUIDES[G.spec.id]; }; named(); $('how').addEventListener('click', () => G.guide.open(G.spec.id)); $('bring').addEventListener('click', () => G.bring.open(G.spec.id));
+  const named = () => { $('chosen').textContent = WDW.specName(G.spec.cls, G.spec.spec); $('chosen').style.color = G.spec.color; $('how').hidden = !G.GUIDES[G.spec.id]; }; named(); const trinkets = () => G.trinkets.show($('trinkets'), G.spec); trinkets(); $('how').addEventListener('click', () => G.guide.open(G.spec.id)); $('bring').addEventListener('click', () => G.bring.open(G.spec.id));
 
   const best = () => G.scores.show($('best'), G.boss, G.spec.id, icon, form.gear.value, lucky()), lucky = () => form.aims.value === 'lucky', badges = () => { for (const r of document.querySelectorAll('#bosses input')) { const q = (G.scores.of(version(r.value), lucky())[G.spec.id] || {}).score, e = r.parentNode.querySelector('b') || r.parentNode.appendChild(el('b')); e.hidden = !q; e.className = q ? `q-${G.scores.letter(q.n)}` : ''; e.textContent = q ? G.scores.letter(q.n) : ''; } }; badges(); // the highest grade with this spec on each boss's picture
   // With the switch on: who can be picked, and another one if the chosen boss has no early self. Off again, it is the one from before.
@@ -102,7 +102,7 @@ G.menu = async (load) => {
     const n = e.target.name; if (n === 'boss') { left = null; kept.boss = form.boss.value; face(); }
     if (n === 'early') { kept.early = form.early.checked; age(); badges(); if (kept.boss !== form.boss.value || early[form.boss.value]) { kept.boss = form.boss.value; face(); } }
     if (n === 'gear') { kept.gear = form.gear.value; best(); clothes(); }
-    if (n === 'spec') { kept.spec = G.use(form.spec.value).id; named(); hero(); best(); badges(); delete kept.name; delete kept.slot; if (G.boss.seat) pick(); else if (own && !go.disabled) people(); }
+    if (n === 'spec') { kept.spec = G.use(form.spec.value).id; named(); trinkets(); hero(); best(); badges(); delete kept.name; delete kept.slot; if (G.boss.seat) pick(); else if (own && !go.disabled) people(); }
     if (n === 'sex') wear({ sex: form.sex.value });
     if (n === 'hints') G.hints.on = form.hints.value === 'on';
     if (n === 'health') kept.health = form.health.value;
