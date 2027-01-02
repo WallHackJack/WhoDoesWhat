@@ -197,7 +197,9 @@ const solid = () => REPLAY.fight.parts, hall = () => REPLAY.fight && solid().hal
   },
 
   // Bolts, puddles, swarms, Tranquility and Baelin's shapes are drawn by the replay's own fight.js. Here: the Elder's spells and Barkskin, and the words on the player's screen.
-  view(g, { marks, glow, dust, units }) {
+  view(g, { scene, marks, glow, dust, units }) {
+    // In a replay whatever is between the camera and the middle of the room sinks away. Here one walks among it, so it stands.
+    { const V = THREE.Vector3; scene.traverse((m) => { if (m.isMesh && Object.hasOwn(m, 'onBeforeRender') && !m.calm) { const f = m.onBeforeRender, spot = { position: new V() }; m.onBeforeRender = (r, s, eye) => { spot.matrixWorldInverse = eye.matrixWorldInverse; f(r, s, spot); }; } }); }
     const { cl, ease, hash } = REPLAY, old = document.getElementById('spell'); if (old) old.remove();
     const make = (t, css, to) => { const e = document.createElement(t); e.style.cssText = css; if (to) to.append(e); return e; }, box = make('div', 'position:absolute;inset:0;overflow:hidden;pointer-events:none;visibility:hidden'), still = matchMedia('(prefers-reduced-motion:reduce)').matches; box.id = 'spell'; box.setAttribute('role', 'status');
     const FONT = 'position:absolute;left:0;right:0;text-align:center;font:700 40px/1.1 Philosopher,Georgia,serif;-webkit-text-stroke:6px #04070d;paint-order:stroke fill;', word = make('b', FONT + 'top:var(--warn)', box), line = make('b', FONT + 'top:calc(var(--warn) + 48px);color:#eef6ea;-webkit-text-stroke-width:5px', box); document.getElementById('hud').before(box);

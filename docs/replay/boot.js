@@ -70,7 +70,7 @@ globalThis.REPLAY = globalThis.REPLAY || {};
     const at = `fights/${fight}/`;
     await load('core.js');
     if (/^(nythus|council)$/.test(fight)) await load('hall.js'); // the room those two share
-    for (const file of ['model.js', 'sprites.js', 'fight.js']) await load(at + file);
+    for (const file of ['model.js', 'sprites.js', 'fight.js']) { await load(at + file); if (file === 'model.js' && fight === 'council') await load('fights/nythus/model.js'); } // he looms behind them
     // Without what is special to the boss: when that can't make sense of this pull.
     if (plain) R.setup = () => ({ bars: [0] });
     R.fight.start();
