@@ -1,0 +1,45 @@
+// The grade for avoidable damage on the end card (Jack): G.avoid(g) gives { report(): null or { score, n, hits, rows: [{ name, n, hits }] } }.
+// Only what a raider could have got out of counts: circles, cones, puddles and waves. Left out is what hits everybody or whoever it is put on, what has to be stood in, bites of adds, and all that comes through a tank's own rules (tank.js), which is a tank's job.
+// A new boss needs a line in CAN, or there is no such grade on it. In it: spells = the names, as the player is hurt by them. tank = those of them a tank has to take. but: (g, o) => true = not this time, it was on the player themselves.
+(function (G) {
+'use strict';
+const mine = (l, g) => (l || []).some((q) => q.who === g.me && q.hit && Math.abs(g.t - q.to) < .3);
+const CAN = {
+  alaro: { spells: ['Lucent Beam', 'Lunar Rage', 'Berserk'] },
+  amethrax: { spells: ['Crystal Breaker', 'Unstable Amethyst'], tank: ['Crystal Breaker'] },
+  bandalar: { spells: ['Wild Slash', "Heaven's Wrath"], but: (g, o) => o.name === "Heaven's Wrath" && mine(g.clouds, g) },
+  // the Blizzard isn't here: it pays to stay in for a while
+  chillhowl: { spells: ['Furious Smash', 'Snowlder Toss', 'Stalagmite Upheaval'], but: (g, o) => o.name === 'Stalagmite Upheaval' && (g.spikes || []).some((q) => mine(q.up, g)) },
+  council: { spells: ['Hurricane'] },
+  'ancient-of-decay': { spells: ['Spore Explosion', 'Rotting Breath'] },
+  dellynar: { spells: ['Arcane Cascade', 'Inexorable Advance', 'Overflowing Mana'] },
+  gharalis: { spells: ['Rotting Spit', 'Boiling Water'] },
+  kathris: { spells: ['Shadow Vent'] },
+  nythus: { spells: ['Breath of Decay'], tank: ['Breath of Decay'] },
+  onyxia: { spells: ['Flame Breath', 'Breath', 'Tail Sweep', 'Cleave', 'Wing Buffet', 'Lava Eruption', 'Blast Nova', 'Ignite Weapon'], tank: ['Flame Breath', 'Cleave', 'Wing Buffet', 'Ignite Weapon'] },
+  // the Singularity pulls at everybody all along (a tick); only its heart is to be kept away from
+  priestess: { spells: ['Starfall', 'Lunar Cascade', 'Gravity Well', 'Collapsing Star', 'Umbral Collapse', 'Lunar Expulsion', 'Umbral Expulsion', 'Singularity'], tank: ['Lunar Expulsion', 'Umbral Expulsion'], but: (g, o) => o.name === 'Singularity' && o.tick },
+  sayaad: { spells: ['Wicked Discharge'] },
+  sonya: { spells: ['Shadow Barrage', 'Shadow Pool', 'Fan of Knives', 'Mark of the Raven', 'Forceful Kick'], tank: ['Forceful Kick'] },
+  stillwind: { spells: ['Multi-Shot', 'Freezing Arrow', 'Freezing Trap', 'Burning Blade', 'Howling Wind', 'Falling'] },
+  sylvestris: { spells: ['Rain of Arrows'] },
+  'time-lost-battalion': { spells: ['Fel Fire', 'Chaotic Attack', 'Boulder Toss', 'Prismatic Aegis'] },
+  umbrinoth: { spells: ['Legion Flame', 'Hellfire', 'Phase Explosion'] },
+  'wild-king': { spells: ['Savage Slam', 'Assimilation', 'Detonate'] },
+};
+// 100 with none of it. Each full health bar of it in a fight of LONG seconds leaves three quarters of the grade; in a longer one there is more to get out of. Under SHORT it counts as that long.
+const LEFT = .75, LONG = 150, SHORT = 90;
+
+G.avoid = (g) => {
+  const can = CAN[G.boss.id]; if (!can) return { report: () => null };
+  let rows; const clear = () => { rows = new Map(); }; clear();
+  g.hears.push((kind, o) => {
+    if (kind === 'reset') return clear();
+    if (kind !== 'hurt' || g.t < 0 || !can.spells.includes(o.name) || g.tank && (g.tank.raw || (can.tank || []).includes(o.name)) || can.but && can.but(g, o)) return;
+    const q = rows.get(o.name) || { name: o.name, n: 0, hits: 0 }; q.n += Math.min(o.n, g.P.max); /* some blows do a million */ q.hits++; rows.set(o.name, q); });
+  return { report() {
+    const list = [...rows.values()].sort((a, b) => b.n - a.n), n = list.reduce((s, q) => s + q.n, 0), time = Math.max(SHORT, g.over === 'won' ? g.won : g.P.dead ? g.P.dead.t : g.time());
+    return { score: 100 * LEFT ** (n / g.P.max * LONG / time), n: Math.round(n), hits: list.reduce((s, q) => s + q.hits, 0), rows: list.map((q) => ({ ...q, n: Math.round(q.n) })) };
+  } };
+};
+})(globalThis.GAME);
