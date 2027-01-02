@@ -98,7 +98,7 @@ const barsOf = (s, fresh) => {
   let put = null; try { put = localStorage.getItem(KEEP + '.bombs'); } catch (_) { } if (!fresh && !put) bombs(book, pages, BARS);
   // What is on by itself (`no: ' '`), does nothing for this spec (`idle`) or isn't in the game any more has no button, nor on bars kept from when it had one. Its key stays there for something else.
   G.trinkets.change(s, book, pages); const all = G.can(s), own = (n) => !!n && (all[n] ? all[n].no === ' ' : !BEFORE[n]); for (const q of book) if (own(q[0])) q[0] = ''; for (const l of Object.values(pages)) l.forEach((n, i) => { if (own(n)) l[i] = ''; });
-  withBack(book, pages); G.topKeys(book);
+  const S = G.spare; /* not there in scripts without a screen */ if (S && fresh) S.clear(KEEP); if (!S || !S.gone(KEEP).includes('Rewind')) withBack(book, pages); /* unless it was taken off by hand */ G.topKeys(book);
   // On bars kept from before that only once, so that whatever is changed later stays.
   let kept = null, done = null; try { kept = localStorage.getItem(KEEP); done = localStorage.getItem(KEEP + '.f4'); } catch (_) { }
   if (fresh || !kept || !done || !put) { if (fresh || !kept || !done) toF4(book, pages); G.topKeys(book); if (!fresh) try { localStorage.setItem(KEEP + '.f4', '1'); localStorage.setItem(KEEP + '.bombs', '1'); if (kept) { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } } catch (_) { } }
