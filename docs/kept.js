@@ -313,8 +313,9 @@ WDW.takeRaid = async function (id) {
 
 const ofGuild = el('div', 'kept'), places = [document.getElementById('kept-here'), ofGuild];
 // The same list for the guild's page: only its raids, or everybody's without one. No dungeons, as they don't count there.
-let itsGuild = '';
-WDW.guildList = (guild) => { if (itsGuild !== guild) its.text = ''; itsGuild = guild; draw(); return ofGuild; };
+// `asks`: what else goes in the box over it (`asking` in totals.js).
+let itsGuild = '', itsAsks = [];
+WDW.guildList = (guild, asks = []) => { if (itsGuild !== guild) its.text = ''; itsGuild = guild; itsAsks = asks; draw(); return ofGuild; };
 let current = null, removed = null;
 WDW.markRaid = (id) => { current = id; draw(); };
 
@@ -469,6 +470,13 @@ function build(place) {
 }
 const built = new Map();
 
+// One box for all that asks for something: the rows of `asking` (totals.js) and `askReimport`. The plain line alone is no warning, so it gets none.
+WDW.askBox = function (rows) {
+  const plain = (row) => row.matches('.asking-not');
+  if (rows.every(plain)) return rows;
+  // It never leads the box either.
+  return [el('div', 'asking', ...(plain(rows[0]) ? [...rows.slice(1), rows[0]] : rows))];
+};
 // Those an older version of the page read, with a way to read them all again: their logs, or their reports.
 const outdated = (groups) => askReimport(groups.map(([top]) => top).filter(isOld));
 const askReimport = WDW.askReimport = function (old) {
@@ -476,7 +484,7 @@ const askReimport = WDW.askReimport = function (old) {
   if (!n) return [];
   const press = (text, title, act) => { const b = button('', act, text); b.title = title; return b; };
   const say = el('p', '', el('b', '', `${n} ${n > 1 ? 'raids need' : 'raid needs'} reimport.`), ` An older version of this site read ${n > 1 ? 'them' : 'it'}, so parts are crossed out.`);
-  return [el('div', 'asking', say,
+  return [el('div', 'ask-row', say,
     ...(logs.length ? [press('Mass reimport', 'Choose your combat logs, all at once. You see which of these raids are in them, and pick what to read again.', () => document.getElementById('many').click())] : []),
     ...(logs.length < n ? [press('Read reports again', 'Reads the ones from Warcraft Logs from their reports again.', async (e) => {
       e.target.disabled = true;
@@ -507,7 +515,7 @@ function draw() {
     dungeons.checked = want.dungeons;
     box.hidden = !anyDungeon || only;
     head.hidden = !rows.length;
-    old.replaceChildren(...outdated(rows));
+    old.replaceChildren(...WDW.askBox(here ? [...itsAsks, ...outdated(groups)] : outdated(rows)));
     list.replaceChildren(...rows.map((g) => groupBox(g, ours)));
     rest.replaceChildren(...(groups.length && !rows.length ? [el('p', 'note', 'No raid matches that.')] : groups.length || removed ? [] : [el('p', '', 'No raids here yet. Press New import at the top to read a combat log or a report.')]));
     if (removed) rest.append(el('p', 'note kept-undo', `Removed ${removed.name}. `, button('', async () => {

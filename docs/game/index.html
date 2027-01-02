@@ -4,9 +4,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'self'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="caster.css?v=236">
-<link rel="stylesheet" href="healing.css?v=236">
-<link rel="stylesheet" href="game.css?v=236"><link rel="stylesheet" href="menu.css?v=236"><link rel="stylesheet" href="grade.css?v=236"><link rel="stylesheet" href="death.css?v=236"><link rel="stylesheet" href="guide.css?v=236"><link rel="stylesheet" href="import.css?v=236">
+<link rel="stylesheet" href="caster.css?v=240">
+<link rel="stylesheet" href="healing.css?v=240">
+<link rel="stylesheet" href="game.css?v=240"><link rel="stylesheet" href="menu.css?v=240"><link rel="stylesheet" href="grade.css?v=240"><link rel="stylesheet" href="death.css?v=240"><link rel="stylesheet" href="guide.css?v=240"><link rel="stylesheet" href="import.css?v=240">
 </head><body>
 <div id="stage">
 <canvas id="world"></canvas><canvas id="over" aria-hidden="true"></canvas>
@@ -26,11 +26,12 @@
     <section><h3 class="mine">Your spec <b id="chosen" aria-live="polite"></b></h3><div id="specs"></div></section>
     <section id="learn"><p id="gist"></p><button id="how" type="button">Rotation guide</button><button id="keys" type="button">Keybindings</button></section>
     <div id="on"><button id="play" type="button">Play</button></div></div>
-    <div id="second" hidden><header><button id="less" type="button">Back</button><h3>Raid and settings</h3><button id="keys-too" type="button">Keybindings</button></header>
+    <div id="second" hidden><header><button id="less" type="button">Back</button><h3 class="yard">Settings</h3><div id="from" class="either pulls" role="group" aria-label="Which raid"><label title="Raiders of your choice. The boss fights as in real logs"><input type="radio" name="from" value="made" checked><span>Made-up raid</span></label><label><input type="radio" name="from" value="log"><span>From a log</span></label></div><button id="keys-too" type="button">Keybindings</button></header>
     <section class="yard"><h3 id="h-health">The dummies' health</h3><div class="either" role="group" aria-labelledby="h-health"><label><input type="radio" name="health" value="full" checked><span>Full</span></label><label title="For Execute and everything else that needs an enemy nearly dead"><input type="radio" name="health" value="low"><span>Under 20%</span></label></div></section>
-    <section class="pulls"><div class="row"><h3>Raid</h3><select id="pull" name="pull" aria-label="Which log the fight is from" title="Your logs with a kill of this boss"></select><div class="either" role="group" aria-label="Who comes along"><label><input type="radio" name="fill" value="log" checked><span id="as-was">Same as the log</span></label><label><input type="radio" name="fill" value="guild"><span>Random guild members</span></label></div><button id="again" type="button" title="Others" aria-label="Pick other guild members" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></section>
-    <section class="pulls"><div class="crew"><h3 id="h-healers">Healers</h3><div class="either" role="group" aria-labelledby="h-healers"><label><input type="radio" name="healers" value="0" checked><span>As is</span></label><label><input type="radio" name="healers" value="1"><span>One</span></label><label><input type="radio" name="healers" value="2"><span>Two</span></label></div><select name="count" aria-labelledby="h-healers" hidden></select>
-        <h3 id="h-tanks">Tanks</h3><div class="either" role="group" aria-labelledby="h-tanks"><label><input type="radio" name="tanks" value="0" checked><span>As is</span></label><label><input type="radio" name="tanks" value="1"><span>One</span></label><label><input type="radio" name="tanks" value="2"><span>Two</span></label></div></div></section>
+    <section class="pulls logged"><div class="row"><h3>Log</h3><select id="pull" name="pull" aria-label="Which log the fight is from" title="Your logs with a kill of this boss"></select></div><p id="fixed"></p></section>
+    <section class="pulls made"><div class="row"><h3>Raiders</h3><div class="either" role="group" aria-label="Who comes along"><label><input type="radio" name="fill" value="made" checked><span>Made-up</span></label><label><input type="radio" name="fill" value="guild"><span>Random guild members</span></label></div><button id="again" type="button" title="Others" aria-label="Pick other guild members" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></section>
+    <section class="pulls made"><div class="crew"><h3 id="h-healers">Healers</h3><div class="either" role="group" aria-labelledby="h-healers"><label><input type="radio" name="healers" value="0" checked><span>Usual</span></label><label><input type="radio" name="healers" value="1"><span>One</span></label><label><input type="radio" name="healers" value="2"><span>Two</span></label></div><select name="count" aria-labelledby="h-healers" hidden></select>
+        <h3 id="h-tanks">Tanks</h3><div class="either" role="group" aria-labelledby="h-tanks"><label><input type="radio" name="tanks" value="0" checked><span>Usual</span></label><label><input type="radio" name="tanks" value="1"><span>One</span></label><label><input type="radio" name="tanks" value="2"><span>Two</span></label></div></div></section>
     <section class="pulls"><h3 id="h-who">You replace</h3><div id="raiders"></div></section>
     <div id="rows"></div>
     <button id="go" type="submit" disabled>Pull</button></div>
@@ -38,5 +39,5 @@
 </form></div>
 <div id="corner"><button id="slow" type="button" title="Half speed. This fight sets no records. Click to turn it off" hidden>Slow motion</button><span id="version"></span><button id="full" type="button" title="Full screen" aria-label="Full screen"></button><button id="open" type="button" title="Menu" aria-label="Menu" hidden></button></div>
 </div>
-<script src="boot.js?v=236"></script>
+<script src="boot.js?v=240"></script>
 </body></html>

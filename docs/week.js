@@ -364,7 +364,7 @@ async function draw() {
   const dates = [...nights.map((n) => n.raid.at), ...lacking.map((r) => r.at)].sort((a, b) => a - b), span = [...new Set([dates[0], dates.at(-1)].map(day))].join(' to ');
   const top = el('div', 'week-top', step(1, '‹', 'The week before'), pick, step(-1, '›', 'The week after'), el('span', 'note', `Raids from ${span}`));
 
-  const old = nights.map((n) => n.raid).filter(WDW.isOldRaid), banners = [...asks([...nights.map((n) => n.raid).filter(WDW.isWcl), ...lacking]), ...WDW.askReimport(old)];
+  const old = nights.map((n) => n.raid).filter(WDW.isOldRaid), banners = WDW.askBox([...asks([...nights.map((n) => n.raid).filter(WDW.isWcl), ...lacking]), ...WDW.askReimport(old)]);
   box.replaceChildren(top, ...banners, ...(nights.length ? [] : [el('section', 'part', ...lacking.map((raid) => raidRow({ raid })))]));
   if (!nights.length || !await reading(box, nights, 'ranks', ranksOf, () => mine === turn)) return;
 
