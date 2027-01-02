@@ -133,7 +133,7 @@ const grove = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hy
 
     // He looks at whoever has him, but not while his fists are in the ground
     function where(t, p) { if (!g.tank && plan.turns.length < 2) { const h = t > 4 ? holder() : -1; if (h >= 0 && h !== plan.turns[0].who && dist(pos(h), p) < 12) p.f = to(p, pos(h)); } return p; }
-    const dangers = (t) => up().map((u) => ({ q: u.spot, r: BLAST + .9, bad: u.lazy || [], anyhow: true })).concat(g.breaths.filter((q) => q.aim && !q.hit).map(() => ({ from: (x, z) => { const b = g.boss, d = Math.min(LONG, dist({ x, z }, b)), me2 = { x, z }; return inFront(me2, 1) ? { x: b.x + Math.cos(b.f) * d, z: b.z - Math.sin(b.f) * d } : { x: 1e5, z: 1e5 }; }, r: 12, bad: g.tanks() })));
+    const dangers = (t) => up().map((u) => ({ q: u.spot, r: BLAST + .9, bad: u.lazy || [], anyhow: true, dare: { key: u.to, at: u.to } })).concat(g.breaths.filter((q) => q.aim && !q.hit).map(() => ({ from: (x, z) => { const b = g.boss, d = Math.min(LONG, dist({ x, z }, b)), me2 = { x, z }; return inFront(me2, 1) ? { x: b.x + Math.cos(b.f) * d, z: b.z - Math.sin(b.f) * d } : { x: 1e5, z: 1e5 }; }, r: 12, bad: g.tanks() })));
     function keep(x, z, m) {
       for (const [a, b, r] of SOLID) { const d = Math.hypot(x - a, z - b), w = r + .6; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
       const d = Math.hypot(x, z), max = grove(x, z) - 2 - m; return d > max ? [x * max / d, z * max / d] : [x, z];

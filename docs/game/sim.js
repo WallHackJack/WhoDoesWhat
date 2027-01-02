@@ -34,7 +34,7 @@ G.sim = (plan, how) => {
     Object.defineProperty(g.P, 'points', { get() { return this.comboOn === this.foe ? this.combo : 0; }, set(n) { if (n || this.comboOn === this.foe) { this.combo = n; this.comboOn = this.foe; } } });
     for (const [k, q] of powers) g.P[k] = q.start; if (s.reset) s.reset(g.P);
     for (const u of units) if (u.live) Object.assign(u, { from: 1e9, dies: 1e9, show: [1e9, 1e9], acts: [], spot: null });
-    if (g.tank) g.tank.reset(); b.reset(); g.queued = null; g.shake = null; g.boss = bossAt(b.march ? -LEAD : -1); hear(b.again && b.again() ? 'again' : 'reset');
+    if (g.tank) g.tank.reset(); dare.reset(); b.reset(); g.queued = null; g.shake = null; g.boss = bossAt(b.march ? -LEAD : -1); hear(b.again && b.again() ? 'again' : 'reset');
   };
 
   // ---- where the boss is ----
@@ -147,7 +147,7 @@ G.sim = (plan, how) => {
   const clumsy = (q, n) => (random ? living().filter((i) => i !== me && raid[i].role !== 'tank').sort((a, b) => Math.hypot(g.mates[a].x - q.x, g.mates[a].z - q.z) - Math.hypot(g.mates[b].x - q.x, g.mates[b].z - q.z)).slice(0, n) : q.bad);
 
   function mechanics(t) {
-    const P = g.P; b.tick(t); if (g.tank) g.tank.tick(t, g.dt);
+    const P = g.P; b.tick(t); if (g.tank) g.tank.tick(t, g.dt); dare.tick(t);
     for (const k in P.ills) { const q = P.ills[k]; if (!q) continue; /* all of them go when one of them kills */ if (t >= q.to) delete P.ills[k]; else if (q.next && t >= q.next) { q.next += q.every || 3; wound(q.n * roll(), k, false, true); } }
   }
 
@@ -155,9 +155,9 @@ G.sim = (plan, how) => {
   // ---- the others: the log's way, but out of what is bad if they know better ----
   function teammates(t, dt) {
     const won = g.over === 'won', bad = won ? [] : b.dangers(t); // [{ q: a place, or from(x, z) => the nearest point of something long, r: how near is bad, bad: who stays in it all the same, soft, anyhow: also out of it in a fight with the log's mistakes }]
-    const calm = flawless || random, heed = calm ? bad : bad.filter((h) => h.anyhow), round = b.round && !won ? b.round(t) : []; // round: small things to walk round, [{ q, r, free: who walks over it }]
+    const calm = flawless || random, must = calm ? bad : bad.filter((h) => h.anyhow), round = b.round && !won ? b.round(t) : []; // round: small things to walk round, [{ q, r, free: who walks over it }]
     for (const m of g.mates) {
-      const i = m.i; if (i === me) continue; let l = b.whence && t < 0 ? b.whence(i, t) : b.seat ? b.seat(i, t) : F.at(raid[i].g, t); if (g.tank) l = g.tank.place(i, l, t, dt); if (s.health) { /* they live or die by their healers */ } else if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead && !m.dead.kept) m.dead = null; // kept: the boss's file says so, whatever the log does
+      const i = m.i; if (i === me) continue; const heed = must.filter((h) => !h.dare || !dare.bears(i, h, t)); /* nerve.js */ let l = b.whence && t < 0 ? b.whence(i, t) : b.seat ? b.seat(i, t) : F.at(raid[i].g, t); if (g.tank) l = g.tank.place(i, l, t, dt); if (!won) l = dare.place(i, l, t, dt); if (s.health) { /* they live or die by their healers */ } else if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead && !m.dead.kept) m.dead = null; // kept: the boss's file says so, whatever the log does
       if (m.dead) { m.v = 0; continue; }
       if (m.root > t) { m.v = m.led || 0; /* the boss's file walks them */ m.ox = m.x - l.x; m.oz = m.z - l.z; m.hp = cl((flawless || random ? .55 + .45 * (F.down(i, t) ? 1 : l.h) : l.h) - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp); continue; }
       if (m.fly) { if (t < m.fly.t + 1.2) { m.ox += m.fly.x * dt; m.oz += m.fly.z * dt; } else m.fly = null; }
@@ -180,6 +180,9 @@ G.sim = (plan, how) => {
     for (const m of g.mates) m.next = 9; for (let k = hitAt; k < l.length && l[k][0] < t + .4; k++) if (!(l[k][4] & 2)) { const m = g.mates[l[k][1]]; m.next = Math.min(m.next, l[k][0] - t); }
     g.fx = g.fx.filter((q) => t - q.t < .5);
   }
+
+  // A blow of theirs that isn't in the log
+  g.swing = (i, u, n) => { const m = g.mates[i], t = g.t; harmed(u, n); if (g.tank) g.tank.theirs(i, u, n); g.done[i] += n; m.last = t; if (!m.melee) g.fx.push({ kind: 'bolt', t, i, u }); };
 
   // ---- the player ----
   function player(dt, keys) {
@@ -231,6 +234,7 @@ G.sim = (plan, how) => {
   const hands = { wound, deal, miss, roll, tell, near, living, pos, any, clamp: cl, units, raid, me, plan, flawless, random }; s = S.sim(g, hands);
   if (!g.castTime) { if (s.look) s.look = s.look.bind(s); s = G.caster(g, hands, s); } s = G.bombs(g, hands, s); /* dynamite has a cast time for everybody */ if (!g.H) s = G.healing(g, hands, s, true);
   if (S.role === 'tank') g.tank = G.tank(g, b, s, { units, raid, me, calm: flawless, F, wound, tell, living, hear, reach: REACH });
+  const dare = G.nerve(g, { raid, me, units, boss: b, roll, wide: REACH });
   Object.assign(g, { hang: b.hang, ill: b.ill, lit: b.lit, minor: b.minor, spec: s }); g.reset(); return g;
 };
 })(globalThis.GAME);
