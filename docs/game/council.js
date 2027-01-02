@@ -12,6 +12,8 @@
 //   Barkskin: at 0:10 and every 20, on any of the four, 75% less damage for 30 seconds. A Tranquility nobody stops heals them for 350,000 of the 2.1 million in 10 seconds.
 // Guesses: how wide a Hurricane is (8 yards), what a Treant has and does (HEALTH, BITE on leather; a hotfix halved them and nobody wrote down to what), never Barkskin on both who stand together, a bit more than an even chance for the player (YOU), when a teammate misses a Tranquility,
 //   the places of the practice pull, and that Baelin is led out of a Hurricane. Left out: a swarm also makes one miss a quarter more, and Mave's Rejuvenation, which is nothing beside all that.
+// Before the nerf of Dec 16 (BEFORE): none of our raids fought them then, so it is worked back from Blizzard's notes: 2,500,575 health, Treants with twice as much (half as much again here: the raid's blows hit one at a time in this game, and it had nothing left for the four), Force of Nature every 30 seconds and a Hurricane every 34, 1,405 a tick and half speed in it. Baelin the cat did twice the damage, a Maul 13,600, Starsurge 5,600, the swarm 1,544 on half of the raid, the Roar 10%.
+//   How often a Hurricane and the Rake ticked isn't in the notes, only that they were quicker than every 3 seconds: 2 seconds is a guess. That one could hide from Starsong's spells behind something is left out.
 (function (G) {
 'use strict';
 const PI = Math.PI, TAU = PI * 2, ENC = 3347, STAR = 0, MAVE = 1, ELDER = 2, BAEL = 3, LAP = 70.5, WIDE = 8, NEAR = 17, YOU = .25, TREES = 12, BITE = 650, ASIDE = 7, ALONE = .25 /* one tank for all four: theirs don't come on top of Baelin's in full */, HEALTH = 450 /* a Treant, for each raider */, HEAL = .0343 /* of their health, every 2 seconds of Tranquility */;
@@ -20,6 +22,7 @@ const ART = { 'Arcane Wrath': 1297905, Starsurge: 1280472, Moonfire: 9835, [SWAR
 // Baelin, from the moment he is a cat: [when, what, how hard before armor, a bleed's tick, how many of those]
 const CYCLE = [[4.9, 'Rake', 1100, 290, 2], [6.1, 'Ferocious Bite', 2300], [11, 'Rip', 0, 370, 7], [15.8, 'Ferocious Bite', 2300], [15.8, "Tiger's Fury", 0], [20.7, 'Rake', 1100, 290, 2], [25.5, 'Ferocious Bite', 2300], ...[0, 1, 2, 3, 4].map((i) => [34 + i * 6.1, 'Maul', 10200]), [55.9, 'Empowering Roar', 0]];
 const KICKS = /^(Kick|Pummel|Shield Bash|Skull Bash|Counterspell|Earth Shock|Wind Shear|Silence|Spell Lock|Rebuke|Feral Charge|Silencing Shot)$/, CURES = /^(Abolish Poison|Cure Poison|Cleanse|Purify|Poison Cleansing Totem)$/, ARCANE = /Arcane|Starsurge|Moonfire/, NATURE = /Swarm|Hurricane|Sunfire/;
+const NOW = { tree: 1, seed: 40, storm: 49, gale: [843, 3, .75], cat: 1, rake: 3, maul: 1, surge: 4200, swarm: 1235, many: 1 / 4, roar: .05 }, BEFORE = { tree: 1.5, seed: 30, storm: 34, gale: [1405, 2, .5], cat: 2, rake: 2, maul: 4 / 3, surge: 5600, swarm: 1544, many: 1 / 2, roar: .1 }, nums = () => (G.boss && G.boss.early ? BEFORE : NOW), wild = { k: 1 }; // wild: how hard Baelin's blows are just now
 const every = (from, each, to) => { const o = []; for (let t = from; t < to; t += each) o.push(t); return o; }, room = (x, z) => REPLAY.edge(Math.atan2(-z, x));
 // What lies about, as the replay draws it: fallen stones [x, z, radius] and the bridge's sides [x, z, half their length]
 const solid = () => REPLAY.fight.parts;
@@ -58,12 +61,12 @@ const solid = () => REPLAY.fight.parts;
   lap: (P, end) => ({ from: Math.max(5, end - LAP), gap: 0 }),
   prepare({ P, D, plan, LEN, MORE, again, all, name }) {
     const END = LEN + MORE, four = P.units.slice(0, 4); plan.total = Math.round(four.reduce((s, _, i) => s + plan.pool[i], 0) * (P.units.length > 4 ? 1 : .9)); /* in a log without Treants the raid did all its damage to the four */ plan.pool = four.map(() => plan.total);
-    D.units = four.map((u) => ({ ...u, max: plan.total, from: -99, to: END, died: false, at: again(u.at, true) })); for (let i = 0; i < TREES; i++) D.units.push({ live: true, name: 'Treant', max: HEALTH * Math.max(10, P.raid.length) });
+    D.units = four.map((u) => ({ ...u, max: plan.total / G.stout(P) /* pull.js raises it */, from: -99, to: END, died: false, at: again(u.at, true) })); for (let i = 0; i < TREES; i++) D.units.push({ live: true, name: 'Treant', max: HEALTH * nums().tree * Math.max(10, P.raid.length) });
     plan.hits = plan.hits.map((h) => { if (h[7] <= BAEL) return h; const q = h.slice(); q[7] = BAEL; return q; }); // what the log's raid did to Treants
     // Baelin's round begins when the log says so, and everything in it is where it belongs: for the replay's drawing, and for a player who tanks him.
     const cat = P.auras.filter((a) => a[1] === 'Dire Cat Form' && a[2] < 20).map((a) => a[2])[0] ?? 5, laps = every(cat, LAP, END), on = (n, t, len) => [-1 - BAEL, n, t, Math.min(END, t + len), 0, -1 - BAEL, []];
-    D.auras = laps.flatMap((t) => [on('Dire Cat Form', t, 30), on('Dire Bear Form', t + 30, 30), on('Stun', t + 60, 10)]).filter((a) => a[2] < END); plan.cats = laps;
-    plan.blows = laps.flatMap((c) => CYCLE.map(([s, n, hard, tick, ticks]) => ({ t: c + s, name: n, n: hard, tick, ticks }))).filter((q) => q.t < END); all.length = 0; for (const q of plan.blows) all.push([q.t, 'done', q.name, BAEL, null]);
+    D.auras = laps.flatMap((t) => [on('Dire Cat Form', t, 30), on('Dire Bear Form', t + 30, 30), on('Stun', t + 60, 10)]).filter((a) => a[2] < END); plan.cats = laps; { const N = nums(), cat = (h) => (h[5] === BAEL && laps.some((c) => h[0] >= c && h[0] < c + 30) ? N.cat : 1); G.sorer(plan, P, { Melee: cat, Rake: cat, Rip: cat, 'Ferocious Bite': cat, Maul: N.maul }); }
+    plan.blows = laps.flatMap((c) => CYCLE.map(([s, n, hard, tick, ticks]) => { const N = nums(), k = s < 30 ? N.cat : n === 'Maul' ? N.maul : 1, quick = n === 'Rake' ? N.rake : 3; return { t: c + s, name: n, n: hard * k, tick: tick && tick * k, ticks: ticks && Math.round(ticks * 3 / quick), quick }; })).filter((q) => q.t < END); all.length = 0; for (const q of plan.blows) all.push([q.t, 'done', q.name, BAEL, null]);
     // whom the log has on Starsong and on Baelin, and who had the swarms
     const most = (f) => { const n = P.raid.map(() => 0); for (const h of P.hurt) if (f(h)) n[h[1]]++; const i = n.indexOf(Math.max(...n)); return n[i] ? i : -1; }; plan.hers = most((h) => h[5] === STAR && /Arcane Wrath|Starsurge/.test(name(h)) && P.raid[h[1]].role === 'tank'); plan.his = most((h) => h[5] === BAEL && P.raid[h[1]].role === 'tank');
     const calls = []; for (const a of P.auras.filter((q) => q[1] === SWARM && q[0] >= 0).sort((a, b) => a[2] - b[2])) { const q = calls.at(-1); if (q && a[2] - q.t < 3) q.l.push(a[0]); else calls.push({ t: a[2], l: [a[0]] }); } plan.swarms = calls.map((q) => q.l); plan.end = END;
@@ -71,7 +74,7 @@ const solid = () => REPLAY.fight.parts;
   },
 
   sim(g, { wound, living, pos, tell, any }) {
-    const R = REPLAY, { cl } = R, { F, plan, me } = g, { units, raid } = F, L = solid(), trees = units.filter((u) => u.live), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .74 + Math.random() * .2, up = () => trees.filter((u) => g.up(u)), dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead), has = (i, role) => raid[i].role === role;
+    const R = REPLAY, N = nums(), { cl } = R, { F, plan, me } = g, { units, raid } = F, L = solid(), trees = units.filter((u) => u.live), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .74 + Math.random() * .2, up = () => trees.filter((u) => g.up(u)), dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead), has = (i, role) => raid[i].role === role;
     const mine = new Set(trees.map((u) => u.i)), dps = (i) => /melee|ranged/.test(raid[i].role); let S = {}; // what is going on: all of it is set back by reset()
     const at = (u) => (u ? units[u].spot || F.at(units[u].g, g.t) : g.boss), held = () => living().filter((i) => has(i, 'tank'));
     // Whom Starsong and Mave are on: the log's tank for her, else one who doesn't have Baelin, else the only one there is; without any tank, whoever is closest
@@ -80,13 +83,13 @@ const solid = () => REPLAY.fight.parts;
     const clock = () => {
       const END = plan.end, l = [], add = (t, kind, o) => l.push({ t, kind, ...o }), surges = every(16, 23.5, END), calms = every(20.8, 22.2, END), busy = (t, a, b) => surges.some((s) => t > s - a && t < s + b);
       for (const t of surges) add(t, 'surge'); for (const t of calms) add(t, 'calm'); for (const t of every(5, 15.8, END)) add(t, 'moon'); for (const t of every(46.3, 46.6, END)) add(t, 'swarm'); for (let t = .8; t < END; t += 2.4) { if (busy(t, 1.6, 3.2)) t = surges.find((s) => t < s + 3.2) + 3.3; add(t, 'wrath'); }
-      for (let t = 3.4; t < END; t += 6.5) if (!calms.some((c) => t > c - 1.5 && t < c + 2)) add(t, 'sun'); for (const t of every(10, 20, END)) add(t, 'bark'); for (const t of every(15.5, 40, END)) add(t, 'seed'); for (const t of every(33, 49, END)) add(t, 'storm'); return l.sort((a, b) => a.t - b.t);
+      for (let t = 3.4; t < END; t += 6.5) if (!calms.some((c) => t > c - 1.5 && t < c + 2)) add(t, 'sun'); for (const t of every(10, 20, END)) add(t, 'bark'); for (const t of every(15.5, N.seed, END)) add(t, 'seed'); for (const t of every(33, N.storm, END)) add(t, 'storm'); return l.sort((a, b) => a.t - b.t);
     }, CLOCK = clock();
     function reset() {
       S = { at: 0, blow: 0, flying: [], swarms: 0, healed: 0, roars: 0, main: BAEL, barks: [], storms: [], seeds: [], shift: { x: 0, z: 0, X: 0, Z: 0, t: 0 }, calm: null, cures: [], rises: [], inside: false, bites: 0, walked: 0 }; for (const k of ['wrath', 'surges', 'suns', 'moons', 'swarms', 'calls', 'tranqs']) L[k].length = 0;
       for (const u of trees) { u.who = undefined; u.mad = 0; u.next = 0; } if (!g.tank) units[BAEL].spot = null; units[ELDER].spot = null; for (const u of units) if (!u.live) u.dies = 1e9; g.council = S;
     }
-    const power = () => 1 + .05 * S.roars, close = (i, u, r) => dist(pos(i), at(u)) < r, cat = (t) => plan.cats.some((c) => t >= c && t < c + 30), bear = (t) => plan.cats.some((c) => t >= c + 30 && t < c + 60), stunned = (t) => plan.cats.some((c) => t >= c + 60 && t < c + 70);
+    const power = () => 1 + N.roar * S.roars, close = (i, u, r) => dist(pos(i), at(u)) < r, cat = (t) => plan.cats.some((c) => t >= c && t < c + 30), bear = (t) => plan.cats.some((c) => t >= c + 30 && t < c + 60), stunned = (t) => plan.cats.some((c) => t >= c + 60 && t < c + 70);
     // Something of theirs hits a raider. A teammate's health is real if the player heals, else only a number, but for what somebody left standing (`real`).
     function struck(i, n, by, { real = false, big = n > 1500, bare = false } = {}) {
       if (dead(i)) return; n *= power() * soak() * ((ARCANE.test(by) || NATURE.test(by)) && close(i, STAR, NEAR) && !has(i, 'tank') ? 1.25 : 1) * (ARCANE.test(by) && L.moons.some((q) => g.t > q.t + .5 && g.t < q.t + 20 && dist(pos(i), q) < 4.2) ? 1.25 : 1);
@@ -97,13 +100,13 @@ const solid = () => REPLAY.fight.parts;
     // ---- what they cast ----
     const DO = {
       wrath(q) { const who = hers(); L.wrath.push({ t: q.t + 1.5, who, land: q.t + 2 }); units[STAR].acts.push({ act: 'bolt', t: q.t + 1.5 }); S.flying.push({ t: q.t + 2, who, n: 1070, name: 'Arcane Wrath' }); },
-      surge(q) { const who = hers(); L.surges.push({ s: q.t, t: q.t + 3, who, land: q.t + 4.3 }); units[STAR].acts.push({ act: 'surge', t: q.t + 3 }); S.flying.push({ t: q.t + 4.3, who, n: 4200, name: 'Starsurge', shake: .35 }); if (who === me) tell({ me: true, word: 'Starsurge', name: 'Starsurge', big: true }); },
+      surge(q) { const who = hers(); L.surges.push({ s: q.t, t: q.t + 3, who, land: q.t + 4.3 }); units[STAR].acts.push({ act: 'surge', t: q.t + 3 }); S.flying.push({ t: q.t + 4.3, who, n: N.surge, name: 'Starsurge', shake: .35 }); if (who === me) tell({ me: true, word: 'Starsurge', name: 'Starsurge', big: true }); },
       sun(q) { const who = hers(); L.suns.push({ t: q.t + 1.5, who, land: q.t + 1.7 }); units[MAVE].acts.push({ act: 'bolt', t: q.t + 1.5 }); S.flying.push({ t: q.t + 1.7, who, n: 1090, name: 'Sunfire' }); },
       moon(q) { const who = hers(), p = pos(who); units[STAR].acts.push({ act: 'call', t: q.t }); L.moons.push({ t: q.t, who, x: p.x, z: p.z }); struck(who, 1975, 'Moonfire'); },
       swarm(q) {
-        units[STAR].acts.push({ act: 'call', t: q.t }); L.calls.push(q.t); const n = Math.max(3, Math.round(raid.length / 4)), l = g.targets(), log = g.random ? [] : (plan.swarms[S.swarms] || []).filter((i) => l.includes(i) && i !== me), got = []; S.swarms++;
+        units[STAR].acts.push({ act: 'call', t: q.t }); L.calls.push(q.t); const n = Math.max(3, Math.round(raid.length * N.many)), l = g.targets(), log = g.random ? [] : (plan.swarms[S.swarms] || []).filter((i) => l.includes(i) && i !== me), got = []; S.swarms++;
         if (l.includes(me) && Math.random() < n / l.length + YOU / 2) got.push(me); for (const i of log) if (got.length < n && !got.includes(i)) got.push(i); while (got.length < Math.min(n, l.length)) { const i = any(l); if (!got.includes(i)) got.push(i); }
-        for (const who of got) { L.swarms.push({ who, from: q.t, to: q.t + 21.05, next: q.t + 3 }); if (who === me) g.P.ills[SWARM] = { from: q.t, to: q.t + 21.05, art: ART[SWARM], poison: true }; struck(who, 1235, SWARM); }
+        for (const who of got) { L.swarms.push({ who, from: q.t, to: q.t + 21.05, next: q.t + 3 }); if (who === me) g.P.ills[SWARM] = { from: q.t, to: q.t + 21.05, art: ART[SWARM], poison: true }; struck(who, N.swarm, SWARM); }
         // who can cure a poison takes them off one by one; if nobody can, everybody sees to their own
         const hands = living().filter((i) => i !== me && /Druid|Paladin|Shaman/.test(raid[i].cls)).length, order = []; for (const w of got) order.splice(Math.random() * (order.length + 1) | 0, 0, w); order.forEach((who, k) => S.cures.push({ who, t: q.t + (hands ? (g.flawless ? 1.5 : 2.2) + k * (hands > 2 ? 1.5 : hands > 1 ? 1.8 : 2.4) + Math.random() * .6 : 7 + Math.random() * 2) }));
       },
@@ -128,11 +131,11 @@ const solid = () => REPLAY.fight.parts;
       if (t >= w.next && w.next < w.e) { w.next += 2; const n = Math.min(sum(), HEAL * plan.total); S.healed += n; for (const u of [STAR, MAVE, ELDER, BAEL]) tell({ u, n: Math.round(n / 4), name: CALM, heal: true }); } if (t >= w.e) { w.cut = true; S.calm = null; }
     }
     const cure = (i, by) => { const q = L.swarms.find((w) => w.who === i && w.to > g.t); if (!q) return false; q.to = g.t; if (i === me) delete g.P.ills[SWARM]; if (by) tell(i === me ? { me: true, word: 'Cured', name: SWARM } : { mate: i, word: 'Cured', name: SWARM }); return true; };
-    function swarms(t) { for (const q of L.swarms) { if (dead(q.who)) { q.to = Math.min(q.to, t); continue; } if (t >= q.next && q.next <= q.to) { q.next += 3; struck(q.who, 1235, SWARM); } } for (const c of S.cures) if (!c.done && t >= c.t) { c.done = true; cure(c.who, c.who === me); } }
+    function swarms(t) { for (const q of L.swarms) { if (dead(q.who)) { q.to = Math.min(q.to, t); continue; } if (t >= q.next && q.next <= q.to) { q.next += 3; struck(q.who, N.swarm, SWARM); } } for (const c of S.cures) if (!c.done && t >= c.t) { c.done = true; cure(c.who, c.who === me); } }
 
     // ---- Hurricanes ----
     function storms(t) {
-      S.inside = false; for (const s of S.storms) { if (t < s.t || t > s.e) continue; if (dist(g.P, s) < WIDE) S.inside = true; if (t < s.next) continue; s.next += 3; for (const i of living()) if (dist(pos(i), s) < WIDE && !(i !== me && g.flawless && has(i, 'tank'))) struck(i, 843, 'Hurricane', { bare: true }); }
+      S.inside = false; for (const s of S.storms) { if (t < s.t || t > s.e) continue; if (dist(g.P, s) < WIDE) S.inside = true; if (t < s.next) continue; s.next += N.gale[1]; for (const i of living()) if (dist(pos(i), s) < WIDE && !(i !== me && g.flawless && has(i, 'tank'))) struck(i, N.gale[0], 'Hurricane', { bare: true }); }
       if (S.inside) g.P.ills.Hurricane = { from: t, to: t + .4, art: ART.Hurricane }; S.storms = S.storms.filter((s) => t < s.e + 1.2);
       // His tank leads Baelin out of one, and back when it is over
       const o = S.shift; if (o.from && t >= o.t) { const q = o.from; o.from = null; const h = F.at(units[BAEL].g, t); let best = 1e9; for (let r = 0; r < 24; r += 2) for (let k = 0; k < 16; k++) { const x = h.x + Math.cos(k * PI / 8) * r, z = h.z + Math.sin(k * PI / 8) * r, c = Math.hypot(x - h.x - o.x, z - h.z - o.z) + r * .3; if (Math.hypot(x, z + 12) > 23 || S.storms.concat(q).some((s) => Math.hypot(s.x - x, s.z - z) < WIDE + 6) || dist({ x, z }, at(STAR)) < NEAR + 5 || c >= best) continue; best = c; o.X = x - h.x; o.Z = z - h.z; } o.back = q.e + .5; }
@@ -158,10 +161,11 @@ const solid = () => REPLAY.fight.parts;
     });
 
     // ---- Baelin's own blows: for a player who tanks him; the others take theirs out of the log ----
-    function blows(t) { for (; S.blow < plan.blows.length && plan.blows[S.blow].t <= t; S.blow++) { const q = plan.blows[S.blow]; if (q.name === 'Empowering Roar') { S.roars++; g.shake = { at: g.now, k: .8 }; continue; } if (!g.tank || !q.n && !q.tick) continue; const w = his(), b = at(BAEL); if (w < 0 || dist(pos(w), b) > 9.5) continue; if (w !== me) { if (!has(w, 'tank')) g.tank.free(w, q.n); continue; } const n = q.n ? g.tank.hit(BAEL, q.n * power(), q.name) : 1; if (q.tick && n && !g.P.dead) g.P.ills[q.name] = { from: t, to: t + q.ticks * 3 + .1, next: t + 3, every: 3, n: q.tick * power(), art: ART[q.name] }; } }
+    function blows(t) { for (; S.blow < plan.blows.length && plan.blows[S.blow].t <= t; S.blow++) { const q = plan.blows[S.blow]; if (q.name === 'Empowering Roar') { S.roars++; g.shake = { at: g.now, k: .8 }; continue; } if (!g.tank || !q.n && !q.tick) continue; const w = his(), b = at(BAEL); if (w < 0 || dist(pos(w), b) > 9.5) continue; if (w !== me) { if (!has(w, 'tank')) g.tank.free(w, q.n); continue; } const n = q.n ? g.tank.hit(BAEL, q.n * power(), q.name) : 1; if (q.tick && n && !g.P.dead) g.P.ills[q.name] = { from: t, to: t + q.ticks * q.quick + .1, next: t + q.quick, every: q.quick, n: q.tick * power(), art: ART[q.name] }; } }
     const sum = () => g.dealt[0] + g.dealt[1] + g.dealt[2] + g.dealt[3] - S.healed, barked = (u) => S.barks.some((b) => b.u === u && b.e > g.t);
 
     function tick(t) {
+      wild.k = !G.boss.early ? 1 : cat(t) ? 1.26 : 1.56; // in the logs of today the cat hits for 2,000 every 1.5 seconds and the bear for 4,300 every 2.4, which one number stands for today
       if (g.P.foe >= 0 && g.P.foe <= BAEL) S.main = g.P.foe; if (t >= 0) { for (; S.at < CLOCK.length && CLOCK[S.at].t <= t; S.at++) { const q = CLOCK[S.at]; DO[q.kind](q); } for (const q of S.flying) if (!q.hit && t >= q.t) { q.hit = true; if (q.shake) g.shake = { at: g.now, k: q.shake }; struck(dead(q.who) ? hers() : q.who, q.n, q.name); } S.flying = S.flying.filter((q) => !q.hit); calm(t); swarms(t); storms(t); for (const q of S.rises) if (!q.up && t >= q.t) { q.up = true; rise(q, t); } S.rises = S.rises.filter((q) => !q.up); S.seeds = S.seeds.filter((q) => t < q.t + 9); S.cures = S.cures.filter((q) => !q.done); walk(t); blows(t); }
       for (const k of ['wrath', 'suns', 'surges', 'moons', 'swarms']) while (L[k].length && t > (L[k][0].land || L[k][0].to || L[k][0].t) + 22) L[k].shift();
       // the Elder stays beside Baelin, wherever that one is taken
@@ -173,7 +177,7 @@ const solid = () => REPLAY.fight.parts;
     const heal = g.heal; g.heal = (n, ...a) => heal(n * (g.P.ills['Emerald Weakness'] ? .85 : 1), ...a);
     // Beside Baelin in the log, beside him here
     const seat = (i, t) => { const p = F.at(raid[i].g, t), o = S.shift; if (g.tank || !(o.x || o.z)) return p; const h = F.at(units[BAEL].g, t); return Math.hypot(p.x - h.x, p.z - h.z) < 10 && /tank|melee/.test(raid[i].role) ? { ...p, x: p.x + o.x, z: p.z + o.z } : p; };
-    function dangers(t) { const l = []; for (const s of S.storms) if (t > s.s + (g.flawless ? .6 : 1.4) && t < s.e) l.push({ q: s, r: WIDE + 1.5, bad: [], anyhow: true, cross: true, dare: { soak: 843 } }); for (const q of L.moons) if (t > q.t + .6 && t < q.t + 20) l.push({ q, r: 5.2, bad: held(), cross: true }); return l; }
+    function dangers(t) { const l = []; for (const s of S.storms) if (t > s.s + (g.flawless ? .6 : 1.4) && t < s.e) l.push({ q: s, r: WIDE + 1.5, bad: [], anyhow: true, cross: true, dare: { soak: N.gale[0] } }); for (const q of L.moons) if (t > q.t + .6 && t < q.t + 20) l.push({ q, r: 5.2, bad: held(), cross: true }); return l; }
     function keep(x, z, m) {
       for (const [a, b, s] of L.rubble) { const d = Math.hypot(x - a, z - b), w = s + .5; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
       for (const [a, b, len] of L.sides) { const c = cl(z, b - len, b + len), d = Math.hypot(x - a, z - c), w = 1.7; if (d < w) { x = a + (x - a) * w / (d || 1); z = c + (z - c) * w / (d || 1); } }
@@ -183,7 +187,7 @@ const solid = () => REPLAY.fight.parts;
     const aims = (i, w, t) => { const l = dps(i) && i % 3 !== 1 ? up().filter((u) => t > u.from + (g.flawless ? 2 : 3.5)) : []; return l.length ? l.sort((a, b) => dist(a.spot, pos(i)) - dist(b.spot, pos(i)))[0].i : w.i; };
     const paladins = raid.map((_, i) => i).filter((i) => i !== me && raid[i].cls === 'Paladin');
     Object.assign(g, { spell: null });
-    return { reset, where: (t, p) => p, tick, aims, seat, dangers, keep, edge: (x, z) => { const d = Math.hypot(x, z); return d > room(x, z) - 7 ? [x / d, z / d] : null; }, away: () => false, up: (u) => u.i <= BAEL, minor: () => false, drag: () => null, pace: () => (S.inside ? .75 : 1),
+    return { reset, where: (t, p) => p, tick, aims, seat, dangers, keep, edge: (x, z) => { const d = Math.hypot(x, z); return d > room(x, z) - 7 ? [x / d, z / d] : null; }, away: () => false, up: (u) => u.i <= BAEL, minor: () => false, drag: () => null, pace: () => (S.inside ? N.gale[2] : 1),
       takes: (u) => (barked(u) ? .25 : 1) * (u === BAEL && stunned(g.t) ? 1.25 : 1), size: (u) => (u.i === BAEL ? 7 : 5.5), life: () => cl(1 - sum() / plan.total, 0, 1), beaten: () => sum() >= plan.total, next: () => S.main,
       stun: (u, name) => u.i === MAVE && KICKS.test(name) && !!S.calm && calmed(S.calm, true), holds: (u, t) => u.i === BAEL && stunned(t), fast: (u) => (u.i === BAEL && cat(g.t) ? 1.7 : bear(g.t) ? .9 : 1), grab: (u) => { if (u.live) { u.who = me; u.since = g.t; } },
       given: (u) => [...(g.t > 3 && (!u || units[u].main) && paladins.some((i) => !g.mates[i].dead) ? [{ name: 'Judgement of Wisdom' }] : []), ...(barked(u) ? [{ name: 'Barkskin' }] : [])],
@@ -223,4 +227,5 @@ const solid = () => REPLAY.fight.parts;
     return { draw, reach };
   },
 };
+{ const T = G.BOSSES.council.tank; G.twin('council', { stout: [2125489, 2500575], unseen: { tanks: 0, rest: 220 }, tank: { ...T, heal: 3.2, blows: { ...T.blows, 'Baelin Ashleaf': { every: 2, get n() { return 2500 * wild.k; } } } } }); }
 })(globalThis.GAME = globalThis.GAME || {});
