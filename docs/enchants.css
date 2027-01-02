@@ -53,4 +53,3 @@
   .rank-table td:not(:has(.enchant)) { display: none; }
 }
 /* Six tabs side by side on a phone. */
-@media (max-width: 460px) { .bar-row > #tabs { gap: 0; justify-content: space-between; } .bar-row > #tabs button { padding: 6px 5px; font-size: 13.5px; } }

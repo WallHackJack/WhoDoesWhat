@@ -276,12 +276,14 @@ function tabs(raids) {
 }
 function openTab(name) {
   tab = name;
+  $('guild').dataset.tab = name;
   for (const one of TABS) {
     const button = $('whole-' + one), panel = $('guild-' + one), on = one === name;
     button.setAttribute('aria-selected', on);
     button.tabIndex = on ? 0 : -1;
     if (panel) panel.hidden = !on;
   }
+  if (name === TABS[0]) WDW.showBest();
   // These are only worked out when they are looked at (week.js, worn.js).
   if (name === 'week') WDW.showWeek();
   if (name === 'worn') WDW.showWorn();
@@ -454,7 +456,7 @@ async function draw(again) {
     unset && `${some(unset, 'raid has', 'raids have')} no guild set, so ${unset === 1 ? "it isn't" : "they aren't"} counted. `,
     needed && `${some(needed, 'raid')} without a combat log ${needed === 1 ? "isn't" : "aren't"} counted yet. The Raids tab shows which.`,
     lost && `${some(lost, 'raid')} couldn't be read and ${lost === 1 ? "isn't" : "aren't"} counted. Read the log or file again.`,
-  ].filter(Boolean).map((text) => el('p', 'note', text));
+  ].map((text, i) => text && el('p', i === 1 ? 'note uncounted' : 'note', text)).filter(Boolean);
   if (unset) {
     const set = el('button', 'plainly', 'Set them under Raids');
     set.type = 'button';
@@ -463,7 +465,7 @@ async function draw(again) {
   }
   if (!raids.length) {
     tabs(0);
-    box.replaceChildren(whose, ...WDW.askBox(asks()), ...(only ? [only] : []), ...notes, el('p', 'empty', !there.length ? 'No raids here yet. Press New import at the top to read a combat log, or to open the file somebody from your guild sent you.'
+    box.replaceChildren(titled(whose), ...WDW.askBox(asks()), ...(only ? [only] : []), ...notes, el('p', 'empty', !there.length ? 'No raids here yet. Press New import at the top to read a combat log, or to open the file somebody from your guild sent you.'
       : 'None of these raids came from a combat log. Turn off the switch above to count the ones from Warcraft Logs too.'));
     return;
   }
@@ -543,9 +545,10 @@ function heading(guild, raids, guilds) {
   nameTab();
   const others = guilds.length > 1 || (guild === ALL && guilds.length) ? [...guilds, ALL].filter((g) => g !== guild)
     .map((g) => plainly(g ? `<${g}>` : 'Every guild', () => { WDW.pickGuild(g); draw(true); })) : [];
-  return el('div', 'whose', el('h2', '', guild ? `<${guild}>` : 'All your raids'),
-    el('p', '', raids.length ? [some(raids.length, 'raid'), span(raids)].join(', ') : 'No raids yet'), ...(others.length ? [el('p', 'others', 'See also ', ...others)] : []));
+  return el('div', 'whose',
+    el('p', '', raids.length ? span(raids) : 'No raids yet'), ...(others.length ? [el('p', 'others', 'See also ', ...others)] : []));
 }
+const titled = (whose, raids = [], figures = []) => WDW.guildTop(whose, shownGuild ? `<${shownGuild}>` : 'All your raids', raids, figures);
 let shownGuild = '';
 WDW.totalsGuild = () => shownGuild;
 
@@ -563,15 +566,20 @@ function paint(raids, prices, { whose, asks, notes, only, all, every, needs }, w
   if (only) used.querySelector('h3').append(only);
   shorten(raiders);
   raiders.querySelector('.card')?.before(columns());
-  const figures = [raids.length, hours(sum.seconds), sum.kills, sum.wipes].map((n, i) => el('span', STATS[i][0], el('b', '', n.toLocaleString()), STATS[i][1]));
+  const figures = [raids.length, hours(sum.seconds), sum.kills, sum.wipes].map((n, i) => [STATS[i][0], n, STATS[i][1]]);
+  const spent = WDW.costIn(sum, sum.all, sum.carried), each = Object.values(sum.people).reduce((n, p) => n + p.at.size, 0);
+  const rates = [['a raid', spent / raids.length], ['an hour', spent / Math.max(1, sum.seconds / 3600)], ...(each ? [['a raider, each raid', spent / each]] : [])].map(([text, copper]) => el('span', '', el('b', '', WDW.money(copper)), text));
+  const warned = WDW.askBox(asks(false));
   tabs(all);
   bosses?.querySelector('.note')?.remove();
   bosses?.querySelector('.card')?.before(el('div', 'columns of-bosses', ...['Boss', 'First kill', 'Kills', 'Wipes', 'Gold spent', 'Used most'].map((text) => el('span', { Kills: 'killed', Wipes: 'wiped' }[text] || '', text))));
   const week = panel('week'), worn = panel('worn');
   WDW.giveWorn({ box: worn, raids: every });
   WDW.giveWeek({ box: week, raids: every, needs, asks: (some) => asking(shownGuild, some) });
-  $('guild').replaceChildren(whose,
-    panel('sums', ...WDW.askBox(asks(false)), el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...figures)), ...notes, used, raiders,
+  $('guild').replaceChildren(titled(whose, every, figures),
+    panel('sums', ...WDW.overview(every), WDW.section('Consumes', '', el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...rates))), ...warned,
+      // The box says already that some lack a log.
+      ...notes.filter((note) => !(warned.length && note.matches('.uncounted'))), used, raiders,
       el('p', 'note', WDW.finePrint(WDW.priceLine(), [...words, WDW.unpriced(unknown)]))),
     panel('raids', WDW.guildList(shownGuild || '', asks())), panel('bosses', ...(bosses ? [bosses] : [])), week, worn);
   openTab(tab);
