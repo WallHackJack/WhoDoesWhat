@@ -37,7 +37,7 @@ const BARS = [
   [BATTLE, 's-KeyQ'], ['Berserker Stance', 's-KeyE'], ['Shield Bash', 's-KeyR'], [DEF, 's-KeyF'], ['Major Healthstone', 's-Digit1'], ['Healing Potion', 's-Digit2'], ['Greater Stoneshield Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Recklessness', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['Execute', 's-WU'], ['Goblin Sapper Charge', 'WU'],
   ['Shield Block', 'KeyQ'], ['Taunt', 'KeyE'], ['Heroic Strike', 'KeyR'], ['Cleave', 'KeyF'], ['Last Stand', 'Digit1'], ['Shield Wall', 'Digit2'], ['Bloodrage', 'Digit3'], ['Berserker Rage', 'Digit4'], ['Mocking Blow', 's-M5'], ['Shield Slam', 'M5'], ['Charge', 's-M3'], ['Heroic Strike', 'M3'],
   ['Thunder Clap', 'KeyZ'], ['Concussion Blow', 's-KeyZ'], ['Sunder Armor', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Demoralizing Shout', 'KeyV'], ['Battle Shout', 's-KeyV'], ['Rend', 'KeyB'], ['Challenging Shout', 's-KeyB'], ['Intercept', 's-M4'], ['Revenge', 'M4'], ['Shadowmeld', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
-  ['Mighty Rage Potion', ''], ['Greater Shadow Protection Potion', ''], ['Major Frenzy Potion', ''], ['Overpower', ''], ['Retaliation', ''], ['Find Herbs', ''], ['', ''], ['', ''],
+  ['Mighty Rage Potion', ''], ['Greater Shadow Protection Potion', ''], ['Major Frenzy Potion', ''], ['Overpower', ''], ['Retaliation', ''], ['', ''], ['', ''], ['', ''],
 ];
 G.SPECS.prot = {
   id: 'prot', cls: 'Warrior', spec: 'Protection', role: 'tank', body: 'plate', race: 'Night Elf', hp: 9600, gcd: 1.5, power: 'rage', powers: { rage: { max: 100, start: 0, label: 'Rage' } },

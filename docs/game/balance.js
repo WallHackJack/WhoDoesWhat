@@ -51,12 +51,12 @@ const A = { ...G.druidSpells(T, H),
 };
 
 // His caster bar. What only a cat or a bear can use makes room for the moonkin's own, and the side buttons get the two spells pressed most.
-const KEYS = { KeyR: 'Insect Swarm', 's-KeyB': 'Entangling Roots', KeyZ: 'Moonkin Form', 's-KeyZ': 'SAF-T Clever Dynamite', 's-Digit1': 'Demonic Rune', 's-Digit3': 'Major Spellblasting Potion', 's-Digit4': 'Talisman of Ascendance', 's-Digit5': 'Eye of the Beast', M5: 'Starfire', M4: 'Wrath', M3: 'Insect Swarm', WD: 'Moonfire' };
+const KEYS = { KeyR: 'Insect Swarm', 's-KeyB': 'Entangling Roots', KeyZ: 'Moonkin Form', 's-Digit1': 'Demonic Rune', 's-Digit3': 'Major Spellblasting Potion', 's-Digit4': 'Talisman of Ascendance', 's-Digit5': 'Eye of the Beast', M5: 'Starfire', M4: 'Wrath', M3: 'Insect Swarm' };
 const BARS = G.DRUID.bars.map(([n, k]) => [KEYS[k] ?? n, k]); BARS[39] = ['Rebirth', ''];
 const WATCH = [['Moonfire', 'Insect Swarm', 'Starfire', "Nature's Grace", 'Clearcasting', 'Faerie Fire', 'Barkskin', 'Innervate'], ["Elune's Light", 'Major Spellblasting Potion', 'Talisman of Ascendance', 'Eye of the Beast', 'Major Mana Potion', 'Demonic Rune', 'Moonkin Form', 'Tranquility', 'Rebirth']];
 
 G.SPECS.balance = G.druidSpec({
-  id: 'balance', woes: { 'Starfire': 'Lost star', 'Moonfire': 'New moon' }, spec: 'Balance', role: 'ranged', body: 'leather', near: 25, hp: M.hp, mana: M.mana, gain: (P) => M.gain + (P.buffs.Innervate ? M.innervate : 0),
+  id: 'balance', idle: ['Remove Curse', "Nature's Grasp", 'Revive', 'Gift of the Wild', 'Hibernate', 'Travel Form', 'Aquatic Form', 'Growl', 'Challenging Roar', 'Thorns', 'Major Frenzy Potion', 'Juju Flurry'], woes: { 'Starfire': 'Lost star', 'Moonfire': 'New moon' }, spec: 'Balance', role: 'ranged', body: 'leather', near: 25, hp: M.hp, mana: M.mana, gain: (P) => M.gain + (P.buffs.Innervate ? M.innervate : 0),
   abilities: A, bars: BARS, big: ['Major Spellblasting Potion', 'Talisman of Ascendance', 'Eye of the Beast'], pages: structuredClone(G.DRUID.pages), watch: WATCH, dots: [['moonfire', 9835], ['swarm', 24977], ['faerie', 9907], ['rip', 9896], ['rake', 9904], ['roar', 9898]],
   ready: (P) => { const b = P.buffs, e = b.Eclipse; return [e && [`${e.n} quicker Starfire${e.n > 1 ? 's' : ''}`, 'Starfire', '#cfc8ff', e], b.Clearcasting && ['The next spell is free', 'Clearcasting', '#7fd8ff', b.Clearcasting], b["Nature's Grace"] && ['Everything casts quicker', "Nature's Grace", '#7be08b', b["Nature's Grace"]], P.form !== 'owl' && ['You are not a moonkin', 'Moonkin Form', '#ff5a3c', null]].filter(Boolean); },
   grade: { kit: new Set(["Elune's Light", 'Eye of the Beast', 'Innervate', 'Insect Swarm']), gear: [], wounds: { moonfire: 'Moonfire', swarm: 'Insect Swarm', faerie: 'Faerie Fire' }, detail: (x) => detail(G.moonGame, x) },

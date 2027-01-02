@@ -28,26 +28,28 @@ const bombs = (book, pages, BARS) => {
   }
 };
 
-// Always Crit is on F6, and what was there goes to the next free button of that row. Juju Flurry, for those who swing a weapon, is on Shift+3 if that is free (as on the player's own rogue and druid bars, we think), or else on a free button, or where one looks for herbs. Kept bars get both once.
+// Always Crit is on F6, and what was there goes to the next free button of that row. Juju Flurry, for those who swing a weapon, is on Shift+3 if that is free (as on the player's own rogue and druid bars, we think), or else on a free button. Kept bars get both once.
 const SWINGS = /^(subtlety|fury|prot|feral|retribution|enhancement)$/;
 const extras = (book, pages, id) => {
-  const all = Object.values(pages), has = (n) => book.some((q) => q[0] === n) || all.some((p) => p.includes(n)), clear = (i) => !book[i][0] && all.every((p) => !p[i]), spare = (not) => { const l = book.map((_, i) => i).filter((i) => i !== not && clear(i)); return l.find((i) => i > 35) ?? l.find((i) => book[i][1]) ?? l[0] ?? [book.findIndex((q) => /^Find (Herbs|Minerals)$/.test(q[0]))].find((i) => i >= 0); }, lay = (i, n) => { book[i][0] = n; for (const p of all) p[i] = null; };
+  const all = Object.values(pages), has = (n) => book.some((q) => q[0] === n) || all.some((p) => p.includes(n)), clear = (i) => !book[i][0] && all.every((p) => !p[i]), spare = (not) => { const l = book.map((_, i) => i).filter((i) => i !== not && clear(i)); return l.find((i) => i > 35) ?? l.find((i) => book[i][1]) ?? l[0] ; }, lay = (i, n) => { book[i][0] = n; for (const p of all) p[i] = null; };
   if (!has('Always Crit')) { const at = book.findIndex((q) => q[1] === 'F6'); if (at >= 0 && clear(at)) lay(at, 'Always Crit'); else { const i = spare(at); if (i !== undefined) { if (at > 35 && i > 35) { book[i][0] = book[at][0]; for (const p of all) p[i] = p[at]; lay(at, 'Always Crit'); } else { lay(i, 'Always Crit'); if (at < 0 && !book[i][1]) book[i][1] = 'F6'; } } } }
   if (SWINGS.test(id) && !has('Juju Flurry')) { const at = book.findIndex((q, i) => q[1] === 's-Digit3' && clear(i)), i = at < 0 ? spare(-1) : at; if (i !== undefined) lay(i, 'Juju Flurry'); }
   G.topKeys(book);
 };
 
 // The three big cooldowns (`big` in the spec: potion, trinket, trinket) are on Shift+3, Shift+4 and Shift+5 for every spec. Kept bars get that once: each changes places with what was on that key; one that wasn't on the bars
-// at all takes the key, and what was there goes to a free button, or to one with something nobody misses. LESS: that, for all and by spec. GONE: trinkets that the two new ones take the place of.
-const BIG = ['s-Digit3', 's-Digit4', 's-Digit5'], LESS = /^Find (Herbs|Minerals)$/, GONE = { affliction: ['Eye of the Beast'], resto: ["Blackhand's Breadth"], balance: ['Major Frenzy Potion'] }, IDLE = { prot: ['Hamstring'], balance: ['Revive'] }, BEFORE = { 'Superior Spellblasting Potion': 'Major Spellblasting Potion' };
-const reserve = (book, pages, s) => {
+// at all takes the key, and what was there goes to a free button, or to one with something nobody misses (IDLE). GONE: trinkets that the two new ones take the place of.
+const BIG = ['s-Digit3', 's-Digit4', 's-Digit5'], GONE = { affliction: ['Eye of the Beast'], resto: ["Blackhand's Breadth"], balance: ['Major Frenzy Potion'] }, IDLE = { prot: ['Hamstring'] }, BEFORE = { 'Superior Spellblasting Potion': 'Major Spellblasting Potion' };
+// WHEEL: in the same way, the sapper charge is on the wheel up and the dynamite on the wheel down.
+const WHEEL = [['WU', 'WD'], ['Goblin Sapper Charge', 'SAF-T Clever Dynamite']];
+const reserve = (book, pages, s, keys = BIG, names = s.big) => {
   const all = Object.values(pages), clear = (i) => !book[i][0] && all.every((p) => !p[i]), lay = (i, n) => { book[i][0] = n; for (const p of all) p[i] = null; }, swap = (i, j) => { [book[i][0], book[j][0]] = [book[j][0], book[i][0]]; for (const p of all) [p[i], p[j]] = [p[j], p[i]]; };
   for (const q of book) { q[0] = BEFORE[q[0]] || q[0]; if ((GONE[s.id] || []).includes(q[0])) q[0] = ''; }
-  const first = full(s), at = BIG.map((k) => { let i = book.findIndex((q) => q[1] === k); if (i < 0) { const j = first.findIndex((q) => q[1] === k); if (j >= 0 && !book[j][1]) { book[j][1] = k; i = j; } } return i; });
-  s.big.forEach((name, n) => {
+  const first = full(s), at = keys.map((k) => { let i = book.findIndex((q) => q[1] === k); if (i < 0) { const j = first.findIndex((q) => q[1] === k); if (j >= 0 && !book[j][1]) { book[j][1] = k; i = j; } } return i; });
+  names.forEach((name, n) => {
     const i = at[n]; if (i < 0 || book[i][0] === name && all.every((p) => p[i] === null)) return;
     const from = book.findLastIndex((q, j) => q[0] === name && !at.includes(j) && all.every((p) => p[j] === null)), held = at.find((j) => j >= 0 && j !== i && book[j][0] === name); if (from >= 0 || held !== undefined) { swap(i, from >= 0 ? from : held); for (const p of all) p[i] = null; return; }
-    if (!clear(i)) { const free = book.map((_, j) => j).filter((j) => !at.includes(j)), twice = (j) => book[j][0] && book.some((q, k) => k !== j && q[0] === book[j][0]) && all.every((p) => p[j] === null), j = free.find((j) => j > 35 && clear(j)) ?? free.find((j) => clear(j) && book[j][1]) ?? free.find((j) => LESS.test(book[j][0]) || (IDLE[s.id] || []).includes(book[j][0])) ?? free.find(twice) ?? free.find(clear); if (j === undefined) return; if (!clear(j)) lay(j, ''); swap(i, j); }
+    if (!clear(i)) { const free = book.map((_, j) => j).filter((j) => !at.includes(j)), twice = (j) => book[j][0] && book.some((q, k) => k !== j && q[0] === book[j][0]) && all.every((p) => p[j] === null), j = free.find((j) => j > 35 && clear(j)) ?? free.find((j) => clear(j) && book[j][1]) ?? free.find((j) => (IDLE[s.id] || []).includes(book[j][0])) ?? free.find(twice) ?? free.find(clear); if (j === undefined) return; if (!clear(j)) lay(j, ''); swap(i, j); }
     lay(i, name);
   });
 };
@@ -61,8 +63,8 @@ const barsOf = (s, fresh) => {
   // Crystal Charges are gone from the game: on bars kept from then the sapper charge takes their button.
   const OLD = 'Crystal Charge', NEW = 'Goblin Sapper Charge'; for (const q of book) if (q[0] === OLD) q[0] = NEW; for (const l of Object.values(pages)) l.forEach((n, i) => { if (n === OLD) l[i] = NEW; });
   let put = null; try { put = localStorage.getItem(KEEP + '.bombs'); } catch (_) { } if (!fresh && !put) bombs(book, pages, BARS);
-  // What is on by itself now has no button (`no: ' '`), nor on bars kept from when it had one. Its key stays there for something else.
-  const own = (n) => ((s.abilities || {})[n] || {}).no === ' '; for (const q of book) if (own(q[0])) q[0] = ''; for (const l of Object.values(pages)) l.forEach((n, i) => { if (own(n)) l[i] = ''; });
+  // What is on by itself (`no: ' '`), does nothing for this spec (`idle`) or isn't in the game any more has no button, nor on bars kept from when it had one. Its key stays there for something else.
+  const all = G.can(s), own = (n) => !!n && (all[n] ? all[n].no === ' ' : !BEFORE[n]); for (const q of book) if (own(q[0])) q[0] = ''; for (const l of Object.values(pages)) l.forEach((n, i) => { if (own(n)) l[i] = ''; });
   withBack(book, pages); G.topKeys(book);
   // On bars kept from before that only once, so that whatever is changed later stays.
   let kept = null, done = null; try { kept = localStorage.getItem(KEEP); done = localStorage.getItem(KEEP + '.f4'); } catch (_) { }
@@ -71,6 +73,9 @@ const barsOf = (s, fresh) => {
   if (fresh || !kept || !more) { extras(book, pages, s.id); if (!fresh) try { localStorage.setItem(KEEP + '.extras', '1'); if (kept) { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } } catch (_) { } }
   let big = null; try { big = localStorage.getItem(KEEP + '.big'); } catch (_) { }
   if (s.big && !fresh && kept && !big) { reserve(book, pages, s); G.topKeys(book); try { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } catch (_) { } }
+  let wheel = null; try { wheel = localStorage.getItem(KEEP + '.wheel'); } catch (_) { }
+  if (!fresh && kept && !wheel) { WHEEL[0].forEach((k, n) => { const q = !book.some((q) => q[1] === k) && (book.find((q) => q[0] === WHEEL[1][n]) || book.find((q, i) => !q[0] && Object.values(pages).every((p) => !p[i]))); if (q) q[1] = k; }); reserve(book, pages, s, ...WHEEL); G.topKeys(book); try { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } catch (_) { } }
+  if (!fresh && !wheel) try { localStorage.setItem(KEEP + '.wheel', '1'); } catch (_) { }
   if (!fresh && !big) try { localStorage.setItem(KEEP + '.big', '1'); } catch (_) { }
   return { KEEP, PAGES, book, pages };
 };
@@ -86,10 +91,10 @@ G.moveOf = (moves, code) => Object.keys(moves).find((k) => moves[k].includes(cod
 const TAKEN = /^(Tab|Escape|F5|F11|F12|Shift.*|Control.*|Alt.*|Meta.*)$/, KEPT = /^c-(s-)?Key[NTW]$/;
 G.noKey = (code, k, moves) => TAKEN.test(code) || KEPT.test(k) || k === code && !!moves && !!G.moveOf(moves, code);
 // Other bars for a spec, all at once (import.js). The ones before are kept until the next time, for `swapBack`.
-const WASBARS = '.was', namesOf = (s) => { const L = s.id === 'subtlety' ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id; return [L, L + '.pages', L + '.f4', L + '.moves', L + '.bombs', L + '.extras', L + '.big']; };
+const WASBARS = '.was', namesOf = (s) => { const L = s.id === 'subtlety' ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id; return [L, L + '.pages', L + '.f4', L + '.moves', L + '.bombs', L + '.extras', L + '.big', L + '.wheel']; };
 G.swapBars = (s, book, pages, moves) => {
   extras(book, pages || {}, s.id); const all = namesOf(s), K = all[0], now = all.map((k) => localStorage.getItem(k)); let was = null; try { was = JSON.parse(localStorage.getItem(K + WASBARS)); } catch (_) { }
-  const next = [JSON.stringify(book), s.pages ? JSON.stringify(pages) : null, '1', moves ? JSON.stringify(moves) : now[3], '1', '1', '1']; // imported twice in a row without a change between: the bars to go back to stay the player's own
+  const next = [JSON.stringify(book), s.pages ? JSON.stringify(pages) : null, '1', moves ? JSON.stringify(moves) : now[3], '1', '1', '1', '1']; // imported twice in a row without a change between: the bars to go back to stay the player's own
   localStorage.setItem(K + WASBARS, JSON.stringify({ old: was && was.put === now[0] + now[1] ? was.old : now, put: next[0] + next[1] })); all.forEach((k, i) => (next[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, next[i])));
 };
 G.hasOldBars = (s) => { try { return !!localStorage.getItem(namesOf(s)[0] + WASBARS); } catch (_) { return false; } };

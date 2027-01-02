@@ -13,7 +13,7 @@ function draw() {
   const says = (s, cls) => el('p', cls, out, s);
   try { got = got || G.myslot.read(text); plan = G.myslot.plan(spec, got, rows); } catch (e) { plan = null; if (!e.shown) console.error(e); return says(e.shown ? e.message : 'This text could not be read.', 'bad'); }
   const name = WDW.specName(spec.cls, spec.spec); if (!plan.mine) { plan = null; return says(`There is nothing of a ${name} on these bars. Pick the spec they belong to first.`, 'bad'); }
-  rows = plan.rows; const all = { ...G.KIT, ...spec.abilities }, grid = el('div', 'grid', out), p = plan.pages[page] ? page : ''; page = p;
+  rows = plan.rows; const all = { ...spec.abilities, ...G.can(spec) }, grid = el('div', 'grid', out), p = plan.pages[page] ? page : ''; page = p;
   if (Object.keys(plan.pages).length) { const tabs = el('div', 'tabs', out); out.prepend(tabs); for (const [id, label] of [['', spec.id === 'balance' ? 'Moonkin' : 'No form'], ['cat', 'Cat'], ['bear', 'Bear']]) { const b = el('button', '', tabs, label); b.type = 'button'; b.dataset.page = id; b.setAttribute('aria-pressed', id === p); b.addEventListener('click', () => { page = id; draw(); box.querySelector(`.tabs [data-page="${id}"]`).focus(); }); } }
   const line = (r, from, n) => {
     const e = el('div', 'line', grid), head = el('div', 'head', e); if (r < 0) { el('b', '', head, 'Small bar'); el('span', '', head, 'potions and the rest'); } else {
@@ -26,7 +26,7 @@ function draw() {
   const notes = el('ul', 'notes', out), note = (title, s) => { if (!s) return; const e = el('li', '', notes); el('b', '', e, title); e.append(' ' + s); }, alone = plan.lost.filter((n) => all[n] && all[n].no === ' '), gone = plan.lost.filter((n) => !alone.includes(n)), lost = gone.filter((n) => !/^(an|a) /.test(n)), rest = gone.length - lost.length;
   if (out.querySelector('.macro')) note('Blue edge:', 'a macro, now the one ability it is there for.');
   if (!plan.keys) note('No keys:', 'the text has none for these bars. Set them here with Change keys, in pause.');
-  note('On by itself in the game:', alone.length ? few(alone) : ''); note('Not in the game:', few([...lost, ...(rest ? ['a few other things'] : [])])); note('Without a key:', plan.stuck.length ? `${few(plan.stuck.map(([n, k]) => `${n} (${k})`))}. The game can’t use those keys.` : ''); note('From your stealth, stance and form bars:', plan.moved.length ? `${few(plan.moved)}. They are on free buttons.` : ''); note('No room for:', few(plan.noRoom)); note('Added, as they weren’t on your bars:', few(plan.extra));
+  note('On by itself in the game:', alone.length ? few(alone) : ''); note('Not in the game, or of no use in it:', few([...lost, ...(rest ? ['a few other things'] : [])])); note('Without a key:', plan.stuck.length ? `${few(plan.stuck.map(([n, k]) => `${n} (${k})`))}. The game can’t use those keys.` : ''); note('From your stealth, stance and form bars:', plan.moved.length ? `${few(plan.moved)}. They are on free buttons.` : ''); note('No room for:', few(plan.noRoom)); note('Added, as they weren’t on your bars:', few(plan.extra));
   use.disabled = false;
 }
 

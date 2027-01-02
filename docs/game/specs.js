@@ -13,6 +13,7 @@
 //   called: { ability: what a log calls it }, grade: { kit: Set, gear, wounds: { key: name }, detail(x, book) } for the live grade (grade.js), burst(g) = how hot the coin burns, 1 = alight, without it by damage; no `grade` = no coin,
 //   view(g, { scene, marks, glow, dust, figs, raid, units }) => { draw(t, ctx) } for what only they show in the fight, hud(g, { $, make, raid, num, spell, auras }) => { update(t) } for frames of their own (own: true in what it gives back = hud.js leaves #raid alone),
 //   woes: { ability: title } = whose misses are bad luck worth an award on the end card (awards.js), with that award's name; openers, finishers and whatever waits 10 seconds or more count without being named. Other bad luck: g.unlucky(name, line, title). Never graded.
+//   idle: [names] = abilities of the class, or of everybody, that do nothing at all for this spec in this game: they aren't in it, so no bar has them, nor do kept and imported ones (G.can, bars.js).
 //   big: [potion, trinket, trinket] = what is on Shift+3, Shift+4 and Shift+5 (bars.js): the same kind of thing on the same key for every spec. Put the same on those keys in `bars`.
 //   meter: { title, word, rows: (g) => [[amount, raider]], mine: (g) => amount } instead of the damage.
 //
@@ -20,7 +21,7 @@
 //   gcd: false = off the global cooldown, a number = its own. foe: 1 = needs an enemy, far: yards (5 = melee). back: from behind. open: needs stealth. ends: needs combo points. calm: not in combat. hush: neither breaks stealth nor starts the fight.
 //   aid: 1 = goes to a raider (healing.js). cast, channel: caster.js (every spec has it). aim: { far, r } = goes to a place on the floor that the player picks with the mouse: bombs.js.
 //   shared: seconds the others of its group wait, if that isn't its own cooldown.
-//   immune: bosses are; holds: seconds = such a one stuns adds. dagger, no: 'text' = never goes off. bare: no log, grade or rule of the spec hears of it. lit: (P, g) => its button is lit. use(g, points, on) = what it does; on = the raider it goes to, if g.press got one.
+//   immune: bosses are; holds: seconds = such a one stuns adds. dagger, no: 'text' = never goes off. bare: no log, grade or rule of the spec hears of it. lit: (P, g) => its button is lit. runs: (P, g) => it is on and goes by itself: a dashed line runs round its button, as round what WoW casts by itself. use(g, points, on) = what it does; on = the raider it goes to, if g.press got one.
 //
 // sim(g, s) gives back (all but crit can be left out), s = { wound (a hit on the player), deal, miss, roll, tell, near, living, pos, any, clamp, units, raid, me, plan, flawless, random }:
 //   reset(P): their own fields of P. crit(name): the chance of one. might(name): what all damage is multiplied by. speed(): running speed, 1 = as everybody. haste(): the global cooldown is divided by it.
@@ -69,10 +70,9 @@ G.KIT = {
   'Cannonball Runner': { art: 6251, cd: 300, gcd: false, tag: 'T2', about: 'Puts a cannon in front of you for 10 seconds. It fires at the enemies there, 85 to 139 Holy damage to each.', use: (g) => g.bombs.cannon() }, 'Cannon Fire': { art: 6251, no: ' ' }, // bombs.js
   'Rewind': { icon: 'ability_evoker_rewind', gcd: false, hush: 1, says: 'Free, also when dead', about: 'Puts the whole fight back to 6 seconds earlier. Again for 6 more. Ctrl+Z does it too.', use: () => 0 }, // rewind.js does it
   'Juju Flurry': { icon: 'inv_misc_monsterscales_17', cd: 60, gcd: false, about: 'Your weapon swings 3% faster for 20 seconds. Shares its cooldown with nothing.', use: (g) => { g.buff('Juju Flurry', 20); g.P.jujued = true; }, hush: 1 },
-  'Always Crit': { icon: 'ability_warrior_savageblow', gcd: false, hush: 1, bare: 1, says: 'Free', about: 'Everything that can be a critical hit or heal is one, until you press it again. Fights with it set no records.', lit: (P) => P.sure, use: (g) => { g.P.sure = !g.P.sure; g.P.helped = true; } }, // not in the real game; helped: it was on in this fight
+  'Always Crit': { icon: 'ability_warrior_savageblow', gcd: false, hush: 1, bare: 1, says: 'Free', about: 'Everything that can be a critical hit or heal is one, until you press it again. Fights with it set no records.', runs: (P) => P.sure, use: (g) => { g.P.sure = !g.P.sure; g.P.helped = true; } }, // not in the real game; helped: it was on in this fight
   'Goblin Sapper Charge': { icon: 'spell_fire_selfdestruct', cd: 300, group: 'bomb', shared: 60, gcd: false, count: 5, use: (g) => g.bombs.sapper() },
   'SAF-T Clever Dynamite': { icon: 'inv_misc_bomb_06', cd: 60, group: 'bomb', gcd: false, count: 5, far: 30, aim: { far: 30, r: 5 }, cast: 1, moves: 1, begin: (g) => g.show(), use: (g, n, at) => g.bombs.toss('SAF-T Clever Dynamite', at) },
-  'Find Herbs': { art: 2383, gcd: false, use: () => 0, hush: 1 }, 'Find Minerals': { art: 1302279, gcd: false, use: () => 0, hush: 1 },
 };
 // What those of them do to every hit: more crits, more damage.
 G.sure = (P) => (P.sure ? 9 : 0); /* Always Crit: for what goes by a chance of its own */ G.kitCrit = (P) => G.sure(P) + (P.buffs["Elune's Light"] ? .1 : 0) + (P.buffs["Blackhand's Breadth"] ? .05 : 0); G.kitMight = (P) => (P.buffs['Major Frenzy Potion'] ? .05 : 0);
@@ -84,9 +84,11 @@ G.ascend = (P) => { const b = P.buffs[TALISMAN]; if (!b) return; if (b.n >= 5) d
 // What Serenity Field's 72 spirit give, in mana a second outside of casting.
 G.serene = (P, n) => (P.buffs['Serenity Field'] ? n : 0);
 G.EFFECTS = { 'Juju Flurry': { haste: .03, len: 20 }, 'Major Frenzy Potion': { might: .05, len: 30 }, 'Mighty Rage Potion': { might: .03, rage: 60, len: 20 } }; // the same for the report's estimates (../worth.js), where the game differs from what the text says
+// Everything a spec can do: its own and what everybody has, without what does nothing for it.
+G.can = (s) => { const all = { ...G.KIT, ...s.abilities }; for (const n of s.idle || []) delete all[n]; return all; };
 // Play this one.
 G.use = (id) => {
-  const s = G.spec = G.SPECS[id] || Object.values(G.SPECS)[0], A = G.ABILITIES = { ...G.KIT, ...s.abilities }; for (const n in A) A[n].name = n;
+  const s = G.spec = G.SPECS[id] || Object.values(G.SPECS)[0], A = G.ABILITIES = G.can(s); for (const n in A) A[n].name = n;
   // The eight buttons over the bars: F1 to F9 without F5, which reloads the page. Only a button without a key gets one, and only a key nobody has.
   G.topKeys = (l) => { ['F1', 'F2', 'F3', 'F4', 'F6', 'F7', 'F8', 'F9'].forEach((k, i) => { const q = l[36 + i]; if (q && !q[1] && !l.some((o) => o[1] === k)) q[1] = k; }); };
   G.WATCH = s.watch; G.BARS = s.bars.slice(); while (G.BARS.length < 44) G.BARS.push(['', '']); s.color = WDW.CLASSES[s.cls].color; return s;

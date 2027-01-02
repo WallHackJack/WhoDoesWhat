@@ -38,7 +38,7 @@ const lay = (kind, len, go) => (g) => { g.traps = g.traps.filter((q) => q.shut |
 
 G.hunterSpells = () => ({
   // Not through the global cooldown and never pressed twice: it turns the shooting on and off (press() below).
-  'Auto Shot': shot(35, { art: 75, gcd: false, hush: 1, says: 'Every 2.8 sec', about: 'Shoots by itself until turned off. Stand still while it is cast, just before each shot. Waits while you cast something else.', lit: (P) => P.auto && !P.stealth }),
+  'Auto Shot': shot(35, { art: 75, gcd: false, hush: 1, says: 'Every 2.8 sec', about: 'Shoots by itself until turned off. Stand still while it is cast, just before each shot. Waits while you cast something else.', runs: (P) => P.auto && !P.stealth }),
   'Arcane Shot': shot(35, { art: 14287, cost: cost(189), cd: 4.5, use: (g) => loose(g, 'Arcane Shot', H.arcane) }),
   'Multi-Shot': shot(35, { art: 2643, cost: cost(239), cd: 6, group: 'volley', cast: slow(.5), use(g) { const P = g.P, at = g.state(g.F.units[P.foe], g.t), l = g.foes().filter((u) => { const p = g.state(u, g.t); return u.i !== P.foe && Math.hypot(p.x - at.x, p.z - at.z) < 10 + u.reach * .85 && g.far(u.i) < g.reach(this, u.i); }).sort((a, b) => g.far(a.i) - g.far(b.i)).slice(0, 2); for (const u of [P.foe, ...l.map((u) => u.i)]) loose(g, 'Multi-Shot', H.multi, u); } }),
   'Serpent Sting': shot(35, { art: 13555, cost: cost(230), use(g) { const u = g.P.foe; g.act(); g.dot('sting', 'Serpent Sting', 15, 3, H.sting * might(g), { crit: H.crit + G.kitCrit(g.P), times: g.talents.times }); g.arrows.push({ name: 'Serpent Sting', u, from: g.t, to: g.t + .4, x: g.P.x, y: g.P.y + 2.2, z: g.P.z, seed: g.t }); if (g.talents.recover) g.buff('Rapid Recuperation', 15); } }),

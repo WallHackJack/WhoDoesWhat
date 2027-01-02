@@ -17,7 +17,7 @@ const BARS = [
   ['Major Mana Potion', ''], ['Dark Rune', ''], ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['', ''], ['', ''], ['', ''],
 ];
 G.SPECS.holy = {
-  id: 'holy', cls: 'Priest', spec: 'Holy', role: 'healer', body: 'robe', race: 'Night Elf', hp: G.PRIEST.hp, near: 24, power: 'mana', powers: { mana: { max: G.PRIEST.mana, start: G.PRIEST.mana, gain: (P, t) => G.regen({ ...G.PRIEST.regen, spirit: G.PRIEST.regen.spirit + G.serene(P, 9) })(P, t), label: 'Mana' } },
+  id: 'holy', idle: ['Major Frenzy Potion', 'Juju Flurry'], cls: 'Priest', spec: 'Holy', role: 'healer', body: 'robe', race: 'Night Elf', hp: G.PRIEST.hp, near: 24, power: 'mana', powers: { mana: { max: G.PRIEST.mana, start: G.PRIEST.mana, gain: (P, t) => G.regen({ ...G.PRIEST.regen, spirit: G.PRIEST.regen.spirit + G.serene(P, 9) })(P, t), label: 'Mana' } },
   abilities: G.priestSpells(T), bars: BARS, big: ['Major Mana Potion', 'Talisman of Ascendance', 'Serenity Field'], watch: WATCH, files: ['caster.js', 'healing.js', 'frames.js'], dots: [['pain', 10894], ['fire', 15261]],
   meter: { get title() { return G.healMeter.title; }, get word() { return G.healMeter.word; }, mine: (g) => G.healMeter.mine(g), rows: (g) => G.healMeter.rows(g) },
   grade: { kit: new Set(['Inner Focus', 'Inner Fire', 'Prayer of Mending']), gear: [], wounds: {}, detail: (x) => G.healerDetail(G.game, x), burst: (g) => G.healBurst(g) },

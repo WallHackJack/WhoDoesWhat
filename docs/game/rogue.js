@@ -38,14 +38,14 @@ const A = {
 const WATCH = [['Shank', 'Ghostly Strike', 'Premeditation', 'Preparation', 'Death Mark', 'Slice and Dice', 'Garrote', 'Rupture'], ['Sprint', 'Blind', 'Gouge', 'Kidney Shot', 'Evasion', 'Vanish', 'Major Frenzy Potion', "Blackhand's Breadth", 'Cannonball Runner', 'Juju Flurry']];
 // 3 x 12 buttons, then 8 for potions and the like right above them: [ability, key]. s- = with Shift, M3 = the middle button, M4 and M5 = the side buttons (back, forward), WU and WD = the wheel.
 const BARS = [
-  ['Expose Armor', 's-KeyQ'], ['Stealth', 's-KeyE'], ['Kick', 's-KeyR'], ['Kidney Shot', 's-KeyF'], ['Thistle Tea', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['Major Frenzy Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Vanish', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['Find Herbs', 's-WU'], ['Goblin Sapper Charge', 'WU'],
-  ['Eviscerate', 'KeyQ'], ['Ghostly Strike', 'KeyE'], ['Garrote', 'KeyR'], ['Gouge', 'KeyF'], ['Death Mark', 'Digit1'], ['Feint', 'Digit2'], ['Rupture', 'Digit3'], ['Sprint', 'Digit4'], ['Ambush', 's-M5'], ['Hemorrhage', 'M5'], ['Preparation', 's-M3'], ['Cheap Shot', 'M3'],
-  ['Backstab', 'KeyZ'], ['Sinister Strike', 's-KeyZ'], ['Premeditation', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Slice and Dice', 'KeyV'], ['Evasion', 's-KeyV'], ['Blind', 'KeyB'], ['Sap', 's-KeyB'], ['Distract', 's-M4'], ['Shank', 'M4'], ['Find Minerals', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
+  ['', 's-KeyQ'], ['Stealth', 's-KeyE'], ['Kick', 's-KeyR'], ['Kidney Shot', 's-KeyF'], ['Thistle Tea', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['Major Frenzy Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Vanish', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['', 's-WU'], ['Goblin Sapper Charge', 'WU'],
+  ['Eviscerate', 'KeyQ'], ['Ghostly Strike', 'KeyE'], ['Garrote', 'KeyR'], ['Gouge', 'KeyF'], ['Death Mark', 'Digit1'], ['Feint', 'Digit2'], ['Rupture', 'Digit3'], ['Sprint', 'Digit4'], ['', 's-M5'], ['Hemorrhage', 'M5'], ['Preparation', 's-M3'], ['Cheap Shot', 'M3'],
+  ['', 'KeyZ'], ['Sinister Strike', 's-KeyZ'], ['Premeditation', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Slice and Dice', 'KeyV'], ['Evasion', 's-KeyV'], ['Blind', 'KeyB'], ['', 's-KeyB'], ['', 's-M4'], ['Shank', 'M4'], ['', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
   ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['', ''], ['', ''], ['', ''], ['', ''], ['', ''],
 ];
 
 G.SPECS.subtlety = {
-  id: 'subtlety', woes: { 'Ghostly Strike': 'Ghosted', 'Garrote': 'Slipped wire' }, cls: 'Rogue', spec: 'Subtlety', role: 'melee', body: 'leather', race: 'Night Elf', hp: 7178, gcd: 1, points: true, power: 'energy', powers: { energy: { max: 100, start: 100, gain: 10, label: 'Energy' } },
+  id: 'subtlety', idle: ['Expose Armor', 'Backstab', 'Ambush', 'Sap', 'Distract'], woes: { 'Ghostly Strike': 'Ghosted', 'Garrote': 'Slipped wire' }, cls: 'Rogue', spec: 'Subtlety', role: 'melee', body: 'leather', race: 'Night Elf', hp: 7178, gcd: 1, points: true, power: 'energy', powers: { energy: { max: 100, start: 100, gain: 10, label: 'Energy' } },
   abilities: A, bars: BARS, big: ['Major Frenzy Potion', "Blackhand's Breadth", 'Cannonball Runner'], watch: WATCH, late: ['../replay/spec-rogue.js'], SHARE, called: { 'Thistle Tea': 'Restore Energy' }, pics: { 'Instant Poison VI': 11337, 'Deadly Poison IV': 11354 },
   dots: [['hemo', 16511], ['garrote', 11290], ['rupture', 11275], ['mark', 1325758], ['deadly', 11354]],
   ready: (P) => [P.buffs['Ghostly Strike'] && ['Garrote without stealth', 'Garrote', '#c9b8ff', P.buffs['Ghostly Strike']], P.knife && ['Next finisher costs 10 less', 'Shank', '#ffd23c', null]].filter(Boolean),

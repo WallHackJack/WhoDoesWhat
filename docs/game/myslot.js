@@ -72,7 +72,7 @@ const MAIN = { fury: 96, prot: 84, balance: 108, shadow: 72 }, STANCE = { fury: 
 const ROWS = 3, WIDE = 12, N = 44;
 
 const plan = (s, R, chosen) => {
-  const all = { ...G.KIT, ...s.abilities }, low = {}; for (const n in all) if (all[n].no !== ' ') low[n.toLowerCase()] = n;
+  const all = G.can(s), low = {}; for (const n in all) if (all[n].no !== ' ') low[n.toLowerCase()] = n;
   const first = s.bars.slice(); while (first.length < N) first.push(['', '']); const now = G.layout(s).moves, moves = R.moves && Object.fromEntries(Object.keys(G.MOVES).map((k) => [k, R.moves[k] || []])), M = moves || now;
   // Without a way to go forward, back, sideways or up the game's own key does it, if the text has nothing else on it.
   if (moves) { const busy = new Set(Object.values(R.keys).flat().map((k) => k.key).concat(Object.values(moves).flat())); for (const k of ['fwd', 'back', 'jump', ...(['left', 'right', 'turnl', 'turnr'].some((k) => moves[k].length) ? [] : ['left', 'right'])]) if (!moves[k].length) moves[k] = G.MOVES[k].filter((c) => !busy.has(c)); }
@@ -121,7 +121,7 @@ const plan = (s, R, chosen) => {
   first.forEach(([n, k]) => give(n, k)); for (const f of forms) s.pages[f].forEach((n) => give(n, '', f));
   for (let i = 1; i <= 180; i++) { const q = i <= 72 || i > 144 || i > 72 && i <= 120 ? what(i, forms.find((f) => i > FORMS[f][0] && i <= FORMS[f][0] + WIDE) || '') : null; if (q && !q.name && q.was) lost.add(q.was); }
   G.topKeys(book); for (const [n] of stuck) if (book.some((q) => q[0] === n && q[1])) stuck.delete(n);
-  return { book, pages, moves, rows, bars: bars.map(({ id, label, n }) => ({ id, label, n })), from, found: bars.reduce((n, b) => n + b.n, 0) + other.length + forms.reduce((n, f) => n + pages[f].filter(Boolean).length, 0), lost: [...lost], stuck: [...stuck], moved: [...moved].filter((n) => !noRoom.includes(n)), noRoom: [...new Set(noRoom)], extra, keys: R.binds, mine: Object.keys(R.slots).filter((i) => { const q = what(+i); return q && s.abilities[q.name] && !small(q.name); }).length };
+  return { book, pages, moves, rows, bars: bars.map(({ id, label, n }) => ({ id, label, n })), from, found: bars.reduce((n, b) => n + b.n, 0) + other.length + forms.reduce((n, f) => n + pages[f].filter(Boolean).length, 0), lost: [...lost], stuck: [...stuck], moved: [...moved].filter((n) => !noRoom.includes(n)), noRoom: [...new Set(noRoom)], extra, keys: R.binds, mine: Object.keys(R.slots).filter((i) => { const q = what(+i); return q && all[q.name] && s.abilities[q.name] && !small(q.name); }).length };
 };
 G.myslot = { read, plan };
 })(globalThis.GAME = globalThis.GAME || {});

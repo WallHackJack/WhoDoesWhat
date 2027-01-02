@@ -95,7 +95,7 @@ const detail = (g, x) => {
 };
 
 G.SPECS.shadow = {
-  id: 'shadow', woes: { 'Mind Blast': 'Mind blank', 'Shadow Word: Death': 'Lost for words' }, cls: 'Priest', spec: 'Shadow', role: 'ranged', body: 'robe', race: 'Night Elf', hp: M.hp, near: 21, power: 'mana', powers: { mana: { max: M.mana, start: M.mana, gain: (P, t) => G.regen(M.regen)(P, t), label: 'Mana' } },
+  id: 'shadow', idle: ['Major Frenzy Potion', 'Juju Flurry'], woes: { 'Mind Blast': 'Mind blank', 'Shadow Word: Death': 'Lost for words' }, cls: 'Priest', spec: 'Shadow', role: 'ranged', body: 'robe', race: 'Night Elf', hp: M.hp, near: 21, power: 'mana', powers: { mana: { max: M.mana, start: M.mana, gain: (P, t) => G.regen(M.regen)(P, t), label: 'Mana' } },
   abilities: A, bars: BARS, big: ['Major Spellblasting Potion', 'Talisman of Ascendance', 'Eye of the Beast'], watch: WATCH, files: ['caster.js'], dots: [['pain', 10894], ['plague', 19280], ['embrace', 15290], ['weave', 15258]],
   ready: (P) => { const g = G.shadowGame, u = P.foe >= 0 && g && g.F.units[P.foe]; return [!P.buffs.Shadowform && ['You are not in Shadowform', 'Shadowform', '#ff5a3c', null], u && g.up(u) && g.life(u) <= .2 && g.left('Shadow Word: Death') <= 0 && ['30% more likely to crit', 'Shadow Word: Death', '#ff6a8a', null]].filter(Boolean); },
   grade: { kit: new Set(['Inner Focus', "Elune's Light", 'Eye of the Beast', 'Vampiric Embrace']), gear: [], wounds: { pain: 'Shadow Word: Pain', plague: 'Devouring Plague', embrace: 'Vampiric Embrace', weave: 'Shadow Weaving' }, detail: (x) => detail(G.shadowGame, x) },
