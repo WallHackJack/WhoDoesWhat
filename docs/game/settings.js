@@ -17,11 +17,11 @@ const PARSES = [99, 95, 80, 50, 10], chosen = (box, name) => { const r = box.que
 G.settings = {
   // Fills box with the rows; trinkets go under the gear (trinkets.js fills that, not in pause: they can't change in a fight)
   draw(box) {
-    box.classList.add('settings'); let into = box; // what one wears, then how the fight plays, each in a frame of its own
+    box.classList.add('settings'); let into = el('div', 'wear'); box.append(into); // what one wears, then how the fight plays, each on a panel of its own
     for (const [name, title, fights, list] of ROWS) {
       const s = el('section', (fights === 'yard' ? 'yard' : fights ? 'pulls' : '') + (name === 'aims' || name === 'hints' ? ' half' : '')), row = el('div', 'crew'), h = el('h3', '', title), l = el('div', name === 'parse' ? 'either parses' : 'either'), say = el('p'); h.id = `h-${name}`; l.id = `set-${name}`; l.setAttribute('role', 'group'); l.setAttribute('aria-labelledby', h.id); if (name === 'gear') { say.id = 'worn'; say.setAttribute('role', 'status'); } else say.className = 'about';
       l.all = []; for (const [value, words, about, where] of list) { const b = el('label'), r = Object.assign(el('input'), { type: 'radio', name, value }); b.title = about; b.append(r, el('span', '', words)); l.append(b); l.all.push([b, where]); } row.append(h, l); s.append(row, say); into.append(s);
-      if (name === 'gear') { const t = el('section'); t.id = 'trinkets'; box.append(t); into = el('div', 'play'); box.append(into); }
+      if (name === 'gear') { const t = el('section'); t.id = 'trinkets'; into.append(t); into = el('div', 'play'); box.append(into); }
     }
   },
   // What is kept, put into the rows; what was never chosen or is from an old version gets the usual
