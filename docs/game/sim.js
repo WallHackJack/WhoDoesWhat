@@ -112,7 +112,7 @@ G.sim = (plan, how) => {
     return '';
   };
   // How its button looks: 'no' = can't be used at all now, 'far' = out of range, 'off' = wrong side or not facing, 'poor' = energy, '' = ready (or only waiting for its cooldown)
-  g.look = (a) => {
+  g.look = (a) => { if (a.says === 'Passive') return '';
     const P = g.P, w = P.foe >= 0 && units[P.foe]; if (P.dead || P.held && g.t < P.held.to || g.over || b.mute && b.mute(a) || P.fled > g.t && !a.fearless || a.dagger || a.no || a.count && (P.used[a.name] || 0) >= a.count || a.calm && g.fighting() && !P.stealth) return 'no';
     if (a.foe && (!w || !g.up(w)) || a.open && !P.stealth && !(s.opens && s.opens(a)) || a.ends && !P.points) return 'no'; const own = s.look ? s.look(a) : ''; if (own) return own; if (a.foe && far(P.foe) > g.reach(a)) return 'far';
     return lacks(a) ? 'poor' : a.foe && (!facing(P.foe) || a.back && !behind(P.foe)) ? 'off' : '';
