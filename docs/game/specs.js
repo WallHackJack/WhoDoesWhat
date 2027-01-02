@@ -91,6 +91,8 @@ G.KIT = {
   "Royal Seal of Eldre'Thalas": { icon: 'inv_jewelry_talisman_10', worn: 1, no: PASSIVE, says: 'Passive', seal: 1, about: 'The one of your class: a little of what its specs hit or heal with.' },
   'Rewind': { icon: 'ability_evoker_rewind', gcd: false, hush: 1, says: 'Free, also when dead', about: 'Puts the whole fight back to 6 seconds earlier. Again for 6 more. Ctrl+Z does it too.', use: () => 0 }, // rewind.js does it
   'Juju Flurry': { icon: 'inv_misc_monsterscales_17', cd: 60, gcd: false, about: 'Your weapon swings 3% faster for 20 seconds. Shares its cooldown with nothing.', use: (g) => { g.buff('Juju Flurry', 20); g.P.jujued = true; }, hush: 1 },
+  'Juju Might': { icon: 'inv_misc_monsterscales_07', cd: 60, gcd: false, about: '40 attack power for 10 minutes, with a bow or gun too.', use: (g) => g.buff('Juju Might', 600), hush: 1 }, // counted in trinkets.js, like the Guile's crits (half a percent)
+  'Juju Guile': { icon: 'inv_misc_monsterscales_13', cd: 60, gcd: false, about: '30 intellect for 30 minutes: 450 more mana at most and a few more crits. Use it before the pull, so that the new mana is there from the start.', use: (g) => { const more = !g.P.buffs['Juju Guile'] && !g.fighting(); g.buff('Juju Guile', 1800); if (more) g.P.mana = Math.min(g.most('mana'), g.P.mana + 450); }, hush: 1 },
   'Always Crit': { icon: 'ability_warrior_savageblow', gcd: false, hush: 1, bare: 1, says: 'Free', about: 'Everything that can be a critical hit or heal is one, until you press it again. Fights with it set no records.', runs: (P) => P.sure, use: (g) => { g.P.sure = !g.P.sure; g.P.helped = true; } }, // not in the real game; helped: it was on in this fight
   'Goblin Sapper Charge': { icon: 'spell_fire_selfdestruct', cd: 300, group: 'bomb', shared: 60, gcd: false, count: 5, use: (g) => g.bombs.sapper() },
   'SAF-T Clever Dynamite': { icon: 'inv_misc_bomb_06', cd: 60, group: 'bomb', gcd: false, count: 5, far: 30, aim: { far: 30, r: 5 }, cast: 1, moves: 1, begin: (g) => g.show(), use: (g, n, at) => g.bombs.toss('SAF-T Clever Dynamite', at) },
@@ -106,7 +108,9 @@ G.ascend = (P) => { const b = P.buffs[TALISMAN]; if (!b) return; if (b.n >= 5) d
 G.serene = (P, n) => (P.buffs['Serenity Field'] ? n : 0) + (P.buffs['Darkmoon Card: Blue Dragon'] ? n * 150 / 72 : 0);
 G.EFFECTS = { 'Juju Flurry': { haste: .03, len: 20 }, 'Major Frenzy Potion': { might: .05, len: 30 }, 'Mighty Rage Potion': { might: .03, rage: 60, len: 20 } }; // the same for the report's estimates (../worth.js), where the game differs from what the text says
 // Everything a spec can do: its own and what everybody has, without what does nothing for it and the trinkets it doesn't wear.
-G.can = (s) => { const all = { ...G.KIT, ...s.abilities }; for (const n of s.idle || []) delete all[n]; const on = G.trinkets.of(s); for (const n in all) if (all[n].worn && !on.includes(n)) delete all[n]; return all; };
+// Which Juju a spec has, on Shift+C (bars.js): the Flurry is only for swings, so hunters have the Might, and casters and healers the Guile.
+G.juju = (s) => (s.cls === 'Hunter' ? 'Juju Might' : s.role === 'healer' || (s.big || []).includes('Major Spellblasting Potion') ? 'Juju Guile' : 'Juju Flurry');
+G.can = (s) => { const all = { ...G.KIT, ...s.abilities }; for (const n of s.idle || []) delete all[n]; const on = G.trinkets.of(s); for (const n in all) if (all[n].worn && !on.includes(n)) delete all[n]; for (const n in all) if (/^Juju /.test(n) && n !== G.juju(s)) delete all[n]; return all; };
 // Play this one.
 G.use = (id) => {
   const s = G.spec = G.SPECS[id] || Object.values(G.SPECS)[0], A = G.ABILITIES = G.can(s); for (const n in A) A[n].name = n;

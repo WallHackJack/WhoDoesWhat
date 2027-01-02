@@ -36,13 +36,22 @@ const bombs = (book, pages, BARS) => {
   }
 };
 
-// Always Crit is on F6, and what was there goes to the next free button of that row. Juju Flurry, for those who swing a weapon, is on Shift+3 if that is free (as on the player's own rogue and druid bars, we think), or else on a free button. Kept bars get both once.
-const SWINGS = /^(subtlety|fury|prot|feral|retribution|enhancement)$/;
-const extras = (book, pages, id) => {
+// Always Crit is on F6, and what was there goes to the next free button of that row. Kept bars get that once.
+const extras = (book, pages) => {
   const all = Object.values(pages), has = (n) => book.some((q) => q[0] === n) || all.some((p) => p.includes(n)), clear = (i) => !book[i][0] && all.every((p) => !p[i]), spare = (not) => { const l = book.map((_, i) => i).filter((i) => i !== not && clear(i)); return l.find((i) => over(i)) ?? l.find((i) => book[i][1]) ?? l[0] ; }, lay = (i, n) => { book[i][0] = n; for (const p of all) p[i] = null; };
   if (!has('Always Crit')) { const at = book.findIndex((q) => q[1] === 'F6'); if (at >= 0 && clear(at)) lay(at, 'Always Crit'); else { const i = spare(at); if (i !== undefined) { if (over(at) && over(i)) { book[i][0] = book[at][0]; for (const p of all) p[i] = p[at]; lay(at, 'Always Crit'); } else { lay(i, 'Always Crit'); if (at < 0 && !book[i][1]) book[i][1] = 'F6'; } } } }
-  if (SWINGS.test(id) && !has('Juju Flurry')) { const at = book.findIndex((q, i) => q[1] === 's-Digit3' && clear(i)), i = at < 0 ? spare(-1) : at; if (i !== undefined) lay(i, 'Juju Flurry'); }
   G.topKeys(book);
+};
+
+// The Juju (G.juju in specs.js) is on Shift+C for every spec, so BARS needn't have it. What was there goes to a free button down there (NEAR), or else to where the Juju was, or to any free one. Kept bars get that once.
+const NEAR = ['KeyZ', 'KeyX', 's-KeyZ', 's-KeyX', 's-KeyB', 'KeyB', 's-KeyV', 'KeyV'];
+const juju = (book, pages, s) => {
+  const name = G.juju(s), all = Object.values(pages), clear = (i) => !book[i][0] && all.every((p) => !p[i]), key = (k) => book.findIndex((q) => q[1] === k), swap = (i, j) => { [book[i][0], book[j][0]] = [book[j][0], book[i][0]]; for (const p of all) [p[i], p[j]] = [p[j], p[i]]; };
+  for (const q of book) if (q[0] !== name && /^Juju /.test(q[0])) q[0] = ''; const had = book.findIndex((q) => q[0] === name); let i = key('s-KeyC');
+  if (i < 0) { i = had >= 0 ? had : book.findIndex((q, j) => clear(j) && !q[1]); if (i < 0) i = book.findIndex((_, j) => clear(j)); if (i >= 0) book[i][1] = 's-KeyC'; } if (i < 0 || i === had) return;
+  if (had >= 0) { book[had][0] = ''; for (const p of all) if (p[had] === name) p[had] = null; }
+  if (!clear(i)) { const j = [...NEAR.map(key), had, ...[...book.keys()].filter((j) => j > 35 && j < 44), ...[...book.keys()].filter((j) => book[j][1]), ...book.keys()].find((j) => j >= 0 && j !== i && clear(j)); if (j === undefined) { if (had >= 0) book[had][0] = name; return; } swap(i, j); }
+  book[i][0] = name; for (const p of all) p[i] = null;
 };
 
 // The three big cooldowns (`big` in the spec: potion, trinket, trinket) are on Shift+3, Shift+4 and Shift+5 for every spec. Kept bars get that once: each changes places with what was on that key; one that wasn't on the bars
@@ -88,13 +97,15 @@ const barsOf = (s, fresh) => {
   let kept = null, done = null; try { kept = localStorage.getItem(KEEP); done = localStorage.getItem(KEEP + '.f4'); } catch (_) { }
   if (fresh || !kept || !done || !put) { if (fresh || !kept || !done) toF4(book, pages); G.topKeys(book); if (!fresh) try { localStorage.setItem(KEEP + '.f4', '1'); localStorage.setItem(KEEP + '.bombs', '1'); if (kept) { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } } catch (_) { } }
   let more = null; try { more = localStorage.getItem(KEEP + '.extras'); } catch (_) { }
-  if (fresh || !kept || !more) { extras(book, pages, s.id); if (!fresh) try { localStorage.setItem(KEEP + '.extras', '1'); if (kept) { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } } catch (_) { } }
+  if (fresh || !kept || !more) { extras(book, pages); if (!fresh) try { localStorage.setItem(KEEP + '.extras', '1'); if (kept) { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } } catch (_) { } }
   let big = null; try { big = localStorage.getItem(KEEP + '.big'); } catch (_) { }
   if (s.big && !fresh && kept && !big) { reserve(book, pages, s); G.topKeys(book); try { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } catch (_) { } }
   let wheel = null; try { wheel = localStorage.getItem(KEEP + '.wheel'); } catch (_) { }
   if (!fresh && kept && !wheel) { WHEEL[0].forEach((k, n) => { const q = !book.some((q) => q[1] === k) && (book.find((q) => q[0] === WHEEL[1][n]) || book.find((q, i) => !q[0] && Object.values(pages).every((p) => !p[i]))); if (q) q[1] = k; }); reserve(book, pages, s, ...WHEEL); G.topKeys(book); try { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } catch (_) { } }
   if (!fresh && !wheel) try { localStorage.setItem(KEEP + '.wheel', '1'); } catch (_) { }
   if (!fresh && !big) try { localStorage.setItem(KEEP + '.big', '1'); } catch (_) { }
+  let jar = null; try { jar = localStorage.getItem(KEEP + '.juju'); } catch (_) { }
+  if (fresh || !kept || !jar) { juju(book, pages, s); G.topKeys(book); if (!fresh) try { localStorage.setItem(KEEP + '.juju', '1'); if (kept) { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } } catch (_) { } }
   return { KEEP, PAGES, book, pages };
 };
 G.keyName = shown;

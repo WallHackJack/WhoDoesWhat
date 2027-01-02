@@ -99,7 +99,7 @@ G.sim = (plan, how) => {
   // A boss can make the player quicker (b.hurry() = 1.3: by 30%): casts, swings and the wait after a spell, which gets no shorter than a second; blows and shots keep theirs. And it can make everything free (b.free()).
   g.hurry = () => (b.hurry ? b.hurry() : 1); g.swift = () => (g.P.buffs['Juju Flurry'] ? 1.03 : 1); /* weapon swings alone */ g.gratis = () => !!(b.free && b.free());
   // The resource the big bar shows, what an ability costs of which, and how much of one fits
-  g.main = () => (typeof S.power === 'function' ? S.power(g.P) : S.power); g.kind = (a) => a.power || g.main(); g.most = (k) => (typeof S.powers[k].max === 'function' ? S.powers[k].max(g.P) : S.powers[k].max);
+  g.main = () => (typeof S.power === 'function' ? S.power(g.P) : S.power); g.kind = (a) => a.power || g.main(); g.most = (k) => (typeof S.powers[k].max === 'function' ? S.powers[k].max(g.P) : S.powers[k].max) + (k === 'mana' && g.P.buffs['Juju Guile'] ? 450 : 0);
   const lacks = (a) => g.cost(a) > g.P[g.kind(a)], GCD = g.gcd = () => { const n = (S.gcd || 1.5) / (s.haste ? s.haste() : 1), q = S.cls !== 'Hunter' && g.main() === 'mana' ? g.hurry() : 1; return q > 1 ? Math.min(n, Math.max(1, n / q)) : n; };
   // Why something can't be pressed now, or ''
   // The player is still being run into the room (b.march): no step of their own yet, nothing on an enemy yet.
