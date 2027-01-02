@@ -5,12 +5,14 @@
 //   Frigid Squall: 10 seconds, everybody within 35 yards is dragged to him at about 4.3 yards a second (3.6 if they run), and its Blizzard does 584 every 2 seconds.
 //   Furious Smash a second later: 2,977 within 20 yards, and a Snowdrift there for the rest of the fight: 1,375 after every 2 seconds in it.
 //   Rime Slam and Bitter Cold are the tank's. All of it comes round every 51 seconds. He has 533,456 health.
+// Before the nerfs (Dec 10, 15 and 16) he was another boss: FIRST, out of eleven pulls of two raids on opening night, Dec 9. 781,132 health; the one a stalagmite came for was hit by both parts of it, 1,860 and 2,232, its neighbours by the second; Blizzard 858; blows half as hard again. Times, boulders, Smash, Snowdrift and Rime Slam were as now.
 (function (G) {
 'use strict';
 const PI = Math.PI, ENC = 3491, ROUND = 51.1, BLAST = 5, SPIKE = 5, PULL = 35, DRAG = 4.3, AGAINST = 3.6, SMASH = 20;
 // What stands in the den: x, z, radius. As in replay/fights/chillhowl/fight.js (pillars, boulders, the temple's columns and birds, the bear lodge).
 const SOLID = [[-58.4, 7.7, 11], [-77, -45, 4.8], [-83, -50, 3.8], [-73, -51.5, 3.6], [-39, -79, 6.2], [-34, -86, 3], [-45, -85.5, 3.2], [3.7, -35.9, 6.8], [91, -53, 11], [80, -6.4, 5], [-66, -23.5, 4.6], [26, 17.5, 5], [28, 25, 2.5], [28.3, 38.8, 2.6], [22, 28, 4.4], [-32, -78, 2.6], [-81, -40, 2.6], [-104, 40, 4.5], [-92, -7, 3.4], [6, 51.3, 8.4], [-56.2, 51.5, 8.4], [-9.3, 66, 3.4], [-41, 66, 3.4], [-103, -85, 17]];
 const NORTH = -99; // the lake begins there
+const NOW = { max: 533456, spike: [1340, 1675], cold: 584 }, FIRST = { max: 781132, spike: [1860, 2232], both: true, cold: 858 }, nums = () => (G.boss && G.boss.early ? FIRST : NOW);
 const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
 
 (G.BOSSES = G.BOSSES || {}).chillhowl = {
@@ -38,7 +40,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     for (const s of squalls) for (let k = 0; k < 4; k++) G.CREW.forEach((_, i) => hurt.push([s + 3 + k * 2 + i * .02, i, 520, spell('Blizzard'), 0, 0]));
     // whom the stalagmites came for, and who got it wrong: one at every other boulder, two in a Smash
     spikes.forEach((t, i) => { hurt.push([t + .75, 2 + i % 3, 1170, spell('Stalagmite Upheaval'), 0, 0], [t + 2.7, 5 + (i * 2) % 5, 1170, spell('Stalagmite Upheaval'), 0, 0]); }); tosses.forEach((t, i) => { if (i % 2) hurt.push([t + 1.8, 5 + (i * 3) % 5, 3100, spell('Snowlder Toss'), 0, 0]); }); squalls.forEach((s, i) => { for (const n of [3 + i, 9 - i]) hurt.push([s + 11, n, 2600, spell('Furious Smash'), 0, 0]); });
-    return { id: 'chillhowl', name: 'Chillhowl', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Chillhowl', max: 533456, from: 0, to: LEN, died: true, at: rows(bossAt, (t) => { const [x, z] = bossAt(t); return Math.atan2(z - 40, -10 - x) + PI; }) }], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras: [] };
+    return { id: 'chillhowl', name: 'Chillhowl', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Chillhowl', max: NOW.max, from: 0, to: LEN, died: true, at: rows(bossAt, (t) => { const [x, z] = bossAt(t); return Math.atan2(z - 40, -10 - x) + PI; }) }], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras: [] };
   },
 
   // A slow kill: his last round of 51 seconds comes again from where he stands, turned so that he is taken to clean ground.
@@ -62,11 +64,12 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     const ups = done('Stalagmite Upheaval'), bursts = []; for (const h of wrong.filter((q) => name(q) === 'Stalagmite Upheaval').sort((a, b) => a[0] - b[0])) { const l = bursts.at(-1); if (l && h[0] - l.t < .08) l.who.push(h[1]); else bursts.push({ t: h[0], who: [h[1]] }); }
     plan.spikes = ups.map((t, n) => { const l = bursts.filter((q) => q.t > t + .3 && q.t < t + 5.5 && !(ups[n + 1] < q.t - .3)).slice(0, 2).map((q) => q.who.find((i) => i !== me) ?? me); while (l.length < 2) l.push(-1); return { t, who: l }; });
     plan.smashes = done('Furious Smash').map((t) => ({ s: start('Furious Smash', t), t, bad: victims('Furious Smash', t - .3, t + .4) })); plan.squalls = done('Frigid Squall').map((t) => ({ t, e: Math.min(t + 10.2, plan.smashes.find((q) => q.s > t)?.s ?? 1e9) }));
+    G.sorer(plan, P, { Melee: 1.48, Blizzard: FIRST.cold / NOW.cold });
     return /^Snowlder Toss$/;
   },
 
   sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, any }) {
-    const R = REPLAY, { cl, lerp } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], soak = () => .74 + Math.random() * .26, dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+    const R = REPLAY, { cl, lerp } = R, N = nums(), { F, plan, me } = g, { units, raid } = F, boss = units[0], soak = () => .74 + Math.random() * .26, dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
     const reset = () => {
       g.tosses = plan.tosses.map((q) => ({ ...q })); g.spikes = plan.spikes.map((q) => ({ ...q, up: null })); g.smashes = plan.smashes.map((q) => ({ ...q })); g.squalls = plan.squalls.map((q) => ({ ...q, n: 0 }));
       boss.acts.push(...g.tosses.map((q, i) => ({ act: i % 2 ? 'throwL' : 'throwR', t: q.t }))); boss.acts.sort((a, b) => a.t - b.t);
@@ -88,9 +91,9 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
       }
       for (const q of g.spikes) {
         if (!q.up && t >= q.t) { const l = g.targets(SPIKE + 1), picks = []; for (const i of q.who) { const free = l.filter((k) => !picks.includes(k)); if (!free.length) break; picks.push(g.random || !free.includes(i) ? any(free) : i); } q.up = picks.map((who) => ({ who, from: { x: b.x, z: b.z }, to: q.t + .15 + dist(pos(who), b) / 10 })); }
-        for (const u of q.up || []) if (!u.hit && t >= u.to) { u.hit = true; const p = pos(u.who); u.x = p.x; u.z = p.z; for (const i of living()) if (i === u.who) struck(i, 1340); else if (near(pos(i), u, SPIKE)) struck(i, 1675); }
+        for (const u of q.up || []) if (!u.hit && t >= u.to) { u.hit = true; const p = pos(u.who); u.x = p.x; u.z = p.z; for (const i of living()) { if (i === u.who) struck(i, N.spike[0]); if (i === u.who ? N.both : near(pos(i), u, SPIKE)) struck(i, N.spike[1]); } }
       }
-      const s = squall(t); if (s) { const cold = near(P, b, PULL); if (cold && !s.asked) { s.asked = true; const q = g.smashes.find((w) => w.t > s.t); if (q) g.asked('Frigid Squall', { to: q.t + .05, by: ['Furious Smash'] }); } if (cold) P.ills.Blizzard = { from: s.t, to: s.e, art: 1279949 }; else delete P.ills.Blizzard; if (s.n < 4 && t >= s.t + 2 + s.n * 2) { s.n++; if (cold) wound(584 * soak(), 'Blizzard'); } }
+      const s = squall(t); if (s) { const cold = near(P, b, PULL); if (cold && !s.asked) { s.asked = true; const q = g.smashes.find((w) => w.t > s.t); if (q) g.asked('Frigid Squall', { to: q.t + .05, by: ['Furious Smash'] }); } if (cold) P.ills.Blizzard = { from: s.t, to: s.e, art: 1279949 }; else delete P.ills.Blizzard; if (s.n < 4 && t >= s.t + 2 + s.n * 2) { s.n++; if (cold) wound(N.cold * soak(), 'Blizzard'); } }
       for (const q of g.smashes) {
         if (!q.hit && t >= q.t) { q.hit = true; q.x = b.x; q.z = b.z; if (near(P, q, SMASH)) wound(2977 * soak(), 'Furious Smash', true); for (const i of g.flawless ? [] : clumsy(q, q.bad.length)) wrong(i, .42, 'Furious Smash'); }
       }
@@ -143,4 +146,5 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     return { draw, reach };
   },
 };
+// not tried enough yet: G.twin('chillhowl', { stout: [NOW.max, FIRST.max], tank: { ...G.BOSSES.chillhowl.tank, blows: { Chillhowl: { every: 2.2, n: 4300 } } } });
 })(globalThis.GAME = globalThis.GAME || {});
