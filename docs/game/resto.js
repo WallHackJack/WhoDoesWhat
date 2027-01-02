@@ -31,7 +31,7 @@ const own = {
   'Swiftmend': { ...base['Rejuvenation'], art: 18562, cost: 249, cd: 15, aid: 1, far: 40, needs: (g, i) => (swift(g, i) ? '' : 'Needs your Rejuvenation or Regrowth on them'), use: (g, _, on) => mend(g, on, 'Swiftmend', swift(g, on)) },
   // Its cooldown begins when the spell it was for goes off
   [NS]: { art: 14322, cd: 180, gcd: false, human: 1, hush: 1, use: (g) => { delete g.P.cds[NS]; g.buff(NS, 1e9); }, lit: (P) => !!P.buffs[NS] },
-  'Tranquility': { ...base['Tranquility'], tick: (g) => { const l = g.H.near(g.me, 20); for (const i of g.H.group(g.me)) if (i === g.me || l.includes(i)) mend(g, i, 'Tranquility', SIZE.calm, { tick: 1 }); } },
+  'Tranquility': { ...base['Tranquility'], about: `Heals you and your party within 20 yards for about ${SIZE.calm} every 2 sec for 10 sec. Stand still while it lasts.`, tick: (g) => { const l = g.H.near(g.me, 20); for (const i of g.H.group(g.me)) if (i === g.me || l.includes(i)) mend(g, i, 'Tranquility', SIZE.calm, { tick: 1 }); } },
   'Rebirth': { ...base['Rebirth'], cast: quick(2), begin: (g) => { g.raising = g.fallen(); }, use: (g) => g.raise() },
   'Remove Curse': aid('Remove Curse', { use: cure('curse') }), 'Abolish Poison': aid('Abolish Poison', { use: cure('poison') }),
   'Wrath': { ...base['Wrath'], cast: quick(base['Wrath'].cast) },

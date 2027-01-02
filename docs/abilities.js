@@ -3,7 +3,8 @@
 // gear are that character's. Eureka! is worded for every class, and the game has no text
 // for Leader of the Pack. Seven were read at a low rank and now have the top rank's numbers,
 // worked out for the same character (79 spell power): Insect Swarm, Fireball, Frostbolt,
-// Frost Nova, Lesser Heal, Gouge and Kick.
+// Frost Nova, Lesser Heal, Gouge and Kick. Freezing Trap and Tranquility had the text of a
+// boss's spell of the same name; theirs are in our own words, from the rank tables.
 (function (WDW) {
 'use strict';
 
@@ -223,7 +224,7 @@ WDW.ABILITIES = {
   "Flask of Natural Precision": "Increases your Stamina by 30. While in Mount Hyjal, Hyjal Summit, and the Barrow Deeps, you also gain 2% reduced chance to be dodged or parried.\n\nLasts for 2 hrs. You can only have the effect of one flask at a time. This effect persists through death.",
   "Forceful Kick": "Delivers a forceful kick, knocking the victim backwards.",
   "Freezing Arrow": "Fires freezing arrow traps at multiple targets. After 3 sec these traps arm and freeze any target struck by them, stunning them for 6 sec and inflicting 1,900 to 2,100 Frost damage. A large patch of ice forms at their location, slowing enemy movement speed by 35% and inflicting 156 Frost damage every 2 sec.",
-  "Freezing Trap": "Fires freezing arrow traps at multiple targets. After 3 sec these traps arm and freeze any target struck by them, stunning them for 6 sec and inflicting 1,900 to 2,100 Frost damage. A large patch of ice forms at their location, slowing enemy movement speed by 35% and inflicting 156 Frost damage every 2 sec.",
+  "Freezing Trap": "Place a Frost trap that freezes the first enemy to come near for up to 20 sec. Any damage breaks the ice. Trap will exist for 1 min. Only one Frost trap can be active at a time.",
   "Frenzied Regeneration": "Converts up to 10 Rage per second into health for 10 sec. Each point of Rage is converted into 1% health.",
   "Frigid Power": "Increases the damage done by your Frost spells by 15%.",
   "Frigid Squall": "Pulls nearby enemies toward the caster for 10 sec.",
@@ -558,7 +559,7 @@ WDW.ABILITIES = {
   "Totemic Resurgence": "Upon reaching 0% health, Elder Tangleclaw summons forth a totem of each element that he currently does not have active. In addition, all active totems are fully healed.",
   "Track Dragonkin": "Shows the location of all nearby dragonkin on the minimap. Only one form of tracking can be active at a time.",
   "Track Elementals": "Shows the location of all nearby elementals on the minimap. Only one form of tracking can be active at a time.",
-  "Tranquility": "Heals all nearby allies for 18,221 every 2 sec over 10 sec.",
+  "Tranquility": "Heals every party member within 20 yards for 290 every 2 sec over 10 sec.",
   "Tranquilizing Shot": "Attempts to remove 1 Frenzy effect from an enemy creature.",
   "Travel Form": "Shapeshift into Travel Form, increasing movement speed by 40%. Also protects the caster from Polymorph effects. Only useable outdoors.\n\nThe act of shapeshifting frees the caster of Polymorph and Movement Impairing effects.",
   "Tremor Totem": "Summons a Tremor Totem with 5 health at the feet of the caster that shakes the ground around it, removing Fear, Charm and Sleep effects from party members within 30 yards. Lasts 5 min.",
@@ -596,7 +597,7 @@ WDW.ABILITIES = {
   "Zarla's Snack Pouch": "Calls forth a Black Dragon Whelp to protect you in battle for a short period of time.",
 };
 // Where the text's own numbers would seem to argue with the fight's.
-const NOTES = { 'Searing Pain': '\n\nWith the Demonic Brand talent it also brands the target, so the demon hits it harder.', 'Death Mark': '\n\nThese caps are for one rogue as they stood when this text was copied from the game. In a raid, attack power and critical strikes raise them, so hits can go higher.' };
+const NOTES = { Tranquility: '\n\nThe one the Council of Thorns casts heals all nearby allies for 18,221 every 2 sec.', 'Searing Pain': '\n\nWith the Demonic Brand talent it also brands the target, so the demon hits it harder.', 'Death Mark': '\n\nThese caps are for one rogue as they stood when this text was copied from the game. In a raid, attack power and critical strikes raise them, so hits can go higher.' };
 // Not in the game's text yet: in our own words, from talent lists and what the logs show.
 const OWN = {
   Vengeance: "A critical strike raises the paladin's Physical and Holy damage by 3% for 30 sec with all three talent points. Stacks up to 5 times. Damage over time does not set it off.",

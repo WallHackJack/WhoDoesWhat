@@ -71,8 +71,8 @@ G.druidSpells = (T, H) => {
     'Healing Touch': spell({ art: 9889, cost: 755, cast: T.touch, clear: 1, hush: 1, use: (g, n, on) => to(g, on, 2030 * H.heal * g.roll(), 'Healing Touch') }),
     'Regrowth': spell({ art: 9858, cost: 525, cast: 2, clear: 1, hush: 1, use: (g, n, on) => { to(g, on, 1086 * H.heal * g.roll(), 'Regrowth'); g.grow('Regrowth', 21, 3, 148 * H.heal, on); } }),
     'Rejuvenation': spell({ art: 9841, cost: 335, clear: 1, hush: 1, use: (g, n, on) => g.grow('Rejuvenation', 12, 3, 177 * H.heal, on) }),
-    // its size is a guess: the game's data gives 18,221 for ten raiders
-    'Tranquility': spell({ art: 9863, cost: 925, cd: 300, hush: 1, clear: 1, channel: () => ({ time: 10, ticks: 5 }), tick: (g) => { for (const i of g.living()) to(g, i, 1822 * H.heal * g.roll(), 'Tranquility'); } }),
+    // its size is a guess, and much too high: the 18,221 it came from is a boss's Tranquility. A druid's heals its own party for 285 and 6.7% of spell power (resto.js)
+    'Tranquility': spell({ art: 9863, about: `Heals everyone in the raid for about ${Math.round(1822 * H.heal).toLocaleString('en-US')} every 2 sec for 10 sec. Stand still while it lasts.`, cost: 925, cd: 300, hush: 1, clear: 1, channel: () => ({ time: 10, ticks: 5 }), tick: (g) => { for (const i of g.living()) to(g, i, 1822 * H.heal * g.roll(), 'Tranquility'); } }),
     'Innervate': spell({ icon: 'spell_nature_lightning', cost: mana(.05), cd: 360, hush: 1, use: (g) => g.buff('Innervate', 20) }),
     'Rebirth': spell({ art: 355, cost: mana(.85), cast: 2, cd: 1800, hush: 1, count: 8, use: (g) => g.raise() }),
     'Revive': spell({ art: 1237951, cost: mana(.75), cast: 10, calm: 1, hush: 1, use: none }), 'Remove Curse': spell({ art: 2782, cost: mana(.1), hush: 1, use: none }),
