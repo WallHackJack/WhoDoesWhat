@@ -172,7 +172,7 @@ const solid = () => REPLAY.fight.parts;
     const heal = g.heal; g.heal = (n, ...a) => heal(n * (g.P.ills['Emerald Weakness'] ? .85 : 1), ...a);
     // Beside Baelin in the log, beside him here
     const seat = (i, t) => { const p = F.at(raid[i].g, t), o = S.shift; if (g.tank || !(o.x || o.z)) return p; const h = F.at(units[BAEL].g, t); return Math.hypot(p.x - h.x, p.z - h.z) < 10 && /tank|melee/.test(raid[i].role) ? { ...p, x: p.x + o.x, z: p.z + o.z } : p; };
-    function dangers(t) { const l = []; for (const s of S.storms) if (t > s.s + (flawless ? .6 : 1.4) && t < s.e) l.push({ q: s, r: WIDE + 1.5, bad: [], anyhow: true }); for (const q of L.moons) if (t > q.t + .6 && t < q.t + 20) l.push({ q, r: 5.2, bad: held() }); return l; }
+    function dangers(t) { const l = []; for (const s of S.storms) if (t > s.s + (flawless ? .6 : 1.4) && t < s.e) l.push({ q: s, r: WIDE + 1.5, bad: [], anyhow: true, cross: true }); for (const q of L.moons) if (t > q.t + .6 && t < q.t + 20) l.push({ q, r: 5.2, bad: held(), cross: true }); return l; }
     function keep(x, z, m) {
       for (const [a, b, s] of L.rubble) { const d = Math.hypot(x - a, z - b), w = s + .5; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
       for (const [a, b, len] of L.sides) { const c = cl(z, b - len, b + len), d = Math.hypot(x - a, z - c), w = 1.7; if (d < w) { x = a + (x - a) * w / (d || 1); z = c + (z - c) * w / (d || 1); } }

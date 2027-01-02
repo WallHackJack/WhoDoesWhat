@@ -98,7 +98,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     }
     function dangers(t) {
       const l = []; for (const q of g.tosses) if (q.out && !q.hit) l.push({ q, r: BLAST + 1.5, bad: q.bad });
-      for (const q of g.smashes) if (q.hit) l.push({ q, r: SMASH + 1, bad: [] }); else { const s = g.squalls.find((w) => w.t < q.t && w.t > q.t - 13); if (s && t >= s.t) l.push({ q: g.boss, r: lerp(5, SMASH + 2, cl((t - s.t) / 8.5)), bad: flawless ? [] : q.bad }); }
+      for (const q of g.smashes) if (q.hit) l.push({ q, r: SMASH + 1, bad: [], cross: true }); else { const s = g.squalls.find((w) => w.t < q.t && w.t > q.t - 13); if (s && t >= s.t) l.push({ q: g.boss, r: lerp(5, SMASH + 2, cl((t - s.t) / 8.5)), bad: flawless ? [] : q.bad }); }
       return l;
     }
     function keep(x, z, m) {

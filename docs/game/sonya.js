@@ -12,7 +12,7 @@
 //   home = the folder of its model.js and fight.js if it is none of the replays', face = its picture then, seat() = whose place the player takes, so that the opening screen doesn't ask, go = what the start button says. endless, given(u), life(u), starts(ability), again(): one fight after another without an end, dummies.js.
 //   finale: true = view().draw goes on after the win instead of fading out, for a boss with an ending of its own.
 //   hurry() = how much quicker the player casts and swings (1.3 = by 30%), free() = nothing they press costs anything: their bar overflows with violet light. An entry of P.ills with n is a debuff that stacks, its number stands large beside that bar.
-//   pace() = what the player's running is multiplied by, hang(i) = { y, inside } for a raider who hangs in the air, unseen if inside something. In dangers(), only: i = it is after raider i alone.
+//   pace() = what the player's running is multiplied by, hang(i) = { y, inside } for a raider who hangs in the air, unseen if inside something. In dangers(), only: i = it is after raider i alone. cross: true = a patch that only hurts who stands in it: teammates walk through it if there is no other way (steps.js); leave it out for what goes off or holds people. Hits of melee raiders count only near the enemy, and they run to one that is far off.
 // Holding the player: g.P.held = { to, why, y } = until then no running, no presses, no white hits; why = the red text (there is one without it), y = how high they hang. Deleting it lets them go, and they fall. A teammate: m.root = to.
 // Walking either of them somewhere (sayaad.js): hold them and move their x and z in tick(), with P.v or m.led as the speed and d growing by the steps. life(u) = the health of a boss, if they share it; stun(u, name, points) = true if that one stun, root or the like (immune: 1) works on u after all.
 // What it tells the awards (awards.js): g.asked(name, { to }) when something is put on or aimed at the player that makes them move: a fixate, a beam, a knife fan, a boulder. If nothing of that name has hit them by g.t = to, they handled it: a point on the grade, and an award.
@@ -160,7 +160,7 @@ const BLAST = 10, POOL = 7.25 /* 5.8 in the logs; the player wanted them a quart
     }
 
     function dangers(t) {
-      const bad = []; for (const q of g.barrages) if (q.set && t < q.t) bad.push({ q, r: BLAST + 1.5, bad: q.bad, anyhow: q.moved }); else if (q.hit) bad.push({ q, r: POOL + .7, bad: [], anyhow: true });
+      const bad = []; for (const q of g.barrages) if (q.set && t < q.t) bad.push({ q, r: BLAST + 1.5, bad: q.bad, anyhow: q.moved }); else if (q.hit) bad.push({ q, r: POOL + .7, bad: [], anyhow: true, cross: true });
       for (const q of g.fans) if (q.set && !q.off && t < q.t) bad.push({ q, r: FAN + 1, bad: q.bad, anyhow: q.moved }); for (const q of g.calls) if (q.set && t < q.e) bad.push({ q, r: BEAM + 2.5, bad: q.bad, soft: t < q.s });
       return bad;
     }
