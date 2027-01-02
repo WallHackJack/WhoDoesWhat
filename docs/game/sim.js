@@ -23,7 +23,7 @@ G.sim = (plan, how) => {
   g.tank = null; g.tanks = () => raid.map((_, i) => i).filter((i) => raid[i].role === 'tank' && (i === me ? !g.P.dead : !g.mates[i].dead)); g.holder = (u) => (g.tank ? g.tank.holder(u) : g.threat ? g.threat.holder() : g.tanks()[0] ?? -1); g.base = (t, u = 0) => (g.tank ? g.tank.base(u, t) : F.at(units[u].g, t));
 
   // The run in: the boss's own march(), or the one all others have (rollout.js); worked out at the first try, the same at each.
-  const rolls = LEAD >= 2 && G.rollout; let rolled = null;
+  const rolls = LEAD >= 2 && G.rollout; let rolled = null, pack = null /* who runs in beside the player */;
   g.reset = () => {
     hitAt = 0; g.t = -LEAD; g.now = 0; g.over = null; g.floats = []; g.went = []; g.error = null; g.fx = []; g.dealt = units.map(() => 0); g.done = raid.map(() => 0); g.wounds = units.map(() => ({}));
     units.forEach((u, i) => { u.acts = baseActs[i].slice(); }); boss.dies = 1e9;
@@ -37,7 +37,8 @@ G.sim = (plan, how) => {
     for (const [k, q] of powers) g.P[k] = q.start; if (s.reset) s.reset(g.P);
     for (const u of units) if (u.live) Object.assign(u, { from: 1e9, dies: 1e9, show: [1e9, 1e9], acts: [], spot: null });
     if (g.tank) g.tank.reset(); dare.reset(); b.reset();
-    if (rolls && (rolled || !b.march)) { if (!rolled) { rolled = G.rollout(g, b, LEAD, first, { x, z }); b.march = rolled.march; b.whence = rolled.whence; } Object.assign(g.P, rolled.march(-LEAD)); for (const m of g.mates) { const p = rolled.whence(m.i, -LEAD); m.x = p.x; m.z = p.z; m.f = p.f; } g.P.y = G.ground(g.P.x, g.P.z); }
+    if (rolls && (rolled || !b.march)) { if (!rolled) { rolled = G.rollout(g, b, LEAD, first, { x, z }); b.march = rolled.march; b.whence = rolled.whence; pack = rolled.pack; } Object.assign(g.P, rolled.march(-LEAD)); for (const m of g.mates) { const p = rolled.whence(m.i, -LEAD); m.x = p.x; m.z = p.z; m.f = p.f; } g.P.y = G.ground(g.P.x, g.P.z); }
+    else if (b.march && b.whence) { if (!pack) { const own = b.whence; pack = G.pack(g, b, LEAD, b.march, (i) => F.at(raid[i].g, 0)); b.whence = (i, t) => (pack.has(i) ? { ...own(i, t), ...pack.at(i, t) } : own(i, t)); } for (const i of pack.who) { const m = g.mates[i], p = pack.at(i, -LEAD); m.x = p.x; m.z = p.z; m.f = p.f; } }
     g.queued = null; g.shake = null; g.boss = bossAt(b.march ? -LEAD : -1); hear(b.again && b.again() ? 'again' : 'reset');
   };
 
@@ -159,6 +160,11 @@ G.sim = (plan, how) => {
 
 
   // ---- the others: the log's way, but out of what is bad if they know better ----
+  // Whoever ran in beside the player goes on to the boss they are nearest to, until their own place is at one (steps.js: seat)
+  function beside(m, l, t) {
+    const off = (u, p) => { const q = g.state(u, t); return Math.hypot(q.x - p.x, q.z - p.z) - arm(u.i); }, near = units.filter((u) => u.model && !u.hide && !u.live && !b.minor(u) && g.up(u) && arm(u.i) > 0).sort((p, q) => off(p, m) - off(q, m))[0]; if (!near || t > 12 || off(near, l) < -.3) { m.came = true; return; }
+    const u = near.i, q = g.state(near, t); m.on = u; m.since = m.want = t; if (!m.seat) m.seat = { u: -1, a: Math.atan2(-(m.z - q.z), m.x - q.x), r: 2 };
+  }
   function teammates(t, dt) {
     const won = g.over === 'won', bad = won ? [] : b.dangers(t); // [{ q: a place, or from(x, z) => the nearest point of something long, r: how near is bad, bad: who stays in it all the same, soft, anyhow: also out of it in a fight with the log's mistakes }]
     const calm = flawless || random, must = calm ? bad : bad.filter((h) => h.anyhow), round = b.round && !won ? b.round(t) : []; // round: small things to walk round, [{ q, r, free: who walks over it }]
@@ -166,7 +172,7 @@ G.sim = (plan, how) => {
       const i = m.i; if (i === me) continue; const heed = must.filter((h) => !h.dare || !dare.bears(i, h, t)); /* nerve.js */ let l = b.whence && t < 0 ? b.whence(i, t) : b.seat ? b.seat(i, rolled ? rolled.log(i, t) : t) : F.at(raid[i].g, rolled ? rolled.log(i, t) : t); if (g.tank) l = g.tank.place(i, l, t, dt); if (!won) l = dare.place(i, l, t, dt); if (s.health) { /* they live or die by their healers */ } else if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead && !m.dead.kept) m.dead = null; // kept: the boss's file says so, whatever the log does
       if (m.dead) { m.v = 0; continue; }
       if (m.root > t) { m.v = m.led || 0; /* the boss's file walks them */ m.wx = m.x; m.wz = m.z; m.still = false; m.seat = null; m.ox = m.x - l.x; m.oz = m.z - l.z; m.hp = cl((flawless || random ? .55 + .45 * (F.down(i, t) ? 1 : l.h) : l.h) - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp); continue; }
-      if (t < 0 && b.whence) { const step = Math.hypot(l.x - m.x, l.z - m.z); m.v = lerp(m.v, step / (dt || 1e-3), Math.min(1, dt * 12)); m.d += Math.min(step, 1); m.x = m.wx = l.x; m.z = m.wz = l.z; m.f = R.turn(m.f, l.f, Math.min(1, dt * 12)); } /* the run in: just where it has them */ else walk.go(m, l, t, dt, heed, round, won);
+      if (t < 0 && b.whence) { const step = Math.hypot(l.x - m.x, l.z - m.z); m.v = lerp(m.v, step / (dt || 1e-3), Math.min(1, dt * 12)); m.d += Math.min(step, 1); m.gx1 = (l.x - m.x) / (dt || 1e-3); m.gz1 = (l.z - m.z) / (dt || 1e-3); m.still = false; /* steps.js goes on at that pace */ m.x = m.wx = l.x; m.z = m.wz = l.z; m.f = R.turn(m.f, l.f, Math.min(1, dt * 12)); if (pack && pack.has(i)) { const h = rolled ? rolled.home(i) : F.at(raid[i].g, 0); m.ox = m.x - h.x; m.oz = m.z - h.z; } /* from 0 on they walk to their place */ } /* the run in: just where it has them */ else { if (pack && pack.has(i) && !m.came) beside(m, l, t); walk.go(m, l, t, dt, heed, round, won); }
       if (b.stepped && !won) b.stepped(m, t);
       m.hp = calm ? cl((.55 + .45 * (F.down(i, t) ? 1 : l.h)) - m.hurt) : cl(l.h - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp);
     }
