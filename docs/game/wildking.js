@@ -204,10 +204,10 @@ const parts = () => REPLAY.fight.parts, size = (n) => Math.max(.4, Math.min(1, n
     say.style.cssText = "position:absolute;left:0;right:0;top:15%;text-align:center;pointer-events:none;font:700 60px/1.1 Philosopher,Georgia,serif;letter-spacing:.04em;-webkit-text-stroke:7px #04070d;paint-order:stroke fill;visibility:hidden"; document.getElementById('hud').before(say);
     function draw(t) {
       if (!g.over && !g.P.dead) {
-        for (const u of g.F.units) if (u.npc === 256654 && u.spot && g.up(u)) { const on = u.prey === g.me, k = on ? .95 : .4; marks.put(u.spot.x, u.spot.z, NEARBY + .5, 1, on ? '#ff5a4a' : '#ff9a6a', k, .12); if (u.woken > t) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + t * 4; glow.put(u.spot.x + Math.cos(a) * 1.2, 4.6, u.spot.z + Math.sin(a) * 1.2, .8, '#ffe36b', .95); } }
-        for (const q of L.pools) if (t < q.t) { const k = cl((t - q.t + 1.2) / 1.2); marks.put(q.x, q.z, WIDE, 0, '#6fff7a', .9, k); marks.put(q.x, q.z, WIDE, 1, '#c8ff8a', .9, .12); }
+        for (const u of g.F.units) if (u.npc === 256654 && u.spot && g.up(u)) { const on = u.prey === g.me, k = on ? .95 : .4; marks.hint(u.spot.x, u.spot.z, NEARBY + .5, 1, on ? '#ff5a4a' : '#ff9a6a', k, .12); if (u.woken > t) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + t * 4; glow.put(u.spot.x + Math.cos(a) * 1.2, 4.6, u.spot.z + Math.sin(a) * 1.2, .8, '#ffe36b', .95); } }
+        for (const q of L.pools) if (t < q.t) { const k = cl((t - q.t + 1.2) / 1.2); marks.put(q.x, q.z, WIDE, 0, '#6fff7a', .9, k); marks.hint(q.x, q.z, WIDE, 1, '#c8ff8a', .9, .12); }
         // whoever is close enough for the lightning to jump
-        const P = g.P, soon = g.kinging.bolt - t; if (soon < 5) { const l = g.mates.filter((m) => m.i !== g.me && !m.dead && Math.hypot(m.x - P.x, m.z - P.z) < HOP); if (l.length) { marks.put(P.x, P.z, HOP, 1, '#5ac8ff', soon < 2.5 ? 1 : .55, .12); for (const m of l) marks.put(m.x, m.z, 1.5, 1, '#5ac8ff', .9, .25); } }
+        const P = g.P, soon = g.kinging.bolt - t; if (soon < 5) { const l = g.mates.filter((m) => m.i !== g.me && !m.dead && Math.hypot(m.x - P.x, m.z - P.z) < HOP); if (l.length) { marks.hint(P.x, P.z, HOP, 1, '#5ac8ff', soon < 2.5 ? 1 : .55, .12); for (const m of l) marks.hint(m.x, m.z, 1.5, 1, '#5ac8ff', .9, .25); } }
       }
       const w = g.word, s = w ? t - w.at : 9, on = s >= 0 && s < 1.7 && !g.P.dead && g.over !== 'won'; say.style.visibility = on ? 'visible' : 'hidden'; if (!on) return;
       if (say.textContent !== w.s) say.textContent = w.s; say.style.color = w.c; say.style.fontSize = cl(innerWidth * (w.small ? .026 : .042), 28, w.small ? 38 : 60) + 'px'; say.style.opacity = cl((1.7 - s) / .4); say.style.transform = `scale(${still ? 1 : 1 + (1 - ease(s / .16)) * .8})`;

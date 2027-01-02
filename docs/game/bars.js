@@ -7,7 +7,13 @@ const FIRST = 'wdw.game-bars', WAS = { 10: 's-KeyT', 11: 'KeyT', 20: 's-M4', 21:
 const fewer = (l, BARS) => { const n = BARS.length, rest = l.slice(n); l = l.slice(0, n); const free = () => { const i = l.findIndex((q, i) => i > 35 && !q[0]); return i < 0 ? l.findIndex((q) => !q[0]) : i; }; for (const [name, key] of rest) { const i = name ? free() : -1; if (i >= 0) l[i] = [name, key || l[i][1]]; } for (const [name] of BARS.slice(36)) if (name && !l.some((q) => q[0] === name)) { const i = l.findIndex((q, i) => i > 35 && !q[0]); if (i >= 0) l[i][0] = name; } return l; };
 const load = (KEEP, first, BARS) => { const read = (k) => { try { const l = JSON.parse(localStorage.getItem(k)); if (Array.isArray(l) && (l.length === BARS.length || l.length === 60)) return l; } catch (_) { } return null; }; let l = read(KEEP); if (!l && first && (l = read(FIRST))) { const mine = Object.keys(WAS).filter((i) => l[i][1] === WAS[i]); for (const i of mine) l[i][1] = ''; for (const i of mine) if (!l.some((q) => q[1] === BARS[i][1])) l[i][1] = BARS[i][1]; } if (l && l.length > BARS.length) l = fewer(l, BARS); return l || BARS.map((q) => q.slice()); };
 const CODES = { M3: 'M3', M4: 'M4', M5: 'M5', WU: 'W↑', WD: 'W↓', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backquote: '`', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', CapsLock: 'Caps', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', PageUp: 'PgUp', PageDown: 'PgDn' };
-const shown = (k) => { if (!k) return ''; const [, front, c] = k.match(/^((?:[cs]-)*)(.*)$/); return front + (CODES[c] || c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'N')); };
+// The modifier: the key one holds for the second set of buttons, Shift unless the player picked Ctrl or Alt, for every spec. Kept bars and the specs' files always write it `s-`, whichever it is, so nothing on the bars changes with it.
+// `c-` is the other one: Ctrl, or Shift when Ctrl is the modifier. on(e), other(e): is it held in this event; front: what a held key of the keyboard is written as, '' = not to be had.
+const MOD = 'wdw.game-modifier', HELD = { shift: ['shiftKey', 's-'], ctrl: ['ctrlKey', 'c-'], alt: ['altKey', 'a-'] };
+let mod = 'shift'; try { const m = localStorage.getItem(MOD); if (HELD[m]) mod = m; } catch (_) { }
+const mate = () => (mod === 'ctrl' ? 'shift' : 'ctrl');
+G.mod = { get is() { return mod; }, set(m) { mod = m; try { localStorage.setItem(MOD, m); } catch (_) { } }, on: (e) => !!e[HELD[mod][0]], other: (e) => !!e[HELD[mate()][0]], front: (m) => (m === mod ? 's-' : m === mate() ? 'c-' : '') };
+const shown = (k) => { if (!k) return ''; const [, front, c] = k.match(/^((?:[cs]-)*)(.*)$/); return front.replace(/[cs]-/g, (q) => HELD[q === 's-' ? mod : mate()][1]) + (CODES[c] || c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'N')); };
 // Rewind goes on a free button of any bars that don't have it yet, with Ctrl+Z; nothing else moves.
 const withBack = (book, pages) => { if ([book.map((q) => q[0]), ...Object.values(pages)].some((l) => l.includes('Rewind'))) return; const l = book.map((_, i) => i).filter((i) => !book[i][0] && Object.values(pages).every((p) => !p[i])), i = l.find((i) => i > 35 && !book[i][1]) ?? l.find((i) => !book[i][1]) ?? l[0]; if (i === undefined) return; for (const p of Object.values(pages)) p[i] = null; book[i][0] = 'Rewind'; if (!book.some((q) => q[1] === 'c-KeyZ')) book[i][1] = 'c-KeyZ'; };
 
@@ -56,7 +62,17 @@ const reserve = (book, pages, s, keys = BIG, names = s.big) => {
 
 // { KEEP, PAGES: where it is kept, book: [[ability, key]], pages: a druid's other abilities on the same buttons }
 const full = (s) => { const l = s.bars.slice(); while (l.length < 44) l.push(['', '']); return l; };
-G.layout = (s, fresh) => ({ ...barsOf(s, fresh), moves: movesOf(s, fresh) });
+// Strafing with A and D or with Q and E: one choice for all specs. What is on the keys it takes, with the modifier too, goes to the ones it leaves. A spec's bars get it once (`.strafe` says which they had last), so moving keys set by hand later stay.
+const STRAFE = 'wdw.game-strafe', PAIR = { ad: ['KeyA', 'KeyD'], qe: ['KeyQ', 'KeyE'] };
+const strafe = (book, moves, to) => ['left', 'right'].forEach((w, n) => {
+  const want = PAIR[to][n], old = moves[w][0] || ''; if (moves[w].includes(want)) return; const other = (c) => (c === want ? old : c === old && old ? want : c);
+  for (const k in moves) moves[k] = moves[k].map(other).filter(Boolean); if (!moves[w].includes(want)) moves[w].unshift(want); for (const q of book) { const [, front, c] = q[1].match(/^((?:[cs]-)*)(.*)$/), now = other(c); q[1] = now && front + now; }
+});
+G.strafe = { of: (m) => Object.keys(PAIR).find((k) => m.left.includes(PAIR[k][0]) && m.right.includes(PAIR[k][1])) || '', set(s, book, moves, to) { strafe(book, moves, to); try { localStorage.setItem(STRAFE, to); localStorage.setItem(namesOf(s)[8], to); } catch (_) { } } };
+G.layout = (s, fresh) => {
+  const L = { ...barsOf(s, fresh), moves: movesOf(s, fresh) }; try { const to = localStorage.getItem(STRAFE), mark = namesOf(s)[8]; if (PAIR[to] && (fresh || localStorage.getItem(mark) !== to)) { strafe(L.book, L.moves, to); if (!fresh) { localStorage.setItem(L.KEEP, JSON.stringify(L.book)); G.keepMoves(s, L.moves); localStorage.setItem(mark, to); } } } catch (_) { }
+  return L;
+};
 const barsOf = (s, fresh) => {
   const sub = s.id === 'subtlety', KEEP = sub ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id, PAGES = KEEP + '.pages', BARS = full(s), book = fresh ? BARS.map((q) => q.slice()) : load(KEEP, sub, BARS), pages = structuredClone(s.pages || {});
   if (!fresh) try { const l = s.pages && JSON.parse(localStorage.getItem(PAGES)); if (l) for (const k in pages) if (Array.isArray(l[k]) && l[k].length === book.length) pages[k] = l[k]; } catch (_) { }
@@ -88,13 +104,13 @@ G.keepMoves = (s, m) => { try { localStorage.setItem(namesOf(s)[3], JSON.stringi
 // Which way a key moves one, or ''.
 G.moveOf = (moves, code) => Object.keys(moves).find((k) => moves[k].includes(code)) || '';
 // Keys no button can have: those one moves with, unless Shift or Ctrl is held too, and those the browser keeps (it never lets go of Ctrl+N, Ctrl+T and Ctrl+W).
-const TAKEN = /^(Tab|Escape|F5|F11|F12|Shift.*|Control.*|Alt.*|Meta.*)$/, KEPT = /^c-(s-)?Key[NTW]$/;
-G.noKey = (code, k, moves) => TAKEN.test(code) || KEPT.test(k) || k === code && !!moves && !!G.moveOf(moves, code);
+const TAKEN = /^(Tab|Escape|F5|F11|F12|Shift.*|Control.*|Alt.*|Meta.*)$/, KEPT = { shift: /^c-(s-)?Key[NTW]$/, ctrl: /^(c-)?s-Key[NTW]$/, alt: /^c-(s-)?Key[NTW]$|^(c-)?s-(F4|Space|Enter)$/ }; /* Alt+F4 and Alt+Space are Windows' own, Alt+Enter is full screen */
+G.noKey = (code, k, moves) => TAKEN.test(code) || KEPT[mod].test(k) || k === code && !!moves && !!G.moveOf(moves, code);
 // Other bars for a spec, all at once (import.js). The ones before are kept until the next time, for `swapBack`.
-const WASBARS = '.was', namesOf = (s) => { const L = s.id === 'subtlety' ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id; return [L, L + '.pages', L + '.f4', L + '.moves', L + '.bombs', L + '.extras', L + '.big', L + '.wheel']; };
+const WASBARS = '.was', namesOf = (s) => { const L = s.id === 'subtlety' ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id; return [L, L + '.pages', L + '.f4', L + '.moves', L + '.bombs', L + '.extras', L + '.big', L + '.wheel', L + '.strafe']; };
 G.swapBars = (s, book, pages, moves) => {
   extras(book, pages || {}, s.id); const all = namesOf(s), K = all[0], now = all.map((k) => localStorage.getItem(k)); let was = null; try { was = JSON.parse(localStorage.getItem(K + WASBARS)); } catch (_) { }
-  const next = [JSON.stringify(book), s.pages ? JSON.stringify(pages) : null, '1', moves ? JSON.stringify(moves) : now[3], '1', '1', '1', '1']; // imported twice in a row without a change between: the bars to go back to stay the player's own
+  const next = [JSON.stringify(book), s.pages ? JSON.stringify(pages) : null, '1', moves ? JSON.stringify(moves) : now[3], '1', '1', '1', '1', localStorage.getItem(STRAFE) || '1']; // imported twice in a row without a change between: the bars to go back to stay the player's own
   localStorage.setItem(K + WASBARS, JSON.stringify({ old: was && was.put === now[0] + now[1] ? was.old : now, put: next[0] + next[1] })); all.forEach((k, i) => (next[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, next[i])));
 };
 G.hasOldBars = (s) => { try { return !!localStorage.getItem(namesOf(s)[0] + WASBARS); } catch (_) { return false; } };

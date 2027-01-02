@@ -4,9 +4,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="caster.css?v=171">
-<link rel="stylesheet" href="healing.css?v=171">
-<link rel="stylesheet" href="game.css?v=171"><link rel="stylesheet" href="menu.css?v=171"><link rel="stylesheet" href="grade.css?v=171"><link rel="stylesheet" href="death.css?v=171"><link rel="stylesheet" href="guide.css?v=171"><link rel="stylesheet" href="import.css?v=171">
+<link rel="stylesheet" href="caster.css?v=177">
+<link rel="stylesheet" href="healing.css?v=177">
+<link rel="stylesheet" href="game.css?v=177"><link rel="stylesheet" href="menu.css?v=177"><link rel="stylesheet" href="grade.css?v=177"><link rel="stylesheet" href="death.css?v=177"><link rel="stylesheet" href="guide.css?v=177"><link rel="stylesheet" href="import.css?v=177">
 </head><body>
 <div id="stage">
 <canvas id="world"></canvas><canvas id="over" aria-hidden="true"></canvas>
@@ -31,6 +31,7 @@
         <h3 id="h-tanks">Tanks</h3><div class="either" role="group" aria-labelledby="h-tanks"><label><input type="radio" name="tanks" value="0" checked><span>As is</span></label><label><input type="radio" name="tanks" value="1"><span>One</span></label><label><input type="radio" name="tanks" value="2"><span>Two</span></label></div></div>
       <div class="replace"><h3>You replace</h3><ul id="support" aria-label="What the raid does for you"></ul></div><div id="raiders"></div></section>
     <section class="how pulls"><div class="crew"><h3 id="h-damage">Damage</h3><div class="either parses" role="group" aria-labelledby="h-damage"><label title="The whole raid plays like the best 1 in 100 of their specs on this boss, healers too"><input type="radio" name="parse" value="99"><span>99</span></label><label title="The whole raid plays like the best 1 in 20 of their specs on this boss, healers too"><input type="radio" name="parse" value="95"><span>95</span></label><label title="The whole raid plays like the best 1 in 5 of their specs on this boss, healers too"><input type="radio" name="parse" value="80"><span>80</span></label><label title="The whole raid plays like the middle of their specs on this boss, healers too"><input type="radio" name="parse" value="50"><span>50</span></label><label title="9 in 10 of their specs do better than this raid on this boss, healers too"><input type="radio" name="parse" value="10"><span>10</span></label></div></div>
+      <div class="crew"><h3 id="h-hints">Damage hints</h3><div class="either" role="group" aria-labelledby="h-hints"><label title="Only what the game itself shows: no circles where something will hit, no advice"><input type="radio" name="hints" value="off" checked><span>Off</span></label><label title="Circles where something will hit and how far it reaches, and a line on what to do about it"><input type="radio" name="hints" value="on"><span>On</span></label></div></div>
       <div class="crew"><h3 id="h-mates">Mechanics</h3><div class="either" role="group" aria-labelledby="h-mates"><label title="Nobody else makes a mistake"><input type="radio" name="mates" value="flawless"><span>Nail them</span></label><label title="They get wrong what they got wrong in the log"><input type="radio" name="mates" value="log"><span>Log's mistakes</span></label><label title="For your best damage: what picks raiders at random passes you by, unless it helps you, like the Well of Sorrow's Power Overwhelming, which you always get. Nobody else makes a mistake. Kept apart in your records"><input type="radio" name="mates" value="lucky"><span>Parse</span></label></div>
         <h3 id="h-aims">Targets</h3><div id="aims" class="either" role="group" aria-labelledby="h-aims"><label><input type="radio" name="aims" value="log"><span>As the log</span></label><label><input type="radio" name="aims" value="random"><span>Random</span></label></div></div></section>
     <button id="go" type="submit" disabled>Pull</button>
@@ -38,5 +39,5 @@
 </form></div>
 <div id="corner"><button id="slow" type="button" title="Half speed. This fight sets no records. Click to turn it off" hidden>Slow motion</button><span id="version"></span><button id="full" type="button" title="Full screen" aria-label="Full screen"></button><button id="open" type="button" title="Menu" aria-label="Menu" hidden></button></div>
 </div>
-<script src="boot.js?v=171"></script>
+<script src="boot.js?v=177"></script>
 </body></html>
