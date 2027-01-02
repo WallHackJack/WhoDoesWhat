@@ -19,7 +19,7 @@ const CAN = {
   nythus: { spells: ['Breath of Decay'], tank: ['Breath of Decay'] },
   onyxia: { spells: ['Flame Breath', 'Breath', 'Tail Sweep', 'Cleave', 'Wing Buffet', 'Lava Eruption', 'Blast Nova', 'Ignite Weapon'], tank: ['Flame Breath', 'Cleave', 'Wing Buffet', 'Ignite Weapon'] },
   // the Singularity pulls at everybody all along (a tick); only its heart is to be kept away from
-  priestess: { spells: ['Starfall', 'Lunar Cascade', 'Gravity Well', 'Collapsing Star', 'Umbral Collapse', 'Lunar Expulsion', 'Umbral Expulsion', 'Singularity'], tank: ['Lunar Expulsion', 'Umbral Expulsion'], but: (g, o) => o.name === 'Singularity' && o.tick },
+  priestess: { spells: ['Starfall', 'Lunar Cascade', 'Gravity Well', 'Collapsing Star', 'Umbral Collapse', 'Lunar Expulsion', 'Umbral Expulsion', 'Singularity'], tank: ['Lunar Expulsion', 'Umbral Expulsion'], but: (g, o) => o.name === 'Singularity' && o.tick || o.name === 'Lunar Cascade' && g.open /* nobody hides from it */ },
   sayaad: { spells: ['Wicked Discharge'] },
   sonya: { spells: ['Shadow Barrage', 'Shadow Pool', 'Fan of Knives', 'Mark of the Raven', 'Forceful Kick'], tank: ['Forceful Kick'] },
   stillwind: { spells: ['Multi-Shot', 'Freezing Arrow', 'Freezing Trap', 'Burning Blade', 'Howling Wind', 'Falling'] },
