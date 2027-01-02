@@ -18,8 +18,8 @@ G.view = (cv, g) => {
   // P.body = another figure for the player (cat, bear, owl), built when it is first needed
   const wardrobe = { [raid[me].body]: figs[me] }; figs[me].skins = skinsOf(figs[me]);
   const dress = (body) => { let f = wardrobe[body]; if (!f) { f = wardrobe[body] = R.figure({ ...raid[me], body }); f.body = body; f.g.scale.setScalar(body === 'bear' ? SIZE * 1.23 : SIZE); f.skins = skinsOf(f); scene.add(f.g); } if (figs[me] !== f) { figs[me].g.visible = false; f.g.visible = true; figs[me] = f; } };
-  const spare = () => 0, kit = { marks, glow, dust, much: .6, label: spare, flat: null, three: scene, T, proj: null, ball: spare, chunk: spare, spike: spare };
-  const fog = G.fog ? G.fog(scene, arena) : null, own = G.boss.view(g, { scene, arena, marks, glow, dust, raid, units }); // fog.js hides what is far off in the shadow phase
+  const spare = () => 0, floor = G.hints.floor(marks), kit = { marks: G.hints.under(marks, G.boss), glow, dust, much: .6, label: spare, flat: null, three: scene, T, proj: null, ball: spare, chunk: spare, spike: spare };
+  const fog = G.fog ? G.fog(scene, arena) : null, own = G.boss.view(g, { scene, arena, marks: floor, glow, dust, raid, units }), advice = G.hints.words(g); // fog.js hides what is far off in the shadow phase
   const ours = G.spec.view ? G.spec.view(g, { scene, marks, glow, dust, figs, raid, units, SIZE }) : null; const bombs = G.bombView(g, { scene, marks, glow, dust }); const flash = new T.PointLight('#8fd8ff', 0, 60, 1.6); scene.add(flash);
   let W = 1, H = 1; const look = { yaw: 0, pitch: .34, dist: G.boss.dist || 17, x: 0, y: 0, z: 0, d: G.boss.dist || 17 };
 
@@ -61,7 +61,7 @@ G.view = (cv, g) => {
       else marks.put(p.x, p.z, .95, 1, r.color, .55, .12, 0, { y }); if (m.root > t && !hang) marks.put(p.x, p.z, 2.6, 3, '#ff4fd8', 1);
     });
     if (g.t > -1.2) try { if (sinceEnd >= 0) left = 1 - cl(sinceEnd / .5); F.effects(sinceEnd >= 0 ? Math.min(t, g.won) : t, ctx, kit); } catch (e) { if (!draw.said) console.error(draw.said = e); }
-    if (G.boss.finale) left = 1; own.draw(t, ctx); left = 1; bolts(t, ctx); mine(t, ctx); if (ours) ours.draw(t, ctx); bombs.draw(t); marks.end(); glow.end(); dust.end(); scene.fog.near = 60; scene.fog.far = 170; if (arena.more) arena.more(t, ctx);
+    if (G.boss.finale) left = 1; own.draw(t, ctx); advice(); left = 1; bolts(t, ctx); mine(t, ctx); if (ours) ours.draw(t, ctx); bombs.draw(t); marks.end(); glow.end(); dust.end(); scene.fog.near = 60; scene.fog.far = 170; if (arena.more) arena.more(t, ctx);
     const tint = F.tint(t), dark = tint && g.over !== 'won' ? tint[1] : 0; arena.hemi.intensity = Q.sky[2] * (1 - dark * .75); arena.sun.intensity = Q.sun[1] * (1 - dark * 1.2);
     // the camera hangs behind the player's shoulders and never goes under the floor
     const near = 1 - Math.exp(-dt * 18); look.x = lerp(look.x, P.x, near); look.z = lerp(look.z, P.z, near); look.y = lerp(look.y, P.y, 1 - Math.exp(-dt * 10)); look.d = lerp(look.d, look.dist, 1 - Math.exp(-dt * 12)); const c = Math.cos(look.yaw), s = -Math.sin(look.yaw), h = 2.7; let d = look.d; if (look.pitch < 0) d = Math.min(d, (h - .5) / Math.sin(-look.pitch)); if (own.reach) d = own.reach(look, c, s, d);

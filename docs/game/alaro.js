@@ -261,7 +261,7 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
       if (can && Math.abs(g.now - put) > 1) { put = g.now; const r = document.getElementById('raid').getBoundingClientRect(), h = document.getElementById('hud').getBoundingClientRect(); if (r.height) { box.style.top = r.top - h.top + 2 + 'px'; box.style.left = Math.max(88, r.left - h.left - 94) + 'px'; } }
     }
     function draw(t, ctx) {
-      if (can) ctx.p[GUEST] = g.mates[GUEST]; bar(t); const b = ctx.u[0], q = g.spell && g.spell.name === 'Cyclone' ? g.spell : null; if (q) { const k = ease((t - q.from) / .5), fx = Math.cos(b.f), fz = -Math.sin(b.f); for (let i = 0; i < 5; i++) marks.put(b.x + fx * (4 + i * 5.4), b.z + fz * (4 + i * 5.4), TWIST, 1, '#b9f0d8', .55 * k, .16); }
+      if (can) ctx.p[GUEST] = g.mates[GUEST]; bar(t); const b = ctx.u[0], q = g.spell && g.spell.name === 'Cyclone' ? g.spell : null; if (q) { const k = ease((t - q.from) / .5), fx = Math.cos(b.f), fz = -Math.sin(b.f); for (let i = 0; i < 5; i++) marks.hint(b.x + fx * (4 + i * 5.4), b.z + fz * (4 + i * 5.4), TWIST, 1, '#b9f0d8', .55 * k, .16); }
       for (const u of F.units) if (u.name === CLAW && u.who === g.me && g.up(u)) for (let i = 0; i < 10; i++) { const w = (i / 10 + t * .6) % 1; glow.put(u.spot.x + (g.P.x - u.spot.x) * w, .4, u.spot.z + (g.P.z - u.spot.z) * w, .9, '#ff5a3a', .7 * Math.sin(w * PI)); }
       for (const [m, n] of [[tall, spikes], [bits, chips]]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } spikes = chips = 0;
     }

@@ -230,8 +230,9 @@ const under = (p) => REPLAY.eclipse.under(p);
       for (const q of g.spells) {
         if (q.n === WAVE && t > q.s && t < q.t + 10.2) { const k = ease((t - q.s) * 2) * ease((q.t + 10.2 - t) * 2); for (const x of [8, 15, 22]) marks.put(x, -35.5, 6, 3, '#7dffb0', .7 * k); for (let i = 0; i < 70; i++) { const u = (t * .3 + hash(i)) % 1; glow.put(3.5 + hash(i + .3) * 23, u * 3.4, -41.5 + hash(i + .6) * 11.5, .45, i % 3 ? '#7dffb0' : '#ffffff', k * Math.sin(u * PI) * .9); } }
       }
-      for (const f of E.fires) if (t < f.to) { const p = ctx.p[f.who], c = f.dark ? '#b04dff' : '#58c0ff'; marks.put(p.x, p.z, VENTING, 1, c, .55, .1); marks.put(p.x, p.z, nums().out, 0, '#ff5a6a', .5, cl((t - f.from) / (Math.min(f.late, f.from + 9) - f.from))); }
-      for (const w of E.marks) if (t < w.to && w.who === g.me) { const p = ctx.p[w.who]; marks.put(p.x, p.z, w.dark ? VOIDS : 3, 1, '#ffffff', .8, .12); }
+      for (const q of E.drops) if (t < q.t) marks.hint(q.x, q.z, q.r, 0, '#7f9dff', .8, cl(1 - (q.t - t) / LAND));
+      for (const f of E.fires) if (t < f.to) { const p = ctx.p[f.who], c = f.dark ? '#b04dff' : '#58c0ff'; marks.hint(p.x, p.z, VENTING, 1, c, .55, .1); marks.put(p.x, p.z, nums().out, 0, '#ff5a6a', .5, cl((t - f.from) / (Math.min(f.late, f.from + 9) - f.from))); }
+      for (const w of E.marks) if (t < w.to && w.who === g.me) { const p = ctx.p[w.who]; marks.hint(p.x, p.z, w.dark ? VOIDS : 3, 1, '#ffffff', .8, .12); }
     }
     // The camera stays within the wall of the room, out of the temple and on the player's side of the ramp
     const reach = (look, c, s, d) => { const h = Math.cos(look.pitch), v = Math.sin(look.pitch); for (let k = 1; k <= 24; k++) { const w = d * k / 24, x = look.x - c * h * w, z = look.z - s * h * w, y = look.y + 2.7 + v * w; if (E.onRamp(x, z) && y < E.slope(z) + .5 && (z > E.RAMP.under || y > E.slope(z) - 1.3) || Math.hypot(x - TEMPLE.x, z - TEMPLE.z) < 25.2 || Math.hypot(x, z) > REPLAY.edge(Math.atan2(-z, x)) + 7 && !(z < -20 && x > SIDE[0] - 5 && x < SIDE[1] + 5)) return Math.max(2.5, d * (k - 1) / 24); } return d; };
