@@ -1,5 +1,6 @@
 // The start of a fight: while it counts 3, 2, 1 the raid stands in ranks where it comes in, runs in and fans out to its places, and the game runs the player in among them. Their keys work from 0 on.
 // For every boss whose file has no march() of its own (onyxia.js has). Where raids come in is out of the logs; a boss's file can say it itself with enter: [x, z], and one that says nothing gets the side its raid stands on.
+// A player with a weapon isn't alone: the others of the raid who fight like that run beside them, and from 0 on up to the boss, whether the log has them there yet or not (`pack`, on Onyxia too).
 // By 0 everybody is where they fight: whoever is still on the way in the log then goes to where that way ends and waits there for the log to catch up (`log`). Nothing in here may change from one try to the next (rewind.js).
 (function (G) {
 'use strict';
@@ -32,12 +33,22 @@ const maze = (keep, bar) => {
 const long = (l) => l.slice(1).reduce((s, p, i) => s + away(p, l[i]), 0);
 const along = (l, d) => { let i = 0; while (i < l.length - 2 && d > away(l[i], l[i + 1])) { d -= away(l[i], l[i + 1]); i++; } const e = away(l[i], l[i + 1]), k = e ? Math.max(0, Math.min(1, d / e)) : 1; return { x: l[i].x + (l[i + 1].x - l[i].x) * k, z: l[i].z + (l[i + 1].z - l[i].z) * k }; };
 
-// { march, whence, log } for sim.js. goal = where the player is to be at 0.
+// Those who run beside the player: who = their numbers, at(i, t) = where. SIDE = [yards ahead, yards to the side], the nearest first. home(i) = the place they go to from 0 on: whoever has theirs on the left runs on the left.
+const SIDE = [[.6, 2.3], [.6, -2.3], [2.7, 1.2], [2.7, -1.2], [-1.9, 1.5], [-1.9, -1.5], [-.9, 4.2], [-.9, -4.2], [-3.7, 2.9], [-3.7, -2.9], [-3.9, 0], [3.1, 3.6], [3.1, -3.6], [-3.2, 5.2], [-3.2, -5.2]];
+G.pack = (g, b, LEAD, march, home) => {
+  const R = REPLAY, { raid } = g.F, who = raid.map((_, i) => i).filter((i) => i !== g.me && raid[g.me].role === 'melee' && raid[i].role === 'melee').slice(0, SIDE.length), way = (t) => { const a = march(Math.max(-LEAD, t - .35)), c = march(Math.min(-.001, t + .35)); return Math.atan2(c.z - a.z, c.x - a.x); };
+  const end = march(-.001), w = way(-.001), left = (i) => { const p = home(i); return (p.z - end.z) * Math.cos(w) - (p.x - end.x) * Math.sin(w); }, seats = SIDE.slice(0, who.length), by = (l, f) => l.slice().sort((p, q) => f(p) - f(q)), order = by(who, left), spots = by(seats, (q) => q[1]), mine = new Map(order.map((i, k) => [i, spots[k]]));
+  const at = (i, t) => { const p = march(Math.min(t, -.001)), a = way(t), [on, side] = mine.get(i), sway = Math.sin((t + LEAD) * 1.7 + i * 2.1) * .3, c = Math.cos(a), s = Math.sin(a), [x, z] = b.keep(p.x + c * (on + sway) - s * side, p.z + s * (on + sway) + c * side, 1); return { x, z, f: p.f }; };
+  return { who, at, has: (i) => mine.has(i) };
+};
+
+// { march, whence, log, home, pack } for sim.js. goal = where the player is to be at 0.
 G.rollout = (g, b, LEAD, first, goal) => {
   const R = REPLAY, { F, me } = g, { raid, units } = F, B = G.boss, boss = F.at(units[first].g, 0), close = (i) => raid[i].role === 'tank' || raid[i].role === 'melee', hash = (i) => R.hash(i * 1.7 + .3);
   // Until when the log has each of them on the way in. Weapons wait no longer than the boss stays where he is.
   let stays = 0; while (stays < SETTLED && away(F.at(units[first].g, stays + .25), boss) < 4) stays += .25;
-  const till = raid.map((r, i) => { if (i === me) return 0; const max = close(i) ? stays : SETTLED; let t = 0; while (t < max && away(F.at(r.g, t), F.at(r.g, t + .75)) > 1.9) t += .25; return t; }), log = (i, t) => Math.max(t, till[i]);
+  const there = (i) => { for (let t = 0; t < 12; t += .25) { const p = F.at(raid[i].g, t); if (units.some((u) => !u.hide && !u.live && (u.i === first || F.here(u, t)) && away(p, F.at(u.g, t)) < (b.size ? b.size(u) : B.reach) - 1)) return t; } return -1; }; // when the log has them at a boss
+  const till = raid.map((r, i) => { if (i === me) return 0; if (raid[me].role === 'melee' && r.role === 'melee') { const t = there(i); if (t >= 0) return t; } const max = close(i) ? stays : SETTLED; let t = 0; while (t < max && away(F.at(r.g, t), F.at(r.g, t + .75)) > 1.9) t += .25; return t; }), log = (i, t) => Math.max(t, till[i]);
   const ends = raid.map((r, i) => (i === me ? null : b.seat ? { ...b.seat(i, till[i]) } : F.at(r.g, till[i])));
   // Those one doesn't run through
   const bar = units.filter((u) => !u.hide && !u.live && (u.i === first || F.here(u, 0))).map((u) => { const p = F.at(u.g, 0); return { x: p.x, z: p.z, r: Math.max(3, (b.size ? b.size(u) : B.reach) - 1.5) }; }), { ways, clear } = maze((x, z, m) => b.keep(x, z, m), bar);
@@ -63,12 +74,6 @@ G.rollout = (g, b, LEAD, first, goal) => {
   }
   // Who stands further out than the ranks comes in behind them.
   for (let i = 0; i < raid.length; i++) if (!ways2[i]) { const l = into(ends[i]), n = long(l), len = Math.min(n, 10 + hash(i) * 6), by = -.05 - hash(i + 20) * .35; ways2[i] = { l, cut: n - len, len, from: Math.max(-LEAD, by - Math.max(.8, len / SLOW)), by, on: away(F.at(raid[i].g, till[i]), F.at(raid[i].g, till[i] + .5)) > 1.5 }; }
-  // Nobody starts inside somebody else: whoever would takes the nearest free spot beside them.
-  const held = (c) => { const [x, z] = b.keep(c.x, c.z, 1); return { x, z }; }, spots = []; for (const i of [me, ...order.filter((i) => i !== me), ...raid.map((_, i) => i).filter((i) => i !== me && !order.includes(i))]) {
-    const q = ways2[i], p = along(q.l, q.cut); let j = 1, d = q.cut; while (j < q.l.length - 1 && d >= away(q.l[j - 1], q.l[j])) d -= away(q.l[j - 1], q.l[j++]); const rest = q.l.slice(j), free = (c) => spots.every((w) => away(w, c) > 1.7); let best = p;
-    if (i !== me && !free(p)) { let low = 1e9; for (let b = -2; b <= 4; b++) for (let a = -7; a <= 7; a++) { const c = { x: p.x + ux * b * 2 - uz * a * 2, z: p.z + uz * b * 2 + ux * a * 2 }, cost = Math.hypot(a, b * 1.6) + Math.max(0, away(c, rest[0]) + long(rest) - FAST * (q.by + LEAD)) * 3 /* no spot too far to run from */; if (cost < low && free(c) && clear(c, rest[0], ends[i]) && away(c, held(c)) < .05) { low = cost; best = c; } } }
-    spots.push(best); q.l = [best, ...rest]; q.cut = 0; q.len = long(q.l); if (i !== me) q.from = Math.max(-LEAD, Math.min(q.from, q.by - q.len / OWN));
-  }
   // How far along they are: up to speed in a quarter of a second, slowing at the end only if they stay there; the player ends at their own speed
   const done = (q, mine, t) => {
     const T = q.by - q.from, s = Math.max(0, Math.min(T, t - q.from)), up = .25; let v = mine ? (q.len - OWN / 2) / (T - .5 - up / 2) : 0; if (v > OWN) { const e = Math.max(0, s - (T - 1)); return v * (s < up ? s * s / up / 2 : s - up / 2) - (v - OWN) * e * e / 2; }
@@ -78,6 +83,14 @@ G.rollout = (g, b, LEAD, first, goal) => {
     const q = ways2[i], d = Math.max(0, Math.min(q.len, done(q, i === me, t))), w = Math.min(1.5, d, q.len - d); let x = 0, z = 0; for (let k = -2; k <= 2; k++) { const p = along(q.l, q.cut + d + k / 2 * w); x += p.x / 5; z += p.z / 5; }
     const a = along(q.l, q.cut + Math.max(0, Math.min(q.len - .5, d - .25))), c = along(q.l, q.cut + Math.min(q.len, Math.max(.5, d + .25))), e = ends[i], go = away(a, c) > .05 ? Math.atan2(-(c.z - a.z), c.x - a.x) : e.f; return { x, z, f: R.turn(go, e.f, R.ease((t - q.by + .45) / .4)) };
   };
-  return { log, march: (t) => where(me, t), whence: (i, t) => ({ ...F.at(raid[i].g, 0), ...where(i, t) }) };
+  // Nobody starts inside somebody else: whoever would takes the nearest free spot beside them.
+  const held = (c) => { const [x, z] = b.keep(c.x, c.z, 1); return { x, z }; }, spots = [];
+  const march = (t) => where(me, t); let pack = { has: () => false }; for (const i of [me, ...order.filter((i) => i !== me), ...raid.map((_, i) => i).filter((i) => i !== me && !order.includes(i))]) {
+    if (pack.has(i)) continue;
+    const q = ways2[i], p = along(q.l, q.cut); let j = 1, d = q.cut; while (j < q.l.length - 1 && d >= away(q.l[j - 1], q.l[j])) d -= away(q.l[j - 1], q.l[j++]); const rest = q.l.slice(j), free = (c) => spots.every((w) => away(w, c) > 1.7); let best = p;
+    if (i !== me && !free(p)) { let low = 1e9; for (let b = -2; b <= 4; b++) for (let a = -7; a <= 7; a++) { const c = { x: p.x + ux * b * 2 - uz * a * 2, z: p.z + uz * b * 2 + ux * a * 2 }, cost = Math.hypot(a, b * 1.6) + Math.max(0, away(c, rest[0]) + long(rest) - FAST * (q.by + LEAD)) * 3 /* no spot too far to run from */; if (cost < low && free(c) && clear(c, rest[0], ends[i]) && away(c, held(c)) < .05) { low = cost; best = c; } } }
+    spots.push(best); q.l = [best, ...rest]; q.cut = 0; q.len = long(q.l); if (i !== me) q.from = Math.max(-LEAD, Math.min(q.from, q.by - q.len / OWN)); else { pack = G.pack(g, b, LEAD, march, (i) => ends[i]); for (const i of pack.who) spots.push(pack.at(i, -LEAD)); }
+  }
+  return { log, march, home: (i) => ends[i], pack, whence: (i, t) => ({ ...F.at(raid[i].g, 0), ...(pack.has(i) ? pack.at(i, t) : where(i, t)) }) };
 };
 })(globalThis.GAME = globalThis.GAME || {});
