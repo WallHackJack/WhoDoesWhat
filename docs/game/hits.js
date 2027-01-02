@@ -30,7 +30,7 @@ const LOOK = {
 };
 const AUTO = new Set(['Melee', 'Auto Shot']), SMALL = new Set(['Windfury Totem', 'Flame Lash']); // nobody pressed these: no flash, no jolt
 const CHANNELED = new Set(['Mind Flay', 'Drain Life', 'Hurricane', 'Rain of Fire', 'Blizzard', 'Volley', 'Arcane Missiles']); // their ticks are the press at work
-const NEVER = /Poison|Aura$|^(Cannon Fire|Execute|Lightning Shield|Searing Totem|Magma Totem)$/, BOMB = /Dynamite|Grenade|Bomb|Sapper/, PLAIN = { melee: ['cut', '#ffb04a', 1], tank: ['cut', '#ffb04a', 1], ranged: ['burst', ARCANE, 1], healer: ['burst', HOLY, .9] }, CRIT = '#ffd04a';
+const NEVER = /Poison|Aura$|^(Cannon Fire|Damage Sigmoid|Execute|Lightning Shield|Searing Totem|Magma Totem)$/, BOMB = /Dynamite|Grenade|Bomb|Sapper/, PLAIN = { melee: ['cut', '#ffb04a', 1], tank: ['cut', '#ffb04a', 1], ranged: ['burst', ARCANE, 1], healer: ['burst', HOLY, .9] }, CRIT = '#ffd04a';
 
 // How it looks, or null if it doesn't show. `form`: a cat and a bear have claws, no blade.
 G.lookOf = (o, form) => {
@@ -42,8 +42,11 @@ G.lookOf = (o, form) => {
 G.jolt = (g, k) => { const s = g.shake; if (!s || g.now - s.at > .35 || s.k <= k) g.shake = { at: g.now, k }; };
 // A canvas over the fight, under the bars
 G.sheet = (id) => { const cv = document.createElement('canvas'); cv.id = id; cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; const over = document.getElementById('over'); over.parentNode.insertBefore(cv, over); return cv; };
-// Where an enemy's middle is on the screen, and how many pixels a yard is there.
-G.spotter = (g, view) => (u) => { const q = G.ctx && G.ctx.u[u]; if (!q) return null; const y = view.tall(g.F.units[u]) * .55 + view.lift(g.F.units[u]), a = view.proj(q.x, y, q.z), b = view.proj(q.x, y + 1, q.z); return a[2] ? { x: a[0], y: a[1], px: Math.min(90, Math.abs(a[1] - b[1])) } : null; };
+// The middle of what one sees of an enemy, on the screen, and how many pixels a yard is there. A tall one's head is above the screen and its feet are under the bars: what is hidden doesn't count.
+G.spotter = (g, view) => (u) => {
+  const q = G.ctx && G.ctx.u[u]; if (!q) return null; const o = g.F.units[u], low = view.lift(o), tall = view.tall(o), H = innerHeight, at = (y) => view.proj(q.x, low + y, q.z), a = at(tall * .5), b = at(tall * .5 + 1), head = at(tall)[1], feet = at(0)[1]; if (!a[2]) return null;
+  return { x: a[0], y: head < H * .6 && feet > 0 ? (Math.max(head, H * .04) + Math.min(feet, H * .62)) / 2 : a[1], px: Math.min(90, Math.abs(a[1] - b[1])) };
+};
 // A blade's path: thin at both ends, white in the middle of the cut
 G.blade = (c) => (x, y, ang, len, w, from, to, col, a, bend = .12) => { if (to <= from) return; const at = (k, side) => { const s = (k - .5) * len, bow = (1 - (2 * k - 1) ** 2), off = bow * len * bend + side * w * Math.sin(Math.PI * cl((k - from) / (to - from))); return [x + Math.cos(ang) * s - Math.sin(ang) * off, y + Math.sin(ang) * s + Math.cos(ang) * off]; };
   for (const [m, ink, z] of [[1, col, a * .55], [.45, '#fff', a]]) { c.globalAlpha = z; c.fillStyle = ink; c.beginPath(); for (let i = 0; i <= 12; i++) c.lineTo(...at(from + (to - from) * i / 12, m)); for (let i = 12; i >= 0; i--) c.lineTo(...at(from + (to - from) * i / 12, -m)); c.fill(); } };
@@ -77,8 +80,8 @@ G.hits = (g, view) => {
     if (W !== innerWidth || H !== innerHeight) { W = innerWidth; H = innerHeight; cv.width = W; cv.height = H; } if (drew) c.clearRect(0, 0, W, H); drew = false; const now = g.now; list = list.filter((q) => now - q.at < .4); if (!list.length) return; c.globalCompositeOperation = 'lighter';
     for (const q of list) {
       const s = now - q.at, at = G.ctx.u[q.u], p = spot(q.u); if (!p || s < 0 || G.sight(at.x, at.z) < .1) continue; drew = true;
-      // Far away it would be too small to notice, and the middle of a tall one is off the top of the screen.
-      const px = Math.max(p.px, H * .02), wide = q.small && q.kind !== 'burst' ? 1.6 : 1, x = p.x + (hash(q.seed * 5) - .5) * px * 2 * wide, y = (q.u === g.P.foe ? cl(p.y, H * .26, H * .5) : p.y) + (hash(q.seed * 7) - .5) * px * 1.5 * wide, m = hash(q.seed * 1.7) < .5 ? 1 : -1, lead = ease(cl(s / .07)), tail = ease(cl((s - .07) / .23));
+      // Far away it would be too small to notice. All of them land near the middle, never quite on the same place.
+      const px = Math.max(p.px, H * .02), wide = px * (q.small && q.kind !== 'burst' ? 1.3 : .6), x = p.x + (hash(q.seed * 5) - .5) * wide, y = p.y + (hash(q.seed * 7) - .5) * wide, m = hash(q.seed * 1.7) < .5 ? 1 : -1, lead = ease(cl(s / .07)), tail = ease(cl((s - .07) / .23));
       if (!q.small && q.kind !== 'burst' && s < .15) glow(x, y, px * (q.big ? 3 : 1.9) * q.k, q.col, (1 - s / .15) * (still.matches ? .2 : q.big ? .65 : .4));
       KINDS[q.kind](q, x, y, px, s, lead, tail, m, H * .62);
       if (!still.matches && (!q.small || q.big)) sparks(q, x, y, px, s, q.small ? 5 : q.big ? 18 : 8, (q.small ? 2 : q.big ? 4.5 : 3) * q.k, q.kind === 'shot' ? -Math.PI / 2 : undefined);

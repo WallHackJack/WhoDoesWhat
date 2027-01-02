@@ -1,5 +1,6 @@
 // The boss on the opening screen: the replays' own 3D model, alone in the dark, breathing and now and then showing what it does.
-// G.stage(canvas, load) gives { show(boss), begin(), end() }: nothing is loaded before begin(), so the menu comes first, and a boss is only shown once its shaders are ready, which the browser does beside the page. Without WebGL the canvas stays empty and the menu works all the same.
+// Until a boss is picked the player's own character stands there instead (hero), in the figure they have in the fight, and does what their kind does: blows, a spell, a shot, and a cheer.
+// G.stage(canvas, load) gives { show(boss), hero(spec, look), begin(), end() }: nothing is loaded before begin(), so the menu comes first, and a boss is only shown once its shaders are ready, which the browser does beside the page. Without WebGL the canvas stays empty and the menu works all the same.
 (function (G) {
 'use strict';
 const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its light, and what drifts through the air
@@ -28,6 +29,23 @@ const SHOWS = { // act: [seconds before, seconds it is held]; the colors of its 
   'time-lost-battalion': { model: 'hunter', acts: [['brand', .5, 0], ['demon', .3, 3.4], ['kindle', .8, 0]], key: '#ffeccc', rim: '#8dff3a', floor: '#3a6a1c', air: '#ffcf6a', rise: .4, turn: -.95, size: 3.3 },
   tangleclaw: { model: 'elder', acts: [['summon', 1.1, 0], ['gather', .4, 2.4], ['swipeR', .5, 0]], key: '#ffe6c8', rim: '#5fe07a', floor: '#6a4a26', air: '#ffb46a', rise: .6, turn: -.95, size: 3.9 },
 };
+// The player's character as if it were a boss's model. `r` = the raider, as ../replay/figures.js wants one.
+const FIGURES = ['raiders.js', 'fig-kit.js', 'fig-alliance.js', 'fig-horde.js', 'fig-weapons.js', 'fig-plate.js', 'fig-cloth.js', 'fig-forms.js', 'fig-priest.js', 'figures.js'].map((f) => '../replay/' + f), HIGH = 6; // how tall a human is here; the camera stays the same for all, so a gnome is small
+const hero = (T, R, r) => {
+  const archer = r.cls === 'Hunter', caster = !archer && (r.role === 'healer' || r.role === 'ranged'), root = new T.Group(), cl = (x) => Math.max(0, Math.min(1, x)); let age = 0, last = 0, turn = 0, seen = -1, at = 0; // `turn` = how many acts there have been; `at` = when this one comes
+  // A hunter's figure asks R.hunter how the bow is held, which is the fight's to say: only lent here.
+  const lent = (fn, hold) => { if (!archer) return fn(); const was = R.hunter; R.hunter = { hold }; try { return fn(); } finally { R.hunter = was; } };
+  const f = lent(() => R.figure(r), null); f.g.scale.setScalar(HIGH / 2.9); root.add(f.g);
+  const pose = (p, t) => {
+    age += last ? Math.min(.05, t - last) : 0; last = t; const q = p.q ?? 99, of = { i: 0, walk: 0, step: 0, act: 0, over: -1, fell: -1, wait: 9, gone: 9 }; if (p.act && turn !== seen) { seen = turn; at = Math.round((age - q) * 50) / 50; }
+    if (p.act === 'cheer') of.over = .6 + .35 * Math.min(cl(q / .35), cl((p.held - q) / .35)); else if (caster) of.cast = R.figKit.casting([0, 1.9].map((s) => [at + s - 1.2, at + s, at + s + .12]), age);
+    else if (p.act) { const blows = [0, .6, 1.3].map((s) => Math.round((at + s) * 100) / 100), next = blows.find((b) => b > age); of.gone = Math.min(9, age - (blows.findLast((b) => b <= age) ?? -99)); of.wait = next === undefined ? 9 : next - age; }
+    lent(() => f.pose(age, of), () => { const gone = of.gone, draw = of.wait < .9 ? cl(1 - of.wait / .55) : 0; return { up: p.act ? Math.min(cl((q + 1.1) / .4), cl((p.held - q) / .5)) : 0, draw, gone, wait: of.wait, armed: gone > .14 }; });
+  };
+  const act = (name) => ({ pose: (p, q, held) => Object.assign(p, { act: name, q, held }) });
+  return { root, pose, shared: true, acts: { deed: act('deed'), cheer: act('cheer') }, count: (n) => { turn = n; } };
+};
+const ofHero = ({ r }) => ({ hero: r, acts: [['deed', 1.2, 2.6], ...(r.cls === 'Hunter' ? [] : [['cheer', .2, 1.8]])], key: '#fff4e2', rim: r.color, floor: new THREE.Color(r.color).multiplyScalar(.16), air: r.color, rise: .4, turn: -.95, size: 4.8, low: .35 });
 G.stage = (cv, load) => {
   let gl = null, scene, cam, air, lights, floor, now = null, asked = 0, over = false, W = 0, H = 0; const made = {}, mouse = { x: 0, y: 0, a: 0, b: 0 }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const R = () => globalThis.REPLAY, move = (e) => { mouse.x = e.clientX / innerWidth - .5; mouse.y = e.clientY / innerHeight - .5; };
@@ -47,25 +65,25 @@ G.stage = (cv, load) => {
   let was = 0, ready = null, begin; const begun = new Promise((ok) => { begin = ok; }), rest = () => new Promise((ok) => (globalThis.requestIdleCallback ? requestIdleCallback(ok, { timeout: 250 }) : setTimeout(ok, 50)));
   const breath = (ms) => new Promise((ok) => setTimeout(ok, ms));
   // A model left behind goes, all but the last one: people go back and forth.
-  const tidy = (last) => { for (const id in made) { const q = made[id]; if (q === now || q === last || id === want) continue; delete made[id]; scene.remove(q.o.root); q.o.root.traverse((m) => { if (!m.geometry) return; m.geometry.dispose(); for (const k of [].concat(m.material)) { for (const n in k) if (k[n] && k[n].isTexture) k[n].dispose(); k.dispose(); } }); } };
+  const tidy = (last) => { for (const id in made) { const q = made[id]; if (q === now || q === last || id === want) continue; delete made[id]; scene.remove(q.o.root); q.o.root.traverse((m) => { if (!m.geometry) return; m.geometry.dispose(); if (q.o.shared) return; /* the raiders' paint is one for all */ for (const k of [].concat(m.material)) { for (const n in k) if (k[n] && k[n].isTexture) k[n].dispose(); k.dispose(); } }); } };
   // A picture of it as it stands now, for the time the fight loads: it takes the canvas's place, and CSS moves it while the page is busy.
   const still2d = () => { if (!now || !cv.classList.contains('there')) return; try { gl.render(scene, cam); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); c.id = 'scene'; c.className = 'there still'; c.setAttribute('aria-hidden', 'true'); cv.before(c); } catch (e) { console.warn(e); } };
   const frame = (ms) => {
     if (over) return; if (!still) requestAnimationFrame(frame); if (!now) { was = ms; return; } const dt = Math.min(.05, (ms - was) / 1000), t = ms / 1000; was = ms;
     const { m, o, s, tall } = now, b = { v: 0, d: 0 }, p = m.rest(t, b), mix = (p, q, k) => { if (k > 0) for (const n in q) p[n] = (p[n] || 0) + (q[n] - (p[n] || 0)) * k; }; now.t += dt;
     // One of its acts as it comes in, and another every nine seconds
-    const [act, lead, held] = s.acts[now.n % s.acts.length], q = now.t - lead; if (!still) m.acts[act].pose(p, q, held, mix); if (q > held + 7.5) { now.t = 0; now.n++; }
+    const [act, lead, held] = s.acts[now.n % s.acts.length], q = now.t - lead; if (o.count) o.count(now.n); if (!still) m.acts[act].pose(p, q, held, mix); if (q > held + 7.5) { now.t = 0; now.n++; }
     o.pose(p, t, b); mouse.a += (mouse.x - mouse.a) * Math.min(1, dt * 4); mouse.b += (mouse.y - mouse.b) * Math.min(1, dt * 4); now.age += dt; const come = still ? 1 : R().ease(now.age / .5);
     o.root.rotation.y = s.turn + Math.sin(t * .25) * .12 + mouse.a * .7 - (1 - come) * .8; o.root.position.x = -(1 - come) * 3;
-    const far = tall * s.size, up = tall * (.62 + mouse.b * .25); cam.position.set(0, up, far); cam.lookAt(0, tall * .5, 0);
+    const thin = s.hero && W <= 900, far = tall * s.size * (thin ? 1.5 : 1) /* whole, under the buttons for their looks */, up = tall * (.62 + mouse.b * .25); cam.position.set(0, up, far); cam.lookAt(0, tall * (thin ? .55 : s.low || .5), 0);
     const a = air.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) + s.rise * dt * (1 + i % 3); if (y > 22) y = 0; if (y < 0) y = 22; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(t * .6 + i) * dt * .35); } a.needsUpdate = true;
     gl.render(scene, cam);
   };
   // One boss at a time, however fast somebody clicks: a second one begun, or a model thrown away, while three.js waits for shaders leaves it waiting for good.
   // Each is finished once begun and kept for a moment, then the one asked for last is next.
-  let want = null, busy = false; const read = {}, model = (id) => (read[id] = read[id] || load(`${G.BOSSES[id] && G.BOSSES[id].home || `../replay/fights/${id}/`}model.js`).catch((e) => { delete read[id]; throw e; }));
+  let want = null, busy = false; const heroes = {}, showOf = (id) => (heroes[id] ? ofHero(heroes[id]) : SHOWS[id]); const read = {}, model = (id) => (read[id] = read[id] || load(`${G.BOSSES[id] && G.BOSSES[id].home || `../replay/fights/${id}/`}model.js`).catch((e) => { delete read[id]; throw e; }));
   const make = async (id) => {
-    const s = SHOWS[id]; await model(id); await rest(); if (over || want !== id) return; const m = R().models[s.model], o = m.build(THREE, R().K, {}); o.root.scale.setScalar(m.scale3d || 1); o.root.visible = false; await rest(); if (over) return; scene.add(o.root);
+    const s = showOf(id); if (s.hero) await Promise.all(FIGURES.map((f) => load(f))); else await model(id); await rest(); if (over || want !== id) return; const o = s.hero ? hero(THREE, R(), s.hero) : R().models[s.model].build(THREE, R().K, {}), m = s.hero ? { tall: HIGH, rest: () => ({}), acts: o.acts } : R().models[s.model]; o.root.scale.setScalar(m.scale3d || 1); o.root.visible = false; await rest(); if (over) return; scene.add(o.root);
     // Not its compileAsync: that throws where nobody can catch it, and never ends, if anything is thrown away meanwhile.
     gl.compile(o.root, cam, scene); for (let i = 0; i < 300 && !over && !gl.info.programs.every((p) => p.isReady()); i++) await breath(10);
     // A browser that can't say when a shader is ready makes the page wait at its first use: one at a time then, with a breath between.
@@ -76,15 +94,17 @@ G.stage = (cv, load) => {
     try {
       await begun; await (ready = ready || build());
       while (!over && gl && want !== (now && now.id) && want !== bad) {
-        const id = want, s = SHOWS[id]; if (s && !made[id]) try { await make(id); } catch (e) { console.warn('The boss cannot be shown', e); bad = id; } if (over) return; if (want !== id) continue; if (s && !made[id]) continue;
+        const id = want, s = showOf(id); if (s && !made[id]) try { await make(id); } catch (e) { console.warn('The boss cannot be shown', e); bad = id; } if (over) return; if (want !== id) continue; if (s && !made[id]) continue;
         const last = now; for (const q in made) made[q].o.root.visible = false; if (!s) { now = null; break; }
         now = Object.assign(made[id], { t: 0, n: 0, age: 0 }); now.o.root.visible = true; lights.key.color.set(s.key); lights.rim.color.set(s.rim); lights.side.color.set(s.key); floor.material.color.set(s.floor); air.material.color.set(s.air); tidy(last); if (still) requestAnimationFrame(frame);
       }
       if (now && now.id === want) cv.classList.add('there');
     } catch (e) { console.warn('The boss cannot be shown', e); } finally { busy = false; }
   };
+  const ask = (id) => { want = id; if (!now || now.id !== want) cv.classList.remove('there'); work(); };
   return {
-    show(boss) { want = boss.kin || boss.id; if (!now || now.id !== want) cv.classList.remove('there'); work(); },
+    show(boss) { ask(boss.kin || boss.id); },
+    hero(S, { race, sex }) { const id = `${S.id}, ${race}, ${sex}`; heroes[id] = { r: { name: 'You', cls: S.cls, spec: S.spec, role: S.role, color: S.color, race, sex } }; ask(id); },
     state: () => ({ want, now: now && now.id, seen: Object.keys(made).filter((id) => made[id].o.root.visible), kept: Object.keys(made) }),
     begin: () => rest().then(begin),
     // The fight draws with a context of its own, and a browser has only a few.
