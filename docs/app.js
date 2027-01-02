@@ -525,7 +525,7 @@ function clientNote(text, bad) {
 function showClient() {
   const id = WDW.clientId();
   $('client').value = '';
-  $('client').placeholder = id ? 'Saved. Paste another to change it' : '';
+  $('client').placeholder = WDW.isLinked() ? 'Saved. Paste another to change it' : 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx';
   $('client-forget').hidden = !id;
   if (WDW.isRefused()) clientNote("The saved one didn't work. Paste it again, and check that the client has Public Client ticked.", true);
   else clientNote(SAFE);
@@ -564,13 +564,21 @@ $('client-forget').addEventListener('click', () => {
   showClient();
   clientNote('Forgotten.');
 });
+// The client ID in what was put in, or '' after saying what is wrong with it.
+function readClient() {
+  const text = $('client').value.trim(), id = /(?<![\w-])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![\w-])/i.exec(text);
+  if (id) return id[0];
+  clientNote(!text ? 'Paste your client ID first.'
+    : /^[A-Za-z0-9]{40}$/.test(text) ? 'That looks like the client secret, which this page never needs. The client ID is the one with dashes in it.'
+    : "That doesn't look like a client ID. It's five groups of letters and numbers with dashes between them.", true);
+  return '';
+}
+$('client').addEventListener('paste', () => setTimeout(() => { if (readClient()) clientNote(SAFE); }));
 $('client-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  const id = $('client').value.trim();
-  if (!id && WDW.isLinked()) return $('how-client').close();
-  if (!id) return clientNote('Paste your client ID first.', true);
-  if (/^[A-Za-z0-9]{40}$/.test(id)) return clientNote("That looks like a client secret, which this page never needs. Paste the client ID instead.", true);
-  if (!/^[A-Za-z0-9-]{1,64}$/.test(id)) return clientNote("That doesn't look like a client ID.", true);
+  if (!$('client').value.trim() && WDW.isLinked()) return $('how-client').close();
+  const id = readClient();
+  if (!id) return;
   WDW.setClientId(id);
   showClient();
   $('how-client').close();
