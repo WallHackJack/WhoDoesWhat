@@ -161,39 +161,44 @@ async function openOld(bytes) {
 // `facts` is { title, about, stats: [[value, name]], what: a sentence or two on what is in it, button,
 // says: what comes of the button, listed: the list's heading, list: [[name, more, value]] }. A value
 // is a number or { copper }.
-const STYLE = `body{margin:0;background:#0e0f12;color:#e8e6df;font:17px/1.5 system-ui,"Segoe UI",sans-serif}
-.top{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;padding:10px 20px;background:#16181d;border-bottom:1px solid #3a3a3a}
-.top a:first-child{display:flex;gap:10px;align-items:center;margin-right:auto;font-size:20px;font-weight:700;text-decoration:none}
+const STYLE = `body{margin:0;min-height:100vh;background:radial-gradient(1100px 620px at 50% 0,#14204a66,transparent) no-repeat,#060914;color:#e8eaf2;font:17px/1.5 system-ui,"Segoe UI",sans-serif}
+.top{display:flex;flex-wrap:wrap;align-items:stretch;min-height:60px;padding:0 20px;background:linear-gradient(#222941,#151a2b);border-bottom:1px solid #b38c2b;box-shadow:inset 0 1px 0 #ffffff14,0 2px 12px #000a}
+.top a{display:flex;align-items:center;padding:8px 18px;font:700 19px/1.1 Barlow,"Segoe UI",system-ui,sans-serif;color:#e3e8f5;text-decoration:none;text-shadow:0 2px 3px #000c;border-left:1px solid #0006;box-shadow:inset 1px 0 #ffffff12}
+.top a:hover{color:#fff;background:linear-gradient(#2f478a,#1c2e5c)}
+.top a:first-child{gap:11px;margin-right:auto;padding-left:0;font:400 27px/1 "New Rocker",serif;letter-spacing:.035em;color:#ffd100;background:none;border:0;box-shadow:none}
+.top img{border-radius:5px;box-shadow:0 0 12px #2f8dff73}
 main{max-width:760px;margin:0 auto;padding:44px 20px 60px;text-align:center}
-h1{margin:0;font-size:38px;line-height:1.2;color:#ffd100;overflow-wrap:anywhere}
+h1{margin:0 0 4px;font:700 44px/1.12 Barlow,"Segoe UI",system-ui,sans-serif;color:#ffd100;text-shadow:0 2px 3px #000;overflow-wrap:anywhere}
 p{margin:0}
-.soft,small{color:#a5a29a}
+.soft,small{color:#a3adc8}
 dl{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 44px;margin:28px 0 0}
 dl div{display:flex;flex-direction:column-reverse}
-dt{font-size:14px;color:#a5a29a}
-dd{margin:0;font-size:30px;font-weight:600;line-height:1.25}
+dt{font-size:14px;color:#a3adc8}
+dd{margin:0;font-size:32px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums}
+.kills dd{color:#4dd959}.wipes dd{color:#ff5c50}
 dd img{width:.8em;height:.8em;margin:0 .2em 0 .12em;vertical-align:-.06em}
-.does{margin:36px 0 0;padding:34px 28px 28px;background:#16181d;border:1px solid #6b6654;border-radius:8px}
+.does{margin:36px 0 0;padding:34px 28px 28px;background:linear-gradient(#151d35,#0e1424 90px);border:1px solid #29345a;border-radius:8px;box-shadow:0 10px 34px #000a}
 .does .what{font-size:20px}
-button{display:block;width:100%;max-width:520px;margin:26px auto 18px;padding:26px 20px;font:700 34px/1.2 system-ui,"Segoe UI",sans-serif;color:#fff;background:linear-gradient(#2a8a3a,#17602a 55%,#1e7431);border:1px solid #7fc98b;border-radius:8px;box-shadow:0 0 0 1px #000,inset 0 1px 0 #ffffff26;text-shadow:1px 1px 0 #000;cursor:pointer}
+button{display:block;width:100%;max-width:520px;margin:26px auto 18px;padding:24px 20px;font:700 36px/1.2 Barlow,"Segoe UI",system-ui,sans-serif;color:#fff;background:linear-gradient(#2a8a3a,#17602a 55%,#1e7431);border:1px solid #7fc98b;border-radius:8px;box-shadow:0 0 0 1px #000,inset 0 1px 0 #ffffff26;text-shadow:1px 1px 0 #000;cursor:pointer}
 button:hover{background:linear-gradient(#33a146,#1c7333 55%,#248a3b)}
 .does p+p{margin-top:10px;font-size:15px}
 details{margin:28px 0 0;text-align:left}
-summary{width:fit-content;margin:0 auto 10px;color:#a5a29a;cursor:pointer}
-ul{margin:0;padding:0;list-style:none}
-li{display:flex;gap:12px;align-items:baseline;padding:7px 12px;margin-bottom:3px;background:#16181d;font-size:15px}
-li b{font-weight:400}
+summary{width:fit-content;margin:0 auto 10px;color:#a3adc8;cursor:pointer}
+ul{margin:0;padding:0;list-style:none;border:1px solid #29345a;border-radius:6px;overflow:hidden}
+li{display:flex;gap:12px;align-items:baseline;padding:7px 14px;background:#0e1424;font-size:15px}
+li:nth-child(odd){background:#131a2e}
+li b{font-weight:600}
 li span{margin-left:auto;text-align:right}
 a{color:#ffd100}
 :focus-visible{outline:2px solid #ffd100;outline-offset:3px}
-@media(max-width:560px){.top{gap:4px 14px;padding:10px 14px;font-size:14px}.top a:first-child{font-size:17px;gap:8px}main{padding-top:28px}h1{font-size:28px}dl{gap:12px 28px}dd{font-size:24px}.does{padding:24px 16px 20px}button{font-size:26px;padding:22px 12px}}`;
+@media(max-width:560px){.top{padding:0 12px}.top a{flex:1;justify-content:center;padding:9px 8px;font-size:16px;border-top:1px solid #0006}.top a:first-child{flex:1 0 100%;justify-content:start;font-size:22px;border:0}main{padding-top:28px}h1{font-size:31px}dl{gap:12px 28px}dd{font-size:25px}.does{padding:24px 16px 20px}button{font-size:28px;padding:20px 12px}}`;
 // Runs in the file. The site says when it is there, and gets the data then.
 const SCRIPT = `(function(){
 var site=document.baseURI.replace(/[#?].*/,''),say=document.getElementById('say'),origin=new URL(site).origin;
 document.getElementById('open').addEventListener('click',function(){
 var tab=window.open(site+'#keep');
 if(!tab){say.textContent='Your browser blocked the new tab. Allow pop-ups for this page and try again.';return}
-say.textContent='Opening in a new tab. Nothing there? Check your connection, or drop this file on the page at the link below.';
+say.textContent='Opening in a new tab.';
 addEventListener('message',function give(e){
 if(e.source!==tab||e.origin!==origin||e.data!=='wdw-ready')return;
 removeEventListener('message',give);
@@ -214,12 +219,14 @@ async function pictureOf(path, size) {
   canvas.getContext('2d').drawImage(img, 0, 0, size, size);
   return canvas.toDataURL('image/webp', 0.9);
 }
-// The font of the site's name, which goes along too: a saved file opens anywhere.
-async function nameFont() {
-  const answer = await fetch('new-rocker.woff2');
+// The fonts of the site's name and of headings, which go along too: a saved file opens anywhere. Both hold
+// only what is needed of them, the first just the letters of "WhoDoesWhat" (pyftsubset).
+const FONTS = [['New Rocker', 400, 'new-rocker-name.woff2'], ['Barlow', 700, 'barlow-file.woff2']];
+const fontOf = async ([name, weight, path]) => {
+  const answer = await fetch(path);
   if (!answer.ok) throw new Error('no font');
-  return `@font-face{font-family:"New Rocker";src:url(data:font/woff2;base64,${await base64(await answer.arrayBuffer())}) format("woff2")}.top a:first-child{font-family:"New Rocker",serif;font-weight:400;letter-spacing:.035em}`;
-}
+  return `@font-face{font-family:"${name}";font-weight:${weight};src:url(data:font/woff2;base64,${await base64(await answer.arrayBuffer())}) format("woff2")}`;
+};
 const ADDON = 'https://www.curseforge.com/wow/addons/whodoeswhat';
 const coin = (picture, name) => (picture ? `<img src="${picture}" alt=" ${name}">` : ` ${name}`);
 function valueOf(value, gold, silver) {
@@ -232,7 +239,7 @@ function valueOf(value, gold, silver) {
 async function savePage(facts, fileName, bytes) {
   const site = new URL('.', location.origin + location.pathname).href;
   const [logo, gold, silver] = await Promise.all([['logo.png', 96], ['art/ui/gold.webp', 48], ['art/ui/silver.webp', 48]].map(([path, size]) => pictureOf(path, size).catch(() => '')));
-  const style = STYLE + await nameFont().catch(() => '');
+  const style = STYLE + (await Promise.all(FONTS.map((font) => fontOf(font).catch(() => '')))).join('');
   const away = 'target="_blank" rel="noopener"';
   const start = `<!DOCTYPE html>
 <html lang="en">
@@ -250,11 +257,11 @@ ${logo && `<link rel="icon" href="${logo}">`}
 <main>
 <h1>${inPage(facts.title)}</h1>
 <p class="soft">${inPage(facts.about)}</p>
-<dl>${facts.stats.map(([value, name]) => `<div><dt>${inPage(name)}</dt><dd>${valueOf(value, gold, silver)}</dd></div>`).join('')}</dl>
+<dl>${facts.stats.map(([value, name]) => `<div${/^(Boss )?kills?$/i.test(name) ? ' class="kills"' : name === 'Wipes' ? ' class="wipes"' : ''}><dt>${inPage(name)}</dt><dd>${valueOf(value, gold, silver)}</dd></div>`).join('')}</dl>
 <div class="does"><p class="what">${inPage(facts.what)}</p>
 <button id="open" type="button">${inPage(facts.button)}</button>
 <p id="say" role="status">${inPage(facts.says)}</p>
-<p class="soft">Doesn't work? Go to <a href="./" ${away}>${inPage(site.replace(/^https?:\/\//, ''))}</a> and drop this file there.</p></div>
+<p class="soft">Doesn't work? Drop this file on <a href="./" ${away}>${inPage(site.replace(/^https?:\/\//, ''))}</a></p></div>
 <details><summary>${inPage(facts.listed)}</summary>
 <ul>${facts.list.map(([name, more, value]) => `<li><b>${inPage(name)}</b> <small>${inPage(more)}</small><span>${inPage(value)}</span></li>`).join('\n')}</ul></details>
 </main>
@@ -270,6 +277,8 @@ ${logo && `<link rel="icon" href="${logo}">`}
 // A name nobody chose gets the day as well, to tell two files of it apart.
 WDW.fileName = (name, own, at = Date.now()) => (name === own ? `${name} ${new Date(at).toLocaleDateString('en-CA')}` : name);
 
+// Under the button. What is in the file and what the button does, each said once.
+const KEPT = WDW.keptSaid = (n) => (n === 1 ? 'It opens on the website and is kept only in your browser.' : 'They open on the website and are kept only in your browser.');
 const some = (n, one) => `${n.toLocaleString()} ${n === 1 ? one : one + 's'}`;
 // One raid. `place`: what was on the screen, for it to open on. `named`: the page's title, if not the
 // raid's own. `replays`: its packed ones, if it has any.
@@ -284,8 +293,8 @@ WDW.saveFile = async function (result, note, place, importText, named, replays) 
   const facts = {
     title, about: [title !== own && own, guild && `<${guild}>`, day.toLocaleDateString([], { dateStyle: 'full' })].filter(Boolean).join(', '),
     stats: [[Object.keys(result.classes).length, 'Raiders'], [kills, kills === 1 ? 'Boss kill' : 'Boss kills'], [result.pulls.length - kills, 'Wipes'], [{ copper: WDW.raidCost(result) }, 'Spent on consumables']],
-    what: 'This file has a raid in it, ready to see on the WhoDoesWhat website: every fight, grade, consumable and enchant.',
-    button: 'Add this raid', says: 'The raid is already in this file, so you need nothing of your own. It opens in a new tab, and is kept in your own browser and nowhere else.',
+    what: 'The full report: every fight, grade, consumable and enchant.',
+    button: 'Add this raid', says: KEPT(1),
     listed: `See the ${some(bosses.size, 'boss').replace('bosss', 'bosses')}`, list: [...bosses].map(([name, b]) => [name, '', [b.kills && (b.kills > 1 ? `Killed ${b.kills} times` : 'Killed'), b.wipes && some(b.wipes, 'wipe')].filter(Boolean).join(', ')]),
   };
   const parts = await Promise.all([await WDW.packRaid(result, note, null, importText), replays].filter(Boolean).map((bytes) => WDW.squeezing('squeeze', bytes)));

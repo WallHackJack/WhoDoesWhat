@@ -684,8 +684,8 @@ WDW.saveGuild = async function (tell, name, ids, replays) {
   return { size: await saveThese(made, {
     title, about: [data.guild && `<${data.guild}>`, span(raids.map((r) => r.raid))].filter(Boolean).join(', '),
     stats: [[n, n === 1 ? 'Raid' : 'Raids'], [Object.keys(sum.people).length, 'Raiders'], [sum.kills, 'Boss kills'], [{ copper: WDW.costIn(sum, sum.all, sum.carried) }, 'Spent on consumables']],
-    what: `This file has ${some(n, 'raid')} in it, ready to see on the WhoDoesWhat website: every raid's full report, and the guild's totals.${h ? ` It also names ${h} more that still ${h === 1 ? 'needs' : 'need'} a combat log.` : ''}`,
-    button: `Add ${n === 1 ? 'this raid' : `these ${some(n, 'raid')}`}`, says: `${n === 1 ? 'The raid is' : 'The raids are'} already in this file, so you need nothing of your own. ${n === 1 ? 'It opens' : 'They open'} in a new tab. Everything is kept in your own browser and nowhere else.`,
+    what: `${n === 1 ? 'The full report' : 'Full reports'} of ${some(n, 'raid')}, and the guild's totals.`,
+    button: `Add ${n === 1 ? 'this raid' : `these ${some(n, 'raid')}`}`, says: WDW.keptSaid(n),
     listed: `See the ${some(n + h, 'raid')}`,
     list: [...raids.map(({ raid, sums }) => [raid.at, listed(raid, some(sums.pulls.filter((p) => p.kill).length, 'kill'))]),
       ...data.husks.map(({ raid }) => [raid.at, listed(raid, 'Needs a combat log')])].sort((a, b) => b[0] - a[0]).map(([, row]) => row),
@@ -713,8 +713,8 @@ WDW.saveOwn = async function (guild, raids, tell, name, replays) {
   return { size: await saveThese(made, {
     title, about: [guild && `<${guild}>`, span(raids)].filter(Boolean).join(', '),
     stats: [[n, n === 1 ? 'Raid' : 'Raids'], [new Set(raids.flatMap((r) => r.who)).size, 'Raiders'], [kills, kills === 1 ? 'Boss kill' : 'Boss kills']],
-    what: `This file has ${some(n, 'raid')} in it for the WhoDoesWhat website, from ${n === 1 ? 'a combat log' : 'combat logs'} that the guild's totals lacked.`,
-    button: `Add ${n === 1 ? 'this raid' : `these ${some(n, 'raid')}`}`, says: `${n === 1 ? 'The raid is' : 'The raids are'} already in this file, so you need nothing of your own. ${n === 1 ? 'It opens' : 'They open'} in a new tab, in place of what needed a combat log in your list. Everything is kept in your own browser and nowhere else.`,
+    what: `${n === 1 ? 'The full report' : 'Full reports'} of ${some(n, 'raid')} that the guild's totals lacked.`,
+    button: `Add ${n === 1 ? 'this raid' : `these ${some(n, 'raid')}`}`, says: WDW.keptSaid(n),
     listed: `See the ${some(n, 'raid')}`, list: [...raids].reverse().map((raid) => listed(raid, some(raid.kills, 'kill'))),
   }, WDW.fileName(title, WDW.totalsName(guild, true)), tell, replays) };
 };
