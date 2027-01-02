@@ -9,9 +9,12 @@
 // From the guides, not in that log: Spore-Scarred, 20% more nature damage for each burst one was in, and that tanks swap for the Breath.
 // In the log nobody was hit by a second burst all fight, however long they stood in them. Here every second's bursts count, as the guides warn.
 // Guesses: how long Spore-Scarred and the Breath last (30 seconds), the reach and the width of the Breath, one burst a second at most, that a player who stands still gets a mushroom every other second, and that a tank who is alone keeps half of the healing.
+// Before the nerf of Dec 16 (FIRST, out of three pulls of Dec 13, and one of Dec 15 that differs only in the Mycosis, 275): 1,581,270 health, white hits 7,600, Mycosis 412 a second, a burst 3,262, and six mushrooms came up every second of Putrefaction, not three and six in turns. Fist, Breath and all times were as now.
+// On opening night, before the first nerf of Dec 10, he had a quarter more health than that, hit a third harder and the Mycosis did a quarter more: no log of that, and not in here.
 (function (G) {
 'use strict';
-const PI = Math.PI, TAU = PI * 2, ENC = 3344, ROUND = 51, BLAST = 4, RIPE = 5, BURST = 1957, SICK = 165, BREATH = 3163, STRIKE = 11164, LAST = 30, CONE = .6, LONG = 15, FUNGUS = 274411, NEVER = 1e9, YOU = .45; // YOU: how often a mushroom of a random wave is the player's
+const PI = Math.PI, TAU = PI * 2, ENC = 3344, ROUND = 51, BLAST = 4, RIPE = 5, BREATH = 3163, STRIKE = 11164, LAST = 30, CONE = .6, LONG = 15, FUNGUS = 274411, NEVER = 1e9, YOU = .45; // YOU: how often a mushroom of a random wave is the player's
+const NOW = { max: 1027826, burst: 1957, sick: 165 }, FIRST = { max: 1581270, burst: 3262, sick: 412, all: true }, nums = () => (G.boss && G.boss.early ? FIRST : NOW); // all: every second of Putrefaction as many mushrooms as every other one now
 const MYCO = 'Mycosis', SPORE = 'Spore Explosion', SCAR = 'Spore-Scarred', ROT = 'Rotting Breath', FIST = 'Putrid Strike', FOUL = 'Putrefaction', ART = { [MYCO]: 1258971, [SPORE]: 1315458, [SCAR]: 1258753, [ROT]: 1258572, [FIST]: 1258277, [FOUL]: 1315449 };
 // What lies in the grove, x, z, radius: the thick roots and the slabs of replay/fights/ancient-of-decay/fight.js
 const SOLID = [[2.6, [-28, 10], [-24, 20], [-26, 32], [-35, 42]], [2.3, [-6, 44], [-18, 43], [-28, 39]], [3.2, [52, 6], [42, 14]], [3, [46, 33], [30, 36], [16, 40], [6, 43]], [2, [30, -56], [25, -47], [30, -38], [38, -36]], [2, [38, 46], [27, 56]], [2.4, [-16, 46], [-8, 50]], [2.5, [-19, -54], [-29, -61]]]
@@ -34,12 +37,12 @@ const grove = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hy
     const main = { Mage: 'Arcane Blast', Warlock: 'Shadow Bolt', Hunter: 'Auto Shot', Priest: 'Smite' }, hits = [], casts = [], hurt = [], auras = [], units = [];
     G.CREW.forEach(([cls, , role, dps], i) => { const step = role === 'melee' ? .9 : role === 'tank' ? 1.5 : 1.9, each = (dps || 330) * step * .88; for (let t = 1.5 + i * .13; t < LEN; t += step * (.9 + R.hash(t + i) * .2)) hits.push([t, i, Math.round(each * (.7 + R.hash(t * 3 + i) * .6)), 1, 0, 0, spell(main[cls] || 'Melee'), 0]); });
     const fouls = [25.7, 76.7], foul = (t) => fouls.some((s) => t > s && t < s + 8), said = (t, n) => casts.push([t, 'done', n, 0, null]);
-    [9.3, 22.7, 34.9, 45.8, 56.7, 68.8, 80.5].forEach((t, k) => { said(t, MYCO); for (const j of [0, 5]) { const i = (k * 3 + j) % 10, to = Math.min(LEN, t + 6 + R.hash(k + j) * 5); auras.push([i, MYCO, t, to, 1, -1, []]); for (let s = t + 1; s < to; s++) hurt.push([s, i, SICK, spell(MYCO), 0, 0]); } });
+    [9.3, 22.7, 34.9, 45.8, 56.7, 68.8, 80.5].forEach((t, k) => { said(t, MYCO); for (const j of [0, 5]) { const i = (k * 3 + j) % 10, to = Math.min(LEN, t + 6 + R.hash(k + j) * 5); auras.push([i, MYCO, t, to, 1, -1, []]); for (let s = t + 1; s < to; s++) hurt.push([s, i, nums().sick, spell(MYCO), 0, 0]); } });
     for (const t of [7, 19, 33.9, 45.8, 60.4, 73]) { said(t, FIST); hurt.push([t, t > 36 ? 1 : 0, 4155, spell(FIST), 0, 0]); } for (const t of [15.4, 34.9, 55.5, 75.6]) { said(t, ROT); hurt.push([t, t > 36 ? 1 : 0, 2847, spell(ROT), 0, 0]); }
     for (const s of fouls) { auras.push([-1, FOUL, s, s + 8, 0, -1, []]); let n = Math.round(s); for (let w = 0; w < 8; w++) for (let j = 0; j < 2 + w % 2; j++) { const i = n % 10, t = s + 1 + w; n += 7; const r = raid[i].at.find((q) => q[0] >= t) || raid[i].at.at(-1); units.push({ name: 'Fungus', npc: FUNGUS, max: 4629, from: t, to: t + RIPE, died: false, at: [[t, r[1], r[2], 0, 1]] }); if (w > 2 && j === 1 && i > 1 && t + RIPE < LEN) hurt.push([t + RIPE, i, 1761, spell(SPORE), 0, 0]); } }
     for (let t = 1; t < LEN; t += 2.9) if (!foul(t)) hurt.push([t, t > 36 ? 1 : 0, 1100 + 800 * R.hash(t), 0, 0, 0]); hurt.sort((a, b) => a[0] - b[0]); casts.sort((a, b) => a[0] - b[0]);
     const at = [[-1, ...put(.5, 4), -PI / 2, 1], [HELD, ...put(.5, 4), -PI / 2, 1], [HELD + 2, ...put(...A), -PI / 2, 1], [LEN, ...put(...A), -PI / 2, 1]];
-    return { id: 'ancient-of-decay', name: 'Ancient of Decay', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Ancient of Decay', max: 513913, from: 0, to: LEN, died: true, at }, ...units], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras };
+    return { id: 'ancient-of-decay', name: 'Ancient of Decay', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Ancient of Decay', max: NOW.max / 2, from: 0, to: LEN, died: true, at }, ...units], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras };
   },
 
   lap: (P, end) => ({ from: Math.max(5, end - ROUND), gap: 0 }), // a slow kill has his last round again
@@ -51,9 +54,9 @@ const grove = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hy
     const few = Math.max(1, Math.round(n * .15)), born = P.units.filter((u) => (u.npc === FUNGUS || u.name === 'Fungus') && u.at.length), bad = P.hurt.filter((h) => P.spells[h[3]] === SPORE && h[1] !== me); plan.waves = [];
     plan.fouls.forEach((q) => { for (let w = 0; w < 8; w++) {
       const t = q.from + 1.03 + w, l = born.filter((u) => Math.abs(u.from - t) < .5), who = []; for (const u of l) { const [, x, y] = u.at[0]; let b = -1, low = 5; raid.forEach((r, i) => { if (who.includes(i) || !r.at.length) return; const p = at(r.at, t), d = Math.hypot(p[1] - x, p[2] - y); if (d < low) { low = d; b = i; } }); who.push(b); }
-      plan.waves.push({ t, odd: w % 2, who: l.length ? who : null, many: l.length || few * (1 + w % 2), bad: [...new Set(bad.filter((h) => Math.abs(h[0] - t - RIPE) < .5).map((h) => h[1]))] }); } });
+      plan.waves.push({ t, odd: w % 2, who: l.length ? who : null, many: nums().all && G.milder(P) ? few * 2 : l.length || few * (1 + w % 2), bad: [...new Set(bad.filter((h) => Math.abs(h[0] - t - RIPE) < .5).map((h) => h[1]))] }); } });
     plan.sick = done(MYCO).map((t) => ({ t, who: P.auras.filter((a) => a[1] === MYCO && a[0] >= 0 && (Math.abs(a[2] - t) < .5 || (a[6] || []).some((s) => Math.abs(s[0] - t) < .5))).map((a) => ({ i: a[0], to: a[3] > LEN - 1.5 ? NEVER : a[3] })) })); plan.spread = Math.max(1, Math.round(n * .15));
-    plan.strikes = done(FIST); plan.breaths = done(ROT);
+    G.sorer(plan, P, { Melee: 1.43 }); plan.strikes = done(FIST); plan.breaths = done(ROT);
     // Two tanks swap: whoever has two Breaths on them is relieved a second and a half after the second. What the log has for its tank goes to whoever has him then.
     const old = tanks[0], rot = {}; plan.turns = [{ t: -9, who: old ?? -1 }]; if (tanks.length > 1) for (const t of plan.breaths) { const w = plan.turns.at(-1).who, l = (i) => (rot[i] || []).filter((s) => s > t - LAST).length; (rot[w] = rot[w] || []).push(t); if (l(w) > 1) { const next = tanks.find((i) => i !== w && !l(i)); if (next !== undefined) plan.turns.push({ t: t + 1.5, who: next }); } }
     const turn = (t) => plan.turns.findLast((q) => t >= q.t).who, his = new Set(['Melee', FIST, ROT]); if (tanks.length > 1) plan.hurt = plan.hurt.map((h) => { if (!tanks.includes(h[1]) || !his.has(P.spells[h[3]])) return h; const q = h.slice(); q[1] = turn(h[0]); return q; });
@@ -64,7 +67,7 @@ const grove = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hy
   },
 
   sim(g, { wound, wrong, living, pos, tell, any, clumsy }) {
-    const R = REPLAY, { cl, ease, lerp } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], caps = units.filter((u) => u.live), isTank = (i) => raid[i].role === 'tank', up = () => caps.filter((u) => g.up(u)), soak = () => .8 + Math.random() * .2, foul = (t) => plan.fouls.some((q) => t >= q.from && t < q.to), off = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a))), to = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x);
+    const R = REPLAY, N = nums(), { cl, ease, lerp } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], caps = units.filter((u) => u.live), isTank = (i) => raid[i].role === 'tank', up = () => caps.filter((u) => g.up(u)), soak = () => .8 + Math.random() * .2, foul = (t) => plan.fouls.some((q) => t >= q.from && t < q.to), off = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a))), to = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x);
     const draw = (l, n) => { const p = l.slice(), o = []; while (o.length < n && p.length) o.push(p.splice(Math.random() * p.length | 0, 1)[0]); return o; }, healers = () => living().filter((i) => i !== me && /Priest|Paladin|Shaman/.test(raid[i].cls) && raid[i].role !== 'tank');
     const reset = () => {
       g.waves = plan.waves.map((q) => ({ ...q })); g.spread = plan.sick.map((q) => ({ ...q })); g.fists = plan.strikes.map((t) => ({ t })); g.breaths = plan.breaths.map((t) => ({ t })); g.sick = {}; g.scars = {}; g.rot = {}; g.relief = null; g.caught = 0; for (const u of caps) { u.to = NEVER; u.who = -1; u.lazy = []; }
@@ -92,14 +95,14 @@ const grove = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hy
         if (q.got && !q.hit && t >= q.t) { q.hit = true; for (const i of q.got) if (living().includes(i)) { const w = q.who.find((w) => w.i === i); infect(i, t, g.calm || !w || i === me ? undefined : w.to); } }
       }
       for (const k in g.sick) { const i = +k, q = g.sick[i]; if (!q) continue; if (!living().includes(i) || (i === me ? !g.P.ills[MYCO] : g.H && !g.on[i][MYCO])) { delete g.sick[i]; continue; } /* cleansed by the player's own hand */ if (t >= q.free) { cure(i); continue; }
-        if (t >= q.next) { q.next += 1; const n = SICK * q.n * scar(i); if (i === me) wound(n, MYCO, false, true); else if (g.H) g.H.hurt(i, n, MYCO); } }
+        if (t >= q.next) { q.next += 1; const n = N.sick * q.n * scar(i); if (i === me) wound(n, MYCO, false, true); else if (g.H) g.H.hurt(i, n, MYCO); } }
     }
     g.hears.push((kind, o) => { if (kind === 'press' && CURES.test(o.name)) cure(o.on ?? g.P.friend ?? me); });
 
     // ---- the mushrooms ----
     function grow(q, t) {
       const l = g.targets(BLAST + 1); if (!l.length) return; let who = !g.random && q.who ? q.who.map((i) => (l.includes(i) ? i : any(l))) : null;
-      if (!who) { who = draw(l.filter((i) => i !== me), q.many); if (l.includes(me) && (!who.length || Math.random() < Math.max(YOU, q.many / raid.length))) who[0] = me; }
+      if (who && who.length < q.many) who = who.concat(draw(l.filter((i) => !who.includes(i)), q.many - who.length)); if (!who) { who = draw(l.filter((i) => i !== me), q.many); if (l.includes(me) && (!who.length || Math.random() < Math.max(YOU, q.many / raid.length))) who[0] = me; }
       // Nobody gets to stand still: every other second one comes up under a player who hasn't moved since the last (the guides: they come up where you stood)
       const stood = q.still && !g.P.dead && dist(q.still, g.P) < 2.5; if (stood && q.odd && !g.lucky && !who.includes(me)) who[0] = me;
       const lazy = g.flawless ? [] : g.random ? [] : q.bad;
@@ -110,9 +113,9 @@ const grove = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hy
     }
     function burst(t) {
       const l = up().filter((u) => t >= u.to); if (!l.length) return; const P = g.P, had = new Set(), by = l.some((u) => dist(u.spot, P) < BLAST && !P.dead);
-      for (const u of l) { g.slay(u, t); for (const i of u.lazy || []) { if (had.has(i) || !living().includes(i)) continue; had.add(i); wrong(i, BURST * scar(i) * .88 / raid[i].max, SPORE); pile(g.scars, i, SCAR); } u.lazy = []; }
+      for (const u of l) { g.slay(u, t); for (const i of u.lazy || []) { if (had.has(i) || !living().includes(i)) continue; had.add(i); wrong(i, N.burst * scar(i) * .88 / raid[i].max, SPORE); pile(g.scars, i, SCAR); } u.lazy = []; }
       // whoever a teammate who knows better couldn't get out of the way of still gets it if their health is real
-      if (by) { g.caught++; wound(BURST * scar(me) * soak(), SPORE, true); pile(g.scars, me, SCAR); } g.shake = { at: g.now, k: by ? .6 : .18 };
+      if (by) { g.caught++; wound(N.burst * scar(me) * soak(), SPORE, true); pile(g.scars, me, SCAR); } g.shake = { at: g.now, k: by ? .6 : .18 };
     }
 
     // ---- what is the tank's ----
@@ -160,4 +163,5 @@ const grove = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hy
     return { draw, reach };
   },
 };
+G.twin('ancient-of-decay', { stout: [NOW.max, FIRST.max], tank: { ...G.BOSSES['ancient-of-decay'].tank, blows: { 'Ancient of Decay': { every: 2.9, n: 7600 } } } });
 })(globalThis.GAME = globalThis.GAME || {});

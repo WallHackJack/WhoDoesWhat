@@ -9,11 +9,14 @@
 //   Thorns Aura, always: every blow at him from close by costs about 73 Nature, 30 to 60 a second for somebody in melee. His Treants don't have it.
 //   He swings every 2.4 seconds, 4,000 before armor (3,300 under Demoralizing Shout), and not while he casts.
 // Guesses: how far in front of him the Slash reaches (12 yards, 55 degrees to either side), that roots last 10 seconds if nobody helps, how fast Treants walk, and that in a raid of ten four smaller Treants come, three are rooted and two get a storm.
+// Before the nerf of Dec 16 (FIRST, out of five pulls of Dec 10 and 11; health, Treants and all times were as now): blows 5,650, Thorns Aura 158, Slash 6,326, Heaven's Wrath 3,334, a Treant 1,340 (1,500 measured, the nerf notes say 20%).
+// On opening night, before the first nerf of Dec 10, he had a quarter more health and hit a third harder still: no log of that, and not in here.
 (function (G) {
 'use strict';
 const PI = Math.PI, TAU = PI * 2, ENC = 3337, NAME = 'Bandalar, Summit Guardian', ROUND = 60.7, FRONT = .96, LONG = 12, BURST = 10, FUSE = 6.05, HOLD = 10, WALK = 6, CLAW = 2.4, SLOTS = 21;
+const NOW = { slash: 5377, storm: 2950, spike: 73, claw: 1070, soft: 700, more: 1 }, FIRST = { slash: 6326, storm: 3850, spike: 142, claw: 1340, soft: 875, more: 1.25 }, nums = () => (G.boss && G.boss.early ? FIRST : NOW); // soft: a Treant's blow through cloth or leather
 const YOU = { roots: .35, storm: .4, tree: .2 }; // how often each of them picks the player, whatever the log says: a choice of the game
-const ROOTS = 'Entangling Roots', STORM = "Heaven's Wrath", SLASH = 'Wild Slash', FORCE = 'Force of Nature', THORNS = 'Thorns Aura', SPIKE = 73, BORN = [3.7, 6.2, 7.6, 8.3, 9.2, 10.4, 12.6];
+const ROOTS = 'Entangling Roots', STORM = "Heaven's Wrath", SLASH = 'Wild Slash', FORCE = 'Force of Nature', THORNS = 'Thorns Aura', BORN = [3.7, 6.2, 7.6, 8.3, 9.2, 10.4, 12.6];
 // What one can't walk through: x, z, radius. As in replay/fights/bandalar/fight.js (two stags, fallen slabs).
 const SOLID = [[27, -42, 4], [-5, -42, 4], [50, -30, 3.5], [-24, -40, 3.5]];
 const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), big = (raid) => raid.length >= 15;
@@ -48,7 +51,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
     const many = big(P.raid), tree = (i) => P.units[i] && P.units[i].name === 'Treant';
     D.units = [{ ...P.units[0], to: LEN + MORE, died: false, at: again(P.units[0].at, true) }, ...Array.from({ length: SLOTS }, () => ({ name: 'Treant', npc: 249823, max: many ? 28634 : 18000, live: true }))];
     plan.hits = plan.hits.map((h) => { const q = h.slice(); q[7] = tree(h[7]) ? 1 : 0; return q; });
-    const S = plan.names = [...P.spells, 'Treant'], mine = S.length - 1, held = []; plan.hurt = wrong.map((h) => { if (!tree(h[5]) || name(h) !== 'Melee') return h; const q = h.slice(); q[3] = mine; if (q[2] > 0 && P.raid[q[1]].role === 'tank') held.push(q[2]); return q; }); plan.claw = held.length ? held.reduce((a, b) => a + b, 0) / held.length : 350; // what of a Treant's blow gets through to a tank
+    const S = plan.names = [...P.spells, 'Treant'], mine = S.length - 1, held = []; plan.hurt = wrong.map((h) => { if (!tree(h[5]) || name(h) !== 'Melee') return h; const q = h.slice(); q[3] = mine; if (q[2] > 0 && P.raid[q[1]].role === 'tank') held.push(q[2]); return q; }); G.sorer(plan, P, { Melee: 1.43, [THORNS]: 1.95 }); plan.claw = (held.length ? held.reduce((a, b) => a + b, 0) / held.length : 350) * (G.milder(P) ? FIRST.more : 1); // what of a Treant's blow gets through to a tank
     plan.waves = []; for (const t of done(FORCE)) if (!plan.waves.length || t > plan.waves.at(-1).t + 15) plan.waves.push({ t }); D.auras = plan.waves.map((w) => [-1, FORCE, w.t, w.t + 10, 0, -1, []]);
     const got = (n, t, len) => [...new Set(P.auras.filter((a) => a[1] === n && a[0] >= 0 && Math.abs(a[2] - t) < len).map((a) => a[0]))]; // whom the log says; a round that comes again is up to luck
     plan.slashes = done(SLASH).map((t) => ({ s: start(SLASH, t), t, bad: [...new Set(wrong.filter((h) => name(h) === SLASH && Math.abs(h[0] - t) < .5).map((h) => h[1]))].filter((i) => i !== me && P.raid[i].role !== 'tank') }));
@@ -57,7 +60,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
   },
 
   sim(g, { wound, wrong, living, pos, tell, any }) {
-    const R = REPLAY, { F, plan, me } = g, { units, raid } = F, boss = units[0], luck = () => Math.random(), soak = () => .76 + luck() * .24, trees = units.filter((u) => u.live), up = () => trees.filter((u) => g.up(u)), COUNT = big(raid) ? 7 : 4;
+    const R = REPLAY, N = nums(), { F, plan, me } = g, { units, raid } = F, boss = units[0], luck = () => Math.random(), soak = () => .76 + luck() * .24, trees = units.filter((u) => u.live), up = () => trees.filter((u) => g.up(u)), COUNT = big(raid) ? 7 : 4;
     const tanks = () => living().filter((i) => raid[i].role === 'tank' && (i !== me || !!g.tank)), turn = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), ahead = (p, far = LONG) => { const b = g.boss, d = dist(p, b); return d < far && (d < 1 || Math.abs(turn(Math.atan2(-(p.z - b.z), p.x - b.x), b.f)) < FRONT); };
     const reset = () => {
       g.slashes = plan.slashes.map((q) => ({ ...q })); g.roots = plan.roots.map((q) => ({ ...q })); g.storms = plan.storms.map((q) => ({ ...q })); g.waves = plan.waves.map((q) => ({ ...q, n: 0 })); g.bound = []; g.clouds = []; g.loose = null; for (const u of trees) u.who = undefined;
@@ -71,8 +74,8 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
     function slash(q, t) {
       const P = g.P, h = g.holder(0); if (!q.seen && t >= q.s) { q.seen = true; if (h !== me && ahead(P, LONG + 2)) g.asked(SLASH, { to: q.t + .05 }); else if (g.tank && h === me) g.asked(SLASH, { to: q.t + .1, by: [], ok: () => q.clean }); }
       if (q.hit || t < q.t) return; q.hit = true; Object.assign(q, { x: g.boss.x, z: g.boss.z, f: g.boss.f }); g.shake = { at: g.now, k: .35 };
-      if (h === me) { if (g.tank && dist(P, g.boss) < LONG) g.tank.hit(0, 5377, SLASH, { magic: true }); } else if (ahead(P)) wound(5377 * soak(), SLASH, true); if (g.tank) { q.clean = h !== me || !g.mates.some((m) => m.i !== me && !m.dead && raid[m.i].role !== 'tank' && ahead(m)); g.tank.sweep(SLASH, FRONT, LONG, .7); }
-      for (const i of living()) if (i !== me && i === h) struck(i, 5377 * soak(), SLASH); if (!g.tank) for (const i of g.slips ? living().filter((i) => i !== me && raid[i].role === 'melee' && Math.random() < g.often(.04)) : q.bad) wrong(i, .7, SLASH);
+      if (h === me) { if (g.tank && dist(P, g.boss) < LONG) g.tank.hit(0, N.slash, SLASH, { magic: true }); } else if (ahead(P)) wound(N.slash * soak(), SLASH, true); if (g.tank) { q.clean = h !== me || !g.mates.some((m) => m.i !== me && !m.dead && raid[m.i].role !== 'tank' && ahead(m)); g.tank.sweep(SLASH, FRONT, LONG, .7); }
+      for (const i of living()) if (i !== me && i === h) struck(i, N.slash * soak(), SLASH); if (!g.tank) for (const i of g.slips ? living().filter((i) => i !== me && raid[i].role === 'melee' && Math.random() < g.often(.04)) : q.bad) wrong(i, .7, SLASH);
     }
 
     // ---- Force of Nature: the Treants ----
@@ -88,13 +91,13 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
         const p = pos(u.who), a = n * 2.4, gx = p.x + Math.cos(a) * 2.2, gz = p.z + Math.sin(a) * 2.2, d = dist(p, s);
         if (d > 3.4) { const w = Math.hypot(gx - s.x, gz - s.z) || 1, k = Math.min(w, WALK * dt) / w; [s.x, s.z] = keep(s.x + (gx - s.x) * k, s.z + (gz - s.z) * k, 0); s.v = WALK; s.d += WALK * dt; } s.f = R.turn(s.f, Math.atan2(-(p.z - s.z), p.x - s.x), Math.min(1, dt * 7));
         if (d > 5 || t < u.next) return; u.next = t + CLAW * (.95 + luck() * .1); u.acts.push({ act: u.hits++ % 2 ? 'hitL' : 'hitR', t }); if (u.acts.length > 12) u.acts.splice(1, 4); const tank = raid[u.who].role === 'tank';
-        if (u.who === me) g.tank ? g.tank.hit(u.i, (big(raid) ? 1070 : 850) * lone, 'Treant') : wound(700 * (.88 + luck() * .24), 'Treant'); else if (g.H) worn(u.who, (tank ? plan.claw : 700) * (.85 + luck() * .3), 'Treant'); else if (!tank && !g.flawless) worn(u.who, 300, 'Treant');
+        if (u.who === me) g.tank ? g.tank.hit(u.i, (big(raid) ? 1070 : 850) * N.more * lone, 'Treant') : wound(N.soft * (.88 + luck() * .24), 'Treant'); else if (g.H) worn(u.who, (tank ? plan.claw : N.soft) * (.85 + luck() * .3), 'Treant'); else if (!tank && !g.flawless) worn(u.who, 300 * N.more, 'Treant');
       });
       // More than one call's worth of them is more than a tank can bear for long.
       const over = l.length - COUNT - 1; if (over > 0 && !g.H && keeper !== undefined && keeper !== me) worn(keeper, raid[keeper].max * (.05 + over * .05) * dt, 'Treant');
     }
     const close = /melee|tank/.test(G.spec.role), lone = g.how.tanks === 1 ? .6 : 1; // a tank alone by choice has all of them and him: less gets through, as in crew.js
-    g.hears.push((kind, o) => { if (kind !== 'hit') return; if (!o.u && close && !o.tick && !o.extra && g.t > 0) wound(SPIKE * (.85 + luck() * .15), THORNS, false, true); const u = units[o.u]; if (!u || !u.live || u.who === me) return; u.mad = (u.mad || 0) + o.n; if (u.mad > (g.tank ? 200 : raid[u.who] && raid[u.who].role === 'tank' ? 5200 : 1800) && g.t < u.from + (g.tank ? 999 : 14)) { u.who = me; u.since = g.t; } });
+    g.hears.push((kind, o) => { if (kind !== 'hit') return; if (!o.u && close && !o.tick && !o.extra && g.t > 0) wound(N.spike * (.85 + luck() * .15), THORNS, false, true); const u = units[o.u]; if (!u || !u.live || u.who === me) return; u.mad = (u.mad || 0) + o.n; if (u.mad > (g.tank ? 200 : raid[u.who] && raid[u.who].role === 'tank' ? 5200 : 1800) && g.t < u.from + (g.tank ? 999 : 14)) { u.who = me; u.since = g.t; } });
 
     // ---- Entangling Roots ----
     const pick = (q, l, chance) => { // whom the log names, or luck; the player a little more often than that
@@ -128,7 +131,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
       for (const w of g.clouds) {
         if (w.hit || w.off) continue; if (!living().includes(w.who)) { w.off = true; continue; } const p = pos(w.who); if (w.goal && dist(p, w.goal) < .7 && g.mates[w.who].lure) g.mates[w.who].lure.q = { x: p.x, z: p.z }; if (t < w.to) continue;
         w.hit = living().filter((i) => i === w.who || dist(pos(i), p) < BURST); w.at = { x: p.x, z: p.z }; g.shake = { at: g.now, k: .9 }; if (w.who === me) delete g.P.ills[STORM];
-        for (const i of w.hit) if (i === me) wound(2950 * soak(), STORM, true); else if (i === w.who) struck(i, 2950 * soak(), STORM); else wrong(i, .4, STORM, w.who === me);
+        for (const i of w.hit) if (i === me) wound(N.storm * soak(), STORM, true); else if (i === w.who) struck(i, N.storm * soak(), STORM); else wrong(i, .4, STORM, w.who === me);
       }
     }
 
@@ -186,4 +189,5 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x) || 1e-4), dist = (p, q) => M
     return { draw, reach };
   },
 };
+G.twin('bandalar', { steady: true, tank: { ...G.BOSSES.bandalar.tank, blows: { [NAME]: { every: 2.4, n: 5650 }, Treant: { every: CLAW, n: FIRST.claw, own: true } } } });
 })(globalThis.GAME = globalThis.GAME || {});
