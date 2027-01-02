@@ -19,7 +19,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
   live: /^(Snowlder Toss|Stalagmite Upheaval|Furious Smash)$/, avoid: /^Snowdrift$/, // for healers: aimed by the game itself, and what nobody does who knows better (healing.js)
   colors: { 'Rime Slam': '#58c8e8', 'Furious Smash': '#ff5a3c', 'Frigid Squall': '#7aa8ff', 'Snowlder Toss': '#d5e4f5' },
   art: { 'Snowlder Toss': 1302846, 'Stalagmite Upheaval': 1305105, 'Frigid Squall': 1302882, 'Blizzard': 1279949, 'Furious Smash': 1304936, 'Snowdrift': 12579, 'Rime Slam': 1302623 },
-  ground: () => 0,
+  ground: () => 0, hint: (r, kind) => (kind === 1 ? true : undefined), // how far his Squall pulls (hints.js)
 
   // A pull nobody ever did, for a browser without one: his own timings.
   practice() {
@@ -132,8 +132,8 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
         const s = t - q.land; for (let j = 0; j < 18; j++) { const a = hash(j + i * 9) * 6.283, v = 3 + hash(j + .3) * 7, y = (4 + hash(j + .6) * 7) * s - 11 * s * s, r = s < .95 ? s * 8 + j : j; snow.put(q.x + Math.cos(a) * v * Math.min(s, .95), Math.max(.15, y), q.z + Math.sin(a) * v * Math.min(s, .95), r, r * 1.7, 0, (.25 + hash(j + .8) * .45) * (1 - ease((s - 1.6) / .8))); }
         if (s < 1.1) { marks.put(q.x, q.z, 7, 4, '#ffffff', 1.1 * (1 - s / 1.1), ease(s * 1.6)); for (let j = 0; j < 120; j++) { const a = hash(j) * 6.283, v = 3 + hash(j + .3) * 9; dust.put(q.x + Math.cos(a) * v * s, .4 + (2 + hash(j + .6) * 8) * s - 8 * s * s, q.z + Math.sin(a) * v * s, .7 + hash(j + .1) * 1.2, '#f2f8ff', .8 * (1 - s / 1.1)); } }
       });
-      // Nothing warns of the stalagmites in the game, so nothing does here.
-      for (const c of g.spikes) for (const q of c.up || []) { if (!q.hit) continue; const s = t - q.to; if (s < 0 || s > 2.6) continue; const up = ease(s / .13) * (1 + .15 * Math.exp(-s * 6) * Math.sin(s * 30)) * (1 - ease((s - 1.7) / .8));
+      // Nothing warns of the stalagmites in the game, so only the hints do here: whom they fly at.
+      for (const c of g.spikes) for (const q of c.up || []) { if (!q.hit) { const p = ctx.p[q.who]; if (g.over !== 'won') marks.hint(p.x, p.z, SPIKE, 0, '#8b93ff', .8, cl((t - c.t) / (q.to - c.t))); continue; } const s = t - q.to; if (s < 0 || s > 2.6) continue; const up = ease(s / .13) * (1 + .15 * Math.exp(-s * 6) * Math.sin(s * 30)) * (1 - ease((s - 1.7) / .8));
         for (let i = 0; i < 11; i++) { const a = i * 2.4 + q.to, r = i ? 1 + (i % 5) * .75 : 0, h = i ? 2 + hash(i + q.to) * 2.4 : 5.6; spikes.put(q.x + Math.cos(a) * r, -.1, q.z + Math.sin(a) * r, Math.sin(a) * r * .13, 0, -Math.cos(a) * r * .13, 1 + h * .12, Math.max(.001, h * up)); }
         if (s < .8) { marks.put(q.x, q.z, 6.5, 4, '#cdb0ff', 1.2 * (1 - s / .8), ease(s * 2)); for (let i = 0; i < 60; i++) { const a = hash(i) * 6.283, v = 2 + hash(i + .3) * 6; glow.put(q.x + Math.cos(a) * v * s, (4 + hash(i + .5) * 9) * s - 11 * s * s, q.z + Math.sin(a) * v * s, .55, '#c9b2ff', 1 - s / .8); } } }
       snow.end(); spikes.end();
