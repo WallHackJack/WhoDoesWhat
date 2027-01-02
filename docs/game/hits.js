@@ -43,11 +43,11 @@ G.jolt = (g, k) => { const s = g.shake; if (!s || g.now - s.at > .35 || s.k <= k
 // A canvas over the fight, under the bars
 G.sheet = (id) => { const cv = document.createElement('canvas'); cv.id = id; cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; const over = document.getElementById('over'); over.parentNode.insertBefore(cv, over); return cv; };
 // Where a hit shows on the screen, and how many pixels a yard is there.
-// Who fights with a weapon (tanks and druids too) has all of them in one fixed place, whatever the boss and the camera: in the middle, over their own figure, right above where the refusals stand (says.js), so it follows the resource bar.
+// Who fights with a weapon (tanks and druids too) has all of them in one fixed place, whatever the boss and the camera: halfway from the middle of the screen, where their own figure stands, to the refusals above the resource bar (says.js), so it follows that bar.
 // Only what hits somebody other than the target is a little to the side of it.
 // Casters and hunters: the middle of what one sees of the enemy (a tall one's head is above the screen and its feet are under the bars), pulled towards the middle of the screen, most of the way for the target, half of it for the others.
-const ABOVE = .085, YARD = .04; // of the screen's height
-const fixed = (g) => { const power = document.getElementById('power'); let y = 0, at = -1e9; return (u) => { const H = innerHeight, now = performance.now(); if (now - at > 400) { at = now; y = cl(power.offsetTop - H * ABOVE, H * .4, H * .7); } return { x: innerWidth / 2 + (u === g.P.foe ? 0 : (u % 2 ? 1 : -1) * H * .13), y, px: H * YARD }; }; };
+const TEXT = .05 /* how far the refusals are above it */, YARD = .04; // of the screen's height
+const fixed = (g) => { const power = document.getElementById('power'); let y = 0, at = -1e9; return (u) => { const H = innerHeight, now = performance.now(); if (now - at > 400) { at = now; y = (H * .5 + cl(power.offsetTop - H * TEXT, H * .45, H * .75)) / 2; } return { x: innerWidth / 2 + (u === g.P.foe ? 0 : (u % 2 ? 1 : -1) * H * .13), y, px: H * YARD }; }; };
 G.close = () => /melee|tank/.test(G.spec.role);
 G.spotter = (g, view) => (G.close() ? fixed(g) : (u) => {
   const q = G.ctx && G.ctx.u[u]; if (!q) return null; const o = g.F.units[u], low = view.lift(o), tall = view.tall(o), W = innerWidth, H = innerHeight, mine = u === g.P.foe, pull = mine ? .8 : .5, at = (y) => view.proj(q.x, low + y, q.z), a = at(tall * .5), b = at(tall * .5 + 1), head = at(tall)[1], feet = at(0)[1];
