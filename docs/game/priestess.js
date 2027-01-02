@@ -72,7 +72,7 @@ const under = (p) => REPLAY.eclipse.under(p);
     const own = (t) => calm || made || t > plan.end; // the others go by what is right here, not by where the log has them
     const mixed = (l) => { const o = l.slice(); for (let i = o.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [o[i], o[k]] = [o[k], o[i]]; } return o; };
     const reset = () => {
-      for (const k of LISTS) E[k].length = 0; Object.assign(g, { spells: plan.clock.map((q) => ({ ...q })), away: null, back: null, soaks: { star: 0, void: 0, core: 0, hole: 0 }, hole: null, slow: false, shift: { x: 0, z: 0, tx: 0, tz: 0, next: 0 }, keeper: undefined, seats: raid.map(() => ({ x: 0, z: 0, s: null })), homes: { x: 0, z: 0, s: null } });
+      for (const k of LISTS) E[k].length = 0; Object.assign(g, { spells: plan.clock.map((q) => ({ ...q })), away: null, back: null, soaks: { star: 0, void: 0, core: 0, hole: 0 }, hole: null, slow: false, lean: { x: 0, z: 0, tx: 0, tz: 0, next: 0 }, keeper: undefined, seats: raid.map(() => ({ x: 0, z: 0, s: null })), homes: { x: 0, z: 0, s: null } });
     };
 
     // ---- where everybody is ----
@@ -82,16 +82,16 @@ const under = (p) => REPLAY.eclipse.under(p);
     // The tanks don't leave her in a star or a void, and those who hit her go along. Not where it is all as in the log.
     const foul = (x, z, t) => E.spots.reduce((n, q) => n + Math.max(0, (q.dark ? VOIDS : E.wide(q, t) + .6) + 4.5 - Math.hypot(q.x - x, q.z - z)), 0);
     function steer(t) {
-      const q = g.shift; if (g.tank || t < 0) return; const b = F.at(boss.g, stage(t));
+      const q = g.lean; if (g.tank || t < 0) return; const b = F.at(boss.g, stage(t));
       if (!own(t) || resting(t)) q.tx = q.tz = 0; else if (t >= q.next) { q.next = t + .5; if (!foul(b.x, b.z, t)) q.tx = q.tz = 0; else if (foul(b.x + q.tx, b.z + q.tz, t) > 0) { let low = 1e9; for (let r = 0; r < 40; r += 4) for (let k = 0; k < (r ? 16 : 1); k++) { const a = k / 16 * TAU, x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r, [X, Z] = keep(x, z, 6), cost = foul(X, Z, t) * 3 + Math.hypot(X - b.x, Z - b.z) * .3 + Math.hypot(X - b.x - q.x, Z - b.z - q.z) * .3; if (cost < low) { low = cost; q.tx = X - b.x; q.tz = Z - b.z; } } } }
       const dx = q.tx - q.x, dz = q.tz - q.z, d = Math.hypot(dx, dz), k = d ? Math.min(1, 5 * (g.dt || 0) / d) : 0; q.x += dx * k; q.z += dz * k;
     }
-    const seat = (i, t) => { const p = t <= plan.end ? F.at(raid[i].g, t) : glide(g.seats[i], t, F.at(raid[i].g, stage(t)), 7), q = g.shift; if ((q.x || q.z) && /tank|melee/.test(raid[i].role)) { const b = F.at(boss.g, stage(t)), k = 1 - ease((dist(p, b) - 9) / 6); if (k > 0) { p.x += q.x * k; p.z += q.z * k; } } return p; }, home = (u, t) => (t <= plan.end ? F.at(boss.g, t) : F.at(boss.g, stage(t)));
+    const seat = (i, t) => { const p = t <= plan.end ? F.at(raid[i].g, t) : glide(g.seats[i], t, F.at(raid[i].g, stage(t)), 7), q = g.lean; if ((q.x || q.z) && /tank|melee/.test(raid[i].role)) { const b = F.at(boss.g, stage(t)), k = 1 - ease((dist(p, b) - 9) / 6); if (k > 0) { p.x += q.x * k; p.z += q.z * k; } } return p; }, home = (u, t) => (t <= plan.end ? F.at(boss.g, t) : F.at(boss.g, stage(t)));
     const resting = (t) => { const p = t % ROUND; return t > 0 && (AWAY.some(([a, b]) => p >= a && p < b) || t > ROUND && p < 157 - ROUND); };
     // For both long channels she goes to the middle, and then back to the fight.
     function where(t, p) {
       if (!g.tank && t > plan.end) { const q = glide(g.homes, t, F.at(boss.g, stage(t)), 6); p.x = q.x; p.z = q.z; }
-      if (t < 0) return p; if (!g.tank) { steer(t); p.x += g.shift.x; p.z += g.shift.z; } if (resting(t)) { if (!g.away) g.away = { t, x: (g.boss || p).x, z: (g.boss || p).z }; const k = ease((t - g.away.t) / 1); p.x = lerp(g.away.x, MID.x, k); p.z = lerp(g.away.z, MID.z, k); p.v = 0; g.back = t; return p; }
+      if (t < 0) return p; if (!g.tank) { steer(t); p.x += g.lean.x; p.z += g.lean.z; } if (resting(t)) { if (!g.away) g.away = { t, x: (g.boss || p).x, z: (g.boss || p).z }; const k = ease((t - g.away.t) / 1); p.x = lerp(g.away.x, MID.x, k); p.z = lerp(g.away.z, MID.z, k); p.v = 0; g.back = t; return p; }
       g.away = null; if (g.back && !g.tank) { const k = ease((t - g.back) / 2.5); if (k < 1) { p.x = lerp(MID.x, p.x, k); p.z = lerp(MID.z, p.z, k); } else g.back = null; }
       if (!g.tank && g.keeper >= 0 && living().includes(g.keeper) && dist(pos(g.keeper), p) < 9) { const w = pos(g.keeper), was = (g.boss || p).f; p.f = R.turn(was, Math.atan2(-(w.z - p.z), w.x - p.x), Math.min(1, (g.dt || 0) * 6)); } return p;
     }
