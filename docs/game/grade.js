@@ -144,6 +144,7 @@ G.grade = (g) => {
   X.from = () => { kept = { past, went }; };
   X.back = () => { if (kept) { past = kept.past.filter(([t]) => t < g.time()); went = [...kept.went.filter((t) => t < g.time()), g.time()].filter((t) => t > 0 && g.fighting()); } };
   X.report = () => ({ ...book.report(), past, went, events: awards.events(), named: awards.list(), handled: awards.handled(), tips: g.tank ? g.tank.tips() : [] });
+  X.handled = () => awards.handled();
   // What the coin shows, also of a fight too short for the site's own grade
   X.shown = () => (want === null || !last ? null : { letter: WDW.letter(want), score: Math.round(want), short: !!last.short });
   // What did how much, most first: [name, sum]
