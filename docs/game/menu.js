@@ -75,12 +75,14 @@ G.menu = async (load) => {
   };
   const pick = async () => {
     const mine = ++asked, k = kills[form.pull.value]; go.disabled = true; let got; try { got = k ? await G.keptPull(G.boss, k) : G.boss.practice(); } catch (e) { console.error(e); if (mine === asked && k) { form.pull.value = 'none'; return pick(); } return; }
-    if (mine !== asked) return; own = got; $('as-was').textContent = k ? 'Same as the log' : 'Practice raid'; if (form.fill.value === 'guild') await members(); if (mine === asked) people();
+    if (mine !== asked) return; own = got; $('as-was').textContent = k ? 'Same as the log' : 'Made-up raid'; if (form.fill.value === 'guild') await members(); if (mine === asked) people();
   };
   const members = async () => { if (guild) return; try { guild = await G.guildies(); } catch (e) { console.error(e); guild = { people: [] }; } if (!guild.people.length) { form.fill.value = 'log'; form.fill[1].disabled = true; form.fill[1].parentNode.title = 'No raids kept in this browser yet'; } };
   const face = async () => {
     const mine = ++asked, B = G.boss = G.BOSSES[form.boss.value] || G.BOSSES.sonya; go.disabled = true; document.title = $('title').textContent = B.name; $('place').textContent = B.raid; best(); go.textContent = B.go || 'Pull'; $('menu').dataset.boss = B.id; stage.show(B); let l = []; try { l = await G.kills(B); } catch (e) { console.error(e); } if (mine !== asked) return;
-    kills = l; form.pull.textContent = ''; kills.forEach((k, i) => form.pull.add(new Option(day(k.at), i))); form.pull.add(new Option('Practice pull', 'none')); const last = kept.pulls && kept.pulls[B.id], i = kills.findIndex((k) => k.key === last); if (last === 'none') form.pull.value = 'none'; else if (i >= 0) form.pull.value = i; await pick();
+    kills = l; form.pull.textContent = ''; const called = (k) => `${k.name}, ${new Date(k.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })}`; // two on one day get the time as well
+    kills.forEach((k, i) => { const e = new Option(kills.some((q) => q !== k && called(q) === called(k)) ? `${k.name}, ${day(k.at)}` : called(k), i); e.title = [k.name, k.guild && `<${k.guild}>`, day(k.at)].filter(Boolean).join('\n'); form.pull.add(e); });
+    const none = new Option('No log, made-up raid', 'none'); none.title = (kills.length ? '' : `None of your logs has a kill of ${B.name}.\n`) + 'The boss fights as in real logs, and the raiders are made up.'; form.pull.add(none); const last = kept.pulls && kept.pulls[B.id], i = kills.findIndex((k) => k.key === last || Math.abs(k.at - +String(last).split(':')[1]) < 60); if (last === 'none') form.pull.value = 'none'; else if (i >= 0) form.pull.value = i; await pick();
   };
 
   // Until version 89 there was one choice for both, then words instead of numbers
