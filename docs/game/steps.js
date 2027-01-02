@@ -1,11 +1,11 @@
 // How the teammates get about, for every boss: to the place the log (or the boss's file) has for them, round what is bad on the floor, to the enemy they hit with a weapon; and how they stand once they are there.
 // No search for a way: they go straight, or along the edge of what is in between. If that gets them nowhere for a second, they walk through it, as long as it is a patch that only hurts who stands in it
-// (`cross: true` in a boss's dangers(); anything else there, and what round() gives, traps above all, is never crossed).
+// (`cross: true` in a boss's dangers(); anything else there only after 5 seconds without a way), and never through what round() gives, traps above all.
 //   go(m, l, t, dt, heed, round, won) moves raider m on by one step; l = their place { x, z, f } just now. near(m, u) = enemy u is in reach of their weapon, or not far out of it. aim(m, u, t) = whom the hit meant for u really goes to, -1 = nobody, they are too far away from everyone.
 //   m.x, m.z = where they stand, m.ox, m.oz = how far from their place they want to be (a boss's file may push that), m.on = the enemy they hit, m.seat = while they go to that one by themselves, m.wade = until when they walk through patches, m.still = they have arrived.
 (function (G) {
 'use strict';
-const PI = Math.PI, AWAY = 3.5 /* yards past their reach at which a weapon no longer hits: a log's places are off by some */, KEEPS = 6 /* seconds they stay with an enemy they ran to */, LATE = .8, RUN = 7, TURNS = [0, .6, -.6, 1.05, -1.05, 1.4, -1.4], ROUND = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9].map((k) => k * PI / 9);
+const PI = Math.PI, AWAY = 3.5 /* yards past their reach at which a weapon no longer hits: a log's places are off by some */, KEEPS = 6 /* seconds they stay with an enemy they ran to */, LATE = .8 /* seconds until they run after a boss; after an add at once */, RUN = 7, TURNS = [0, .6, -.6, 1.05, -1.05, 1.4, -1.4], ROUND = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9].map((k) => k * PI / 9);
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 G.steps = (g, b, { units, raid, F }) => {
@@ -17,12 +17,12 @@ G.steps = (g, b, { units, raid, F }) => {
     return near(m, m.on) ? m.on : -1;
   }
   // Is a place free of all that is bad? Patches don't count for who is walking through them.
-  const free = (m, x, z, heed, round, wade) => !heed.some((h) => { if (!hot(h, m.i) || wade && h.cross) return false; const q = h.from ? h.from(x, z) : h.q; return Math.hypot(x - q.x, z - q.z) < h.r + .3; }) && !round.some((h) => !h.free.includes(m.i) && Math.hypot(x - h.q.x, z - h.q.z) < h.r);
+  const free = (m, x, z, heed, round, wade) => !heed.some((h) => { if (!hot(h, m.i) || wade && (h.cross || m.all)) return false; const q = h.from ? h.from(x, z) : h.q; return Math.hypot(x - q.x, z - q.z) < h.r + .3; }) && !round.some((h) => !h.free.includes(m.i) && Math.hypot(x - h.q.x, z - h.q.z) < h.r);
   const safe = (m, heed) => !heed.some((h) => { if (!hot(h, m.i) || h.from) return false; const d = Math.hypot(m.x - h.q.x, m.z - h.q.z); return d < h.r - .3; });
   // Beside the enemy they hit, when their own place is too far from it or in something bad: where they come from if it is free there, else the nearest free place round it, not in front of a boss.
   function seat(m, l, t, dt, heed, round) {
     const u = m.on, role = raid[m.i].role, on = (role === 'melee' || role === 'tank' && !g.tank) && u >= 0 && t >= 0 && t < (m.want || -9) + 3 && g.up(units[u]) && arm(u) > 0; if (!on) { m.seat = null; m.far = 0; return null; }
-    m.far = gap(m, u) > 1 ? (m.far || 0) + dt : 0; const home = gap(l, u) < (m.seat ? -.3 : 1.5) && free(m, l.x, l.z, heed, round); if (home || !m.seat && m.far < LATE) { m.seat = null; return null; }
+    m.far = gap(m, u) > 1 ? (m.far || 0) + dt : 0; const home = gap(l, u) < (m.seat ? -.3 : 1.5) && free(m, l.x, l.z, heed, round); if (home || !m.seat && m.far < (units[u].live ? .1 : LATE)) { m.seat = null; return null; }
     const s = g.state(units[u], t), put = (a, r) => ({ x: s.x + Math.cos(a) * r, z: s.z - Math.sin(a) * r }), ok = (a, r, front) => { const p = put(a, r), [x, z] = b.keep(p.x, p.z, 1.5); return (front || role === 'tank' || Math.abs(turn(a - s.f)) > 1.2) && Math.hypot(x - p.x, z - p.z) < .5 && free(m, p.x, p.z, heed, round); };
     const close = Math.max(2, arm(u) - 1.5), long = arm(u) + 2.6; /* when he stands in the middle of something bad: as far off as a weapon still hits */ let a = m.seat ? m.seat.a : Math.atan2(-(m.z - s.z), m.x - s.x), r = m.seat ? m.seat.r : close;
     if (!m.seat || m.seat.u !== u || !ok(a, r, true)) { let got; for (const [q, front] of [[close], [close, true], [long], [long, true]]) { const k = ROUND.find((k) => ok(a + k, q, front)); if (k !== undefined) { got = { a: a + k, r: q }; break; } } if (!got) { m.seat = null; return null; } ({ a, r } = got); m.best = undefined; }
@@ -31,10 +31,11 @@ G.steps = (g, b, { units, raid, F }) => {
   // Back to their place from wherever they were pushed
   function back(m, l, t, dt, heed, round) {
     const o = Math.hypot(m.ox, m.oz); if (!o) { m.best = undefined; return; } if (m.still && !m.seat && !(m.wade > t) && o < 15 && !free(m, l.x, l.z, heed, round)) return; /* no use in creeping up to it while it is bad there */ if (m.wade > t && free(m, l.x + m.ox, l.z + m.oz, heed, round) && m.waded) { m.wade = 0; m.waded = false; } const wade = m.wade > t; if (wade && !free(m, l.x + m.ox, l.z + m.oz, heed, round)) m.waded = true;
-    if (m.best === undefined || o < m.best - .3 || o > m.best + 1) { m.best = o; m.gain = t; }
+    if (!(t - m.tried < .2)) m.best = undefined; m.tried = t;
+    if (m.best === undefined || o < m.best - .3 || o > m.best + 1) { m.best = o; m.gain = t; if (!wade) m.slow = t; }
     const step = Math.min(o, (m.seat || wade ? RUN : 5) * dt), ux = -m.ox / o, uz = -m.oz / o;
     for (const k of TURNS) { if (k && o < 1) break; const a = k * (m.hand || 1), c = Math.cos(a), s = Math.sin(a), x = m.ox + (ux * c - uz * s) * step, z = m.oz + (ux * s + uz * c) * step; if (!free(m, l.x + x, l.z + z, heed, round, wade)) continue; if (k) m.hand = a < 0 ? -1 : 1; m.ox = x; m.oz = z; break; }
-    if (!wade && o > 1 && t - m.gain > 1 && free(m, l.x, l.z, heed, round)) { m.wade = t + 4; m.waded = false; m.best = undefined; } // no way round
+    if (!wade && o > 1 && t - m.gain > 1 && free(m, l.x, l.z, heed, round)) { m.all = t - m.slow > 5; m.wade = t + 4; m.waded = false; m.gain = t; } // no way round. Nor through patches for 5 seconds: through whatever it is, but for what round() gives
   }
   function go(m, l, t, dt, heed, round, won) {
     const i = m.i, was = m.seat; if (m.lure && (t > m.lure.to || m.lure.q.shut)) m.lure = null; if (m.wx === undefined) { m.wx = m.x; m.wz = m.z; } const own = won ? null : seat(m, l, t, dt, heed, round); if (own) l = own;
@@ -42,7 +43,7 @@ G.steps = (g, b, { units, raid, F }) => {
     if (m.fly) { if (t < m.fly.t + 1.2) { m.ox += m.fly.x * dt; m.oz += m.fly.z * dt; } else m.fly = null; }
     let wx = 0, wz = 0, run = false; const cx = l.x + m.ox, cz = l.z + m.oz;
     if (m.lure) { wx = m.lure.q.x - cx; wz = m.lure.q.z - cz; run = true; }
-    else for (const h of heed) { if (h.only !== undefined && h.only !== i || m.wade > t && h.cross) continue; const q = h.from ? h.from(cx, cz) : h.q; let dx = cx - q.x, dz = cz - q.z, d = Math.hypot(dx, dz); if (d < .1) { dx = Math.cos(i * 2.4); dz = Math.sin(i * 2.4); d = 1; } if (h.bad.includes(i)) { if (!h.cross /* one that lasts just doesn't bother them */ && d > h.r * .45 && d < 40) { wx -= dx / d; wz -= dz / d; run = true; } } else if (d < h.r) { const e = b.edge(cx, cz); dx /= d; dz /= d; const k = e ? dx * e[0] + dz * e[1] : 0; if (k > 0) { /* along the wall, not into it */ dx -= e[0] * k; dz -= e[1] * k; if (Math.hypot(dx, dz) < .3) { const side = m.fled && t < m.fled.t + .3 ? m.fled.z * e[0] - m.fled.x * e[1] < 0 ? -1 : 1 : i % 2 ? 1 : -1; dx -= e[1] * side; dz += e[0] * side; } } wx += dx; wz += dz; run = true; } }
+    else for (const h of heed) { if (h.only !== undefined && h.only !== i || m.wade > t && (h.cross || m.all)) continue; const q = h.from ? h.from(cx, cz) : h.q; let dx = cx - q.x, dz = cz - q.z, d = Math.hypot(dx, dz); if (d < .1) { dx = Math.cos(i * 2.4); dz = Math.sin(i * 2.4); d = 1; } if (h.bad.includes(i)) { if (!h.cross /* one that lasts just doesn't bother them */ && d > h.r * .45 && d < 40) { wx -= dx / d; wz -= dz / d; run = true; } } else if (d < h.r) { const e = b.edge(cx, cz); dx /= d; dz /= d; const k = e ? dx * e[0] + dz * e[1] : 0; if (k > 0) { /* along the wall, not into it */ dx -= e[0] * k; dz -= e[1] * k; if (Math.hypot(dx, dz) < .3) { const side = m.fled && t < m.fled.t + .3 ? m.fled.z * e[0] - m.fled.x * e[1] < 0 ? -1 : 1 : i % 2 ? 1 : -1; dx -= e[1] * side; dz += e[0] * side; } } wx += dx; wz += dz; run = true; } }
     if (run) {
       // Between two bad things they keep the way they have taken, or they would run to and fro.
       let n = Math.hypot(wx, wz) || 1; wx /= n; wz /= n; if (!m.lure) { if (m.fled && t < m.fled.t + .3) { wx += m.fled.x * .8; wz += m.fled.z * .8; n = Math.hypot(wx, wz) || 1; wx /= n; wz /= n; } m.fled = { t, x: wx, z: wz }; } const v = m.lure ? Math.min(m.lure.v || 8, n / (dt || 1)) : 8 /* an errand ends at its place, not past it */; m.ox += wx * v * dt; m.oz += wz * v * dt; m.best = undefined;

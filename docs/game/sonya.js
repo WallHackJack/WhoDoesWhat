@@ -171,7 +171,7 @@ const BLAST = 10, POOL = 7.25 /* 5.8 in the logs; the player wanted them a quart
       return [x, z];
     }
     // Teammates go round the traps, and one who lands on one all the same is held like the player.
-    const round = (t) => set(t + .8).map((q) => ({ q, r: 2.4, free: q.free || [] })), stepped = (m, t) => { if (flawless || m.fly || m.root > t) return; const q = set(t).find((q) => !(q.free && q.free.includes(m.i)) && near(m, q, 1.3)); if (q) snap(q, m, t); };
+    const round = (t) => [...new Set([...set(t), ...set(t + .8)])] /* those still up, and those about to come up */.map((q) => ({ q, r: 2.4, free: q.free || [] })), stepped = (m, t) => { if (flawless || m.fly || m.root > t) return; const q = set(t).find((q) => !(q.free && q.free.includes(m.i)) && near(m, q, 1.3)); if (q) snap(q, m, t); };
     return { reset, where, tick, dangers, round, stepped, keep, night, away: (t) => !!night(t), up: (u, t) => u.name !== 'Guardian Effigy' && t < gone, minor: (u) => u.name === 'Spirit of Vengeance', takes: (u) => (u === 0 && avatar && g.t > avatar.from && g.t < gone ? .01 : 1), drag: () => null,
       edge: (x, z) => { const c = Math.hypot(x - MX, z - MZ); return c > 42 ? [(x - MX) / c, (z - MZ) / c] : null; },
       ill: (i, t) => (i === me ? [] : (g.calls.some((q) => q.set && q.who === i && t < q.e) ? [1310753] : []).concat(night(t) ? [603] : [])), lit: (t) => new Set(g.calls.filter((q) => q.set && t < q.e).map((q) => q.who)),
