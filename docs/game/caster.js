@@ -51,7 +51,7 @@ G.caster = (g, s, rules) => {
       const gone = c && rules.still && rules.still(c); if (c && c.a.foe && !g.up(g.F.units[c.foe])) stop('Your target is gone'); else if (gone) stop(gone);
       else if (c && c.channel) { while (P.casting === c && c.n < c.ticks && t >= c.from + (c.n + 1) * c.every - .001 && c.from + (c.n + 1) * c.every <= c.to + .02) { c.n++; const foe = P.foe; P.foe = c.foe; P.drew = false; P.lent = c.lent; if (c.a.tick) c.a.tick(g, c.n, c); P.lent = undefined; if (P.drew && !c.drawn) { c.drawn = true; G.ascend(P); } P.foe = foe; } if (P.casting === c && t >= c.to) { end(c, ''); g.spans.push({ name: c.name, from: c.from, to: t, channel: true }); } }
       else if (c && t >= c.to) {
-        const no = g.cost(c.a) > P[g.kind(c.a)] ? `Not enough ${g.kind(c.a)}` : ''; if (no) { stop(no); g.error = { s: no, at: performance.now() }; }
+        const no = g.cost(c.a) > P[g.kind(c.a)] ? `Not enough ${g.kind(c.a)}` : ''; if (no) { stop(no); g.error = { s: no, cost: g.cost(c.a), at: performance.now() }; }
         else { end(c, ''); g.casted = c; g.spans.push({ name: c.name, from: c.from, to: t, channel: false }); const foe = P.foe; P.foe = c.foe; g.fire(c.a, c.on, false); if (foe !== c.foe && foe >= 0) P.foe = foe; g.act(); }
       }
       if (rules.tick) rules.tick(t, dt);

@@ -17,7 +17,7 @@ G.sim = (plan, how) => {
   // When the fight is on and for how long. Against a boss it runs from 0 to its end; where one fight comes after another on the same clock (dummies.js) the boss's file puts its own in, and g.zero is when this one began.
   g.zero = 0; g.fighting = () => g.t >= 0; g.time = () => (g.over === 'won' ? g.won : g.t); g.begin = () => { g.t = 0; };
   let hitAt = 0;
-  const say = (s) => { g.error = { s, at: performance.now() }; }, went = (name, no) => { if (no) for (let i = g.went.length - 1; i >= 0; i--) { const q = g.went[i]; if (q.name !== name) continue; if (!q.no || g.now - q.at > 4) break; q.no = no; q.at = q.again = g.now; return; } /* failing again shakes the crossed-out icon already there */ g.went.push({ name, no, at: g.now }); if (g.went.length > 8) g.went.shift(); }, alive = (i) => !g.mates[i].dead, tell = (o) => { o.at = g.now; g.floats.push(o); if (g.floats.length > 80) g.floats.shift(); if (o.mate !== undefined && o.n > 0 && !o.heal && !g.H) hear('struck', { i: o.mate, n: o.n, name: o.name }); /* a raider was hit: tally.js */ };
+  const say = (s, cost) => { g.error = { s, cost, at: performance.now() }; }, went = (name, no) => { if (no) for (let i = g.went.length - 1; i >= 0; i--) { const q = g.went[i]; if (q.name !== name) continue; if (!q.no || g.now - q.at > 4) break; q.no = no; q.at = q.again = g.now; return; } /* failing again shakes the crossed-out icon already there */ g.went.push({ name, no, at: g.now }); if (g.went.length > 8) g.went.shift(); }, alive = (i) => !g.mates[i].dead, tell = (o) => { o.at = g.now; g.floats.push(o); if (g.floats.length > 80) g.floats.shift(); if (o.mate !== undefined && o.n > 0 && !o.heal && !g.H) hear('struck', { i: o.mate, n: o.n, name: o.name }); /* a raider was hit: tally.js */ };
   const pos = (i) => (i === me ? g.P : g.mates[i]);
   // Who has the boss, for every boss's file. With a tank to play that is tank.js' to say, else it is the log's first tank who lives.
   g.tank = null; g.tanks = () => raid.map((_, i) => i).filter((i) => raid[i].role === 'tank' && (i === me ? !g.P.dead : !g.mates[i].dead)); g.holder = (u) => (g.tank ? g.tank.holder(u) : g.threat ? g.threat.holder() : g.tanks()[0] ?? -1); g.base = (t, u = 0) => (g.tank ? g.tank.base(u, t) : F.at(units[u].g, t));
@@ -117,7 +117,7 @@ G.sim = (plan, how) => {
   // on = the raider it is for (a heal), if the one who presses says so
   g.press = (name, on) => {
     const a = G.ABILITIES[name], P = g.P; if (!a || g.over) return; const no = g.why(a, on);
-    if (no) { if (no === ' ' && Math.max(P.gcd, P.busy || 0) - g.t < .5) { g.queued = { name, on, t: g.t }; return; } const why = no === ' ' ? 'Ability is not ready yet' : no; say(why); went(name, why); return; }
+    if (no) { if (no === ' ' && Math.max(P.gcd, P.busy || 0) - g.t < .5) { g.queued = { name, on, t: g.t }; return; } const why = no === ' ' ? 'Ability is not ready yet' : no; say(why, g.cost(a)); went(name, why); return; }
     went(name, false); const early = (a.foe && !a.hush || b.starts && b.starts(a)) && !g.fighting(); if (early) g.begin(); // opening on her starts the fight
     if (a.bare) return void a.use(g); if (s.press && s.press(a, on)) return; g.fire(a, on);
   };
