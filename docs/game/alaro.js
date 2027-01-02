@@ -29,7 +29,7 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
 (G.BOSSES = G.BOSSES || {}).alaro = {
   tank: { blows: { [ELDER]: { every: 1.9, get n() { return 3793 * hard.armor; } }, [HUNT[0]]: { every: 2, n: 2950 }, [HUNT[1]]: { every: 2, n: 2950 }, [GUARD]: { every: 2, n: 675, own: true }, [TALON]: { every: 2.2, n: 925, own: true }, [CLAW]: { every: 2.2, n: 2600, own: true } }, heal: 1.25, magic: /Moonfire|Lunar|Lucent|Bloom|Wither|Enfeeble|Cyclon|Thorns|Debilitate/ },
   enc: ENC, id: 'alaro', name: "The Restoration of Ala'ro", raid: 'Hyjal Summit', files: [], reach: 8, first: 2, pair: true, start: 9, dist: 21, plain: /^Ala'ro$/,
-  from: { Glaive: 'a Huntress', 'Lucent Beam': 'a Huntress', 'Lunar Rage': 'a Huntress', Berserk: CLAW, Debilitate: ELDER },
+  from: { Glaive: 'a Huntress', 'Lucent Beam': 'a Huntress', 'Lunar Rage': 'a Huntress', Berserk: CLAW, Debilitate: ELDER, [GUARD]: GUARD, [TALON]: TALON, [CLAW]: CLAW },
   colors: { 'Lucent Beam': '#bfe2ff', 'Lunar Rage': '#7fb4ff', Cyclone: '#b9f0d8', 'Prismatic Affliction': '#ff8ad0', Debilitate: '#a03cff' },
   art: { 'Lunar Rage': 1300821, 'Lucent Beam': 1300821, Glaive: 1288471, Moonfire: 9835, Crystallize: 1315286, 'Cyclonic Winds': 1289941, Cyclone: 1289941, Bloom: 1328622, Wither: 1288560, Enfeeble: 1288558, Debilitate: 1307882, 'Prismatic Affliction': 1286043 },
   // For healers (healing.js): all of it is the game's own. Nobody gets out of the first ones; the rest they can run from.
@@ -81,7 +81,7 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
     // For a healer it is real; else a teammate shows it, and can fall of it only where mistakes are made at random (wrong() in sim.js)
     const hit = (i, n, by, big) => { if (i === me) return wound(n, by, big); if (g.H) return g.H.hurt(i, n, by); const m = g.mates[i]; if (m.dead) return; if (big || n > 900) tell({ mate: i, n: Math.round(n), name: by, big: true }); m.hurt = Math.min(g.flawless ? .5 : .75, m.hurt + n / raid[i].max * (role(i) === 'tank' ? .35 : .6)); };
     const slay = (i, by) => { if (i === me) return wound(1e6, by, true); if (g.H) return g.H.hurt(i, 1e6, by); const m = g.mates[i]; if (!m.dead) { m.dead = { t: g.t, kept: true }; tell({ mate: i, word: 'Dead', name: by, big: true }); } };
-    const blow = (u, i, n, by = 'Melee') => { // a weapon: armor, and a quarter of them miss a tank
+    const blow = (u, i, n, by = i === me && u.live && !g.tank ? u.name : 'Melee') => { // a weapon: armor, and a quarter of them miss a tank. What an add does to the player goes by the add's name (avoid.js)
       if (i === me && g.tank) return g.tank.hit(u.i, n, by); if (i !== me && role(i) === 'tank') { if (luck() > .25) hit(i, n * .4, by); return; } if (i === me && luck() < (g.P.buffs.Evasion ? .75 : .08)) return tell({ me: true, word: 'Dodge', name: by }); hit(i, n * soak(), by, true); };
 
     // ---- who has whom ----
