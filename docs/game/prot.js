@@ -32,16 +32,20 @@ const OWN = {
 const LESS = { 'Heroic Strike': 3, Cleave: 3, Execute: 3, Overpower: 3, Rend: 3, Hamstring: 3, 'Sunder Armor': 3, Pummel: 3, 'Shield Slam': 3, Revenge: 3, 'Mocking Blow': 3, 'Thunder Clap': 3, 'Shield Bash': 3, 'Concussion Blow': 3, Whirlwind: 3, 'Challenging Shout': 3 };
 const A = {}; for (const [n, a] of Object.entries({ ...W, ...OWN })) A[n] = { ...a, ...(a.cost && { cost: Math.max(0, a.cost - (LESS[n] || 0)) }), ...(n === 'Shield Wall' && { cd: 240 }) };
 const WATCH = [['Bloodrage', 'Taunt', 'Shield Block', 'Shield Slam', 'Revenge', 'Thunder Clap', 'Last Stand', 'Shield Wall'], ['Challenging Shout', 'Battle Shout', 'Demoralizing Shout', 'Sunder Armor', 'Greater Stoneshield Potion', "Blackhand's Breadth", 'Cannonball Runner', 'Enrage', 'Juju Flurry', 'Concussion Blow']];
-// Ours, as Fury's are laid out: what is pressed most on the side buttons, the shield and Taunt round W, what saves him on the numbers.
+// Ours, as Fury's are laid out: what is pressed most on the side buttons, the shield, Taunt and Sunder Armor round W, what saves him on the numbers, and what takes him out of Defensive Stance with the rare things.
 const BARS = [
-  [BATTLE, 's-KeyQ'], ['Berserker Stance', 's-KeyE'], ['Shield Bash', 's-KeyR'], [DEF, 's-KeyF'], ['Major Healthstone', 's-Digit1'], ['Healing Potion', 's-Digit2'], ['Greater Stoneshield Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Recklessness', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['Execute', 's-WU'], ['Goblin Sapper Charge', 'WU'],
-  ['Shield Block', 'KeyQ'], ['Taunt', 'KeyE'], ['Heroic Strike', 'KeyR'], ['Cleave', 'KeyF'], ['Last Stand', 'Digit1'], ['Shield Wall', 'Digit2'], ['Bloodrage', 'Digit3'], ['Berserker Rage', 'Digit4'], ['Mocking Blow', 's-M5'], ['Shield Slam', 'M5'], ['Charge', 's-M3'], ['Heroic Strike', 'M3'],
-  ['Thunder Clap', 'KeyZ'], ['Concussion Blow', 's-KeyZ'], ['Sunder Armor', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Demoralizing Shout', 'KeyV'], ['Battle Shout', 's-KeyV'], ['Rend', 'KeyB'], ['Challenging Shout', 's-KeyB'], ['Intercept', 's-M4'], ['Revenge', 'M4'], ['Shadowmeld', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
-  ['Mighty Rage Potion', ''], ['Greater Shadow Protection Potion', ''], ['Major Frenzy Potion', ''], ['Overpower', ''], ['Retaliation', ''], ['', ''], ['', ''], ['', ''],
+  ['Thunder Clap', 's-KeyQ'], ['Mocking Blow', 's-KeyE'], ['Shield Bash', 's-KeyR'], ['Cleave', 's-KeyF'], ['Major Healthstone', 's-Digit1'], ['Healing Potion', 's-Digit2'], ['Greater Stoneshield Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Challenging Shout', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['', 's-WU'], ['Goblin Sapper Charge', 'WU'],
+  ['Shield Block', 'KeyQ'], ['Taunt', 'KeyE'], ['Heroic Strike', 'KeyR'], ['Sunder Armor', 'KeyF'], ['Last Stand', 'Digit1'], ['Shield Wall', 'Digit2'], ['Bloodrage', 'Digit3'], ["Elune's Light", 'Digit4'], ['Berserker Rage', 's-M5'], ['Shield Slam', 'M5'], ['Charge', 's-M3'], ['Heroic Strike', 'M3'],
+  ['Concussion Blow', 'KeyZ'], ['Overpower', 's-KeyZ'], ['Rend', 'KeyC'], ['', 's-KeyC'], ['Demoralizing Shout', 'KeyV'], ['Battle Shout', 's-KeyV'], ['Shadowmeld', 'KeyB'], ['Retaliation', 's-KeyB'], ['Intercept', 's-M4'], ['Revenge', 'M4'], ['', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
+  ['Mighty Rage Potion', ''], ['Greater Shadow Protection Potion', ''], ['Major Frenzy Potion', ''], ['', ''], ['', ''], ['', ''], ['', ''], ['', ''],
+  ['Execute', 'KeyX'], ['Recklessness', 's-KeyX'],
 ];
+// As in fury.js; '' = one of the buttons over the bars.
+const MOVED = [["Elune's Light", 'KeyX', ''], ['Mocking Blow', 's-M5', 's-KeyE'], ['Cleave', 'KeyF', 's-KeyF'], ['Sunder Armor', 'KeyC', 'KeyF'], ['Thunder Clap', 'KeyZ', 's-KeyQ'], ['Berserker Rage', 'Digit4', 's-M5'], ["Elune's Light", '', 'Digit4'], ['Execute', 's-WU', 'KeyX'], ['Recklessness', 'Digit5', 's-KeyX'], ['Challenging Shout', 's-KeyB', 'Digit5'],
+  ['Retaliation', '', 's-KeyB'], ['Concussion Blow', 's-KeyZ', 'KeyZ'], ['Overpower', '', 's-KeyZ'], ['Rend', 'KeyB', 'KeyC'], ['Shadowmeld', 's-WD', 'KeyB']];
 G.SPECS.prot = {
   id: 'prot', cls: 'Warrior', spec: 'Protection', role: 'tank', body: 'plate', race: 'Night Elf', hp: 9600, gcd: 1.5, power: 'rage', powers: { rage: { max: 100, start: 0, label: 'Rage' } },
-  abilities: A, bars: BARS, big: ['Greater Stoneshield Potion', "Blackhand's Breadth", 'Cannonball Runner'], watch: WATCH, files: ['blows.js'], called: { 'Mighty Rage Potion': 'Mighty Rage' }, pics: { 'Windfury Totem': 10610 }, woes: { Taunt: 'No taunt' },
+  abilities: A, bars: BARS, gone: G.STANCES, moved: MOVED, big: ['Greater Stoneshield Potion', "Blackhand's Breadth", 'Cannonball Runner'], watch: WATCH, files: ['blows.js'], called: { 'Mighty Rage Potion': 'Mighty Rage' }, pics: { 'Windfury Totem': 10610 }, woes: { Taunt: 'No taunt' },
   dots: [['sunder', 11597], ['demo', 11556], ['clap', 11581], ['rend', 1777]],
   ready: (P) => [P.lost && ['He is after someone else', 'Taunt', '#ff4a3a', null], P.revenge && ['Revenge', 'Revenge', '#ffb14a', P.revenge], ...G.warriorReady(P).filter((q) => q[1] !== 'Overpower' || P.stance === BATTLE)].filter(Boolean),
   grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [[13965, 0, 0, 0]], wounds: { rend: 'Rend', sunder: 'Sunder Armor', demo: 'Demoralizing Shout', clap: 'Thunder Clap' } },

@@ -12,7 +12,7 @@ const RAGE = 3.46, HURT = .0123; // and this for each point of a spell's damage 
 const WEAPON = /^(Melee|Forceful Kick|Fan of Knives|Furious Smash|Crystal Breaker)$/; // hits with a weapon or a fist
 const LEAST = .2, EXECUTE = (extra) => (600 + 15 * extra) * .78; // 600 and 15 for each point of rage left, less the boss's armor
 
-// Beside what specs.js says of an ability: stance: the ones it can be used in. next: goes off with the next main hand swing. low: only under 20% health. near: not closer than this many yards.
+// Beside what specs.js says of an ability: stance: the ones it can be used in; pressed in another one it changes to one of them first, as the usual macros do, so no bar has buttons for stances. next: goes off with the next main hand swing. low: only under 20% health. near: not closer than this many yards.
 G.WARRIOR = {
   'Heroic Strike': { art: 11567, cost: 15, foe: 1, gcd: false, next: 1, hit: 363, says: 'Next melee', lit: (P) => P.blow === 'Heroic Strike' },
   'Cleave': { art: 20569, cost: 20, foe: 1, gcd: false, next: 1, hit: 290, two: 1, says: 'Next melee', lit: (P) => P.blow === 'Cleave' },
@@ -72,6 +72,8 @@ G.warrior = (g, T, { deal, miss, units, raid, me }) => {
   W.sunder = () => { hate('Sunder Armor', g.P.foe); const w = g.wounds[g.P.foe]; g.act(); w.sunder = { from: g.t, to: g.t + 30, n: Math.min(5, (w.sunder ? w.sunder.n : 0) + 1) }; };
   // A stance is a buff without an end, as in a log. It keeps 10 rage and what Improved Tactical Mastery adds.
   W.stand = (s) => { const P = g.P; for (const n of G.STANCES) delete P.buffs[n]; g.buff(P.stance = s, 1e9); P.rage = Math.min(P.rage, 10 + T.keep); };
+  // The stance an ability has to change to first, or '': the spec's usual one if it goes there.
+  const turn = (a) => { const home = T.stance || BERSERKER; return !a.stance || a.stance.includes(g.P.stance) ? '' : a.stance.includes(home) ? home : a.stance[0]; };
   // Charge and Intercept: straight at them until in reach
   W.dash = () => { const P = g.P, o = g.state(units[P.foe], g.t), dx = P.x - o.x, dz = P.z - o.z, d = Math.hypot(dx, dz) || 1, r = Math.min(d, G.boss.reach - 1.5); P.run = { x: o.x + dx / d * r, z: o.z + dz / d * r, v: 28 }; };
 
@@ -92,12 +94,15 @@ G.warrior = (g, T, { deal, miss, units, raid, me }) => {
     speed: () => (on('Bloodthirst') ? 1.1 : 1), fearless: () => on('Berserker Rage'),
     // Beyond target, range, cooldown and rage
     why(a) {
-      const P = g.P, u = P.foe; if (a.stance && !a.stance.includes(P.stance)) return `Must be in ${a.stance.map((s) => s.replace(' Stance', '')).join(' or ')} Stance`; if (G.STANCES.includes(a.name) && P.stance === a.name) return 'You are in it already';
-      if (a.opener && g.fighting()) return "You can't do that while in combat"; if (a.dodged && !P.dodged) return 'Only after your target dodges'; if (a.needs) { const no = a.needs(P, g); if (no) return no; } if (u < 0 || !up(u)) return ''; if (a.low && g.life(units[u]) > LEAST) return 'Only below 20% health'; return a.near && g.far(u) < a.near + G.boss.reach - 5 ? 'Target too close' : '';
+      const P = g.P, u = P.foe; if (G.STANCES.includes(a.name) && P.stance === a.name) return 'You are in it already';
+      if (a.opener && g.fighting()) return "You can't do that while in combat"; if (a.dodged && !P.dodged) return 'Only after your target dodges'; if (a.needs) { const no = a.needs(P, g); if (no) return no; }
+      // stances have a second of cooldown among themselves: the last half of it the press waits
+      const wait = turn(a) && g.left(turn(a)); if (wait > 0) return wait < .5 ? ' ' : 'Stance is not ready yet'; if (u < 0 || !up(u)) return ''; if (a.low && g.life(units[u]) > LEAST) return 'Only below 20% health'; return a.near && g.far(u) < a.near + G.boss.reach - 5 ? 'Target too close' : '';
     },
-    look(a) { const no = this.why(a); return !no || G.STANCES.includes(a.name) ? '' : /close/.test(no) ? 'far' : 'no'; },
+    look(a) { const no = this.why(a); return !no || no === ' ' || /^Stance/.test(no) || G.STANCES.includes(a.name) ? '' : /close/.test(no) ? 'far' : 'no'; },
+    // First the stance, which costs the rage it can't keep: if too little is left the stance is changed and the ability wants another press.
     // Heroic Strike and Cleave wait for the next swing. Pressed again they go on waiting (sim.js); the other one takes their place.
-    press(a) { if (!a.next) return false; const P = g.P; P.blow = a.name; if (g.t >= 0) P.auto = true; return true; },
+    press(a) { const to = turn(a); if (to) { g.fire(G.ABILITIES[to]); if (g.P.rage < g.cost(a)) { g.error = { s: 'Not enough rage left after changing stance', cost: g.cost(a), at: performance.now() }; return true; } } if (!a.next) return false; const P = g.P; P.blow = a.name; if (g.t >= 0) P.auto = true; return true; },
     // What a hit on the player does and gives. Plate takes more off a weapon's hit than the leather these were measured on (a guess).
     guard(n, by) {
       const P = g.P, blade = WEAPON.test(by); n *= (blade && !T.plate ? .78 : 1) * (P.stance === BERSERKER ? 1.1 : P.stance === DEFENSIVE ? .9 : 1) * (on('Death Wish') ? 1.05 : 1) * (on('Recklessness') ? 1.2 : 1);
