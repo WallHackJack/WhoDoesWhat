@@ -90,7 +90,7 @@ G.even = (P, hits, enc, { me, parse, pool, len, gone }) => {
     let sum = 0; end = 0; for (const h of hits) { if (h[0] > len) break; if (h[1] !== me) sum += h[2] * by[h[1]]; if (sum + you * h[0] >= pool) { end = h[0]; break; } }
     if (!end) end = len + Math.max(0, pool - sum - you * len) / (sum / len + you); T = (T + Math.max(60, Math.min(len, end))) / 2;
   }
-  const out = times(hits, by), all = out.reduce((s, h) => s + (h[1] !== me && h[0] <= len ? h[2] : 0), 0); return { hits: out, end, alone: Math.max(len, len * pool / (all || 1)) };
+  const out = times(hits, by), all = out.reduce((s, h) => s + (h[1] !== me && h[0] <= len ? h[2] : 0), 0); return { hits: out, by, end, alone: Math.max(len, len * pool / (all || 1)) };
 };
 // When raider i is dead in the pull; who is when it ends stays so
 G.gone = (P, lives) => P.raid.map((r) => (lives ? [] : (r.dead || []).map((d) => [d[0], d[1] >= P.len - 1 ? 1e9 : d[1]])));

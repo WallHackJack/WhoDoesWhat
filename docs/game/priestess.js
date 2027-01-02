@@ -67,10 +67,10 @@ const under = (p) => REPLAY.eclipse.under(p);
     return /^$/;
   },
 
-  sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, any, flawless, random }) {
-    const R = REPLAY, { cl, ease, lerp } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], calm = flawless || random, all = raid.map((_, i) => i), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .8 + Math.random() * .2, tankish = (i) => raid[i].role === 'tank', made = raid.some((r) => r.made);
+  sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, any }) {
+    const R = REPLAY, { cl, ease, lerp } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], all = raid.map((_, i) => i), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .8 + Math.random() * .2, tankish = (i) => raid[i].role === 'tank', made = raid.some((r) => r.made);
     const N = nums(), EXPULSION = N.out, E = R.eclipse, LISTS = ['spots', 'marks', 'fires', 'bursts', 'vents', 'drops'];
-    const own = (t) => calm || made || t > plan.end; // the others go by what is right here, not by where the log has them
+    const own = (t) => g.calm || made || t > plan.end; // the others go by what is right here, not by where the log has them
     const mixed = (l) => { const o = l.slice(); for (let i = o.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [o[i], o[k]] = [o[k], o[i]]; } return o; };
     const reset = () => {
       for (const k of LISTS) E[k].length = 0; Object.assign(g, { spells: plan.clock.map((q) => ({ ...q })), away: null, back: null, soaks: { star: 0, void: 0, core: 0, hole: 0 }, hole: null, slow: false, open: false, lap: -1, nook: {}, at: [], lean: { x: 0, z: 0, tx: 0, tz: 0, next: 0 }, keeper: undefined, seats: raid.map(() => ({ x: 0, z: 0, s: null })), homes: { x: 0, z: 0, s: null } });
@@ -127,7 +127,7 @@ const under = (p) => REPLAY.eclipse.under(p);
     }
 
     // ---- harm ----
-    const struck = (i, n, by, big = true) => { const k = n * soak(); if (i === me) return wound(k, by, big, !big); const m = g.mates[i]; if (m.dead) return; if (g.H) return g.H.hurt(i, k, by); tell({ mate: i, n: Math.round(k), name: by, big }); if (!tankish(i)) m.hurt = Math.min(flawless ? .6 : random ? .97 : .4, m.hurt + k * (big ? 1 : .6) / raid[i].max); };
+    const struck = (i, n, by, big = true) => { const k = n * soak(); if (i === me) return wound(k, by, big, !big); const m = g.mates[i]; if (m.dead) return; if (g.H) return g.H.hurt(i, k, by); tell({ mate: i, n: Math.round(k), name: by, big }); if (!tankish(i)) m.hurt = Math.min(g.flawless ? .6 : g.random ? .97 : .4, m.hurt + k * (big ? 1 : .6) / raid[i].max); };
     const alone = (i, r) => !living().some((k) => k !== i && dist(pos(k), pos(i)) < r);
     // The player is on it: somebody with a dispel can take it off sooner (a priest's own, priest.js)
     const gone = (i, name) => (i === me ? !g.P.ills[name] : !!g.H && !g.on[i][name]);
@@ -154,17 +154,17 @@ const under = (p) => REPLAY.eclipse.under(p);
 
     // ---- Lunar and Umbral Mark ----
     function marks(q, t) {
-      const dark = q.n === MARK[1] ? 1 : 0, MANY = Math.max(2, Math.round(raid.length * N.many[dark] / 20)), l = living().filter((i) => !tankish(i)), rest = mixed(g.targets(10).filter((i) => i !== me && !tankish(i))), log = !random && q.log.filter((w) => l.includes(w.i)); let got = log && log.length ? log.map((w) => w.i) : rest.slice(0, MANY); for (const i of rest) if (N !== NOW && got.length < MANY && !got.includes(i)) got.push(i);
+      const dark = q.n === MARK[1] ? 1 : 0, MANY = Math.max(2, Math.round(raid.length * N.many[dark] / 20)), l = living().filter((i) => !tankish(i)), rest = mixed(g.targets(10).filter((i) => i !== me && !tankish(i))), log = !g.random && q.log.filter((w) => l.includes(w.i)); let got = log && log.length ? log.map((w) => w.i) : rest.slice(0, MANY); for (const i of rest) if (N !== NOW && got.length < MANY && !got.includes(i)) got.push(i);
       if (l.includes(me) && !got.includes(me) && !g.lucky && Math.random() < (log && log.length ? YOU * .7 : YOU)) { if (got.length >= MANY) got[0] = me; else got.push(me); }
       for (const i of got) {
         const w = { who: i, from: t, to: 1e9, dark, name: q.n, ...(dark ? E.VIOLET : E.BLUE), n: 0 }; E.marks.push(w); const len = log && log.find((o) => o.i === i);
-        if (i === me) { g.P.ills[q.n] = { from: t, to: 1e9 /* until it is dispelled */, next: t + EVERY[dark], every: EVERY[dark], n: N.sum[dark] * .9, art: G.BOSSES.priestess.art[q.n], magic: 1 }; tell({ me: true, word: dark ? 'Mark: to the edge' : 'Mark: run out', name: '', big: true }); w.late = t + (calm ? LONG : 3.5 + Math.random() * 3.5); g.asked(q.n, { to: t + 12, ok: () => (w.spot ? dist(w.spot, w.her) > (dark ? 15 : 9) && !w.hit : null) }); }
+        if (i === me) { g.P.ills[q.n] = { from: t, to: 1e9 /* until it is dispelled */, next: t + EVERY[dark], every: EVERY[dark], n: N.sum[dark] * .9, art: G.BOSSES.priestess.art[q.n], magic: 1 }; tell({ me: true, word: dark ? 'Mark: to the edge' : 'Mark: run out', name: '', big: true }); w.late = t + (g.calm ? LONG : 3.5 + Math.random() * 3.5); g.asked(q.n, { to: t + 12, ok: () => (w.spot ? dist(w.spot, w.her) > (dark ? 15 : 9) && !w.hit : null) }); }
         else { if (g.H) g.H.aura(i, q.n, 1e9, { art: G.BOSSES.priestess.art[q.n], bad: 1, magic: 1, every: EVERY[dark], tick: (k) => g.H.hurt(k, N.sum[dark] * soak(), q.n) }); if (own(t) || !len) { w.q = dump(i, dark); w.late = t + LONG; g.mates[i].lure = { q: w.q, to: t + LONG + .2 }; } else w.late = t + Math.max(1.5, Math.min(12, len.len)); }
       }
     }
     function marked(w, t) {
       const p = pos(w.who), dead = !living().includes(w.who), age = t - w.from; if (!g.H && w.who !== me && !dead && age > (w.n + 1) * EVERY[w.dark]) { w.n++; struck(w.who, N.sum[w.dark], w.name, false); }
-      const ready = w.who === me ? calm && age > 2.5 && dist(p, g.boss) > (w.dark ? 19 : 13) && alone(me, w.dark ? 9 : 5) : w.q && age > 2 && dist(p, w.q) < 1.6; if (!(dead || gone(w.who, w.name) || t >= w.late || ready)) return;
+      const ready = w.who === me ? g.calm && age > 2.5 && dist(p, g.boss) > (w.dark ? 19 : 13) && alone(me, w.dark ? 9 : 5) : w.q && age > 2 && dist(p, w.q) < 1.6; if (!(dead || gone(w.who, w.name) || t >= w.late || ready)) return;
       w.to = t; lift(w.who, w.name); if (g.mates[w.who] && g.mates[w.who].lure && g.mates[w.who].lure.q === w.q) g.mates[w.who].lure = null;
       w.spot = { t, x: p.x, z: p.z, dark: !!w.dark, i: E.spots.length, of: w.who }; w.her = { x: g.boss.x, z: g.boss.z }; w.hit = living().some((i) => i !== w.who && dist(pos(i), p) < (w.dark ? 7 : 2.5)); E.spots.push(w.spot); if (w.dark && w.who === me) g.soaks.void = t + 1.5;
     }
@@ -172,7 +172,7 @@ const under = (p) => REPLAY.eclipse.under(p);
     // ---- Lunar and Umbral Fire ----
     const burning = () => E.fires.find((f) => f.to > g.t);
     function fire(q, t) {
-      const dark = q.n === FIRE[1] ? 1 : 0, l = living(), i = q.who = g.tank ? g.holder(0) : l.includes(g.keeper) ? g.keeper : g.tanks()[0]; if (i === undefined || i < 0 || !l.includes(i)) return; const other = l.find((k) => k !== i && tankish(k)), log = !calm && !made && i !== me && q.log.find((w) => w.i === i);
+      const dark = q.n === FIRE[1] ? 1 : 0, l = living(), i = q.who = g.tank ? g.holder(0) : l.includes(g.keeper) ? g.keeper : g.tanks()[0]; if (i === undefined || i < 0 || !l.includes(i)) return; const other = l.find((k) => k !== i && tankish(k)), log = !g.calm && !made && i !== me && q.log.find((w) => w.i === i);
       const f = { who: i, from: t, to: 1e9, dark, name: q.n, other, next: t + 4 }; E.fires.push(f); struck(i, N.fire[dark], q.n);
       if (i === me) { g.P.ills[q.n] = { from: t, to: t + 20, art: 9835, magic: 1, long: 20 }; f.late = t + (other === undefined ? 3 : 9); tell({ me: true, word: other === undefined ? 'You burn' : 'You burn: run out', name: '', big: true }); if (other !== undefined) { g.tank.lose(0); g.tank.give(0, other, 6); } g.asked(q.n, { to: t + 11, ok: () => (f.burst === undefined ? null : f.burst < 1 && !f.vented) }); }
       else {
@@ -193,7 +193,7 @@ const under = (p) => REPLAY.eclipse.under(p);
     }
     // The others walk to the nearest spot where no star comes down
     function dodge(q, t) {
-      if (!own(t)) return; q.react = q.react.filter((w) => { if (t < w.t) return true; const m = g.mates[w.i]; if (m.dead || m.lure || m.root > t) return false; if (random && !flawless && Math.random() < .1) { q.stay.push(w.i); return false; }
+      if (!own(t)) return; q.react = q.react.filter((w) => { if (t < w.t) return true; const m = g.mates[w.i]; if (m.dead || m.lure || m.root > t) return false; if (g.random && !g.flawless && Math.random() < .1) { q.stay.push(w.i); return false; }
         const free = (x, z) => q.stars.every((s) => Math.hypot(s.x - x, s.z - z) > LAND + .6) && E.spots.every((s) => Math.hypot(s.x - x, s.z - z) > (s.dark ? VOIDS : E.wide(s, t)) + .5); if (free(m.x, m.z)) return false;
         for (let r = 1.5; r < 18; r += 1.5) for (let k = 0; k < 16; k++) { const a = (k + w.i * 5) / 16 * TAU, [x, z] = keep(m.x + Math.cos(a) * r, m.z + Math.sin(a) * r, 1.5); if (free(x, z) && !blocked(m, { x, z })) { m.lure = { q: { x, z }, to: q.t + 3.1 }; return false; } } return false; });
     }

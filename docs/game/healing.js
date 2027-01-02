@@ -20,15 +20,19 @@ const FIT = 650;
 // A tank who is alone by choice saves themselves with a cooldown of their own: under this much health, for so many seconds, this much of every hit is left, and again after so long (once a fight, that is).
 const WALL = { under: .35, len: 10, left: .4, every: 300, names: { Warrior: 'Shield Wall', Druid: 'Barkskin', Paladin: 'Divine Protection' } };
 G.healing = (g, s, rules, plain) => {
-  const { raid, me, plan, flawless, roll } = s, P = () => g.P, S = plan.names || [], LIVE = typeof G.boss.live === 'function' ? G.boss.live(flawless || s.random) : G.boss.live, AVOID = G.boss.avoid, healers = raid.map((_, i) => i).filter((i) => raid[i].role === 'healer' && i !== me), H = g.H = {}, worn = G.gear.by(g.how);
-  const rows = (plan.hurt || []).filter((r) => r[2] > 0 && r[1] !== me && !(LIVE && LIVE.test(S[r[3]])) && !(flawless && AVOID && AVOID.test(S[r[3]]))).sort((a, b) => a[0] - b[0]);
+  const { raid, me, plan, roll } = s, P = () => g.P, S = plan.names || [], AVOID = G.boss.avoid, SURE = G.boss.sure /* what the game aims itself, but nobody gets out of */, held = (i) => raid[i].role === 'tank', healers = raid.map((_, i) => i).filter((i) => raid[i].role === 'healer' && i !== me), H = g.H = {}, worn = G.gear.by(g.how);
+  // What goes by how the raid plays (g.flawless, g.random), which can be changed in the middle of a fight: H.settle works it out again
+  let rows = [], each = 0, fit = 1;
+  const settle = () => {
+  const LIVE = typeof G.boss.live === 'function' ? G.boss.live(g.calm) : G.boss.live; rows = (plan.hurt || []).filter((r) => r[2] > 0 && r[1] !== me && !(LIVE && LIVE.test(S[r[3]])) && !(g.flawless && AVOID && AVOID.test(S[r[3]]))).sort((a, b) => a[0] - b[0]);
   // What the fight does to the raid in a second, and what each of the others can give for it
-  const LEN = plan.len || 1, SURE = G.boss.sure /* what the game aims itself, but nobody gets out of */, real = (flawless ? SURE ? plan.hurt.filter((r) => SURE.test(S[r[3]])).concat(rows) : rows : plan.hurt || []).filter((r) => r[0] < LEN && r[1] !== me), held = (i) => raid[i].role === 'tank', sum = (f) => real.reduce((n, r) => n + (f(r[1]) ? r[2] : 0), 0) / LEN;
-  const MORE = G.boss.unseen || {} /* what the game does a second that no row tells of */, tanks = Math.max(1, sum(held) + (MORE.tanks || 0)), rest = sum((i) => !held(i)) + (MORE.rest || 0), fit = Math.min(1, FIT * Math.max(2, plan.had || 2) / (tanks + rest)), share = (tanks + rest) / (healers.length + 1) * fit * SPARE * Math.max(1, 1 / (plan.thin || 1)) /* more healers than the log had can do more than it took then */, each = plain ? MOST : Math.min(MOST, share); g.need = { tanks, rest, each, fit };
+  const LEN = plan.len || 1, real = (g.flawless ? SURE ? plan.hurt.filter((r) => SURE.test(S[r[3]])).concat(rows) : rows : plan.hurt || []).filter((r) => r[0] < LEN && r[1] !== me), sum = (f) => real.reduce((n, r) => n + (f(r[1]) ? r[2] : 0), 0) / LEN;
+  const MORE = G.boss.unseen || {} /* what the game does a second that no row tells of */, tanks = Math.max(1, sum(held) + (MORE.tanks || 0)), rest = sum((i) => !held(i)) + (MORE.rest || 0); fit = Math.min(1, FIT * Math.max(2, plan.had || 2) / (tanks + rest)); const share = (tanks + rest) / (healers.length + 1) * fit * SPARE * Math.max(1, 1 / (plan.thin || 1)) /* more healers than the log had can do more than it took then */; each = plain ? MOST : Math.min(MOST, share); g.need = { tanks, rest, each, fit };
+  };
   // own: what falls on whoever has the boss: his blows, and whatever hit tanks nine times out of ten
   const on = {}; for (const r of plan.hurt || []) { const q = on[S[r[3]]] = on[S[r[3]]] || [0, 0]; q[0] += r[2]; if (held(r[1])) q[1] += r[2]; }
   const own = new Set(['Melee', ...Object.entries(G.boss.tank && G.boss.tank.slams || {}).map(([k, q]) => q.name || k), ...Object.keys(on).filter((k) => on[k][1] > on[k][0] * .9)]), LOCK = raid.some((r) => r.cls === 'Warlock');
-  let at = 0, busy = [], sample = 0, cared = 0;
+  let at = 0, busy = [], sample = 0, cared = 0; settle(); H.settle = () => { settle(); at = rows.findIndex((r) => r[0] > g.t); if (at < 0) at = rows.length; };
   // What the others did for themselves in the log (a bear's Frenzied Regeneration, a warlock's Drain Life), they do here
   const care = (plan.heals || []).filter((r) => r[1] === r[2] && r[1] !== me && raid[r[1]].role !== 'healer' && r[3] > 0).sort((a, b) => a[0] - b[0]);
   const max = H.max = (i) => (i === me ? P().max : raid[i].max), dead = H.dead = (i) => (i === me ? !!P().dead || P().spared > g.t : !!g.mates[i].dead), place = (i) => (i === me ? P() : g.mates[i]), apart = (a, b) => { const p = place(a), q = place(b); return Math.hypot(p.x - q.x, p.z - q.z); };

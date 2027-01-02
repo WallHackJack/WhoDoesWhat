@@ -64,13 +64,13 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
     return /^(Gruesome Wail|Mournful Blow|Beseech the Mists|Writhing Agony|Renewing Fog|Summon .*)$/;
   },
 
-  sim(g, { wound, wrong, thrown, living, pos, tell, any, flawless, random }) {
-    const R = REPLAY, { F, plan, me } = g, { units, raid } = F, boss = units[0], horrors = units.filter((u) => u.live), kin = units.filter((u) => u.name === KIN), led = G.spec.role === 'tank', away = random || led || plan.loose; // away: the log doesn't say where the Horrors come up and who goes for them
+  sim(g, { wound, wrong, thrown, living, pos, tell, any }) {
+    const R = REPLAY, { F, plan, me } = g, { units, raid } = F, boss = units[0], horrors = units.filter((u) => u.live), kin = units.filter((u) => u.name === KIN), led = G.spec.role === 'tank', away = () => g.random || led || plan.loose; // away: the log doesn't say where the Horrors come up and who goes for them
     if (g.how.tanks === 1) kin.slice(1).forEach((u) => { u.hide = true; });
     const up = () => horrors.filter((u) => g.up(u)), dps = (i) => /melee|ranged/.test(raid[i].role), tanks = () => living().filter((i) => raid[i].role === 'tank'), resist = () => .86 + Math.random() * .14, skin = (i) => SKIN[raid[i].body] || 1;
     const reset = () => { Object.assign(g, { mists: plan.mists.map((q) => ({ ...q })), wails: plan.wails.map((q) => ({ ...q })), blows: plan.blows.map((q) => ({ ...q })), pulses: [], loose: null, healed: 0 }); for (const u of horrors) { u.found = 0; u.crew = []; u.mend = -9; u.next = 1e9; } };
     // Real harm to a teammate if a healer plays, else what shows on their bar
-    const struck = (i, n, by, big) => { if (i === me) return wound(n, by, big); const m = g.mates[i]; if (m.dead) return; if (g.H) return g.H.hurt(i, n, by); if (big) tell({ mate: i, n: Math.round(n), name: by }); if (raid[i].role !== 'tank') m.hurt = Math.min(flawless ? .6 : random ? .97 : .4, m.hurt + n / raid[i].max); };
+    const struck = (i, n, by, big) => { if (i === me) return wound(n, by, big); const m = g.mates[i]; if (m.dead) return; if (g.H) return g.H.hurt(i, n, by); if (big) tell({ mate: i, n: Math.round(n), name: by }); if (raid[i].role !== 'tank') m.hurt = Math.min(g.flawless ? .6 : g.random ? .97 : .4, m.hurt + n / raid[i].max); };
 
     // ---- the Horrors ----
     // Somewhere out of sight. The tank drags him off soon after, so with the log's way it is a place he is far from by then; a player who tanks has to see to that alone.
@@ -79,10 +79,10 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
       for (let k = 0; k < 60; k++) { const a = Math.random() * TAU, r = goes ? 21 + Math.random() * 7.5 : NEAR + 2.5 + Math.random() * 16, x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r, [X, Z] = keep(x, z, 8); if (Math.hypot(X - x, Z - z) > .1) continue; const hid = Math.min(0, dist(g.P, { x, z }) - SEE - 2) * .5, score = Math.min(0, ...(goes ? path.slice(4) : path).map((p) => dist(p, { x, z }) - NEAR - 2)) + hid; if (score > top) { top = score; best = { x, z }; } if (score === 0) break; }
       if (!best) { const [x, z] = keep(b.x * -.5, b.z * -.5, 8); best = { x, z }; } return best; };
     const rise = (q, t) => {
-      const u = horrors.find((w) => !g.up(w) && (w.from > 1e8 || t > w.dies + 1.8)); if (!u) return; const p = !away && q.spot || lie(t); g.spawn(u, { x: p.x, z: p.z, f: Math.atan2(-(g.boss.z - p.z), g.boss.x - p.x) });
-      Object.assign(u, { found: 0, mine: false, mend: -9, healAt: t + 1, next: t + 3, late: t + (flawless ? 3.5 : 5 + Math.random() * 1.5), crew: away ? living().filter((i) => i !== me && dps(i)).filter((_, k) => k % 2 === 0) : q.crew, gone: { x: p.x, z: p.z } }); u.acts.push({ act: 'agony', t, to: t + 400 });
+      const u = horrors.find((w) => !g.up(w) && (w.from > 1e8 || t > w.dies + 1.8)); if (!u) return; const p = !away() && q.spot || lie(t); g.spawn(u, { x: p.x, z: p.z, f: Math.atan2(-(g.boss.z - p.z), g.boss.x - p.x) });
+      Object.assign(u, { found: 0, mine: false, mend: -9, healAt: t + 1, next: t + 3, late: t + (g.flawless ? 3.5 : 5 + Math.random() * 1.5), crew: away() ? living().filter((i) => i !== me && dps(i)).filter((_, k) => k % 2 === 0) : q.crew, gone: { x: p.x, z: p.z } }); u.acts.push({ act: 'agony', t, to: t + 400 });
       if (!g.P.dead) { g.asked(HORROR, { to: t + 12, one: true, by: [], ok: () => (u.mine ? true : null) }); if (led) g.asked(MEND, { to: t + 11, one: true, by: [], ok: () => (!g.up(u) ? null : dist(g.boss, u.spot) > NEAR) }); }
-      if (away) u.crew.forEach((i, k) => { const m = g.mates[i], a = Math.atan2(m.z - p.z, m.x - p.x) + (k - u.crew.length / 2) * .35, r = m.melee ? 4 : 15, [x, z] = keep(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 2); m.lure = { q: { x, z, shut: false }, to: t + 60, v: 7.5 }; u.posts = u.posts || []; u.posts.push(m.lure.q); });
+      if (away()) u.crew.forEach((i, k) => { const m = g.mates[i], a = Math.atan2(m.z - p.z, m.x - p.x) + (k - u.crew.length / 2) * .35, r = m.melee ? 4 : 15, [x, z] = keep(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 2); m.lure = { q: { x, z, shut: false }, to: t + 60, v: 7.5 }; u.posts = u.posts || []; u.posts.push(m.lure.q); });
     };
     const found = (u, t, i) => { u.found = t; u.by = i; u.mine = i === me; tell(i === me ? { me: true, word: 'You found it', name: HORROR, big: true } : { mate: i, word: 'Here!', name: HORROR }); };
     function hunt(t) {
@@ -115,7 +115,7 @@ const pond = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hyp
       if (d > 5) { const k = Math.min(1, 8 * dt / d); [b.x, b.z] = keep(b.x + (p.x - b.x) * k, b.z + (p.z - b.z) * k, 1); b.v = 8; b.d += 8 * dt; } b.f = R.turn(b.f, Math.atan2(-(p.z - b.z), p.x - b.x), Math.min(1, dt * 8));
       if (d < 8 && t >= b.next) { b.next = t + 2.4; boss.acts.push({ act: Math.random() < .5 ? 'swipeL' : 'swipeR', t }); const n = 2500 * (.9 + Math.random() * .2); if (who === me) wound(n, 'Melee', true); else if (g.H) g.H.hurt(who, n, 'Melee'); else { const m = g.mates[who]; tell({ mate: who, n: Math.round(n), name: 'Melee', big: true }); m.hurt += .4; if (m.hurt >= 1) m.dead = { t, kept: true }; } }
     }
-    const where = (t, p) => { if (g.tank) return p; const l = g.loose; if (l) return Object.assign(p, { x: l.x, z: l.z, f: l.f, v: l.v, d: l.d }); if (away && t > 0) { const i = g.tanks()[0]; if (i !== undefined && !busy(t) && dist(pos(i), p) > 1) { const a = Math.atan2(-(pos(i).z - p.z), pos(i).x - p.x); p.f = g.boss ? R.turn(g.boss.f, a, Math.min(1, (g.dt || 0) * 5)) : a; } } return p; };
+    const where = (t, p) => { if (g.tank) return p; const l = g.loose; if (l) return Object.assign(p, { x: l.x, z: l.z, f: l.f, v: l.v, d: l.d }); if (away() && t > 0) { const i = g.tanks()[0]; if (i !== undefined && !busy(t) && dist(pos(i), p) > 1) { const a = Math.atan2(-(pos(i).z - p.z), pos(i).x - p.x); p.f = g.boss ? R.turn(g.boss.f, a, Math.min(1, (g.dt || 0) * 5)) : a; } } return p; };
     function tick(t) { if (t < 0) return; hunt(t); shout(t); rage(t); }
 
     // ---- whom the raid hits ----

@@ -56,7 +56,7 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
     this.unseen = { tanks: 900, rest: 300 + 38 * n }; return /./;
   },
 
-  sim(g, { wound, wrong, living, pos, tell, any, flawless, random }) {
+  sim(g, { wound, wrong, living, pos, tell, any }) {
     const R = REPLAY, { cl, ease } = R, { F, plan, me } = g, { units, raid } = F, L = parts(), [elder, aela, syla] = units, girls = [aela, syla], of = (n) => units.filter((u) => u.live && u.name === n), guards = of(GUARD), talons = of(TALON), claws = of(CLAW), adds = [...guards, ...talons, ...claws], up = (l) => l.filter((u) => g.up(u)), bear = units[L.BEAR], luck = Math.random, N = raid.length, many = (n) => Math.max(1, Math.round(n * N / 20));
     const role = (i) => raid[i].role, soft = () => living().filter((i) => role(i) !== 'tank'), soak = () => .72 + luck() * .16, seen = (i) => i !== me || !g.P.stealth, GUEST = -2, roots = raid.map((_, i) => i); let seat = [], due = [];
     const tanks = () => living().filter((i) => role(i) === 'tank' && (i !== me || !!g.tank)), heals = () => living().filter((i) => role(i) === 'healer');
@@ -79,7 +79,7 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
 
     // ---- what is done to a raider ----
     // For a healer it is real; else a teammate shows it, and can fall of it only where mistakes are made at random (wrong() in sim.js)
-    const hit = (i, n, by, big) => { if (i === me) return wound(n, by, big); if (g.H) return g.H.hurt(i, n, by); const m = g.mates[i]; if (m.dead) return; if (big || n > 900) tell({ mate: i, n: Math.round(n), name: by, big: true }); m.hurt = Math.min(flawless ? .5 : .75, m.hurt + n / raid[i].max * (role(i) === 'tank' ? .35 : .6)); };
+    const hit = (i, n, by, big) => { if (i === me) return wound(n, by, big); if (g.H) return g.H.hurt(i, n, by); const m = g.mates[i]; if (m.dead) return; if (big || n > 900) tell({ mate: i, n: Math.round(n), name: by, big: true }); m.hurt = Math.min(g.flawless ? .5 : .75, m.hurt + n / raid[i].max * (role(i) === 'tank' ? .35 : .6)); };
     const slay = (i, by) => { if (i === me) return wound(1e6, by, true); if (g.H) return g.H.hurt(i, 1e6, by); const m = g.mates[i]; if (!m.dead) { m.dead = { t: g.t, kept: true }; tell({ mate: i, word: 'Dead', name: by, big: true }); } };
     const blow = (u, i, n, by = 'Melee') => { // a weapon: armor, and a quarter of them miss a tank
       if (i === me && g.tank) return g.tank.hit(u.i, n, by); if (i !== me && role(i) === 'tank') { if (luck() > .25) hit(i, n * .4, by); return; } if (i === me && luck() < (g.P.buffs.Evasion ? .75 : .08)) return tell({ me: true, word: 'Dodge', name: by }); hit(i, n * soak(), by, true); };
@@ -97,7 +97,7 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
       for (const u of girls) {
         const i = u.i; if (g.felled[i]) continue; if (t > 3 && g.dealt[i] >= plan.pool[i]) { fall(u, t); continue; } const h = holder(u), s = u.spot, still = busy(u, t);
         if (!g.tank && h >= 0) { if (still) s.v = 0; else walk(u, pos(h), 7.5, 3.6); if (!still && t >= due[i] && dist(pos(h), s) < 6) { due[i] = t + 1.9 + luck() * .2; act(u, { act: luck() < .5 ? 'swing' : 'swing2', t }); blow(u, h, 2950 * near30()); } }
-        if (!g.raged[i] && g.life(u) <= .5 && !L.beams.some((q) => q.u === i && t < q.t)) { g.raged[i] = t; const q = { u: i, s: t, t: t + 5, to: t + 20, next: t + 5, bad: flawless ? [] : soft().filter((k) => k !== me && luck() < .09) }; L.rages.push(q); act(u, { act: 'gather', t, to: t + 5 }); act(u, { act: 'rage', t: t + 5, to: t + 20 }); tell({ u: i, word: 'Lunar Rage', name: '' }); if (dist(g.P, s) < RAGE + 3) g.asked('Lunar Rage', { to: t + 7.2 }); }
+        if (!g.raged[i] && g.life(u) <= .5 && !L.beams.some((q) => q.u === i && t < q.t)) { g.raged[i] = t; const q = { u: i, s: t, t: t + 5, to: t + 20, next: t + 5, bad: g.flawless ? [] : soft().filter((k) => k !== me && luck() < .09) }; L.rages.push(q); act(u, { act: 'gather', t, to: t + 5 }); act(u, { act: 'rage', t: t + 5, to: t + 20 }); tell({ u: i, word: 'Lunar Rage', name: '' }); if (dist(g.P, s) < RAGE + 3) g.asked('Lunar Rage', { to: t + 7.2 }); }
         const r = raging(u, t); if (r) { if (t >= r.next) { const first = r.next === r.t; r.next += 1; if (first) g.shake = { at: g.now, k: .7 }; for (const k of living()) if (dist(pos(k), s) < RAGE) { const n = (first ? 3637 : 2600) * soak(); if (k === me) wound(n, 'Lunar Rage', true); else if (g.H) g.H.hurt(k, n, 'Lunar Rage'); else wrong(k, n / raid[k].max, 'Lunar Rage'); } } continue; }
         // a glaive at whoever has her, and on to those who stand near
         if (t >= g.throws[i] && h >= 0 && dist(pos(h), s) < 30 && !still) { g.throws[i] = t + 2.1 + luck() * .9; const way = [{ who: -1 - i, t }, { who: h, t: t + .25 + dist(pos(h), s) / 40 }], l = g.targets(); for (let k = 0; k < (N > 14 ? 2 : 1); k++) { const at = pos(way.at(-1).who), next = l.filter((j) => !way.some((w) => w.who === j) && dist(pos(j), at) < 9); if (!next.length) break; const j = any(next); way.push({ who: j, t: way.at(-1).t + .35 }); } L.glaives.push({ u: i, t, way, end: way.at(-1).t }); act(u, { act: 'hurl', t }); way.slice(1).forEach((w) => g.hits.push({ ...w, n: 1250 * near30(), by: 'Glaive', u })); }
@@ -145,7 +145,7 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
     }
     function prism(t) {
       ILLS.forEach((o) => { for (const i of take(g.targets().filter((k) => o.kind !== 'poison' || !L.sick.some((q) => q.who === k && q.from === t)), many(4))) {
-        const cure = living().some((k) => k !== me && o.by.test(raid[k].cls) && role(k) !== 'tank') ? t + 2.5 + luck() * (flawless ? 2.5 : 5) : 1e9; L.sick.push({ who: i, from: t, to: t + o.len, c: o.c, o, cure }); curse(i, o.name, { len: o.len, every: o.name === 'Bloom' ? 1 : 0, n: 625, art: o.art, kind: o.kind }); if (o.name === 'Enfeeble') L.sick.at(-1).ends = t + o.len; } });
+        const cure = living().some((k) => k !== me && o.by.test(raid[k].cls) && role(k) !== 'tank') ? t + 2.5 + luck() * (g.flawless ? 2.5 : 5) : 1e9; L.sick.push({ who: i, from: t, to: t + o.len, c: o.c, o, cure }); curse(i, o.name, { len: o.len, every: o.name === 'Bloom' ? 1 : 0, n: 625, art: o.art, kind: o.kind }); if (o.name === 'Enfeeble') L.sick.at(-1).ends = t + o.len; } });
     }
     const has = (q) => (q.who === me ? !!g.P.ills[q.o.name] : !g.H || !!(g.on[q.who] || {})[q.o.name]);
     const cured = (q) => { q.to = g.t; if (q.who === me) delete g.P.ills[q.o.name]; else if (g.H) g.H.off(q.who, q.o.name); };
@@ -180,9 +180,9 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
     }
     // The Druid of the Claw runs after one raider. Whoever it is keeps away from it: a wide ring round the middle
     function claw(u, t, l, lost) {
-      const mad = t >= u.rage && t < u.rage + 10; if (mad && !u.mad) { u.mad = 1; L.mad.push({ who: -1 - u.i, from: t, to: t + 10 }); act(u, { act: 'roar', t: t + .3 }); tell({ u: u.i, word: 'Berserk', name: '' }); const can = l.filter((i) => i !== me && /Rogue|Warrior|Paladin|Druid/.test(raid[i].cls) && dist(pos(i), u.spot) < 15); if (can.length && luck() < (flawless ? .75 : .4)) { u.stun = t + .8 + 3.2; u.dazed++; tell({ u: u.i, word: 'Stunned', name: 'Stun' }); } }
+      const mad = t >= u.rage && t < u.rage + 10; if (mad && !u.mad) { u.mad = 1; L.mad.push({ who: -1 - u.i, from: t, to: t + 10 }); act(u, { act: 'roar', t: t + .3 }); tell({ u: u.i, word: 'Berserk', name: '' }); const can = l.filter((i) => i !== me && /Rogue|Warrior|Paladin|Druid/.test(raid[i].cls) && dist(pos(i), u.spot) < 15); if (can.length && luck() < (g.flawless ? .75 : .4)) { u.stun = t + .8 + 3.2; u.dazed++; tell({ u: u.i, word: 'Stunned', name: 'Stun' }); } }
       if (lost(u)) { const s = soft().filter(seen); u.who = s.length ? nearest(s, u.spot) : any(l); if (u.who === me) after(u); }
-      const p = pos(u.who), d = walk(u, p, mad ? 6.3 : 5.6, 2.8); if (d < 4.4 && t >= u.next) { u.next = t + 2.2; act(u, { act: 'clawR', t }); if (mad) { if (u.who === me) g.tank ? g.tank.hit(u.i, 42976, 'Berserk') : wound(42976 * soak(), 'Berserk', true); else if (!flawless || g.H) slay(u.who, 'Berserk'); } else blow(u, u.who, 2600); } else if (d >= 4.4) u.next = Math.max(u.next, t + .45);
+      const p = pos(u.who), d = walk(u, p, mad ? 6.3 : 5.6, 2.8); if (d < 4.4 && t >= u.next) { u.next = t + 2.2; act(u, { act: 'clawR', t }); if (mad) { if (u.who === me) g.tank ? g.tank.hit(u.i, 42976, 'Berserk') : wound(42976 * soak(), 'Berserk', true); else if (!g.flawless || g.H) slay(u.who, 'Berserk'); } else blow(u, u.who, 2600); } else if (d >= 4.4) u.next = Math.max(u.next, t + .45);
       if (u.who !== me && g.mates[u.who].root < t) { const m = g.mates[u.who], c = MID, a = turnTo(c, m); if (d < 15) { const at = (k) => ({ x: c.x + Math.cos(a + k) * 21, z: c.z - Math.sin(a + k) * 21 }); if (!u.ring) u.ring = dist(at(.5), u.spot) > dist(at(-.5), u.spot) ? 1 : -1; const q = at(u.ring * .5), [x, z] = keep(q.x, q.z, 2); m.lure = { q: { x, z }, to: t + .3 }; } }
     }
     const stop = (u) => { if (u.cast) u.cast = null; if (u.drain) { u.drain.to = g.t; u.drain = null; u.acts = u.acts.filter((a) => a.act !== 'channel'); } u.next = Math.max(u.next, g.t + 1); };

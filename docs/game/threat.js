@@ -17,7 +17,7 @@ const OWN = { Rogue: ['Feint', 10], Hunter: ['Feign Death', 30], Priest: ['Fade'
 const TOOLS = { Warrior: [['Taunt', 8, 30], ['Mocking Blow', 120, 12], ['Challenging Shout', 600, 18]], Druid: [['Growl', 10, 30], ['Challenging Roar', 600, 18]], Paladin: [['Hand of Reckoning', 8, 30], ['Righteous Defense', 15, 40]] };
 const SWING = 2000, EVERY = 2, RUN = 12, NEAR = 8.5, TIRED = 7; // TIRED: so long without any of those, and the tank has him back by hitting him
 
-G.threat = (g, { wound, wrong, living, pos, tell, flawless, keep, busy, main }) => {
+G.threat = (g, { wound, wrong, living, pos, tell, keep, busy, main }) => {
   const { me, F } = g, raid = F.raid, tanks = raid.map((r, i) => i).filter((i) => raid[i].role === 'tank'), T = { who: -1 }, far = (i) => Math.hypot(pos(i).x - g.boss.x, pos(i).z - g.boss.z), rnd = (a, b) => a + Math.random() * (b - a);
   let q, has, at, used, pressed, struck; // at: where he is while he isn't on the log's way
   T.reset = () => { q = null; has = -1; at = null; used = {}; pressed = null; T.who = -1; };
@@ -31,7 +31,7 @@ G.threat = (g, { wound, wrong, living, pos, tell, flawless, keep, busy, main }) 
   function go(i) {
     T.who = i; q.hits = 0; q.next = Math.max(q.next, g.t + 1); q.slip = null; if (i < 0) return;
     if (i === me) { tell({ me: true, word: 'He is after you', name: 'Threat', big: true }); const n = struck = { n: 0 }; g.asked('Aggro', { to: g.t + 6, one: true, ok: () => n.n < 2 }); }
-    else { const o = own(i); if (o && free(i, o[0]) && (flawless || Math.random() < .5)) q.slip = g.t + rnd(.5, 1.3); tell({ mate: i, word: 'Aggro', name: 'Threat' }); }
+    else { const o = own(i); if (o && free(i, o[0]) && (g.flawless || Math.random() < .5)) q.slip = g.t + rnd(.5, 1.3); tell({ mate: i, word: 'Aggro', name: 'Threat' }); }
   }
   function slip(i, name) {
     const ok = Math.random() < SLIP[name], say = (word) => tell(i === me ? { me: true, word, name, big: true } : { mate: i, word, name }); if (!ok) { say(`${name} failed`); return; } say(name); const k = pick(i); if (k >= 0) go(k); else if (i === me) back(); }
@@ -40,7 +40,7 @@ G.threat = (g, { wound, wrong, living, pos, tell, flawless, keep, busy, main }) 
   T.lose = (from, { prey = -1, room = 99 } = {}) => {
     if (g.tank) { g.tank.lose(0); return; } const t = g.t, was = T.holder(), l = living().filter((i) => tanks.includes(i)); q = { t, next: t + rnd(1.2, 2.4), room, was, ready: {} };
     // the one who has just been thrown needs a moment longer than the other
-    for (const i of l) q.ready[i] = t + (flawless ? rnd(.9, 2.2) : rnd(.9, 3.4)) + (i === from && l.length > 1 ? 1.6 : 0);
+    for (const i of l) q.ready[i] = t + (g.flawless ? rnd(.9, 2.2) : rnd(.9, 3.4)) + (i === from && l.length > 1 ? 1.6 : 0);
     if (prey < 0 || !living().includes(prey) || tanks.includes(prey)) prey = pick(); if (prey === me && pressed && t - pressed.t < BEFORE && Math.random() < SLIP[pressed.name]) { tell({ me: true, word: pressed.name, name: pressed.name }); prey = pick(me); } go(prey);
   };
   // The tank who had him takes him back from the other one once their own taunt is ready, so that they don't both carry wounds.

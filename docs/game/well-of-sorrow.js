@@ -9,9 +9,11 @@
 // Out of guides (Warcraft Tavern, Conquest Capped, Method, warcraft.wiki.gg), as the log doesn't show it: whoever has been washed can't get it again for 30 seconds; a puddle is for one raider only; it reaches 8 yards; under 30% nobody bothers to wash any more (here under 20%, as the fight lasts longer);
 //   Violent Swell, when nobody is near enough for its fists: 937 Frost on everybody, over and over. Berserk at 5:00: two and a half times as fast.
 // Guesses: that a puddle dries up with the one it washes, that one has to stand in it for almost a second (so that one at the player's feet can still be left), how fast Tears run (6 yards a second), how long the tanks take to pick them up, what comes after the log's end (it all goes on at the same pace), when teammates wash (18 to 20 stacks if they know better, as guides say, later if not), and that the player has had it by the second time.
+// Before the nerfs (Dec 10, 15 and 16): FIRST, out of one wipe on opening night, Dec 9 (2:13, 71% left). 1,052,623 health, a stack of Power Overwhelming 52, Merciless Flood 1,800 to 1,950, Violent Swell 1,115, Tears 13,887 health and 1,570 a swing, the Well's own blows a third harder, Berserk a minute sooner (Blizzard's notes). Times and Hydraulic Press were as now.
 (function (G) {
 'use strict';
-const PI = Math.PI, TAU = PI * 2, ENC = 3483, HP = 842098, HOME = [-4.3, 11.6], MID = [-4, 10.2], PO = 'Power Overwhelming', TEAR = 'Corrupted Tear', NEAR = 8, WIDE = 5, LAST = 21, STACK = 3, SOAK = .8, SAFE = 30, REACH = 13, BERSERK = 300, FAR = 40, YOU = .3; // YOU: how often a Tear goes for the player first
+const PI = Math.PI, TAU = PI * 2, ENC = 3483, HOME = [-4.3, 11.6], MID = [-4, 10.2], PO = 'Power Overwhelming', TEAR = 'Corrupted Tear', NEAR = 8, WIDE = 5, LAST = 21, STACK = 3, SOAK = .8, SAFE = 30, REACH = 13, FAR = 40, YOU = .3; // YOU: how often a Tear goes for the player first
+const NOW = { max: 842098, tear: 9999, stack: 28, flood: [1330, 120], swell: 937, bite: [1170, 690], berserk: 300, blow: 1, adds: 7e4 }, FIRST = { max: 1052623, tear: 13887, stack: 52, flood: [1800, 150], swell: 1115, bite: [1570, 925], berserk: 240, blow: 1.33, adds: 9.7e4 }, nums = () => (G.boss && G.boss.early ? FIRST : NOW);
 // Of the pond, as in replay/fights/well-of-sorrow/fight.js: its rim and its water
 const RIM = [[-12.1,5.1],[-11.2,2.3],[-9.5,1.6],[-7.9,1.6],[-5.7,2.4],[-2.0,1.4],[0.0,3.2],[3.0,3.4],[4.5,5.6],[4.2,7.4],[4.0,11.1],[3.2,14.1],[2.2,16.7],[0.5,17.9],[-3.5,17.9],[-3.5,18.9],[-4.9,19.5],[-9.8,17.6],[-11.8,17.4],[-12.9,16.8],[-14.6,12.8],[-13.4,8.9]], POND = [[-9.5,9.4],[-9.7,10.1],[-9.7,10.9],[-9.6,11.7],[-9.5,12.5],[-9.3,13.4],[-8.7,14.1],[-8.1,14.7],[-7.2,14.9],[-6.4,15.0],[-5.6,15.1],[-4.8,15.2],[-4.1,15.3],[-3.3,15.3],[-2.5,15.3],[-1.7,15.2],[-1.0,14.8],[-0.2,14.4],[0.1,13.6],[0.4,12.9],[0.8,12.2],[1.1,11.6],[1.4,10.9],[1.7,10.2],[1.7,9.4],[1.7,8.7],[1.7,7.9],[1.7,7.0],[1.3,6.3],[0.7,5.7],[0.2,5.1],[-0.7,5.0],[-1.5,4.9],[-2.2,4.9],[-2.9,5.0],[-3.5,5.1],[-4.1,5.2],[-4.6,5.2],[-5.2,5.2],[-5.8,5.2],[-6.5,5.1],[-7.4,5.1],[-7.8,5.7],[-8.2,6.2],[-8.6,6.8],[-8.8,7.4],[-9.0,8.1],[-9.3,8.7]];
 const round = (l) => Array.from({ length: 120 }, (_, k) => { const a = k / 120 * TAU, dx = Math.cos(a), dz = Math.sin(a); let m = 0; l.forEach((p, i) => { const q = l[(i + 1) % l.length], x = p[0] - MID[0], z = p[1] - MID[1], ex = q[0] - p[0], ez = q[1] - p[1], D = dx * ez - dz * ex; if (Math.abs(D) < 1e-9) return; const t = (x * ez - z * ex) / D, u = (x * dz - z * dx) / D; if (t > 0 && u >= 0 && u <= 1) m = Math.max(m, t); }); return m; });
@@ -41,16 +43,17 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
     const cast = (n, len, l) => l.forEach((t) => casts.push([t - len, 'start', n, 0, null], [t, 'done', n, 0, null])); cast(PO, 3, [14, 45.2, 75.6, 106]); cast('Merciless Flood', 2, [22.7, 51.5, 79.5, 108.7]); for (const t of [30.4, 71.4, 111.6]) casts.push([t, 'done', 'Summon Tears', 0, null]); casts.sort((a, b) => a[0] - b[0]);
     for (let t = 2; t < LEN; t += 2) if (R.hash(t * 1.7) > .25) hurt.push([t, 0, 850 + Math.round(450 * R.hash(t)), 0, 0, 0]); for (const t of [18.3, 37.4, 53.2, 76.3, 94.5, 112.8, 131.1]) hurt.push([t, 0, 2600, spell('Hydraulic Press'), 0, 0]);
     // Only for how much healing it needs: the game picks anew
-    for (const t of [22.7, 51.5, 79.5, 108.7]) G.CREW.forEach((_, i) => hurt.push([t + i * .01, i, 1230, spell('Merciless Flood'), 0, 0])); [14, 45.2, 75.6, 106].forEach((t, k) => { for (let j = 0; j < 3; j++) { const i = (k * 3 + j) % 9 + 1; for (let n = 1; n <= 20 && t + n * 3 < LEN; n++) hurt.push([t + n * 3, i, Math.round(28 * n * .9), spell(PO), 0, 0]); } });
-    return { id: 'well-of-sorrow', name: 'Well of Sorrow', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Well of Sorrow', max: HP, from: 0, to: LEN, died: true, at: [[-1, ...put(...HOME), 1.5, 1], [LEN, ...put(...HOME), 1.5, 1]] }], raid, spells: S, hits, heals: [], hurt: hurt.sort((a, b) => a[0] - b[0]), casts, summons: [], chase: [], press: [], power: [], auras };
+    for (const t of [22.7, 51.5, 79.5, 108.7]) G.CREW.forEach((_, i) => hurt.push([t + i * .01, i, 1230, spell('Merciless Flood'), 0, 0])); [14, 45.2, 75.6, 106].forEach((t, k) => { for (let j = 0; j < 3; j++) { const i = (k * 3 + j) % 9 + 1; for (let n = 1; n <= 20 && t + n * 3 < LEN; n++) hurt.push([t + n * 3, i, Math.round(nums().stack * n * .9), spell(PO), 0, 0]); } });
+    return { id: 'well-of-sorrow', name: 'Well of Sorrow', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Well of Sorrow', max: NOW.max, from: 0, to: LEN, died: true, at: [[-1, ...put(...HOME), 1.5, 1], [LEN, ...put(...HOME), 1.5, 1]] }], raid, spells: S, hits, heals: [], hurt: hurt.sort((a, b) => a[0] - b[0]), casts, summons: [], chase: [], press: [], power: [], auras };
   },
 
   lap: (P, end) => ({ from: Math.max(5, end - 61), gap: 0 }), // nobody has to be anywhere at a certain time: a slow kill has the last minute's places and hits again
-  health: (P) => (P.units[0].max > 1e5 ? P.units[0].max : HP) + 7e4, // its own, and about what the raid does to the Tears (out of the log)
+  health: (P) => (nums() === NOW && P.units[0].max > 1e5 ? P.units[0].max : nums().max) + nums().adds, // its own, and about what the raid does to the Tears (out of the log)
   prepare({ P, D, plan, again, LEN, MORE, wrong, name }) {
-    D.units = [{ ...P.units[0], to: LEN + MORE, died: false, at: again(P.units[0].at, true) }, ...Array.from({ length: 9 }, () => ({ name: TEAR, max: 9999, live: true }))]; D.auras = [];
-    plan.hits = plan.hits.map((h) => { const q = h.slice(); q[7] = h[7] && P.units[h[7]] && P.units[h[7]].name === TEAR ? 1 : 0; return q; }); plan.loose = !plan.hits.some((h) => h[7]); plan.pool[0] = this.health(P) - 7e4;
+    D.units = [{ ...P.units[0], to: LEN + MORE, died: false, at: again(P.units[0].at, true) }, ...Array.from({ length: 9 }, () => ({ name: TEAR, max: nums().tear, live: true }))]; D.auras = [];
+    plan.hits = plan.hits.map((h) => { const q = h.slice(); q[7] = h[7] && P.units[h[7]] && P.units[h[7]].name === TEAR ? 1 : 0; return q; }); plan.loose = !plan.hits.some((h) => h[7]); plan.pool[0] = this.health(P) - nums().adds;
     plan.hurt = wrong.filter((h) => !(name(h) === 'Melee' && h[5] > 0)); // what the log's Tears did
+    G.sorer(plan, P, { Melee: 1.33 });
     // The log's times, and after those its usual pace
     const to = LEN + MORE, went = (n) => P.casts.filter((c) => c[2] === n && c[1] === 'done' && c[0] > 0).map((c) => c[0]), row = (l, first, every) => { const o = []; for (const t of l) if (!o.length || t - o.at(-1) > 3) o.push(t); if (!o.length) o.push(first); while (o.at(-1) < to) o.push(o.at(-1) + every); return o; };
     const had = P.auras.filter((a) => a[1] === PO && a[0] >= 0);
@@ -59,27 +62,27 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
     return /^(Power Overwhelming|Merciless Flood|Hydraulic Press|Summon .*|Violent Swell|Berserk)$/;
   },
 
-  sim(g, { wound, living, pos, tell, any, flawless, random }) {
-    const R = REPLAY, { plan, me, F } = g, { units, raid } = F, boss = units[0], tears = units.filter((u) => u.live), up = () => tears.filter((u) => g.up(u)), luck = Math.random, role = (i) => raid[i].role, cold = () => .86 + luck() * .1, tanks = () => living().filter((i) => role(i) === 'tank' && (i !== me || !!g.tank)), alive = (i) => living().includes(i), inReach = (i) => dist(pos(i), g.boss) < REACH + .5, holder = () => { const h = g.holder(0); return h >= 0 && alive(h) ? h : undefined; };
+  sim(g, { wound, living, pos, tell, any }) {
+    const R = REPLAY, N = nums(), { plan, me, F } = g, { units, raid } = F, boss = units[0], tears = units.filter((u) => u.live), up = () => tears.filter((u) => g.up(u)), luck = Math.random, role = (i) => raid[i].role, cold = () => .86 + luck() * .1, tanks = () => living().filter((i) => role(i) === 'tank' && (i !== me || !!g.tank)), alive = (i) => living().includes(i), inReach = (i) => dist(pos(i), g.boss) < REACH + .5, holder = () => { const h = g.holder(0); return h >= 0 && alive(h) ? h : undefined; };
     const swipe = (t) => { boss.acts.push({ act: g.left2 ? 'swipeL' : 'swipeR', t }); g.left2 = !g.left2; if (boss.acts.length > 260) boss.acts.splice(0, 60); };
     const reset = () => { look.f = null; g.spells = plan.casts.map((q) => ({ ...q, who: q.who && q.who.slice() })); g.weeps = plan.weeps.map((t) => ({ t })); g.presses = plan.presses.map((t) => ({ t })); g.pools = []; g.globs = []; g.loads = raid.map(() => null); g.safe = raid.map(() => -99); g.washed = []; g.got = false; g.soaking = 0; g.alone = 0; g.swell = 0; g.swells = []; g.fist = 0; g.wild = false; g.left2 = false; for (const u of tears) u.who = undefined;
       if (g.tank) boss.acts = boss.acts.filter((a) => !/^swipe/.test(a.act)); boss.acts.push(...g.spells.map((q) => (q.name === PO ? { act: 'power', t: q.s, to: q.t } : { act: 'flood', t: q.t })), ...g.weeps.map((q) => ({ act: 'weep', t: q.t })), ...g.presses.map((q) => ({ act: 'press', t: q.t }))); boss.acts.sort((a, b) => a.t - b.t); };
     g.hears.push((kind, o) => { if (kind === 'met' && o.name === 'Melee') swipe(g.t); if (kind === 'hit') { const u = units[o.u]; if (u && u.live) { u.mad = (u.mad || 0) + o.n; if (u.mad > (g.tank ? 250 : 1800) && u.who !== me && (g.tank || role(u.who) !== 'tank')) { u.who = me; u.since = g.t; } } } });
 
     // What is done to a raider. For a healer who plays it is real; else a teammate shows it, and falls of it only when there is far too much of it.
-    const hit = (i, n, by) => { if (i === me) return wound(n, by, n > 900); if (g.H) return g.H.hurt(i, n, by); const m = g.mates[i]; if (m.dead) return; if (n > 300) tell({ mate: i, n: Math.round(n), name: by, big: n > 900 }); m.hurt += n / raid[i].max * .7; if (m.hurt >= 1) { if (flawless && by !== 'Violent Swell') m.hurt = .9; else m.dead = { t: g.t, kept: true }; } };
+    const hit = (i, n, by) => { if (i === me) return wound(n, by, n > 900); if (g.H) return g.H.hurt(i, n, by); const m = g.mates[i]; if (m.dead) return; if (n > 300) tell({ mate: i, n: Math.round(n), name: by, big: n > 900 }); m.hurt += n / raid[i].max * .7; if (m.hurt >= 1) { if (g.flawless && by !== 'Violent Swell') m.hurt = .9; else m.dead = { t: g.t, kept: true }; } };
 
     // ---- Power Overwhelming ----
     const stacks = (i) => (g.loads[i] ? g.loads[i].n : 0);
-    function give(i, t) { g.loads[i] = { from: t, n: 1, next: t + STACK, at: 18 + (flawless ? luck() * 2 : 4 + luck() * 9) }; if (i === me) { g.got = true; g.P.ills[PO] = { from: t, to: 1e9, art: 1293537, bare: true, n: 1 }; tell({ me: true, word: PO, name: '', big: true }); } }
+    function give(i, t) { g.loads[i] = { from: t, n: 1, next: t + STACK, at: 18 + (g.flawless ? luck() * 2 : 4 + luck() * 9) }; if (i === me) { g.got = true; g.P.ills[PO] = { from: t, to: 1e9, art: 1293537, bare: true, n: 1 }; tell({ me: true, word: PO, name: '', big: true }); } }
     function wash(i, t, pool) { const c = g.loads[i]; g.loads[i] = null; g.safe[i] = t + SAFE; g.washed.push({ i, t }); if (pool) pool.e = Math.min(pool.e, t + .6), pool.used = true; if (i === me) { delete g.P.ills[PO]; tell({ me: true, word: 'Washed off', name: PO, big: true }); if (c.n > 7) { const ok = c.n < 30; g.asked(PO, { to: t + .05, by: [], ok: () => (ok ? true : null) }); } } }
     function power(t) {
       for (const i of raid.keys()) { const c = g.loads[i]; if (!c) continue; if (!alive(i)) { g.loads[i] = null; if (i === me) delete g.P.ills[PO]; continue; }
-        if (t >= c.next) { c.next += STACK; c.n++; if (i === me && g.P.ills[PO]) g.P.ills[PO].n = c.n; const p = pos(i); for (const k of living()) if (k === i || dist(pos(k), p) < NEAR) hit(k, 28 * c.n * cold(), PO); } }
+        if (t >= c.next) { c.next += STACK; c.n++; if (i === me && g.P.ills[PO]) g.P.ills[PO].n = c.n; const p = pos(i); for (const k of living()) if (k === i || dist(pos(k), p) < NEAR) hit(k, N.stack * c.n * cold(), PO); } }
       if (stacks(me)) { const q = g.pools.find((q) => ready(q, t) && dist(q, g.P) < WIDE); g.soaking = q ? (g.soaking || 0) + (g.dt || 0) : 0; if (q && g.soaking > SOAK) wash(me, t, q); } else g.soaking = 0;
     }
     function pick(q, t) {
-      const l = living().filter((i) => !g.loads[i] && t > g.safe[i] && !(i === me && g.P.stealth)), who = random ? [] : q.who.filter((i) => l.includes(i)); if (g.lucky && l.includes(me)) who[0] = me; /* free and quicker casts: what one wants for a parse */ while (who.length < 3 && who.length < l.length) { const i = any(l.filter((i) => !who.includes(i))); who.push(i); }
+      const l = living().filter((i) => !g.loads[i] && t > g.safe[i] && !(i === me && g.P.stealth)), who = g.random ? [] : q.who.filter((i) => l.includes(i)); if (g.lucky && l.includes(me)) who[0] = me; /* free and quicker casts: what one wants for a parse */ while (who.length < 3 && who.length < l.length) { const i = any(l.filter((i) => !who.includes(i))); who.push(i); }
       if (!g.got && t > 30 && l.includes(me) && !who.includes(me)) who[0] = me; q.took = who.slice(0, 3); for (const i of q.took) give(i, t);
     }
     // Teammates wash on purpose only, one to a puddle, and leave one to a player who needs it. Not for the last stretch, and never so that nobody is left before the Well.
@@ -105,21 +108,21 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
         // a tank takes it after a while, sooner if it is brought to them
         if (gone || role(u.who) !== 'tank' && mates.length && !(g.tank && u.who === me) && (t > u.taken + (g.how.tanks === 1 ? 3 : 0) || t > u.since + 2.5 && mates.some((i) => dist(pos(i), s) < 5))) { u.who = mates.length ? any(mates) : any(all); u.since = t; }
         const p = pos(u.who), a = n * 2.4, d = dist(p, s); if (d > 3) { const q = via(s, { x: p.x + Math.cos(a) * 1.8, z: p.z + Math.sin(a) * 1.8 }), w = dist(q, s) || 1, k = Math.min(w, 6 * dt) / w; [s.x, s.z] = keep(s.x + (q.x - s.x) * k, s.z + (q.z - s.z) * k, .3); s.v = 6; s.d += 6 * dt; } s.f = R.turn(s.f, Math.atan2(-(p.z - s.z), p.x - s.x), Math.min(1, dt * 8));
-        if (d < 4.6 && t >= u.next) { u.next = t + 2; u.acts.push({ act: 'bite', t }); if (u.acts.length > 14) u.acts.splice(1, 5); const held = role(u.who) === 'tank', by = TEAR; if (u.who === me) g.tank ? g.tank.hit(u.i, 1170, by) : wound(690 * (.86 + luck() * .28), by); else if (g.H) g.H.hurt(u.who, held ? 1170 * .38 : 690, by); else if (!held) hit(u.who, 690, by); }
+        if (d < 4.6 && t >= u.next) { u.next = t + 2; u.acts.push({ act: 'bite', t }); if (u.acts.length > 14) u.acts.splice(1, 5); const held = role(u.who) === 'tank', by = TEAR; if (u.who === me) g.tank ? g.tank.hit(u.i, N.bite[0], by) : wound(N.bite[1] * (.86 + luck() * .28), by); else if (g.H) g.H.hurt(u.who, held ? N.bite[0] * .38 : N.bite[1], by); else if (!held) hit(u.who, N.bite[1], by); }
       });
     }
     function fell(u, t) { if (u.live && !g.over) g.pools.push({ x: u.spot.x, z: u.spot.z, t, e: t + LAST, used: false }); }
 
     // ---- the Well itself ----
     function well(t) {
-      for (const q of g.spells) { if (q.hit || t < q.s) continue; if (t < q.t) break; q.hit = true; if (q.name === PO) pick(q, t); else { g.shake = { at: g.now, k: .8 }; for (const i of living()) hit(i, (1330 + luck() * 120) * cold(), q.name); } }
+      for (const q of g.spells) { if (q.hit || t < q.s) continue; if (t < q.t) break; q.hit = true; if (q.name === PO) pick(q, t); else { g.shake = { at: g.now, k: .8 }; for (const i of living()) hit(i, (N.flood[0] + luck() * N.flood[1]) * cold(), q.name); } }
       for (const q of g.weeps) if (!q.hit && t >= q.t) { q.hit = true; weep(t); } for (const q of g.globs) if (!q.hit && t >= q.land) { q.hit = true; rise(q); }
       for (const q of g.presses) if (!q.hit && t >= q.t) { q.hit = true; const h = holder(); if (h === undefined || !inReach(h)) continue; q.who = h; if (h === me) { if (g.tank) g.tank.hit(0, 3349, 'Hydraulic Press', { magic: true }); } else if (g.tank && role(h) !== 'tank') g.tank.free(h, 3349); else if (g.H) g.H.hurt(h, 2700, 'Hydraulic Press'); else tell({ mate: h, n: Math.round(3349 * cold()), name: 'Hydraulic Press', big: true }); }
-      if (!g.wild && t >= BERSERK) { g.wild = true; tell({ u: 0, word: 'Berserk', name: '' }); g.shake = { at: g.now, k: 1 }; }
+      if (!g.wild && t >= N.berserk) { g.wild = true; tell({ u: 0, word: 'Berserk', name: '' }); g.shake = { at: g.now, k: 1 }; }
       const l = living(), close = l.filter(inReach); // nobody before it: it swells
-      if (t < 6 || close.length || !l.length) g.alone = t; else if (t > g.alone + 2 && t >= g.swell) { g.swell = t + .5; g.swells.push({ t }); for (const i of l) hit(i, 937 * cold(), 'Violent Swell'); }
+      if (t < 6 || close.length || !l.length) g.alone = t; else if (t > g.alone + 2 && t >= g.swell) { g.swell = t + .5; g.swells.push({ t }); for (const i of l) hit(i, N.swell * cold(), 'Violent Swell'); }
       if (g.tank || t < g.fist || t < 2) return; const h = holder(); // what the log's blows don't have: no tank left, or Berserk
-      if (h === undefined && close.length) { g.fist = t + (g.wild ? .8 : 2); swipe(t); const i = close.filter((k) => k !== me || !g.P.stealth).sort((a, b) => dist(pos(a), g.boss) - dist(pos(b), g.boss))[0]; if (i !== undefined) hit(i, 2100, 'Melee'); } else if (g.wild && h !== undefined) { g.fist = t + .8; swipe(t); if (g.H) g.H.hurt(h, 1500, 'Melee'); else { const m = g.mates[h]; m.hurt += .1; if (m.hurt >= 1) m.dead = { t, kept: true }; } }
+      if (h === undefined && close.length) { g.fist = t + (g.wild ? .8 : 2); swipe(t); const i = close.filter((k) => k !== me || !g.P.stealth).sort((a, b) => dist(pos(a), g.boss) - dist(pos(b), g.boss))[0]; if (i !== undefined) hit(i, 2100 * N.blow, 'Melee'); } else if (g.wild && h !== undefined) { g.fist = t + .8; swipe(t); if (g.H) g.H.hurt(h, 1500 * N.blow, 'Melee'); else { const m = g.mates[h]; m.hurt += .1; if (m.hurt >= 1) m.dead = { t, kept: true }; } }
     }
     function tick(t) { if (t < 0) return; well(t); power(t); wipe(t); crawl(t); g.pools = g.pools.filter((q) => t < q.e + 1); if (g.globs.length && t > g.globs[0].land + 1) g.globs.shift(); if (g.washed.length && t > g.washed[0].t + 1) g.washed.shift(); if (g.swells.length && t > g.swells[0].t + 1.5) g.swells.shift(); }
 
@@ -174,4 +177,5 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
     return { draw, reach };
   },
 };
+// not tried enough yet: G.twin('well-of-sorrow', { stout: [NOW.max, FIRST.max], tank: { ...G.BOSSES['well-of-sorrow'].tank, blows: { 'Well of Sorrow': { every: 2, n: 3660 }, [TEAR]: { every: 2, n: FIRST.bite[0], own: true } } } });
 })(globalThis.GAME = globalThis.GAME || {});

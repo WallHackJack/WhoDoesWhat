@@ -77,7 +77,7 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
     return /^(Rotting Spit|Boiling Scream|Reeking Miasma|Vicious Bite|Unstable Possession|Piercing Wail|Suicide)$/;
   },
 
-  sim(g, { wound, wrong, near, living, pos, tell, any, flawless, random }) {
+  sim(g, { wound, wrong, near, living, pos, tell, any }) {
     const R = REPLAY, { cl, lerp } = R, { F, plan, me } = g, { units, raid } = F, [beast, ghost] = units, L = parts(), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .84 + Math.random() * .16, NEVER = 1e9, crowd = raid.length > 12 ? 3 : 2, BLOBS = 2, tanks = raid.map((_, i) => i).filter((i) => raid[i].role === 'tank');
     let turn = 0, since = 0, begun = 0, next = {}, busy = 0, K = null, left = 0, swung = 0, on = 0, limp = null, gaze = null, turning = false, due = 0, kinds = Object.keys(GAP);
     const dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead), his = () => !(turn % 2), rage = () => (turn > 1 ? 1.05 : 1), lap = () => Math.min(turn >> 1, 1); // from the third turn on they do what they did in their second
@@ -91,7 +91,7 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
     }
     // ---- damage to anybody ----
     // `sure`: nobody could have stepped out of it, so it hits the careful too, but kills only those a healer who is played has let down.
-    const hurt = (i, n, by, { big, tick, sure } = {}) => { if (i === me) return wound(n, by, big, tick); if (dead(i)) return; if (g.H) return g.H.hurt(i, n, by); const m = g.mates[i]; if (!tick) tell({ mate: i, n: Math.round(n), name: by, big }); if (random) { m.hurt = Math.min(sure || flawless ? Math.max(m.hurt, .6) : 1, m.hurt + n / raid[i].max); if (m.hurt >= 1) m.dead = { t: g.t }; } };
+    const hurt = (i, n, by, { big, tick, sure } = {}) => { if (i === me) return wound(n, by, big, tick); if (dead(i)) return; if (g.H) return g.H.hurt(i, n, by); const m = g.mates[i]; if (!tick) tell({ mate: i, n: Math.round(n), name: by, big }); if (g.random) { m.hurt = Math.min(sure || g.flawless ? Math.max(m.hurt, .6) : 1, m.hurt + n / raid[i].max); if (m.hurt >= 1) m.dead = { t: g.t }; } };
     const skin = (i) => (raid[i].role === 'tank' ? .62 : SKIN[raid[i].body] || 1);
     // ---- his turn ends, hers begins, and back ----
     const calm = (t) => { for (let i = L.spits.length - 1; i >= 0; i--) if (L.spits[i].t > t) L.spits.splice(i, 1); for (let i = L.screams.length - 1; i >= 0; i--) if (L.screams[i].t > t) L.screams.splice(i, 1); beast.acts = beast.acts.filter((a) => a.t < t && !(a.to > t)); };
@@ -123,22 +123,22 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
       scream(t) { L.screams.push({ s: t, t: t + 2 }); beast.acts.push({ act: 'scream', t, to: t + 2.9 }); busy = t + 2.3; },
       bite(t) { const i = holder(); if (i === undefined) return; const p = pos(i), hit = g.tank && i === me ? g.tank.hit(0, 7384 * rage(), 'Vicious Bite') > 0 : Math.random() < .4; L.mauls.push(t); L.prey.set(t, { x: p.x, z: p.z }); beast.acts.push({ act: 'maul', t }); if (!hit) { if (i !== me) tell({ mate: i, word: 'Dodge', name: 'Vicious Bite' }); return; } if (!g.tank || i !== me) hurt(i, 2515 * soak() * rage(), 'Vicious Bite', { big: true, sure: true }); if (!dead(i)) L.bleeds.push({ who: i, from: t, to: t + 20, next: t + 1 }); if (i === me && !g.P.dead) g.P.ills['Vicious Bite'] = { from: t, to: t + 20.1, art: BITE }; if (tanks.length > 1) on++; },
       reek(t) {
-        L.reeks.push(t); beast.acts.push({ act: 'reek', t }); const free = g.targets(CLOUD + 1).filter((i) => !g.clouds.some((q) => !q.done && q.who === i)), from = row('reek').who || [], keeps = new Set(random || flawless ? [] : from.filter((q) => q[1]).map((q) => q[0])), own = (i) => raid[i].role !== 'tank' || i === me, picks = [];
-        if (!g.clouds.some((q) => !q.done && q.who === me) && !g.P.dead && !g.lucky && (Math.random() < YOU || !random && from.some((q) => q[0] === me))) picks.push(me); if (!random) for (const [i] of from) if (picks.length < crowd && i !== me && free.includes(i) && (!flawless || own(i))) picks.push(i);
+        L.reeks.push(t); beast.acts.push({ act: 'reek', t }); const free = g.targets(CLOUD + 1).filter((i) => !g.clouds.some((q) => !q.done && q.who === i)), from = row('reek').who || [], keeps = new Set(g.random || g.flawless ? [] : from.filter((q) => q[1]).map((q) => q[0])), own = (i) => raid[i].role !== 'tank' || i === me, picks = [];
+        if (!g.clouds.some((q) => !q.done && q.who === me) && !g.P.dead && !g.lucky && (Math.random() < YOU || !g.random && from.some((q) => q[0] === me))) picks.push(me); if (!g.random) for (const [i] of from) if (picks.length < crowd && i !== me && free.includes(i) && (!g.flawless || own(i))) picks.push(i);
         while (picks.length < crowd) { const l = free.filter((i) => i !== me && own(i) && !picks.includes(i)); if (!l.length) break; picks.push(any(l)); }
-        for (const i of picks) { const s = t + .3 + dist(pos(i), g.boss) / 40, a = { who: i, from: s, to: NEVER }; L.miasma.push(a); g.clouds.push({ who: i, a, from: s, next: s + 2, go: s + (flawless ? .4 + Math.random() * .6 : 1 + Math.random() * 2.5), keep: keeps.has(i) && raid[i].role === 'tank' }); }
+        for (const i of picks) { const s = t + .3 + dist(pos(i), g.boss) / 40, a = { who: i, from: s, to: NEVER }; L.miasma.push(a); g.clouds.push({ who: i, a, from: s, next: s + 2, go: s + (g.flawless ? .4 + Math.random() * .6 : 1 + Math.random() * 2.5), keep: keeps.has(i) && raid[i].role === 'tank' }); }
       },
     };
     function spits(t) {
       for (const q of L.spits) if (!q.out && t >= q.t) {
-        q.out = true; const l = g.targets(GLOB + 1), others = l.filter((i) => i !== me && raid[i].role !== 'tank'), marks = []; if (l.includes(me) && Math.random() < YOU + .1) marks.push(me); if (!random && !flawless) for (const i of q.bad) if (marks.length < BLOBS && others.includes(i) && !marks.some((k) => near(pos(k), pos(i), 13))) marks.push(i);
+        q.out = true; const l = g.targets(GLOB + 1), others = l.filter((i) => i !== me && raid[i].role !== 'tank'), marks = []; if (l.includes(me) && Math.random() < YOU + .1) marks.push(me); if (!g.random && !g.flawless) for (const i of q.bad) if (marks.length < BLOBS && others.includes(i) && !marks.some((k) => near(pos(k), pos(i), 13))) marks.push(i);
         for (let n = 0; marks.length < BLOBS && n < 20 && others.length; n++) { const i = any(others); if (!marks.some((k) => near(pos(k), pos(i), 13))) marks.push(i); }
         // those of the log stand too close to one now and then; more of them than hit in the log never do
-        let wrongs = flawless ? 0 : q.bad.length; marks.forEach((i, n) => { const p = pos(i), up = t + .1 + n * .35, land = up + cl(1.4 + .11 * dist(p, g.boss) + (Math.random() - .5) * .6, 1.7, 4.9), close = others.filter((k) => near(pos(k), p, GLOB)).slice(0, Math.max(0, wrongs)); wrongs -= close.length; L.globs.push({ x: p.x, z: p.z, up, t: land, arm: land + ARM, to: land + STAY, n: L.globs.length, bad: close }); if (near(g.P, p, GLOB)) g.asked('Rotting Spit', { to: land + .05 }); });
+        let wrongs = g.flawless ? 0 : q.bad.length; marks.forEach((i, n) => { const p = pos(i), up = t + .1 + n * .35, land = up + cl(1.4 + .11 * dist(p, g.boss) + (Math.random() - .5) * .6, 1.7, 4.9), close = others.filter((k) => near(pos(k), p, GLOB)).slice(0, Math.max(0, wrongs)); wrongs -= close.length; L.globs.push({ x: p.x, z: p.z, up, t: land, arm: land + ARM, to: land + STAY, n: L.globs.length, bad: close }); if (near(g.P, p, GLOB)) g.asked('Rotting Spit', { to: land + .05 }); });
       }
       const P = g.P, tock = t >= g.soakAt; if (tock) g.soakAt = t + 1; let mine = false;
       for (const q of L.globs) {
-        if (!q.hit && t >= q.t) { q.hit = true; g.shake = { at: g.now, k: .25 }; if (near(P, q, GLOB)) wound(1861 * rage() * soak(), 'Rotting Spit', true); for (const i of living()) if (i !== me && (q.bad.includes(i) || near(g.mates[i], q, GLOB - .5)) && !flawless) hurt(i, 1861 * rage() * soak(), 'Rotting Spit', { big: true }); q.bad = []; }
+        if (!q.hit && t >= q.t) { q.hit = true; g.shake = { at: g.now, k: .25 }; if (near(P, q, GLOB)) wound(1861 * rage() * soak(), 'Rotting Spit', true); for (const i of living()) if (i !== me && (q.bad.includes(i) || near(g.mates[i], q, GLOB - .5)) && !g.flawless) hurt(i, 1861 * rage() * soak(), 'Rotting Spit', { big: true }); q.bad = []; }
         if (t < q.arm || t >= q.to) continue; if (!P.air && near(P, q, POOL)) mine = true; if (tock) for (const i of living()) if (i !== me && near(g.mates[i], q, POOL - .4)) hurt(i, 1000 * soak(), 'Rotting Spit', { tick: true });
       }
       if (mine) { const p = P.ills['Rotting Spit'] = P.ills['Rotting Spit'] || { from: t, next: t + .6, art: SPIT, bare: true, every: 1, n: 1000 * rage() }; p.to = t + .08; }
@@ -149,7 +149,7 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
         for (const i of living()) { if (!near(pos(i), g.boss, 60)) continue; const n = 600 * rage() * skin(i) * (.94 + Math.random() * .12); hurt(i, n, 'Boiling Scream', { sure: true }); if (dead(i)) continue; const each = 105 * rage() * (raid[i].role === 'tank' ? .75 : 1); L.burns.push({ who: i, from: t, to: t + 30 });
           if (i === me) g.P.ills['Boiling Scream'] = { from: t, to: t + 30.05, next: t + 2, every: 2, n: each, art: SCREAM }; else if (g.H) g.H.aura(i, 'Boiling Scream', 30.05, { every: 2, bad: 1, art: SCREAM, tick: (k) => g.H.hurt(k, each, 'Boiling Scream') }); }
       }
-      const hot = t >= g.boiling && t < g.boiling + BOIL; if (hot && t >= (g.scald || 0) || g.scald > t + 1) { g.scald = t + .5; if (hot) { if (out(g.P.x, g.P.z) > SHORE + .6 && g.P.y < -.2) wound(3093, 'Boiling Water', true); for (const i of living()) if (i !== me && out(g.mates[i].x, g.mates[i].z) > SHORE + .6 && !flawless) hurt(i, 3093, 'Boiling Water', { big: true }); } }
+      const hot = t >= g.boiling && t < g.boiling + BOIL; if (hot && t >= (g.scald || 0) || g.scald > t + 1) { g.scald = t + .5; if (hot) { if (out(g.P.x, g.P.z) > SHORE + .6 && g.P.y < -.2) wound(3093, 'Boiling Water', true); for (const i of living()) if (i !== me && out(g.mates[i].x, g.mates[i].z) > SHORE + .6 && !g.flawless) hurt(i, 3093, 'Boiling Water', { big: true }); } }
     }
     // Reeking Miasma: whoever has it goes to the water, and not into it while it boils.
     const shoreward = (p, r) => { let a = Math.atan2(p.z - MZ, p.x - MX); for (const [x, z] of BLOCKS) { const b = Math.atan2(z - MZ, x - MX), d = Math.atan2(Math.sin(a - b), Math.cos(a - b)); if (Math.abs(d) < .2) a = b + (d < 0 ? -.2 : .2); } return { x: MX + Math.cos(a) * r, z: MZ + Math.sin(a) * r }; };

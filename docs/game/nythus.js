@@ -57,7 +57,7 @@ const parts = () => REPLAY.fight.parts, many = (P) => (P.raid.length > 12 ? 5 : 
     return /^Crushing Embrace$/; // all else he casts stays with the replay's fight.js: times and cast bars
   },
 
-  sim(g, { wound, near, living, pos, tell, any, thrown, flawless, random }) {
+  sim(g, { wound, near, living, pos, tell, any, thrown }) {
     const R = REPLAY, { cl } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], L = parts(), vines = units.slice(1), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .86 + Math.random() * .14, NEVER = 1e9, up = () => vines.filter((u) => g.up(u));
     const aura = (n) => F.D.auras.find((a) => a[1] === n) || [-1, n, NEVER, NEVER + 1], dream = aura('Unstable Dream'), nap = aura('Dreamless Waking'), tanks = () => living().filter((i) => raid[i].role === 'tank' && (i !== me || !!g.tank)), lone = () => tanks().length < 2, GROW = L.grow.slice();
     const alive = (i) => (i === me ? !g.P.dead : !g.mates[i].dead), dreams = (t) => t >= dream[2] && t < dream[3], naps = (t) => t >= nap[2] && t < nap[3]; let gaze = null, stacks = [], knocked = false, tended = 0, called = -99;
@@ -68,7 +68,7 @@ const parts = () => REPLAY.fight.parts, many = (P) => (P.raid.length > 12 ? 5 : 
       g.bolts = L.bolts; g.breaths = L.breaths; 
     }
     // What nobody gets out of: it hits the careful too, but in a raid without a healer to play nobody dies of it.
-    const struck = (i, n, by, { big, tick } = {}) => { if (i === me) return wound(n, by, big, tick); const m = g.mates[i]; if (m.dead) return; if (g.H) return g.H.hurt(i, n, by); if (!tick) tell({ mate: i, n: Math.round(n), name: by, big }); m.hurt = Math.min(Math.max(m.hurt, flawless ? .6 : .9), m.hurt + n * .7 / raid[i].max); };
+    const struck = (i, n, by, { big, tick } = {}) => { if (i === me) return wound(n, by, big, tick); const m = g.mates[i]; if (m.dead) return; if (g.H) return g.H.hurt(i, n, by); if (!tick) tell({ mate: i, n: Math.round(n), name: by, big }); m.hurt = Math.min(Math.max(m.hurt, g.flawless ? .6 : .9), m.hurt + n * .7 / raid[i].max); };
 
     // ---- where he looks: slowly round to the tank who has him, never while he casts ----
     const holder = (t) => { if (g.tank) return g.holder(0); const T = tanks(); let w = -1; for (const [s, i] of plan.holds) { if (s > t + 1.5) break; w = i; } if (T.includes(w)) return w; if (T.length) return T[0]; const l = living().filter((i) => i !== me || !g.P.stealth); return l.length ? l.sort((a, b) => dist(pos(a), g.boss) - dist(pos(b), g.boss))[0] : -1; };
@@ -108,8 +108,8 @@ const parts = () => REPLAY.fight.parts, many = (P) => (P.raid.length > 12 ? 5 : 
 
     // ---- Crushing Brambles ----
     function grow(t, q) {
-      const l = living().filter((i) => !vines.some((u) => g.up(u) && u.inside === i) && !(g.tank && i === me && lone())), n = Math.max(q.who.length || 0, 1), picks = []; if (l.includes(me) && !g.lucky && (!random && q.who.includes(me) || Math.random() < YOU)) picks.push(me);
-      if (!random) for (const i of q.who) if (picks.length < n && i !== me && l.includes(i)) picks.push(i); while (picks.length < n) { const r = l.filter((i) => i !== me && !picks.includes(i)); if (!r.length) break; picks.push(any(r)); }
+      const l = living().filter((i) => !vines.some((u) => g.up(u) && u.inside === i) && !(g.tank && i === me && lone())), n = Math.max(q.who.length || 0, 1), picks = []; if (l.includes(me) && !g.lucky && (!g.random && q.who.includes(me) || Math.random() < YOU)) picks.push(me);
+      if (!g.random) for (const i of q.who) if (picks.length < n && i !== me && l.includes(i)) picks.push(i); while (picks.length < n) { const r = l.filter((i) => i !== me && !picks.includes(i)); if (!r.length) break; picks.push(any(r)); }
       L.grow.push(t); g.shake = { at: g.now, k: .9 }; boss.acts.push({ act: 'root', t });
       for (const i of picks) {
         const u = vines.find((u) => !g.up(u) && (u.from > 1e8 || t > u.dies + 2)); if (!u) break; const p = pos(i); g.spawn(u, { x: p.x, z: p.z, f: i * 1.7 }); u.acts.push({ act: 'squeeze', t: t + .1, to: t + 3 }); u.inside = i; u.to = NEVER; u.next = t + 1.5;

@@ -64,7 +64,7 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
     D.auras = P.auras.filter((a) => a[1] === 'Love Crazed'); return /^$/;
   },
 
-  sim(g, { wound, wrong, near, living, pos, tell, any, roll, flawless, random }) {
+  sim(g, { wound, wrong, near, living, pos, tell, any, roll }) {
     const R = REPLAY, { cl } = R, { F, plan, me } = g, { units, raid } = F, L = parts(), shells = units.filter((u) => u.live), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .72 + Math.random() * .2, dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead);
     const X = L.hall.map((p) => p[0]), Z = L.hall.map((p) => p[1]), W = [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)], novas = [0, 1].flatMap((u) => F.done('Passion Nova', u).map((t) => ({ u, t }))).sort((a, b) => a.t - b.t);
     let bang = 0, charm = 0, nova = 0, warned = 0, main = 0, shift = [], calls = [];
@@ -74,13 +74,13 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
     function reset() { bang = charm = nova = warned = main = 0; calls = []; shift = [0, 1].map(() => ({ x: 0, z: 0, X: 0, Z: 0 })); L.bangs.length = 0; L.charms.length = 0; for (const u of shells) u.name = 'Charmed'; units[1].spot = { ...F.at(units[1].g, -1), seen: 1 }; units[1].dies = 1e9; for (const m of g.mates) m.led = 0; }
     const where = (t, p) => place(0, t, p);
     // Something hits a teammate: their health is real if the player heals, else only a number (and it adds up in a fight where anybody may be hit)
-    const hits = (i, n, by) => { if (dead(i) || charmed(i)) return; if (i === me) return wound(n, by, n > 1400); if (g.H) return g.H.hurt(i, n, by); const m = g.mates[i]; tell({ mate: i, n: Math.round(n), name: by }); if (random) { m.hurt += n / raid[i].max * .7; if (m.hurt >= 1) m.dead = { t: g.t }; } };
+    const hits = (i, n, by) => { if (dead(i) || charmed(i)) return; if (i === me) return wound(n, by, n > 1400); if (g.H) return g.H.hurt(i, n, by); const m = g.mates[i]; tell({ mate: i, n: Math.round(n), name: by }); if (g.random) { m.hurt += n / raid[i].max * .7; if (m.hurt >= 1) m.dead = { t: g.t }; } };
 
     // ---- Out With a Bang and the circles it leaves ----
     // Where a teammate takes it if the log doesn't say: clear of everybody, by the walls or beside a circle that is there already
     const corner = (who) => { const p = pos(who), all = living().filter((i) => i !== who).map(pos); let best = null, low = 1e9; const A = at(0), B = at(1), ex = B.x - A.x, ez = B.z - A.z, ee = ex * ex + ez * ez || 1; for (let x = W[0] + 4; x < W[1] - 3; x += 3.5) for (let z = W[2] + 4; z < W[3] - 3; z += 3.5) { const q = { x, z }, d = dist(p, q); if (d > 35) continue; const w = cl(((x - A.x) * ex + (z - A.z) * ez) / ee), off = Math.hypot(A.x + ex * w - x, A.z + ez * w - z); let k = d + 3 * Math.max(0, 15 - off) /* the way between the two stays free */ + 1.4 * Math.min(x - W[0], W[1] - x, z - W[2], W[3] - z); for (const u of [0, 1]) k += Math.max(0, 17 - dist(at(u), q)) * 12; for (const a of all) k += Math.max(0, 13 - dist(a, q)) * 8; if (L.bangs.some((b) => b.t < g.t && dist(b, q) < 12)) k -= 9; if (k < low) { low = k; best = q; } } return best; };
     function mark(row, t) {
-      const l = g.targets().filter((i) => !charmed(i) && !carrying(i)); if (!l.length) return; const who = l.includes(me) && Math.random() < YOU ? me : !random && row.who !== me && l.includes(row.who) ? row.who : any(l), q = { who, u: row.u, s: t, t: t + FUSE, x: 0, z: 0, game: true, own: !plan.made && !random && who === row.who };
+      const l = g.targets().filter((i) => !charmed(i) && !carrying(i)); if (!l.length) return; const who = l.includes(me) && Math.random() < YOU ? me : !g.random && row.who !== me && l.includes(row.who) ? row.who : any(l), q = { who, u: row.u, s: t, t: t + FUSE, x: 0, z: 0, game: true, own: !plan.made && !g.random && who === row.who };
       L.bangs.push(q); if (who === me) { g.P.ills['Out With a Bang'] = { from: t, to: q.t, art: ART['Out With a Bang'] }; g.asked('Out With a Bang', { to: q.t + .1, by: [], ok: () => q.clean }); return; }
       if (!q.own) { const to = corner(who), m = g.mates[who]; if (to) { q.goal = to; m.lure = { q: to, to: q.t }; } }
     }
@@ -95,20 +95,20 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
     function circles(t) {
       for (const q of L.bangs) {
         if (!q.went) { if (q.goal) { const m = g.mates[q.who]; if (!m.dead && dist(m, q.goal) < .7) { m.lure = null; m.root = q.t; } } if (t >= q.t) burst(q, t); continue; }
-        if (t < q.next) continue; q.next += 1; for (const i of living()) if (near(pos(i), q, WIDE) && !(i !== me && flawless && raid[i].role === 'tank')) hits(i, BURN * soak(), 'Wicked Discharge');
+        if (t < q.next) continue; q.next += 1; for (const i of living()) if (near(pos(i), q, WIDE) && !(i !== me && g.flawless && raid[i].role === 'tank')) hits(i, BURN * soak(), 'Wicked Discharge');
       }
     }
 
     // ---- Primal Attraction ----
     function take(row, t) {
       const b = at(row.u), G0 = shells.find((s) => !L.charms.some((q) => q.G === s && q.to > 1e8)), l = g.targets().filter((i) => raid[i].role !== 'tank' && !charmed(i) && !carrying(i)).sort((p, q) => dist(pos(q), b) - dist(pos(p), b)); if (!G0 || !l.length) return;
-      const own = !random && row.who !== me && l.includes(row.who) && l[0] !== me && dist(pos(row.who), b) > 16 ? row.who : l[l.length > 2 && Math.random() < .2 ? 1 : 0], who = own, d = dist(pos(who), b), slack = Math.max(.2, (d - HEART) / PACE - .8);
-      const q = { who, u: row.u, from: t, to: 1e9, G: G0, hold: 0, slow: 0, stuns: 0, mine: 0, next: t + 1, bad: who !== me && !flawless && (random ? Math.random() < .2 : row.bad && who === row.who) }; q.wait = q.bad ? 7 : flawless ? 1 : 1.5 + Math.random() * 2.5; q.stun = q.bad ? 1e9 : t + Math.min(slack, q.wait + Math.random());
+      const own = !g.random && row.who !== me && l.includes(row.who) && l[0] !== me && dist(pos(row.who), b) > 16 ? row.who : l[l.length > 2 && Math.random() < .2 ? 1 : 0], who = own, d = dist(pos(who), b), slack = Math.max(.2, (d - HEART) / PACE - .8);
+      const q = { who, u: row.u, from: t, to: 1e9, G: G0, hold: 0, slow: 0, stuns: 0, mine: 0, next: t + 1, bad: who !== me && !g.flawless && (g.random ? Math.random() < .2 : row.bad && who === row.who) }; q.wait = q.bad ? 7 : g.flawless ? 1 : 1.5 + Math.random() * 2.5; q.stun = q.bad ? 1e9 : t + Math.min(slack, q.wait + Math.random());
       const need = Math.round(raid[who].max * 1.25), p = pos(who); G0.name = who === me ? 'You' : raid[who].name; plan.pool[G0.i] = G0.max = need; L.charms.push(q); g.spawn(G0, { x: p.x, z: p.z, f: p.f }); q.cut = helpers(q); if (g.H && who !== me) g.on[who] = {};
       if (who === me) { const P = g.P; P.held = { to: 1e9, y: 0, why: `You are charmed by ${NAME[q.u]}` }; P.hp = P.max; P.pushed = P.run = null; P.ills['Primal Attraction'] = { from: t, to: 1e9, art: ART['Primal Attraction'], bare: true }; } else { const m = g.mates[who]; m.root = 1e9; m.lure = m.fly = null; tell({ mate: who, word: 'Charmed', name: 'Primal Attraction', big: true }); }
       calls.push({ who, u: q.u, t });
     }
-    const fit = (i, q) => i !== me && i !== q.who && /melee|ranged/.test(raid[i].role) && !dead(i) && !charmed(i) && !carrying(i), helpers = (q) => { const p = pos(q.who), busy = L.charms.filter((c) => c !== q && c.to > 1e8 && c.cut).flatMap((c) => c.cut); return /* somebody hits both if there are too few */ living().filter((i) => fit(i, q)).sort((a, b) => busy.includes(a) - busy.includes(b) || dist(pos(a), p) - dist(pos(b), p)).slice(0, flawless ? 3 : 2); };
+    const fit = (i, q) => i !== me && i !== q.who && /melee|ranged/.test(raid[i].role) && !dead(i) && !charmed(i) && !carrying(i), helpers = (q) => { const p = pos(q.who), busy = L.charms.filter((c) => c !== q && c.to > 1e8 && c.cut).flatMap((c) => c.cut); return /* somebody hits both if there are too few */ living().filter((i) => fit(i, q)).sort((a, b) => busy.includes(a) - busy.includes(b) || dist(pos(a), p) - dist(pos(b), p)).slice(0, g.flawless ? 3 : 2); };
     const halt = (q, len, t) => { const n = len * [1, .5, .25, 0][Math.min(3, q.stuns)]; if (!n) return false; q.stuns++; q.hold = Math.max(q.hold, t + n); return true; };
     function free(q, t, how) {
       if (q.to < 1e8) return; q.to = t; if (g.up(q.G)) g.slay(q.G, t); const { who } = q;
@@ -118,11 +118,11 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
     }
     function walk(q, t) {
       if (q.to < 1e8) return; const p = pos(q.who), b = at(q.u), G0 = q.G, d = dist(p, b), it = q.who === me ? g.P : g.mates[q.who]; if (dead(q.who)) return free(q, t); // the log has them dead just now
-      if (d <= HEART + (flawless ? 1 : 0)) return free(q, t, flawless && q.cut.length ? '' : 'dead'); if (g.H && q.who !== me) g.hp[q.who] = g.H.max(q.who);
+      if (d <= HEART + (g.flawless ? 1 : 0)) return free(q, t, g.flawless && q.cut.length ? '' : 'dead'); if (g.H && q.who !== me) g.hp[q.who] = g.H.max(q.who);
       const v = t < q.hold ? 0 : t < q.slow ? PACE / 2 : PACE, s = v * g.dt, [x, z] = keep(p.x + (b.x - p.x) / d * s, p.z + (b.z - p.z) / d * s, 1); it.x = x; it.z = z; it.d += s; it.f = R.turn(it.f, Math.atan2(-(b.z - z), b.x - x), v ? Math.min(1, g.dt * 6) : 0); if (q.who === me) it.v = v; else it.led = v; Object.assign(G0.spot, { x, z, f: it.f, v });
       // the raid at work on them: those two or three hit them, and one of them stuns before it is too late
       q.cut = q.cut.filter((i) => fit(i, q)); if (q.cut.length < 2) q.cut = helpers(q); if (!q.cut.length) return;
-      if (t >= q.stun && t > q.hold && (q.stuns ? d < 16 : true)) { if (halt(q, flawless ? 5 : 3 + Math.random() * 2, t)) tell({ u: G0.i, word: 'Stunned', name: 'Stun' }); q.stun = t + 2; if (Math.random() < .6) q.slow = t + 12; }
+      if (t >= q.stun && t > q.hold && (q.stuns ? d < 16 : true)) { if (halt(q, g.flawless ? 5 : 3 + Math.random() * 2, t)) tell({ u: G0.i, word: 'Stunned', name: 'Stun' }); q.stun = t + 2; if (Math.random() < .6) q.slow = t + 12; }
       if (t > q.from + q.wait && t >= q.next) { q.next = t + 1; for (const i of q.cut) { const n = Math.round(plan.rate[i] * roll()), m = g.mates[i]; m.last = t; g.done[i] += n; g.dealt[G0.i] += n; if (!m.melee) g.fx.push({ kind: 'bolt', t, i, u: G0.i }); } if (g.dealt[G0.i] >= plan.pool[G0.i]) free(q, t); }
     }
     const stun = (u, name, points) => { const q = L.charms.find((c) => c.G === u && c.to > 1e8), n = q && STOPS[name]; if (!n || !halt(q, typeof n === 'function' ? n(points) : n, g.t)) return false; q.saved = true; tell({ u: u.i, word: 'Stunned', name, mine: true }); return true; };
