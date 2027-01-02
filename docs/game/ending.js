@@ -144,6 +144,6 @@ G.ending = (g, grade, death, hud) => {
   }
   let again = null, late = 0; addEventListener('resize', () => { clearTimeout(late); late = setTimeout(() => { if (!box.hidden && again) again(); }, 200); });
   function hide() { turn++; again = null; box.hidden = true; stage.classList.remove('reported', 'over'); if (frame && frame.contentWindow.WDW && frame.contentWindow.WDW.hideTip) frame.contentWindow.WDW.hideTip(); }
-  return { warm, keep, load: () => { if (grade.report) load().catch(() => {}); }, show, hide, get on() { return !box.hidden; } };
+  return { warm, keep, mechanics: () => (grade.handled ? avoid.report(grade.handled()) : null), load: () => { if (grade.report) load().catch(() => {}); }, show, hide, get on() { return !box.hidden; } };
 };
 })(globalThis.GAME);
