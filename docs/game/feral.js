@@ -24,7 +24,7 @@ const BARS = [
 const page = (o) => BARS.map((q) => (q[1] in o ? o[q[1]] : null));
 const PAGES = {
   cat: page({ 's-KeyE': 'Prowl', KeyQ: 'Ferocious Bite', KeyE: 'Claw', KeyR: 'Rake', KeyF: 'Feral Charge (Cat)', Digit1: 'Pounce', Digit2: 'Cower', Digit3: 'Rip', Digit4: 'Dash', 's-M5': 'Cat Form', M5: 'Shred', 's-M3': 'Prowl', M3: '', M4: 'Shifting Power' }),
-  bear: page({ KeyQ: 'Maul', KeyE: 'Swipe', KeyR: 'Demoralizing Roar', KeyF: 'Feral Charge (Bear)', Digit1: 'Frenzied Regeneration', Digit2: 'Enrage', Digit3: 'Bash', Digit4: '', M5: 'Maul', 's-M3': '', M3: '', M4: 'Cat Form' }),
+  bear: page({ KeyQ: 'Swipe', KeyE: 'Maul', KeyR: 'Demoralizing Roar', KeyF: 'Enrage', Digit1: 'Frenzied Regeneration', Digit2: '', Digit3: 'Bash', Digit4: '', M5: 'Maul', 's-M3': 'Feral Charge (Bear)', M3: '', M4: 'Cat Form' }),
 };
 // Every druid's bars begin as these.
 Object.assign(G.DRUID, { bars: BARS, pages: PAGES });
@@ -32,7 +32,7 @@ Object.assign(G.DRUID, { bars: BARS, pages: PAGES });
 const WATCH = [['Faerie Fire', 'Shifting Power', 'Clearcasting', 'Rake', 'Rip', "Elune's Light", 'Dash', 'Barkskin'], ['Rebirth', 'Innervate', 'Thistle Tea', 'Major Frenzy Potion', "Blackhand's Breadth", 'Cannonball Runner', 'Juju Flurry', 'Feral Charge (Cat)', 'Tranquility']];
 
 G.SPECS.feral = G.druidSpec({
-  id: 'feral', idle: ['Remove Curse', "Nature's Grasp", 'Revive', 'Gift of the Wild', 'Hibernate', 'Travel Form', 'Aquatic Form', 'Growl', 'Challenging Roar', 'Thorns'], woes: { 'Rip': 'No rip', 'Ferocious Bite': 'All bark' }, spec: 'Feral', role: 'melee', body: 'leather', points: true, abilities: A, bars: BARS, big: ['Major Frenzy Potion', "Blackhand's Breadth", 'Cannonball Runner'], pages: PAGES, watch: WATCH, called: { 'Thistle Tea': 'Restore Energy' },
+  id: 'feral', idle: ['Remove Curse', "Nature's Grasp", 'Revive', 'Gift of the Wild', 'Hibernate', 'Travel Form', 'Aquatic Form', 'Growl', 'Challenging Roar', 'Thorns'], woes: { 'Rip': 'No rip', 'Ferocious Bite': 'All bark' }, spec: 'Feral', role: 'melee', body: 'leather', points: true, abilities: A, bars: BARS, big: ['Major Frenzy Potion', "Blackhand's Breadth", 'Cannonball Runner'], pages: PAGES, paged: { bear: [['Maul', 'KeyQ', 'KeyE'], ['Swipe', 'KeyE', 'KeyQ'], ['Feral Charge (Bear)', 'KeyF', 's-M3'], ['Enrage', 'Digit2', 'KeyF']] }, watch: WATCH, called: { 'Thistle Tea': 'Restore Energy' },
   ready: (P) => [P.buffs.Clearcasting && ['The next ability is free', 'Clearcasting', '#7fd8ff', P.buffs.Clearcasting], P.form === 'cat' && P.points === 5 && ['5 combo points', 'Rip', '#ff5a3c', null]].filter(Boolean),
   files: ['caster.js', 'blows.js'], hud: (g, { view }) => ({ update: G.blows(g, view, true).draw }),
   grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [], wounds: { rip: 'Rip', rake: 'Rake', faerie: 'Faerie Fire' } },

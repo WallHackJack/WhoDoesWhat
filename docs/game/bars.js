@@ -72,6 +72,15 @@ const reserve = (book, pages, s, keys = BIG, names = [s.big[0], ...G.trinkets.of
 };
 
 // Warriors' abilities change stance by themselves, so the stances (`gone` in the spec) leave kept bars, once. Then each ability of `moved` goes to its new button, if it still is on its old one and the new one is free by then: whatever the player has put elsewhere stays.
+// Keys that changed after a spec was out (`paged` in the spec: { page, or '' for the bars themselves: [[ability, its old key, its new key]] }) change on kept bars too, once. All that still are on their old key are lifted first, then each goes to its new key, or back if the player has something there.
+const paged = (book, pages, s) => {
+  for (const [p, l] of Object.entries(s.paged)) {
+    const at = (k) => book.findIndex((q) => q[1] === k), to = pages[p], get = (i) => (to ? to[i] : book[i][0]), set = (i, n) => { if (to) to[i] = n; else book[i][0] = n; };
+    const up = l.map(([n, a, b]) => [n, at(a), at(b)]).filter(([n, i, j]) => i >= 0 && j >= 0 && get(i) === n); if (p && !to) continue;
+    for (const [, i] of up) set(i, ''); const back = up.filter(([n, , j]) => { if (get(j)) return true; set(j, n); return false; });
+    for (const [n, i] of back) { const k = !get(i) ? i : book.findIndex((q, x) => q[1] && !get(x) && !q[0]); if (k >= 0) set(k, n); }
+  }
+};
 const stances = (book, s) => {
   const first = full(s), place = (k) => first.findIndex((q) => q[1] === k); for (const q of book) if (s.gone.includes(q[0])) q[0] = '';
   for (const [name, from, to] of s.moved) { const a = from ? place(from) : book.findIndex((q, i) => over(i) && q[0] === name), b = to ? place(to) : book.findIndex((q, i) => over(i) && !q[0]); if (a < 0 || b < 0 || book[a][0] !== name || book[b][0] || to && !book[b][1]) continue; book[b][0] = name; book[a][0] = ''; }
@@ -114,6 +123,7 @@ const barsOf = (s, fresh) => {
   if (fresh || !kept || !jar) { juju(book, pages, s); G.topKeys(book); if (!fresh) try { localStorage.setItem(KEEP + '.juju', '1'); if (kept) { localStorage.setItem(KEEP, JSON.stringify(book)); if (s.pages) localStorage.setItem(PAGES, JSON.stringify(pages)); } } catch (_) { } }
   let stood = null; try { stood = localStorage.getItem(KEEP + '.stances'); } catch (_) { }
   if (s.gone && !fresh && !stood) try { if (kept) { stances(book, s); localStorage.setItem(KEEP, JSON.stringify(book)); } localStorage.setItem(KEEP + '.stances', '1'); } catch (_) { }
+  if (s.paged && !fresh) try { if (!localStorage.getItem(KEEP + '.paged')) { if (kept) { paged(book, pages, s); localStorage.setItem(KEEP, JSON.stringify(book)); localStorage.setItem(PAGES, JSON.stringify(pages)); } localStorage.setItem(KEEP + '.paged', '1'); } } catch (_) { }
   return { KEEP, PAGES, book, pages };
 };
 G.keyName = shown;
@@ -128,10 +138,10 @@ G.moveOf = (moves, code) => Object.keys(moves).find((k) => moves[k].includes(cod
 const TAKEN = /^(Tab|Escape|F5|F11|F12|Shift.*|Control.*|Alt.*|Meta.*)$/, KEPT = { shift: /^c-(s-)?Key[NTW]$/, ctrl: /^(c-)?s-Key[NTW]$/, alt: /^c-(s-)?Key[NTW]$|^(c-)?s-(F4|Space|Enter)$/ }; /* Alt+F4 and Alt+Space are Windows' own, Alt+Enter is full screen */
 G.noKey = (code, k, moves) => TAKEN.test(code) || KEPT[mod].test(k) || k === code && !!moves && !!G.moveOf(moves, code);
 // Other bars for a spec, all at once (import.js). The ones before are kept until the next time, for `swapBack`.
-const WASBARS = '.was', namesOf = (s) => { const L = s.id === 'subtlety' ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id; return [L, L + '.pages', L + '.f4', L + '.moves', L + '.bombs', L + '.extras', L + '.big', L + '.wheel', L + '.strafe', L + '.juju', L + '.stances']; };
+const WASBARS = '.was', namesOf = (s) => { const L = s.id === 'subtlety' ? 'wdw.game-keys' : 'wdw.game-keys.' + s.id; return [L, L + '.pages', L + '.f4', L + '.moves', L + '.bombs', L + '.extras', L + '.big', L + '.wheel', L + '.strafe', L + '.juju', L + '.stances', L + '.paged']; };
 G.swapBars = (s, book, pages, moves) => {
   extras(book, pages || {}, s.id); const all = namesOf(s), K = all[0], now = all.map((k) => localStorage.getItem(k)); let was = null; try { was = JSON.parse(localStorage.getItem(K + WASBARS)); } catch (_) { }
-  const next = [JSON.stringify(book), s.pages ? JSON.stringify(pages) : null, '1', moves ? JSON.stringify(moves) : now[3], '1', '1', '1', '1', localStorage.getItem(STRAFE) || '1', now[9], '1']; // imported twice in a row without a change between: the bars to go back to stay the player's own
+  const next = [JSON.stringify(book), s.pages ? JSON.stringify(pages) : null, '1', moves ? JSON.stringify(moves) : now[3], '1', '1', '1', '1', localStorage.getItem(STRAFE) || '1', now[9], '1', '1']; // imported twice in a row without a change between: the bars to go back to stay the player's own
   localStorage.setItem(K + WASBARS, JSON.stringify({ old: was && was.put === now[0] + now[1] ? was.old : now, put: next[0] + next[1] })); all.forEach((k, i) => (next[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, next[i])));
 };
 G.hasOldBars = (s) => { try { return !!localStorage.getItem(namesOf(s)[0] + WASBARS); } catch (_) { return false; } };
