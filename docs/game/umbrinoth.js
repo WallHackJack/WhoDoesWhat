@@ -29,7 +29,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
   from: { Hellfire: ROCK, 'Fel Blast': IMP, 'Phase Explosion': IMP, 'Leeching Strike': GUARD, Bite: HOUND },
   colors: { 'Infernal Slash': '#ff6a2a', 'Rain of Chaos': '#8dff3a', 'Nether Tear': '#b45aff', 'Cave In': '#c99a5a' },
   // His own have no pictures on the site yet: these are the game's for like spells
-  art: { 'Infernal Slash': 1313148, 'Rain of Chaos': 1282385, 'Mark of Doom': 603, 'Mark of Chaos': 24389, 'Legion Flame': 1290729, Hellfire: 11682, 'Fel Blast': 400625, 'Phase Explosion': 1315458, 'Leeching Strike': 20569, Bite: 19633, 'Cave In': 1284381 },
+  art: { 'Infernal Slash': 1295687, 'Rain of Chaos': 1295719, 'Mark of Doom': 1295704, 'Mark of Chaos': 1295767, 'Legion Flame': 134400, Hellfire: 11682, 'Fel Blast': 134400, 'Phase Explosion': 134400, 'Leeching Strike': 134400, Bite: 19633, 'Cave In': 134400 },
   live: /^(Infernal Slash|Mark of Doom|Mark of Chaos|Legion Flame|Hellfire|Fel Blast|Phase Explosion|Leeching Strike|Bite)$/, sure: /^(Infernal Slash|Fel Blast|Mark of Doom|Phase Explosion)$/, unseen: { tanks: 200, rest: 400 }, // for healers: aimed by the game itself (healing.js)
   ground: () => 0,
 
@@ -85,9 +85,9 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
       for (const q of g.slashes) {
         if (!q.set && t >= q.s) { q.set = true; q.hold = holder(); g.asked('Infernal Slash', { to: q.t + .05, by: [], ok: () => (q.who ? q.who.includes(me) : null) }); }
         if (!q.hit && t >= q.t) { q.hit = true; const b = g.boss; let l = cone(); if (!l.length) { const h = holder(); l = h === undefined ? [] : [h]; } Object.assign(q, { who: l, x: b.x, z: b.z, f: b.f }); g.shake = { at: g.now, k: 1.2 };
-          for (const i of l) { const more = g.hunted[i] && g.hunted[i].to > t ? g.hunted[i].k : 0; g.hunted[i] = { to: t + 20, k: .5 / l.length }; if (i === me && !g.P.dead) g.P.ills['Infernal Slash'] = { from: t, to: t + 20, art: 1313148 }; hit(i, 10048 / l.length * (1 + more), 'Infernal Slash', true); } }
+          for (const i of l) { const more = g.hunted[i] && g.hunted[i].to > t ? g.hunted[i].k : 0; g.hunted[i] = { to: t + 20, k: .5 / l.length }; if (i === me && !g.P.dead) g.P.ills['Infernal Slash'] = { from: t, to: t + 20, art: 1295687 }; hit(i, 10048 / l.length * (1 + more), 'Infernal Slash', true); } }
       }
-      for (const q of g.rains) { if (q.n < 12 && t >= q.t + q.n * .5) { q.n++; wound(464 * fire(), 'Rain of Chaos'); if (!g.H) for (const i of living()) if (i !== me) { const m = g.mates[i]; m.hurt = Math.min(.6, m.hurt + 330 / raid[i].max); } } if (t >= q.t && t < q.e) g.P.ills['Rain of Chaos'] = { from: q.t, to: q.e, art: 1282385 }; }
+      for (const q of g.rains) { if (q.n < 12 && t >= q.t + q.n * .5) { q.n++; wound(464 * fire(), 'Rain of Chaos'); if (!g.H) for (const i of living()) if (i !== me) { const m = g.mates[i]; m.hurt = Math.min(.6, m.hurt + 330 / raid[i].max); } } if (t >= q.t && t < q.e) g.P.ills['Rain of Chaos'] = { from: q.t, to: q.e, art: 1295719 }; }
       for (const q of g.marks) mark(q, t);
       // The portals and the Cave In come by his health, in the next gap between the others
       const k = g.life(boss); if (g.stage < 4 && k <= [.8, .6, .4, .2][g.stage]) { g.queue.push({ name: 'Nether Tear', len: 3, n: g.stage++ }); if (g.stage === 4) tell({ u: 0, word: 'Might of the Legion', name: '' }); } if (!g.cave && k <= .15) { g.cave = true; g.queue.push({ name: 'Cave In', len: 4 }); }
@@ -96,17 +96,17 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
       for (const q of g.tears) while (q.due.length && t >= q.t + q.due[0][0]) { const [, n] = q.due.shift(); for (let i = 0; i < n; i++) enter(q, i); }
       if (!g.wild && t >= ENRAGE) { g.wild = true; tell({ u: 0, word: 'Berserk', name: '' }); g.shake = { at: g.now, k: 1 }; }
     }
-    function cave(t) { g.booms.push({ t, x: g.boss.x, z: g.boss.z, cave: true }); g.shake = { at: g.now, k: 1.6 }; for (const i of living()) { if (dist(pos(i), g.boss) > 40) continue; if (i === me) { g.P.held = { to: t + 2, why: "You can't do that while stunned", y: 0 }; g.P.ills['Cave In'] = { from: t, to: t + 2, art: 1284381 }; tell({ me: true, word: 'Stunned', name: 'Cave In', big: true }); } else g.mates[i].root = t + 2; } for (const u of [...up(guards), ...up(hounds)]) daze(u, 2.5); }
+    function cave(t) { g.booms.push({ t, x: g.boss.x, z: g.boss.z, cave: true }); g.shake = { at: g.now, k: 1.6 }; for (const i of living()) { if (dist(pos(i), g.boss) > 40) continue; if (i === me) { g.P.held = { to: t + 2, why: "You can't do that while stunned", y: 0 }; g.P.ills['Cave In'] = { from: t, to: t + 2, art: 134400 }; tell({ me: true, word: 'Stunned', name: 'Cave In', big: true }); } else g.mates[i].root = t + 2; } for (const u of [...up(guards), ...up(hounds)]) daze(u, 2.5); }
 
     // ---- Marks of the Legion ----
     function mark(q, t) {
       if (!q.set && t >= q.t) { q.set = true; const l = living(), b = g.boss; if (!l.length) { q.over = q.gone = true; return; }
         q.doom = l.reduce((a, i) => (dist(pos(i), b) < dist(pos(a), b) ? i : a)); q.flame = t + 1.05; q.cured = t + (g.flawless ? 2.2 + luck() * 1.2 : 2.4 + luck() * 3.8);
-        if (q.doom === me) { g.P.ills['Mark of Doom'] = { from: t, to: t + 10, art: 603, long: 10 }; tell({ me: true, word: 'Mark of Doom', name: '', big: true }); g.asked('Mark of Doom', { to: t + 10.1, by: ['Legion Flame'], ok: () => (q.burst ? q.burst < 2 : null) }); } else if (near(g.P, pos(q.doom), 6)) g.asked('Mark of Doom', { to: q.cured + .05 });
+        if (q.doom === me) { g.P.ills['Mark of Doom'] = { from: t, to: t + 10, art: 1295704, long: 10 }; tell({ me: true, word: 'Mark of Doom', name: '', big: true }); g.asked('Mark of Doom', { to: t + 10.1, by: ['Legion Flame'], ok: () => (q.burst ? q.burst < 2 : null) }); } else if (near(g.P, pos(q.doom), 6)) g.asked('Mark of Doom', { to: q.cured + .05 });
         const rest = g.targets().filter((i) => i !== q.doom && role(i) !== 'tank'), own = !g.random && q.who >= 0; q.who = own && rest.includes(q.who) ? q.who : rest.includes(me) && !g.P.stealth && luck() < YOU ? me : any(rest.filter((i) => i !== me).length ? rest.filter((i) => i !== me) : rest);
         if (q.who === undefined) q.gone = true;
-        else if (q.who === me) { g.P.ills['Mark of Chaos'] = { from: t, to: t + 10, art: 24389, long: 10, magic: 1 }; tell({ me: true, word: 'Mark of Chaos', name: '', big: true }); g.asked('Mark of Chaos', { to: t + 16, by: ['Hellfire'], ok: () => (q.at ? dist(q.at, g.boss) > 33 : null) }); }
-        else { const [x, z] = DUMPS[g.dumped++ % DUMPS.length]; q.dump = { x, z }; g.mates[q.who].lure = { q: q.dump, to: t + 10.2 }; if (g.H) g.H.aura(q.who, 'Mark of Chaos', 10.3, { art: 24389, bad: 1, magic: 1 }); } }
+        else if (q.who === me) { g.P.ills['Mark of Chaos'] = { from: t, to: t + 10, art: 1295767, long: 10, magic: 1 }; tell({ me: true, word: 'Mark of Chaos', name: '', big: true }); g.asked('Mark of Chaos', { to: t + 16, by: ['Hellfire'], ok: () => (q.at ? dist(q.at, g.boss) > 33 : null) }); }
+        else { const [x, z] = DUMPS[g.dumped++ % DUMPS.length]; q.dump = { x, z }; g.mates[q.who].lure = { q: q.dump, to: t + 10.2 }; if (g.H) g.H.aura(q.who, 'Mark of Chaos', 10.3, { art: 1295767, bad: 1, magic: 1 }); } }
       if (!q.set) return;
       if (!q.over) {
         const p = pos(q.doom), dead = !living().includes(q.doom); while (!dead && t >= q.flame) { g.flames.push({ x: p.x, z: p.z, t: q.flame, e: q.flame + STAY, own: q.doom }); q.flame += 1; }
@@ -120,7 +120,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
       if (q.lands && t >= q.lands) { q.lands = 0; const u = rocks.find((r) => r.from > 1e8); if (u) { g.spawn(u, { x: q.at.x, z: q.at.z, f: luck() * TAU }); u.from = t + .82; u.acts = [{ act: 'land', t: u.from }, { act: 'flare', t: u.from + .5 }]; u.next = u.from + 3.4; g.shake = { at: g.now + .82, k: .8 }; } }
     }
     function fires(t) {
-      const P = g.P; g.flames = g.flames.filter((q) => t < q.e); if (!P.air && t >= (g.mine.flame || 0) && g.flames.some((q) => near(P, q, FLAME))) { g.mine.flame = t + 1; P.ills['Legion Flame'] = { from: t, to: t + 1, art: 1290729, bare: true }; wound(344 * fire(), 'Legion Flame'); }
+      const P = g.P; g.flames = g.flames.filter((q) => t < q.e); if (!P.air && t >= (g.mine.flame || 0) && g.flames.some((q) => near(P, q, FLAME))) { g.mine.flame = t + 1; P.ills['Legion Flame'] = { from: t, to: t + 1, art: 134400, bare: true }; wound(344 * fire(), 'Legion Flame'); }
       if (g.H && t >= (g.mine.flames || 0)) { g.mine.flames = t + 1; for (const i of living()) if (i !== me && g.flames.some((q) => near(pos(i), q, FLAME))) g.H.hurt(i, 344 * fire(), 'Legion Flame'); }
       for (const u of rocks) if (g.up(u) && t >= u.next) { u.next += 3; for (const i of living()) if (near(pos(i), u.spot, BURN)) { if (i === me) wound(1993 * fire(), 'Hellfire', true); else hit(i, 1993 * fire(), 'Hellfire'); } }
     }
@@ -197,7 +197,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
     function tick(t) { if (t < 0) return; casts(t); fires(t); demons(t); chase(t); rage(t); g.booms = g.booms.filter((q) => t < q.t + 2.2); }
     return { reset, where, tick, keep, fast: () => (g.wild ? 2.5 : g.stage > 3 ? 1.15 : 1), grab: (u) => { if (u.i && u.name !== ROCK) { u.who = me; u.since = g.t; } }, fell, aims, stun, dangers, drag: () => null, away: () => false, up: () => false, minor: (u) => u.name === ROCK, takes: (u) => (u ? 1 : Math.pow(.85, up(hounds).filter((q) => q.drains).length)), size: (u) => (u.name === GUARD ? 6 : u.i ? 5 : 13), immune: () => false,
       won: () => { g.flames = []; g.blasts = []; g.booms = []; g.tears = []; g.queue = []; g.spell = null; for (const q of g.marks) q.gone = q.over = true; }, edge: (x, z) => { const a = x < HALL.x0 + 9 ? -1 : x > HALL.x1 - 9 ? 1 : 0, b = z < HALL.z0 + 9 ? -1 : z > HALL.z1 - 9 ? 1 : 0, n = Math.hypot(a, b); return n ? [a / n, b / n] : null; },
-      lit: () => new Set(g.marks.filter((q) => q.set && !q.gone).map((q) => q.who)), ill: (i, t) => { if (i === me) return []; const l = []; for (const q of g.marks) { if (q.set && !q.over && q.doom === i) l.push(603); if (q.set && !q.gone && q.who === i && !g.H) l.push(24389); } if (g.hunted[i] && g.hunted[i].to > t) l.push(1313148); return l; },
+      lit: () => new Set(g.marks.filter((q) => q.set && !q.gone).map((q) => q.who)), ill: (i, t) => { if (i === me) return []; const l = []; for (const q of g.marks) { if (q.set && !q.over && q.doom === i) l.push(1295704); if (q.set && !q.gone && q.who === i && !g.H) l.push(1295767); } if (g.hunted[i] && g.hunted[i].to > t) l.push(1295687); return l; },
       casts: () => [...g.slashes.filter((q) => q.set).map((q) => ({ name: 'Infernal Slash', from: q.s, to: q.t })), ...(g.spell ? [g.spell] : [])] };
   },
 

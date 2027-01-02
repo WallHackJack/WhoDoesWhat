@@ -27,7 +27,7 @@ const A = {
   'Backstab': { art: 16551, cost: 60, foe: 1, dagger: 1 }, 'Ambush': { art: 11269, cost: 60, foe: 1, open: 1, dagger: 1 },
   'Kick': { art: 1767, cost: 25, cd: 10, foe: 1, use: (g) => g.strike('Kick', 95) },
   'Gouge': { art: 1777, cost: 45, cd: 10, foe: 1, immune: 1 }, 'Kidney Shot': { art: 8643, cost: 25, cd: 20, foe: 1, ends: 1, immune: 1 }, 'Cheap Shot': { art: 1833, cost: 40, foe: 1, open: 1, immune: 1 },
-  'Sap': { art: 11297, cost: 65, foe: 1, open: 1, immune: 1 }, 'Blind': { icon: 'spell_shadow_mindsteal', face: '◉', cost: 30, cd: 300, foe: 1, far: 10, immune: 1 }, 'Distract': { art: 1725, cost: 30, cd: 30, foe: 1, far: 30, immune: 1, hush: 1 },
+  'Sap': { art: 11297, cost: 65, foe: 1, open: 1, immune: 1 }, 'Distract': { art: 1725, cost: 30, cd: 30, foe: 1, far: 30, immune: 1, hush: 1 },
   'Expose Armor': { art: 11198, cost: 25, foe: 1, ends: 1, no: 'A more powerful spell is already active' },
   'Feint': { art: 11303, cost: 20, cd: 10, foe: 1, use: () => 0 },
   'Sprint': { art: 11305, cd: 300, gcd: false, use: (g) => g.buff('Sprint', 15), hush: 1 },
@@ -40,7 +40,7 @@ const WATCH = [['Slice and Dice', 'Premeditation', 'Death Mark', 'Garrote', 'Rup
 const BARS = [
   ['', 's-KeyQ'], ['Stealth', 's-KeyE'], ['Kick', 's-KeyR'], ['Kidney Shot', 's-KeyF'], ['Thistle Tea', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['Major Frenzy Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Vanish', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['', 's-WU'], ['Goblin Sapper Charge', 'WU'],
   ['Eviscerate', 'KeyQ'], ['Ghostly Strike', 'KeyE'], ['Garrote', 'KeyR'], ['Gouge', 'KeyF'], ['Death Mark', 'Digit1'], ['Feint', 'Digit2'], ['Rupture', 'Digit3'], ['Sprint', 'Digit4'], ['', 's-M5'], ['Hemorrhage', 'M5'], ['Preparation', 's-M3'], ['Cheap Shot', 'M3'],
-  ['', 'KeyZ'], ['Sinister Strike', 's-KeyZ'], ['Premeditation', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Slice and Dice', 'KeyV'], ['Evasion', 's-KeyV'], ['Blind', 'KeyB'], ['', 's-KeyB'], ['', 's-M4'], ['Shank', 'M4'], ['', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
+  ['', 'KeyZ'], ['Sinister Strike', 's-KeyZ'], ['Premeditation', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Slice and Dice', 'KeyV'], ['Evasion', 's-KeyV'], ['', 'KeyB'], ['', 's-KeyB'], ['', 's-M4'], ['Shank', 'M4'], ['', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
   ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['', ''], ['', ''], ['', ''], ['', ''], ['', ''],
 ];
 

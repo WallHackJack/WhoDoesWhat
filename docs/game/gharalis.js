@@ -18,7 +18,7 @@
 'use strict';
 const PI = Math.PI, ENC = 3345, GHOST = 'Kathris', GLOB = 7, POOL = 7.5, ARM = 3, STAY = 1e9, CLOUD = 8, WASH = 46.8, BOIL = 3, OUTSIDE = 30.9, ENOUGH = .6, YOU = .3; // YOU: how often he picks the player, whatever the log says: a choice of the game
 const NOW = { scream: [600, 105], reek: 2, bite: [7384, 2515], bleed: 277 }, FIRST = { scream: [864, 187], reek: 1.5, bite: [12308, 4190], bleed: 554 }, nums = () => (G.boss && G.boss.early ? FIRST : NOW);
-const SPIT = 1263733, SCREAM = 1263086, MIASMA = 1298630, WAIL = 1287735, BITE = 1263129, GAP = { spit: 18, scream: 30, reek: 17.5, bite: 21 };
+const SPIT = 1263733, SCREAM = 1263086, MIASMA = 1298630, WAIL = 1287735, BITE = 17260, GAP = { spit: 18, scream: 30, reek: 17.5, bite: 21 };
 const MX = -11, MZ = 14.5, SHORE = 45.2, OUT = 53.5, BLOCKS = [.31, 1.915, 3.49, 5.02].map((a) => [MX + Math.cos(a) * 47.5, MZ - Math.sin(a) * 47.5]), BLOCK = 5.8; // the platform, how far out one can wade, and the four stones on its rim, as in replay/fights/gharalis/fight.js
 const parts = () => REPLAY.fight.parts, out = (x, z) => Math.hypot(x - MX, z - MZ), deep = (x, z) => REPLAY.ease((out(x, z) - SHORE) / 2.6);
 const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, bear: .6 }; // the Scream is a blow like any other: armor takes part of it
@@ -27,7 +27,7 @@ const SKIN = { robe: 1.22, owl: .85, leather: 1, cat: .95, mail: 1, plate: .85, 
   tank: { blows: { 'Gharalis the Abyssal': { every: 2.1, n: 3950 }, [GHOST]: { every: 1.7, n: 3950 } }, heal: 1.15, magic: /Scream|Water|Spit|Miasma/ },
   enc: ENC, id: 'gharalis', name: 'Gharalis the Abyssal', raid: 'Hyjal Summit', files: [], reach: 17, start: 13, dist: 23, pair: true, turns: true, // turns: the same enemy comes back, so it isn't dead while it is gone (grade.js)
   colors: { 'Rotting Spit': '#c45cf0', 'Boiling Scream': '#ff7a3a' }, from: { 'Boiling Water': 'the lake' }, dark: /^(Rotting Spit|Reeking Miasma)$/,
-  art: { 'Rotting Spit': SPIT, 'Boiling Scream': SCREAM, 'Boiling Water': SCREAM, 'Reeking Miasma': MIASMA, 'Vicious Bite': BITE, 'Piercing Wail': 18789 },
+  art: { 'Rotting Spit': SPIT, 'Boiling Scream': SCREAM, 'Boiling Water': 1328846, 'Reeking Miasma': MIASMA, 'Vicious Bite': BITE, 'Piercing Wail': 18789 },
   live: /^(Rotting Spit|Boiling Scream|Boiling Water|Reeking Miasma|Vicious Bite)$/, sure: /^(Boiling Scream|Reeking Miasma)$/, // for healers: all worked out here, on this fight's own clock. The swings at the tanks are the log's
   hint: (r, kind) => (kind === 1 && r === 8 ? true : undefined), // how far the Miasma reaches round its raider (hints.js)
   ground: (x, z) => -.95 * deep(x, z), // up to the waist

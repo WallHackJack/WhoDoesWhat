@@ -36,7 +36,7 @@ const drop = (l, old) => { for (let i = l.length - 1; i >= 0; i--) if (old(l[i])
   enc: ENC, id: 'alaro', name: "The Restoration of Ala'ro", raid: 'Hyjal Summit', files: [], reach: 8, first: 2, pair: true, start: 9, dist: 21, plain: /^Ala'ro$/,
   from: { Glaive: 'a Huntress', 'Lucent Beam': 'a Huntress', 'Lunar Rage': 'a Huntress', Berserk: CLAW, Debilitate: ELDER, [GUARD]: GUARD, [TALON]: TALON, [CLAW]: CLAW },
   colors: { 'Lucent Beam': '#bfe2ff', 'Lunar Rage': '#7fb4ff', Cyclone: '#b9f0d8', 'Prismatic Affliction': '#ff8ad0', Debilitate: '#a03cff' },
-  art: { 'Lunar Rage': 1300821, 'Lucent Beam': 1300821, Glaive: 1288471, Moonfire: 9835, Crystallize: 1315286, 'Cyclonic Winds': 1289941, Cyclone: 1289941, Bloom: 1328622, Wither: 1288560, Enfeeble: 1288558, Debilitate: 1307882, 'Prismatic Affliction': 1286043 },
+  art: { 'Lunar Rage': 1300821, 'Lucent Beam': 1300821, Glaive: 2643, Moonfire: 9835, Crystallize: 1315286, 'Cyclonic Winds': 1289941, Cyclone: 1289941, Bloom: 1328622, Wither: 1288560, Enfeeble: 1288558, Debilitate: 1307882, 'Prismatic Affliction': 1286043 },
   // For healers (healing.js): all of it is the game's own. Nobody gets out of the first ones; the rest they can run from.
   live: /./, sure: /^(Melee|Glaive|Moonfire|Bloom|Enfeeble|Cyclonic Winds)$/, unseen: { tanks: 900, rest: 700 },
   ground: (x, z) => { const k = REPLAY.fight && parts() ? REPLAY.cl((parts().out(x, z) - 1) / 4) : 0; return -1.3 * REPLAY.ease(k); }, // one can wade to the islands

@@ -28,7 +28,7 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
   tank: { blows: { 'Well of Sorrow': { every: 2, n: 2750 }, [TEAR]: { every: 2, n: 1170, own: true } }, heal: 1.25, magic: /^(Power Overwhelming|Merciless Flood|Hydraulic Press|Violent Swell)$/ },
   enc: ENC, id: 'well-of-sorrow', name: 'Well of Sorrow', raid: 'Barrow Deeps', files: [], reach: REACH, wade: 6, start: 11.5, dist: 22, from: { [TEAR]: TEAR },
   colors: { [PO]: '#b56bff', 'Merciless Flood': '#4db4ff' },
-  art: { [PO]: 1293537, 'Merciless Flood': 1287773, 'Hydraulic Press': 1287773, 'Violent Swell': 1292145, [TEAR]: 1293400 },
+  art: { [PO]: 1293537, 'Merciless Flood': 1287773, 'Hydraulic Press': 1287773, 'Violent Swell': 134400, [TEAR]: 1293400 },
   live: /^(Power Overwhelming|Merciless Flood|Hydraulic Press)$/, sure: /^(Power Overwhelming|Merciless Flood|Hydraulic Press)$/, unseen: { tanks: 130, rest: 30 }, // for healers: aimed by the game itself (healing.js)
   ground,
 

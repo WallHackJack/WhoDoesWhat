@@ -14,7 +14,7 @@ G.spare = {
   of(s, { KEEP, book, pages }, page) { const all = G.can(s), here = new Set(book.map((q, i) => (page && pages[page] ? pages[page][i] : null) ?? q[0])), any = new Set([...book.map((q) => q[0]), ...Object.values(pages).flat()]), off = gone(KEEP), own = new Set([...(s.bars || []).map((q) => q[0]), ...Object.values(s.pages || {}).flat(), 'Rewind']); return Object.keys(all).filter((n) => !all[n].no && all[n].use && !here.has(n) && (off.includes(n) || own.has(n) && !any.has(n))); },
 };
 G.beside = (x, y, buttons) => buttons.some((b) => { const r = b.getBoundingClientRect(); return x > r.left - 14 && x < r.right + 14 && y > r.top - 14 && y < r.bottom + 14; });
-const called = (name) => (G.ABILITIES[name] || {}).name || name, face = (e, name) => { const u = G.art(name); if (u) e.style.backgroundImage = `url(${u})`; else e.textContent = (G.ABILITIES[name] || {}).face || name[0]; return e; };
+const called = (name) => (G.ABILITIES[name] || {}).name || name, face = (e, name) => { e.style.backgroundImage = `url(${G.art(name)})`; return e; };
 
 let box = null, done = null;
 const answer = (yes) => { if (!box) return; const f = done; box.remove(); box = done = null; f(yes); };

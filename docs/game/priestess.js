@@ -34,7 +34,7 @@ const under = (p) => REPLAY.eclipse.under(p);
   live: /^((Lunar|Umbral) (Mark|Fire|Venting|Expulsion|Cascade|Collapse)|Collapsing Star|Gravity Well|Starfall|Singularity)$/, sure: /^((Lunar|Umbral) (Mark|Fire)|Singularity)$/, // for healers (healing.js)
   from: { [STAR]: STAR, [VOID]: 'Umbral Void', [WELL]: 'Umbral Void' },
   colors: { [FIRE[0]]: '#58c0ff', [MARK[0]]: '#9fdcff', [FALL]: '#7f9dff', 'Astral Bulwark': '#c9dcff', [WAVE]: '#58c0ff', [MARK[1]]: '#b04dff', [FIRE[1]]: '#8a2be2', [HOLE]: '#c46bff' },
-  art: { [FIRE[0]]: 9835, [FIRE[1]]: 9835, [MARK[0]]: 24907, [MARK[1]]: 1271352, [FALL]: 1294728, [WAVE]: 9876, [STAR]: 10202, [VOID]: 1294914, [WELL]: 1294928, [VENT[0]]: 1270830, [VENT[1]]: 1271047, [BLAST[0]]: 1270830, [BLAST[1]]: 1271008, 'Astral Bulwark': 1297871, [HOLE]: 1294928 },
+  art: { [FIRE[0]]: 9835, [FIRE[1]]: 9835, [MARK[0]]: 24907, [MARK[1]]: 1271352, [FALL]: 1294728, [WAVE]: 9876, [STAR]: 10202, [VOID]: 1294914, [WELL]: 1294928, [VENT[0]]: 1271100, [VENT[1]]: 1271047, [BLAST[0]]: 1270830, [BLAST[1]]: 1271008, 'Astral Bulwark': 1297871, [HOLE]: 134400 },
   // The ramp: its lower half is solid, one can stand on and below the upper one. `y` = how high they are who ask (the player), without it below.
   ground(x, z, y = 0) { const E = REPLAY.eclipse; if (!E || !E.onRamp(x, z)) return 0; const h = E.slope(z); return z > E.RAMP.under || y > h - 1.2 ? h : 0; },
 
