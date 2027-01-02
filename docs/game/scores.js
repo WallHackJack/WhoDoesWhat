@@ -1,4 +1,4 @@
-// The player's records: for every boss and spec the highest damage a second (healing for healers) and the highest grade, each from whichever kill it was. They stay in this browser (localStorage). Fights in parse mode (q.lucky, how.lucky in sim.js) have a set of records of their own beside the others, `lucky`: luck was on their side.
+// The player's records: for every boss and spec the highest damage a second (healing for healers) and the highest grade, each from whichever kill it was. They stay in this browser (localStorage). Fights in parse mode (q.lucky, g.lucky in sim.js) have a set of records of their own beside the others, `lucky`: luck was on their side.
 // Only kills count, with the rewinds they had; a grade only if the fight was long enough for a sure one. The training dummies have none. The highest damage in BiS gear is a record of its own (`bis`), as it says more about the gear; those from before version 134 count as a character's.
 (function (G) {
 'use strict';
