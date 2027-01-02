@@ -146,5 +146,5 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     return { draw, reach };
   },
 };
-G.twin('chillhowl', { stout: [NOW.max, FIRST.max], tank: { ...G.BOSSES.chillhowl.tank, blows: { Chillhowl: { every: 2.2, n: 4300 } } } });
+G.twin('chillhowl', { unseen: { rest: 450 }, stout: [NOW.max, FIRST.max], tank: { ...G.BOSSES.chillhowl.tank, blows: { Chillhowl: { every: 2.2, n: 4300 } } } });
 })(globalThis.GAME = globalThis.GAME || {});
