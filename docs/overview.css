@@ -3,7 +3,7 @@
 html:has(body.whole), body.whole { overflow-x: clip; }
 body.whole main { position: relative; isolation: isolate; }
 /* The fight (live.js) goes over the whole window behind the header, as high as that. */
-#guild-fights { position: absolute; z-index: -1; top: 0; left: calc(50% - 50vw); width: 100vw; overflow: hidden; background: url(art/front/fight.webp) 62% 50% / cover; }
+#guild-fights { position: absolute; z-index: -1; left: calc(50% - 50vw); width: 100vw; overflow: hidden; background: url(art/front/fight.webp) 62% 50% / cover; }
 body:not(.whole) #guild-fights, .whole:not(.loaded) #guild-fights { display: none; }
 /* Wider than the window, so that the boss stands right of the name, and of one height on every tab. */
 #guild-fights iframe { position: absolute; top: 50%; left: 0; width: 142%; height: 480px; transform: translateY(-50%); border: 0; pointer-events: none; opacity: 0; }
@@ -30,6 +30,14 @@ body:not(.whole) #guild-fights, .whole:not(.loaded) #guild-fights { display: non
 .hero-fight button { margin: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-shadow: inherit; background: none; border: 0; box-shadow: none; }
 .hero-fight button + button { margin-left: 12px; }
 .hero-fight button:hover { color: #fff; background: none; }
+/* What the header's buttons have elsewhere is where it belongs here: the file under the name, raids to add by the raids, prices by the consumes. */
+.whole .top-buttons, .whole #exports > button { display: none; }
+.whole #own-prices { margin: 0; padding-top: 4px; border: 0; }
+#close-sources { display: none; grid-column: 1 / -1; justify-self: center; margin: 0; }
+.whole #close-sources { display: block; }
+.newest-more { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; } .newest-more button { margin: 0; }
+#use-prices { display: block; margin: 8px 0 0 auto; }
+.hero-share .plainly { padding: 0; font: 15px/1.35 system-ui, sans-serif; color: #dfe5f3; text-decoration: underline; text-shadow: 0 1px 2px #000, 0 0 8px #000; background: none; border: 0; box-shadow: none; }
 /* In full on the Overview, half as high over the other tabs. */
 [data-tab=sums] .hero { min-height: 470px; }
 [data-tab=sums] .hero h2 { font-size: min(92px, 800px / var(--wide), (100vw - 32px) / var(--wide)); }

@@ -128,6 +128,8 @@
     </details>
   </section>
 
+  <!-- The guild's name and its fight, over the rest of its page (overview.js, live.js). -->
+  <section id="guild-top" aria-label="Guild"></section>
   <section class="sources" id="sources" aria-label="Where to read from">
     <div class="source" id="drop">
       <h2>Combat log file</h2>
@@ -143,6 +145,7 @@
       <textarea id="link" rows="2" autocomplete="off" spellcheck="false" placeholder="https://forever.warcraftlogs.com/reports/…"></textarea>
       <p class="here"><button id="read-report" type="submit">Read reports</button></p>
     </form>
+    <button id="close-sources" class="quiet" type="button">Close</button>
   </section>
   <!-- What is being read and how far along, right under the box that asked for it (request.js moves it). -->
   <div id="doing">

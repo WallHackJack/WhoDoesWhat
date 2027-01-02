@@ -93,7 +93,7 @@ globalThis.REPLAY = globalThis.REPLAY || {};
     }
     await load('main.js');
     if (!R.debug) throw new Error('main.js did not run');
-    if (show) R.debug.calm(true);
+    if (show) R.debug.calm(!frameElement.pull); // a guild's own raiders have their names over them
     // How far down the fights to pick from reach, for what the player puts in the same corner (deaths.js).
     Object.defineProperty(R, 'above', { get() { const row = outer.querySelector('#boss-picks > div'), f = frameElement.getBoundingClientRect(); return row ? (row.getBoundingClientRect().bottom - f.top) * innerWidth / f.width + 12 : 0; } });
   } catch (e) {

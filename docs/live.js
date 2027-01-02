@@ -133,7 +133,7 @@ WDW.guildFights = function (top, list) {
   return said;
 };
 said.hidden = true;
-document.getElementById('guild').before(stage);
+document.getElementById('guild-top').before(stage);
 // Scrolled away it waits. On another page of the site it makes room for what plays there.
 new IntersectionObserver((all) => { seen = all.at(-1).isIntersecting; if (!seen && !stage.getClientRects().length) { clear(); if (raids.length) fights = fightsOf(raids); } run(); }).observe(stage);
 })(globalThis.WDW = globalThis.WDW || {});

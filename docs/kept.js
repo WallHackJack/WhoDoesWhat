@@ -463,13 +463,15 @@ function build(place) {
   box.title = "Also show everything that isn't the Barrow Deeps, Hyjal Summit or Onyxia's Lair";
   const head = el('div', 'kept-head', ...['', 'Date', 'Raid', 'Guild', 'Version', 'Kills', 'Wipes', 'Raiders', 'Total', ''].map((text) => el('span', '', text)));
   const parts = { count: el('p', 'note'), search, guild, dungeons, box, head, old: el('div'), list: el('ul'), rest: el('div', 'kept-rest') };
-  const top = el('div', 'kept-top', ...(place === ofGuild ? [] : [el('h2', '', 'Your raids')]), parts.count, box, guild, search);
+  const top = el('div', 'kept-top', ...(place === ofGuild ? [WDW.addRaidsButton()] : [el('h2', '', 'Your raids')]), parts.count, box, guild, search);
   // The guild's page has its name and how many raids above already.
   place.replaceChildren(...(place === ofGuild ? [parts.old, top] : [top, parts.old]), head, parts.list, parts.rest);
   return parts;
 }
 const built = new Map();
 
+// The places to read from (app.js) open under the guild's name.
+WDW.addRaidsButton = (text = 'Add raids') => { const b = el('button', 'quiet adds', text); b.type = 'button'; b.title = 'From combat logs, Warcraft Logs reports, or a file somebody sent you'; b.addEventListener('click', () => document.getElementById('new').click()); return b; };
 // One box for all that asks for something: the rows of `asking` (totals.js) and `askReimport`. The plain line alone is no warning, so it gets none.
 WDW.askBox = function (rows) {
   const plain = (row) => row.matches('.asking-not');

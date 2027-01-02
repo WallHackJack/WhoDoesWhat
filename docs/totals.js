@@ -276,7 +276,7 @@ function tabs(raids) {
 }
 function openTab(name) {
   tab = name;
-  $('guild').dataset.tab = name;
+  $('guild-top').dataset.tab = name;
   for (const one of TABS) {
     const button = $('whole-' + one), panel = $('guild-' + one), on = one === name;
     button.setAttribute('aria-selected', on);
@@ -423,6 +423,7 @@ async function draw(again) {
     onScreen = key;
     forFile = null;
     tabs(0);
+    $('guild-top').replaceChildren();
     box.replaceChildren(asksGuild(there));
     return;
   }
@@ -465,8 +466,8 @@ async function draw(again) {
   }
   if (!raids.length) {
     tabs(0);
-    box.replaceChildren(titled(whose), ...WDW.askBox(asks()), ...(only ? [only] : []), ...notes, el('p', 'empty', !there.length ? 'No raids here yet. Press New import at the top to read a combat log, or to open the file somebody from your guild sent you.'
-      : 'None of these raids came from a combat log. Turn off the switch above to count the ones from Warcraft Logs too.'));
+    $('guild-top').replaceChildren(titled(whose));
+    box.replaceChildren(...WDW.askBox(asks()), ...(only ? [only] : []), ...notes, ...(!there.length ? noRaids() : [el('p', 'empty', 'None of these raids came from a combat log. Turn off the switch above to count the ones from Warcraft Logs too.')]));
     return;
   }
   const less = raids.filter((r) => lesser(r.raid)).length;
@@ -486,6 +487,7 @@ function plainly(text, act) {
   button.addEventListener('click', act);
   return button;
 }
+const noRaids = () => [el('p', 'note', 'No raids here yet. Read a combat log, or open the file somebody from your guild sent you.'), WDW.addRaidsButton()];
 // For who has no guild here yet: its name, and which of their raids were with it.
 function asksGuild(there) {
   const name = el('input'), raids = [...there].reverse().filter((raid) => raid.guild === undefined), ticks = raids.map(() => el('input'));
@@ -499,7 +501,7 @@ function asksGuild(there) {
       Object.assign(ticks[i], { type: 'checkbox', checked: true });
       return el('label', '', ticks[i], WDW.keptIcon(raid, 32), el('span', '', nameOf(raid)), el('small', '', day(raid)));
     })), el('p', 'note', plainly('Skip this and add up all your raids', () => { WDW.pickGuild(ALL); draw(true); }))]
-      : [el('p', 'note', 'No raids here yet. Press New import at the top to read a combat log, or to open the file somebody from your guild sent you.')]));
+      : noRaids()));
   form.className = 'asks-guild';
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -566,15 +568,18 @@ function paint(raids, prices, { whose, asks, notes, only, all, every, needs }, w
   const figures = [raids.length, hours(sum.seconds), sum.kills, sum.wipes].map((n, i) => [STATS[i][0], n, STATS[i][1]]);
   const spent = WDW.costIn(sum, sum.all, sum.carried), each = Object.values(sum.people).reduce((n, p) => n + p.at.size, 0);
   const rates = [['a raid', spent / raids.length], ['an hour', spent / Math.max(1, sum.seconds / 3600)], ...(each ? [['a raider, each raid', spent / each]] : [])].map(([text, copper]) => el('span', '', el('b', '', WDW.money(copper)), text));
-  const warned = WDW.askBox(asks(false));
+  const warned = WDW.askBox(asks(false)), own = el('button', 'quiet opens', WDW.ownPrices() ? 'Your own prices' : 'Use your own prices');
+  Object.assign(own, { id: 'use-prices', type: 'button' });
+  own.setAttribute('popovertarget', 'exports');
   tabs(all);
   bosses?.querySelector('.note')?.remove();
   bosses?.querySelector('.card')?.before(el('div', 'columns of-bosses', ...['Boss', 'First kill', 'Kills', 'Wipes', 'Gold spent', 'Used most'].map((text) => el('span', { Kills: 'killed', Wipes: 'wiped' }[text] || '', text))));
   const week = panel('week'), worn = panel('worn');
   WDW.giveWorn({ box: worn, raids: every });
   WDW.giveWeek({ box: week, raids: every, needs, asks: (some) => asking(shownGuild, some) });
-  $('guild').replaceChildren(titled(whose, every, figures),
-    panel('sums', ...WDW.overview(every, needs), WDW.section('Consumes', '', el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...rates))), ...warned,
+  $('guild-top').replaceChildren(titled(whose, every, figures));
+  $('guild').replaceChildren(
+    panel('sums', ...WDW.overview(every, needs), WDW.section('Consumes', '', el('div', 'totals', el('div', '', total, gone), el('div', 'figures', ...rates)), own), ...warned,
       // The box says already that some lack a log.
       ...notes.filter((note) => !(warned.length && note.matches('.uncounted'))), used, raiders,
       el('p', 'note', WDW.finePrint(WDW.priceLine(), [...words, WDW.unpriced(unknown)]))),
