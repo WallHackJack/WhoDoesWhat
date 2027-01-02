@@ -12,7 +12,7 @@ const LOOK = {
   Bloodthirst: ['cut', '#ff3b4a', 1.15], 'Heroic Strike': ['cut', '#ffb04a', 1.1], Cleave: ['cut', '#ffb04a', 1.25], Overpower: ['cut', '#ffe27a', 1.05], 'Spearing Strike': ['stab', '#ffd9a0', 1.05], Retaliation: ['cut', '#ffb27a', .9], Hamstring: ['cut', STEEL, .7], Whirlwind: ['cut', '#ffb870', 1], Revenge: ['cut', '#ff8a4a', 1.1], 'Mocking Blow': ['cut', '#ffd9a0', .8],
   Pummel: ['slam', STEEL, .7], Intercept: ['slam', '#ffd9a0', .9], 'Shield Slam': ['slam', '#ffd76a', 1.2], 'Shield Bash': ['slam', STEEL, .8], 'Thunder Clap': ['slam', '#9fc8ff', .9],
   'Holy Strike': ['cut', HOLY, 1.2], 'Seal of Command': ['cut', '#ffb04a', 1], 'Seal of Righteousness': ['burst', HOLY, .6], 'Judgement of Command': ['slam', '#fff0b8', 1.1], 'Judgement of Righteousness': ['burst', HOLY, 1], 'Hammer of Wrath': ['slam', HOLY, 1.1], Exorcism: ['burst', HOLY, 1.1], 'Holy Wrath': ['burst', HOLY, 1],
-  Stormstrike: ['cut', '#9fc0ff', 1.2], 'Windfury Weapon': ['cut', '#8fdcff', 1.2], 'Windfury Totem': ['cut', '#bfe9ff', .8], 'Flame Lash': ['burst', FIRE, .5],
+  Stormstrike: ['cut', '#9fc0ff', 1.2], 'Windfury Weapon': ['cut', '#8fdcff', 1.2], 'Windfury Totem': ['cut', '#bfe9ff', .8], 'Flame Lash': ['burst', FIRE, .5], 'Lightning Strike': ['burst', STORM, .7], 'Ancient Power': ['burst', ARCANE, .4], 'Prism of Duality': ['burst', NATURE, .55],
   'Earth Shock': ['burst', '#b8e04a', .9], 'Flame Shock': ['burst', FIRE, .9], 'Frost Shock': ['burst', FROST, .9], 'Fire Nova': ['burst', FIRE, 1], 'Lightning Bolt': ['burst', STORM, 1], 'Chain Lightning': ['burst', STORM, 1.05],
   // rogues
   Hemorrhage: ['cut', '#ff3b4a', 1.05], Shank: ['stab', STEEL, .9], Eviscerate: ['stab', '#ff5a3a', 1.3], Ambush: ['stab', '#ff5a3a', 1.3], Backstab: ['stab', '#ffb04a', 1.1], 'Ghostly Strike': ['cut', '#c9b8ff', 1.05], 'Sinister Strike': ['cut', '#ffb04a', 1], Kick: ['slam', STEEL, .7], 'Death Mark': ['burst', '#ff3a55', 1.5],
@@ -28,9 +28,9 @@ const LOOK = {
   // what everybody has in the bags
   'Goblin Sapper Charge': ['burst', FIRE, 1.2],
 };
-const AUTO = new Set(['Melee', 'Auto Shot']), SMALL = new Set(['Windfury Totem', 'Flame Lash']); // nobody pressed these: no flash, no jolt
+const AUTO = new Set(['Melee', 'Auto Shot']), SMALL = new Set(['Windfury Totem', 'Flame Lash', 'Lightning Strike', 'Ancient Power', 'Prism of Duality']); // nobody pressed these: no flash, no jolt
 const CHANNELED = new Set(['Mind Flay', 'Drain Life', 'Hurricane', 'Rain of Fire', 'Blizzard', 'Volley', 'Arcane Missiles']); // their ticks are the press at work
-const NEVER = /Poison|Aura$|^(Cannon Fire|Damage Sigmoid|Execute|Lightning Shield|Searing Totem|Magma Totem)$/, BOMB = /Dynamite|Grenade|Bomb|Sapper/, PLAIN = { melee: ['cut', '#ffb04a', 1], tank: ['cut', '#ffb04a', 1], ranged: ['burst', ARCANE, 1], healer: ['burst', HOLY, .9] }, CRIT = '#ffd04a';
+const NEVER = /Poison|Aura$|^(Cannon Fire|Damage Sigmoid|Cloud of Chained Essence|Execute|Lightning Shield|Searing Totem|Magma Totem)$/, BOMB = /Dynamite|Grenade|Bomb|Sapper/, PLAIN = { melee: ['cut', '#ffb04a', 1], tank: ['cut', '#ffb04a', 1], ranged: ['burst', ARCANE, 1], healer: ['burst', HOLY, .9] }, CRIT = '#ffd04a';
 
 // How it looks, or null if it doesn't show. `form`: a cat and a bear have claws, no blade.
 G.lookOf = (o, form) => {

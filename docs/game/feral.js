@@ -29,7 +29,7 @@ const PAGES = {
 // Every druid's bars begin as these.
 Object.assign(G.DRUID, { bars: BARS, pages: PAGES });
 // The big and the small row of his cooldown display, with Rip and Clearcasting (no Poised: Jack, "not important ever"). In both a cat's on the left, a bear's on the right.
-const WATCH = [['Rip', 'Rake', 'Clearcasting', 'Shifting Power', 'Dash', 'Faerie Fire', "Elune's Light", 'Barkskin'], ['Feral Charge (Cat)', 'Thistle Tea', 'Innervate', 'Rebirth', 'Tranquility', 'Juju Flurry', 'Major Frenzy Potion', "Blackhand's Breadth", 'Cannonball Runner']];
+const WATCH = [['Faerie Fire', 'Shifting Power', 'Clearcasting', 'Rake', 'Rip', "Elune's Light", 'Dash', 'Barkskin'], ['Rebirth', 'Innervate', 'Thistle Tea', 'Major Frenzy Potion', "Blackhand's Breadth", 'Cannonball Runner', 'Juju Flurry', 'Feral Charge (Cat)', 'Tranquility']];
 
 G.SPECS.feral = G.druidSpec({
   id: 'feral', idle: ['Remove Curse', "Nature's Grasp", 'Revive', 'Gift of the Wild', 'Hibernate', 'Travel Form', 'Aquatic Form', 'Growl', 'Challenging Roar', 'Thorns'], woes: { 'Rip': 'No rip', 'Ferocious Bite': 'All bark' }, spec: 'Feral', role: 'melee', body: 'leather', points: true, abilities: A, bars: BARS, big: ['Major Frenzy Potion', "Blackhand's Breadth", 'Cannonball Runner'], pages: PAGES, watch: WATCH, called: { 'Thistle Tea': 'Restore Energy' },

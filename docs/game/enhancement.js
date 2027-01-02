@@ -7,7 +7,7 @@
 (function (G) {
 'use strict';
 const H = G.SHAMAN, T = G.shamanTalents({ Reverberation: 3, 'Shamanistic Focus': 1, 'Elemental Focus': 1, 'Improved Ghost Wolf': 2, 'Improved Fire Totems': 2 });
-const M = { every: 3.3, white: 458, strike: 450, wind: 548, totem: 512, lash: 155, crit: .27, more: .06, charge: .52, slip: { miss: .01, dodge: .05, parry: .14 }, grace: .04, strength: .035 };
+const M = { every: 3.3, white: 458, strike: 450, wind: 548, totem: 512, crit: .27, more: .06, charge: .52, slip: { miss: .01, dodge: .05, parry: .14 }, grace: .04, strength: .035 };
 const up = (g, n) => g.P.buffs[n], charges = (P) => (P.buffs['Maelstrom Weapon'] ? P.buffs['Maelstrom Weapon'].n : 0), BOOSTED = /^(Lightning Bolt|Chain Lightning|Earth Shock)$/;
 const S = G.shamanSpells(T), bolt = S['Lightning Bolt'];
 const A = { ...S,
@@ -18,7 +18,7 @@ const A = { ...S,
   // What comes by itself, for the pictures
   'Maelstrom Weapon': { art: 408505, no: ' ' }, 'Flurry': { art: 16959, no: ' ' }, 'Elemental Devastation': { art: 30165, no: ' ' }, 'Windfury Weapon': { art: 439440, no: ' ' },
 };
-const WATCH = [['Stormstrike', 'Flame Shock', 'Earth Shock', 'Fire Nova', 'Maelstrom Weapon', 'Flurry', 'Searing Totem', 'Windfury Totem'], ['Rage of the Farseer', "Elune's Light", "Blackhand's Breadth", 'Major Frenzy Potion', 'Cannonball Runner', 'Lightning Shield', 'Clearcasting', 'Grounding Totem', 'Major Mana Potion', 'Juju Flurry']];
+const WATCH = [['Windfury Totem', 'Searing Totem', 'Fire Nova', 'Flame Shock', 'Stormstrike', 'Maelstrom Weapon', 'Earth Shock', 'Flurry'], ['Grounding Totem', 'Lightning Shield', 'Rage of the Farseer', "Elune's Light", 'Major Frenzy Potion', "Blackhand's Breadth", 'Cannonball Runner', 'Juju Flurry', 'Clearcasting', 'Major Mana Potion']];
 // Nobody's own layout: what is pressed most is on the side buttons and round W, A, S and D, totems with Shift, as on the rogue's bars (rogue.js says how keys are written).
 const BARS = [
   ['Grounding Totem', 's-KeyQ'], ['Windfury Totem', 's-KeyE'], ['Tremor Totem', 's-KeyR'], ['Strength of Earth Totem', 's-KeyF'], ['Grace of Air Totem', 's-Digit1'], ['Mana Spring Totem', 's-Digit2'], ['Major Frenzy Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Lesser Healing Wave', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['Totemic Recall', 's-WU'], ['Goblin Sapper Charge', 'WU'],
@@ -37,7 +37,6 @@ const rules = (g, s) => {
     const how = slip(u); if (how) { g.miss(u, name, how); return false; } const white = name === 'Melee', r = any(), glance = white && !g.P.sure && r < .4, big = white ? !glance && r < .4 + crit() : r < crit();
     g.deal(u, n * might() * g.roll() * (glance ? .65 : big ? 2 : 1), name, { big, extra: name === 'Windfury Totem' }); charge();
     const f = up(g, 'Flurry'); if (big) g.buff('Flurry', 15, 3); else if (white && f && --f.n <= 0) delete P().buffs.Flurry;
-    if (any() < .085) g.deal(u, M.lash * g.roll() * (any() < .2 ? 1.5 : 1), 'Flame Lash', { extra: true });
     if (name !== 'Windfury Weapon') { if (name !== 'Windfury Totem' && up(g, 'Windfury Totem') && any() < .17) blow('Windfury Totem', M.totem, u); if (g.t >= g.gust && any() < .18) { g.gust = g.t + 1.5; g.gusts.push({ t: g.t, u }); blow('Windfury Weapon', M.wind, u); blow('Windfury Weapon', M.wind, u); } } return true;
   };
   g.blow = blow; g.hitWith = (name, u) => { const big = any() < H.crit + G.kitCrit(P()), n = H.bolt * own.power(name, u) * (1 + G.kitMight(P())) * g.roll() * (big ? H.times : 1); if (any() < H.miss) { g.miss(u, name, 'Resist'); return; } g.deal(u, n, name, { big }); own.struck(name, u, big); };

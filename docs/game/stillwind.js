@@ -9,9 +9,13 @@
 //   or east, and who goes over it is dead (G). Twice it was the east, once the south.
 //   Pierce Armor is the tank's: 75% of the armor gone for 15 seconds (G), though the log's tank was hardly hit harder then, so it is a quarter more here. Enrage under 15% health: 15% faster.
 // Guesses: how far off the edge is (raiders were 42 yards out and came back), which way the third wind blows, whom a Multi-Shot is for (the log shows only who was in it), three Barbs for a raid of ten.
+// Before the nerf of Dec 16 (FIRST): out of one wipe of Dec 15, 54 seconds long, and Blizzard's notes, which agree with it: 2,305,292 health, blows of 5,060 and 2,530, Multi-Shot 1,245 on leather, Barbs 2,720 and then 1,185 on three raiders of ten instead of a quarter, from 11 seconds on and every 31.6.
+//   Biting Chill: from the first second on everybody suffers 146 every 3 seconds. That wipe ended after 54 seconds and had it to the last; that it is over then is our pick.
+//   Thrash (two blows at once) is in the notes, how often is a guess: every 16 seconds.
 (function (G) {
 'use strict';
-const PI = Math.PI, ENC = 3343, ROUND = 92.2, CONE = .54, VOLLEY = 870, EDGE = 50, ARC = [-3.45, -1.15], LIGHT = 2.45, GUST = 18, HELD = .45, SLOW = .65, TRAP = 3.2, ICE = 9, YOU = .35;
+const PI = Math.PI, ENC = 3343, ROUND = 92.2, CONE = .54, EDGE = 50, ARC = [-3.45, -1.15], LIGHT = 2.45, GUST = 18, HELD = .45, SLOW = .65, TRAP = 3.2, ICE = 9, YOU = .35;
+const NOW = { volley: 870, share: .135, barb: 2050, bleed: 850, sore: .32, many: 1 / 4 }, FIRST = { volley: 1245, share: .19, barb: 2720, bleed: 1185, sore: .42, many: .3, chill: 146 }, nums = () => (G.boss && G.boss.early ? FIRST : NOW);
 const WAYS = [[-1, 0], [-Math.SQRT1_2, Math.SQRT1_2], [0, 1]]; // south, southeast, east
 // The side on which the plateau breaks off, as in replay/fights/stillwind/fight.js
 const open = (x, z) => { let a = Math.atan2(-z, x); if (a > PI / 2) a -= 2 * PI; return a > ARC[0] && a < ARC[1]; }, over = (x, z) => open(x, z) && Math.hypot(x, z) > EDGE + .6;
@@ -68,17 +72,18 @@ const open = (x, z) => { let a = Math.atan2(-z, x); if (a > PI / 2) a -= 2 * PI;
     const once = (l, gap) => l.filter((t, i) => !i || t - l[i - 1] > gap);
     plan.shots = once(done('Multi-Shot'), 3).map((d) => { const s = start('Multi-Shot', d), hit = both('Multi-Shot', s, s + 6), who = far(hit, s + 1); return { s, t: s + 1.2, e: s + 5.2, who: who >= 0 ? who : facing(s + 3), bad: hit.filter((i) => i !== me) }; });
     plan.barbs = done('Serrated Barb').map((t) => ({ s: start('Serrated Barb', t), t, who: both('Serrated Barb', t - .05, t + 1.7) }));
+    G.sorer(plan, P, { Melee: 1.18 }); if (G.boss.early && G.milder(P)) { const ends = LEN + MORE, l = plan.barbs, winds = done('Howling Wind'); plan.barbs = []; for (let t = 11; t < ends; t += 31.6) { const w = winds.find((s) => t > s - 3.5 && t < s + 9), at = w === undefined ? t : w + 9.5; plan.barbs.push({ s: at - .5, t: at, who: (l[plan.barbs.length] || { who: [] }).who }); } }
     plan.arrows = done('Freezing Arrow').map((t) => ({ s: start('Freezing Arrow', t), t, who: far(both('Freezing Arrow', t, t + 1.9), t, 9) }));
     plan.fires = once(wrong.filter((h) => name(h) === 'Burning Blade').map((h) => h[0]).sort((a, b) => a - b), .5).map((t) => ({ t, bad: victims('Burning Blade', t - .05, t + .3).filter((i) => D.raid[i].role !== 'tank') })); plan.pierces = done('Pierce Armor');
     return /^(Multi-Shot|Serrated Barb|Freezing Arrow|Pierce Armor|Enrage)$/;
   },
 
   sim(g, { wound, wrong, near, living, clumsy, pos, tell, roll, any }) {
-    const R = REPLAY, { cl } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], L = F.parts, blown = L.winds.map((q) => ({ ...q })), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), role = (i) => raid[i].role, ways = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-    const BARBS = Math.max(3, Math.round(raid.length / 4)), ice = (t) => L.traps.filter((q) => q.up !== undefined && t >= q.up && t < q.up + L.STAYS), iced = (p, t) => ice(t).some((q) => near(p, q, ICE)), wind = (t) => L.winds.find((q) => t >= q.t && t < q.e);
+    const R = REPLAY, N = nums(), { cl } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], L = F.parts, blown = L.winds.map((q) => ({ ...q })), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), role = (i) => raid[i].role, ways = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    const BARBS = Math.max(3, Math.round(raid.length * N.many)), ice = (t) => L.traps.filter((q) => q.up !== undefined && t >= q.up && t < q.up + L.STAYS), iced = (p, t) => ice(t).some((q) => near(p, q, ICE)), wind = (t) => L.winds.find((q) => t >= q.t && t < q.e);
     const reset = () => {
       for (const l of [L.shots, L.ticks, L.barbs, L.traps, L.fires]) l.length = 0; L.furious.t = 1e9; L.winds.forEach((q, i) => Object.assign(q, blown[i], { set: false, asked: false, gust: false }));
-      g.shots = plan.shots.map((q) => ({ ...q })); g.barbs = plan.barbs.map((q) => ({ ...q })); g.arrows = plan.arrows.map((q) => ({ ...q })); g.fires = plan.fires.map((q) => ({ ...q })); g.pierces = plan.pierces.map((t) => ({ t })); g.chill = { n: 0, next: 0 }; g.cold = 0; g.pierced = -99; g.mine = -1;
+      g.shots = plan.shots.map((q) => ({ ...q })); g.barbs = plan.barbs.map((q) => ({ ...q })); g.arrows = plan.arrows.map((q) => ({ ...q })); g.fires = plan.fires.map((q) => ({ ...q })); g.pierces = plan.pierces.map((t) => ({ t })); g.chill = { n: 0, next: 0 }; g.cold = 0; g.biting = 1; g.pierced = -99; g.mine = -1;
     };
     const fast = () => (L.furious.t <= g.t ? 1.15 : 1), fiery = (t) => (plan.blades.find((q) => t >= q.t && t < q.e) || {}).fire;
     // he stays turned the way he shoots, and looks where his wind goes
@@ -93,16 +98,18 @@ const open = (x, z) => { let a = Math.atan2(-z, x); if (a > PI / 2) a -= 2 * PI;
         if (i === me) { const P = g.P; wound(1650 * roll(), 'Freezing Trap', true); if (P.dead) return; P.held = { to: t + 6, why: "Can't do that while frozen", y: 0 }; P.ills.Frozen = { from: t, to: t + 6, art: 27868 }; tell({ me: true, word: 'Frozen', name: 'Freezing Trap', big: true }); }
         else { const m = g.mates[i]; m.root = t + 6; m.fly = m.lure = null; wrong(i, .26, 'Freezing Trap', true); tell({ mate: i, word: 'Frozen', name: 'Freezing Trap' }); } } };
     function tick(t) {
-      const P = g.P, b = g.boss; falls(t); if (P.dead) return;
+      const P = g.P, b = g.boss; falls(t);
+      if (N.chill && t >= g.biting && t < 55) { g.biting = t + 3; if (!P.dead) { P.ills['Biting Chill'] = { from: t, to: t + 3.2, art: 1294273 }; wound(N.chill * roll(), 'Biting Chill', false, true); } if (g.H) for (const i of living()) if (i !== me) g.H.hurt(i, N.chill * roll(), 'Biting Chill'); }
+      if (P.dead) return;
       if (t > 5 && L.furious.t > 1e8 && g.life(boss) < .15) { L.furious.t = t; act('rage', t); g.shake = { at: g.now, k: .7 }; }
       for (const q of g.shots) {
         if (q.f === undefined && t >= q.s) { const l = g.targets(12).filter((i) => i !== g.holder()), back = l.filter((i) => dist(pos(i), b) > 8), you = l.includes(me) && Math.random() < YOU; if (g.random || you || !l.includes(q.who)) { const w = you ? me : any(back.length ? back : l); if (w !== q.who) q.moved = true; q.who = w ?? me; }
           q.f = ways(b, pos(q.who)); q.o = here(); q.n = 0; q.bad = g.flawless ? [] : q.moved && !g.calm ? (q.who === me ? [] : [q.who]) : g.random ? clumsy({ ...pos(q.who), bad: q.bad }, Math.min(3, q.bad.length)) : q.bad; L.shots.push(q); for (let k = 1; k < 5; k++) L.ticks.push(q.t + k); act('multi', q.t, q.e); if (dist(P, b) > 1 && off(ways(b, P), q.f) < CONE) g.asked('Multi-Shot', { to: q.e + .05 }); }
-        while (q.f !== undefined && q.n < 4 && t >= q.t + q.n + 1) { q.n++; const a = ways(q.o, P), d = dist(P, q.o); if (d > .8 && d < 46 && off(a, q.f) < CONE && g.holder() !== me) wound(VOLLEY * roll(), 'Multi-Shot', true); if (q.n < 3) for (const i of q.bad) wrong(i, .135, 'Multi-Shot'); }
+        while (q.f !== undefined && q.n < 4 && t >= q.t + q.n + 1) { q.n++; const a = ways(q.o, P), d = dist(P, q.o); if (d > .8 && d < 46 && off(a, q.f) < CONE && g.holder() !== me) wound(N.volley * roll(), 'Multi-Shot', true); if (q.n < 3) for (const i of q.bad) wrong(i, N.share, 'Multi-Shot'); }
       }
       for (const q of g.barbs) {
         if (!q.on && t >= q.t) { const l = g.targets(), to = []; for (const i of g.random ? [] : q.who) if (l.includes(i)) to.push(i); while (to.length < Math.min(BARBS, l.length)) { const i = any(l.filter((k) => !to.includes(k))); to.push(i); } q.o = here(); q.on = to.map((who) => ({ who, land: t + .08 + dist(pos(who), b) / 38 })); act('barb', q.t); L.barbs.push({ t: q.t, o: q.o, to: q.on.map((w) => Object.assign(w, { end: w.land + 15 })) }); }
-        for (const w of q.on || []) if (!w.hit && t >= w.land) { w.hit = true; if (w.who === me) { wound(2050 * roll(), 'Serrated Barb', true); if (!P.dead) P.ills['Serrated Barb'] = { from: t, to: t + 15.1, next: t + 3, every: 3, n: 850, art: 1287976 }; } else if (living().includes(w.who)) wrong(w.who, .32, 'Serrated Barb', !!g.H); }
+        for (const w of q.on || []) if (!w.hit && t >= w.land) { w.hit = true; if (w.who === me) { wound(N.barb * roll(), 'Serrated Barb', true); if (!P.dead) P.ills['Serrated Barb'] = { from: t, to: t + 15.1, next: t + 3, every: 3, n: N.bleed, art: 1287976 }; } else if (living().includes(w.who)) wrong(w.who, N.sore, 'Serrated Barb', !!g.H); }
       }
       for (const q of g.arrows) {
         if (!q.out && t >= q.t) { q.out = true; act('trap', q.t); const h = g.holder(), l = g.targets(ICE + 1).filter((i) => i !== h), back = l.filter((i) => dist(pos(i), b) > 9), second = g.random || !l.includes(q.who) || Math.random() < YOU ? (l.includes(me) && Math.random() < YOU ? me : any(back.length ? back : l)) : q.who;
@@ -160,4 +167,5 @@ const open = (x, z) => { let a = Math.atan2(-z, x); if (a > PI / 2) a -= 2 * PI;
     return { draw };
   },
 };
+{ const B = G.BOSSES.stillwind; G.twin('stillwind', { stout: [1613704, 2305292], after: { 'Serrated Barb': { n: FIRST.bleed, every: 3, len: 15 } }, art: { ...B.art, 'Biting Chill': B.art['Chilling Blade'] }, unseen: { tanks: 190, rest: 160 }, tank: { ...B.tank, blows: { 'Tracker Stillwind': { every: 2, n: 5060 } }, slams: { 'Left hand': { ...B.tank.slams['Left hand'], n: 2530 }, Thrash: { by: 'Tracker Stillwind', name: 'Thrash', every: 16, n: 5060, first: 8 } } } }); }
 })(globalThis.GAME = globalThis.GAME || {});

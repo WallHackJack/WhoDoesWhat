@@ -9,8 +9,8 @@ const keyOf = (L, guide, name) => { const want = guide.as && guide.as[name] || n
 
 // The guide for the trinkets this spec wears: nothing about the others, and a line for one that the guide doesn't know.
 const worn = (s, guide) => {
-  const on = G.trinkets.of(s), off = (n) => !!(G.KIT[n] || {}).worn && !on.includes(n), two = on.filter((n) => G.KIT[n].group).length === 2, fit = (l) => l.map(([n, text]) => [[].concat(n).filter((q) => !off(q)), two ? text : text.replace(' The two trinkets make each other wait 30 seconds.', '')]).filter((q) => q[0].length), big = fit(guide.big);
-  for (const n of on) if (!big.some((q) => q[0].includes(n))) big.push([[n], G.trinkets.says(n)]); return { ...guide, steps: fit(guide.steps), opener: guide.opener.filter((q) => q === 'pull' || !off(q[0])), big };
+  const on = G.trinkets.of(s), off = (n) => !!(G.KIT[n] || {}).worn && !on.includes(n), two = new Set(on.map((n) => G.KIT[n].group || n)).size === 1, fit = (l) => l.map(([n, text]) => [[].concat(n).filter((q) => !off(q)), two ? text : text.replace(' The two trinkets make each other wait 20 seconds.', '')]).filter((q) => q[0].length), big = fit(guide.big);
+  for (const n of on) if (G.trinkets.says(n) && !big.some((q) => q[0].includes(n))) big.push([[n], G.trinkets.says(n)]); return { ...guide, steps: fit(guide.steps), opener: guide.opener.filter((q) => q === 'pull' || !off(q[0])), big };
 };
 function draw(id) {
   now = id; const s = G.SPECS[id], guide = worn(s, G.GUIDES[id]), all = G.can(s), L = G.layout(s), body = box.querySelector('.sheet'); body.textContent = ''; body.scrollTop = 0; box.style.setProperty('--c', WDW.CLASSES[s.cls].color);

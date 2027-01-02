@@ -8,7 +8,7 @@ const T = {
   healing: 1, quick: .5, calm: .7, inspiration: true, binding: true, litany: .2, redemption: true,
   cheap: (name) => (name === 'Prayer of Mending' ? .78 : name === 'Heal' || name === 'Greater Heal' ? .85 : /^(Renew|Power Word: Shield|Dispel Magic|Abolish Disease|Inner Fire|Shadow Word: Pain)$/.test(name) ? .93 : 1),
 };
-const WATCH = [['Prayer of Mending', 'Power Word: Shield', 'Divine Grace', 'Inner Focus', 'Major Mana Potion', 'Dark Rune', 'Talisman of Ascendance', 'Serenity Field'], []];
+const WATCH = [['Dark Rune', 'Inner Focus', 'Divine Grace', 'Prayer of Mending', 'Power Word: Shield', 'Talisman of Ascendance', 'Serenity Field', 'Major Mana Potion'], []];
 // Nobody's own layout: the heals pressed most on 1 to 4, round W, A, S and D and on the side buttons (rogue.js says how keys are written). They go to whoever the mouse is on in the raid frames.
 const BARS = [
   ['Smite', 's-KeyQ'], ['Holy Fire', 's-KeyE'], ['Shadow Word: Pain', 's-KeyR'], ['Fade', 's-KeyF'], ['Inner Fire', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['Major Mana Potion', 's-Digit3'], ['Talisman of Ascendance', 's-Digit4'], ['', 'Digit5'], ['Serenity Field', 's-Digit5'], ['', ''], ['Goblin Sapper Charge', 'WU'],
