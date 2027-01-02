@@ -168,7 +168,7 @@ G.GUIDES = {
       ['Mighty Rage Potion', 'Under 30 rage.'],
       ['Cannonball Runner', 'Ready and facing the enemy. The cannon stays where you put it.'],
     ],
-    never: ['Heroic Strike when that leaves too little for Whirlwind or Bloodthirst.', "Elune's Light inside Recklessness.", 'Change stance with more than 25 rage. The rest is lost.'],
+    never: ['Heroic Strike when that leaves too little for Whirlwind or Bloodthirst.', "Elune's Light inside Recklessness.", 'Overpower, Spearing Strike or Rend with more than 25 rage: they change you to Battle Stance, and the rest is lost.'],
     area: [['Whirlwind', 'Stand close to all of them. It hits four.'], ['Cleave', 'Instead of Heroic Strike.']],
   },
   arcane: {
@@ -308,7 +308,7 @@ G.GUIDES = {
       ['Greater Stoneshield Potion', 'Before the pull or early on.'],
       ['Cannonball Runner', 'Ready and facing the enemy. The cannon stays where you put it.'],
     ],
-    never: ['Heroic Strike yourself out of rage for Shield Block and Revenge.', 'Turn your back on him: you can\'t block, dodge or parry.', 'Leave Defensive Stance while he is on you.'],
+    never: ['Heroic Strike yourself out of rage for Shield Block and Revenge.', 'Turn your back on him: you can\'t block, dodge or parry.', 'Mocking Blow, Overpower, Execute or Berserker Rage while he is on you: they take you out of Defensive Stance and leave 10 rage. Shield Block or Revenge takes you back.'],
     area: [['Thunder Clap', 'Every time it is ready. It hits four.'], [['Sunder Armor', 'Cleave'], 'A Sunder on each of them. Cleave instead of Heroic Strike.']],
   },
   retribution: {

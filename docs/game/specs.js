@@ -15,6 +15,7 @@
 //   woes: { ability: title } = whose misses are bad luck worth an award on the end card (awards.js), with that award's name; openers, finishers and whatever waits 10 seconds or more count without being named. Other bad luck: g.unlucky(name, line, title). Never graded.
 //   idle: [names] = abilities of the class, or of everybody, that do nothing at all for this spec in this game: they aren't in it, so no bar has them, nor do kept and imported ones (G.can, bars.js).
 //   big: [potion, trinket, trinket] = what is on Shift+3, Shift+4 and Shift+5 (bars.js): the same kind of thing on the same key for every spec. Put the same on those keys in `bars`. The player can wear other trinkets instead (trinkets.js).
+//   gone, moved: abilities that left the first bars, and what went to another key then: kept bars follow once (bars.js, warriors' stances).
 //   meter: { title, word, rows: (g) => [[amount, raider]], mine: (g) => amount } instead of the damage.
 //
 // An ability: turns: (P, g) => the name of another one its button is for now, like a macro (Shred is Ravage while prowling). art = a spell's picture by number, or icon = one by name (face: a letter instead). cost, power (which resource, if not the main one), cd (seconds), group (shares its cooldown), count (how many one has), tag, says (the tooltip's 'Instant' in other words).
