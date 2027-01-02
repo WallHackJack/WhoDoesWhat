@@ -20,7 +20,7 @@ const OWN = {
   'Spearing Strike': { art: 1310222, cd: 15, foe: 1, stance: ['Battle Stance'], use: (g) => { g.war.hit('Spearing Strike', 200); g.war.gain(15); } },
 };
 const A = {}; for (const [n, a] of Object.entries({ ...G.WARRIOR, ...OWN })) A[n] = { ...a, ...(a.cost && { cost: a.cost + (TALENTS.cost[n] || 0) }), ...(a.cd && { cd: a.cd + (TALENTS.cd[n] || 0) }) };
-const WATCH = [['Bloodthirst', 'Whirlwind', 'Reckless Swings', 'Berserker Rage', 'Bloodrage', 'Death Wish', 'Recklessness', "Elune's Light"], ['Battle Shout', 'Flurry', 'Enrage', 'Sunder Armor', 'Intercept', 'Pummel', 'Mighty Rage Potion', "Blackhand's Breadth", 'Cannonball Runner', 'Juju Flurry']];
+const WATCH = [['Bloodrage', 'Berserker Rage', 'Reckless Swings', 'Bloodthirst', 'Whirlwind', 'Death Wish', 'Recklessness', "Elune's Light"], ['Intercept', 'Battle Shout', 'Enrage', 'Flurry', 'Mighty Rage Potion', "Blackhand's Breadth", 'Cannonball Runner', 'Juju Flurry', 'Sunder Armor', 'Pummel']];
 // Ours, after the way WallhackJack's rogue is laid out: what is pressed most on the side buttons and round W, stances on Shift.
 const BARS = [
   ['Battle Stance', 's-KeyQ'], ['Berserker Stance', 's-KeyE'], ['Pummel', 's-KeyR'], ['Defensive Stance', 's-KeyF'], ['Major Healthstone', 's-Digit1'], ['Healing Potion', 's-Digit2'], ['Mighty Rage Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Recklessness', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['', 's-WU'], ['Goblin Sapper Charge', 'WU'],

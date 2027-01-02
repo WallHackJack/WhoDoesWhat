@@ -14,7 +14,7 @@ const A = { ...G.warlockSpells(T),
     tick: (g) => { const u = g.P.foe, big = Math.random() < W.odds(g); g.deal(u, (60 + .2002 * W.power(g)) * W.soul(g, u) * W.might(g, u) * (.98 + Math.random() * .04) * (big ? T.dots : 1), 'Wrack', { tick: true, big }); W.trance(g, T.trance); } },
   'Amplify Curse': { art: 18288, cd: 180, gcd: false, use: (g) => g.buff('Amplify Curse', 30), hush: 1 },
 };
-const WATCH = [['Corruption', 'Bane of Agony', 'Siphon Life', 'Shadow Bolt', 'Amplify Curse', 'Eureka!', 'Analyzing Weaknesses', 'Curse of the Elements'], ['Major Spellblasting Potion', 'Demonic Rune', 'Death Coil', 'Shadow Ward', 'Talisman of Ascendance', 'Bane of Doom', 'Major Healthstone', 'Escape Artist']];
+const WATCH = [['Curse of the Elements', 'Shadow Bolt', 'Siphon Life', 'Corruption', 'Bane of Agony', 'Amplify Curse', 'Eureka!', 'Analyzing Weaknesses'], ['Escape Artist', 'Death Coil', 'Bane of Doom', 'Major Spellblasting Potion', 'Talisman of Ascendance', 'Demonic Rune', 'Shadow Ward', 'Major Healthstone']];
 // Nobody's own layout: what is pressed most is round W, A, S and D and on the side buttons, as on the rogue's bars (rogue.js says how keys are written).
 const BARS = [
   ['Bane of Doom', 's-KeyQ'], ['', 's-KeyE'], ['Rain of Fire', 's-KeyR'], ['', 's-KeyF'], ['Escape Artist', 's-Digit1'], ['Major Mana Potion', 's-Digit2'], ['Major Spellblasting Potion', 's-Digit3'], ['Talisman of Ascendance', 's-Digit4'], ['Death Coil', 'Digit5'], ['Analyzing Weaknesses', 's-Digit5'], ['', 's-WU'], ['Goblin Sapper Charge', 'WU'],

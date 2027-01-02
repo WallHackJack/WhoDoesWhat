@@ -7,7 +7,7 @@ const A = { ...G.hunterSpells(),
   // Its three shots after it reach 10 yards farther; it has 10 more by itself.
   'Sniper Shot': H.shot(45, { art: 1310786, cost: H.cost(365), cd: 15, cast: H.slow(3.5), use: (g) => { H.loose(g, 'Sniper Shot', 980); g.buff('Sniper Shot', 10, 3); } }),
 };
-const WATCH = [['Aimed Shot', 'Sniper Shot', 'Arcane Shot', 'Serpent Sting', "Hunter's Mark", 'Rapid Fire', "Elune's Light", "Blackhand's Breadth"], ['Feign Death', 'Explosive Trap', 'Volley', 'Freezing Trap', 'Cannonball Runner', 'Major Frenzy Potion', 'Major Mana Potion', 'Demonic Rune']];
+const WATCH = [["Hunter's Mark", 'Arcane Shot', 'Aimed Shot', 'Serpent Sting', 'Sniper Shot', 'Rapid Fire', "Elune's Light", "Blackhand's Breadth"], ['Feign Death', 'Volley', 'Explosive Trap', 'Major Frenzy Potion', 'Cannonball Runner', 'Major Mana Potion', 'Demonic Rune', 'Freezing Trap']];
 // Nobody's own layout: what is pressed most is round W, A, S and D and on the side buttons, as on the rogue's bars (rogue.js says how keys are written).
 const BARS = [
   ['Raptor Strike', 's-KeyQ'], ['', 's-KeyE'], ['', 's-KeyR'], ['Freezing Trap', 's-KeyF'], ['', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['Major Frenzy Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Auto Shot', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['', 's-WU'], ['Goblin Sapper Charge', 'WU'],
