@@ -15,7 +15,7 @@ const A = { ...G.mageSpells(T),
   'Presence of Mind': { art: 12043, cd: 180, gcd: false, use: (g) => g.buff('Presence of Mind', 3600), hush: 1 },
   'Arcane Power': { art: 12042, cd: 180, gcd: false, use: (g) => g.buff('Arcane Power', 15), hush: 1 },
 };
-const WATCH = [['Arcane Wrath', 'Fire Blast', 'Arcane Missiles', 'Pyroblast', 'Arcane Power', 'Presence of Mind', 'Eureka!', 'Evocation'], ['Major Spellblasting Potion', 'Talisman of Ascendance', 'Eye of the Beast', 'Blink', 'Mana Ruby', 'Major Mana Potion', 'Frost Nova', 'Cone of Cold', 'Mana Shield']];
+const WATCH = [['Evocation', 'Pyroblast', 'Arcane Missiles', 'Arcane Wrath', 'Fire Blast', 'Arcane Power', 'Presence of Mind', 'Eureka!'], ['Blink', 'Mana Shield', 'Mana Ruby', 'Major Spellblasting Potion', 'Talisman of Ascendance', 'Eye of the Beast', 'Major Mana Potion', 'Frost Nova', 'Cone of Cold']];
 // Nobody's own layout: what is pressed most is round W, A, S and D and on the side buttons, as on the rogue's bars (rogue.js says how keys are written).
 const BARS = [
   ['Cone of Cold', 's-KeyQ'], ['Counterspell', 's-KeyE'], ['Fireball', 's-KeyR'], ['Mana Shield', 's-KeyF'], ['Escape Artist', 's-Digit1'], ['', 's-Digit2'], ['Major Spellblasting Potion', 's-Digit3'], ['Talisman of Ascendance', 's-Digit4'], ['Evocation', 'Digit5'], ['Eye of the Beast', 's-Digit5'], ['', 's-WU'], ['Goblin Sapper Charge', 'WU'],

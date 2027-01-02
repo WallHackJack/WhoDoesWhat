@@ -1,6 +1,6 @@
 /* The healers' raid frames, in the middle over the action bars. frames.js fills them. */
 #stage.healing{--castat:600px}
-#raid.heal{left:50%;top:auto;bottom:calc(241px*var(--s));transform:translateX(-50%);display:grid;grid-template-columns:none;gap:max(3px,calc(5px*var(--s)));--rh:min(calc(84px*var(--s)),calc((200px*var(--s)) / var(--rows)));--cw:max(108px,calc(156px*var(--s)))}
+#raid.heal{left:50%;top:auto;bottom:calc(158px*var(--s));transform:translateX(-50%);display:grid;grid-template-columns:none;gap:max(3px,calc(5px*var(--s)));--rh:min(calc(84px*var(--s)),calc((200px*var(--s)) / var(--rows)));--cw:max(108px,calc(156px*var(--s)))}
 #raid.heal .group{display:flex;gap:max(3px,calc(5px*var(--s)));justify-content:center}
 .heal .one{width:var(--cw);height:max(30px,var(--rh));pointer-events:auto;cursor:pointer;border:1px solid #000;border-radius:3px;background:#08060ee8;box-shadow:0 0 0 1px #5c4c2a,0 2px 6px #000a;overflow:visible}
 .heal .one>span{position:absolute}.heal .fill{inset:0 auto 0 0;opacity:1;background:linear-gradient(#ffffff40,#ffffff0a 45%,#0000 46%,#0004),color-mix(in srgb,var(--c) 78%,#000);transition:width .12s}

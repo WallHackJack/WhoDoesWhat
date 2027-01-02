@@ -18,7 +18,7 @@ const A = { ...S,
   // What comes by itself, for the pictures
   'Maelstrom Weapon': { art: 408505, no: ' ' }, 'Flurry': { art: 16959, no: ' ' }, 'Elemental Devastation': { art: 30165, no: ' ' }, 'Windfury Weapon': { art: 439440, no: ' ' },
 };
-const WATCH = [['Stormstrike', 'Flame Shock', 'Earth Shock', 'Fire Nova', 'Maelstrom Weapon', 'Flurry', 'Searing Totem', 'Windfury Totem'], ['Rage of the Farseer', "Elune's Light", "Blackhand's Breadth", 'Major Frenzy Potion', 'Cannonball Runner', 'Lightning Shield', 'Clearcasting', 'Grounding Totem', 'Major Mana Potion', 'Juju Flurry']];
+const WATCH = [['Windfury Totem', 'Searing Totem', 'Fire Nova', 'Flame Shock', 'Stormstrike', 'Maelstrom Weapon', 'Earth Shock', 'Flurry'], ['Grounding Totem', 'Lightning Shield', 'Rage of the Farseer', "Elune's Light", 'Major Frenzy Potion', "Blackhand's Breadth", 'Cannonball Runner', 'Juju Flurry', 'Clearcasting', 'Major Mana Potion']];
 // Nobody's own layout: what is pressed most is on the side buttons and round W, A, S and D, totems with Shift, as on the rogue's bars (rogue.js says how keys are written).
 const BARS = [
   ['Grounding Totem', 's-KeyQ'], ['Windfury Totem', 's-KeyE'], ['Tremor Totem', 's-KeyR'], ['Strength of Earth Totem', 's-KeyF'], ['Grace of Air Totem', 's-Digit1'], ['Mana Spring Totem', 's-Digit2'], ['Major Frenzy Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Lesser Healing Wave', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['Totemic Recall', 's-WU'], ['Goblin Sapper Charge', 'WU'],

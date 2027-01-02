@@ -109,11 +109,12 @@ G.hud = (g, view) => {
   function size() {
     W = innerWidth; H = innerHeight; const d = Math.min(devicePixelRatio, 2); cv.width = W * d; cv.height = H * d; S = Math.max(.62, Math.min(1.3, H / 1300, W / 1760)); document.documentElement.style.setProperty('--s', S); const place = (o, x, y, k = 50) => { o.b.style.left = x * S + 'px'; o.b.style.bottom = y * S + 'px'; o.b.style.setProperty('--k', k * S + 'px'); };
     // how far the resource bar, the cooldowns and the cast bar come down: close over the potions, or over a healer's raid frames
-    const low = !g.mender ? 110 : raid.length > 10 ? 8 : 48; document.documentElement.style.setProperty('--low', low);
+    const low = !g.mender ? 150 : raid.length > 10 ? 91 : 131; document.documentElement.style.setProperty('--low', low);
     // a narrow window has no room for all of it between the middle and the meter: then it goes left
-    const off = Math.min(0, W / 2 / S - 988); slots.forEach((o, i) => { const q = G.spot(cells, i, held); o.b.classList.toggle('rest', q.rest); place(o, q.x + off, q.y, q.k); });
-    place({ b: drawn }, 302 + off, 2, 102);
-    watch.forEach((row, r) => row.forEach((o, i) => place(o, r ? -118 + i * 29.7 : -199 + i * 50, (r ? 442 : 474) - low, r ? 28 : 47))); const m = $('meter'); m.style.right = 'auto'; const wide = Math.max(200, 480 * S); m.style.left = `min(calc(50% + ${496 * S}px),calc(100% - ${wide + 10}px))`; m.style.width = wide + 'px'; m.style.height = Math.max(214, 300 * S) + 'px'; m.style.overflow = 'hidden';
+    const off = Math.min(0, W / 2 / S - 1100); slots.forEach((o, i) => { const q = G.spot(cells, i, held); o.b.classList.toggle('rest', q.rest); place(o, q.x + off, q.y, q.k); });
+    place({ b: drawn }, G.DRAWN[0] + off, G.DRAWN[1], G.DRAWN[2]);
+    // each row is centered: what matters most is in the middle of a spec's lists, the rest toward the ends
+    watch.forEach((row, r) => row.forEach((o, i) => { const k = r ? 34 : 47, step = k + 3; place(o, (i - row.length / 2) * step + 1.5, (r ? 436 : 474) - low, k); })); const m = $('meter'); m.style.right = 'auto'; const wide = Math.max(200, 480 * S); m.style.left = `min(calc(50% + ${608 * S}px),calc(100% - ${wide + 10}px))`; m.style.width = wide + 'px'; m.style.height = Math.max(214, 300 * S) + 'px'; m.style.overflow = 'hidden';
   }
   paint(); settle(); size(); addEventListener('resize', size);
   return { update, numbers, key, at, picture: addressOf, image: pictureOf, own: ours, get binding() { return binding; }, rest(yes) { if (yes === paused) return; paused = yes; $('stage').classList.toggle('paused', yes); drop({}); tip.hidden = true; }, relabel: paint, strafe(to) { G.strafe.set(S0, book, moves, to); G.keepMoves(S0, moves); keep(); paint(); }, bind(on) { binding = on; bars.classList.toggle('binding', on); settle(); size(); }, unset() { ({ book, pages, moves } = G.layout(S0, true)); G.keepMoves(S0, moves); keep(); paint(); settle(); size(); }, reread() { ({ book, pages, moves } = G.layout(S0)); paint(); settle(); size(); }, get moves() { return moves; }, /* which movement the mouse points at while keys are changed */ set way(k) { way = k; }, /* is a button on this key, with Shift or Ctrl as given? */ owns(...k) { return book.some((q) => q[1] === named(...k)); } };
