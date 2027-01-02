@@ -12,8 +12,10 @@
 //   Cave In at 15%: 4 seconds of casting, then everybody within 40 yards is stunned for 2 (his demons too: a guess, else whoever is being chased has had it). Berserk at 8:30: two and a half times as fast, and 500 more a hit.
 // Guesses: the demons' health (worked out from how long a raid that beats him needs from one portal to the next), their speed, whom they go for, how much a Felhunter heals, how much group healing there is through the Rain, how wide the fire of Doom is (3 yards) and how long it burns (12 seconds),
 //   what comes after the log's 1:44 (every 21, 31.6 and 41 seconds, as guides say), all places of the practice pull, and how much the teammates do (level.js). His last burst of fire after his death is left out: when a boss dies here, it is over.
+// Before Blizzard's cuts (the pre-nerf twin): only his blows and his demons' were ever cut, by 25% on Dec 10 2026, before anybody got to him. So a third harder is worked out from Blizzard's notes. A kill of Dec 15 on Warcraft Logs has the same blows, spells, health and times as one from after the big cuts.
 (function (G) {
 'use strict';
+const BLOW = 5954, HARD = 1 / .75;
 const PI = Math.PI, TAU = PI * 2, ENC = 3488, HP = 2257202, HOME = [21.5, -16.6], WIDE = .7, LONG = 100, BURN = 10, FLAME = 3, STAY = 12, BURST = 10, ENRAGE = 510, YOU = .3; // YOU: how often what picks anybody picks the player
 const HALL = { x0: -34.8, x1: 74.4, z0: -69.3, z1: 36.8 }, IMP = 'Fel Imp', GUARD = 'Enraged Felguard', HOUND = 'Felhunter', ROCK = 'Infernal', GATES = { north: [66, -16], east: [21, 29], west: [21, -61] };
 // Where marked teammates take their Infernals: along the south wall, and a second row in front of it
@@ -21,7 +23,7 @@ const DUMPS = [-60, 28, -47, 15, -34, 2, -21, -9].map((z) => [-28, z]).concat([-
 const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 (G.BOSSES = G.BOSSES || {}).umbrinoth = {
-  tank: { blows: { Umbrinoth: { every: 2, n: 5954 } }, heal: 1.6, magic: /Slash|Rain|Doom|Chaos|Flame|Hellfire|Fel Blast|Explosion|Cave/ },
+  tank: { blows: { Umbrinoth: { every: 2, n: BLOW } }, heal: 1.6, magic: /Slash|Rain|Doom|Chaos|Flame|Hellfire|Fel Blast|Explosion|Cave/ },
   enc: ENC, id: 'umbrinoth', name: 'Umbrinoth', raid: 'Barrow Deeps', files: [], reach: 13, start: 9.5, dist: 25, dark: /^Mark of Doom$/,
   from: { Hellfire: ROCK, 'Fel Blast': IMP, 'Phase Explosion': IMP, 'Leeching Strike': GUARD, Bite: HOUND },
   colors: { 'Infernal Slash': '#ff6a2a', 'Rain of Chaos': '#8dff3a', 'Nether Tear': '#b45aff', 'Cave In': '#c99a5a' },
@@ -53,6 +55,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
   lap: (P, end) => ({ from: Math.max(5, end - 126), gap: 0 }), // about six Slashes, four Rains and three pairs of Marks come again
   health: (P) => P.units[0].max > 1e6 ? P.units[0].max : HP,
   prepare({ P, D, plan, again, all, done, start, LEN, MORE }) {
+    if (G.boss.early) plan.hurt = plan.hurt.map((h) => { if (P.spells[h[3]] !== 'Melee') return h; const q = h.slice(); q[2] *= HARD; return q; }); // every pull there can be of him is from after that cut
     const add = (name, max, n) => Array.from({ length: n }, () => ({ name, max, live: true }));
     D.units = [{ ...P.units[0], to: LEN + MORE, died: false, at: again(P.units[0].at, true) }, ...add(IMP, 10000, 14), ...add(GUARD, 75000, 2), ...add(HOUND, 19000, 8), ...add(ROCK, 1, 16)]; D.auras = [];
     plan.hits = plan.hits.map((h) => { const q = h.slice(); q[7] = 0; return q; }); plan.pool[0] = this.health(P); // whom each hit goes to is for aims() to say
@@ -63,7 +66,7 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
   },
 
   sim(g, { wound, wrong, near, living, pos, tell, any }) {
-    const R = REPLAY, { cl } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], of = (n) => units.filter((u) => u.live && u.name === n), imps = of(IMP), guards = of(GUARD), hounds = of(HOUND), rocks = of(ROCK), up = (l) => l.filter((u) => g.up(u)), fire = () => .7 + Math.random() * .2, luck = Math.random;
+    const hard = G.boss.early ? HARD : 1, R = REPLAY, { cl } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], of = (n) => units.filter((u) => u.live && u.name === n), imps = of(IMP), guards = of(GUARD), hounds = of(HOUND), rocks = of(ROCK), up = (l) => l.filter((u) => g.up(u)), fire = () => .7 + Math.random() * .2, luck = Math.random;
     for (const u of rocks) if (!u.whole) { u.whole = true; u.scale /= .6; } // `minor` draws them smaller, these are not
     const role = (i) => raid[i].role, tanks = () => living().filter((i) => role(i) === 'tank'), soft = () => living().filter((i) => role(i) !== 'tank'), curing = raid.some((r, i) => i !== me && /Druid|Mage/.test(r.cls)), cures = () => living().some((i) => i !== me && (curing ? /Druid|Mage/.test(raid[i].cls) : role(i) === 'healer')), frees = () => living().some((i) => i !== me && (/Priest|Paladin/.test(raid[i].cls) || role(i) === 'healer'));
     // Who has him: the first tank alive (g.holder, once there is one, knows better), else nobody
@@ -170,10 +173,10 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
 
     // ---- without a tank, or gone berserk ----
     function rage(t) {
-      const dt = g.dt || 0, h = holder(); if (h !== undefined) { g.loose = null; if (g.wild && h !== me && t >= (g.mine.wild || 0)) { g.mine.wild = t + .8; boss.acts.push({ act: Math.floor(t) % 2 ? 'swipeL' : 'swipeR', t }); if (g.H) g.H.hurt(h, 2600, 'Melee'); else { const m = g.mates[h]; tell({ mate: h, n: 2600, name: 'Melee', big: true }); m.hurt += .13; if (m.hurt >= 1) slay(h, 'Melee'); } } return; }
+      const dt = g.dt || 0, h = holder(); if (h !== undefined) { g.loose = null; if (g.wild && h !== me && t >= (g.mine.wild || 0)) { g.mine.wild = t + .8; boss.acts.push({ act: Math.floor(t) % 2 ? 'swipeL' : 'swipeR', t }); if (g.H) g.H.hurt(h, 2600 * hard, 'Melee'); else { const m = g.mates[h]; tell({ mate: h, n: Math.round(2600 * hard), name: 'Melee', big: true }); m.hurt += .13 * hard; if (m.hurt >= 1) slay(h, 'Melee'); } } return; }
       const l = living().filter((i) => i !== me || !g.P.stealth); if (!l.length) return; const b = g.loose || (g.loose = { x: g.boss.x, z: g.boss.z, f: g.boss.f, d: 0, v: 0, next: t + 1.2 }), who = l.reduce((m, i) => (dist(pos(i), b) < dist(pos(m), b) ? i : m)), p = pos(who), d = dist(p, b); b.v = 0; if (g.spell || busyAt(t, t + .01) && !g.rains.some((q) => t > q.t && t < q.e)) return;
       if (d > 8) { const k = Math.min(1, 8 * dt / d); [b.x, b.z] = keep(b.x + (p.x - b.x) * k, b.z + (p.z - b.z) * k, 6); b.v = 8; b.d += 8 * dt; } b.f = R.turn(b.f, turnTo(b, p), Math.min(1, dt * 8));
-      if (d < 12 && t >= b.next) { b.next = t + (g.wild ? .8 : g.stage > 3 ? 1.7 : 2); boss.acts.push({ act: luck() < .5 ? 'swipeL' : 'swipeR', t }); const n = 3400 + luck() * 1500; if (who === me) wound(n, 'Melee', true); else if (g.H) g.H.hurt(who, n, 'Melee'); else { const m = g.mates[who]; tell({ mate: who, n: Math.round(n), name: 'Melee', big: true }); m.hurt += n / raid[who].max; if (m.hurt >= 1) slay(who, 'Melee'); } }
+      if (d < 12 && t >= b.next) { b.next = t + (g.wild ? .8 : g.stage > 3 ? 1.7 : 2); boss.acts.push({ act: luck() < .5 ? 'swipeL' : 'swipeR', t }); const n = (3400 + luck() * 1500) * hard; if (who === me) wound(n, 'Melee', true); else if (g.H) g.H.hurt(who, n, 'Melee'); else { const m = g.mates[who]; tell({ mate: who, n: Math.round(n), name: 'Melee', big: true }); m.hurt += n / raid[who].max; if (m.hurt >= 1) slay(who, 'Melee'); } }
     }
     // He looks at whoever has him, and so the Slash goes to where they are
     function where(t, p) { if (g.tank) return p; const l = g.loose; if (l) return Object.assign(p, { x: l.x, z: l.z, f: l.f, v: l.v, d: l.d }); const h = g.mates && holder(); if (h !== undefined && dist(pos(h), p) > 1) p.f = turnTo(p, pos(h)); return p; }
@@ -233,4 +236,5 @@ const turnTo = (p, q) => Math.atan2(-(q.z - p.z), q.x - p.x), dist = (p, q) => M
     return { draw, reach };
   },
 };
+G.twin('umbrinoth', { steady: true, tank: { ...G.BOSSES.umbrinoth.tank, blows: { Umbrinoth: { every: 2, n: Math.round(BLOW * HARD) } } } });
 })(globalThis.GAME = globalThis.GAME || {});

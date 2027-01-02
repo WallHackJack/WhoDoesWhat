@@ -18,15 +18,15 @@ const NOW = { max: 842098, tear: 9999, stack: 28, soon: 1, flood: [1330, 120], s
 const RIM = [[-12.1,5.1],[-11.2,2.3],[-9.5,1.6],[-7.9,1.6],[-5.7,2.4],[-2.0,1.4],[0.0,3.2],[3.0,3.4],[4.5,5.6],[4.2,7.4],[4.0,11.1],[3.2,14.1],[2.2,16.7],[0.5,17.9],[-3.5,17.9],[-3.5,18.9],[-4.9,19.5],[-9.8,17.6],[-11.8,17.4],[-12.9,16.8],[-14.6,12.8],[-13.4,8.9]], POND = [[-9.5,9.4],[-9.7,10.1],[-9.7,10.9],[-9.6,11.7],[-9.5,12.5],[-9.3,13.4],[-8.7,14.1],[-8.1,14.7],[-7.2,14.9],[-6.4,15.0],[-5.6,15.1],[-4.8,15.2],[-4.1,15.3],[-3.3,15.3],[-2.5,15.3],[-1.7,15.2],[-1.0,14.8],[-0.2,14.4],[0.1,13.6],[0.4,12.9],[0.8,12.2],[1.1,11.6],[1.4,10.9],[1.7,10.2],[1.7,9.4],[1.7,8.7],[1.7,7.9],[1.7,7.0],[1.3,6.3],[0.7,5.7],[0.2,5.1],[-0.7,5.0],[-1.5,4.9],[-2.2,4.9],[-2.9,5.0],[-3.5,5.1],[-4.1,5.2],[-4.6,5.2],[-5.2,5.2],[-5.8,5.2],[-6.5,5.1],[-7.4,5.1],[-7.8,5.7],[-8.2,6.2],[-8.6,6.8],[-8.8,7.4],[-9.0,8.1],[-9.3,8.7]];
 const round = (l) => Array.from({ length: 120 }, (_, k) => { const a = k / 120 * TAU, dx = Math.cos(a), dz = Math.sin(a); let m = 0; l.forEach((p, i) => { const q = l[(i + 1) % l.length], x = p[0] - MID[0], z = p[1] - MID[1], ex = q[0] - p[0], ez = q[1] - p[1], D = dx * ez - dz * ex; if (Math.abs(D) < 1e-9) return; const t = (x * ez - z * ex) / D, u = (x * dz - z * dx) / D; if (t > 0 && u >= 0 && u <= 1) m = Math.max(m, t); }); return m; });
 const OUT = round(RIM), IN = round(POND), along = (l, a) => { const q = ((a / TAU) % 1 + 1) % 1 * 120, i = Math.floor(q); return l[i] + (l[(i + 1) % 120] - l[i]) * (q - i); };
-// What stands there: x, z, radius (the blue stones and the stump on the rim, two urns, the statue, a lamp)
+// What stands there: x, z, radius (the first four on the rim: the blue stones and the stump on the rim, two urns, the statue, a lamp)
 const SOLID = [[-11.4, 12.5, 1.5], [-5, 17.6, 1.6], [.4, 16.1, 1.1], [-12.8, 14.9, 1.7], [-5.9, 24.2, .8], [7.7, 21.4, .8], [-31.5, -26.2, 1.6], [25.9, -15.7, 1]];
 const wall = (x, z) => REPLAY.edge(Math.atan2(-z, x)), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
-// The rim is a yard high and one can stand on it; to the north a ramp leads up.
-const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(X, Z); if (d < 13) { const o = along(OUT, Math.atan2(Z, X)); return REPLAY.ease((o + .2 - d) / 1.1); } return x > -7.4 && x < 2.2 && z < -26 ? .3 * REPLAY.cl((-26 - z) / .8) + 2.2 * REPLAY.cl((-26 - z) / 29) : 0; };
+// The rim is a yard high and one can stand on it, or wade through the water inside it, which is ankle-deep; to the north a ramp leads up.
+const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(X, Z); if (d < 13) { const a = Math.atan2(Z, X); return REPLAY.ease((along(OUT, a) + .2 - d) / 1.1) - .75 * REPLAY.ease((along(IN, a) + .4 - d) / 1.6); } return x > -7.4 && x < 2.2 && z < -26 ? .3 * REPLAY.cl((-26 - z) / .8) + 2.2 * REPLAY.cl((-26 - z) / 29) : 0; };
 
 (G.BOSSES = G.BOSSES || {})['well-of-sorrow'] = {
   tank: { blows: { 'Well of Sorrow': { every: 2, n: 2750 }, [TEAR]: { every: 2, n: 1170, own: true } }, heal: 1.25, magic: /^(Power Overwhelming|Merciless Flood|Hydraulic Press|Violent Swell)$/ },
-  enc: ENC, id: 'well-of-sorrow', name: 'Well of Sorrow', raid: 'Barrow Deeps', files: [], reach: REACH, start: 11.5, dist: 22, from: { [TEAR]: TEAR },
+  enc: ENC, id: 'well-of-sorrow', name: 'Well of Sorrow', raid: 'Barrow Deeps', files: [], reach: REACH, wade: 6, start: 11.5, dist: 22, from: { [TEAR]: TEAR },
   colors: { [PO]: '#b56bff', 'Merciless Flood': '#4db4ff' },
   art: { [PO]: 1293537, 'Merciless Flood': 1287773, 'Hydraulic Press': 1287773, 'Violent Swell': 1292145, [TEAR]: 1293400 },
   live: /^(Power Overwhelming|Merciless Flood|Hydraulic Press)$/, sure: /^(Power Overwhelming|Merciless Flood|Hydraulic Press)$/, unseen: { tanks: 130, rest: 30 }, // for healers: aimed by the game itself (healing.js)
@@ -103,7 +103,7 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
       }
     }
     // The way from one place to another goes round the pond
-    function via(p, q) { const x = q.x - p.x, z = q.z - p.z, n = x * x + z * z || 1, k = R.cl(((MID[0] - p.x) * x + (MID[1] - p.z) * z) / n), d = Math.hypot(p.x + x * k - MID[0], p.z + z * k - MID[1]); if (d > 9 || k <= 0 || k >= 1) return q; const a = Math.atan2(p.z - MID[1], p.x - MID[0]), b = Math.atan2(q.z - MID[1], q.x - MID[0]), w = a + Math.sign(Math.sin(b - a) || 1) * .5, r = Math.max(10.5, Math.min(13, Math.hypot(p.x - MID[0], p.z - MID[1]))); return { x: MID[0] + Math.cos(w) * r, z: MID[1] + Math.sin(w) * r }; }
+    function via(p, q) { const x = q.x - p.x, z = q.z - p.z, n = x * x + z * z || 1, k = R.cl(((MID[0] - p.x) * x + (MID[1] - p.z) * z) / n), d = Math.hypot(p.x + x * k - MID[0], p.z + z * k - MID[1]); if (d > 9 || k <= 0 || k >= 1 || Math.hypot(q.x - MID[0], q.z - MID[1]) < 9 || Math.hypot(p.x - MID[0], p.z - MID[1]) < 9) return q; const a = Math.atan2(p.z - MID[1], p.x - MID[0]), b = Math.atan2(q.z - MID[1], q.x - MID[0]), w = a + Math.sign(Math.sin(b - a) || 1) * .5, r = Math.max(10.5, Math.min(13, Math.hypot(p.x - MID[0], p.z - MID[1]))); return { x: MID[0] + Math.cos(w) * r, z: MID[1] + Math.sin(w) * r }; }
 
     // ---- the Tears ----
     function weep(t) { const a0 = luck() * TAU, b = g.boss; for (let k = 0; k < 3; k++) { let x, z, ok = false; for (let n = 0; n < 12 && !ok; n++) { const a = a0 + k * TAU / 3 + (luck() - .5) * (.9 + n * .3), r = 13 + luck() * 4; [x, z] = keep(b.x + Math.cos(a) * r, b.z - Math.sin(a) * r, 2); ok = Math.hypot(x - MID[0], z - MID[1]) > 11.5 && !g.globs.some((q) => t < q.land && dist(q, { x, z }) < 9); } g.globs.push({ t, land: t + .6 + luck() * .3, x, z }); } }
@@ -120,7 +120,7 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
         if (d < 4.6 && t >= u.next) { u.next = t + 2; u.acts.push({ act: 'bite', t }); if (u.acts.length > 14) u.acts.splice(1, 5); const held = role(u.who) === 'tank', by = TEAR; if (u.who === me) g.tank ? g.tank.hit(u.i, N.bite[0], by) : wound(N.bite[1] * (.86 + luck() * .28), by); else if (g.H) g.H.hurt(u.who, held ? N.bite[0] * .38 : N.bite[1], by); else if (!held) hit(u.who, N.bite[1], by); }
       });
     }
-    function fell(u, t) { if (u.live && !g.over) g.pools.push({ x: u.spot.x, z: u.spot.z, t, e: t + LAST, used: false }); }
+    function fell(u, t) { if (u.live && !g.over) { const [x, z] = keep(u.spot.x, u.spot.z, 3); g.pools.push({ x, z, t, e: t + LAST, used: false }); } } // never in the pond, where nobody could see or use it
 
     // ---- the Well itself ----
     function well(t) {
@@ -141,9 +141,10 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
     const dps = (i) => /melee|ranged/.test(role(i)), nearest = (l, i) => l.slice().sort((a, b) => dist(a.spot, pos(i)) - dist(b.spot, pos(i)))[0].i;
     const dry = (t) => g.loads.some((c, i) => c && c.n > 9 * N.soon && alive(i) && i !== me) && !g.pools.some((q) => !q.used && t < q.e - 2); // somebody will have to wash soon and there is nothing to wash in: two of three see to the Tears (in the logs one lives 8 to 20 seconds)
     function aims(i, w, t) { const l = up(); if (!l.length) return 0; const old = l.filter((u) => t > u.from + (plan.loose ? 2 : 13)); return w.i ? nearest(l, i) : dry(t) && dps(i) && i % 3 !== 2 && l.some((u) => t > u.from + 2.5) ? nearest(l, i) : old.length && dps(i) && i % 3 === (g.mender ? 0 : 1) || g.mender && old.length && role(i) === 'melee' ? nearest(old, i) : 0; }
+    // The player (m = 0, a Blink .5) and the Tears walk right through the Well and its water, and the stones on its rim are in nobody's way then; everybody else goes round (Jack: "i should be able to move through well of sorrows pretty comfortably").
     function keep(x, z, m) {
-      for (const [a, b, r] of SOLID) { const d = Math.hypot(x - a, z - b), w = r + .6; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
-      const X = x - MID[0], Z = z - MID[1], e = Math.hypot(X, Z); if (e < 10) { const a = Math.atan2(Z, X), w = along(IN, a) + 1 + Math.min(m, 1); if (e < w) { x = MID[0] + Math.cos(a) * w; z = MID[1] + Math.sin(a) * w; } }
+      const wades = m <= .5; for (let i = wades ? 4 : 0; i < SOLID.length; i++) { const [a, b, r] = SOLID[i], d = Math.hypot(x - a, z - b), w = r + .6; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
+      const X = x - MID[0], Z = z - MID[1], e = Math.hypot(X, Z); if (e < 10 && !wades) { const a = Math.atan2(Z, X), w = along(IN, a) + 1 + Math.min(m, 1); if (e < w) { x = MID[0] + Math.cos(a) * w; z = MID[1] + Math.sin(a) * w; } }
       const d = Math.hypot(x, z), max = Math.min(FAR, wall(x, z)) - 2 - m; return d > max ? [x * max / d, z * max / d] : [x, z];
     }
     const mine = () => stacks(me);
@@ -181,9 +182,9 @@ const ground = (x, z) => { const X = x - MID[0], Z = z - MID[1], d = Math.hypot(
         if (s >= 0) { marks.put(p.x, p.z, 7, 4, '#d6f6ff', 1.2 * (1 - s), ease(s * 1.7), 0, { y }); for (let i = 0; i < 120; i++) { const a = hash(i + q.t) * TAU, v = 4 + hash(i + .4) * 8, h = y + .4 + (3 + hash(i + .6) * 8) * s - 11 * s * s; if (h > 0) dust.put(p.x + Math.cos(a) * v * s, h, p.z + Math.sin(a) * v * s, .6 + hash(i + .1) * .6, i % 2 ? '#a6e4ff' : '#ffffff', .85 * (1 - s)); } } }
     }
     function wave(s, b, ctx, k) { if (s < 0 || s >= 1.5) return; const r = 8 + 40 * ease(s / .6), f = (1 - cl((s - .3) / 1.2)) * k; marks.put(b.x, b.z, 50, 4, '#9fe4ff', 1.1 * f, cl(r / 50)); marks.put(b.x, b.z, 34, 3, '#3fa8ff', .55 * f); const n = 620 * much; for (let i = 0; i < n; i++) { const a = i / n * TAU, w = hash(i), rr = r - w * w * 7; dust.put(b.x + Math.cos(a) * rr, (1 - w) * 5.5 * f * (.6 + .4 * Math.sin(a * 9 + s * 5)) + .2, b.z + Math.sin(a) * rr, 1.3 + hash(i + .2) * 1.6, w < .3 ? '#f2fdff' : i % 2 ? '#7fd2ff' : '#3f9ff0', .75 * f); } if (s < .7) for (const p of ctx.p) for (let i = 0; i < 9; i++) { const a = hash(i) * TAU, v = 1.5 + hash(i + .3) * 4; dust.put(p.x + Math.cos(a) * v * s, 1.5 + 6 * s * hash(i + .5) - 5 * s * s, p.z + Math.sin(a) * v * s, .7, '#d8f7ff', .9 * k * (1 - s / .7)); } }
-    // How far behind the player the camera can go before a wall or something tall is in the way. The Well is no such thing: it gets thin while the camera is in it or right behind it.
-    const reach = (look, c, s, d) => { const h = Math.cos(look.pitch), d1 = clear(look, c, s, d), near = look.y + Math.sin(look.pitch) * d1 < 14 && Math.hypot(look.x - c * h * d1 - HOME[0], look.z - s * h * d1 - HOME[1]) < 12.5; veil += ((near ? .1 : 1) - veil) * .12; g.veil = near || veil < .99 ? Math.round(veil * 100) / 100 : 1; return d1; };
-    const clear = (look, c, s, d) => { const h = Math.cos(look.pitch); for (let k = 1; k <= 16; k++) { const w = d * k / 16, x = look.x - c * h * w, z = look.z - s * h * w; if (Math.hypot(x, z) > Math.min(56, wall(x, z)) - .8 || SOLID.some(([a, b, r]) => r > 1.55 && Math.hypot(x - a, z - b) < r + .6)) return Math.max(2.5, d * (k - 1) / 16); } return d; };
+    // How far behind the player the camera can go before a wall or something tall is in the way. The Well is no such thing: it gets thin while the camera is in it or right behind it, and while the player is in it or behind it.
+    const reach = (look, c, s, d) => { const h = Math.cos(look.pitch), d1 = clear(look, c, s, d), cx = -c * h * d1, cz = -s * h * d1, X = look.x - HOME[0], Z = look.z - HOME[1], k = cl(-(X * cx + Z * cz) / (cx * cx + cz * cz || 1)), near = look.y + Math.sin(look.pitch) * d1 * k < 14 && Math.hypot(X + cx * k, Z + cz * k) < (k > .95 ? 12.5 : 7.5); veil += ((near ? .14 : 1) - veil) * .12; g.veil = near || veil < .99 ? Math.round(veil * 100) / 100 : 1; return d1; };
+    const clear = (look, c, s, d) => { const h = Math.cos(look.pitch); for (let k = 1; k <= 16; k++) { const w = d * k / 16, x = look.x - c * h * w, z = look.z - s * h * w; if (Math.hypot(x, z) > Math.min(56, wall(x, z)) - .8 || SOLID.some(([a, b, r], i) => i > 3 && r > 1.55 && Math.hypot(x - a, z - b) < r + .6)) return Math.max(2.5, d * (k - 1) / 16); } return d; };
     return { draw, reach };
   },
 };

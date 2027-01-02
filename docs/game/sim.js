@@ -75,7 +75,7 @@ G.sim = (plan, how) => {
   // The raid's own debuffs on an enemy, [{ name, n }]: for the target's frame and the grade. Judgement of Wisdom is counted here, the rest in support.js.
   g.given = (u) => { const own = b.given ? b.given(u) : [], l = help.given(u); return own.concat(l.filter((q) => (q.name !== 'Judgement of Wisdom' || !b.given && g.judged(u)) && !own.some((o) => o.name === q.name))); };
   const miss = (u, name, how) => { tell({ u, word: how, name, mine: true }); hear('miss', { u, name, how }); };
-  const behind = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(g.P.z - b.z), g.P.x - b.x), b.f) > PI / 2; }, facing = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(b.z - g.P.z), b.x - g.P.x), g.P.f) < PI / 2; };
+  const behind = (u) => { const b = g.state(units[u], g.t); return off(Math.atan2(-(g.P.z - b.z), g.P.x - b.x), b.f) > PI / 2; }, facing = (u) => { const b = g.state(units[u], g.t); return !u && B.wade && Math.hypot(b.x - g.P.x, b.z - g.P.z) < B.wade /* inside it, it is on every side */ || off(Math.atan2(-(b.z - g.P.z), b.x - g.P.x), g.P.f) < PI / 2; };
   // How a blow of a spec that says so (slips) fails: '' = it lands. Only one from the front can be parried.
   const slip = (u, name) => { const q = s.slips && s.slips(name); if (!q) return ''; const r = Math.random(); return r < q.miss ? 'Miss' : r < q.miss + q.dodge ? 'Dodge' : r < q.miss + q.dodge + q.parry && !behind(u) ? 'Parry' : ''; };
   const far = (u) => { const b = g.state(units[u], g.t); return Math.hypot(b.x - g.P.x, b.z - g.P.z); };
