@@ -38,7 +38,7 @@ G.menu = async (load) => {
     const l = el(id ? 'label' : 'span', id ? '' : 'locked'); l.title = WDW.specName(cls, spec) + (id ? '' : ': locked'); if (id) { const r = Object.assign(el('input'), { type: 'radio', name: 'spec', value: id, checked: id === G.spec.id }); r.setAttribute('aria-label', l.title); l.append(r); }
     const two = el('span', 'pair'); two.append(img(`../art/icons/classicon_${cls.toLowerCase()}.webp`), img(icon(cls, spec))); l.append(two); $('specs').append(l);
   }
-  const named = () => { $('chosen').textContent = WDW.specName(G.spec.cls, G.spec.spec); $('chosen').style.color = G.spec.color; $('how').hidden = !G.GUIDES[G.spec.id]; G.trinkets.show($('trinkets'), G.spec); $('gist').textContent = (G.GUIDES[G.spec.id] || {}).gist || ''; }; named(); $('how').addEventListener('click', () => G.guide.open(G.spec.id)); $('bring').addEventListener('click', () => G.bring.open(G.spec.id));
+  const named = () => { $('chosen').textContent = WDW.specName(G.spec.cls, G.spec.spec); $('chosen').style.color = G.spec.color; $('how').hidden = !G.GUIDES[G.spec.id]; G.trinkets.show($('trinkets'), G.spec); $('gist').textContent = (G.GUIDES[G.spec.id] || {}).gist || ''; }; named(); $('how').addEventListener('click', () => G.guide.open(G.spec.id)); for (const k of ['keys', 'keys-too']) $(k).addEventListener('click', () => G.keys.open(named)); // the trinkets say their keys
 
   const best = () => G.scores.show($('best'), G.boss, G.spec.id, icon, form.gear.value, lucky()), lucky = () => form.aims.value === 'lucky', badges = () => { for (const r of document.querySelectorAll('#bosses input')) { const q = (G.scores.of(version(r.value), lucky())[G.spec.id] || {}).score, e = r.parentNode.querySelector('b') || r.parentNode.appendChild(el('b')); e.hidden = !q; e.className = q ? `q-${G.scores.letter(q.n)}` : ''; e.textContent = q ? G.scores.letter(q.n) : ''; } }; badges(); // the highest grade with this spec on each boss's picture
   // With the switch on: who can be picked, and another one if the chosen boss has no early self. Off again, it is the one from before.
@@ -87,8 +87,6 @@ G.menu = async (load) => {
     });
     $('again').hidden = form.fill.value !== 'guild'; go.disabled = false; clothes();
     // What the raid does for the player's spec, and what nobody in it brings
-    const list = $('support'), fromGuild = l !== crew.raid; list.textContent = ''; for (const q of G.supports(l, at, G.spec)) { const e = el('li', q.who.length ? '' : 'none'), k = WDW.spellNumber(q.name); if (k) e.append(img(`../art/spells/${k}.webp`)); e.append(el('span', '', q.name.replace(/^Greater | Totem$/g, ''))); e.title = q.who.length ? `${q.name}: ${q.who.map((r) => r.name).join(', ')}` : `${q.name}: nobody. It takes ${q.kind}`; list.append(e); }
-    const gone = G.supports(l, at, G.spec).filter((q) => !q.who.length), say = (text, l) => { const k = [...new Set(l.map((q) => q.kind))]; if (k.length) list.append(el('li', 'lack', `No ${k.map((w) => w.replace(/^an? /, '')).join(', no ')}${text}`)); }, has = (q) => fromGuild && guild.people.some((p) => q.by(p)); say(fromGuild ? ' in your guild' : ' in this raid', gone.filter((q) => !has(q))); say(', no place left', gone.filter(has));
   };
   const pick = async () => {
     const mine = ++asked, k = kills[form.pull.value]; go.disabled = true; let got; try { got = k ? await G.keptPull(G.boss, k) : G.boss.practice(); } catch (e) { console.error(e); if (mine === asked && k) { form.pull.value = 'none'; return pick(); } return; }

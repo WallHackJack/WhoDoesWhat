@@ -7,9 +7,12 @@
 //   Overflowing Mana: each leaves a puddle wherever he stood, 750 every half second, till 5 seconds after the last blink. 18 yards across to its edge: everybody up to 17.7 yards was hurt, nobody from 18.9 on.
 //   Runic Tempest: a rune on one healer or caster, 451 to all within 5 yards a second later. He stops time instead of dying.
 // Guesses: whom the images go for (the log names only who was hurt), how near an orb touches (3 yards), and that lining up along the wall doesn't hurt.
+// Before Blizzard's cuts (the pre-nerf twin, FIRST below). Measured in a kill of Dec 15 2026 on Warcraft Logs, after the first cut and before the big one: an orb's burst 2,233; blinks 4, 6 and 8 seconds after he lines up;
+//   Runic Tempest 738, and not once but every second, twelve times, on whoever has it and all within 5 yards. Cascade, puddles, an orb's touch and a blink's blow were the same. Worked out from Blizzard's notes: health (20% was cut off) and blows (25% on Dec 10, then 20%).
 (function (G) {
 'use strict';
-const PI = Math.PI, ENC = 3487, HALL = [-47.2, 64.3, -44.7, 66.7], CX = 9.55, CZ = 10.8, STEP = 21.75, ROW = [-2, -1, 0, 1, 2], BEATS = [0, 5, 7.5, 10];
+const NOW = { max: 666820, blow: 2520, burst: 1489, rune: 451, pulses: 1, beats: [0, 5, 7.5, 10] }, FIRST = { max: 833525, blow: 4200, burst: 2233, rune: 738, pulses: 12, beats: [0, 4, 6, 8] }, nums = () => (G.boss && G.boss.early ? FIRST : NOW);
+const PI = Math.PI, ENC = 3487, HALL = [-47.2, 64.3, -44.7, 66.7], CX = 9.55, CZ = 10.8, STEP = 21.75, ROW = [-2, -1, 0, 1, 2], BEATS = NOW.beats;
 const BURN = 8, BLAST = 10, POOL = 18, TOUCH = 3, FLY = 13.5, WEAK = 30, RUNE = 5, STAY = 2.2, DRY = 15; // STAY: how long he stands after his last blink; DRY: when the puddles are gone, from the start of the charge
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // which way a charge goes, in x and z
 // Where the one in lane k (0 = himself) stands after n blinks. Lanes 1 to 4 are the images'.
@@ -18,7 +21,7 @@ const lane = (d, k, n) => { const s = (n - 2) * STEP, w = [0, -2, -1, 1, 2][k] *
 const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58, z = -44.7 + i * 18.57; return [[x, -44.7], [x, 66.7], [-47.2, z], [64.3, z]]; }).filter(([x, z]) => Math.hypot(x - 9, z - 66.7) > 8.5);
 
 (G.BOSSES = G.BOSSES || {}).dellynar = {
-  tank: { blows: { "Del'lynar Songwood": { every: 1.5, n: 2520 } }, magic: /Arcane|Mana|Runic|Inexorable/ },
+  tank: { blows: { "Del'lynar Songwood": { every: 1.5, n: NOW.blow } }, magic: /Arcane|Mana|Runic|Inexorable/ },
   enc: ENC, id: 'dellynar', finale: true, name: "Del'lynar Songwood", raid: 'Barrow Deeps', files: [], reach: 6.5, dist: 20, plain: /Arcane Image/, from: { 'Arcane Cascade': 'Arcane Image' },
   colors: { 'Arcane Orb': '#c58bff' },
   // for healers: aimed by the game itself, so not taken from the log (healing.js). calm = the raid plays its own fight, not the log's
@@ -30,7 +33,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
 
   // A pull nobody ever did, for a browser without one: his own timings, and a charge from another wall each time.
   practice() {
-    const { c, room } = WDW.REPLAYS[ENC], LEN = 136, R = REPLAY, put = (x, z) => [c[0] + x, c[1] - z], S = ['Melee'], spell = (n) => { let i = S.indexOf(n); if (i < 0) i = S.push(n) - 1; return i; };
+    const early = G.boss.early, { c, room } = WDW.REPLAYS[ENC], LEN = 136, R = REPLAY, put = (x, z) => [c[0] + x, c[1] - z], S = ['Melee'], spell = (n) => { let i = S.indexOf(n); if (i < 0) i = S.push(n) - 1; return i; };
     const runs = [47.3, 103.3].map((a) => ({ a, d: Math.random() * 4 | 0 })), orbs = [[20.3, 23.8, 3], [41, 44.5, 3], [79.9, 83.4, 2]], cascades = [[4.3, 26.4], [27.4, 47.1], [65.1, 86], [87, 103], [121.1, LEN]], runes = [[26.4, 8], [86, 6]];
     const SPOTS = [[11, 7], [-18, -2], [7, -14], [10, 8], [32, 7], [-13, 7]], STEPS = [0, 5.5, 28, 64, 88, 119];
     const bossAt = (t) => { let i = Math.max(0, STEPS.findLastIndex((s) => t >= s)); const k = i ? R.ease((t - STEPS[i]) / 4.5) : 1, a = SPOTS[Math.max(0, i - 1)], b = SPOTS[i]; return [R.lerp(a[0], b[0], k), R.lerp(a[1], b[1], k)]; };
@@ -39,7 +42,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
       const home = (t) => {
         const [x, z] = bossAt(t), a = role === 'tank' ? 2.6 + i * .5 : role === 'melee' ? -.7 + (i - 3) * .3 : -1.6 + (i - 5) * .62, r = role === 'tank' ? 4 : role === 'melee' ? 4 : 17 + (i % 3) * 4, run = R.cl((3 - t) / 4); let px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
         if (i === 0) for (const [s, e] of orbs) { const k = R.ease((t - s - .8) / 2.8) * (1 - R.ease((t - e - 2.6) / 3)); px = R.lerp(px, x + 26 * (x > CX ? -1 : 1), k); pz = R.lerp(pz, z + 5, k); } // the tank runs out with the orb
-        for (const { a: s, d } of runs) { const k = R.ease((t - s - .5) / 6) * (1 - R.ease((t - s - DRY - .5) / 4)); if (k > 0) { const [dx, dz] = DIRS[d], far = 45 + (i % 3) * 2.2, w = (i - 4.5) * 4; px = R.lerp(px, CX + dx * far + dz * w, k); pz = R.lerp(pz, CZ + dz * far + dx * w, k); } }
+        for (const { a: s, d } of runs) { const k = R.ease((t - s - .5) / (early ? 4 : 6)) * (1 - R.ease((t - s - DRY - .5) / 4)); if (k > 0) { const [dx, dz] = DIRS[d], far = 45 + (i % 3) * 2.2, w = (i - 4.5) * 4; px = R.lerp(px, CX + dx * far + dz * w, k); pz = R.lerp(pz, CZ + dz * far + dx * w, k); } }
         return [R.lerp(px, 6 + (i % 4) * 3, run), R.lerp(pz, 24 + i * 2.2, run)];
       };
       return rows(home, turned(home));
@@ -54,12 +57,14 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
     orbs.forEach(([, t, n], i) => { for (let k = 0; k < n; k++) hurt.push([t + .3, i % 2 ? 5 + k : 2 + k, 930, spell('Arcane Orb'), 0, 0]); G.CREW.forEach((_, k) => hurt.push([t + 2, k, 1400 * (n < 3 ? 2 : 1), spell('Arcane Orb'), 0, 0])); });
     hurt.push([6.3, 3, 1370, spell('Arcane Cascade'), 0, 2], [67.1, 7, 1370, spell('Arcane Cascade'), 0, 3], [113.3, 5, 3000, spell('Inexorable Advance'), 0, 0], [114.2, 5, 700, spell('Overflowing Mana'), 0, 0]);
     for (let t = 2; t < LEN; t += 1.6) if (!out(t)) hurt.push([t, 0, 1300, 0, 0, 0]); hurt.sort((a, b) => a[0] - b[0]);
-    return { id: 'dellynar', finale: true, name: "Del'lynar Songwood", where: '', kill: true, len: LEN, c, room, units: [{ name: "Del'lynar Songwood", max: 666820, from: 0, to: LEN, died: false, at: rows(bossAt) }, ...images], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras };
+    return { id: 'dellynar', finale: true, name: "Del'lynar Songwood", where: '', kill: true, len: LEN, c, room, units: [{ name: "Del'lynar Songwood", max: NOW.max, from: 0, to: LEN, died: false, at: rows(bossAt) }, ...images], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras };
   },
 
   // A slow kill: the last minute with a charge in it comes again.
   lap(P, end) { const a = [...new Set(P.casts.filter((c) => c[2] === 'Inexorable Advance' && c[0] < end).map((c) => c[0]))].filter((t, i, l) => !i || t - l[i - 1] > 20); return { from: a.length > 1 ? Math.min(end - 20, a[a.length - 2] + DRY + 2) : Math.min(5, end / 2), gap: 4 }; },
   prepare({ P, D, plan, me, LEN, MORE, again, all, wrong, name, done, start, at }) {
+    if (G.boss.early) plan.pool[0] = G.stout(P) * P.units[0].max;
+    if (G.boss.early) G.sorer(plan, P, { Melee: FIRST.blow / NOW.blow, 'Arcane Orb': (h) => (h[2] > 1000 && h[2] < 4000 ? 1.5 : 1) });
     const E = LEN + MORE, here = (t) => ({ x: at(D.units[0].at, t)[1] - P.c[0], z: P.c[1] - at(D.units[0].at, t)[2] });
     D.units = P.units.map((u, i) => (!i ? { ...u, to: E, died: false, at: again(u.at, true) } : u.name === 'Arcane Image' ? { ...u, from: 0, to: E, died: false, idle: false, at: again(u.at.length ? u.at : [[0, ...P.c, 0, 1]], true) } : { ...u, name: 'left out', hide: true }));
     for (let n = D.units.filter((u) => u.name === 'Arcane Image').length; n < 4; n++) { D.units.push({ name: 'Arcane Image', max: 1, from: 0, to: E, died: false, at: [[0, ...P.c, 0, 1]] }); plan.pool.push(0); }
@@ -79,22 +84,22 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
   },
 
   sim(g, { wound, wrong, near, living, pos, tell, any }) {
-    const R = REPLAY, { cl, ease, lerp } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], images = units.filter((u) => u.name === 'Arcane Image').slice(0, 4), soak = () => .8 + Math.random() * .2, dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+    const N = nums(), BEATS = N.beats, END = BEATS[3], DRY = END + 5, R = REPLAY, { cl, ease, lerp } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], images = units.filter((u) => u.name === 'Arcane Image').slice(0, 4), soak = () => .8 + Math.random() * .2, dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
     const caster = (i) => raid[i].role === 'healer' || raid[i].role === 'ranged', weakAt = (i, t) => (i === me ? !!g.P.ills['Arcane Vulnerability'] : g.weak[i] > t);
     const reset = () => {
       g.orbs = plan.orbs.map((q) => ({ ...q, got: [] })); g.cascades = plan.cascades.map((q) => ({ ...q })); g.runes = plan.runes.map((q) => ({ ...q })); g.weak = raid.map(() => -99);
       g.runs = plan.runs.map((q) => ({ ...q, was: q.d, n: 0, bad: q.bad.slice(), d: g.random ? Math.random() * 4 | 0 : q.d }));
-      boss.acts.push(...g.orbs.flatMap((q) => [{ act: 'orb', t: q.s, to: q.t }, { act: 'send', t: q.t }]), ...g.runes.map((q) => ({ act: 'burst', t: q.t })), ...g.runs.flatMap((q) => [{ act: 'ready', t: q.a, to: q.a + 12 }, ...BEATS.slice(1).map((b) => ({ act: 'rush', t: q.a + b }))])); boss.acts.sort((a, b) => a.t - b.t);
-      images.forEach((u) => { u.spot = null; u.show = [-99, 1e9]; u.acts = [...g.cascades.flatMap((c) => [{ act: 'rush', t: c.t - .6 }, { act: 'channel', t: c.t, to: c.to }]), ...g.runs.flatMap((q) => [{ act: 'ready', t: q.a, to: q.a + 12 }, ...BEATS.slice(1).map((b) => ({ act: 'rush', t: q.a + b }))])].sort((a, b) => a.t - b.t); });
+      boss.acts.push(...g.orbs.flatMap((q) => [{ act: 'orb', t: q.s, to: q.t }, { act: 'send', t: q.t }]), ...g.runes.map((q) => ({ act: 'burst', t: q.t })), ...g.runs.flatMap((q) => [{ act: 'ready', t: q.a, to: q.a + END + 2 }, ...BEATS.slice(1).map((b) => ({ act: 'rush', t: q.a + b }))])); boss.acts.sort((a, b) => a.t - b.t);
+      images.forEach((u) => { u.spot = null; u.show = [-99, 1e9]; u.acts = [...g.cascades.flatMap((c) => [{ act: 'rush', t: c.t - .6 }, { act: 'channel', t: c.t, to: c.to }]), ...g.runs.flatMap((q) => [{ act: 'ready', t: q.a, to: q.a + END + 2 }, ...BEATS.slice(1).map((b) => ({ act: 'rush', t: q.a + b }))])].sort((a, b) => a.t - b.t); });
       F.tint = (t) => { const q = g.runs.find((r) => t > r.a && t < r.a + DRY + 1); return q ? ['#1a1050', .26 * R.env(t, q.a, q.a + 1.5, q.a + DRY - 1, q.a + DRY + 1)] : null; };
     };
-    const running = (t) => (g.runs || []).find((q) => t >= q.a - .1 && t < q.a + 10 + STAY), wet = (t) => g.runs.find((q) => t >= q.a && t < q.a + DRY);
+    const running = (t) => (g.runs || []).find((q) => t >= q.a - .1 && t < q.a + END + STAY), wet = (t) => g.runs.find((q) => t >= q.a && t < q.a + DRY);
     // Where the one in lane k is while they charge: a blink takes a fifth of a second
     const blinking = (q, k, t) => { const n = Math.max(0, BEATS.findLastIndex((b) => t >= q.a + b - .2)), b = lane(q.d, k, n); if (!n) return b; const a = lane(q.d, k, n - 1), w = cl((t - q.a - BEATS[n] + .2) / .2); return { x: lerp(a.x, b.x, w), z: lerp(a.z, b.z, w) }; }, ahead = (q) => Math.atan2(-DIRS[q.d][1], DIRS[q.d][0]);
     function where(t, p) {
       const q = running(t); if (q) return Object.assign(p, blinking(q, 0, t), { f: ahead(q), v: 0 });
       // From his last blink he runs back to where the log has him.
-      const l = (g.runs || []).findLast((r) => t >= r.a + 10 + STAY && t < r.a + 17); if (l) { const o = lane(l.d, 0, 3), far = Math.hypot(o.x - p.x, o.z - p.z), k = 1 - (t - l.a - 10 - STAY) * 14 / (far || 1); if (k > 0) Object.assign(p, { x: lerp(p.x, o.x, k), z: lerp(p.z, o.z, k), f: Math.atan2(-(p.z - o.z), p.x - o.x), v: 14, d: t * 14 }); }
+      const l = (g.runs || []).findLast((r) => t >= r.a + END + STAY && t < r.a + END + 7); if (l) { const o = lane(l.d, 0, 3), far = Math.hypot(o.x - p.x, o.z - p.z), k = 1 - (t - l.a - END - STAY) * 14 / (far || 1); if (k > 0) Object.assign(p, { x: lerp(p.x, o.x, k), z: lerp(p.z, o.z, k), f: Math.atan2(-(p.z - o.z), p.x - o.x), v: 14, d: t * 14 }); }
       const c = (g.orbs || []).find((r) => t > r.s && t < r.t + .4), w = c && tankOf(c); if (c && w !== undefined) p.f = R.turn(p.f, Math.atan2(-(pos(w).z - p.z), pos(w).x - p.x), cl((t - c.s) * 2)); return p;
     }
     const tankOf = (q) => { if (g.tank && !q.mine) { q.mine = true; q.tank = g.holder(); } if (q.tank !== undefined && !(q.tank !== me && g.mates[q.tank].dead)) return q.tank; const l = living().filter((i) => i !== me), t = l.filter((i) => raid[i].role === 'tank'), b = g.boss; q.tank = (t.length ? t : l).sort((a, c) => dist(pos(a), b) - dist(pos(c), b))[0] ?? me; return q.tank; };
@@ -111,7 +116,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
       c.out = images.map((u, k) => (u.spot ? { x: u.spot.x, z: u.spot.z } : beside(k))); c.slow = g.flawless ? [] : g.random ? c.who.filter((i) => i !== me && raid[i].role !== 'tank').slice(0, new Set(c.hurt.map((h) => h.who)).size) : []; c.next = c.t + 2;
     }
     function stand(t) {
-      const q = running(t), c = g.cascades.findLast((r) => t >= r.t - 1), since = g.runs.findLast((r) => t >= r.a + 10 + STAY);
+      const q = running(t), c = g.cascades.findLast((r) => t >= r.t - 1), since = g.runs.findLast((r) => t >= r.a + END + STAY);
       images.forEach((u, k) => { let p, f; if (q) { p = blinking(q, k + 1, t); f = ahead(q); } else if (c && c.spots && !(since && since.a > c.t)) { const w = ease(t - c.t + 1); p = { x: lerp(c.out[k].x, c.spots[k].x, w), z: lerp(c.out[k].z, c.spots[k].z, w) }; f = t < c.t ? Math.atan2(-(c.spots[k].z - c.out[k].z), c.spots[k].x - c.out[k].x) : k * PI / 2 + PI / 4; } else { p = beside(k); f = k * PI / 2 + PI / 4; } u.spot = { ...p, f, d: 0, v: 0, h: 1, seen: 1 }; });
     }
     const burning = (t) => { const c = g.cascades.findLast((q) => t >= q.t); return c && c.spots && t < c.to ? c : null; };
@@ -131,20 +136,21 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
           const w = pos(tankOf(q)), d = dist(w, q), s = Math.min(d, FLY * g.dt); if (d > .01) { q.x += (w.x - q.x) / d * s; q.z += (w.z - q.z) / d * s; } q.fly = cl(1 - d / Math.max(1, dist(w, { x: q.ox, z: q.oz })));
           if (!P.dead && !(g.tank && q.tank === me) && !q.got.some((h) => h.i === me) && near(P, q, TOUCH)) { const again = weakAt(me, t); q.got.push({ i: me, t, again }); wound((again ? 5520 : 930) * soak(), 'Arcane Orb', again); if (!P.dead) P.ills['Arcane Vulnerability'] = { from: t, to: t + WEAK, art: 1298674 }; }
           for (const i of q.go) if (!g.mates[i].dead && !q.got.some((h) => h.i === i) && near(g.mates[i], q, TOUCH + .6)) { q.got.push({ i, t }); g.weak[i] = t + WEAK; g.calm ? wrong(i, .14, 'Arcane Orb', true) : tell({ mate: i, n: Math.round(930 * soak()), name: 'Arcane Orb' }); }
-          if (dist(w, q) < 2.6 || t > q.t + 5) { q.hit = t; q.left = Math.max(1, 4 - q.got.length); if (q.tank !== undefined) g.weak[q.tank] = t + WEAK; g.shake = { at: g.now, k: .3 + .3 * q.left }; wound(1489 * q.left * soak(), 'Arcane Orb', true); for (const i of l) if (i !== me) { const n = 1489 * q.left * soak(); if (g.calm) wrong(i, n / raid[i].max, 'Arcane Orb', true); else tell({ mate: i, n: Math.round(n), name: 'Arcane Orb', big: true }); } }
+          if (dist(w, q) < 2.6 || t > q.t + 5) { q.hit = t; q.left = Math.max(1, 4 - q.got.length); if (q.tank !== undefined) g.weak[q.tank] = t + WEAK; g.shake = { at: g.now, k: .3 + .3 * q.left }; wound(N.burst * q.left * soak(), 'Arcane Orb', true); for (const i of l) if (i !== me) { const n = N.burst * q.left * soak(); if (g.calm) wrong(i, n / raid[i].max, 'Arcane Orb', true); else tell({ mate: i, n: Math.round(n), name: 'Arcane Orb', big: true }); } }
         }
       }
 
       for (const q of g.runes) {
         if (!q.set && t >= q.t) { q.set = true; const can = g.targets(RUNE + 1).filter(caster); if (g.random || q.who >= 0 && !l.includes(q.who)) q.who = can.length ? any(can) : -1; if (q.who === me) P.ills['Runic Tempest'] = { from: t, to: t + 12, art: 1295659 }; }
-        if (q.set && !q.hit && t >= q.t + 1) { q.hit = true; if (q.who < 0) continue; const o = pos(q.who); if (near(P, o, RUNE)) wound(451 * soak(), 'Runic Tempest'); for (const i of l) if (i !== me && near(g.mates[i], o, RUNE)) wrong(i, .07, 'Runic Tempest', g.calm); }
+        // today one burst; before the nerf one every second for as long as it lasts, and whoever has it can't get away from it
+        if (q.set && (q.hit || 0) < N.pulses && t >= q.t + 1 + (q.hit || 0)) { q.hit = (q.hit || 0) + 1; if (q.who < 0 || !l.includes(q.who)) continue; const o = pos(q.who); if (near(P, o, RUNE)) wound(N.rune * soak(), 'Runic Tempest'); for (const i of l) if (i !== me && near(g.mates[i], o, RUNE)) N.pulses === 1 ? wrong(i, .07, 'Runic Tempest', g.calm) : g.H ? g.H.hurt(i, N.rune * soak(), 'Runic Tempest') : tell({ mate: i, n: Math.round(N.rune * soak()), name: 'Runic Tempest' }); }
       }
 
       for (const q of g.runs) {
         if (t < q.a || t > q.a + DRY + .5) { if (t >= q.a) q.over = true; continue; }
         if (!q.set) { q.set = true; q.next = q.a + .5; g.asked('Inexorable Advance', { to: q.a + BEATS[3] + .1 }); if (g.random) { q.bad = g.flawless ? [] : l.filter((i) => i !== me && raid[i].role !== 'tank').sort(() => Math.random() - .5).slice(0, q.bad.length); flee(q); } }
         for (let n = 1; n < 4; n++) if (q.n < n && t >= q.a + BEATS[n]) { q.n = n; g.shake = { at: g.now, k: .4 }; for (let k = 0; k < 5; k++) { const p = lane(q.d, k, n); if (near(P, p, BLAST)) wound(3275 * soak(), 'Inexorable Advance', true); if (g.random) for (const i of q.bad) if (near(g.mates[i], p, BLAST)) wrong(i, .45, 'Inexorable Advance'); } if (n === 3 && g.random) { q.bad = []; flee(q); } }
-        if (t >= q.next && t < q.a + DRY) { q.next += .5; if (inPool(q, P, t)) wound(750 * soak(), 'Overflowing Mana'); if (g.random) for (const i of l) if (i !== me && t > q.a + 11.5 && inPool(q, g.mates[i], t)) wrong(i, .1, 'Overflowing Mana'); }
+        if (t >= q.next && t < q.a + DRY) { q.next += .5; if (inPool(q, P, t)) wound(750 * soak(), 'Overflowing Mana'); if (g.random) for (const i of l) if (i !== me && t > q.a + END + 1.5 && inPool(q, g.mates[i], t)) wrong(i, .1, 'Overflowing Mana'); }
       }
       if (!g.calm) for (const h of plan.hurt) if (h[0] <= t && h[0] > t - g.dt && h[1] !== me && /^(Inexorable Advance|Overflowing Mana)$/.test(plan.names[h[3]])) tell({ mate: h[1], n: Math.round(h[2]), name: plan.names[h[3]], big: true });
       const r = wet(t); if (r && inPool(r, P, t)) P.ills['Overflowing Mana'] = { from: t, to: t + .2, art: 1297905, bare: true };
@@ -157,6 +163,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
 
     function dangers(t) {
       const l = [], c = g.cascades.findLast((q) => t >= q.t - .4); if (c && c.spots && t < c.to) for (const p of c.spots) l.push({ q: p, r: BURN + 1, bad: t < c.t + 2.05 ? c.slow : [], anyhow: true, cross: true, dare: { key: p, soak: 1370, every: 2, by: 'Arcane Cascade', r: BURN } });
+      if (N.pulses > 1) for (const r of g.runes) if (r.set && r.who >= 0 && t < r.t + 12) l.push({ q: pos(r.who), r: RUNE + 1.5, bad: [r.who], anyhow: true, cross: true });
       const q = !g.random && wet(t); if (q && g.flawless) for (let n = 0; n < 4; n++) if (t >= q.a + BEATS[n] - 1.5) for (let k = 0; k < 5; k++) l.push({ q: lane(q.d, k, n), r: POOL + 1, bad: [] });
       return l;
     }
@@ -164,6 +171,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
       const e = 1.2 + m; if (!m) for (const [a, b] of POSTS) { const d = Math.hypot(x - a, z - b); if (d < 3.7) { x = a + (x - a) * 3.7 / (d || 1); z = b + (z - b) * 3.7 / (d || 1); } }
       return [cl(x, HALL[0] + e, HALL[1] - e), cl(z, HALL[2] + e, HALL[3] - e)];
     }
+    if (N.pulses > 1) g.dire = (i) => g.runes.some((q) => q.set && q.who === i && g.t < q.t + 12);
     return { reset, where, tick, dangers, keep, led: (t) => !(g.runs || []).some((q) => t > q.a - 1.5 && t < q.a + DRY) /* his charge is his own */, drag: () => null, away: () => false, up: () => false /* nothing can hurt his images */, minor: () => false, takes: () => 1,
       edge: (x, z) => { const a = x < HALL[0] + 7 ? -1 : x > HALL[1] - 7 ? 1 : 0, b = z < HALL[2] + 7 ? -1 : z > HALL[3] - 7 ? 1 : 0, d = Math.hypot(a, b); return d ? [a / d, b / d] : null; },
       ill: (i, t) => { const l = []; if (i !== me && g.weak[i] > t) l.push(1298674); if (i !== me && g.runes.some((q) => q.set && q.who === i && t < q.t + 12)) l.push(1295659); return l; },
@@ -174,7 +182,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
 
   // His orbs, his images' light, the charge and its puddles: drawn as in the replay, where the game has them.
   view(g, { scene, marks, glow }) {
-    const { cl, ease, lerp, env, hash } = REPLAY, TAU = PI * 2, T = THREE;
+    const N = nums(), BEATS = N.beats, DRY = BEATS[3] + 5, { cl, ease, lerp, env, hash } = REPLAY, TAU = PI * 2, T = THREE;
     // In a replay whatever is between the camera and the middle of the room sinks away. Here the walls stand, and the camera keeps in front of them.
     scene.traverse((m) => { if (m.isMesh && Object.hasOwn(m, 'onBeforeRender') && !m.calm) { const f = m.onBeforeRender, spot = { position: new T.Vector3(CX, 0, CZ) }; m.onBeforeRender = (r, s, cam) => f(r, s, { position: spot.position, matrixWorldInverse: cam.matrixWorldInverse }); } });
     const ball = (t, x, y, z, r, k, c = '#a45cff') => { glow.put(x, y, z, r * 3.4, c, .75 * k); glow.put(x, y, z, r * 1.7, '#e9d4ff', .9 * k); for (let i = 0; i < 26; i++) { const a = t * (2.4 + hash(i) * 2) + i * 2.4, q = Math.sin(i * 1.7 + t * 1.3) * 1.3, e = r * 1.15; glow.put(x + Math.cos(a) * Math.cos(q) * e, y + Math.sin(q) * e, z + Math.sin(a) * Math.cos(q) * e, .3 + r * .32, i % 3 ? '#c58bff' : '#8fd4ff', .75 * k); } marks.put(x, z, r * 2.4, 3, c, .7 * k); };
@@ -202,7 +210,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
         for (let k = 0; k < 5; k++) BEATS.forEach((b, n) => { const p = lane(q.d, k, n), s = t - q.a - b; if (!n) blink(p, s); else if (s > -.22 && s < .7) { const o = lane(q.d, k, n - 1), v = s + .22; for (let j = 0; j < 26; j++) { const w = j / 25; if (w > v / .22) break; const h = hash(j + k * 9); glow.put(lerp(o.x, p.x, w) + (h - .5) * 1.4, .6 + h * 5, lerp(o.z, p.z, w) + (hash(j * 3) - .5) * 1.4, 1.8, j % 2 ? '#8f6bff' : '#cfe6ff', .7 * (1 - v / .92)); } if (v < .4) for (const w of [o, p]) glow.put(w.x, 2.6, w.z, 9 * (1 - v / .4), '#b48bff', .8); if (s >= 0) marks.put(p.x, p.z, BLAST, 4, '#b9a0ff', 1.2 * (1 - s / .7), ease(s * 1.8)); }
           const w = env(t, q.a + b + .5, q.a + b + .8, q.a + DRY - .5, q.a + DRY + .3); if (w < .01) return; marks.put(p.x, p.z, POOL, 2, '#6a35e0', .5 * w, ease((s - .5) / .35), t + (k * 5 + n) * 7, { light: '#f08cf0' }); for (let i = 0; i < 16; i++) { const id = i + (k * 5 + n) * 17, u = (t * .6 + hash(id)) % 1, a = hash(id + .3) * TAU, d = Math.sqrt(hash(id + .6)) * (POOL - 1); glow.put(p.x + Math.cos(a) * d, u * 2.6, p.z + Math.sin(a) * d, .75, i % 2 ? '#b07bff' : '#e0a8ff', .7 * w * Math.sin(u * PI)); } }); }
     }
-    function rune(t, ctx) { for (const q of g.runes) { if (!q.set || q.who < 0) continue; const p = ctx.p[q.who], k = env(t, q.t, q.t + .3, q.t + 11.6, q.t + 12); if (k < .01) continue; const hot = Math.max(0, 1 - Math.abs(t - q.t - 1) * 2); marks.put(p.x, p.z, RUNE, 3, '#ff5fd0', (.35 + .5 * hot) * k); marks.put(p.x, p.z, RUNE, 1, '#ff9be6', .7 * k, .12); for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { const a = i * PI / 4 + t * 1.6 - j * .05, y = .5 + (i % 2) * 1.6 + Math.sin(t * 3 + i) * .5; glow.put(p.x + Math.cos(a) * 4.7, y, p.z + Math.sin(a) * 4.7, 1.1 - j * .15, j ? '#ff6fd8' : '#ffffff', .7 * k * (1 - j / 6)); } } }
+    function rune(t, ctx) { for (const q of g.runes) { if (!q.set || q.who < 0) continue; const p = ctx.p[q.who], k = env(t, q.t, q.t + .3, q.t + 11.6, q.t + 12); if (k < .01) continue; const hot = Math.max(0, 1 - Math.abs(t - q.t - (N.pulses > 1 ? Math.max(1, Math.round(t - q.t)) : 1)) * 2); marks.put(p.x, p.z, RUNE, 3, '#ff5fd0', (.35 + .5 * hot) * k); marks.put(p.x, p.z, RUNE, 1, '#ff9be6', .7 * k, .12); for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { const a = i * PI / 4 + t * 1.6 - j * .05, y = .5 + (i % 2) * 1.6 + Math.sin(t * 3 + i) * .5; glow.put(p.x + Math.cos(a) * 4.7, y, p.z + Math.sin(a) * 4.7, 1.1 - j * .15, j ? '#ff6fd8' : '#ffffff', .7 * k * (1 - j / 6)); } } }
     // Time stops: a clock over the floor, then his way out
     function stop(ctx) {
       const s = g.now - g.ended - .3, b = ctx.u[0], t = g.now; if (s < 0) return; const k = ease(s * 2), turn = ease(s) * 5; marks.put(b.x, b.z, 45, 4, '#ffe9a8', 1.3 * (1 - cl(s / 1.4)), ease(s / 1.4)); marks.put(b.x, b.z, 16, 1, '#ffdf8a', .7 * k, .3); marks.put(b.x, b.z, 13.4, 1, '#ffdf8a', .5 * k, .12);
@@ -216,4 +224,5 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
     return { draw, reach };
   },
 };
+G.twin('dellynar', { stout: [NOW.max, FIRST.max], health: (P) => G.stout(P) * P.units[0].max, tank: { ...G.BOSSES.dellynar.tank, blows: { "Del'lynar Songwood": { every: 1.5, n: FIRST.blow } } } });
 })(globalThis.GAME = globalThis.GAME || {});
