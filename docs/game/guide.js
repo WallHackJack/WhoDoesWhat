@@ -7,8 +7,13 @@ const art = (a) => (!a ? '' : a.art ? `../art/spells/${a.art}.webp` : a.icon && 
 // The key of an ability as this spec's bars have it now.
 const keyOf = (L, guide, name) => { const want = guide.as && guide.as[name] || name, p = guide.page && L.pages[guide.page], q = L.book.find((q, i) => q[1] && ((p && p[i]) ?? q[0]) === want); return q ? G.keyName(q[1]).replace(/^s-/, '⇧').replace(/^c-/, 'Ctrl ') : ''; };
 
+// The guide for the trinkets this spec wears: nothing about the others, and a line for one that the guide doesn't know.
+const worn = (s, guide) => {
+  const on = G.trinkets.of(s), off = (n) => !!(G.KIT[n] || {}).worn && !on.includes(n), two = on.filter((n) => G.KIT[n].group).length === 2, fit = (l) => l.map(([n, text]) => [[].concat(n).filter((q) => !off(q)), two ? text : text.replace(' The two trinkets make each other wait 30 seconds.', '')]).filter((q) => q[0].length), big = fit(guide.big);
+  for (const n of on) if (!big.some((q) => q[0].includes(n))) big.push([[n], G.trinkets.says(n)]); return { ...guide, steps: fit(guide.steps), opener: guide.opener.filter((q) => q === 'pull' || !off(q[0])), big };
+};
 function draw(id) {
-  now = id; const s = G.SPECS[id], guide = G.GUIDES[id], all = G.can(s), L = G.layout(s), body = box.querySelector('.sheet'); body.textContent = ''; body.scrollTop = 0; box.style.setProperty('--c', WDW.CLASSES[s.cls].color);
+  now = id; const s = G.SPECS[id], guide = worn(s, G.GUIDES[id]), all = G.can(s), L = G.layout(s), body = box.querySelector('.sheet'); body.textContent = ''; body.scrollTop = 0; box.style.setProperty('--c', WDW.CLASSES[s.cls].color);
   const icon = (name, into) => { const e = el('span', 'ab', into), pic = el('i', '', e), u = art(all[name]), key = keyOf(L, guide, name), w = WDW.about && WDW.about(name); if (u) pic.style.backgroundImage = `url(${u})`; else pic.textContent = name[0]; if (key) el('kbd', '', e, key); e.title = w ? `${name}\n${w.split('\n\n')[0]}` : name; return e; };
   const rows = (into, list, tag = 'ul') => { const l = el(tag, 'rows', into); for (const [names, text] of list) { const li = el('li', '', l), pics = el('span', 'pics', li), many = [].concat(names); many.forEach((n) => icon(n, pics)); const p = el('p', '', li); el('b', '', p, many.join(', ')); p.append(text); } return l; };
   

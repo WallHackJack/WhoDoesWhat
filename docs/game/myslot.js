@@ -77,7 +77,7 @@ const plan = (s, R, chosen) => {
   // Without a way to go forward, back, sideways or up the game's own key does it, if the text has nothing else on it.
   if (moves) { const busy = new Set(Object.values(R.keys).flat().map((k) => k.key).concat(Object.values(moves).flat())); for (const k of ['fwd', 'back', 'jump', ...(['left', 'right', 'turnl', 'turnr'].some((k) => moves[k].length) ? [] : ['left', 'right'])]) if (!moves[k].length) moves[k] = G.MOVES[k].filter((c) => !busy.has(c)); }
   const fits = (l) => l && (l.find((k) => k.key && !G.noKey(k.code, k.key, M)) || { key: '', why: l[0].why }), lost = new Set(), stuck = new Map(), from = {};
-  const bag = (n) => { for (const [re, l] of BAGS) if (re.test(n)) return l.find((q) => all[q]) || ''; return ''; }, trinket = (n) => (s.big || [])[n - 12] || '';
+  const bag = (n) => { for (const [re, l] of BAGS) if (re.test(n)) return l.find((q) => all[q]) || ''; return ''; }, trinket = (n) => G.trinkets.of(s)[n - 13] || '';
   const knower = (form) => (q) => { q = q.replace(/\s*\((?:rank|rang|rango|ранг)[^)]*\)\s*$/i, '').trim(); const l = q.toLowerCase(); if (/^1[34]$/.test(q)) return trinket(+q); const id = q.match(/^item:(\d+)/i); if (id) return ITEM[id[1]] ? bag(ITEM[id[1]]) : ''; if (l === 'feral charge') return low[form === 'bear' ? 'feral charge (bear)' : 'feral charge (cat)'] || ''; return low[l] || low[(SAME[l] || '').toLowerCase()] || bag(q); };
   const at = (form) => ({ stance: form ? FORMS[form][1] : STANCE[s.id] || 0, mod: '', all });
   // What is on a slot: { name, was: how WoW has it }; name is '' if the game doesn't have it.
