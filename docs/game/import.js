@@ -19,7 +19,7 @@ function draw() {
     const e = el('div', 'line', grid), head = el('div', 'head', e); if (r < 0) { el('b', '', head, 'Small bar'); el('span', '', head, 'potions and the rest'); } else {
       const l = el('label', '', head); el('b', '', l, ROWS[r]); const q = el('select', '', l); q.add(new Option('None', 0)); for (const b of plan.bars) q.add(new Option(`${b.label} (${b.n})`, b.id)); q.value = plan.rows[r];
       q.addEventListener('change', () => { const v = q.value === 'main' ? 'main' : +q.value, k = v ? rows.indexOf(v) : -1, next = rows.slice(); if (k >= 0) next[k] = rows[r]; next[r] = v; rows = next; draw(); box.querySelectorAll('.grid select')[r].focus(); }); }
-    const cells = el('div', 'cells', e); for (let i = from; i < from + n; i++) { const form = p && plan.pages[p][i] !== null, a = form ? plan.pages[p][i] : plan.book[i][0], was = plan.from[form ? p + i : i], key = plan.book[i][1], c = el('span', a ? 'ab' : 'ab none', cells), pic = el('i', '', c), d = all[a]; if (a) { const u = d.art ? `../art/spells/${d.art}.webp` : d.icon && !d.face ? `../art/icons/${d.icon}.webp` : ''; if (u) pic.style.backgroundImage = `url(${u})`; else pic.textContent = d.face || a[0]; if (/^the macro/.test(was || '')) c.classList.add('macro'); c.title = a + (was ? `\nFrom ${was}` : ''); } if (key) el('kbd', '', c, G.keyName(key).replace('c-', 'Ctrl ').replace('s-', '⇧')); }
+    const cells = el('div', 'cells', e); for (let i = from; i < from + n; i++) { const form = p && plan.pages[p][i] !== null, a = form ? plan.pages[p][i] : plan.book[i][0], was = plan.from[form ? p + i : i], key = plan.book[i][1], c = el('span', a ? 'ab' : 'ab none', cells), pic = el('i', '', c), d = all[a]; if (a) { const u = d.art ? `../art/spells/${d.art}.webp` : d.icon && !d.face ? `../art/icons/${d.icon}.webp` : ''; if (u) pic.style.backgroundImage = `url(${u})`; else pic.textContent = d.face || a[0]; if (/^the macro/.test(was || '')) c.classList.add('macro'); c.title = a + (was ? `\nFrom ${was}` : ''); } if (key) el('kbd', '', c, G.keyName(key).replace('c-', 'Ctrl ').replace('s-', '⇧').replace('a-', 'Alt ')); }
   };
   line(-1, 36, 8); for (let r = 0; r < 3; r++) line(r, r * 12, 12);
   if (plan.moves) { const e = el('div', 'ways', out); el('b', '', e, 'Moving'); for (const k in G.MOVED) if (plan.moves[k].length) { const w = el('span', '', e, G.MOVED[k]); el('kbd', '', w, plan.moves[k].map(G.keyName).join(' ')); } }
@@ -43,7 +43,7 @@ function build() {
 }
 // then: what to do once the bars have changed (in a fight: show them)
 const open = async (id, then) => {
-  if (!box) build(); if (spec !== G.SPECS[id]) { rows = null; page = ''; } spec = G.SPECS[id]; after = then || null; came = document.activeElement; box.style.setProperty('--c', WDW.CLASSES[spec.cls].color); $('import-title').textContent = `Your bars: ${WDW.specName(spec.cls, spec.spec)}`; box.hidden = false; $('import-text').focus({ preventScroll: true });
+  if (!box) build(); got = null; /* the modifier may be another one now */ if (spec !== G.SPECS[id]) { rows = null; page = ''; } spec = G.SPECS[id]; after = then || null; came = document.activeElement; box.style.setProperty('--c', WDW.CLASSES[spec.cls].color); $('import-title').textContent = `Your bars: ${WDW.specName(spec.cls, spec.spec)}`; box.hidden = false; $('import-text').focus({ preventScroll: true });
   try { await need(); draw(); } catch (e) { console.error(e); el('p', 'bad', box.querySelector('.out'), 'This could not be loaded. Close it and try again.'); }
 };
 G.bring = { open, close };
