@@ -16,7 +16,7 @@ const R = REPLAY, { cl, lerp, hash } = R;
 const H = G.HUNTER = {
   hp: 6400, mana: 6200, crit: .215, times: 2, regen: 24, more: 10, // mana a second in a fight with Blessing of Wisdom and Mana Spring, and what Rapid Recuperation adds while Serpent Sting is new (28 against 18 in the logs); Judgement of Wisdom is in sim.js
   every: 2.83, wind: .6, safe: .15, again: .5, near: 8, fly: 55,
-  auto: 465, arcane: 455, multi: 400, sting: 250, volley: 183, lash: 165, cat: { swing: 76, claw: 66, crit: .2, every: 1, clawed: 2.1, run: 10 },
+  auto: 465, arcane: 455, multi: 400, sting: 250, volley: 183, cat: { swing: 76, claw: 66, crit: .2, every: 1, clawed: 2.1, run: 10 },
 };
 // The numbers are for one point.
 G.hunterTalents = (has) => { const n = (k) => has[k] || 0; return { cheap: 1 - .02 * n('Efficiency'), times: H.times + .06 * n('Mortal Shots'), quick: n('Deadly Aspects') ? .1 : 0, recover: !!n('Rapid Recuperation') }; };
@@ -31,7 +31,7 @@ const hit = (g, u, name, base, { times = g.talents.times, crit = H.crit + G.kitC
 // Off it goes: what it will do is settled as it leaves the bow. An odd one makes the weapon's enchantment flare up.
 const loose = (g, name, base, u = g.P.foe, look = name) => {
   const P = g.P, p = g.state(g.F.units[u], g.t), far = Math.hypot(p.x - P.x, p.z - P.z) || 1, k = might(g, u); g.act();
-  g.arrows.push({ name: look, u, from: g.t, to: g.t + cl(far / H.fly, .1, .8), x: P.x, y: P.y + 2.2, z: P.z, seed: g.t, land() { hit(g, u, name, base, { might: k }); if (Math.random() < .08) hit(g, u, 'Flame Lash', H.lash, { times: 1.5, extra: true }); } });
+  g.arrows.push({ name: look, u, from: g.t, to: g.t + cl(far / H.fly, .1, .8), x: P.x, y: P.y + 2.2, z: P.z, seed: g.t, land() { hit(g, u, name, base, { might: k }); } });
 };
 const near = (g, q, r, f) => { for (const u of g.foes()) { const p = g.state(u, g.t); if (!g.high(u.i) && Math.hypot(p.x - q.x, p.z - q.z) < r + u.reach * .85) f(u); } };
 const lay = (kind, len, go) => (g) => { g.traps = g.traps.filter((q) => q.shut || q.kind !== kind); g.traps.push({ kind, len, go, t: g.t, x: g.P.x, z: g.P.z }); };

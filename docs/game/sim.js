@@ -63,7 +63,7 @@ G.sim = (plan, how) => {
   // ---- damage by the player ----
   const help = G.support(g, { raid, me, units }, !!B.endless); g.aided = help.aided; g.helps = help.helps; g.windfury = help.windfury; g.share = help.share; // what the others of the raid do for it (support.js)
   const crit = (name) => s.crit(name), might = (name) => (s.might ? s.might(name) : 1), roll = () => .9 + Math.random() * .2;
-  const worn = G.gear.by(how); // whose gear the player wears (wearer.js)
+  const worn = G.gear.by(how, g); // whose gear the player wears (wearer.js)
   const deal = (u, n, name, { big = false, tick = false, extra = false } = {}) => {
     n = Math.round(n * b.takes(u) * help.share(u, name, tick) * worn(name)); if (n < 1 || units[u].live && !g.up(units[u])) return; if (b.starts && !g.fighting()) g.begin();
     g.done[me] += n;
@@ -226,7 +226,7 @@ G.sim = (plan, how) => {
   }
 
   g.step = (dt, keys) => {
-    g.now += dt; g.dt = dt; g.t += dt; const t = g.t; if (S.powers.mana && !g.over && g.fighting()) { const less = help.mana(); if (less) g.P.mana = Math.max(0, g.P.mana - less * dt); } if (g.P.buffs['Second Wind'] && !g.P.dead && S.powers.mana) g.P.mana = Math.min(g.most('mana'), g.P.mana + (B.raid === 'Hyjal Summit' ? 126 : 63) * dt); /* twice as much in the mountains, as in the logs */ if (g.over === 'won') { player(dt, keys); teammates(Math.min(g.won, D.len - 2), dt); return; }
+    g.now += dt; g.dt = dt; g.t += dt; const t = g.t; if (S.powers.mana && !g.over && g.fighting()) { const less = help.mana(); if (less) g.P.mana = Math.max(0, g.P.mana - less * dt); } if (g.P.buffs.Mindtap && !g.P.dead && S.powers.mana) g.P.mana = Math.min(g.most('mana'), g.P.mana + 125 * dt); if (g.P.buffs['Second Wind'] && !g.P.dead && S.powers.mana) g.P.mana = Math.min(g.most('mana'), g.P.mana + (B.raid === 'Hyjal Summit' ? 126 : 63) * dt); /* twice as much in the mountains, as in the logs */ if (g.over === 'won') { player(dt, keys); teammates(Math.min(g.won, D.len - 2), dt); return; }
     if (g.tank) g.tank.move(t, dt); g.boss = bossAt(t); player(dt, keys); if (g.over !== 'lost') mechanics(t); teammates(t, dt); wounds(t);
     if ((b.beaten ? b.beaten() : g.dealt[0] >= plan.pool[0]) && !g.over && t > 5) { g.over = 'won'; g.ended = g.now; g.won = t; stop(t); if (boss.dies > t) { boss.dies = t; boss.acts.push({ act: 'die', t, w: [0, 99] }); } b.won(); for (const u of units) if (u.live) g.slay(u, t); g.P.auto = false; }
     if (!g.over && !B.endless && t > D.len - 2) { g.over = 'lost'; g.ended = g.now; }

@@ -66,7 +66,7 @@ G.paladinRules = (g, T, { deal, miss, units, raid, me }) => {
   // What a blow with the weapon can set off: a shaman's Windfury, the weapon's own fire, and the judgement on them goes on
   const struck = (u) => {
     for (const k of MARKS) { const q = g.wounds[u][k]; if (q) { q.to = g.t + 40; if (k === 'light' && any() < .5) g.heal(61, 'Judgement of Light'); } }
-    if (g.windfury() && any() < .2) land(u, 'Windfury Totem', T.hit.windfury, { extra: true }); if (any() < .08) land(u, 'Flame Lash', T.hit.flame, { extra: true, times: 1.5 });
+    if (g.windfury() && any() < .2) land(u, 'Windfury Totem', T.hit.windfury, { extra: true });
   };
   const slip = (u, name) => { const r = any(), how = r < .005 ? 'Miss' : r < .035 ? 'Dodge' : r < .1 && !g.behind(u) ? 'Parry' : ''; if (how) miss(u, name, how); return !!how; };
   // One press: false if it missed
