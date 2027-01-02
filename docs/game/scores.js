@@ -30,7 +30,7 @@ G.scores = {
   // Once: the kills among the newest fights, which are kept for their full reports (keep.js), count as well.
   async past() {
     if (read().past || !G.keptFights) return false; const l = await G.keptFights(), all = read(); if (all.past) return false; all.past = 1;
-    for (const f of l) { const B = Object.values(G.BOSSES).find((b) => b.enc === f.art), cls = f.classes[f.who], name = f.specs[f.who], spec = Object.keys(G.SPECS).find((id) => G.SPECS[id].cls === cls && G.SPECS[id].spec === name); if (!B || !spec || f.drill || f.helped || !f.detail.kill) continue;
+    for (const f of l) { const B = Object.values(G.BOSSES).filter((b) => b.enc === f.art).sort((a, b) => (b.name === f.boss) - (a.name === f.boss))[0], cls = f.classes[f.who], name = f.specs[f.who], spec = Object.keys(G.SPECS).find((id) => G.SPECS[id].cls === cls && G.SPECS[id].spec === name); if (!B || !spec || f.drill || f.helped || !f.detail.kill) continue;
       const mine = f.detail.tally[f.who] || {}, sum = (o) => Object.values(o || {}).reduce((s, v) => s + v[1], 0), n = G.SPECS[spec].role === 'healer' ? sum(mine.healing) + sum(mine.shields) : sum(mine.damage); put(all, { boss: B.id, spec, rate: n / Math.max(1, f.detail.seconds), score: f.cut ? null : f.score, seconds: f.detail.seconds, rewinds: f.went.length, at: f.at }); }
     write(all); return l.length > 0;
   },

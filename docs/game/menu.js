@@ -16,11 +16,11 @@ G.menu = async (load) => {
   const save = () => { try { localStorage.setItem(KEEP, JSON.stringify(kept)); } catch (_) { } };
 
   // ---- the bosses ----
-  const open = Object.values(G.BOSSES), raids = RAIDS.map(([name, list]) => [name, list.map(([enc, name]) => open.find((B) => B.enc === enc) || { enc, name, locked: true })]), placed = new Set(raids.flatMap((r) => r[1]));
+  const open = Object.values(G.BOSSES), raids = RAIDS.map(([name, list]) => [name, list.flatMap(([enc, name]) => { const l = open.filter((B) => B.enc === enc); return l.length ? l : [{ enc, name, locked: true }]; })]), placed = new Set(raids.flatMap((r) => r[1]));
   for (const B of open) if (!placed.has(B)) { const r = raids.find((q) => q[0] === B.raid); if (r) r[1].push(B); else raids.push([B.raid, [B]]); }
   for (const [name, list] of raids) {
     const box = el('div', list.length > 9 ? 'raid long' : 'raid'), row = el('div'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', name); box.append(el('h3', '', name), row); $('bosses').append(box);
-    for (const B of list) { const l = el(B.locked ? 'span' : 'label', B.locked ? 'locked' : ''); l.title = B.name + (B.locked ? ': locked' : ''); if (!B.locked) { const r = Object.assign(el('input'), { type: 'radio', name: 'boss', value: B.id }); r.setAttribute('aria-label', B.name); l.append(r); } l.append(img(B.face || `../art/bosses/${B.enc}.webp`)); row.append(l); }
+    for (const B of list) { const l = el(B.locked ? 'span' : 'label', B.locked ? 'locked' : ''); l.title = B.name + (B.locked ? ': locked' : ''); if (!B.locked) { const r = Object.assign(el('input'), { type: 'radio', name: 'boss', value: B.id }); r.setAttribute('aria-label', B.name); l.append(r); } l.append(img(B.face || `../art/bosses/${B.enc}.webp`)); if (B.tag) l.append(el('i', 'tag', B.tag)); row.append(l); }
   }
 
   // ---- the specs: those in G.SPECS can be played ----

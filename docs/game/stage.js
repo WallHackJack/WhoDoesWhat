@@ -82,7 +82,7 @@ G.stage = (cv, load) => {
     } catch (e) { console.warn('The boss cannot be shown', e); } finally { busy = false; }
   };
   return {
-    show(boss) { want = boss.id; if (!now || now.id !== want) cv.classList.remove('there'); work(); },
+    show(boss) { want = boss.kin || boss.id; if (!now || now.id !== want) cv.classList.remove('there'); work(); },
     state: () => ({ want, now: now && now.id, seen: Object.keys(made).filter((id) => made[id].o.root.visible), kept: Object.keys(made) }),
     begin: () => rest().then(begin),
     // The fight draws with a context of its own, and a browser has only a few.
