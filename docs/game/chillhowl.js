@@ -39,7 +39,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     for (let t = 2, k = 0; t < LEN; t += 2.3, k++) if (!out(t)) hurt.push(k % 4 === 3 ? [t, 0, 1793, spell('Rime Slam'), 0, 0] : [t, 0, 900 + 700 * R.hash(t), 0, 0, 0]);
     for (const s of squalls) for (let k = 0; k < 4; k++) G.CREW.forEach((_, i) => hurt.push([s + 3 + k * 2 + i * .02, i, 520, spell('Blizzard'), 0, 0]));
     // whom the stalagmites came for, and who got it wrong: one at every other boulder, two in a Smash
-    spikes.forEach((t, i) => { hurt.push([t + .75, 2 + i % 3, 1170, spell('Stalagmite Upheaval'), 0, 0], [t + 2.7, 5 + (i * 2) % 5, 1170, spell('Stalagmite Upheaval'), 0, 0]); }); tosses.forEach((t, i) => { if (i % 2) hurt.push([t + 1.8, 5 + (i * 3) % 5, 3100, spell('Snowlder Toss'), 0, 0]); }); squalls.forEach((s, i) => { for (const n of [3 + i, 9 - i]) hurt.push([s + 11, n, 2600, spell('Furious Smash'), 0, 0]); });
+    spikes.forEach((t, i) => { hurt.push([t + .75, G.boss.early ? [7, 3, 9, 5, 2, 8, 4, 6][i % 8] : 2 + i % 3, /* before the nerfs they came down on everybody alike: 7 to 13 hits each in a kill */ 1170, spell('Stalagmite Upheaval'), 0, 0], [t + 2.7, 5 + (i * 2) % 5, 1170, spell('Stalagmite Upheaval'), 0, 0]); }); tosses.forEach((t, i) => { if (i % 2) hurt.push([t + 1.8, 5 + (i * 3) % 5, 3100, spell('Snowlder Toss'), 0, 0]); }); squalls.forEach((s, i) => { for (const n of [3 + i, 9 - i]) hurt.push([s + 11, n, 2600, spell('Furious Smash'), 0, 0]); });
     return { id: 'chillhowl', name: 'Chillhowl', where: '', kill: true, len: LEN, c, room, units: [{ name: 'Chillhowl', max: NOW.max, from: 0, to: LEN, died: true, at: rows(bossAt, (t) => { const [x, z] = bossAt(t); return Math.atan2(z - 40, -10 - x) + PI; }) }], raid, spells: S, hits, heals: [], hurt, casts, summons: [], chase: [], press: [], power: [], auras: [] };
   },
 
@@ -113,7 +113,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     const drag = (t) => { const s = squall(t), P = g.P, b = g.boss, d = dist(P, b), k = P.v > 1 ? AGAINST : DRAG; return s && !P.air && d < PULL && d > 1.5 ? [(b.x - P.x) / d * k, (b.z - P.z) / d * k] : null; };
     // In the log all of them run as the Squall begins. Who dares stays at him, and runs for the Smash.
     const stay = (t) => { const s = squall(t) || g.squalls.find((w) => t >= w.t && t < w.t + 12), q = s && g.smashes.find((w) => w.t > s.t && w.t < s.t + 14); return q && t < q.t ? { key: q, from: s.t, at: q.t, r: SMASH, n: 2977, by: 'Furious Smash', drag: t < s.e ? DRAG : 0, bad: g.flawless ? [] : q.bad } : null; };
-    return { reset, where, tick, dangers, stay, keep, drag, holds: (u, t) => !!squall(t), away: () => false, up: () => false, minor: () => false, busy: (t) => g.squalls.some((q) => t > q.t + 1 && t < q.e + 1.2), /* healers run from the Squall too, and nobody casts while running */ takes: () => 1, won: () => { g.tosses = g.tosses.filter((q) => q.hit); g.spikes = g.spikes.filter((c) => c.up); /* no boulder or stalagmite of his lands any more */ }, lit: () => new Set(),
+    return { reset, where, tick, dangers, stay, keep, drag, holds: (u, t) => !!squall(t), away: () => false, up: () => false, minor: () => false, busy: (t) => !G.boss.early /* on opening night they healed all through it, 1,000 to 1,500 a second */ && g.squalls.some((q) => t > q.t + 1 && t < q.e + 1.2), /* healers run from the Squall too, and nobody casts while running */ takes: () => 1, won: () => { g.tosses = g.tosses.filter((q) => q.hit); g.spikes = g.spikes.filter((c) => c.up); /* no boulder or stalagmite of his lands any more */ }, lit: () => new Set(),
       edge: (x, z) => { const d = Math.hypot(x, z); return d > den(x, z) - 9 || z < NORTH + 6 ? [x / d, z / d] : null; },
       ill: (i, t) => { if (i === me) return []; const m = g.mates[i], l = []; if (g.smashes.some((q) => q.hit && near(m, q, SMASH))) l.push(12579); if (squall(t) && near(m, g.boss, PULL)) l.push(1279949); if (raid[i].role === 'tank') l.push(1302609); return l; },
       casts: () => g.tosses.map((q) => ({ name: 'Snowlder Toss', from: q.t - 1.5, to: q.t })) };
@@ -146,5 +146,5 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     return { draw, reach };
   },
 };
-// not tried enough yet: G.twin('chillhowl', { stout: [NOW.max, FIRST.max], tank: { ...G.BOSSES.chillhowl.tank, blows: { Chillhowl: { every: 2.2, n: 4300 } } } });
+G.twin('chillhowl', { stout: [NOW.max, FIRST.max], tank: { ...G.BOSSES.chillhowl.tank, blows: { Chillhowl: { every: 2.2, n: 4300 } } } });
 })(globalThis.GAME = globalThis.GAME || {});

@@ -77,14 +77,14 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
       if (who === me) { delete g.P.ills.Fixate; g.P.held = { to: 1e9, y: 0 }; } else { const m = g.mates[who]; m.root = 1e9; m.lure = m.fly = null; }
     }
     const able = (q, t, i) => i !== me && i !== q.who && /melee|ranged/.test(raid[i].role) && !dead(i) && !cageOf(i) && (raid[i].role === 'ranged' || L.hung(q, t) < 7);
-    const cutters = (q, t) => { const far = (i) => dist(pos(i), q.g) + (raid[i].role === 'ranged' ? 0 : 9); return living().filter((i) => able(q, t, i)).sort((a, b) => far(a) - far(b)).slice(0, alone && raid[q.who].role === 'tank' ? 3 : 2); };
+    const cutters = (q, t) => { const far = (i) => dist(pos(i), q.g) + (raid[i].role === 'ranged' ? 0 : 9); return living().filter((i) => able(q, t, i)).sort((a, b) => far(a) - far(b)).slice(0, alone && raid[q.who].role === 'tank' || G.boss.early ? 3 : 2); };
     function hangs(q, t) {
       if (q.dies < 1e8) return; const { who } = q;
       if (dead(who)) return open(q, t, true);
       if (!q.up && fallen[0] && t < q.spun) { q.spun = t; open(q, t); return; } // she died over it
       if (!q.up && t >= q.spun) { q.up = true; const p = pos(who); q.g = { x: p.x, z: p.z }; g.spawn(q.G, { ...q.g, f: 0 });
         if (who === me) g.P.ills['Coiled Gallows'] = { from: t, to: 1e9, art: COILED, bare: true }; else tell({ mate: who, word: 'Coiled', name: 'Coiled Gallows', big: true });
-        // two of the others turn to it, whoever is near, those who hit from afar first; a raid that makes mistakes is slower about it, as in the logs
+        // two of the others turn to it (three before the nerfs, when her poison left nobody the time: our pick), whoever is near, those who hit from afar first; a raid that makes mistakes is slower about it, as in the logs
         q.wait = g.flawless ? 1.5 : 2 + Math.random() * 5; q.cut = cutters(q, t); }
       if (!q.up) return; if (!q.cut.some((i) => able(q, t, i))) q.cut = cutters(q, t); // those two were caught or killed themselves, or it hangs too high for them by now: others take over
       if (who === me) g.P.held.y = up(q, t);
@@ -184,5 +184,5 @@ const FIXED = 1327369, COILED = 1292098, SICK = 1292328, parts = () => REPLAY.fi
     return { draw, reach };
   },
 };
-// not tried enough yet: G.twin('khalith', { stout: [NOW.max[0], FIRST.max[0]], tank: { ...G.BOSSES.khalith.tank, blows: { 'Broodweaver Arrax': { every: 2, n: 4330 } }, slams: { 'Dreadful Pierce': { by: 'Broodweaver Arrax', every: 14, n: 11163 } } } });
+G.twin('khalith', { stout: [NOW.max[0], FIRST.max[0]], tank: { ...G.BOSSES.khalith.tank, blows: { 'Broodweaver Arrax': { every: 2, n: 4330 } }, slams: { 'Dreadful Pierce': { by: 'Broodweaver Arrax', every: 14, n: 11163 } } } });
 })(globalThis.GAME = globalThis.GAME || {});
