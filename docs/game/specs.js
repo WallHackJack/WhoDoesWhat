@@ -18,7 +18,7 @@
 //   gone, moved: abilities that left the first bars, and what went to another key then: kept bars follow once (bars.js, warriors' stances).
 //   meter: { title, word, rows: (g) => [[amount, raider]], mine: (g) => amount } instead of the damage.
 //
-// An ability: turns: (P, g) => the name of another one its button is for now, like a macro (Shred is Ravage while prowling). art = a spell's picture by number, or icon = one by name (face: a letter instead). cost, power (which resource, if not the main one), cd (seconds), group (shares its cooldown), count (how many one has), tag, says (the tooltip's 'Instant' in other words).
+// An ability: turns: (P, g) => the name of another one its button is for now, like a macro (Shred is Ravage while prowling). art = a spell's picture by number, or icon = one by name. cost, power (which resource, if not the main one), cd (seconds), group (shares its cooldown), count (how many one has), tag, says (the tooltip's 'Instant' in other words).
 //   gcd: false = off the global cooldown, a number = its own. foe: 1 = needs an enemy, far: yards (5 = melee). back: from behind. open: needs stealth. ends: needs combo points. calm: not in combat. hush: neither breaks stealth nor starts the fight.
 //   next: 1 = waits for the next swing, with lit = it is waiting: the button stays bright until then and it pops up beside the bar.
 //   aid: 1 = goes to a raider (healing.js). cast, channel: caster.js (every spec has it). aim: { far, r } = goes to a place on the floor that the player picks with the mouse: bombs.js.
@@ -79,7 +79,7 @@ G.KIT = {
   'Mindtap': { item: 'Mindtap Talisman', icon: 'inv_battery_02', cd: 420, gcd: false, worn: 1, group: 'relief', shared: 10, use: (g) => g.buff('Mindtap', 10), hush: 1 }, // the mana: sim.js. What it takes off intellect afterwards isn't counted
   'Behemoth Bones': { icon: 'inv_misc_bone_01', cd: 300, gcd: false, worn: 1, group: 'relief', shared: 20, gives: { ap: 34 }, about: 'Heals you for 480 to 530. 34 attack power all the time.', use: (g) => g.heal(480 + Math.random() * 50, 'Behemoth Bones'), hush: 1 },
   'Sanctified Orb': { icon: 'inv_misc_gem_pearl_04', cd: 300, gcd: false, worn: 1, gives: { sp: 15, heal: 15 }, use: (g) => g.give('mana', 319 + Math.random() * 42), hush: 1 },
-  'Cannonball Runner': { icon: 'inv_misc_bomb_04', cd: 300, gcd: false, worn: 1, group: 'trinket', shared: 10, gives: { hit: .5 }, about: 'Puts a cannon in front of you for 10 seconds. It fires at the enemies there, 85 to 139 Holy damage to each.', use: (g) => g.bombs.cannon() }, 'Cannon Fire': { art: 6251, no: ' ' }, // bombs.js
+  'Cannonball Runner': { icon: 'inv_misc_bomb_04', cd: 300, gcd: false, worn: 1, group: 'trinket', shared: 10, gives: { hit: .5 }, about: 'Puts a cannon in front of you for 10 seconds. It fires at the enemies there, 85 to 139 Holy damage to each.', use: (g) => g.bombs.cannon() }, 'Cannon Fire': { art: 17501, no: ' ' }, // bombs.js
   'Hand of Justice': { icon: 'inv_jewelry_talisman_01', worn: 1, no: PASSIVE, says: 'Passive', gives: { ap: 12 }, about: 'Each hit with your weapon has a 1% chance of an extra attack.' },
   'Heart of Wyrmthalak': { icon: 'inv_misc_gem_bloodstone_01', worn: 1, no: PASSIVE, says: 'Passive', about: 'Your hits with weapons sometimes deal 112 to 168 Fire damage.' },
   'Darkmoon Card: Maelstrom': { icon: 'inv_misc_ticket_tarot_maelstrom_01', worn: 1, no: PASSIVE, says: 'Passive', about: 'Your hits with a melee weapon sometimes deal 200 to 300 Nature damage.' },
@@ -123,5 +123,10 @@ G.use = (id) => {
   if (s.grade && s.grade.kit) { const q = s.grade, on = G.trinkets.of(s); q.all = q.all || q.kit; q.kit = new Set([...q.all].filter((n) => !(G.KIT[n] || {}).worn || on.includes(n))); for (const n of ["Blackhand's Breadth", 'Eye of the Beast', 'Analyzing Weaknesses']) if (on.includes(n)) q.kit.add(n); q.had = q.had || q.gear || []; q.gear = q.had.filter((x) => x[0] !== 13965 || on.includes("Blackhand's Breadth")); }
   while (G.BARS.length < 44) G.BARS.push(['', '']); s.color = WDW.CLASSES[s.cls].color; return s;
 };
-G.art = (n) => { const a = G.ABILITIES[n] || { art: G.boss && G.boss.art && G.boss.art[n] }; return a.art ? `../art/spells/${a.art}.webp` : a.icon && !a.face ? `../art/icons/${a.icon}.webp` : ''; };
+const PIC = '../art/spells/';
+// The picture of an ability, a buff or a boss's ability, by its name. One that has none yet gets the game's red question mark (spell picture 134400, also for a boss's `art`), never a stand-in.
+G.art = (n, all = G.ABILITIES) => {
+  if (!n) return ''; const a = all[n]; if (a && a.art) return `${PIC}${a.art}.webp`; if (a && a.icon) return `../art/icons/${a.icon}.webp`;
+  const k = G.boss && G.boss.art && G.boss.art[n] || G.spec && G.spec.pics && G.spec.pics[n]; return k ? `${PIC}${k}.webp` : G.trinkets && G.trinkets.face(n) || `${PIC}${WDW.spellNumber(n) || 134400}.webp`;
+};
 })(globalThis.GAME = globalThis.GAME || {});

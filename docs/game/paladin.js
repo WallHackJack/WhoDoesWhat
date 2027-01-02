@@ -34,7 +34,7 @@ G.paladinSpells = () => ({
   'Consecration': { art: 10952, cost: 302, cd: 8, use: (g) => g.pal.consecrate() },
   'Hammer of Wrath': { art: 24239, cost: 253, cd: 6, foe: 1, far: 30, low: 1, lit: (P) => P.low, use: (g) => { g.pal.throws.push({ t: g.t, u: g.P.foe, x: g.P.x, y: g.P.y, z: g.P.z }); g.pal.hit('Hammer of Wrath', { sure: true }); } },
   'Exorcism': { art: 10314, cost: 182, cd: 15, foe: 1, far: 30, unholy: 1, use: (g) => g.pal.hit('Exorcism', { sure: true, times: 1.5 }) },
-  'Holy Wrath': { icon: 'spell_holy_auraoflight', cost: 480, cd: 60, cast: 2, about: '814 Holy damage to all undead and demons within 20 yards. Casting it starts the wait for your next swing over.', use: (g) => { for (const u of g.foes()) if (G.unholy(u) && g.far(u.i) < 20 + u.reach * .85) g.pal.hit('Holy Wrath', { u: u.i, sure: true, times: 1.5 }); } },
+  'Holy Wrath': { icon: 'spell_holy_excorcism', cost: 480, cd: 60, cast: 2, about: '814 Holy damage to all undead and demons within 20 yards. Casting it starts the wait for your next swing over.', use: (g) => { for (const u of g.foes()) if (G.unholy(u) && g.far(u.i) < 20 + u.reach * .85) g.pal.hit('Holy Wrath', { u: u.i, sure: true, times: 1.5 }); } },
   [COMMAND]: seal(COMMAND, 17528, 185), [RIGHT]: seal(RIGHT, 12809, 177), [CRUSADE]: seal(CRUSADE, 20303, 140), [WISDOM]: seal(WISDOM, 20355, 178), [LIGHT]: seal(LIGHT, 20340, 178),
   'Hammer of Justice': { art: 10308, cost: 86, cd: 60, foe: 1, far: 10, immune: 1, holds: 6 },
   'Flash of Light': { icon: 'spell_holy_flashheal', cost: 123, cast: 1.5, hush: 1, about: 'Heals you for about 550.', use: (g) => g.heal(550 * g.roll() * (g.P.sure ? 1.5 : 1), 'Flash of Light') },

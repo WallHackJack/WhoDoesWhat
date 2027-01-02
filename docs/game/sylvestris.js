@@ -16,7 +16,7 @@
 'use strict';
 const PI = Math.PI, TAU = PI * 2, ENC = 3340, AT = [.78, .6] /* of their health */, WAIT = [13, 21], LEAP = 10, HOP = 10, AURA = 10, RAIN = 6, FALLS = 5, YOU = .35, parts = () => REPLAY.fight.parts;
 const GRACE = "Elune's Grace", RIC = 'Ricochet', BIG = 'Charged Shot', WET = 'Rain of Arrows', JUMP = 'Storm Leap', CURSE = 'Ruination', REND = 'Rupture', ZAP = 'Lightning Aura', NAME = ['Stormwraith', 'Sylvestris Dusksong'];
-const ART = { Shoot: 1272941, [RIC]: 1272758, [BIG]: 1272771, [WET]: 1272606, [GRACE]: 1272794, [JUMP]: 1272959, [CURSE]: 1272973, [REND]: 1272982, [ZAP]: 1307007 };
+const ART = { Shoot: 134400, [RIC]: 1272758, [BIG]: 1272771, [WET]: 1272606, [GRACE]: 1272804, [JUMP]: 1272962, [CURSE]: 1272973, [REND]: 134400, [ZAP]: 12042 };
 // Seconds after the start of each part at which each comes first, and how long until the next
 const FIRST = [{ [RIC]: 8.7, [BIG]: 14.4 }, { [JUMP]: 10.8, [CURSE]: 13.4, [REND]: 13.4 }, { [JUMP]: 3, [CURSE]: 6.1, [REND]: 8.6, [BIG]: 12.2, [RIC]: 17.1, [WET]: 26.7 }];
 const AGAIN = { [RIC]: [8.9, 10.9], [BIG]: [15, 19.4], [JUMP]: [14.2, 17.8], [CURSE]: [31.5, 34], [REND]: [10.9, 12.2], [WET]: [21.8, 30.4] }, LONG = { [RIC]: 2, [BIG]: 4 };

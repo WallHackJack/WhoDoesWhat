@@ -27,7 +27,7 @@ const open = (x, z) => { let a = Math.atan2(-z, x); if (a > PI / 2) a -= 2 * PI;
   live: /^(Multi-Shot|Serrated Barb|Freezing Arrow|Burning Blade)$/, sure: /^Serrated Barb$/, avoid: /^Freezing Trap$/, unseen: { tanks: 170, rest: 20 }, after: { 'Serrated Barb': { n: 850, every: 3, len: 15 } }, // for healers (healing.js)
   from: { Falling: 'The plateau' },
   colors: { 'Multi-Shot': '#ffd08a', 'Serrated Barb': '#ff4a4a', 'Freezing Arrow': '#6fd0ff', 'Howling Wind': '#a8f0e4' },
-  art: { 'Multi-Shot': 2643, 'Serrated Barb': 1287976, 'Freezing Arrow': 1240047, 'Freezing Trap': 14311, 'Burning Blade': 1294269, 'Chilling Blade': 1294273, 'Howling Wind': 439440, 'Pierce Armor': 11198, Falling: 130 },
+  art: { 'Multi-Shot': 2643, 'Serrated Barb': 1287976, 'Freezing Arrow': 1240047, 'Freezing Trap': 14311, 'Burning Blade': 1294269, 'Chilling Blade': 1294273, 'Howling Wind': 439440, 'Pierce Armor': 11198, Falling: 134400 },
   hint: (r, kind) => (kind === 1 && r < 4 ? true : undefined), // how near to a trap sets it off (hints.js)
   ground: (x, z) => (over(x, z) ? -80 : 0),
 
@@ -99,7 +99,7 @@ const open = (x, z) => { let a = Math.atan2(-z, x); if (a > PI / 2) a -= 2 * PI;
         else { const m = g.mates[i]; m.root = t + 6; m.fly = m.lure = null; wrong(i, .26, 'Freezing Trap', true); tell({ mate: i, word: 'Frozen', name: 'Freezing Trap' }); } } };
     function tick(t) {
       const P = g.P, b = g.boss; falls(t);
-      if (N.chill && t >= g.biting && t < 55) { g.biting = t + 3; if (!P.dead) { P.ills['Biting Chill'] = { from: t, to: t + 3.2, art: 1294273 }; wound(N.chill * roll(), 'Biting Chill', false, true); } if (g.H) for (const i of living()) if (i !== me) g.H.hurt(i, N.chill * roll(), 'Biting Chill'); }
+      if (N.chill && t >= g.biting && t < 55) { g.biting = t + 3; if (!P.dead) { P.ills['Biting Chill'] = { from: t, to: t + 3.2, art: 134400 }; wound(N.chill * roll(), 'Biting Chill', false, true); } if (g.H) for (const i of living()) if (i !== me) g.H.hurt(i, N.chill * roll(), 'Biting Chill'); }
       if (P.dead) return;
       if (t > 5 && L.furious.t > 1e8 && g.life(boss) < .15) { L.furious.t = t; act('rage', t); g.shake = { at: g.now, k: .7 }; }
       for (const q of g.shots) {
@@ -167,5 +167,5 @@ const open = (x, z) => { let a = Math.atan2(-z, x); if (a > PI / 2) a -= 2 * PI;
     return { draw };
   },
 };
-{ const B = G.BOSSES.stillwind; G.twin('stillwind', { stout: [1613704, 2305292], after: { 'Serrated Barb': { n: FIRST.bleed, every: 3, len: 15 } }, art: { ...B.art, 'Biting Chill': B.art['Chilling Blade'] }, unseen: { tanks: 190, rest: 160 }, tank: { ...B.tank, blows: { 'Tracker Stillwind': { every: 2, n: 5060 } }, slams: { 'Left hand': { ...B.tank.slams['Left hand'], n: 2530 }, Thrash: { by: 'Tracker Stillwind', name: 'Thrash', every: 16, n: 5060, first: 8 } } } }); }
+{ const B = G.BOSSES.stillwind; G.twin('stillwind', { stout: [1613704, 2305292], after: { 'Serrated Barb': { n: FIRST.bleed, every: 3, len: 15 } }, art: { ...B.art, 'Biting Chill': 134400 }, unseen: { tanks: 190, rest: 160 }, tank: { ...B.tank, blows: { 'Tracker Stillwind': { every: 2, n: 5060 } }, slams: { 'Left hand': { ...B.tank.slams['Left hand'], n: 2530 }, Thrash: { by: 'Tracker Stillwind', name: 'Thrash', every: 16, n: 5060, first: 8 } } } }); }
 })(globalThis.GAME = globalThis.GAME || {});

@@ -14,7 +14,7 @@ const mods = (to) => {
 
 let box = null, spec, L, cells, page = '', over = -1, way = '', drag = null, came, after = null, slots = [], top, tabs, board, said, tray, ways, changed = false;
 const on = (i) => { const n = page && L.pages[page] ? L.pages[page][i] : null; return n ?? L.book[i][0]; }, put = (i, name) => { if (page && L.pages[page]) L.pages[page][i] = name; else L.book[i][0] = name; }, keep = () => { G.keepBars(spec, L); changed = true; };
-const face = (e, name) => { const u = name && G.art(name), a = G.ABILITIES[name]; e.style.backgroundImage = u ? `url(${u})` : ''; e.textContent = name && !u ? a && a.face || name[0] : ''; e.classList.toggle('face', !!name && !u); e.hidden = !name; };
+const face = (e, name) => { e.style.backgroundImage = name ? `url(${G.art(name)})` : ''; e.hidden = !name; };
 const POINT = 'Point at a button and press its new key, mouse buttons and wheel too. Drag abilities to swap them, or off the bars to remove them.';
 const hint = () => { const n = over >= 0 && on(over), a = n && G.ABILITIES[n], k = over >= 0 && G.keyName(L.book[over][1]), w = a && (a.about || WDW.about && WDW.about(a.name) || '').split('\n\n')[0]; said.textContent = ''; if (way || over >= 0) { el('b', '', said, way ? G.MOVED[way] : a ? a.name : n || 'Empty button'); said.append(' ' + (way ? L.moves[way].map(G.keyName).join(' ') || 'no key' : k || 'no key')); if (w) el('span', '', said, w); } else said.textContent = POINT; };
 const paint = () => {

@@ -22,7 +22,7 @@ const heals = () => G.spec.role === 'healer';
 (G.BOSSES = G.BOSSES || {}).dummies = {
   enc: 'dummies', id: 'dummies', name: 'Training dummies', raid: 'Training yard', files: [], reach: 5, dist: 15, lead: 0, endless: true, home: 'dummies/', face: 'dummies/face.webp', go: 'Start',
   seat: () => (heals() ? 9 : 0), live: /./, // whom the blows hit is decided here (healing.js)
-  colors: {}, art: { 'Practice Blow': 11675, 'Practice Fire': 20569, 'Practice Arrow': 14325 }, ground: () => 0,
+  colors: {}, art: { 'Practice Blow': 134400, 'Practice Fire': 134400, 'Practice Arrow': 134400 }, ground: () => 0,
 
   practice() {
     const c = [0, 0], S = ['Melee', 'Practice Blow', 'Practice Fire', 'Practice Arrow'], still = (x, z, tx, tz) => [[-1, x, -z, Math.atan2(-(tz - z), tx - x), 1]], hurt = [];

@@ -39,7 +39,7 @@ G.priestSpells = (T) => { const cost = (name, n) => Math.round(n * T.cheap(name)
   'Major Mana Potion': { icon: 'inv_potion_76', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.give('mana', 1350 + Math.random() * 900), hush: 1 },
   'Dark Rune': { art: 16666, cd: 120, gcd: false, count: 3, use: (g) => { g.give('mana', 900 + Math.random() * 600); s600(g); }, hush: 1 },
   // Not to press: what these look like
-  'Spirit of Redemption': { icon: 'spell_holy_auraoflight', no: ' ' },
+  'Spirit of Redemption': { icon: 'inv_enchant_essenceeternallarge', no: ' ' },
 }; };
 const s600 = (g) => { g.P.hp = Math.max(1, g.P.hp - 600 - Math.random() * 400); };
 // Magic somebody can be freed of: a boss's file marks it with magic: 1.

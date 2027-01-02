@@ -3,7 +3,6 @@
 'use strict';
 const $ = (id) => document.getElementById(id), el = (tag, cls, into, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (into) into.append(e); return e; };
 let box = null, came = null, now = '';
-const art = (a) => (!a ? '' : a.art ? `../art/spells/${a.art}.webp` : a.icon && !a.face ? `../art/icons/${a.icon}.webp` : '');
 // The key of an ability as this spec's bars have it now.
 const keyOf = (L, guide, name) => { const want = guide.as && guide.as[name] || name, p = guide.page && L.pages[guide.page], q = L.book.find((q, i) => q[1] && ((p && p[i]) ?? q[0]) === want); return q ? G.keyName(q[1]).replace(/^s-/, '⇧').replace(/^c-/, 'Ctrl ') : ''; };
 
@@ -14,7 +13,7 @@ const worn = (s, guide) => {
 };
 function draw(id) {
   now = id; const s = G.SPECS[id], guide = worn(s, G.GUIDES[id]), all = G.can(s), L = G.layout(s), body = box.querySelector('.sheet'); body.textContent = ''; body.scrollTop = 0; box.style.setProperty('--c', WDW.CLASSES[s.cls].color);
-  const icon = (name, into) => { const e = el('span', 'ab', into), pic = el('i', '', e), u = art(all[name]), key = keyOf(L, guide, name), w = WDW.about && WDW.about(name); if (u) pic.style.backgroundImage = `url(${u})`; else pic.textContent = name[0]; if (key) el('kbd', '', e, key); e.title = w ? `${name}\n${w.split('\n\n')[0]}` : name; return e; };
+  const icon = (name, into) => { const e = el('span', 'ab', into), pic = el('i', '', e), key = keyOf(L, guide, name), w = WDW.about && WDW.about(name); pic.style.backgroundImage = `url(${G.art(name, all)})`; if (key) el('kbd', '', e, key); e.title = w ? `${name}\n${w.split('\n\n')[0]}` : name; return e; };
   const rows = (into, list, tag = 'ul') => { const l = el(tag, 'rows', into); for (const [names, text] of list) { const li = el('li', '', l), pics = el('span', 'pics', li), many = [].concat(names); many.forEach((n) => icon(n, pics)); const p = el('p', '', li); el('b', '', p, many.join(', ')); p.append(text); } return l; };
   
   const top = el('header', '', body), h = el('h2', '', top); h.id = 'guide-title'; h.textContent = WDW.specName(s.cls, s.spec); el('p', '', top, guide.gist);

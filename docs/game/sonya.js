@@ -45,7 +45,7 @@ const BLAST = 10, POOL = 7.25 /* 5.8 in the logs; the player wanted them a quart
   live: /^(Shadow Barrage|Shadow Pool|Fan of Knives|Mark of the Raven)$/, after: { 'Fan of Knives': { n: NOW.after, every: 3, len: 15 } },
   enc: 3490, id: 'sonya', name: 'Sonya Darkhallow', raid: 'Barrow Deeps', files: ['fog.js'], reach: 6.5, plain: /Guardian/, dark: /^(Shadow|Mark of the Raven|Deepening)/, from: { 'Shadow Sphere': 'Spirit of Vengeance', 'Mark of the Raven': 'Guardian Effigy' },
   colors: { 'Shadow Barrage': '#e04dff', 'Enveloping Shadows': '#6a4dff', 'Fan of Knives': '#ff4a5e', 'Forceful Kick': '#ffb14a', 'Shadow Strike': '#b04dff' },
-  art: { 'Shadow Barrage': 1305053, 'Shadow Pool': 1305053, 'Fan of Knives': 1292396, 'Mark of the Raven': 1310753, 'Forceful Kick': 1292753, 'Deepening Shadows': 603, 'Shadow Sphere': 1292604, 'Trap of Night': 1305350 },
+  art: { 'Shadow Barrage': 1305053, 'Shadow Pool': 1270427, 'Fan of Knives': 1292396, 'Mark of the Raven': 1310753, 'Forceful Kick': 1292753, 'Deepening Shadows': 603, 'Shadow Sphere': 1292604, 'Trap of Night': 1305350 },
   ground: (x, z) => (ramp(x, z) ? -8 * REPLAY.cl((Math.abs(Math.atan2(z - MZ, x - MX)) - SEAM) / (FLAT - SEAM)) : 0),
 
   // A pull nobody ever did, for a browser without one: the boss's own timings.
@@ -134,7 +134,7 @@ const BLAST = 10, POOL = 7.25 /* 5.8 in the logs; the player wanted them a quart
         if (!q.hit && t >= q.t) { q.hit = true; if (near(P, q, BLAST)) { wound(3540 * roll(), 'Shadow Barrage', true); thrown(q, 38, 1.25); } for (const i of living()) if (i !== me && !q.bad.includes(i) && g.mates[i].root > t && near(g.mates[i], q, BLAST)) wrong(i, .5, 'Shadow Barrage', true); for (const i of q.bad) { wrong(i, .55, 'Shadow Barrage'); const m = g.mates[i]; if (g.astray && m.root < t) { const d = Math.hypot(m.x - q.x, m.z - q.z) || 1; m.fly = { t, x: (m.x - q.x) / d * 30, z: (m.z - q.z) / d * 30 }; } } g.shake = { at: g.now, k: .55 }; }
       }
       // the puddles her Barrages leave stay for the whole fight
-      if (!P.air && g.barrages.some((q) => q.hit && t > q.t + .6 && near(P, q, POOL))) { P.ills['Shadow Pool'] = { from: t, to: t + .2, art: 1305053, bare: true }; if (t >= g.poolAt) { g.poolAt = t + 1; wound(515, 'Shadow Pool'); } }
+      if (!P.air && g.barrages.some((q) => q.hit && t > q.t + .6 && near(P, q, POOL))) { P.ills['Shadow Pool'] = { from: t, to: t + .2, art: 1270427, bare: true }; if (t >= g.poolAt) { g.poolAt = t + 1; wound(515, 'Shadow Pool'); } }
       for (const q of g.fans) {
         // She blinks to a raider at least 10 yards from her: the log's if they are far enough now, else any who is. With everybody closer she can't (80 Fans in three nights: never one closer).
         const aim = () => { const h = q.from, l = g.targets(FAN + 1).filter((i) => raid[i].role !== 'tank' && Math.hypot(pos(i).x - h.x, pos(i).z - h.z) >= HOP), as = !g.random && l.includes(q.who); q.off = !l.length; if (q.off) { q.x = h.x; q.z = h.z; q.bad = []; return; } if (!as) { q.who = any(l); q.moved = true; } q.x = pos(q.who).x; q.z = pos(q.who).z; q.bad = g.flawless ? [] : as ? q.bad : g.astray ? clumsy(q, q.bad.length) : q.who === me ? [] : [q.who]; };
@@ -144,7 +144,7 @@ const BLAST = 10, POOL = 7.25 /* 5.8 in the logs; the player wanted them a quart
       }
       for (const q of g.kicks) if (!q.hit && t >= q.t) { q.hit = true; const b = g.boss, d = Math.hypot(P.x - b.x, P.z - b.z), a = Math.atan2(-(P.z - b.z), P.x - b.x); if (d < 8 && off(a, b.f) < 1) { wound(970 * roll(), 'Forceful Kick', true); thrown(b, 20, .8, a); } }
       // and then a Shadow Strike, on the tank
-      if (g.tank) for (const q of g.kicks) if (!q.stab && t >= q.t + 1.2) { q.stab = true; if (g.holder() === me && g.up(boss) && g.far(0) < 12) P.ills['Shadow Strike'] = { from: t, to: t + 8.1, next: t + 2, every: 2, n: 1220, art: 603 }; }
+      if (g.tank) for (const q of g.kicks) if (!q.stab && t >= q.t + 1.2) { q.stab = true; if (g.holder() === me && g.up(boss) && g.far(0) < 12) P.ills['Shadow Strike'] = { from: t, to: t + 8.1, next: t + 2, every: 2, n: 1220, art: 1292387 }; }
       for (const q of g.calls) {
         if (!q.set && t >= q.t) { q.set = true; const w = g.random || q.who < 0 ? any(g.targets(BEAM + 2).filter((i) => raid[i].role !== 'tank')) : q.who; q.who = w === undefined ? me : w; const p = pos(q.who); q.x = p.x; q.z = p.z; q.path = []; q.bad = g.flawless ? [] : clumsy(q, q.bad.length); if (g.slips) q.burns = 3; q.s = q.t + 3; q.e = q.s + 10; if (q.who === me) { P.ills['Mark of the Raven'] = { from: t, to: q.e, art: 1310753, long: 13 }; g.asked('Mark of the Raven', { to: q.e }); }
           R.rays.push({ u: q.u, s: q.s, e: q.e, who: q.who, end: (at) => q.path[cl(Math.round((at - q.s) * 20), 0, q.path.length - 1)] || { x: q.x, z: q.z } }); }

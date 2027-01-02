@@ -80,7 +80,7 @@ G.druidSpells = (T, H) => {
     'Abolish Poison': spell({ art: 2893, cost: mana(.16), hush: 1, use: none }), 'Thorns': spell({ art: 9910, cost: 320, hush: 1, use: (g) => g.buff('Thorns', 600) }),
     'Gift of the Wild': spell({ art: 21850, cost: 1200, hush: 1, use: (g) => g.buff('Gift of the Wild', 3600) }),
     // Not to press: what they have for a while, for the pictures. Poised: at full energy out of a fight, the next ability costs 10 less. One that Clearcasting pays for leaves it alone.
-    'Clearcasting': { art: 16870, no: 'It comes by itself' }, 'Poised': { icon: 'ability_racial_darkflight', no: 'It comes by itself' },
+    'Clearcasting': { art: 16870, no: 'It comes by itself' }, 'Poised': { art: 1328826, no: 'It comes by itself' },
     // things
     'Thistle Tea': { icon: 'inv_drink_milk_05', cd: 300, gcd: false, count: 1, hush: 1, use: (g) => { if (g.P.form === 'cat') g.energy(100); } },
     'Demonic Rune': { icon: 'inv_misc_rune_04', cd: 120, gcd: false, count: 5, hush: 1, use: (g) => { g.give('mana', 900 + Math.random() * 600); } },
