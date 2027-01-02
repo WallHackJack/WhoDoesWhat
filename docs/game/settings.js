@@ -27,8 +27,6 @@ G.settings = {
   fill(box, kept) { if (kept.mates === 'lucky') { kept.mates = 'flawless'; kept.aims = 'lucky'; } /* parse mode once stood under Mechanics */ const now = { gear: ['bis', 'top', 'guild'].includes(kept.gear) ? kept.gear : 'log', parse: PARSES.includes(kept.parse) ? kept.parse : 50, mates: kept.mates || 'flawless', aims: kept.aims || 'log', span: kept.span || 0, hints: G.hints.on ? 'on' : 'off' }; for (const k in now) { const r = box.querySelector(`input[name=${k}][value="${now[k]}"]`); if (r) r.checked = true; } G.settings.tell(box); },
   // The line under each row
   tell(box) { for (const [name, , , list] of ROWS) { const p = box.querySelector(`#set-${name}`).closest('section').querySelector('.about'); if (p) p.textContent = (list.find((q) => q[0] === chosen(box, name)) || [])[2] || ''; } },
-  // A few words on all of it, for the button that leads here
-  sum: (box, fights) => ROWS.filter((r) => r[0] !== 'hints' && (r[2] === 'yard' ? !fights : fights || !r[2])).map(([name, , , list]) => { const q = list.find((q) => q[0] === chosen(box, name)); return !q ? '' : name === 'parse' ? `Raid at ${q[1]}` : name === 'gear' ? `${q[1]} gear` : name === 'span' ? (q[0] === '0' ? '' : `${q[1]} fights`) : name === 'aims' ? `Targets ${q[1].toLowerCase()}` : q[1]; }).filter(Boolean).join(' · '),
   // How the raid plays, as G.sim wants it
   how: (box) => ({ mates: chosen(box, 'mates'), parse: +chosen(box, 'parse'), aims: chosen(box, 'aims') }),
   span: (box) => +chosen(box, 'span'), // how long a fight at the dummies lasts, 0 = no limit

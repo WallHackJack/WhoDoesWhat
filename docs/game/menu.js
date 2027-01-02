@@ -12,14 +12,14 @@ const icon = (cls, spec) => `../art/icons/${WDW.CLASSES[cls].specs[spec]}.webp`,
 
 // Shows it and waits for Pull: { pull, me, how }
 G.menu = async (load) => {
-  const form = $('setup'), go = $('go'), stage = G.stage($('scene'), load); G.shown = stage.state; let kept = {}; try { kept = JSON.parse(localStorage.getItem(KEEP)) || {}; } catch (_) { }
+  const form = $('setup'), go = $('go'), stage = G.stage($('scene'), load, (id) => { $('menu').dataset.glow = id; }); G.shown = stage.state; let kept = {}; try { kept = JSON.parse(localStorage.getItem(KEEP)) || {}; } catch (_) { }
   const save = () => { try { localStorage.setItem(KEEP, JSON.stringify(kept)); } catch (_) { } };
 
   // ---- the second screen (settings.js) ----
-  const rows = $('rows'); G.settings.draw(rows); const sums = () => { $('sum').textContent = G.settings.sum(rows, !G.boss || !G.boss.seat); };
-  // Two screens: who one is and whom one fights, then the raid and how it goes. All of it is kept, so Quick pull can skip the second.
-  const turn = (on) => { $('first').hidden = on; $('second').hidden = !on; $('menu').classList.toggle('two', on); (on ? go : $('play')).focus({ preventScroll: true }); if (!on) sums(); };
-  $('play').addEventListener('click', () => turn(true)); $('less').addEventListener('click', () => turn(false)); $('quick').addEventListener('click', () => go.click()); if (G.inside) { $('play').textContent = 'Next'; $('quick').firstChild.textContent = 'Restart now'; } addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('second') && !$('second').hidden && !$('menu').classList.contains('going') && !document.querySelector('#import,#guide')) { e.preventDefault(); e.stopImmediatePropagation(); turn(false); } }, true);
+  const rows = $('rows'); G.settings.draw(rows);
+  // Two screens: who one is and whom one fights, then the raid and how it goes. All of it is kept.
+  const turn = (on) => { $('first').hidden = on; $('second').hidden = !on; $('menu').classList.toggle('two', on); (on ? go : $('play')).focus({ preventScroll: true }); };
+  $('play').addEventListener('click', () => turn(true)); $('less').addEventListener('click', () => turn(false)); if (G.inside) $('play').textContent = 'Next'; addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('second') && !$('second').hidden && !$('menu').classList.contains('going') && !document.querySelector('#import,#guide')) { e.preventDefault(); e.stopImmediatePropagation(); turn(false); } }, true);
 
   // ---- the bosses ----
   // A boss as it was before its nerf is one of its own in G.BOSSES (early: true, kin: the id of today's). It has no picture of its own: the switch above the pictures turns all of them into their early selves, and those without one get a padlock for that long.
@@ -52,6 +52,10 @@ G.menu = async (load) => {
   // ---- the player's character (looks.js), before the boss ----
   const look = () => G.looks.of(G.spec, kept.looks), hero = () => { const l = look(); $('race').textContent = l.race; form.sex.value = l.sex; stage.hero(G.spec, l); }, wear = (o) => { kept.looks = { ...kept.looks, [G.spec.cls]: { ...look(), ...o } }; save(); hero(); };
   for (const [id, by] of [['race-back', -1], ['race-on', 1]]) $(id).addEventListener('click', () => wear({ race: G.looks.next(G.spec, look().race, by) }));
+  // A long name gets smaller letters, never a second line: that would move everything over it.
+  const letters = () => { const t = $('title'); if (!t) return; t.style.removeProperty('--fit'); t.style.setProperty('--fit', Math.min(1, t.clientWidth / (t.scrollWidth + 2))); }; addEventListener('resize', letters); document.fonts.ready.then(letters);
+  const looks = (on) => { $('looks').hidden = !on; $('gear').setAttribute('aria-expanded', on); }; $('gear').addEventListener('click', () => looks($('looks').hidden)); addEventListener('pointerdown', (e) => { if (!$('looks') || $('looks').hidden || $('hero').contains(e.target)) return; looks(false); });
+  addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !$('looks') || $('looks').hidden) return; e.preventDefault(); e.stopImmediatePropagation(); looks(false); $('gear').focus({ preventScroll: true }); }, true);
 
   // ---- how hard the player hits: in BiS, as the guild's best tenth or its average is geared, or as the same spec did in the chosen log (wearer.js) ----
   let outfit = null, tried = 0; const more = (f) => { const n = Math.round(f * 100 - 100), what = G.spec.role === 'healer' ? 'heal' : 'hit'; return n ? `You ${what} ${Math.abs(n)}% ${n > 0 ? 'harder' : 'softer'} than in average gear` : `You ${what} as in average gear`; };
@@ -94,7 +98,7 @@ G.menu = async (load) => {
   };
   const members = async () => { if (guild) return; try { guild = await G.guildies(); } catch (e) { console.error(e); guild = { people: [] }; } if (!guild.people.length) { form.fill.value = 'log'; form.fill[1].disabled = true; form.fill[1].parentNode.title = 'No raids kept in this browser yet'; } };
   const face = async () => {
-    const mine = ++asked, B = G.boss = G.BOSSES[version(form.boss.value)] || G.BOSSES.sonya; go.disabled = true; document.title = B.name; $('title').textContent = (B.early && G.BOSSES[B.kin] || B).name; $('place').textContent = B.raid + (B.early ? ', pre-nerf' : ''); best(); go.textContent = G.inside ? 'Restart with these' : B.go || 'Pull'; $('menu').dataset.boss = B.id; $('second').querySelector('h3').textContent = B.home ? 'Settings' : 'Raid and settings'; sums(); stage.show(B); let l = []; try { l = await G.kills(B); } catch (e) { console.error(e); } if (mine !== asked) return;
+    const mine = ++asked, B = G.boss = G.BOSSES[version(form.boss.value)] || G.BOSSES.sonya; go.disabled = true; document.title = B.name; $('title').textContent = (B.early && G.BOSSES[B.kin] || B).name; letters(); $('place').textContent = B.raid + (B.early ? ', pre-nerf' : ''); best(); go.textContent = G.inside ? 'Restart with these' : B.go || 'Pull'; $('menu').dataset.boss = B.id; $('second').querySelector('h3').textContent = B.home ? 'Settings' : 'Raid and settings'; stage.show(B); let l = []; try { l = await G.kills(B); } catch (e) { console.error(e); } if (mine !== asked) return;
     kills = l; form.pull.textContent = ''; const called = (k) => `${k.name}, ${new Date(k.at * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })}`; // two on one day get the time as well
     kills.forEach((k, i) => { const e = new Option(kills.some((q) => q !== k && called(q) === called(k)) ? `${k.name}, ${day(k.at)}` : called(k), i); e.title = [k.name, k.guild && `<${k.guild}>`, day(k.at)].filter(Boolean).join('\n'); form.pull.add(e); });
     const none = new Option('No log, made-up raid', 'none'); none.title = (kills.length ? '' : `None of your logs has a kill of ${B.name}.\n`) + 'The boss fights as in real logs, and the raiders are made up.'; form.pull.add(none); const last = kept.pulls && kept.pulls[B.id], i = kills.findIndex((k) => k.key === last || Math.abs(k.at - +String(last).split(':')[1]) < 60); if (last === 'none') form.pull.value = 'none'; else if (i >= 0) form.pull.value = i; await pick();
@@ -115,7 +119,7 @@ G.menu = async (load) => {
     if (n === 'health') kept.health = form.health.value;
     if (n === 'fill') { kept.fill = form.fill.value; const mine = ++asked; if (form.fill.value === 'guild') { go.disabled = true; members().then(() => { if (mine === asked) own ? people() : pick(); }); } else if (own) people(); else pick(); }
     if (n === 'who') { kept.slot = +form.who.value; kept.name = own.raid[kept.slot].name; people(); $('raiders').querySelector(':checked').focus(); }
-    if (n === 'healers' || n === 'tanks' || n === 'count') { kept[n === 'count' ? 'healers' : n] = +form[n].value; if (own && !go.disabled) people(); } if (n === 'mates' || n === 'aims' ) kept[n] = form[n].value; if (n === 'aims') { best(); badges(); } if (n === 'span') kept.span = G.settings.span(rows); if (n === 'parse') kept.parse = +form.parse.value; G.settings.tell(rows); sums(); save();
+    if (n === 'healers' || n === 'tanks' || n === 'count') { kept[n === 'count' ? 'healers' : n] = +form[n].value; if (own && !go.disabled) people(); } if (n === 'mates' || n === 'aims' ) kept[n] = form[n].value; if (n === 'aims') { best(); badges(); } if (n === 'span') kept.span = G.settings.span(rows); if (n === 'parse') kept.parse = +form.parse.value; G.settings.tell(rows); save();
   });
   $('again').addEventListener('click', () => { kept.seed = 1 + Math.floor(Math.random() * 1e6); delete kept.name; delete kept.slot; if (pull) people(); save(); });
   hero(); await face(); $('play').focus({ preventScroll: true }); if (!G.inside) stage.begin(); G.guide.asked();
