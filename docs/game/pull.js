@@ -20,7 +20,7 @@ G.kills = async (boss) => {
 G.keptPull = async (boss, k) => {
   const one = await ask('replay', k.raid, k.key);
   const { c, room } = WDW.REPLAYS[boss.enc]; if (!one) throw new Error('not kept');
-  return WDW.wholeReplay(one, { id: boss.id, name: boss.name, kill: true, c, room, where: '' });
+  return WDW.wholeReplay(one, { id: boss.kin || boss.id, name: boss.name, kill: true, c, room, where: '' });
 };
 
 // The visitor's guild's raiders, out of the last raids kept here: { guild, people: [{ name, cls, spec, role }] }. Their own characters are left out, and so is anyone
