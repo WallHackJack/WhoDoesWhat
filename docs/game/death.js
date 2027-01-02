@@ -1,26 +1,36 @@
-// The player's death: the skull on the killing hit and blood (fall); the fight goes on, onlook.js has the camera. Only when the whole raid is down (begin), as in the replays: a held blow, slow motion, WASTED,
-// and the report of the player's last 10 seconds (R.deathRows and R.doom of ../replay/deaths.js). The buttons are boot.js's and are there at once.
+// The player's death: the skull on the killing hit and blood (fall), and a second later, at the right, what killed them, how they did (marks) and their last 10 seconds (R.deathRows and R.doom of ../replay/deaths.js).
+// The fight goes on, onlook.js has the camera. Only when the whole raid is down (begin), as in the replays: a held blow, slow motion and WASTED, with the same report. The buttons are boot.js's and are there at once.
 (function (G) {
 'use strict';
-const R = REPLAY, { cl, ease, lerp, hash } = R, BACK = 10, ROW = 25, HEAD = 100, stage = document.getElementById('stage'), fmt = (n) => Math.round(n).toLocaleString('en-US');
+const R = REPLAY, { cl, ease, lerp, hash } = R, BACK = 10, ROW = 25, HEAD = 100, MARKS = 47, AFTER = .9 /* seconds from the blow to the report */, stage = document.getElementById('stage'), fmt = (n) => Math.round(n).toLocaleString('en-US');
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
-G.death = (g, view, hud) => {
+// grade = grade.js's, mechanics() = what avoid.js says
+G.death = (g, view, hud, grade, mechanics) => {
   const { units } = g.F, still = matchMedia('(prefers-reduced-motion:reduce)').matches, waste = el('div', '', el('b', '', 'WASTED')), box = el('section'), c = document.getElementById('over').getContext('2d'); waste.id = 'wasted'; waste.setAttribute('aria-hidden', 'true'); box.id = 'deaths'; box.setAttribute('aria-label', 'Death report');
   document.getElementById('shade').before(waste, box);
   // everything that hurt or healed the player, newest last: { t, name, by, n: below 0 for a hit, x: 1, h: the health it left }
-  let rows = [], d = null /* the death */, w = null /* the wipe */, parts = [], shown = 0, blood = null;
+  let rows = [], d = null /* the death */, w = null /* the wipe */, parts = [], shown = 0, blood = null, facts = null /* the line of marks */, told = 0, open = false;
   g.hears.push((kind, o) => { if (kind === 'reset' || kind === 'again') return clear(); if (kind !== 'hurt' && kind !== 'heal') return; rows.push({ t: g.t, name: o.name, by: o.by || (kind === 'hurt' ? units[0].name : ''), n: kind === 'hurt' ? -Math.round(o.n) : Math.round(o.n), x: 1, h: g.P.hp / g.P.max }); while (rows.length && rows[0].t < g.t - BACK - 1) rows.shift(); });
-  function clear() { rows = []; if (!d) return; if (w) view.look.dist = view.look.d = w.dist; d = w = null; g.veil = 1; stage.classList.remove('dead'); waste.className = ''; box.classList.remove('on'); if (blood) for (const m of blood) m.visible = false; }
+  function clear() { rows = []; if (!d) return; if (w) view.look.dist = view.look.d = w.dist; d = w = null; g.veil = 1; stage.classList.remove('dead'); waste.className = ''; close(); if (blood) for (const m of blood) m.visible = false; }
 
   const icon = (name) => { const e = el('i'), u = hud.picture(name); if (u) e.style.backgroundImage = `url(${u})`; else { e.className = 'none'; e.textContent = '?'; } return e; }, minus = (n) => el('b', 'bad', '−' + fmt(n)), plus = (n) => el('b', 'good', '+' + fmt(n));
+  const close = () => { open = false; box.classList.remove('on'); };
+  // How the player did up to their death: [name, what, class]
+  function marks() {
+    const s = Math.max(1, d.t), M = G.spec.meter, n = M && M.mine ? M.mine(g) : g.done[g.me], q = grade.shown && grade.shown(), m = mechanics(), of = (x, name) => (x ? [name, el('b', 'q-' + WDW.letter(x.score), WDW.letter(x.score), el('small', '', String(Math.round(x.score))))] : null);
+    return [of(q, 'Grade'), of(m, 'Mechanics'), [M && M.word === 'healing' ? 'Healing/s' : 'Damage/s', el('b', '', fmt(n / s))], ['Lived', el('b', '', `${Math.floor(d.t / 60)}:${String(Math.floor(d.t % 60)).padStart(2, '0')}`)]].filter(Boolean);
+  }
+  const tell = () => facts.replaceChildren(...marks().map(([name, what]) => el('div', '', what, el('span', '', name))));
   function build() {
     const { kill, before } = d, took = before.reduce((s, r) => s + Math.max(0, -r.n), -kill.n), got = before.reduce((s, r) => s + Math.max(0, r.n), 0);
-    const top = 58, meter = document.getElementById('meter').getBoundingClientRect(), low = innerWidth <= 760 ? innerHeight * .62 : meter.top - 10, most = cl(Math.floor((low - top - HEAD) / ROW), 2, 15);
+    // down to the boss's frame if that is below it, else to the meter; on a small screen the fight needs the room
+    const top = 58, small = innerWidth <= 760, rect = (id) => document.getElementById(id).getBoundingClientRect(), boss = rect('target'), low = small ? 0 : !w && boss.height && boss.right > innerWidth - 340 ? Math.min(boss.top, rect('meter').top) - 10 : rect('meter').top - 10, most = cl(Math.floor((low - top - HEAD - MARKS) / ROW), 0, 15);
     const head = el('header', '', icon(kill.name), el('p', '', 'Killed by'), el('h2', '', kill.name), el('p', '', minus(-kill.n), '  ' + kill.by), el('div', 'sum', el('span', '', `Last ${BACK} seconds`), el('span', '', minus(took), '  ', ...(got ? [plus(got)] : []))));
-    const list = el('ol', '', ...R.deathRows(before, most).map((q) => {
+    facts = el('div', 'marks'); tell(); told = d.s;
+    const list = el('ol', '', ...(most < 2 ? [] : R.deathRows(before, most)).map((q) => {
       if (q.rest) return el('li', '', el('time'), el('span'), el('span', '', `${q.rest} smaller`), el('span', '', ...(q.took ? [minus(q.took)] : []), ' ', ...(q.got ? [plus(q.got)] : [])));
       const bar = el('u'); bar.style.width = cl(q.h * 100, 0, 100) + '%'; return el('li', q.n < 0 ? 'dmg' : 'heal', bar, el('time', '', d.t - q.t < .05 ? '0.0' : '−' + (d.t - q.t).toFixed(1)), icon(q.name), el('span', '', q.name + (q.x > 1 ? ` ×${q.x}` : ''), ' ', el('small', '', q.by === kill.by ? '' : q.by)), q.n < 0 ? minus(-q.n) : plus(q.n)); }));
-    box.replaceChildren(head, list); box.style.top = top + 'px'; parts = [head, ...list.children]; shown = 0;
+    box.replaceChildren(head, facts, list); box.style.top = top + 'px'; parts = [head, facts, ...list.children]; shown = 0; open = d.s; box.classList.add('on');
   }
   function gore() {
     if (!blood) { const T = THREE; blood = []; for (let j = 0; j < 8; j++) { const map = new T.CanvasTexture(g.F.splat(j % 5, '#c4141c')); map.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.renderOrder = 2; view.scene.add(m); blood.push(m); } }
@@ -37,16 +47,17 @@ G.death = (g, view, hud) => {
     // at = where the last one fell
     begin(at) {
       const L = view.look, b = g.state(units[0], g.t), seen = g.up(units[0]); w = { s: 0, dist: L.dist, yaw: L.yaw, pitch: L.pitch, d: L.d, to: seen ? Math.atan2(-(b.z - at.z), b.x - at.x) : L.yaw, near: seen && Math.hypot(b.x - at.x, b.z - at.z) < G.boss.reach + 1.5 };
-      stage.classList.add('dead'); waste.className = 'on'; build(); box.classList.add('on');
+      stage.classList.add('dead'); waste.className = 'on'; if (open === false) build();
     },
     // How fast the fight goes on around the body: nearly still for the blow, slow, then on as before.
     pace() { if (!w) return 1; const s = w.s; return s < .22 ? .06 : s < 2.6 ? lerp(.06, .42, ease((s - .22) / .4)) : lerp(.42, 1, ease((s - 2.6) / .7)); },
     // `dt` is real time. The camera comes down from the side that has whoever did it behind the body.
     update(dt) {
       if (!d) return; d.s += dt; if (blood) for (const m of blood) { const s = d.s, k = s >= .3 ? 1 : ease(s / .16) * (1 + .22 * Math.sin(cl((s - .1) / .2) * Math.PI)); m.scale.setScalar(Math.max(.01, m.size * k)); }
+      if (!w && g.over) { if (open !== false) close(); } else if (open === false && d.s > AFTER) build(); // a win has its own card
+      if (open !== false) { const n = Math.floor((d.s - open) / .05) + 1; if (n > shown) { shown = n; parts.forEach((p, j) => p.classList.toggle('in', j < n)); } if (d.s - told > .5) { told = d.s; tell(); } }
       if (!w) return; w.s += dt; const s = w.s, L = view.look, k = ease((s - .15) / 1.3); if (w.near) g.veil = 1 - .75 * k; // she would hide the body
       if (!still) { L.yaw = R.turn(w.yaw, w.to, k) + (Math.sin(s * .6) * .1 + s * .012) * k; L.pitch = lerp(w.pitch, .5, k); L.dist = L.d = lerp(w.d, 13 - 2 * ease(s / 4), k); }
-      const n = Math.floor((s - .25) / .05) + 1; if (n > shown) { shown = n; parts.forEach((p, j) => p.classList.toggle('in', j < n)); }
     },
     // The blow itself, over the body: skull, picture and number, drawn after the other numbers.
     draw() {

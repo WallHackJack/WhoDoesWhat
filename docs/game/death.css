@@ -12,13 +12,14 @@
 #deaths ol{list-style:none;margin:0;padding:0 0 1px}#deaths li{position:relative;box-shadow:0 0 0 1px #000;display:grid;grid-template-columns:36px 21px 1fr auto;gap:0 7px;height:24px;margin-top:1px;padding:0 12px 0 6px;align-items:center;background:#121a2a}
 #deaths li>*{position:relative}#deaths li i{width:21px;height:21px}#deaths li u{position:absolute;inset:0 auto 0 0;background:#3c4a63;opacity:.62}#deaths li.dmg u{background:#74302c}#deaths li.heal u{background:#2b5e34}
 #deaths li time{text-align:right;color:#c6d0e0;font-weight:500}#deaths li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#deaths small{font:500 12px system-ui,sans-serif;color:#b9c5d8}#deaths li b{font-size:14px}
-#deaths header,#deaths li{opacity:0;transform:translateX(60px)}#deaths .in{opacity:1;transform:none;transition:transform .16s cubic-bezier(.2,1.5,.4,1),opacity .1s}
+#deaths .marks{display:flex;height:46px;margin-top:1px;background:#0a101cf2;box-shadow:0 0 0 1px #000}#deaths .marks div{flex:1;text-align:center;padding-top:3px;line-height:1.2}#deaths .marks div+div{border-left:1px solid #26314a}#deaths .marks b{display:block;font-size:19px;line-height:23px;color:var(--q,#fff)}#deaths .marks b small{font-size:13px;margin-left:4px}#deaths .marks span{font-size:12px;color:#b9c5d8}
+#deaths header,#deaths .marks,#deaths li{opacity:0;transform:translateX(60px)}#deaths .in{opacity:1;transform:none;transition:transform .16s cubic-bezier(.2,1.5,.4,1),opacity .1s}
 /* what boot.js shows then: the numbers of the try and the buttons, at the bottom */
 #stage.dead #shade{background:none;place-items:end center;pointer-events:none}#stage.dead #card{padding:0 12px max(20px,5vh);gap:8px;pointer-events:auto}#stage.dead #card h2{display:none}#stage.dead #card p{margin:0}#stage.dead #card p:not(.tips){font-size:26px;-webkit-text-stroke:4px #000;paint-order:stroke fill}#stage.dead #card button{min-width:150px;min-height:52px;font-size:22px}
 @media(min-width:761px){#wasted b{padding-right:345px;padding-left:calc(2*var(--rw));font-size:clamp(64px,calc((100vw - 345px - 2*var(--rw))*.2),190px)}}@media(max-width:760px){#deaths{right:8px;left:8px;width:auto}}
 @media(prefers-reduced-motion:reduce){#deaths .in{transition:none}#wasted.on b{animation-timing-function:step-start}}
 /* The player is dead, the raid fights on (onlook.js): only what tells of the raid and the boss stays */
-#stage.down #hud>:not(#raid):not(#meter):not(#target){visibility:hidden}
+#stage.down #hud>:not(#raid):not(#meter):not(#target){visibility:hidden}@media(max-width:760px){#stage.down #meter,#stage.paused #deaths{visibility:hidden}}
 #blackout{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .4s}#blackout.on{opacity:1}
 #onlook{position:absolute;left:50%;bottom:max(20px,5vh);translate:-50%;text-align:center;pointer-events:none;text-shadow:0 2px 0 #000,0 0 10px #000}#onlook b{display:block;font:700 34px/1.2 Philosopher,Georgia,serif;-webkit-text-stroke:4px #000;paint-order:stroke fill}#onlook p{margin:2px 0 12px;font-size:16px;min-height:22px}
 #onlook div{display:flex;gap:10px;justify-content:center}#onlook button{pointer-events:auto;min-width:150px;min-height:44px;font-size:19px}
