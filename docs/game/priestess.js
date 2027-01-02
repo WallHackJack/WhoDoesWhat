@@ -5,21 +5,21 @@
 //     its heart (Gravity Well, 2 yards) does 3,907 and again after 1.4 seconds.
 //   Lunar Fire, in the dark Umbral Fire: on the tank, 2,030 or 2,650 at once. Every 4 seconds 1,302 or 2,791 to everybody within 20 yards of him (Venting); when it is dispelled 3,000 to everybody within 10 (Expulsion).
 //   Starfall: wherever a raider stands as the cast ends a star comes down 3.0 seconds later (all nine casts), 2,475 within 3 yards, twice at most where several stood together. Nothing shows where: who keeps standing is hit (Jack, and the logs agree).
-//   Lunar Cascade from the middle of the floor: three waves, 4, 7 and 10 seconds after the cast, 1,490 to everybody, who are thrown some 13 yards. Only those under the bridge on the west side were never hit. Then the light goes out.
+//   Lunar Cascade from the middle of the floor: three waves, 4, 7 and 10 seconds after the cast, 1,490 to everybody, who are thrown some 13 yards. Only those behind and below the ramp to the temple in the west, out of her sight, were never hit. Then the light goes out.
 //   Singularity, 15 seconds in the middle: about 150 a second to everybody, all are drawn in at 1 yard a second, and its heart (4 yards) does 3,907, again after 4.7 seconds. Then it is light again, and all of it starts over.
 //   Her blows on the tank: 4,650 before armor, one every 2 seconds; none during the Cascade and the Singularity. Astral Bulwark changed nothing one could see in the logs, so here it is only a picture. She has 1,159,124 health.
-// Guesses: how the bridge looks and how high it is, how far one can go under it, that the Mark never takes a tank, how many marks there are in a raid of another size (as many for each raider),
+// Guesses: how high the ramp is, that the Mark never takes a tank, how many marks there are in a raid of another size (as many for each raider),
 //   when the healers dispel (the player's mark as soon as they stand alone at the edge, 7 seconds at most), what comes after 162 seconds (the same again), and all places in the practice pull.
 (function (G) {
 'use strict';
-const PI = Math.PI, TAU = PI * 2, ENC = 3341, ROUND = 142, MID = { x: 15, z: 0 }, DECK = { x0: 0, x1: 30, z0: -43, z1: -26 }, MAXHP = 1159124, YOU = .4; // YOU: how often a mark takes the player too, whatever the log says
+const PI = Math.PI, TAU = PI * 2, ENC = 3341, ROUND = 142, MID = { x: 15, z: 0 }, SIDE = [-2, 32], TEMPLE = { x: 16.5, z: -68, r: 25.8 }, MAXHP = 1159124, YOU = .4; // YOU: how often a mark takes the player too, whatever the log says
 const MARK = ['Lunar Mark', 'Umbral Mark'], FIRE = ['Lunar Fire', 'Umbral Fire'], VENT = ['Lunar Venting', 'Umbral Venting'], BLAST = ['Lunar Expulsion', 'Umbral Expulsion'], STAR = 'Collapsing Star', VOID = 'Umbral Collapse', WELL = 'Gravity Well', FALL = 'Starfall', WAVE = 'Lunar Cascade', HOLE = 'Singularity';
 // [spell, seconds into the round at which the cast begins, how long it is]
 const CLOCK = [[FIRE[0], 8.6, 1.5], [MARK[0], 12, 1.5], [FALL, 18.1, 2.5], [MARK[0], 33.9, 1.5], [FALL, 36.3, 2.5], [FIRE[0], 40.6, 1.5], [FALL, 54.6, 2.5], [MARK[0], 58.2, 1.5], ['Astral Bulwark', 60.6, 2], [WAVE, 64.2, 1], [MARK[1], 81.2, 1.5], [FIRE[1], 91.2, 1.5], [MARK[1], 113.1, 1.5], [FIRE[1], 123.3, 1.5], [HOLE, 139.4, 2]];
 const AWAY = [[60.6, 79.5], [139.4, 157]]; // when she is in the middle and doesn't swing
 const VENTING = 20, EXPULSION = 10, LAND = 3, CORE = 4, PULL = 1, VOIDS = 9.7, HEART = 2.2, LONG = 7;
 const SUM = [692, 1090], EVERY = [1, 3];
-const under = (p) => p.x > DECK.x0 && p.x < DECK.x1 && p.z > DECK.z0 && p.z < DECK.z1;
+const under = (p) => REPLAY.eclipse.under(p);
 
 (G.BOSSES = G.BOSSES || {}).priestess = {
   enc: ENC, id: 'priestess', name: 'Priestess of the Eclipse', raid: 'Hyjal Summit', stands: [0, 0], files: [], reach: 6, start: 8, dist: 19, dark: /^(Umbral|Gravity Well|Singularity)/,
@@ -28,7 +28,8 @@ const under = (p) => p.x > DECK.x0 && p.x < DECK.x1 && p.z > DECK.z0 && p.z < DE
   from: { [STAR]: STAR, [VOID]: 'Umbral Void', [WELL]: 'Umbral Void' },
   colors: { [FIRE[0]]: '#58c0ff', [MARK[0]]: '#9fdcff', [FALL]: '#7f9dff', 'Astral Bulwark': '#c9dcff', [WAVE]: '#58c0ff', [MARK[1]]: '#b04dff', [FIRE[1]]: '#8a2be2', [HOLE]: '#c46bff' },
   art: { [FIRE[0]]: 9835, [FIRE[1]]: 9835, [MARK[0]]: 24907, [MARK[1]]: 1271352, [FALL]: 1294728, [WAVE]: 9876, [STAR]: 10202, [VOID]: 1294914, [WELL]: 1294928, [VENT[0]]: 1270830, [VENT[1]]: 1271047, [BLAST[0]]: 1270830, [BLAST[1]]: 1271008, 'Astral Bulwark': 1297871, [HOLE]: 1294928 },
-  ground: () => 0,
+  // The ramp: its lower half is solid, one can stand on and below the upper one. `y` = how high they are who ask (the player), without it below.
+  ground(x, z, y = 0) { const E = REPLAY.eclipse; if (!E || !E.onRamp(x, z)) return 0; const h = E.slope(z); return z > E.RAMP.under || y > h - 1.2 ? h : 0; },
 
   // A pull nobody ever did, for a browser without one: her own timings.
   practice() {
@@ -36,7 +37,7 @@ const under = (p) => p.x > DECK.x0 && p.x < DECK.x1 && p.z > DECK.z0 && p.z < DE
     const WAY = [[-2, 20, 8], [30, 8, 12], [60, MID.x, MID.z], [79, MID.x, MID.z], [88, 22, 12], [LEN, 10, 14]], bossAt = (t) => { let i = WAY.findLastIndex((w) => t >= w[0]); i = Math.max(0, Math.min(i, WAY.length - 2)); const a = WAY[i], b = WAY[i + 1], k = R.ease((t - b[0] + 6) / 6); return [R.lerp(a[1], b[1], k), R.lerp(a[2], b[2], k)]; }, out = (t) => t > 60.6 && t < 79.5;
     const raid = G.crew((i, role) => {
       const a = role === 'tank' ? 2.2 + i * .5 : role === 'melee' ? -1.3 + (i - 2) * .7 : [-.4, -2.6, -1.2, .5, -1.9][i - 5], r = role === 'tank' ? 4 : role === 'melee' ? 4.4 : 21 + (i % 3) * 2, o = [];
-      for (let t = -1; t <= LEN; t += .5) { const [x, z] = bossAt(t), k = R.cl((t + 1) / 3), h = out(t) ? R.cl((t - 62) / 4) * (1 - R.cl((t - 75.5) / 3.5)) : 0, px = R.lerp(x + Math.cos(a) * (r + 12 * (1 - k)), 5 + (i * 7) % 21, h), pz = R.lerp(z - Math.sin(a) * (r + 12 * (1 - k)), -31 - (i * 5) % 9, h); o.push([t, ...put(px, pz), Math.atan2(-(z - pz), x - px), 1]); } return o; });
+      for (let t = -1; t <= LEN; t += .5) { const [x, z] = bossAt(t), k = R.cl((t + 1) / 3), h = out(t) ? R.cl((t - 62) / 4) * (1 - R.cl((t - 75.5) / 3.5)) : 0, px0 = x + Math.cos(a) * (r + 12 * (1 - k)), pz0 = z - Math.sin(a) * (r + 12 * (1 - k)), side = i % 2 ? 28 : 2, h1 = R.cl(h / .65), h2 = R.cl((h - .65) / .35), /* round the ramp, then below it */ px = R.lerp(R.lerp(px0, side, h1), (i % 2 ? 22 : 8) + (i * 7) % 6 - 2, h2), pz = R.lerp(R.lerp(pz0, -29, h1), -33 - (i * 5) % 7, h2); o.push([t, ...put(px, pz), Math.atan2(-(z - pz), x - px), 1]); } return o; });
     const main = { Mage: 'Arcane Blast', Warlock: 'Shadow Bolt', Hunter: 'Auto Shot', Priest: 'Smite' }, hits = [], hurt = [];
     G.CREW.forEach(([cls, , role, dps], i) => { const step = role === 'melee' ? .9 : role === 'tank' ? 1.5 : 1.9, each = (dps || 330) * step; for (let t = .6 + i * .13; t < LEN; t += step * (.9 + R.hash(t + i) * .2)) if (!(out(t) && /melee|tank/.test(role))) hits.push([t, i, Math.round(each * (.7 + R.hash(t * 3 + i) * .6)), 1, 0, 0, spell(main[cls] || 'Melee'), 0]); });
     for (let t = 1.5; t < LEN; t += 2.1) if (!out(t)) hurt.push([t, t > 42 && t < 92 ? 1 : 0, 1650, 0, 0, 0]);
@@ -94,7 +95,7 @@ const under = (p) => p.x > DECK.x0 && p.x < DECK.x1 && p.z > DECK.z0 && p.z < DE
     const gone = (i, name) => (i === me ? !g.P.ills[name] : !!g.H && !g.on[i][name]);
     const lift = (i, name) => { if (i === me) delete g.P.ills[name]; else if (g.H) g.H.off(i, name); };
 
-    // A place for what a mark leaves: far from her and from where she will be, clear of the bridge and the middle, near the wall, and not too far to run
+    // A place for what a mark leaves: far from her and from where she will be, clear of the ramp and the middle, near the wall, and not too far to run
     function dump(i, dark) {
       const p = pos(i), t = g.t, path = [0, 15, 30, 45, 60].map((d) => home(0, t + d)), taken = E.marks.filter((m) => m.to > t && m.q && m.who !== i).map((m) => m.q); let best = p, top = -1e9;
       for (let k = 0; k < 60; k++) { const a = Math.random() * TAU, d = 14 + Math.random() * 30, [x, z] = keep(MID.x + Math.cos(a) * d, 6 - Math.sin(a) * d, 3), s = { x, z }, run = dist(p, s); if (run > 34 || dist(s, { x: 15, z: -34 }) < (dark ? 27 : 20)) continue;
@@ -148,7 +149,7 @@ const under = (p) => p.x > DECK.x0 && p.x < DECK.x1 && p.z > DECK.z0 && p.z < DE
         for (let r = 1.5; r < 18; r += 1.5) for (let k = 0; k < 16; k++) { const a = (k + w.i * 5) / 16 * TAU, [x, z] = keep(m.x + Math.cos(a) * r, m.z + Math.sin(a) * r, 1.5); if (free(x, z)) { m.lure = { q: { x, z }, to: q.t + 3.1 }; return false; } } return false; });
     }
     function wave(q, t, k) {
-      g.shake = { at: g.now, k: .9 }; const bad = q.waves && !own(t) && q.waves[k], sheltered = (i) => (i !== me && bad ? !bad.includes(i) : under(pos(i)));
+      g.shake = { at: g.now, k: .9 }; const bad = q.waves && !own(t) && q.waves[k], sheltered = (i) => (i !== me && bad ? !bad.includes(i) : under(pos(i)) && !(i === me && g.P.y > 2.5));
       for (const i of living()) { if (sheltered(i)) continue; struck(i, 1490, WAVE); if (i === me) { q.wet = true; thrown(MID, 13, .9); } else if (!bad && g.mates[i].root < t) { const m = g.mates[i], d = dist(m, MID) || 1; m.fly = { t, x: (m.x - MID.x) / d * 9, z: (m.z - MID.z) / d * 9 }; } }
     }
     function tick(t) {
@@ -169,8 +170,13 @@ const under = (p) => p.x > DECK.x0 && p.x < DECK.x1 && p.z > DECK.z0 && p.z < DE
       const h = g.hole; if (h && t < h.to) { if (t >= h.t + h.n + 1) { h.n++; for (const i of living()) struck(i, 160, HOLE, false); } if (t >= S.hole && near(P, MID, CORE) && on) { S.hole = t + 4.7; h.hit = true; wound(3907 * soak(), HOLE, true); } } else if (h && t > h.to + .5) g.hole = null;
     }
 
-    // ---- the floor: as far as the wall, and under the bridge ----
-    function keep(x, z, m = 0) { if (x > DECK.x0 + m && x < DECK.x1 - m && z > DECK.z0 + m && z < -18) return [x, z]; const d = Math.hypot(x, z), max = R.edge(Math.atan2(-z, x)) - 2 - m; if (d <= max) return [x, z]; if (x > DECK.x0 + m - 1.5 && x < DECK.x1 - m + 1.5 && z < -18) return [cl(x, DECK.x0 + m + .01, DECK.x1 - m - .01), Math.max(z, DECK.z0 + m + .01)]; return [x * max / d, z * max / d]; }
+    // ---- the floor: as far as the wall, round the ramp and as far as the temple behind it ----
+    function keep(x, z, m = 0) {
+      const d = Math.hypot(x, z), max = R.edge(Math.atan2(-z, x)) - 2 - m; if (d > max && !(z < -18 && x > SIDE[0] + m && x < SIDE[1] - m)) { if (z < -18 && x > SIDE[0] + m - 1.5 && x < SIDE[1] - m + 1.5) x = cl(x, SIDE[0] + m + .01, SIDE[1] - m - .01); else { x *= max / d; z *= max / d; } }
+      const w = Math.hypot(x - TEMPLE.x, z - TEMPLE.z), r = TEMPLE.r + Math.min(m, 1); if (w < r) { x = TEMPLE.x + (x - TEMPLE.x) * r / w; z = TEMPLE.z + (z - TEMPLE.z) * r / w; }
+      if (m && z > E.RAMP.under - 1 && z < E.RAMP.foot - 3 && x > E.RAMP.x0 - 1 && x < E.RAMP.x1 + 1) { const a = x - E.RAMP.x0 + 1, b = E.RAMP.x1 + 1 - x; if (a < 3.5) x -= a; else if (b < 3.5) x += b; } // others go round its solid half; only the player walks up
+      return [x, z];
+    }
     const pulls = (p, t) => { let x = 0, z = 0; const to = (q, v) => { const d = dist(p, q); if (d > .4) { x += (q.x - p.x) / d * v; z += (q.z - p.z) / d * v; } }; if (g.hole && t >= g.hole.t && t < g.hole.to) to(MID, PULL); for (const q of E.spots) if (q.dark && t > q.t + .5 && dist(p, q) < VOIDS) to(q, 1); return x || z ? [x, z] : null; };
     function dangers(t) {
       const l = E.spots.map((q) => ({ q, r: (q.dark ? VOIDS : E.wide(q, t)) + .8, bad: [], anyhow: true }));
@@ -183,7 +189,7 @@ const under = (p) => p.x > DECK.x0 && p.x < DECK.x1 && p.z > DECK.z0 && p.z < DE
       edge: (x, z) => { const d = Math.hypot(x, z); return d > R.edge(Math.atan2(-z, x)) - 8 && !under({ x, z }) ? [x / d, z / d] : null; } };
   },
 
-  // Nearly all of it is drawn by the replay's own fight.js, out of the lists filled above. Here only what a player has to see coming: how far a fire reaches, the shade of the bridge, and in letters that Starfall is out (never where: nothing shows that).
+  // Nearly all of it is drawn by the replay's own fight.js, out of the lists filled above. Here only what a player has to see coming: how far a fire reaches, the shelter below the ramp, and in letters that Starfall is out (never where: nothing shows that).
   view(g, { marks, glow }) {
     const { cl, ease, hash } = REPLAY, E = REPLAY.eclipse, old = document.getElementById('fallen'), word = document.createElement('b'), still = matchMedia('(prefers-reduced-motion:reduce)').matches; if (old) old.remove(); word.id = 'fallen'; word.setAttribute('aria-hidden', 'true'); word.textContent = FALL;
     word.style.cssText = "position:absolute;left:0;right:0;top:15%;text-align:center;pointer-events:none;color:#9db4ff;font:700 36px/1.1 Philosopher,Georgia,serif;letter-spacing:.04em;-webkit-text-stroke:7px #04070d;paint-order:stroke fill;visibility:hidden"; document.getElementById('hud').before(word);
@@ -194,13 +200,13 @@ const under = (p) => p.x > DECK.x0 && p.x < DECK.x1 && p.z > DECK.z0 && p.z < DE
     function draw(t, ctx) {
       shout(t);
       for (const q of g.spells) {
-        if (q.n === WAVE && t > q.s && t < q.t + 10.2) { const k = ease((t - q.s) * 2) * ease((q.t + 10.2 - t) * 2); for (const [x, z] of [[7.5, -34.5], [22.5, -34.5]]) marks.put(x, z, 7.5, 3, '#7dffb0', .75 * k); for (let i = 0; i < 70; i++) { const u = (t * .3 + hash(i)) % 1; glow.put(DECK.x0 + 1 + hash(i + .3) * 28, u * 6.3, DECK.z0 + 1 + hash(i + .6) * 15, .45, i % 3 ? '#7dffb0' : '#ffffff', k * Math.sin(u * PI) * .9); } }
+        if (q.n === WAVE && t > q.s && t < q.t + 10.2) { const k = ease((t - q.s) * 2) * ease((q.t + 10.2 - t) * 2); for (const x of [8, 15, 22]) marks.put(x, -35.5, 6, 3, '#7dffb0', .7 * k); for (let i = 0; i < 70; i++) { const u = (t * .3 + hash(i)) % 1; glow.put(3.5 + hash(i + .3) * 23, u * 3.4, -41.5 + hash(i + .6) * 11.5, .45, i % 3 ? '#7dffb0' : '#ffffff', k * Math.sin(u * PI) * .9); } }
       }
       for (const f of E.fires) if (t < f.to) { const p = ctx.p[f.who], c = f.dark ? '#b04dff' : '#58c0ff'; marks.put(p.x, p.z, VENTING, 1, c, .55, .1); marks.put(p.x, p.z, EXPULSION, 0, '#ff5a6a', .5, cl((t - f.from) / (Math.min(f.late, f.from + 9) - f.from))); }
       for (const w of E.marks) if (t < w.to && w.who === g.me) { const p = ctx.p[w.who]; marks.put(p.x, p.z, w.dark ? VOIDS : 3, 1, '#ffffff', .8, .12); }
     }
-    // The camera stays within the wall of the room and, for one who stands under the bridge, below it.
-    const reach = (look, c, s, d) => { const h = Math.cos(look.pitch), v = Math.sin(look.pitch); for (let k = 1; k <= 24; k++) { const w = d * k / 24, x = look.x - c * h * w, z = look.z - s * h * w, y = look.y + 2.7 + v * w; if (under({ x, z }) && y > 6.1 && y < 10.2 || Math.hypot(x, z) > REPLAY.edge(Math.atan2(-z, x)) + 7) return Math.max(2.5, d * (k - 1) / 24); } return d; };
+    // The camera stays within the wall of the room, out of the temple and on the player's side of the ramp
+    const reach = (look, c, s, d) => { const h = Math.cos(look.pitch), v = Math.sin(look.pitch); for (let k = 1; k <= 24; k++) { const w = d * k / 24, x = look.x - c * h * w, z = look.z - s * h * w, y = look.y + 2.7 + v * w; if (E.onRamp(x, z) && y < E.slope(z) + .5 && (z > E.RAMP.under || y > E.slope(z) - 1.3) || Math.hypot(x - TEMPLE.x, z - TEMPLE.z) < 25.2 || Math.hypot(x, z) > REPLAY.edge(Math.atan2(-z, x)) + 7 && !(z < -20 && x > SIDE[0] - 5 && x < SIDE[1] + 5)) return Math.max(2.5, d * (k - 1) / 24); } return d; };
     return { draw, reach };
   },
 };
