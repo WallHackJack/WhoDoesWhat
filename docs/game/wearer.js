@@ -1,6 +1,7 @@
-// Whose gear the player wears: one raider's out of the raids kept in this browser, or the best there is (BiS). It makes everything the player does hit or heal harder or softer by one number.
-// G.gear.people() = [{ id, name, cls, own, sets: { spec: { at, gear } } }], the visitor's characters (wdw.mine) first, then the guild's; G.gear.of(person, spec) = { f, from } (from: the spec the gear was worn in); G.gear.bis(spec) = the same for BiS.
-// Nothing about a raider leaves the browser. What gear gives is in gear-stats.js, read once it is needed.
+// How hard the player hits or heals: one number that everything they do is multiplied by. Four choices (G.gear.choose):
+//   bis = the best there is. top = geared like the best tenth of the guild, guild = like its average: how much better than the average raider of their own spec each guildmate's gear is, so it goes for every spec, also one that nobody in the guild plays.
+//   log = as the raider of the same spec did in the chosen log: a careful player does about the damage a second that they did while alive (SCRIPT, what a careful script does in this game on that boss). Healers, whose healing goes by what there is to heal, get that raider's gear instead.
+// G.gear.people() = [{ id, name, cls, own, sets: { spec: { at, gear } } }] out of the raids kept in this browser. Nothing about a raider leaves it. What gear gives is in gear-stats.js, read once it is needed.
 //
 // The number is this gear's hits against those of the gear behind the game's own numbers (SPECS: for Subtlety one rogue's, for the others the average raider's of that spec in the logs the numbers are from):
 //   (rest + p + w) x crits x hit x haste. p = attack power, spell power or healing from gear; rest = the power that buffs, talents and the body itself give, the same for everyone (measured: what the logs had minus p);
@@ -24,6 +25,34 @@ const SPECS = {
   Retribution: { kind: 'swing', str: 2, crit: 20, rest: 1758, p: 334.44, c: 5.23, w: 787.7, hit: 5.38, haste: 0.03, bis: 1.2 },
   Enhancement: { kind: 'swing', str: 2, crit: 20, rest: 1904, p: 300.76, c: 8.8, w: 815.24, hit: 4.46, haste: 0, bis: 1.11 },
 };
+// What a careful script, which keeps to the guides, does a second with each spec on each boss of this game with f = 1 (Jan 2 2027), by encounter, in the order of PLAYED; half of each number is how the spec and the boss come out as a whole.
+// Tanks: 1.35 times the middle raider's (level.js), about what the others come to. Never less than 1.1 times: on some bosses with adds or shields the script is worse than a player.
+const PLAYED = 'Shadow Balance Subtlety Feral Fury Arcane Enhancement Marksmanship Retribution Affliction'.split(' '), SCRIPT = {
+  1084: [680, 646, 582, 547, 520, 712, 622, 608, 572, 646],
+  3337: [830, 816, 921, 814, 778, 871, 991, 741, 929, 802],
+  3338: [770, 803, 965, 841, 743, 794, 939, 689, 875, 728],
+  3339: [723, 714, 880, 743, 733, 746, 909, 653, 771, 639],
+  3340: [628, 619, 747, 662, 657, 611, 710, 510, 741, 592],
+  3341: [783, 755, 968, 802, 728, 830, 862, 685, 787, 743],
+  3342: [462, 417, 495, 521, 473, 549, 471, 445, 514, 444],
+  3343: [739, 791, 914, 805, 694, 748, 794, 670, 852, 686],
+  3344: [870, 806, 973, 849, 844, 939, 905, 752, 891, 789],
+  3345: [768, 773, 906, 787, 762, 770, 919, 693, 904, 698],
+  3346: [778, 714, 798, 698, 724, 797, 766, 673, 802, 712],
+  3347: [619, 694, 758, 641, 604, 686, 789, 627, 702, 629],
+  3348: [821, 798, 1019, 865, 750, 833, 972, 671, 940, 768],
+  3349: [722, 709, 959, 829, 758, 712, 915, 623, 864, 661],
+  3483: [1096, 1123, 1355, 1227, 1170, 1152, 1317, 874, 1126, 995],
+  3484: [814, 734, 923, 806, 766, 815, 957, 709, 851, 758],
+  3485: [689, 666, 743, 665, 598, 570, 720, 520, 733, 633],
+  3486: [714, 610, 793, 762, 764, 554, 1013, 528, 909, 568],
+  3487: [777, 778, 882, 802, 817, 761, 889, 606, 888, 729],
+  3488: [744, 717, 843, 790, 739, 632, 922, 637, 839, 683],
+  3489: [708, 691, 678, 604, 596, 723, 784, 622, 677, 653],
+  3490: [494, 476, 567, 508, 487, 492, 554, 424, 523, 467],
+  3491: [815, 797, 929, 821, 779, 831, 880, 710, 861, 773],
+};
+const script = (S, enc) => { const mid = G.expects(S.cls, S.spec, S.role, enc); return Math.max((SCRIPT[enc] || [])[PLAYED.indexOf(S.spec)] || 1.35 * mid, 1.1 * mid); };
 // What has its own damage whoever throws it. Death Mark adds up hits that were already counted.
 const SAME = /Poison|Dynamite|Sapper|Grenade|Death Mark|Retribution Aura|Potion|Healthstone/;
 const MAIN = 15, OFF = 16, SHOT = 17, KINGS = 1.1, CRITS = .33 /* how often everything crits anyway */, KEEP = 'wdw.game-gear', LAST = 12, VERSION = document.currentScript.src.split('?')[1] || '';
@@ -49,12 +78,23 @@ const factor = (S, q) => {
   return cl((S.rest + q.p + q.w) / (S.rest + S.p + S.w) * (1 + more * (CRITS + (q.c - S.c) / 100)) / (1 + more * CRITS) * (1 + hit) * (1 + (q.haste - S.haste) / 100 * .8), .5, 1.6);
 };
 
+// Whose gear can be measured, and by which spec's numbers
+const ALIKE = { Arms: 'Fury', Combat: 'Subtlety', Assassination: 'Subtlety' }, likeness = (cls, spec) => (cls === 'Paladin' && spec !== 'Retribution' || cls === 'Shaman' && spec !== 'Enhancement' ? null : SPECS[ALIKE[spec] || spec]);
+
 let asked = null;
 G.gear = {
-  has: (spec) => !!SPECS[spec], bis: (spec) => ({ f: (SPECS[spec] || { bis: 1 }).bis }),
-  // Their newest gear of that spec, else the newest of another
-  from: (p, spec) => (p.sets[spec] ? spec : Object.keys(p.sets).sort((a, b) => p.sets[b].at - p.sets[a].at)[0]),
-  async of(p, spec) { const from = G.gear.from(p, spec), S = SPECS[spec]; return !from || !S ? null : { f: factor(S, sum(S, p.sets[from].gear, await stats())), from }; },
+  // { f, name: whose, rate: what they did a second in the log, lacks: why it is average gear instead }. P = the pull of the log as it was, raid = its id (none: a practice pull), seat = whose place is taken
+  async choose(kind, S, { P, enc, raid, seat }) {
+    const Q = SPECS[S.spec]; if (!Q) return { f: 1 }; if (kind === 'bis') return { f: Q.bis };
+    if (kind === 'log') {
+      const same = raid ? P.raid.map((r, i) => i).filter((i) => P.raid[i].cls === S.cls && P.raid[i].spec === S.spec) : [], did = (i) => { const gone = (P.raid[i].dead || []).reduce((s, d) => s + Math.max(0, Math.min(d[1], P.len) - Math.min(d[0], P.len)), 0); return P.hits.reduce((s, h) => s + (h[1] === i && h[0] <= P.len ? h[2] : 0), 0) / Math.max(20, P.len - gone); };
+      const i = same.includes(seat) ? seat : same.sort((a, b) => did(b) - did(a))[0]; if (i === undefined) return { ...await G.gear.choose('guild', S, {}), lacks: raid ? `No ${WDW.specName(S.cls, S.spec)} in this log, so the guild's average:` : "No log here, so the guild's average:" };
+      const r = P.raid[i]; if (S.role !== 'healer') { const rate = did(i), well = script(S, enc); return rate > 0 && well ? { f: cl(rate / well, .5, 1.6), name: r.name, rate } : { f: 1, name: r.name }; }
+      const row = (await G.askPacks('gear', raid)).find(([who, cls, sets]) => cls === r.cls && sets[r.spec] && (called(who) === r.name || who === r.name || who.split('-')[0] === r.name)); return row ? { f: factor(Q, sum(Q, row[2][r.spec], await stats())), name: r.name } : { f: 1, lacks: `The log has no gear of ${r.name}:` };
+    }
+    const T = await stats(), l = []; for (const p of await G.gear.people()) { const [spec] = Object.keys(p.sets).filter((k) => likeness(p.cls, k)).sort((a, b) => p.sets[b].at - p.sets[a].at); if (spec) { const q = likeness(p.cls, spec); l.push(factor(q, sum(q, p.sets[spec].gear, T))); } }
+    if (!l.length) return { f: 1, lacks: 'No raids of your guild here yet:' }; l.sort((a, b) => b - a); const best = kind === 'top' ? l.slice(0, Math.ceil(l.length / 10)) : l; return { f: Math.min(Q.bis, best.reduce((s, f) => s + f, 0) / best.length) };
+  },
   // By how much a hit or heal of this name changes
   by: (how) => { const f = how && how.gear && how.gear.f || 1; return (name) => (SAME.test(name) ? 1 : f); },
   people: () => asked || (asked = (async () => {

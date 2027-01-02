@@ -50,3 +50,4 @@
 /* A low window: the locked specs are half as wide, so they need one line instead of two */
 @media (min-width:901px) and (max-height:800px){#specs{grid-template-columns:repeat(14,minmax(0,1fr))}#specs>label{grid-column:span 2}#specs>.locked{--i:17px}#worn{font-size:13px}}
 @media (min-width:901px) and (max-width:1200px){#menu h3.mine{white-space:nowrap;gap:8px;font-size:14px}#menu h3.mine .two{flex-wrap:nowrap;gap:5px}#menu h3.mine button{padding-inline:8px;font-size:14px}#chosen{font-size:18px!important}}
+@media (min-width:901px) and (max-height:660px){#raiders img{width:25px!important}#go{min-height:40px!important}}

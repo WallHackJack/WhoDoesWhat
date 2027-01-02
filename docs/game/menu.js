@@ -35,18 +35,11 @@ G.menu = async (load) => {
   const best = () => G.scores.show($('best'), G.boss, G.spec.id, icon, form.gear.value, lucky()), lucky = () => form.mates.value === 'lucky', badges = () => { for (const r of document.querySelectorAll('#bosses input')) { const q = (G.scores.of(r.value, lucky())[G.spec.id] || {}).score, e = r.parentNode.querySelector('b') || r.parentNode.appendChild(el('b')); e.hidden = !q; e.className = q ? `q-${G.scores.letter(q.n)}` : ''; e.textContent = q ? G.scores.letter(q.n) : ''; } }; badges(); // the highest grade with this spec on each boss's picture
   setTimeout(() => G.scores.past().then((more) => { if (more && !go.disabled) { best(); badges(); } }).catch((e) => console.warn(e)), 300);
 
-  // ---- whose gear: a character's, of the class that is played, or BiS (wearer.js) ----
-  let folk = null, outfit = null, tried = 0; const list = $('wearer'), pct = (f) => { const n = Math.round(f * 100 - 100); return n ? `${n > 0 ? '+' : '−'}${Math.abs(n)}%` : '±0%'; }, AVERAGE = 'average', what = () => (G.spec.role === 'healer' ? 'healing' : 'damage');
-  const note = (s) => { $('worn').textContent = s; $('worn').hidden = !s; }, tell = (o) => { list.title = o ? `${pct(o.f)} ${what()}, against the gear the game's own numbers are from` : ''; };
+  // ---- how hard the player hits: in BiS, as the guild's best tenth or its average is geared, or as the same spec did in the chosen log (wearer.js) ----
+  let outfit = null, tried = 0; const more = (f) => { const n = Math.round(f * 100 - 100), what = G.spec.role === 'healer' ? 'heal' : 'hit'; return n ? `You ${what} ${Math.abs(n)}% ${n > 0 ? 'harder' : 'softer'} than in average gear` : `You ${what} as in average gear`; };
   const dress = async () => {
-    const mine = ++tried, S = G.spec, bis = form.gear.value === 'bis', name = WDW.specName(S.cls, S.spec); form.gear[1].parentNode.title = `The best pieces that the top raiders of your spec wear, one for each place: ${pct(G.gear.bis(S.spec).f)} ${what()}`; list.disabled = bis; note('');
-    if (bis) outfit = { kind: 'bis', ...G.gear.bis(S.spec) }; else outfit = { kind: 'own', f: 1 };
-    if (!folk) { list.textContent = ''; list.add(new Option('Looking…', '')); try { folk = await G.gear.people(); } catch (e) { console.warn(e); folk = []; } if (mine !== tried) return; }
-    const l = []; for (const p of folk) if (p.cls === S.cls) { let o = null; try { o = await G.gear.of(p, S.spec); } catch (e) { console.warn(e); } l.push({ p, o }); } if (mine !== tried) return;
-    const want = (kept.wearer || {})[S.id], fits = l.filter((q) => q.o), at = want === AVERAGE ? null : fits.find((q) => q.p.id === want) || fits.find((q) => q.p.own && q.o.from === S.spec);
-    list.textContent = ''; for (const [title, own] of [['Your characters', true], ['Your guild', false]]) { const g = el('optgroup'); g.label = title; for (const { p, o } of l) if (p.own === own) { const e = new Option(o ? `${p.name} (${pct(o.f)}${o.from === S.spec ? '' : `, ${o.from} gear`})` : `${p.name}: no gear in the logs`, p.id); e.disabled = !o; g.append(e); } if (g.children.length) list.append(g); }
-    list.add(new Option('An average raider', AVERAGE)); if (bis) { list.add(new Option(`Best in slot (${pct(outfit.f)})`, 'bis')); list.value = 'bis'; tell(outfit); return; } list.value = at ? at.p.id : AVERAGE; outfit = at ? { kind: 'own', f: at.o.f, name: at.p.name } : { kind: 'own', f: 1 }; tell(at && at.o);
-    if (at && at.o.from !== S.spec) note(`No raid here has ${at.p.name} as ${name}: this is their ${at.o.from} gear.`); else if (!at && want !== AVERAGE) note(`${fits.some((q) => q.o.from === S.spec) ? 'None of your characters has' : 'Nobody in your raids has'} ${S.spec} gear: this is average gear.`);
+    const mine = ++tried, kind = form.gear.value, S = G.spec, k = kills[form.pull.value], P = own; if (!P) return; let q; try { q = await G.gear.choose(kind, S, { P, enc: G.boss.enc, raid: k && k.raid, seat: +((form.who || {}).value ?? -1) }); } catch (e) { console.warn(e); q = { f: 1, lacks: 'The gear could not be read:' }; } if (mine !== tried) return;
+    outfit = { kind, f: q.f, ...(q.name ? { name: q.name } : {}) }; const says = q.rate ? `${q.name} did ${Math.round(q.rate).toLocaleString('en-US')} a second here. Play well and you do about the same.` : `${q.lacks ? q.lacks + ' ' : ''}${q.lacks ? more(q.f).replace('You', 'you') : more(q.f)}${q.name ? `, like ${q.name}` : ''}.`; $('worn').textContent = says; $('worn').hidden = false;
   };
   let dressed = null; const clothes = () => (dressed = dress());
 
@@ -60,7 +53,7 @@ G.menu = async (load) => {
   // The raiders as they will be, with the one whose place it is in gold
   const people = () => {
     // Whose place it is comes first, as the others make up for it: with the log's names, which stay whoever fills the raid
-    if (G.boss.seat) { pull = own; go.disabled = false; return; } // a boss's file can say for itself where the player stands
+    if (G.boss.seat) { pull = own; go.disabled = false; clothes(); return; } // a boss's file can say for itself where the player stands
     const TANK = G.spec.role === 'tank', o = own.raid, want = { healers: healers(), tanks: +form.tanks.value }, free = want.tanks && o.filter((r) => r.role === 'tank').length > want.tanks, open = o.map((r, i) => i).filter((i) => (TANK ? o[i].role === 'tank' : o[i].role !== 'tank' || free && i === kept.slot)); // who plays a tank takes a tank's place; a tank who isn't needed any more can be replaced by the others too
     const first = o.map((r, i) => i).filter((i) => (o[i].role === 'tank') === TANK).sort((a, b) => rank(o[a]) - rank(o[b]))[0], named = open.find((i) => o[i].name === kept.name), at = named ?? (kept.name && open.includes(kept.slot) ? kept.slot : first);
     const crew = G.muster(own, want, at, G.spec.role); pull = form.fill.value === 'guild' && guild && guild.people.length ? G.fillWith(crew, guild.people, kept.seed, first) : crew; const l = pull.raid; // the raid of guild members is made around the player in the place offered first
@@ -68,7 +61,7 @@ G.menu = async (load) => {
     for (const k of ['healers', 'tanks']) form[k][0].nextSibling.textContent = `As is (${o.filter((r) => r.role === k.slice(0, -1)).length})`;
     const box = $('raiders'); box.textContent = ''; box.classList.toggle('many', l.length > 10);
     l.forEach((r, i) => { const tank = r.role === 'tank' && i !== at, stays = TANK ? !open.includes(i) : tank, t = el(stays ? 'span' : 'label', stays ? 'tank' : ''); t.style.setProperty('--c', r.color); t.title = stays ? `${r.name}, ${WDW.specName(r.cls, r.spec)}: ${tank ? 'a tank stays' : 'you play a tank'}` : `${r.name}, ${WDW.specName(r.cls, r.spec)}`; if (!stays) { const q = Object.assign(el('input'), { type: 'radio', name: 'who', value: i, checked: i === at }); q.setAttribute('aria-label', `Replace ${t.title}`); t.append(q); } t.append(img(WDW.CLASSES[r.cls].specs[r.spec] ? icon(r.cls, r.spec) : `../art/icons/${WDW.specIcon(r.cls, Object.keys(WDW.CLASSES[r.cls].specs)[0])}.webp`), el('b', '', r.name)); if (tank) t.append(img('../art/ui/tank.webp')); box.append(t); });
-    $('again').hidden = form.fill.value !== 'guild'; go.disabled = false;
+    $('again').hidden = form.fill.value !== 'guild'; go.disabled = false; clothes();
     // What the raid does for the player's spec, and what nobody in it brings
     const list = $('support'), fromGuild = l !== crew.raid; list.textContent = ''; for (const q of G.supports(l, at, G.spec)) { const e = el('li', q.who.length ? '' : 'none'), k = WDW.spellNumber(q.name); if (k) e.append(img(`../art/spells/${k}.webp`)); e.append(el('span', '', q.name.replace(/^Greater | Totem$/g, ''))); e.title = q.who.length ? `${q.name}: ${q.who.map((r) => r.name).join(', ')}` : `${q.name}: nobody. It takes ${q.kind}`; list.append(e); }
     const gone = G.supports(l, at, G.spec).filter((q) => !q.who.length), say = (text, l) => { const k = [...new Set(l.map((q) => q.kind))]; if (k.length) list.append(el('li', 'lack', `No ${k.map((w) => w.replace(/^an? /, '')).join(', no ')}${text}`)); }, has = (q) => fromGuild && guild.people.some((p) => q.by(p)); say(fromGuild ? ' in your guild' : ' in this raid', gone.filter((q) => !has(q))); say(', no place left', gone.filter(has));
@@ -87,21 +80,21 @@ G.menu = async (load) => {
 
   // Until version 89 there was one choice for both, then words instead of numbers
   if (kept.mates === 'best') { kept.mates = 'flawless'; kept.damage = 'top'; } if (!kept.parse) kept.parse = { top: 95, own: 80 }[kept.damage] || 50; delete kept.damage; try { localStorage.removeItem('wdw.game-bests'); } catch (_) { }
-  form.mates.value = kept.mates || 'flawless'; form.parse.value = [99, 95, 80, 50, 10].includes(kept.parse) ? kept.parse : 50; form.gear.value = kept.gear === 'bis' ? 'bis' : 'own'; form.health.value = kept.health === 'low' ? 'low' : 'full'; form.aims.value = kept.aims || 'log'; form.fill.value = kept.fill || 'log'; for (const k of ['healers', 'tanks']) form[k].value = [1, 2].includes(kept[k]) ? kept[k] : 0; form.boss.value = G.BOSSES[kept.boss] ? kept.boss : 'sonya'; kept.seed = kept.seed || 1;
+  form.mates.value = kept.mates || 'flawless'; form.parse.value = [99, 95, 80, 50, 10].includes(kept.parse) ? kept.parse : 50; form.gear.value = ['bis', 'top', 'guild'].includes(kept.gear) ? kept.gear : 'log'; delete kept.wearer; form.health.value = kept.health === 'low' ? 'low' : 'full'; form.aims.value = kept.aims || 'log'; form.fill.value = kept.fill || 'log'; for (const k of ['healers', 'tanks']) form[k].value = [1, 2].includes(kept[k]) ? kept[k] : 0; form.boss.value = G.BOSSES[kept.boss] ? kept.boss : 'sonya'; kept.seed = kept.seed || 1;
   // In parse mode the targets are the mode's own (sim.js)
   const fixed = () => { for (const r of form.aims) r.disabled = lucky(); $('aims').title = lucky() ? 'Parse mode picks the targets' : ''; }; fixed(); badges();
   form.pull.addEventListener('change', () => { kept.pulls = { ...kept.pulls, [G.boss.id]: kills[form.pull.value] ? kills[form.pull.value].key : 'none' }; save(); pick(); });
   form.addEventListener('change', (e) => {
     const n = e.target.name; if (n === 'boss') { kept.boss = form.boss.value; face(); }
-    if (n === 'gear') { kept.gear = form.gear.value; best(); clothes(); } if (n === 'wearer') { kept.wearer = { ...kept.wearer, [G.spec.id]: form.wearer.value }; clothes(); }
-    if (n === 'spec') { kept.spec = G.use(form.spec.value).id; named(); clothes(); best(); badges(); delete kept.name; delete kept.slot; if (G.boss.seat) pick(); else if (own && !go.disabled) people(); }
+    if (n === 'gear') { kept.gear = form.gear.value; best(); clothes(); }
+    if (n === 'spec') { kept.spec = G.use(form.spec.value).id; named(); best(); badges(); delete kept.name; delete kept.slot; if (G.boss.seat) pick(); else if (own && !go.disabled) people(); }
     if (n === 'health') kept.health = form.health.value;
     if (n === 'fill') { kept.fill = form.fill.value; const mine = ++asked; if (form.fill.value === 'guild') { go.disabled = true; members().then(() => { if (mine === asked) own ? people() : pick(); }); } else if (own) people(); else pick(); }
     if (n === 'who') { kept.slot = +form.who.value; kept.name = own.raid[kept.slot].name; people(); $('raiders').querySelector(':checked').focus(); }
     if (n === 'healers' || n === 'tanks' || n === 'count') { kept[n === 'count' ? 'healers' : n] = +form[n].value; if (own && !go.disabled) people(); } if (n === 'mates' || n === 'aims' ) kept[n] = form[n].value; if (n === 'mates') { fixed(); best(); badges(); } if (n === 'parse') kept.parse = +form.parse.value; save();
   });
   $('again').addEventListener('click', () => { kept.seed = 1 + Math.floor(Math.random() * 1e6); delete kept.name; delete kept.slot; if (pull) people(); save(); });
-  await face(); clothes(); go.focus({ preventScroll: true }); stage.begin(); G.guide.asked();
+  await face(); go.focus({ preventScroll: true }); stage.begin(); G.guide.asked();
   await new Promise((ok) => form.addEventListener('submit', (e) => { e.preventDefault(); if (pull && !go.disabled) ok(); })); save(); go.disabled = true; go.textContent = 'Loading…'; const own1 = G.boss.seat, me = own1 ? own1() : +form.who.value; stage.end(); await Promise.race([dressed, new Promise((ok) => setTimeout(ok, 8000))]); G.closePacks();
   return { pull, me, how: { spec: G.spec.id, boss: G.boss.id, gear: outfit, ...(own1 ? { mates: 'log', aims: 'log', healers: 0, tanks: 0, low: form.health.value === 'low' } : { mates: form.mates.value === 'log' ? 'log' : 'flawless', lucky: lucky(), parse: +form.parse.value, aims: lucky() ? 'random' : form.aims.value, healers: healers(), tanks: +form.tanks.value }) } };
 };
