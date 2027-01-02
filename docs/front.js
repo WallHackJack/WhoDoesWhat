@@ -9,13 +9,23 @@ const start = document.getElementById('start'), stage = document.getElementById(
 if (!stage) return;
 // Each has art/front/fights/<id>.json: that pull from `from` for 14 seconds. `near`: how many yards from the boss one sees up and down.
 const FIGHTS = [
+  { id: 'chillhowl', name: 'Chillhowl', near: 15 },
+  { id: 'sonya', name: 'Sonya Darkhallow', near: 15 },
   { id: 'gharalis', name: 'Gharalis the Abyssal', near: 19 },
-  { id: 'priestess', name: 'Priestess of the Eclipse', near: 15 },
-  { id: 'wild-king', name: 'The Wild King', near: 13 },
-  { id: 'kathris', name: 'Kathris the Haunted', near: 14 },
-  { id: 'council', name: 'Council of Thorns', near: 16 },
+  { id: 'khalith', name: 'Khalith the Dreadspinner', near: 15 },
+  { id: 'dellynar', name: "Del'lynar Songwood", near: 15 },
   { id: 'bandalar', name: 'Bandalar, Summit Guardian', near: 13 },
+  { id: 'sayaad', name: 'Darlissa and Ravus', near: 15 },
+  { id: 'amethrax', name: 'Amethrax', near: 15 },
+  { id: 'council', name: 'Council of Thorns', near: 16 },
+  { id: 'tangleclaw', name: 'Elder Tangleclaw', near: 15 },
+  { id: 'umbrinoth', name: 'Umbrinoth', near: 18 },
+  { id: 'kathris', name: 'Kathris the Haunted', near: 14 },
+  { id: 'onyxia', name: 'Onyxia', near: 26 },
+  { id: 'well-of-sorrow', name: 'Well of Sorrow', near: 15 },
 ];
+// By encounter, for the guild page's own fights: how near one looks at each that is good enough to show.
+Object.defineProperty(WDW, 'GOOD_FIGHTS', { get: () => Object.fromEntries(Object.entries(WDW.REPLAYS).flatMap(([enc, { id }]) => FIGHTS.filter((f) => f.id === id).map((f) => [enc, f.near]))) });
 const LOOK = '2d', LONG = 10, FADE = 1, SLOW = 24; // seconds, and the frames a second under which the picture is better
 const version = new URL(document.currentScript.src).search, root = new URL('.', document.baseURI).href;
 const title = name.querySelector('b'), stop = name.querySelector('button'), small = matchMedia('(max-width: 860px), (pointer: coarse)');
