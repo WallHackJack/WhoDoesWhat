@@ -11,6 +11,7 @@
 //   Rupture: every 11 to 12 seconds on whoever has him, about 500 on a tank and 235 a second for 10 seconds (355 on a hunter), and 1,023 without a bleed on up to two others within about 6 yards of him, who dodged one in four.
 //   Lightning Aura: every 2.5 seconds about 172 to all within 10 yards.
 // Guesses: how wide (6 yards) and long (5 seconds) the Rain is, where he waits in the first part, how often the Rain is for the player (YOU), that a raid without a mage or druid gets rid of curses by itself, half as much of it all in a raid of ten, all places of the practice pull.
+// Before the nerf of Dec 16 (FIRST): no log of ours, all of it worked back from Blizzard's notes: 2,829,221 health, Shoot and Ricochet 67% stronger, Storm Leap 2,791, Ruination on eight of twenty for 10 seconds instead of 15 and sooner again (every 25 seconds is a guess).
 (function (G) {
 'use strict';
 const PI = Math.PI, TAU = PI * 2, ENC = 3340, AT = [.78, .6] /* of their health */, WAIT = [13, 21], LEAP = 10, HOP = 10, AURA = 10, RAIN = 6, FALLS = 5, YOU = .35, parts = () => REPLAY.fight.parts;
@@ -19,6 +20,7 @@ const ART = { Shoot: 1272941, [RIC]: 1272758, [BIG]: 1272771, [WET]: 1272606, [G
 // Seconds after the start of each part at which each comes first, and how long until the next
 const FIRST = [{ [RIC]: 8.7, [BIG]: 14.4 }, { [JUMP]: 10.8, [CURSE]: 13.4, [REND]: 13.4 }, { [JUMP]: 3, [CURSE]: 6.1, [REND]: 8.6, [BIG]: 12.2, [RIC]: 17.1, [WET]: 26.7 }];
 const AGAIN = { [RIC]: [8.9, 10.9], [BIG]: [15, 19.4], [JUMP]: [14.2, 17.8], [CURSE]: [31.5, 34], [REND]: [10.9, 12.2], [WET]: [21.8, 30.4] }, LONG = { [RIC]: 2, [BIG]: 4 };
+const NOW = { shot: [510, 920, 1300], ric: [540, 1060, 850, 1300], leap: 1954, fuse: 15, many: 1 / 4, curse: AGAIN[CURSE] }, BEFORE = { shot: [850, 1533, 2167], ric: [900, 1767, 1417, 2167], leap: 2791, fuse: 10, many: .4, curse: [24, 26] }, nums = () => (G.boss && G.boss.early ? BEFORE : NOW);
 const CURES = /^Remove (Lesser )?Curse$/, CURER = /^(Mage|Druid)$/;
 
 (G.BOSSES = G.BOSSES || {}).sylvestris = {
@@ -59,12 +61,12 @@ const CURES = /^Remove (Lesser )?Curse$/, CURER = /^(Mage|Druid)$/;
     const jumps = P.casts.filter((c) => c[2] === JUMP && c[1] === 'done').map((c) => c[0]), calm = P.units[0].at.filter((r) => r[0] > b1 - .5 && !jumps.some((t) => r[0] > t - .5 && r[0] < t + 4));
     D.units = P.units.map((u, i) => (i < 2 ? { ...u, from: -99, to: LEN + MORE, died: false, at: again(i || !calm.length ? u.at : [[-1, ...calm[0].slice(1)], ...calm], true) } : { ...u, name: 'left out', hide: true })); D.auras = [];
     // one health for both
-    plan.total = plan.pool[0] + plan.pool[1]; plan.pool[0] = plan.pool[1] = plan.total; D.units[0].max = D.units[1].max = plan.total;
+    plan.total = plan.pool[0] + plan.pool[1]; plan.pool[0] = plan.pool[1] = plan.total; D.units[0].max = D.units[1].max = plan.total / G.stout(P); /* pull.js raises it */ G.sorer(plan, P, { Shoot: 1.67, [RIC]: 1.67, [JUMP]: 1.43 });
     return /^(Shoot|Ricochet|Charged Shot|Rain of Arrows|Storm Leap|Ruination|Rupture|Lightning Aura|Elune's Grace)$/;
   },
 
   sim(g, { wound, thrown, living, pos, tell, any }) {
-    const R = REPLAY, { cl, ease, lerp } = R, { F, plan, me } = g, { units, raid } = F, [cat, syl] = units, L = parts(), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), rnd = (a, b) => a + Math.random() * (b - a), soak = () => rnd(.84, 1), role = (i) => raid[i].role, N = raid.length, dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead);
+    const R = REPLAY, V = nums(), { cl, ease, lerp } = R, { F, plan, me } = g, { units, raid } = F, [cat, syl] = units, L = parts(), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), rnd = (a, b) => a + Math.random() * (b - a), soak = () => rnd(.84, 1), role = (i) => raid[i].role, N = raid.length, dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead);
     const cloth = (i) => /Mage|Priest|Warlock/.test(raid[i].cls), some = (l, n) => { const o = l.slice(), r = []; while (o.length && r.length < n) r.push(o.splice(Math.random() * o.length | 0, 1)[0]); return r; };
     L.live.on = true; L.live.me = me; let main = 1;
     const fist = () => (g.t > L.aura.from + 2 ? 'R' : '');
@@ -97,8 +99,8 @@ const CURES = /^Remove (Lesser )?Curse$/, CURER = /^(Mage|Druid)$/;
     function archer(t) {
       const c = g.spell; if (c && t >= c.to) { g.spell = null; g.idle = t + .6; (c.name === RIC ? bounce : charge)(c.q, t); }
       const q = g.part === 0 || g.part === 2 && t > L.aura.from + 2; for (const b of L.big) if (!b.hit && t >= b.land && b.t <= t && !(g.spell && g.spell.q === b)) { b.hit = true; struck(b, t); }
-      for (const s of L.shots) if (!s.hit && t >= s.to) { s.hit = true; if (g.tank && s.who === me) g.tank.hit(1, 1300, 'Shoot'); else if (g.H || role(s.who) !== 'tank') hits(s.who, role(s.who) === 'tank' ? 510 : 920, 'Shoot', false); } while (L.shots.length && t > L.shots[0].to + 1) L.shots.shift();
-      for (const r of L.ric) for (const s of r.segs) if (!s.hit && t >= s.t1) { s.hit = true; if (!dead(s.b)) { if (s.b === me) { r.mine = true; if (g.tank) { g.tank.hit(1, 1300, RIC, { sure: true }); continue; } } hits(s.b, role(s.b) === 'tank' ? 540 : cloth(s.b) ? 1060 : 850, RIC); } } while (L.ric.length && t > L.ric[0].t + 5) L.ric.shift(); while (L.big.length && t > L.big[0].t + 5) L.big.shift();
+      for (const s of L.shots) if (!s.hit && t >= s.to) { s.hit = true; if (g.tank && s.who === me) g.tank.hit(1, V.shot[2], 'Shoot'); else if (g.H || role(s.who) !== 'tank') hits(s.who, role(s.who) === 'tank' ? V.shot[0] : V.shot[1], 'Shoot', false); } while (L.shots.length && t > L.shots[0].to + 1) L.shots.shift();
+      for (const r of L.ric) for (const s of r.segs) if (!s.hit && t >= s.t1) { s.hit = true; if (!dead(s.b)) { if (s.b === me) { r.mine = true; if (g.tank) { g.tank.hit(1, V.ric[3], RIC, { sure: true }); continue; } } hits(s.b, role(s.b) === 'tank' ? V.ric[0] : cloth(s.b) ? V.ric[1] : V.ric[2], RIC); } } while (L.ric.length && t > L.ric[0].t + 5) L.ric.shift(); while (L.big.length && t > L.big[0].t + 5) L.big.shift();
       if (!q || g.spell || t < g.idle) return;
       const n = [RIC, BIG].filter((k) => t >= g.due[k]).sort((a, b) => g.due[a] - g.due[b])[0];
       if (n) { g.due[n] = t + rnd(...AGAIN[n]); const o = { s: t, t: t + LONG[n] }; if (n === RIC) { o.segs = []; L.ric.push(o); } else { o.who = has(1); o.land = o.t + .35; if (o.who < 0) return; L.big.push(o); } g.spell = { name: n, from: t, to: o.t, q: o }; syl.acts.push({ act: (n === RIC ? 'fan' : 'charge') + fist(), t: o.t }); return; }
@@ -120,7 +122,7 @@ const CURES = /^Remove (Lesser )?Curse$/, CURER = /^(Mage|Druid)$/;
     const leap = (t, to, who = -1) => { const d = dist(g.cat, to); g.leap = { s: t, t: t + .35 + d / 38, from: { x: g.cat.x, z: g.cat.z }, x: to.x, z: to.z, h: 3.5 + d * .22, who }; L.leaps.push(g.leap); cat.acts.push({ act: 'leap', t, to: g.leap.t }, { act: 'land', t: g.leap.t }); };
     function landed(q, t) {
       g.leap = null; g.back = t + 1.2; g.shake = { at: g.now, k: .6 }; if (q.who < 0) return; const l = living().filter((i) => dist(pos(i), q) < LEAP);
-      for (const i of l) { hits(i, 1954, JUMP); if (dead(i)) continue; L.slows.push({ who: i, from: t, to: t + 10 }); if (i === me) g.P.ills[JUMP] = { from: t, to: t + 10, art: ART[JUMP], bare: true }; }
+      for (const i of l) { hits(i, V.leap, JUMP); if (dead(i)) continue; L.slows.push({ who: i, from: t, to: t + 10 }); if (i === me) g.P.ills[JUMP] = { from: t, to: t + 10, art: ART[JUMP], bare: true }; }
       if (q.near && q.who !== me && !g.P.dead) g.asked(JUMP, { to: t + .1, by: [], ok: () => !l.includes(me) });
     }
     function saber(t) {
@@ -129,7 +131,7 @@ const CURES = /^Remove (Lesser )?Curse$/, CURER = /^(Mage|Druid)$/;
       if (!g.part) return; const who = has(0), close = who >= 0 && dist(pos(who), g.boss) < 9;
       if (close && t >= g.claw) { g.claw = t + rnd(1.2, 1.4); g.blows++; cat.acts.push({ act: g.blows % 2 ? 'clawL' : 'clawR', t }); if (!g.tank && Math.random() < .27 && (g.H || role(who) !== 'tank')) hits(who, role(who) === 'tank' ? 1500 : 3000, 'Melee'); }
       if (t >= g.due[JUMP]) { const l = g.targets(LEAP + 1).filter((i) => i !== who); g.due[JUMP] = t + rnd(...AGAIN[JUMP]); if (l.length) { const i = any(l), p = pos(i); leap(t, p, i); g.leap.near = i !== me && dist(g.P, p) < 14 && dist(p, g.cat) > 12 && dist(g.P, g.cat) > 9; return; } }
-      if (t >= g.due[CURSE]) { g.due[CURSE] = t + rnd(...AGAIN[CURSE]); ruin(t); }
+      if (t >= g.due[CURSE]) { g.due[CURSE] = t + rnd(...V.curse); ruin(t); }
       if (t >= g.due[REND] && close) { g.due[REND] = t + rnd(...AGAIN[REND]); const l = [who, ...some(g.targets().filter((i) => i !== who && dist(pos(i), g.boss) < 6.5), Math.max(1, Math.min(2, Math.round(N / 10))))]; L.rends.push({ t, hits: l.map((i) => [t, i]) }); cat.acts.push({ act: 'rend', t });
         for (const i of l) { const guard = role(i) === 'tank', n = guard ? 235 : 355, it = i === who; if (!it && Math.random() < .25) { tell(i === me ? { me: true, word: 'Dodge', name: REND } : { mate: i, word: 'Dodge', name: REND }); continue; } if (i === me) { if ((it && g.tank ? g.tank.hit(0, 1500, REND) : (hits(i, guard ? 500 : 1023, REND), 1)) && it && !g.P.dead) g.P.ills[REND] = { from: t, to: t + 10.05, next: t + 1, every: 1, n, art: ART[REND] }; } else { hits(i, guard ? 500 : 1023, REND); if (!it) continue; g.bleeds = g.bleeds.filter((b) => b.i !== i); g.bleeds.push({ i, n, next: t + 1, to: t + 10.05 }); } } }
       if (t >= g.zap && g.part === 2) { g.zap = t + 2.5; const l = living().filter((i) => dist(pos(i), g.boss) < AURA); L.zaps.push({ t, hits: l.map((i) => [t, i]) }); if (L.zaps.length > 3) L.zaps.shift(); for (const i of l) hits(i, 190, ZAP, false, true); }
@@ -137,12 +139,12 @@ const CURES = /^Remove (Lesser )?Curse$/, CURER = /^(Mage|Druid)$/;
     // the curse, and who lifts it
     const curers = () => living().filter((i) => i !== me && CURER.test(raid[i].cls)), mine = () => Object.keys(G.ABILITIES).some((n) => CURES.test(n));
     function ruin(t) {
-      const got = some(g.targets(), Math.max(2, Math.round(N / 4))), hands = curers(), order = some(got.filter((i) => i !== me || !mine()), 99); L.roars.push(t); if (L.roars.length > 2) L.roars.shift(); cat.acts.push({ act: 'roar', t });
-      for (const i of got) { const k = order.indexOf(i), o = { who: i, from: t, to: t + 15, free: hands.length ? t + (g.flawless ? 1.2 : 2) + Math.random() * 2 + Math.floor(Math.max(0, k) / hands.length) * 1.6 : mine() ? 1e9 : t + rnd(4, 11) }; if (i === me && mine()) o.free = hands.length ? t + rnd(8, 12) : 1e9; /* theirs to lift first */ L.curse.push(o); if (g.H) g.H.aura(i, CURSE, 15.1, { bad: 1, curse: 1, art: ART[CURSE] }); if (i === me) g.P.ills[CURSE] = { from: t, to: t + 15.1, art: ART[CURSE] }; }
+      const got = some(g.targets(), Math.max(2, Math.round(N * V.many))), hands = curers(), order = some(got.filter((i) => i !== me || !mine()), 99); L.roars.push(t); if (L.roars.length > 2) L.roars.shift(); cat.acts.push({ act: 'roar', t });
+      for (const i of got) { const k = order.indexOf(i), o = { who: i, from: t, to: t + V.fuse, free: hands.length ? t + (g.flawless ? 1.2 : 2) + Math.random() * 2 + Math.floor(Math.max(0, k) / hands.length) * 1.6 : mine() ? 1e9 : t + rnd(4, V.fuse - 4) }; if (i === me && mine()) o.free = hands.length ? t + rnd(V.fuse - 7, V.fuse - 3) : 1e9; /* theirs to lift first */ L.curse.push(o); if (g.H) g.H.aura(i, CURSE, V.fuse + .1, { bad: 1, curse: 1, art: ART[CURSE] }); if (i === me) g.P.ills[CURSE] = { from: t, to: t + V.fuse + .1, art: ART[CURSE] }; }
     }
     const cure = (i, by) => { const k = L.curse.findIndex((o) => o.who === i && g.t < o.to); if (k < 0) return false; L.curse[k].to = g.t; if (g.H) g.H.off(i, CURSE); if (i === me) delete g.P.ills[CURSE]; if (by) { tell({ mate: i, word: 'Curse lifted', name: CURSE }); g.asked('Curse lifted', { to: g.t, by: [] }); } return true; };
     function after(t) {
-      for (const o of L.curse) { if (o.done) continue; if (t >= o.to) { o.done = true; if (t < o.from + 14.9) continue; delete g.P.ills[o.who === me ? CURSE : '']; if (!dead(o.who)) kill(o.who, CURSE); } else if (dead(o.who)) o.to = t; else if (t >= o.free) cure(o.who); } while (L.curse.length && t > L.curse[0].to + 3) L.curse.shift();
+      for (const o of L.curse) { if (o.done) continue; if (t >= o.to) { o.done = true; if (t < o.from + V.fuse - .1) continue; delete g.P.ills[o.who === me ? CURSE : '']; if (!dead(o.who)) kill(o.who, CURSE); } else if (dead(o.who)) o.to = t; else if (t >= o.free) cure(o.who); } while (L.curse.length && t > L.curse[0].to + 3) L.curse.shift();
       for (const b of g.bleeds) if (t >= b.next && t < b.to && !dead(b.i)) { b.next += 1; if (g.H) g.H.hurt(b.i, b.n * soak(), REND); else if (g.random) hits(b.i, b.n, REND, false, true); } if (g.bleeds.length) g.bleeds = g.bleeds.filter((b) => t < b.to);
       for (const q of L.rains) if (t >= q.next && t < q.t + FALLS) { q.next += 1; for (const i of living()) if (dist(pos(i), q) < RAIN) { if (i === me) q.mine++; hits(i, 1600, WET); } } while (L.rains.length && t > L.rains[0].t + 6) L.rains.shift();
     }
@@ -193,4 +195,5 @@ const CURES = /^Remove (Lesser )?Curse$/, CURER = /^(Mage|Druid)$/;
     return { draw };
   },
 };
+{ const T = G.BOSSES.sylvestris.tank; G.twin('sylvestris', { stout: [1980455, 2829221], tank: { ...T, blows: { ...T.blows, 'Sylvestris Dusksong': { ...T.blows['Sylvestris Dusksong'], n: 2167 } } } }); }
 })(globalThis.GAME = globalThis.GAME || {});
