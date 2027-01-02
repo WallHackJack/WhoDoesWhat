@@ -21,7 +21,7 @@
 .front-top .ways button { margin: 0; }
 .front-top #start-guild:not(.quiet) { padding: 14px 28px; font-size: 23px; border-radius: 6px; }
 .front-top .ticker { font-size: 15px; }
-#live-name { position: absolute; right: max(16px, 50% - 504px); bottom: 70px; margin: 0; font-size: 14px; color: #d5dcee; text-align: right; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
+#live-name { position: absolute; right: max(16px, 50% - 504px); bottom: 72px; margin: 0; padding: 5px 12px 6px; background: #060914cc; border-radius: 6px; font-size: 14px; color: #d5dcee; text-align: right; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
 #live-name b { display: block; font: 700 19px/1.2 Philosopher, system-ui, sans-serif; color: var(--gold); }
 #live-name button { padding: 0; font: inherit; color: inherit; text-decoration: underline; text-shadow: inherit; background: none; border: 0; box-shadow: none; }
 /* Their guild, in numbers. */
