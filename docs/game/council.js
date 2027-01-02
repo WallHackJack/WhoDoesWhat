@@ -18,29 +18,29 @@
 'use strict';
 const PI = Math.PI, TAU = PI * 2, ENC = 3347, STAR = 0, MAVE = 1, ELDER = 2, BAEL = 3, LAP = 70.5, WIDE = 8, NEAR = 17, YOU = .25, TREES = 12, BITE = 650, ASIDE = 7, ALONE = .25 /* one tank for all four: theirs don't come on top of Baelin's in full */, HEALTH = 450 /* a Treant, for each raider */, HEAL = .0343 /* of their health, every 2 seconds of Tranquility */;
 const NAME = ['Lady Starsong', 'Mave Whisperwind', 'Elder Sendariel', 'Baelin Ashleaf'], SHORT = ['Starsong', 'Mave', 'the Elder', 'Baelin'], SWARM = 'Mass Insect Swarm', CALM = 'Tranquility';
-const ART = { 'Arcane Wrath': 1297905, Starsurge: 1280472, Moonfire: 9835, [SWARM]: 24977, Sunfire: 1280669, [CALM]: 9863, Hurricane: 439440, Barkskin: 10428, Treant: 1250320, 'Force of Nature': 1250320, 'Arcane Weakness': 1335345, 'Astral Weakness': 24907, 'Emerald Weakness': 1289126, Maul: 9881, Rip: 9896, Rake: 9904, 'Ferocious Bite': 19574, 'Empowering Roar': 1289145 };
+const ART = { 'Arcane Wrath': 1297905, Starsurge: 1280472, Moonfire: 9835, [SWARM]: 24977, Sunfire: 1280669, [CALM]: 9863, Hurricane: 439440, Barkskin: 10428, Treant: 1250320, 'Force of Nature': 1250320, 'Arcane Weakness': 1335345, 'Astral Weakness': 24907, 'Emerald Weakness': 1289126, Maul: 9881, Rip: 9896, Rake: 9904, 'Ferocious Bite': 19574, 'Empowering Roar': 1289145, Falling: 134400 };
 // Baelin, from the moment he is a cat: [when, what, how hard before armor, a bleed's tick, how many of those]
 const CYCLE = [[4.9, 'Rake', 1100, 290, 2], [6.1, 'Ferocious Bite', 2300], [11, 'Rip', 0, 370, 7], [15.8, 'Ferocious Bite', 2300], [15.8, "Tiger's Fury", 0], [20.7, 'Rake', 1100, 290, 2], [25.5, 'Ferocious Bite', 2300], ...[0, 1, 2, 3, 4].map((i) => [34 + i * 6.1, 'Maul', 10200]), [55.9, 'Empowering Roar', 0]];
 const KICKS = /^(Kick|Pummel|Shield Bash|Skull Bash|Counterspell|Earth Shock|Wind Shear|Silence|Spell Lock|Rebuke|Feral Charge|Silencing Shot)$/, CURES = /^(Abolish Poison|Cure Poison|Cleanse|Purify|Poison Cleansing Totem)$/, ARCANE = /Arcane|Starsurge|Moonfire/, NATURE = /Swarm|Hurricane|Sunfire/;
 const NOW = { tree: 1, seed: 40, storm: 49, gale: [843, 3, .75], cat: 1, rake: 3, maul: 1, surge: 4200, swarm: 1235, many: 1 / 4, roar: .05 }, BEFORE = { tree: 1.5, seed: 30, storm: 34, gale: [1405, 2, .5], cat: 2, rake: 2, maul: 4 / 3, surge: 5600, swarm: 1544, many: 1 / 2, roar: .1 }, nums = () => (G.boss && G.boss.early ? BEFORE : NOW), wild = { k: 1 }; // wild: how hard Baelin's blows are just now
 const every = (from, each, to) => { const o = []; for (let t = from; t < to; t += each) o.push(t); return o; }, room = (x, z) => REPLAY.edge(Math.atan2(-z, x));
-// What lies about, as the replay draws it: fallen stones [x, z, radius] and the bridge's sides [x, z, half their length]
-const solid = () => REPLAY.fight.parts;
+// The room of both (docs/replay/hall.js): behind its broken edge in the west is a pit, and the player who steps into it is dead. Nobody did in the log. Everybody else stays on the land.
+const solid = () => REPLAY.fight.parts, hall = () => REPLAY.fight && solid().hall;
 
 (G.BOSSES = G.BOSSES || {}).council = {
   tank: { blows: { 'Baelin Ashleaf': { every: 2, n: 2500 }, Treant: { every: 2, n: 1900, own: true } }, magic: /Arcane|Starsurge|Moonfire|Sunfire|Swarm|Hurricane/, heal: 2.3 },
   enc: ENC, id: 'council', name: 'Council of Thorns', raid: 'Hyjal Summit', files: [], reach: 7, first: BAEL, pair: true, dist: 19, stands: [0, -10],
-  from: { 'Arcane Wrath': NAME[0], Starsurge: NAME[0], Moonfire: NAME[0], [SWARM]: NAME[0], Sunfire: NAME[1], Hurricane: NAME[2], Treant: 'Treant', Maul: NAME[3], Rake: NAME[3], Rip: NAME[3], 'Ferocious Bite': NAME[3], Melee: NAME[3] },
+  from: { Falling: 'The pit', 'Arcane Wrath': NAME[0], Starsurge: NAME[0], Moonfire: NAME[0], [SWARM]: NAME[0], Sunfire: NAME[1], Hurricane: NAME[2], Treant: 'Treant', Maul: NAME[3], Rake: NAME[3], Rip: NAME[3], 'Ferocious Bite': NAME[3], Melee: NAME[3] },
   colors: { 'Arcane Wrath': '#b48cff', Starsurge: '#6fb4ff', Sunfire: '#ffb03a', [CALM]: '#5fe88a', Hurricane: '#8fd6c8' }, art: ART,
   live: /^(Arcane Wrath|Starsurge|Sunfire|Moonfire|Mass Insect Swarm|Hurricane)$/, // for healers: worked out here
   sure: /^(Arcane Wrath|Starsurge|Sunfire|Moonfire|Mass Insect Swarm)$/, unseen: { tanks: 0, rest: 90 },
-  ground: () => 0,
+  ground: (x, z, y) => (y !== undefined && hall() && hall().over(x, z) ? -80 : 0), // with y it is the player who asks
 
   // A pull nobody ever did, for a browser without one.
   practice() {
     const { c, room } = WDW.REPLAYS[ENC], LEN = 175, R = REPLAY, put = (x, z) => [c[0] + x, c[1] - z], S = ['Melee'], spell = (n) => { let i = S.indexOf(n); if (i < 0) i = S.push(n) - 1; return i; };
     const AT = [[-18, -16], [-19, -8], [11, -12], [14, -5.5]], FACE = [-.7, 1.2, 0, 0];
-    const far = [[2, -27], [5, 9], [-2, 4], [1, -5], [3, -17]], way = (i, j) => R.hash(i * 5 + j) - .5;
+    const far = [[2, -24], [5, 9], [-2, 4], [1, -5], [3, -17]], way = (i, j) => R.hash(i * 5 + j) - .5;
     const raid = G.crew((i, role) => {
       const home = (t) => { const n = Math.floor(t / 9 + i * .37), k = R.ease((t / 9 + i * .37 - n) * 4), a = R.lerp(way(i, n - 1), way(i, n), k), b = R.lerp(way(i, n + 40), way(i, n + 41), k);
         if (i === 0) return [AT[3][0] + 5.2, AT[3][1] + a]; if (i === 1) return [AT[0][0] + 3.6 + b, AT[0][1] + 3.2 + a]; if (role === 'melee') return [AT[3][0] - 2 - Math.abs(b) * 2, AT[3][1] + [5, -7.6, 3.6][i - 2] + a]; const [x, z] = far[i - 5]; return [x + a * 4, z + b * 4]; };
@@ -165,12 +165,13 @@ const solid = () => REPLAY.fight.parts;
     const sum = () => g.dealt[0] + g.dealt[1] + g.dealt[2] + g.dealt[3] - S.healed, barked = (u) => S.barks.some((b) => b.u === u && b.e > g.t);
 
     function tick(t) {
+      { const P = g.P; if (!P.dead && P.y < -6 && L.hall.over(P.x, P.z)) wound(99999, 'Falling', true); }
       wild.k = !G.boss.early ? 1 : cat(t) ? 1.26 : 1.56; // in the logs of today the cat hits for 2,000 every 1.5 seconds and the bear for 4,300 every 2.4, which one number stands for today
       if (g.P.foe >= 0 && g.P.foe <= BAEL) S.main = g.P.foe; if (t >= 0) { for (; S.at < CLOCK.length && CLOCK[S.at].t <= t; S.at++) { const q = CLOCK[S.at]; DO[q.kind](q); } for (const q of S.flying) if (!q.hit && t >= q.t) { q.hit = true; if (q.shake) g.shake = { at: g.now, k: q.shake }; struck(dead(q.who) ? hers() : q.who, q.n, q.name); } S.flying = S.flying.filter((q) => !q.hit); calm(t); swarms(t); storms(t); for (const q of S.rises) if (!q.up && t >= q.t) { q.up = true; rise(q, t); } S.rises = S.rises.filter((q) => !q.up); S.seeds = S.seeds.filter((q) => t < q.t + 9); S.cures = S.cures.filter((q) => !q.done); walk(t); blows(t); }
       for (const k of ['wrath', 'suns', 'surges', 'moons', 'swarms']) while (L[k].length && t > (L[k][0].land || L[k][0].to || L[k][0].t) + 22) L[k].shift();
       // the Elder stays beside Baelin, wherever that one is taken
       const h = F.at(units[BAEL].g, t), e = F.at(units[ELDER].g, t), o = S.shift; if (!g.tank) { units[BAEL].spot = { ...h, x: h.x + o.x, z: h.z + o.z, f: o.v ? R.turn(h.f, o.f, .5) : h.f, v: o.v || h.v, d: h.d + S.walked, seen: 1 }; }
-      const ex = e.x - h.x, ez = e.z - h.z, ed = Math.hypot(ex, ez) || 1, k = Math.max(1, ASIDE / ed) /* in the log they stand in each other */, b = units[BAEL].spot || h, q = units[ELDER].spot, x = b.x + ex * k, z = b.z + ez * k, far = q ? Math.hypot(x - q.x, z - q.z) : 0, step = q ? Math.min(far, far > 3 || q.v ? 7 * g.dt : 0) : 0, go = step > .005; units[ELDER].spot = q ? { ...e, x: q.x + (far ? (x - q.x) / far * step : 0), z: q.z + (far ? (z - q.z) / far * step : 0), v: go && far > .3 ? 7 : 0, d: q.d + step, f: go ? R.turn(q.f, Math.atan2(-(z - q.z), x - q.x), .2) : R.turn(q.f, e.f, .1), seen: 1 } : { ...e, x, z, seen: 1 };
+      const ex = e.x - h.x, ez = e.z - h.z, ed = Math.hypot(ex, ez) || 1, k = Math.max(1, ASIDE / ed) /* in the log they stand in each other */, b = units[BAEL].spot || h, q = units[ELDER].spot, [x, z] = keep(b.x + ex * k, b.z + ez * k, 1.5), far = q ? Math.hypot(x - q.x, z - q.z) : 0, step = q ? Math.min(far, far > 3 || q.v ? 7 * g.dt : 0) : 0, go = step > .005; units[ELDER].spot = q ? { ...e, x: q.x + (far ? (x - q.x) / far * step : 0), z: q.z + (far ? (z - q.z) / far * step : 0), v: go && far > .3 ? 7 : 0, d: q.d + step, f: go ? R.turn(q.f, Math.atan2(-(z - q.z), x - q.x), .2) : R.turn(q.f, e.f, .1), seen: 1 } : { ...e, x, z, seen: 1 };
       const P = g.P, long = (n, on) => { if (on && !P.dead) P.ills[n] = { from: t, to: t + .4, art: ART[n], bare: true }; }; if (t >= 0) { long('Emerald Weakness', close(me, ELDER, NEAR)); long('Astral Weakness', close(me, STAR, NEAR)); long('Arcane Weakness', L.moons.some((m) => t > m.t + .5 && t < m.t + 20 && dist(P, m) < 4.2)); }
     }
     // 15% less healing near the Elder
@@ -179,9 +180,8 @@ const solid = () => REPLAY.fight.parts;
     const seat = (i, t) => { const p = F.at(raid[i].g, t), o = S.shift; if (g.tank || !(o.x || o.z)) return p; const h = F.at(units[BAEL].g, t); return Math.hypot(p.x - h.x, p.z - h.z) < 10 && /tank|melee/.test(raid[i].role) ? { ...p, x: p.x + o.x, z: p.z + o.z } : p; };
     function dangers(t) { const l = []; for (const s of S.storms) if (t > s.s + (g.flawless ? .6 : 1.4) && t < s.e) l.push({ q: s, r: WIDE + 1.5, bad: [], anyhow: true, cross: true, dare: { soak: N.gale[0] } }); for (const q of L.moons) if (t > q.t + .6 && t < q.t + 20) l.push({ q, r: 5.2, bad: held(), cross: true }); return l; }
     function keep(x, z, m) {
-      for (const [a, b, s] of L.rubble) { const d = Math.hypot(x - a, z - b), w = s + .5; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
-      for (const [a, b, len] of L.sides) { const c = cl(z, b - len, b + len), d = Math.hypot(x - a, z - c), w = 1.7; if (d < w) { x = a + (x - a) * w / (d || 1); z = c + (z - c) * w / (d || 1); } }
-      const d = Math.hypot(x, z), max = room(x, z) - 2.5 - m; return d > max ? [x * max / d, z * max / d] : [x, z];
+      for (const [a, b, s] of L.hall.RUBBLE) { const d = Math.hypot(x - a, z - b), w = s + .7; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
+      const d = Math.hypot(x, z), a = Math.atan2(-z, x), max = L.hall.open(a) ? (m || g.P && g.P.run ? R.edge(a) - .6 - m * .4 : R.edge(a) + 32) : R.edge(a) - 2 - m; return d > max ? [x * max / d, z * max / d] : [x, z]; // m = 0 is the player walking: nothing keeps them from the pit
     }
     // The raid hits what the log says, and most of it turns on Treants while there are any.
     const aims = (i, w, t) => { const l = dps(i) && i % 3 !== 1 ? up().filter((u) => t > u.from + (g.flawless ? 2 : 3.5)) : []; return l.length ? l.sort((a, b) => dist(a.spot, pos(i)) - dist(b.spot, pos(i)))[0].i : w.i; };
@@ -214,7 +214,7 @@ const solid = () => REPLAY.fight.parts;
       box.style.visibility = on ? 'visible' : 'hidden';
     }
     function draw(t, ctx) {
-      words(t); const S = g.council;
+      words(t); const S = g.council; if (!g.P.dead) hall().brink(g.P, glow, t);
       for (const s of S.storms) { const a = cl((t - s.s) / .4), on = t > s.t, out = 1 - ease((t - s.e) / 1.1), k = a * out; (on ? marks.put : marks.hint)(s.x, s.z, WIDE, 1, '#8ff0dc', .95 * k, .12); marks.put(s.x, s.z, WIDE, 3, '#4fb8a8', .5 * k); if (!on) { marks.put(s.x, s.z, WIDE, 0, '#8ff0dc', .4, cl((t - s.s) / 3), t); continue; }
         const n = 210; for (let i = 0; i < n; i++) { const u = (hash(i) + t * (.22 + hash(i + .2) * .2)) % 1, r = (1.2 + u * (WIDE - 1.4)) * (.7 + .3 * hash(i + .7)), w = hash(i + .4) * TAU + t * (6.5 - u * 3.4), y = .2 + u * u * 9 + hash(i + .9) * .8; (i % 3 ? dust : glow).put(s.x + Math.cos(w) * r, y, s.z + Math.sin(w) * r, i % 3 ? 1.3 + u * 1.7 : 1, ['#bfe8df', '#7fa59c', '#6b8f3a'][i % 3], (i % 3 ? .6 : .8) * k * Math.sin(Math.min(1, u * 1.1 + .1) * PI)); }
         for (let j = 0; j < 3; j++) for (let i = 0; i < 26; i++) { const w = t * 5 + j * 2.1 - i * .07, r = WIDE - .5 - j * 2; glow.put(s.x + Math.cos(w) * r, .5 + j * 1.6, s.z + Math.sin(w) * r, 1.5 * (1 - i / 28), '#d8fff6', .75 * k * (1 - i / 26)); } }
@@ -223,7 +223,7 @@ const solid = () => REPLAY.fight.parts;
       // Barkskin: plates of bark circling whoever has it
       for (const b of S.barks) { const s = t - b.t; if (t > b.e) continue; const p = ctx.u[b.u], k = ease(s / .5) * ease((b.e - t) / .6), r = b.u === BAEL ? 4.4 : 2.9; marks.put(p.x, p.z, r + .6, 3, '#d89a3a', .6 * k); if (s < .8) marks.put(p.x, p.z, 8, 4, '#ffd08a', 1 - s / .8, ease(s * 1.6)); for (let j = 0; j < 9; j++) { const a = j * TAU / 9 + t * .9, y = 1.2 + (j % 3) * 2; for (let i = 0; i < 6; i++) dust.put(p.x + Math.cos(a + (i % 2) * .12) * r, y + i * .36, p.z + Math.sin(a + (i % 2) * .12) * r, 1.05, i % 2 ? '#8a5f33' : '#5f4022', .95 * k); glow.put(p.x + Math.cos(a) * r, y + 1, p.z + Math.sin(a) * r, 1.5, '#ffb44a', .35 * k); } }
     }
-    const reach = (look, c, s, d) => { const h = Math.cos(look.pitch); for (let k = 1; k <= 14; k++) { const w = d * k / 14, x = look.x - c * h * w, z = look.z - s * h * w; if (Math.hypot(x, z) > room(x, z) - 1.5) return Math.max(2.5, d * (k - 1) / 14); } return d; };
+    const reach = (look, c, s, d) => { const h = Math.cos(look.pitch); for (let k = 1; k <= 14; k++) { const w = d * k / 14, x = look.x - c * h * w, z = look.z - s * h * w; if (Math.hypot(x, z) > room(x, z) - 1.5 + (hall().open(Math.atan2(-z, x)) ? 17 : 0)) return Math.max(2.5, d * (k - 1) / 14); } return d; };
     return { draw, reach };
   },
 };

@@ -15,7 +15,7 @@
 const PI = Math.PI, ENC = 3348, BX = 3.94, BZ = -28.86, TRUNK = 12, REACH = 28, JUMP = 12, HARDER = 1.1, CONE = .525, LONG = 40, VINE = 12833, ROUND = 50.75, MANA = 700, YOU = .25; // YOU: how often the brambles take the player whatever the log says, a choice of the game
 const ART = { 'Emerald Lightning': 1270262, 'Breath of Decay': 1258572, 'Crushing Brambles': 9853, 'Crushing Embrace': 5116, 'Rootbound Agony': 1270260, 'Unstable Dream': 1270810, Falling: 134400 }, NAME = 'Nythus the Dreambound';
 const NOW = { agony: 1, bolt: 1, vine: 1, embrace: 28, stuns: false }, FIRST = { agony: 1 / .6, bolt: 1 / .6, vine: 1 / .7, embrace: 23, stuns: true }, nums = () => (G.boss && G.boss.early ? FIRST : NOW); // embrace: with the 3 seconds of stun before it
-const parts = () => REPLAY.fight.parts, pit = (x, z, more = .4) => { const L = REPLAY.fight && parts(), a = Math.atan2(-z, x); return !!L && !!L.open && L.open(a) && Math.hypot(x, z) > L.land(a) + more; }, many = (P) => (P.raid.length > 12 ? 5 : 3);
+const parts = () => REPLAY.fight.parts, hall = () => REPLAY.fight && parts().hall, pit = (x, z, more) => { const H = hall(); return !!H && H.over(x, z, more); }, many = (P) => (P.raid.length > 12 ? 5 : 3);
 
 (G.BOSSES = G.BOSSES || {}).nythus = {
   tank: { blows: { [NAME]: { every: 3, n: 5600 } }, magic: /Agony|Lightning|Decay|Brambles|Embrace/, front: LONG + 2, heal: 1.25 },
@@ -65,7 +65,7 @@ const parts = () => REPLAY.fight.parts, pit = (x, z, more = .4) => { const L = R
   sim(g, { wound, near, living, pos, tell, any, thrown }) {
     const R = REPLAY, N = nums(), { cl } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], L = parts(), vines = units.slice(1), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .86 + Math.random() * .14, NEVER = 1e9, up = () => vines.filter((u) => g.up(u));
     // A log has somebody over the pit now and then: thrown there by the Dream, or a reading that is a yard off. Here they stay on the land.
-    for (const u of raid) for (let k = 0; k < u.g.x.length; k++) { const x = u.g.x[k], z = u.g.z[k]; if (pit(x, z, -1)) { const a = Math.atan2(-z, x), d = L.land(a) - 1; u.g.x[k] = Math.cos(a) * d; u.g.z[k] = -Math.sin(a) * d; } }
+    for (const u of raid) for (let k = 0; k < u.g.x.length; k++) { const x = u.g.x[k], z = u.g.z[k]; if (pit(x, z, -1)) { const a = Math.atan2(-z, x), d = L.hall.land(a) - 1; u.g.x[k] = Math.cos(a) * d; u.g.z[k] = -Math.sin(a) * d; } }
     const aura = (n) => F.D.auras.find((a) => a[1] === n) || [-1, n, NEVER, NEVER + 1], dream = aura('Unstable Dream'), nap = aura('Dreamless Waking'), tanks = () => living().filter((i) => raid[i].role === 'tank' && (i !== me || !!g.tank)), lone = () => tanks().length < 2, GROW = L.grow.slice();
     const alive = (i) => (i === me ? !g.P.dead : !g.mates[i].dead), dreams = (t) => t >= dream[2] && t < dream[3], naps = (t) => t >= nap[2] && t < nap[3]; let gaze = null, stacks = [], knocked = false, tended = 0, called = -99;
     const weak = (i) => { const q = stacks[i]; return q && g.t < q.to ? q.n : 0; }, more = (i) => 1 + .6 * weak(i);
@@ -152,11 +152,11 @@ const parts = () => REPLAY.fight.parts, pit = (x, z, more = .4) => { const L = R
     // A raid gets the player out last: who doesn't see to it themselves stays inside about twice as long. Healers and tanks can count on the others.
     const dps = (i) => /melee|ranged/.test(raid[i].role);
     function aims(i, w, t) { const l = up(); if (!l.length) return 0; const own = l.find((u) => u.inside === i), n = i + Math.floor(t / 1.5), pick = own || l[n % l.length]; if (i !== pick.inside && g.asleep(i, pick)) return 0; if (pick.inside === me && g.P.foe !== pick.i && !g.mender && !g.tank && n % 3 && t < pick.from + 16) return 0; return w.i || dps(i) && i % 4 !== 1 && t > pick.from + 10 ? pick.i : 0; }
-    const ROCKS = [...L.RUBBLE.map(([x, z, s]) => [x, z, s * .9]), [BX, BZ, TRUNK]];
+    const ROCKS = [...L.hall.RUBBLE.map(([x, z, s]) => [x, z, s * .9]), [BX, BZ, TRUNK]];
     function keep(x, z, m) {
       for (const [a, b, r] of ROCKS) { const d = Math.hypot(x - a, z - b), w = r + .7; if (d < w) { x = a + (x - a) * w / (d || 1); z = b + (z - b) * w / (d || 1); } }
       // m = 0 is the player walking: nothing keeps them from the pit
-      const d = Math.hypot(x, z), a = Math.atan2(-z, x), hole = L.open(a), far = hole ? (m || g.P && g.P.run ? R.edge(a) - .6 - m * .4 : R.edge(a) + 32) : R.edge(a) - 2 - m; return d > far ? [x * far / d, z * far / d] : [x, z];
+      const d = Math.hypot(x, z), a = Math.atan2(-z, x), hole = L.hall.open(a), far = hole ? (m || g.P && g.P.run ? R.edge(a) - .6 - m * .4 : R.edge(a) + 32) : R.edge(a) - 2 - m; return d > far ? [x * far / d, z * far / d] : [x, z];
     }
     return { reset, where, tick, keep, aims, fell, stun, hurry: () => (dreams(g.t) ? 1.15 : 1), dangers: () => [], drag: () => null, away: () => false, up: () => false, minor: () => false, resting: naps, holds: (u, t) => !u.i && (naps(t) || t >= dream[2] - 5 && t < dream[2] || L.bolts.some((q) => t >= q.s && t < q.t) || L.breaths.some((q) => t >= q.s && t < q.t)), takes: (u) => (!u && naps(g.t) ? 2 : 1), size: (u) => (u.i ? 5 : REACH),
       swapped: () => !!g.tank && weak(me) > 0 && g.holder(0) !== me, life: () => 1 - .9 * cl(g.dealt[0] / (plan.pool[0] || 1)), // at a tenth he gives up
@@ -170,11 +170,10 @@ const parts = () => REPLAY.fight.parts, pit = (x, z, more = .4) => { const L = R
     const { cl, ease, lerp, hash } = REPLAY, T = THREE, units = REPLAY.fight.units;
     // In a replay whatever is between the camera and the middle of the room sinks away. Here one walks among it, so it stands, and the camera keeps in front of it.
     scene.traverse((m) => { if (m.isMesh && Object.hasOwn(m, 'onBeforeRender') && !m.calm) { const f = m.onBeforeRender, spot = { position: new T.Vector3() }; m.onBeforeRender = (r, s, eye) => { spot.matrixWorldInverse = eye.matrixWorldInverse; f(r, s, spot); }; } });
-    const BRINK = parts().PIT.flatMap(([x, z], i, l) => { const [X, Z] = l[i + 1] || [x, z], n = Math.round(Math.hypot(X - x, Z - z) / .6); return Array.from({ length: n }, (_, k) => [lerp(x, X, k / n), lerp(z, Z, k / n)]); }); // the edge of the pit, a point every 0.6 yards
     const arc = (a, b, seed, k) => { const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(14, Math.round(d * 4)), o = (i, j) => (hash(Math.floor(i) * 3.1 + seed + j) - .5) * 2.2 * Math.sin(Math.min(1, Math.floor(i) / 6) * Math.PI); for (let i = 0; i < n; i++) { const u = i / (n - 1), w = u * 6, f = w % 1, p = (j) => lerp(o(w, j), o(w + 1, j), f); glow.put(lerp(a.x, b.x, u) + p(0), 2.6 + Math.sin(u * Math.PI) * 1.4 + p(.4) * .7, lerp(a.z, b.z, u) + p(.7), i % 4 ? 1.1 : .7, i % 4 ? '#3dffa0' : '#eafff3', .85 * k); } };
     function draw(t, ctx) {
       // close to the edge it glows red
-      if (!g.P.dead) BRINK.forEach(([x, z], i) => { const k = cl(1.15 - Math.hypot(x - g.P.x, z - g.P.z) / 6); if (k <= 0) return; const u = (t * .7 + hash(i)) % 1; glow.put(x, .2 + u * 2.2, z, 1.1 * (1 - u) + .4, '#ff6a4a', k * (1 - u)); glow.put(x, .25, z, 1.2, '#ff3a2a', k * .9); });
+      if (!g.P.dead) hall().brink(g.P, glow, t);
       const of = (i) => ctx.p[i], all = ctx.p.map((_, i) => i).filter((i) => (i === g.me ? !g.P.dead : !g.mates[i].dead)), b = g.boss;
       for (const q of g.bolts || []) if (t >= q.s && t < q.t && all.length && !g.over) { const i = all.reduce((m, k) => (Math.hypot(of(k).x - b.x, of(k).z - b.z) > Math.hypot(of(m).x - b.x, of(m).z - b.z) ? k : m)), p = of(i), u = cl((t - q.s) / (q.t - q.s)); marks.put(p.x, p.z, JUMP, 0, '#3dffa0', .5 * ease(u * 4), u); marks.hint(p.x, p.z, JUMP, 1, '#7dffc0', .8 * ease(u * 4), .08); for (let j = 0; j < 8; j++) { const w = (t * 1.3 + j / 8) % 1, a = j * 2.4 + t * 3; glow.put(p.x + Math.cos(a) * (1.8 - w), .4 + w * 5, p.z + Math.sin(a) * (1.8 - w), .6, '#8affc8', .9 * u * (1 - w)); } }
       for (const c of g.chains || []) for (let n = 1; n < c.at.length; n++) { const s = t - c.t - n * .06; if (s < 0 || s > .7) continue; const k = (1 - s / .7) ** .7; arc(c.at[n - 1], c.at[n], Math.floor(s * 18) * 7 + n * 13, k); marks.put(c.at[n].x, c.at[n].z, 4, 4, '#bfffe0', 1.1 * k, ease(s * 3)); glow.put(c.at[n].x, 2.8, c.at[n].z, 4.5 * k, '#3dffa0', .7 * k); }
@@ -182,7 +181,7 @@ const parts = () => REPLAY.fight.parts, pit = (x, z, more = .4) => { const L = R
       for (const u of units) if (u.i && u.spot && g.up(u) && t > u.grip + 3) { const k = cl((t - u.grip - 3) / (nums().embrace - 3)); marks.put(u.spot.x, u.spot.z, 4.6, 0, k > .6 ? '#ff3b4f' : '#ff8aa8', .75, k); }
     }
     // The camera keeps out of his trunk and the brambles round it, and inside the walls; over the pit it may hang a little.
-    const reach = (look, c, s, d) => { const h = Math.cos(look.pitch); for (let k = 1; k <= 16; k++) { const w = d * k / 16, x = look.x - c * h * w, z = look.z - s * h * w; if (Math.hypot(x, z) > REPLAY.edge(Math.atan2(-z, x)) + (parts().open(Math.atan2(-z, x)) ? 16 : 1) || Math.hypot(x - BX, z - BZ) < (pit(x, z) ? 20 : 11)) return Math.max(3, d * (k - 1) / 16); } return d; };
+    const reach = (look, c, s, d) => { const h = Math.cos(look.pitch); for (let k = 1; k <= 16; k++) { const w = d * k / 16, x = look.x - c * h * w, z = look.z - s * h * w; if (Math.hypot(x, z) > REPLAY.edge(Math.atan2(-z, x)) + (hall().open(Math.atan2(-z, x)) ? 16 : 1) || Math.hypot(x - BX, z - BZ) < (pit(x, z) ? 20 : 11)) return Math.max(3, d * (k - 1) / 16); } return d; };
     return { draw, reach };
   },
 };

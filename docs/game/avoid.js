@@ -12,7 +12,7 @@ const CAN = {
   bandalar: { spells: ['Wild Slash', "Heaven's Wrath", 'Treant'], but: (g, o) => o.name === "Heaven's Wrath" && mine(g.clouds, g) },
   // the Blizzard isn't here: it pays to stay in for a while
   chillhowl: { spells: ['Furious Smash', 'Snowlder Toss', 'Stalagmite Upheaval'], but: (g, o) => o.name === 'Stalagmite Upheaval' && (g.spikes || []).some((q) => mine(q.up, g)) },
-  council: { spells: ['Hurricane', 'Treant'] },
+  council: { spells: ['Hurricane', 'Treant', 'Falling'] },
   'ancient-of-decay': { spells: ['Spore Explosion', 'Rotting Breath'] },
   dellynar: { spells: ['Arcane Cascade', 'Inexorable Advance', 'Overflowing Mana'] },
   gharalis: { spells: ['Rotting Spit', 'Boiling Water'] },
