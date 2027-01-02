@@ -17,7 +17,7 @@ const LOOK = {
   // rogues
   Hemorrhage: ['cut', '#ff3b4a', 1.05], Shank: ['stab', STEEL, .9], Eviscerate: ['stab', '#ff5a3a', 1.3], Ambush: ['stab', '#ff5a3a', 1.3], Backstab: ['stab', '#ffb04a', 1.1], 'Ghostly Strike': ['cut', '#c9b8ff', 1.05], 'Sinister Strike': ['cut', '#ffb04a', 1], Kick: ['slam', STEEL, .7], 'Death Mark': ['burst', '#ff3a55', 1.5],
   // druids
-  Shred: ['claw', '#ff8a3a', 1.1], Claw: ['claw', '#ffb04a', .95], Rake: ['claw', RED, 1], Ravage: ['claw', RED, 1.3], 'Ferocious Bite': ['bite', RED, 1.25], Pounce: ['claw', '#ffb04a', 1], Maul: ['claw', '#ffb04a', 1.25], Swipe: ['claw', '#ffd9a0', .95],
+  Shred: ['claw', '#ff8a3a', 1.1], Claw: ['claw', '#ffb04a', .95], Rake: ['claw', RED, 1], Ravage: ['claw', RED, 1.3], 'Ferocious Bite': ['bite', RED, 1.25], Pounce: ['claw', '#ffb04a', 1], Maul: ['claw', '#ffb04a', 1.25], Swipe: ['claw', '#ffd9a0', .95], Lacerate: ['claw', RED, 1.05], 'Primal Bite': ['bite', '#ff8a3a', 1.15],
   Wrath: ['burst', NATURE, .9], Starfire: ['burst', MOON, 1.25], Moonfire: ['burst', MOON, .95], Hurricane: ['burst', '#cfe6ff', .45],
   // mages, warlocks, priests
   'Arcane Blast': ['burst', ARCANE, 1.05], 'Arcane Wrath': ['burst', ARCANE, 1.25], 'Arcane Missiles': ['burst', ARCANE, .6], 'Arcane Explosion': ['burst', ARCANE, .9], Pyroblast: ['burst', FIRE, 1.4], Fireball: ['burst', FIRE, 1.15], 'Fire Blast': ['burst', FIRE, 1], Scorch: ['burst', FIRE, .85], Flamestrike: ['burst', FIRE, 1], 'Cone of Cold': ['burst', FROST, .95], Frostbolt: ['burst', FROST, 1.05], 'Frost Nova': ['burst', FROST, .9], Blizzard: ['burst', FROST, .45],

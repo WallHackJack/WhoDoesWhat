@@ -449,6 +449,8 @@ WDW.letter = (score) => WDW.LETTERS.find(([from]) => Math.round(score) >= from)[
 
 // The sheets for a raider's spec: one, or two for a druid who may be a cat and a bear by turns.
 WDW.sheetsFor = (className, spec) => WDW.SHEETS.filter((s) => s.className === className && s.specs.includes(spec));
+// The one for a raider's own spec: a Guardian is graded as a bear, though the cat's comes first.
+WDW.sheetFor = (className, spec) => { const all = WDW.sheetsFor(className, spec); return (spec === 'Guardian' && all.find((s) => s.key === 'bear')) || all[0]; };
 
 // One pull graded: { score, letter, marks: [{ ...metric, value, points, lost }] }, or null
 // for one too short to say anything about.

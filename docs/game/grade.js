@@ -51,7 +51,7 @@ G.record = (g) => {
   const help = (on, list, seen) => { for (const q of list) { const key = on + ' ' + q.name, n = q.n || 1; seen.add(key); let a = l.helped.get(key); if (!a) { a = { on, name: q.name, by: raid[q.by] ? q.by === me ? ME : raid[q.by].name : 'The raid', from: now(), steps: [] }; l.helped.set(key, a); l.help.push(a); } if (!a.steps.length || a.steps.at(-1)[1] !== n) a.steps.push([now(), n]); } };
   const helping = () => { const seen = new Set(), mine = (u, q) => Object.entries(BLEEDS).some(([k, n]) => { if (n !== q.name || !g.wounds[u][k]) return false; const a = l.live.get(k + u); if (a && q.n > (a.n || 1)) a.n = q.n; /* their Sunder goes on top of the raid's */ return true; }); if (!g.given.whole) for (const i of l.units.keys()) if (g.up(units[i]) || !i) help(guid(i), g.given(i).filter((q) => q.name !== 'Judgement of Wisdom' && !mine(i, q)), seen); if (g.aided && !g.P.dead) help(ME, g.aided(), seen); for (const [key, a] of l.helped) if (!seen.has(key)) { a.to = now(); l.helped.delete(key); } };
   // Buffs and debuffs are looked at every frame: a new one over a running one goes on as the same, as in a log.
-  const keep = (key, name, on, q) => { const a = l.live.get(key); if (q) { if (a) a.ends = q.to - g.zero; else { const b = { on, by: ME, spell: idOf(name), from: now(), ends: q.to - g.zero }; l.live.set(key, b); l.auras.push(b); } } else if (a) { a.to = Math.min(now(), a.ends); l.live.delete(key); } };
+  const keep = (key, name, on, q) => { const a = l.live.get(key); if (q) { if (a) a.ends = q.to - g.zero; else { const b = { on, by: ME, spell: idOf(name), from: now(), ends: q.to - g.zero }; l.live.set(key, b); l.auras.push(b); } if (q.stacks) { const s = l.live.get(key), n = s.steps = s.steps || []; if (!n.length || n.at(-1)[1] !== q.stacks) n.push([now(), q.stacks]); } } else if (a) { a.to = Math.min(now(), a.ends); l.live.delete(key); } };
   const own = G.spec.grade || { wounds: {}, gear: [] }, BLEEDS = own.wounds, WISE = !!G.spec.powers.mana; let had = new Set();
   const watch = () => {
     if (!g.fighting() && !g.over) return; g.wounds.forEach((w, u) => { for (const k in BLEEDS) if (w[k] || l.live.has(k + u)) keep(k + u, BLEEDS[k], guid(u), w[k]); if (WISE && (g.judged(u) || l.live.has('wise' + u))) keep('wise' + u, 'Judgement of Wisdom', guid(u), g.judged(u) ? { to: g.t + 20 } : null); });
@@ -74,7 +74,7 @@ G.record = (g) => {
       casts: l.casts.filter((c) => !waits(c)).map((c) => ({ ...c, t: sofar(c.now), begun: sofar(c.now) })), marks: l.marks.filter((m) => !open.has(m.now)).map((m) => ({ ...m, t: sofar(m.now), landed: m.landed === undefined ? undefined : sofar(m.landed) })),
       hits: l.kept.map((h) => ({ ...h, t: sofar(h.now) })), crits: l.crits.map((h) => ({ ...h, t: sofar(h.now) })),
       ground: { [ME]: l.ground.map((q) => ({ ...q, t: sofar(q.now), last: sofar(q.last), first: q.first === undefined ? undefined : sofar(q.first) })).sort((a, b) => a.t - b.t) },
-      gains: l.gains.map((q) => ({ ...q, t: sofar(q.now) })), auras: [...l.auras.map((a) => ({ on: a.on, by: a.by, spell: a.spell, from: a.from, to: Math.min(T, a.to ?? a.ends), steps: [[a.from, a.n || 1]] })), ...(g.plan.nights || []).filter((q) => q.t < T).map((q) => ({ on: ME, by: guid(0), spell: 1, from: q.t, to: Math.min(q.e, T), steps: [[q.t, 1]] }))].filter((a) => a.from < T),
+      gains: l.gains.map((q) => ({ ...q, t: sofar(q.now) })), auras: [...l.auras.map((a) => ({ on: a.on, by: a.by, spell: a.spell, from: a.from, to: Math.min(T, a.to ?? a.ends), steps: a.steps || [[a.from, a.n || 1]] })), ...(g.plan.nights || []).filter((q) => q.t < T).map((q) => ({ on: ME, by: guid(0), spell: 1, from: q.t, to: Math.min(q.e, T), steps: [[q.t, 1]] }))].filter((a) => a.from < T),
       effects: G.spec.cls === 'Mage' ? undefined : G.EFFECTS, tally: { [ME]: { damage: l.tally } }, dps: { [ME]: l.dps }, deaths: l.dead && l.dead.t < T ? [l.dead] : [] };
     // what the raid keeps on the enemies from the first second on (g.given), but for the player's own Judgement of Wisdom above
     if (g.given.whole) for (const i of l.units.keys()) for (const q of g.given(i)) if (q.name !== 'Judgement of Wisdom') { const id = idOf(q.name); x.spells[id] = l.spells[id]; x.auras.push({ on: guid(i), by: 'The raid', spell: id, from: 0, to: T, steps: [[0, q.n || 1]] }); }
@@ -91,7 +91,7 @@ G.record = (g) => {
 
 // ---- the grade ----
 G.graded = (detail) => {
-  const sheet = WDW.sheetsFor(G.spec.cls, G.spec.spec)[0], KIT = G.spec.grade.kit || new Set(); WDW.markCuts([{ detail }]); const whole = WDW.grade(sheet, detail, ME, KIT); if (whole) return whole;
+  const sheet = WDW.sheetFor(G.spec.cls, G.spec.spec), KIT = G.spec.grade.kit || new Set(); WDW.markCuts([{ detail }]); const whole = WDW.grade(sheet, detail, ME, KIT); if (whole) return whole;
   // Too short for the site: the same marks, added up the same way.
   const look = WDW.look(detail, ME), within = look.spans; if (!WDW.spans.length(within)) return null; let sum = 0, of = 0;
   for (const m of sheet.marks) { const got = m.get(look, within, KIT); if (got === null || got === undefined) continue; const q = typeof got === 'object' ? got : { value: got }, w = q.weight ?? m.weight; if (q.value === null || Number.isNaN(q.value)) continue; sum += w * cl((q.value - m.zero) / (m.full - m.zero)); of += w; }
