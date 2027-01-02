@@ -1,7 +1,10 @@
 // What the game says about each ability, read in game on Dec 29 2026 with /jtgrab text on a
 // level 60 rogue, by the ability's name as the combat log has it. Numbers that grow with
 // gear are that character's. Eureka! is worded for every class, and the game has no text
-// for Leader of the Pack.
+// for Leader of the Pack. Seven were read at a low rank and now have the top rank's numbers,
+// worked out for the same character (79 spell power): Insect Swarm, Fireball, Frostbolt,
+// Frost Nova, Lesser Heal, Gouge and Kick. Freezing Trap and Tranquility had the text of a
+// boss's spell of the same name; theirs are in our own words, from the rank tables.
 (function (WDW) {
 'use strict';
 
@@ -208,7 +211,7 @@ WDW.ABILITIES = {
   "Fire Shield": "Surrounds the target in a shield of fire. Every strike against the target causes 13 Fire damage to the attacker. Lasts 3 min. Your pet cannot cast Fire Shield on itself.",
   "Fire Vulnerability": "Increases Fire damage taken from the Mage by 3% per stack.",
   "Fire Ward": "Absorbs 913 Fire damage. Lasts 30 sec.",
-  "Fireball": "Hurls a fiery ball that causes 51 to 60 Fire damage and an additional 2 Fire damage over 4 sec.",
+  "Fireball": "Hurls a fiery ball that causes 559 to 691 Fire damage and an additional 60 Fire damage over 8 sec.",
   "First Aid": "Heals 2,504 damage over 8 sec.",
   "Fishliver Oil": "Increases your attack speed by 10% for 30 sec.",
   "Flame": "Increases all Fire damage done by 10%.",
@@ -221,16 +224,16 @@ WDW.ABILITIES = {
   "Flask of Natural Precision": "Increases your Stamina by 30. While in Mount Hyjal, Hyjal Summit, and the Barrow Deeps, you also gain 2% reduced chance to be dodged or parried.\n\nLasts for 2 hrs. You can only have the effect of one flask at a time. This effect persists through death.",
   "Forceful Kick": "Delivers a forceful kick, knocking the victim backwards.",
   "Freezing Arrow": "Fires freezing arrow traps at multiple targets. After 3 sec these traps arm and freeze any target struck by them, stunning them for 6 sec and inflicting 1,900 to 2,100 Frost damage. A large patch of ice forms at their location, slowing enemy movement speed by 35% and inflicting 156 Frost damage every 2 sec.",
-  "Freezing Trap": "Fires freezing arrow traps at multiple targets. After 3 sec these traps arm and freeze any target struck by them, stunning them for 6 sec and inflicting 1,900 to 2,100 Frost damage. A large patch of ice forms at their location, slowing enemy movement speed by 35% and inflicting 156 Frost damage every 2 sec.",
+  "Freezing Trap": "Place a Frost trap that freezes the first enemy to come near for up to 20 sec. Any damage breaks the ice. Trap will exist for 1 min. Only one Frost trap can be active at a time.",
   "Frenzied Regeneration": "Converts up to 10 Rage per second into health for 10 sec. Each point of Rage is converted into 1% health.",
   "Frigid Power": "Increases the damage done by your Frost spells by 15%.",
   "Frigid Squall": "Pulls nearby enemies toward the caster for 10 sec.",
-  "Frost Nova": "Blasts enemies near the caster for 24 to 26 Frost damage and freezes them in place for up to 8 sec. Damage caused may interrupt the effect.",
+  "Frost Nova": "Blasts enemies near the caster for 73 to 82 Frost damage and freezes them in place for up to 8 sec. Damage caused may interrupt the effect.",
   "Frost Oil": "When applied to a melee weapon it gives a 10% chance of casting Frostbolt at the opponent when it hits. Lasts 30 minutes.",
   "Frost Protection": "Absorbs 1,950 to 3,250 frost damage. Lasts 2 min.",
   "Frost Shock": "Instantly shocks the target with frost, causing 526 to 555 Frost damage and slowing movement speed by 50%. Lasts 8 sec.",
   "Frost Trap": "Place a Frost trap that creates an ice slick around itself for 30 sec when the first enemy approaches it. All enemies within 10 yards will be slowed by 60% while in the area of effect. Trap will exist for 1 min. Only one Frost trap can be active at a time.",
-  "Frostbolt": "Launches a bolt of frost at the enemy, causing 51 to 53 Frost damage and slowing movement speed by 40% for 5 sec.",
+  "Frostbolt": "Launches a bolt of frost at the enemy, causing 521 to 557 Frost damage and slowing movement speed by 40% for 9 sec.",
   "Frosted Armaments": "Imbues your weapon with Frost granting a chance to inflict Frost damage on attacks, slowing the enemy's movement speed and dealing Frost damage every 5.2 sec.",
   "Furious Assault": "The totem wreathes Elder Tangleclaw's paws in wind causing each melee attack to increase their attack speed by 10%. This effect stacks.\n\nDestroying the totem resets this effect.",
   "Furious Smash": "Inflicts 2,499 to 2,499 Frost damage to nearby enemies within 20 yds.",
@@ -244,7 +247,7 @@ WDW.ABILITIES = {
   "Gift of the Wild": "Gives the Gift of the Wild to all party and raid members, increasing armor by 385, all attributes by 16 and all resistances by 27 for 1 hour.",
   "Glaive": "Throws a glaive at an enemy, inflicting Physical damage and then bouncing to nearby targets.",
   "Goblin Sapper Charge": "Explodes when triggered dealing 450 to 750 Fire damage to all enemies nearby and 375 to 625 damage to you.",
-  "Gouge": "Causes 21 damage, stops your attack, and incapacitates the target for 4 sec. The target must be facing you. Any damage taken will break the effect. Awards 1 combo point.",
+  "Gouge": "Causes 76 damage, stops your attack, and incapacitates the target for 4 sec. The target must be facing you. Any damage taken will break the effect. Awards 1 combo point.",
   "Grace of Air Totem": "Summons a Grace of Air Totem with 5 health at the feet of the caster. The totem increases the agility of party or raid members within 30 yards by 77. Lasts 5 min.",
   "Greater Arcane Elixir": "Increases spell damage by up to 35 for 1 hour.",
   "Greater Blessing of Kings": "Gives all members of the raid or group that share the same class with the target the Greater Blessing of Kings, increasing total stats by 10% for 1 hour. Players may only have one Blessing on them per Paladin at any one time.",
@@ -301,7 +304,7 @@ WDW.ABILITIES = {
   "Inner Fire": "A burst of Holy energy fills the caster, increasing armor by 1,395. Each melee or ranged damage hit against the priest will remove one charge. Lasts 10 min or until 20 charges are used.",
   "Inner Focus": "When activated, reduces the Mana cost of your next spell by 100% and increases its critical effect chance by 25% if it is a non-periodic spell and capable of a critical effect.",
   "Innervate": "Increases the target's Mana regeneration by 400% and allows 100% of the target's Mana regeneration to continue while casting. Lasts 20 sec.",
-  "Insect Swarm": "The enemy target is swarmed by insects, decreasing their chance to hit with attacks by 2% and causing 123 Nature damage over 12 sec.",
+  "Insect Swarm": "The enemy target is swarmed by insects, decreasing their chance to hit with attacks by 2% and causing 261 Nature damage over 12 sec.",
   "Instant Poison VI": "Coats a weapon with poison that lasts for 30 minutes.\nEach strike has a 20% chance of poisoning the enemy which instantly inflicts 91 to 121 Nature damage. 250 charges.",
   "Intercept": "Charge an enemy, causing 66 damage and stunning it for 3 sec.",
   "Intimidating Shout": "The warrior shouts, causing the targeted enemy to cower in fear. Up to 5 enemies within 8 yds will flee in fear. Lasts 8 sec.",
@@ -310,7 +313,7 @@ WDW.ABILITIES = {
   "Judgement of Light": "Melee attacks made against you have a chance of causing the attacker to be healed for 61.",
   "Judgement of Wisdom": "Attacks and spells used against the target have a chance of restoring 59 of the attacker's mana.",
   "Judgement of the Crusader": "Increases Holy damage taken by up to 161.",
-  "Kick": "A quick kick that injures a single foe for 31 damage. It also interrupts spellcasting and prevents any spell in that school from being cast for 5 sec.",
+  "Kick": "A quick kick that injures a single foe for 81 damage. It also interrupts spellcasting and prevents any spell in that school from being cast for 5 sec.",
   "Kidney Shot": "Finishing move that stuns the target. Lasts longer per combo point:\n 1 point : 2 seconds\n 2 points: 3 seconds\n 3 points: 4 seconds\n 4 points: 5 seconds\n 5 points: 6 seconds",
   "Knock Away": "Inflicts normal damage plus 31 to an enemy and knocks it back.",
   "Kreeg's Stout Beatdown": "Increases Spirit by 25, but decreases Intelligence by 5 for 15 min. Smoooooth.",
@@ -318,7 +321,7 @@ WDW.ABILITIES = {
   "Last Stand": "When activated, this ability temporarily grants you 30% of your maximum health for 20 sec. After the effect expires, the health is lost.",
   "Lay on Hands": "Heals a friendly target for an amount equal to the Paladin's maximum health and restores 550 of their mana. Drains all of the Paladin's remaining Mana when used, but does not interrupt Mana regeneration.",
   "Leader of the Pack": "More critical strikes for everyone near a druid in cat or bear form.",
-  "Lesser Heal": "Heal your target for 50 to 61.",
+  "Lesser Heal": "Heal your target for 163 to 187.",
   "Lesser Healing Wave": "Heals a friendly target for 809 to 900.",
   "Lesser Mana Oil": "While applied to target weapon it restores 10 mana to the caster every 5 seconds and increases healing by up to 20. Lasts for 30 minutes.",
   "Life Tap": "Converts 501 Health into 501 Mana for you. Spirit increases the amount converted.",
@@ -556,7 +559,7 @@ WDW.ABILITIES = {
   "Totemic Resurgence": "Upon reaching 0% health, Elder Tangleclaw summons forth a totem of each element that he currently does not have active. In addition, all active totems are fully healed.",
   "Track Dragonkin": "Shows the location of all nearby dragonkin on the minimap. Only one form of tracking can be active at a time.",
   "Track Elementals": "Shows the location of all nearby elementals on the minimap. Only one form of tracking can be active at a time.",
-  "Tranquility": "Heals all nearby allies for 18,221 every 2 sec over 10 sec.",
+  "Tranquility": "Heals every party member within 20 yards for 290 every 2 sec over 10 sec.",
   "Tranquilizing Shot": "Attempts to remove 1 Frenzy effect from an enemy creature.",
   "Travel Form": "Shapeshift into Travel Form, increasing movement speed by 40%. Also protects the caster from Polymorph effects. Only useable outdoors.\n\nThe act of shapeshifting frees the caster of Polymorph and Movement Impairing effects.",
   "Tremor Totem": "Summons a Tremor Totem with 5 health at the feet of the caster that shakes the ground around it, removing Fear, Charm and Sleep effects from party members within 30 yards. Lasts 5 min.",
@@ -594,7 +597,7 @@ WDW.ABILITIES = {
   "Zarla's Snack Pouch": "Calls forth a Black Dragon Whelp to protect you in battle for a short period of time.",
 };
 // Where the text's own numbers would seem to argue with the fight's.
-const NOTES = { 'Searing Pain': '\n\nWith the Demonic Brand talent it also brands the target, so the demon hits it harder.', 'Death Mark': '\n\nThese caps are for one rogue as they stood when this text was copied from the game. In a raid, attack power and critical strikes raise them, so hits can go higher.' };
+const NOTES = { Tranquility: '\n\nThe one the Council of Thorns casts heals all nearby allies for 18,221 every 2 sec.', 'Searing Pain': '\n\nWith the Demonic Brand talent it also brands the target, so the demon hits it harder.', 'Death Mark': '\n\nThese caps are for one rogue as they stood when this text was copied from the game. In a raid, attack power and critical strikes raise them, so hits can go higher.' };
 // Not in the game's text yet: in our own words, from talent lists and what the logs show.
 const OWN = {
   Vengeance: "A critical strike raises the paladin's Physical and Holy damage by 3% for 30 sec with all three talent points. Stacks up to 5 times. Damage over time does not set it off.",

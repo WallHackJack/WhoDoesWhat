@@ -207,7 +207,7 @@ const on = (l, t) => { const u = Math.max(0, Math.min(l.length - 1.001, (t - EAR
     }
     function dangers(t) {
       const l = []; for (const q of g.breaths) if (t >= q.s && t < q.e) l.push({ q, r: 25, bad: flawless ? [] : q.bad, from: (x, z) => { const d = cl((x - q.x) * q.ux + (z - q.z) * q.uz, -28, q.L + 16); return { x: q.x + q.ux * d, z: q.z + q.uz * d }; } });
-      for (const q of g.lavas) if (!q.hit) l.push({ q, r: LAVA + 1.2, bad: q.bad }); for (const q of g.novas) if (q.on && !q.off && !q.hit && q.x !== undefined) l.push({ q, r: NOVA + 1.5, bad: flawless ? [] : q.bad });
+      for (const q of g.lavas) if (!q.hit) l.push({ q, r: LAVA + 1.2, bad: q.bad, dare: { at: q.t, n: 3780, by: 'Lava Eruption', r: LAVA } }); for (const q of g.novas) if (q.on && !q.off && !q.hit && q.x !== undefined) l.push({ q, r: NOVA + 1.5, bad: flawless ? [] : q.bad, dare: { at: q.t, n: 3530, by: 'Blast Nova', r: NOVA } });
       for (const q of g.balls) if (q.aim && !q.hit && t > q.t - 1.4) l.push({ q: pos(q.who), r: BALL + 1, bad: q.who === me ? q.bad : [q.who, ...q.bad] }); return l;
     }
     function keep(x, z, m, l) { const need = .9 + m; if (l && wall(l.x, l.z) < need) return [x, z]; for (let k = 0; k < 4; k++) { const d = wall(x, z); if (d >= need) break; const [a, b] = inward(x, z); x += a * (need - d + .02); z += b * (need - d + .02); } return [x, z]; }

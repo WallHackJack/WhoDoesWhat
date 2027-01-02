@@ -156,7 +156,7 @@ const POSTS = [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -47.2 + i * 18.58
     }
 
     function dangers(t) {
-      const l = [], c = g.cascades.findLast((q) => t >= q.t - .4); if (c && c.spots && t < c.to) for (const p of c.spots) l.push({ q: p, r: BURN + 1, bad: t < c.t + 2.05 ? c.slow : [], anyhow: true });
+      const l = [], c = g.cascades.findLast((q) => t >= q.t - .4); if (c && c.spots && t < c.to) for (const p of c.spots) l.push({ q: p, r: BURN + 1, bad: t < c.t + 2.05 ? c.slow : [], anyhow: true, cross: true, dare: { key: p, soak: 1370, every: 2, by: 'Arcane Cascade', r: BURN } });
       const q = !random && wet(t); if (q && flawless) for (let n = 0; n < 4; n++) if (t >= q.a + BEATS[n] - 1.5) for (let k = 0; k < 5; k++) l.push({ q: lane(q.d, k, n), r: POOL + 1, bad: [] });
       return l;
     }

@@ -8,11 +8,11 @@
 // More that it can have: first = the enemy they start beside and target (0), pair: true = more than one boss, each with its own casts (unit: in casts()). sim() can give back beaten() = the fight is won, next(u) = the target after u is gone,
 // tank: { blows ... } = who hits a player who tanks and how hard; with it goes what tank.js says at its top. g.tank is null for everybody else. Take F.at(boss.g, t) through g.base(t), and whom he is on from g.holder(u).
 //   lead = seconds before the fight starts (3 if left out). trim(P) = the pull with its first seconds cut off, for a boss whose fight begins later than the log.
-//   In sim(): march(t) = { x, z, f } while t < 0: the game runs the player in, their keys work from 0 on. whence(i, t) = where raider i is while t < 0 (the replay knows places from -1 on only). onyxia.js has all of these.
+//   In sim(): march(t) = { x, z, f } while t < 0: the game runs the player in, their keys work from 0 on. whence(i, t) = where raider i is while t < 0 (the replay knows places from -1 on only). onyxia.js has all of these; every boss without a march() gets the run in of rollout.js. enter = [x, z] where the raid comes in, for a boss that isn't in the list there.
 //   home = the folder of its model.js and fight.js if it is none of the replays', face = its picture then, seat() = whose place the player takes, so that the opening screen doesn't ask, go = what the start button says. endless, given(u), life(u), starts(ability), again(): one fight after another without an end, dummies.js.
 //   finale: true = view().draw goes on after the win instead of fading out, for a boss with an ending of its own.
 //   hurry() = how much quicker the player casts and swings (1.3 = by 30%), free() = nothing they press costs anything: their bar overflows with violet light. An entry of P.ills with n is a debuff that stacks, its number stands large beside that bar.
-//   pace() = what the player's running is multiplied by, hang(i) = { y, inside } for a raider who hangs in the air, unseen if inside something. In dangers(), only: i = it is after raider i alone.
+//   pace() = what the player's running is multiplied by, hang(i) = { y, inside } for a raider who hangs in the air, unseen if inside something. In dangers(), only: i = it is after raider i alone. cross: true = a patch that only hurts who stands in it: teammates walk through it if there is no other way (steps.js); leave it out for what goes off or holds people. Hits of melee raiders count only near the enemy, and they run to one that is far off.
 // Holding the player: g.P.held = { to, why, y } = until then no running, no presses, no white hits; why = the red text (there is one without it), y = how high they hang. Deleting it lets them go, and they fall. A teammate: m.root = to.
 // Walking either of them somewhere (sayaad.js): hold them and move their x and z in tick(), with P.v or m.led as the speed and d growing by the steps. life(u) = the health of a boss, if they share it; stun(u, name, points) = true if that one stun, root or the like (immune: 1) works on u after all.
 // Parse mode (g.lucky, chosen on the opening screen): whatever picks a raider at random passes the player by, and what makes them do more damage takes them first (well-of-sorrow.js). So draw from g.targets() instead of living() for that (g.targets(r) if it hits everybody within r yards: then rather somebody that far from the player), and put !g.lucky before a chance meant for the player.
@@ -162,8 +162,8 @@ const BLAST = 10, POOL = 7.25 /* 5.8 in the logs; the player wanted them a quart
     }
 
     function dangers(t) {
-      const bad = []; for (const q of g.barrages) if (q.set && t < q.t) bad.push({ q, r: BLAST + 1.5, bad: q.bad, anyhow: q.moved }); else if (q.hit) bad.push({ q, r: POOL + .7, bad: [], anyhow: true });
-      for (const q of g.fans) if (q.set && !q.off && t < q.t) bad.push({ q, r: FAN + 1, bad: q.bad, anyhow: q.moved }); for (const q of g.calls) if (q.set && t < q.e) bad.push({ q, r: BEAM + 2.5, bad: q.bad, soft: t < q.s });
+      const bad = []; for (const q of g.barrages) if (q.set && t < q.t) bad.push({ q, r: BLAST + 1.5, bad: q.bad, anyhow: q.moved, dare: { at: q.t } }); else if (q.hit) bad.push({ q, r: POOL + .7, bad: [], anyhow: true, cross: true, dare: { soak: 515, ...(flawless && { every: 1, by: 'Shadow Pool', r: POOL }) } });
+      for (const q of g.fans) if (q.set && !q.off && t < q.t) bad.push({ q, r: FAN + 1, bad: q.bad, anyhow: q.moved, dare: { at: q.t } }); for (const q of g.calls) if (q.set && t < q.e) bad.push({ q, r: BEAM + 2.5, bad: q.bad, soft: t < q.s, dare: { at: q.s } });
       return bad;
     }
     // The platform has a rim; who isn't the player (l = where the log has them) may be past it if the log says so. And nobody walks through a statue.
@@ -173,7 +173,7 @@ const BLAST = 10, POOL = 7.25 /* 5.8 in the logs; the player wanted them a quart
       return [x, z];
     }
     // Teammates go round the traps, and one who lands on one all the same is held like the player.
-    const round = (t) => set(t + .8).map((q) => ({ q, r: 2.4, free: q.free || [] })), stepped = (m, t) => { if (flawless || m.fly || m.root > t) return; const q = set(t).find((q) => !(q.free && q.free.includes(m.i)) && near(m, q, 1.3)); if (q) snap(q, m, t); };
+    const round = (t) => [...new Set([...set(t), ...set(t + .8)])] /* those still up, and those about to come up */.map((q) => ({ q, r: 2.4, free: q.free || [] })), stepped = (m, t) => { if (flawless || m.fly || m.root > t) return; const q = set(t).find((q) => !(q.free && q.free.includes(m.i)) && near(m, q, 1.3)); if (q) snap(q, m, t); };
     return { reset, where, tick, dangers, round, stepped, keep, night, away: (t) => !!night(t), up: (u, t) => u.name !== 'Guardian Effigy' && t < gone, minor: (u) => u.name === 'Spirit of Vengeance', takes: (u) => (u === 0 && avatar && g.t > avatar.from && g.t < gone ? .01 : 1), drag: () => null,
       edge: (x, z) => { const c = Math.hypot(x - MX, z - MZ); return c > 42 ? [(x - MX) / c, (z - MZ) / c] : null; },
       ill: (i, t) => (i === me ? [] : (g.calls.some((q) => q.set && q.who === i && t < q.e) ? [1310753] : []).concat(night(t) ? [603] : [])), lit: (t) => new Set(g.calls.filter((q) => q.set && t < q.e).map((q) => q.who)),

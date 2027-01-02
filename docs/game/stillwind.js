@@ -135,7 +135,7 @@ const open = (x, z) => { let a = Math.atan2(-z, x); if (a > PI / 2) a -= 2 * PI;
       const l = [], n = needed(t), windy = L.winds.some((q) => t > q.s - 3 && t < q.e + .3);
       for (const q of g.shots) if (q.f !== undefined && t < q.e) for (const d of [7, 13, 20, 28]) l.push({ q: { x: q.o.x + Math.cos(q.f) * d, z: q.o.z - Math.sin(q.f) * d }, r: d * .58 + 1, bad: q.bad });
       for (const q of L.traps) if (t > q.t + .4 && q.up === undefined) l.push({ q, r: TRAP + 1, bad: n && n.q === q ? [n.by] : [], anyhow: true });
-      if (!windy) for (const q of ice(t)) for (const r of raid.keys()) if (/ranged|healer/.test(role(r)) && r !== me) l.push({ q, r: ICE + .7, bad: [], only: r });
+      if (!windy) for (const q of ice(t)) for (const r of raid.keys()) if (/ranged|healer/.test(role(r)) && r !== me) l.push({ q, r: ICE + .7, bad: [], only: r, cross: true });
       return l;
     }
     function keep(x, z, m) { const d = Math.hypot(x, z) || 1, cliff = open(x, z), max = cliff ? (m ? EDGE - m : 200) : L.field(Math.atan2(-z, x)) - 3 - m; return d > max ? [x * max / d, z * max / d] : [x, z]; }

@@ -11,11 +11,11 @@ const ask = (...what) => {
 };
 G.closePacks = () => { if (clerk) clerk.terminate(); clerk = null; };
 
-// The kept kills of a boss, newest first: [{ raid, key, at }]
+// The kept kills of a boss, newest first: [{ raid, key, at, name, guild }]. name = what the site's list of raids calls it: its own name or its zone's. Of a raid kept twice only one comes, the one with a name of its own first.
 G.kills = async (boss) => {
   const raids = await ask('raids'), packs = new Set(await ask('keys')), o = [];
-  for (const r of raids) if (packs.has('replays:' + r.id)) for (const [enc, at, kill] of r.pulls || []) if (+enc === boss.enc && kill) o.push({ raid: r.id, key: `${enc}:${at}`, at });
-  return o.sort((a, b) => b.at - a.at);
+  for (const r of raids) if (packs.has('replays:' + r.id)) for (const [enc, at, kill] of r.pulls || []) if (+enc === boss.enc && kill) o.push({ raid: r.id, key: `${enc}:${at}`, at, own: !!r.name, name: r.name || (r.zone || boss.raid).replace(/^The /, ''), guild: r.guild || '' });
+  return o.sort((a, b) => b.own - a.own).filter((k, i) => !o.slice(0, i).some((q) => Math.abs(q.at - k.at) < 60)).sort((a, b) => b.at - a.at);
 };
 G.keptPull = async (boss, k) => {
   const one = await ask('replay', k.raid, k.key);

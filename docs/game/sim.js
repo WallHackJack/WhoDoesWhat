@@ -9,7 +9,7 @@ const RUN = 7;
 G.sim = (plan, how) => {
   const F = R.fight, { units, raid, D } = F, me = plan.me, boss = units[0], flawless = how.mates === 'flawless', random = how.aims === 'random', lucky = !!how.lucky;
   const LEAD = G.boss.lead ?? 3, B = G.boss, first = B.first || 0, REACH = B.reach, baseActs = units.map((u) => u.acts.slice());
-  let b = null, s = null; // the boss's own side of the fight and the spec's, each from its file
+  let b = null, s = null, walk = null /* how the teammates get about: steps.js */; // the boss's own side of the fight and the spec's, each from its file
   const S = G.spec, START = Math.max(S.near || 6, B.start || 0) /* a big one can't be begun at from inside it */, powers = Object.entries(S.powers);
   const g = { plan, how, F, me, hears: [], mender: S.role === 'healer' }, hear = (kind, o) => { for (const f of g.hears) f(kind, o); }; // what grade.js and mark.js follow the player by
   // Something a boss put on the player, and bad luck, for awards.js; what `o` can say is in sonya.js.
@@ -22,19 +22,23 @@ G.sim = (plan, how) => {
   // Who has the boss, for every boss's file. With a tank to play that is tank.js' to say, else it is the log's first tank who lives.
   g.tank = null; g.tanks = () => raid.map((_, i) => i).filter((i) => raid[i].role === 'tank' && (i === me ? !g.P.dead : !g.mates[i].dead)); g.holder = (u) => (g.tank ? g.tank.holder(u) : g.threat ? g.threat.holder() : g.tanks()[0] ?? -1); g.base = (t, u = 0) => (g.tank ? g.tank.base(u, t) : F.at(units[u].g, t));
 
+  // The run in: the boss's own march(), or the one all others have (rollout.js); worked out at the first try, the same at each.
+  const rolls = LEAD >= 2 && G.rollout; let rolled = null;
   g.reset = () => {
     hitAt = 0; g.t = -LEAD; g.now = 0; g.over = null; g.floats = []; g.went = []; g.error = null; g.fx = []; g.dealt = units.map(() => 0); g.done = raid.map(() => 0); g.wounds = units.map(() => ({}));
     units.forEach((u, i) => { u.acts = baseActs[i].slice(); }); boss.dies = 1e9;
-    g.mates = raid.map((r, i) => { const p = b.whence ? b.whence(i, -LEAD) : F.at(r.g, 0); return { i, x: p.x, z: p.z, ox: 0, oz: 0, f: p.f, d: 0, v: 0, hp: 1, hurt: 0, dead: null, last: -9, next: 9, root: -99, fly: null, melee: r.role === 'tank' || r.role === 'melee' }; });
+    g.mates = raid.map((r, i) => { const p = b.whence && !rolled ? b.whence(i, -LEAD) : F.at(r.g, 0); return { i, x: p.x, z: p.z, ox: 0, oz: 0, f: p.f, d: 0, v: 0, hp: 1, hurt: 0, dead: null, last: -9, next: 9, root: -99, fly: null, melee: r.role === 'tank' || r.role === 'melee' }; });
     // the player starts where the one they stand in for did, but close enough to her to open right away
-    const w = F.at(raid[me].g, -1), o = F.at(units[first].g, 0); let dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz) || 1; dx *= START / d; dz *= START / d; let x = o.x + dx, z = o.z + dz; [x, z] = b.keep(x, z, 3.5); const w0 = b.march && b.march(-LEAD); if (w0) ({ x, z } = w0);
+    const w = F.at(raid[me].g, -1), o = F.at(units[first].g, 0); let dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz) || 1; dx *= START / d; dz *= START / d; let x = o.x + dx, z = o.z + dz; [x, z] = b.keep(x, z, 3.5); const w0 = b.march && !rolled && b.march(-LEAD); if (w0) ({ x, z } = w0);
     g.P = { x, z, y: 0, vy: 0, f: w0 ? w0.f : Math.atan2(-(o.z - z), o.x - x), d: 0, v: 0, hp: S.hp, max: S.hp, combo: 0, comboOn: -1, buffs: {}, ills: {}, cds: {}, gcd: -99, stealth: false, hidden: 0, foe: first, auto: false, mh: 0, oh: 0, last: -9, used: {}, pushed: null, safe: -99, root: -99, dead: null, air: false };
     g.P.sure = g.P.helped = !!g.surely; // Always Crit stays on from one try to the next (boot.js)
     // Combo points belong to one enemy (combo of them on units[comboOn]): on any other one there are none, and they are gone only once something makes a point there. P.points = those on the target.
     Object.defineProperty(g.P, 'points', { get() { return this.comboOn === this.foe ? this.combo : 0; }, set(n) { if (n || this.comboOn === this.foe) { this.combo = n; this.comboOn = this.foe; } } });
     for (const [k, q] of powers) g.P[k] = q.start; if (s.reset) s.reset(g.P);
     for (const u of units) if (u.live) Object.assign(u, { from: 1e9, dies: 1e9, show: [1e9, 1e9], acts: [], spot: null });
-    if (g.tank) g.tank.reset(); b.reset(); g.queued = null; g.shake = null; g.boss = bossAt(b.march ? -LEAD : -1); hear(b.again && b.again() ? 'again' : 'reset');
+    if (g.tank) g.tank.reset(); dare.reset(); b.reset();
+    if (rolls && (rolled || !b.march)) { if (!rolled) { rolled = G.rollout(g, b, LEAD, first, { x, z }); b.march = rolled.march; b.whence = rolled.whence; } Object.assign(g.P, rolled.march(-LEAD)); for (const m of g.mates) { const p = rolled.whence(m.i, -LEAD); m.x = p.x; m.z = p.z; m.f = p.f; } g.P.y = G.ground(g.P.x, g.P.z); }
+    g.queued = null; g.shake = null; g.boss = bossAt(b.march ? -LEAD : -1); hear(b.again && b.again() ? 'again' : 'reset');
   };
 
   // ---- where the boss is ----
@@ -149,7 +153,7 @@ G.sim = (plan, how) => {
   const clumsy = (q, n) => (random ? living().filter((i) => i !== me && raid[i].role !== 'tank').sort((a, b) => Math.hypot(g.mates[a].x - q.x, g.mates[a].z - q.z) - Math.hypot(g.mates[b].x - q.x, g.mates[b].z - q.z)).slice(0, n) : q.bad);
 
   function mechanics(t) {
-    const P = g.P; b.tick(t); if (g.tank) g.tank.tick(t, g.dt);
+    const P = g.P; b.tick(t); if (g.tank) g.tank.tick(t, g.dt); dare.tick(t);
     for (const k in P.ills) { const q = P.ills[k]; if (!q) continue; /* all of them go when one of them kills */ if (t >= q.to) delete P.ills[k]; else if (q.next && t >= q.next) { q.next += q.every || 3; wound(q.n * roll(), k, false, true); } }
   }
 
@@ -157,31 +161,23 @@ G.sim = (plan, how) => {
   // ---- the others: the log's way, but out of what is bad if they know better ----
   function teammates(t, dt) {
     const won = g.over === 'won', bad = won ? [] : b.dangers(t); // [{ q: a place, or from(x, z) => the nearest point of something long, r: how near is bad, bad: who stays in it all the same, soft, anyhow: also out of it in a fight with the log's mistakes }]
-    const calm = flawless || random, heed = calm ? bad : bad.filter((h) => h.anyhow), round = b.round && !won ? b.round(t) : []; // round: small things to walk round, [{ q, r, free: who walks over it }]
+    const calm = flawless || random, must = calm ? bad : bad.filter((h) => h.anyhow), round = b.round && !won ? b.round(t) : []; // round: small things to walk round, [{ q, r, free: who walks over it }]
     for (const m of g.mates) {
-      const i = m.i; if (i === me) continue; let l = b.whence && t < 0 ? b.whence(i, t) : b.seat ? b.seat(i, t) : F.at(raid[i].g, t); if (g.tank) l = g.tank.place(i, l, t, dt); if (s.health) { /* they live or die by their healers */ } else if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead && !m.dead.kept) m.dead = null; // kept: the boss's file says so, whatever the log does
+      const i = m.i; if (i === me) continue; const heed = must.filter((h) => !h.dare || !dare.bears(i, h, t)); /* nerve.js */ let l = b.whence && t < 0 ? b.whence(i, t) : b.seat ? b.seat(i, rolled ? rolled.log(i, t) : t) : F.at(raid[i].g, rolled ? rolled.log(i, t) : t); if (g.tank) l = g.tank.place(i, l, t, dt); if (!won) l = dare.place(i, l, t, dt); if (s.health) { /* they live or die by their healers */ } else if (!flawless && !random && F.down(i, t)) { if (!m.dead) m.dead = { t }; } else if (!random && m.dead && !m.dead.kept) m.dead = null; // kept: the boss's file says so, whatever the log does
       if (m.dead) { m.v = 0; continue; }
-      if (m.root > t) { m.v = m.led || 0; /* the boss's file walks them */ m.ox = m.x - l.x; m.oz = m.z - l.z; m.hp = cl((flawless || random ? .55 + .45 * (F.down(i, t) ? 1 : l.h) : l.h) - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp); continue; }
-      if (m.fly) { if (t < m.fly.t + 1.2) { m.ox += m.fly.x * dt; m.oz += m.fly.z * dt; } else m.fly = null; }
-      let x = l.x, z = l.z, wx = 0, wz = 0, run = false; if (m.lure && (t > m.lure.to || m.lure.q.shut)) m.lure = null; if (m.lure) { m.ox = m.x - l.x; m.oz = m.z - l.z; } /* on an errand they go from where they are: the log's place may be running the other way */ const cx = l.x + m.ox, cz = l.z + m.oz;
-      if (m.lure) { wx = m.lure.q.x - cx; wz = m.lure.q.z - cz; run = true; }
-      else for (const h of heed) { if (h.only !== undefined && h.only !== i) continue; const q = h.from ? h.from(cx, cz) : h.q; let dx = cx - q.x, dz = cz - q.z, d = Math.hypot(dx, dz); if (d < .1) { dx = Math.cos(i * 2.4); dz = Math.sin(i * 2.4); d = 1; } if (h.bad.includes(i)) { if (d > h.r * .45 && d < 40) { wx -= dx / d; wz -= dz / d; run = true; } } else if (d < h.r) { const e = b.edge(cx, cz); if (e) { dx -= e[0] * d * 1.2; dz -= e[1] * d * 1.2; d = Math.hypot(dx, dz) || 1; } wx += dx / d; wz += dz / d; run = true; } }
-      if (run) { const n = Math.hypot(wx, wz) || 1; const v = m.lure && m.lure.v || 8; m.ox += wx / n * v * dt; m.oz += wz / n * v * dt; }
-      else if (!m.fly && (m.ox || m.oz)) { const o = Math.hypot(m.ox, m.oz), k = Math.max(0, 1 - 5 * dt / (o || 1)), nx = l.x + m.ox * k, nz = l.z + m.oz * k; if (!heed.some((h) => { if (h.bad.includes(i) || h.only !== undefined && h.only !== i) return false; const q = h.from ? h.from(nx, nz) : h.q; return Math.hypot(nx - q.x, nz - q.z) < h.r + .3; })) { m.ox *= k; m.oz *= k; } }
-      if (m.ox || m.oz) {
-        if (!m.fly) for (const h of round) if (!(m.lure && m.lure.q === h.q) && !h.free.includes(i)) { const dx = l.x + m.ox - h.q.x, dz = l.z + m.oz - h.q.z, d = Math.hypot(dx, dz) || .01; if (d < h.r) { const k = Math.min(h.r - d, 14 * dt), s = d < h.r - .1 ? 5 * dt : 0; m.ox += dx / d * k - dz / d * s; m.oz += dz / d * k + dx / d * s; } }
-        x = l.x + m.ox; z = l.z + m.oz; const [X, Z] = b.keep(x, z, 1.5, l); if (X !== x || Z !== z) { x = X; z = Z; m.ox = x - l.x; m.oz = z - l.z; }
-      }
-      const step = Math.hypot(x - m.x, z - m.z), v = step / (dt || 1e-3); m.v = lerp(m.v, Math.min(v, 14), Math.min(1, dt * 12)); m.d += Math.min(step, 1);
-      const face = m.v > 2.5 && step > .001 ? Math.atan2(-(z - m.z), x - m.x) : l.f; m.f = R.turn(m.f, face, Math.min(1, dt * 12)); m.x = x; m.z = z;
+      if (m.root > t) { m.v = m.led || 0; /* the boss's file walks them */ m.wx = m.x; m.wz = m.z; m.still = false; m.seat = null; m.ox = m.x - l.x; m.oz = m.z - l.z; m.hp = cl((flawless || random ? .55 + .45 * (F.down(i, t) ? 1 : l.h) : l.h) - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp); continue; }
+      if (t < 0 && b.whence) { const step = Math.hypot(l.x - m.x, l.z - m.z); m.v = lerp(m.v, step / (dt || 1e-3), Math.min(1, dt * 12)); m.d += Math.min(step, 1); m.x = m.wx = l.x; m.z = m.wz = l.z; m.f = R.turn(m.f, l.f, Math.min(1, dt * 12)); } /* the run in: just where it has them */ else walk.go(m, l, t, dt, heed, round, won);
       if (b.stepped && !won) b.stepped(m, t);
       m.hp = calm ? cl((.55 + .45 * (F.down(i, t) ? 1 : l.h)) - m.hurt) : cl(l.h - m.hurt); if (s.health) m.hp = s.health(m, t, dt, m.hp);
     }
     // what they do to the enemies, as in the log
-    const l = plan.hits; for (; hitAt < l.length && l[hitAt][0] <= t; hitAt++) { const h = l[hitAt], m = g.mates[h[1]]; if (m.dead) continue; const w = units[h[7]], to = h.on = b.aims ? b.aims(h[1], w, t) : w.live && !g.up(w) ? 0 : h[7]; if (to < 0) continue; harmed(to, h[2]); if (g.tank) g.tank.theirs(h[1], to, h[2]); g.done[h[1]] += h[2]; if (!(h[4] & 2)) { m.last = h[0]; const u = units[to]; if (!m.melee && F.here(u, t)) g.fx.push({ kind: 'bolt', t: h[0], i: h[1], u: to }); } }
-    for (const m of g.mates) m.next = 9; for (let k = hitAt; k < l.length && l[k][0] < t + .4; k++) if (!(l[k][4] & 2)) { const m = g.mates[l[k][1]]; m.next = Math.min(m.next, l[k][0] - t); }
+    const l = plan.hits; for (; hitAt < l.length && l[hitAt][0] <= t; hitAt++) { const h = l[hitAt], m = g.mates[h[1]]; if (m.dead) continue; const w = units[h[7]]; let to = h.on = b.aims ? b.aims(h[1], w, t) : w.live && !g.up(w) ? 0 : h[7]; if (to >= 0 && m.melee && !(h[4] & 2)) { to = h.on = walk.aim(m, to, t); m.off = to < 0; } /* no weapon reaches that far: a pause */ if (to < 0) { if (m.off) m.owed = (m.owed || 0) + h[2]; continue; } let n = h[2]; if (m.owed > 0 && !(h[4] & 2)) { /* what a pause cost comes back bit by bit: the percentile they play at (level.js) is a real raider's, who had to run as well */ const more = Math.min(m.owed, Math.round(n * .4)); m.owed -= more; n += more; } harmed(to, n); if (g.tank) g.tank.theirs(h[1], to, n); g.done[h[1]] += n; if (!(h[4] & 2)) { m.last = h[0]; const u = units[to]; if (!m.melee && F.here(u, t)) g.fx.push({ kind: 'bolt', t: h[0], i: h[1], u: to }); } }
+    for (const m of g.mates) m.next = 9; for (let k = hitAt; k < l.length && l[k][0] < t + .4; k++) if (!(l[k][4] & 2)) { const m = g.mates[l[k][1]]; if (!m.off || m.on >= 0 && walk.near(m, m.on)) m.next = Math.min(m.next, l[k][0] - t); }
     g.fx = g.fx.filter((q) => t - q.t < .5);
   }
+
+  // A blow of theirs that isn't in the log
+  g.swing = (i, u, n) => { const m = g.mates[i], t = g.t; harmed(u, n); if (g.tank) g.tank.theirs(i, u, n); g.done[i] += n; m.last = t; if (m.owed > 0) m.owed = Math.max(0, m.owed - n); /* it makes up for a pause, it doesn't come on top */ if (!m.melee) g.fx.push({ kind: 'bolt', t, i, u }); };
 
   // ---- the player ----
   function player(dt, keys) {
@@ -226,13 +222,14 @@ G.sim = (plan, how) => {
   };
   // What she is casting: { name, from, to, color }
   g.cast = () => { const t = g.t, on = B.pair && units[g.P.foe] ? g.P.foe : 0, l = [...b.casts(t).filter((q) => (q.unit || 0) === on), ...F.casts.filter((q) => q.unit === on)].find((q) => t >= q.from && t < q.to && q.to - q.from > .25); return l && !g.over ? { ...l, color: B.colors[l.name] || '#8a5cff' } : null; };
-  b = B.sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, roll, any, off, alive, flawless, random });
+  b = B.sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, roll, any, off, alive, flawless, random }); walk = G.steps(g, b, { units, raid, F });
   Object.assign(g, { deal, miss, roll, facing, behind, near, keep: (x, z, m = 0) => b.keep(x, z, m) });
   g.halt = (t) => !!(b.busy && b.busy(t)); // the healers can't heal just now
   g.resting = (t) => !!(b.resting && b.resting(t)); // the boss isn't swinging just now
   const hands = { wound, deal, miss, roll, tell, near, living, pos, any, clamp: cl, units, raid, me, plan, flawless, random }; s = S.sim(g, hands);
   if (!g.castTime) { if (s.look) s.look = s.look.bind(s); s = G.caster(g, hands, s); } s = G.bombs(g, hands, s); /* dynamite has a cast time for everybody */ if (!g.H) s = G.healing(g, hands, s, true);
   if (S.role === 'tank') g.tank = G.tank(g, b, s, { units, raid, me, calm: flawless, F, wound, tell, living, hear, reach: REACH });
+  const dare = G.nerve(g, { raid, me, units, boss: b, roll, wide: REACH });
   Object.assign(g, { hang: b.hang, ill: b.ill, lit: b.lit, minor: b.minor, spec: s }); g.reset(); return g;
 };
 })(globalThis.GAME);

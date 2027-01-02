@@ -97,8 +97,8 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
       if (g.smashes.some((q) => q.hit && near(P, q, SMASH))) { const w = P.ills.Snowdrift || (P.ills.Snowdrift = { from: t, next: t + 2, every: 2, n: 1200, art: 12579, bare: true }); w.to = t + .08; }
     }
     function dangers(t) {
-      const l = []; for (const q of g.tosses) if (q.out && !q.hit) l.push({ q, r: BLAST + 1.5, bad: q.bad });
-      for (const q of g.smashes) if (q.hit) l.push({ q, r: SMASH + 1, bad: [] }); else { const s = g.squalls.find((w) => w.t < q.t && w.t > q.t - 13); if (s && t >= s.t) l.push({ q: g.boss, r: lerp(5, SMASH + 2, cl((t - s.t) / 8.5)), bad: flawless ? [] : q.bad }); }
+      const l = []; for (const q of g.tosses) if (q.out && !q.hit) l.push({ q, r: BLAST + 1.5, bad: q.bad, dare: { at: q.land, n: 3535, by: 'Snowlder Toss', r: BLAST, far: 9 } });
+      for (const q of g.smashes) if (q.hit) l.push({ q, r: SMASH + 1, bad: [], cross: true }); else { const s = g.squalls.find((w) => w.t < q.t && w.t > q.t - 13); if (s && t >= s.t) l.push({ q: g.boss, r: lerp(5, SMASH + 2, cl((t - s.t) / 8.5)), bad: flawless ? [] : q.bad, dare: { key: q, at: q.t, n: 2977, by: 'Furious Smash', r: SMASH } }); }
       return l;
     }
     function keep(x, z, m) {
@@ -108,7 +108,9 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     // Frigid Squall drags whoever is near towards him: less against somebody who runs (in the logs the best runs gain 3.4 yards a second), and not at all in a jump.
     // That last is how it plays in the game; one raider in the logs kept gaining 4 to 6 yards a second, which running alone can't do.
     const drag = (t) => { const s = squall(t), P = g.P, b = g.boss, d = dist(P, b), k = P.v > 1 ? AGAINST : DRAG; return s && !P.air && d < PULL && d > 1.5 ? [(b.x - P.x) / d * k, (b.z - P.z) / d * k] : null; };
-    return { reset, where, tick, dangers, keep, drag, holds: (u, t) => !!squall(t), away: () => false, up: () => false, minor: () => false, busy: (t) => g.squalls.some((q) => t > q.t + 1 && t < q.e + 1.2), /* healers run from the Squall too, and nobody casts while running */ takes: () => 1, won: () => { g.tosses = g.tosses.filter((q) => q.hit); g.spikes = g.spikes.filter((c) => c.up); /* no boulder or stalagmite of his lands any more */ }, lit: () => new Set(),
+    // In the log all of them run as the Squall begins. Who dares stays at him, and runs for the Smash.
+    const stay = (t) => { const s = squall(t) || g.squalls.find((w) => t >= w.t && t < w.t + 12), q = s && g.smashes.find((w) => w.t > s.t && w.t < s.t + 14); return q && t < q.t ? { key: q, from: s.t, at: q.t, r: SMASH, n: 2977, by: 'Furious Smash', drag: t < s.e ? DRAG : 0, bad: flawless ? [] : q.bad } : null; };
+    return { reset, where, tick, dangers, stay, keep, drag, holds: (u, t) => !!squall(t), away: () => false, up: () => false, minor: () => false, busy: (t) => g.squalls.some((q) => t > q.t + 1 && t < q.e + 1.2), /* healers run from the Squall too, and nobody casts while running */ takes: () => 1, won: () => { g.tosses = g.tosses.filter((q) => q.hit); g.spikes = g.spikes.filter((c) => c.up); /* no boulder or stalagmite of his lands any more */ }, lit: () => new Set(),
       edge: (x, z) => { const d = Math.hypot(x, z); return d > den(x, z) - 9 || z < NORTH + 6 ? [x / d, z / d] : null; },
       ill: (i, t) => { if (i === me) return []; const m = g.mates[i], l = []; if (g.smashes.some((q) => q.hit && near(m, q, SMASH))) l.push(12579); if (squall(t) && near(m, g.boss, PULL)) l.push(1279949); if (raid[i].role === 'tank') l.push(1302609); return l; },
       casts: () => g.tosses.map((q) => ({ name: 'Snowlder Toss', from: q.t - 1.5, to: q.t })) };
