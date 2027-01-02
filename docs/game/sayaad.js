@@ -59,7 +59,7 @@ const STOPS = { 'Kidney Shot': (p) => 1 + p, 'Cheap Shot': 4, 'Gouge': 4, 'Blind
     plan.hurt = plan.hurt.filter((h) => OWN.test(name(h)) && (h[5] === 0 || h[5] === 1)); // not what the raid did to its own while they were charmed
     D.units = P.units.map((u, i) => (i < 2 ? { ...u, from: -99, to: LEN + MORE, died: false, at: again(u.at, true) } : { ...u, name: 'left out', hide: true })); for (let i = 0; i < 2; i++) D.units.push({ live: true, name: 'Charmed', max: 8000 });
     // one health for both
-    plan.total = plan.pool[0] + plan.pool[1]; plan.pool[0] = plan.pool[1] = plan.total; D.units[0].max = D.units[1].max = plan.total; plan.made = P.raid.every((r) => r.made);
+    plan.total = plan.pool[0] + plan.pool[1]; plan.pool[0] = plan.pool[1] = plan.total; D.units[0].max = D.units[1].max = Math.round(plan.total / G.stout(P)) /* pull.js raises it again */; plan.made = P.raid.every((r) => r.made);
     const rows = (n, each) => { const l = P.auras.filter((a) => a[1] === n && a[0] >= 0 && a[2] < LEN - 1).sort((a, b) => a[2] - b[2]).map((a) => ({ t: a[2], to: a[3], who: a[0], u: -1 - a[5] === 1 ? 1 : 0 })), last = l.length ? l[l.length - 1].t : n === 'Out With a Bang' ? 15.8 - each : 25.6 - each; for (let t = last + each; t < LEN + MORE; t += each) l.push({ t, who: -1, u: 0 }, { t, who: -1, u: 1 }); return l; };
     plan.bangs = rows('Out With a Bang', BANG); plan.charms = rows('Primal Attraction', CHARM); for (const q of plan.charms) q.bad = wrong.some((h) => name(h) === 'Heartbreak' && h[1] === q.who && Math.abs(h[0] - q.to) < 1.5);
     // The log counts the health they had while charmed as their own
