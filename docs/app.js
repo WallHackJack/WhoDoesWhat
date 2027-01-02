@@ -315,8 +315,6 @@ WDW.toTop = function () {
   const past = $('results').getBoundingClientRect().top - $('bar').offsetHeight;
   if (past < 0) scrollBy(0, past);
 };
-const SAVES_RAID = $('save').querySelector('small').textContent;
-const SAVES_TOTALS = "Every raid's full report in one file, to send or upload to Discord. Take them all, or a month's. Raids you only have from Warcraft Logs go in as a name and a link.";
 for (const list of document.querySelectorAll('.drop')) {
   const button = document.querySelector(`[popovertarget=${list.id}]`);
   // Under its button, but never past the edge of the window.
@@ -325,13 +323,7 @@ for (const list of document.querySelectorAll('.drop')) {
     if (e.newState !== 'open') return;
     // What was copied or saved last may be another page by now.
     if (list.id === 'exports') label('copy', 'Export to addon');
-    if (list.id === 'exports') {
-      $('save').querySelector('small').textContent = totalsOpen() ? SAVES_TOTALS : SAVES_RAID;
-      const own = totalsOpen() && WDW.totalsGuild() && WDW.wasGiven() ? WDW.ownRaids(WDW.totalsGuild()).length : 0;
-      $('save-own').hidden = !own;
-      $('save-own').querySelector('small').textContent = `${own === 1 ? 'The raid' : `The ${own} raids`} from your own logs that ${own === 1 ? "wasn't" : "weren't"} in the guild file you were given. A small file to send back.`;
-    }
-    const wide = document.documentElement.clientWidth, at = button.getBoundingClientRect();
+    const wide = document.documentElement.clientWidth, at = (totalsOpen() && list.id === 'exports' && $('use-prices') || button).getBoundingClientRect(); // the guild's page has the prices at its consumes
     list.style.left = Math.max(8, Math.min(at.left, wide - list.offsetWidth - 8)) + 'px';
     list.style.top = at.bottom + 6 + 'px';
     list.style.maxHeight = `calc(100dvh - ${at.bottom + 16}px)`;
@@ -358,8 +350,10 @@ $('mass-import').addEventListener('click', () => $('many').click());
 $('new').addEventListener('click', () => {
   importing(!document.body.classList.contains('importing'));
   say('');
-  scrollTo(0, 0);
+  // On the guild's page they are under its name.
+  if (totalsOpen() && document.body.classList.contains('importing')) $('sources').scrollIntoView({ block: 'center' }); else scrollTo(0, 0);
 });
+$('close-sources').addEventListener('click', () => $('new').click());
 
 // Brings the report up once there is one: Tempo first, unless it holds only the consumes. The
 // same log counted differently stays on the tab it was on.

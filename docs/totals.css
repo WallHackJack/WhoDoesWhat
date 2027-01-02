@@ -1,5 +1,5 @@
 /* The guild totals (totals.js), in place of a raid under the same bar. */
-.whole #results, body:not(.whole.loaded) #guild { display: none; }
+.whole #results, body:not(.whole.loaded) :is(#guild, #guild-top) { display: none; }
 body:not(.whole) #whole-tabs, .whole #tabs, .whole #switch, .whole #counts, .whole #from, .whole #copy, .whole .bar-raid, .whole #back { display: none; }
 /* Under the guild's tab in the header: past the site's name and the gap. */
 .whole #whole-tabs { margin-left: 230px; }
@@ -103,6 +103,7 @@ body:not(.whole) #whole-tabs, .whole #tabs, .whole #switch, .whole #counts, .who
 .asking-not { margin: 10px 0 0; }
 .asking p { flex: 1; margin: 0; }
 #guild-raids .kept-top { margin: 14px 0 0; padding: 0; }
+#guild-raids .kept-top .adds { margin: 0 auto 0 0; }
 .asking button { flex: none; margin: 0; }
 #wanted-ask { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-top: 12px; }
 #wanted-ask[hidden] { display: none; }

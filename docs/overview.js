@@ -8,6 +8,8 @@ const { el } = WDW;
 const NEWEST = 6;
 const button = (className, text, act) => { const b = el('button', className, text); b.type = 'button'; b.addEventListener('click', act); return b; };
 
+const press = (id) => document.getElementById(id).click();
+
 // The name over everything. `names` is the heading with the guild's name, `figures` [[class, number, name]], `raids` [{ raid, sums }].
 WDW.guildTop = function (names, title, raids, figures) {
   const h2 = el('h2', '', title), words = title.split(/\s+/);
@@ -15,7 +17,9 @@ WDW.guildTop = function (names, title, raids, figures) {
   h2.style.setProperty('--letters', Math.max(8, title.length > 18 ? Math.max(Math.ceil(title.length * 0.6), ...words.map((w) => w.length)) : title.length));
   names.prepend(h2);
   const top = el('div', 'hero', names, ...(figures.length ? [el('dl', 'hero-sums', ...figures.map(([name, n, text]) => el('div', name, el('dt', '', text), el('dd', '', n.toLocaleString()))))] : []));
-  if (raids.length) top.append(el('div', 'hero-share', button('', 'Share with guild', () => document.getElementById('save').click()), el('small', '', 'One file with all your raids in it')));
+  // For who was given a guild file: what only they have, to send back.
+  const own = raids.length && WDW.totalsGuild() && WDW.wasGiven() ? WDW.ownRaids(WDW.totalsGuild()).length : 0;
+  if (raids.length) top.append(el('div', 'hero-share', button('', 'Share with guild', () => press('save')), ...(own ? [button('plainly', own === 1 ? 'Send back the raid you added' : `Send back the ${own} raids you added`, () => press('save-own'))] : [el('small', '', 'One file with all your raids in it')])));
   top.append(WDW.guildFights(top, raids));
   return top;
 };
@@ -30,7 +34,7 @@ WDW.overview = function (raids, needs) {
   const newest = [...raids, ...needs.map((raid) => ({ raid }))].sort((a, b) => b.raid.at - a.raid.at).slice(0, NEWEST);
   waiting = { list, newest, week, raids };
   WDW.raidRows(list, newest, false);
-  return [WDW.section('Recent raids', '', list, ...(count > NEWEST ? [button('quiet', `All ${count} raids`, () => document.getElementById('whole-raids').click())] : [])), week];
+  return [WDW.section('Recent raids', '', list, el('div', 'newest-more', ...(count > NEWEST ? [button('quiet', `All ${count} raids`, () => press('whole-raids'))] : []), WDW.addRaidsButton())), week];
 };
 WDW.showOverview = async function () {
   if (!waiting) return;
