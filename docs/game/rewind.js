@@ -24,7 +24,7 @@ G.rewind = (g, also) => {
   const more = (a) => { const b = new a.constructor(a.length * 2); b.set(a); return b; };
 
   const mark = document.createElement('div'), hint = document.createElement('small'); hint.textContent = 'Press anything to go on'; mark.append('', hint); mark.id = 'rewound'; mark.setAttribute('role', 'status'); document.getElementById('hud').append(mark);
-  const start = () => { if (waiting) { waiting = false; mark.className = 'off'; } };
+  const start = (quiet) => { if (waiting) { waiting = false; mark.className = quiet === true ? '' : 'off'; } };
   g.reset = () => { if (inside) return reset(); const s = seed = chance() * 4294967296 | 0; n = 0; dts = new Float64Array(8192); ts = new Float32Array(8192); ks = new Uint8Array(8192); cams = new Float32Array(16384); notes = [[0, 'seed', s]]; hovered = undefined; back = 0; waiting = over = false; want = null; mark.className = ''; run(reset); seenNow(); };
   g.step = (dt, keys) => {
     if (inside) return step(dt, keys); if (over) return; if (want && g.why(G.ABILITIES[want[0]], want[1]) !== ' ') g.press(...want); sync(); if (n === dts.length) { dts = more(dts); ts = more(ts); ks = more(ks); cams = more(cams); }
