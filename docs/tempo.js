@@ -1836,7 +1836,7 @@ function numbered(parts) {
   }
 }
 WDW.raiderReport = function (result, who, kit, wide) {
-  const { detail } = result.pulls[0], sheet = WDW.sheetsFor(result.classes[who], result.specs[who])[0];
+  const { detail } = result.pulls[0], sheet = WDW.sheetFor(result.classes[who], result.specs[who]);
   WDW.lend(result); shown = result; fight = 0; unread = new Set(); kits = { [who]: kit }; rail = wide; played = new Map([[who, result.specs[who]]]);
   WDW.markCuts(result.pulls);
   const grade = WDW.grade(sheet, detail, who, kit), parts = raiderFight({ who, sheet, pulls: [grade] }, 0);

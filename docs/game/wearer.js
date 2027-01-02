@@ -15,6 +15,7 @@ const SPECS = {
   Protection: { kind: 'swing', str: 2, crit: 20, rest: 1484, p: 351, c: 5.51, w: 638.1, hit: 6.52, haste: 0, bis: 1.23 },
   Subtlety: { kind: 'swing', str: 1, agi: 1, crit: 29, two: 1, rest: 1504, p: 447.8, c: 11.4, w: 692.7, hit: 8.5, haste: 0, bis: 1.13 },
   Feral: { kind: 'claw', str: 2, agi: 1, crit: 20, rest: 1762, p: 512.82, c: 12.45, w: 770, hit: 3.53, haste: 0, bis: 1.18 },
+  Guardian: { kind: 'claw', str: 2, crit: 20, rest: 1276, p: 284, c: 5.9, w: 770, hit: 2.5, haste: 0, bis: 1.2 }, // one raider's gear; bis is a guess
   Balance: { kind: 'spell', of: ['arc', 'nat'], part: .5, rest: 238, p: 428.68, c: 7.98, w: 400, hit: 5.89, haste: 0.89, bis: 1.1 },
   Restoration: { kind: 'heal', rest: 0, p: 485.16, c: 2.99, w: 800, hit: 0.08, haste: 0.01, bis: 1.26 },
   Arcane: { kind: 'spell', of: ['arc'], full: 1, rest: 254, p: 351.82, c: 5.34, w: 380, hit: 6.8, haste: 0, bis: 1.2 },

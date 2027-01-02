@@ -14,7 +14,7 @@
 // } and in sim(): led(t) = false while he goes the log's way though he is up. holds(u, t) = true while he stands and stares (casts() do that by themselves).
 // What a boss's file calls: g.base(t) instead of F.at(boss.g, t) = where he stands without his own moves. g.holder(u) = who has enemy u. g.tanks() = the living tanks, the player too. g.tank = null, or
 //   swap(u, i) = tank i takes u over now (a debuff), hit(u, n, name, { magic, sure }) = a hit on the tank before armor that can be dodged, parried and blocked, free(i, n) = a hit on a raider who shouldn't have him, sweep(name, angle, yards, share) = what his cone in front takes off everybody else in it, burn(i, share, name) = the same for one, lose(u) = whoever has him loses all threat, taunted(u, t) = the last taunt of the player on u.
-// What the spec gives back in sim() for it: table() = { miss, dodge, parry, block, crit, crush }, met(how, u) = what became of a swing, armor = what is left of a hit after it, value = what a block takes off, threat() = what all threat is multiplied by.
+// What the spec gives back in sim() for it: table() = { miss, dodge, parry, block, crit, crush }, met(how, u) = what became of a swing, armor = what is left of a hit after it, value = what a block takes off, threat() = what all threat is multiplied by, tended = how many times as much healing as a warrior with a shield gets (1).
 (function (G) {
 'use strict';
 const PULL = { melee: 1.1, ranged: 1.3, healer: 1.3, tank: 1.1 }, WALK = 8.5, THEIRS = .75, TANKS = 2.4;
@@ -97,7 +97,7 @@ G.tank = (g, b, s, { units, raid, me, F, wound, tell, living, hear, reach }) => 
   // ---- his swings ----
   T.hit = (u, n, name, o = {}) => {
     const c = s.table(u), front = g.facing(u), r = any(); let k = 0; const say = (word, how) => { tell({ me: true, word, name }); s.met(how, u); hear('met', { how, name, u }); return 0; };
-    if (g.P.dead || g.over) return 0; n *= .92 + any() * .16; if (on(u, 'demo')) n *= .8; if (b.soft && !o.magic) n *= b.soft(u); let soak = 0, big = false;
+    if (g.P.dead || g.over) return 0; n *= .92 + any() * .16; if (on(u, 'demo') || on(u, 'roar')) n *= .8; if (b.soft && !o.magic) n *= b.soft(u); let soak = 0, big = false;
     if (o.magic) { if (any() < .06) return say('Resist', 'miss'); }
     else if (!o.sure) {
       if (r < (k += c.miss)) return say('Miss', 'miss'); if (r < (k += c.dodge)) return say('Dodge', 'dodge'); if (front && r < (k += c.parry)) return say('Parry', 'parry'); if (front && r < (k += c.block)) { soak = s.value; s.met('block', u); hear('met', { how: 'block', name, u }); }
@@ -123,7 +123,7 @@ G.tank = (g, b, s, { units, raid, me, F, wound, tell, living, hear, reach }) => 
   const HEAL = { Priest: 'Greater Heal', Paladin: 'Flash of Light', Druid: 'Healing Touch', Shaman: 'Healing Wave' }, hard = Object.values(X.blows || {}).filter((q) => !q.own).reduce((n, q) => Math.max(n, q.n / q.every), 1000) + Object.values(X.slams || {}).reduce((n, q) => n + q.n * 2 / q.every, 0);
   const healers = mates.filter((i) => raid[i].role === 'healer'), RATE = 80 + hard * .17 * (X.heal || 1);
   const heals = (t, dt) => {
-    const P = g.P; pool = Math.min(7000, (t < 0 ? 7000 : pool) + RATE * (g.plan.tend || 1) * dt * (healers.length ? healers.filter(alive).length / healers.length : 0)); if (P.dead || t < 0) return; if (b.busy && b.busy(t)) return;
+    const P = g.P; pool = Math.min(7000, (t < 0 ? 7000 : pool) + RATE * (s.tended || 1) * (g.plan.tend || 1) * dt * (healers.length ? healers.filter(alive).length / healers.length : 0)); if (P.dead || t < 0) return; if (b.busy && b.busy(t)) return;
     for (const i of healers) {
       if (!alive(i) || g.mates[i].root > t || !casts[i] && (g.H.busy(i) || g.purse[i] < 1000)) continue; const low = P.hp / P.max; if (t < casts[i]) continue; if (casts[i] && low < .93) { const n = Math.min((low < .5 ? 2100 : 1100) * (.9 + any() * .2), Math.max(250, pool)); pool -= n; g.purse[i] -= n; g.H.heal(me, n, HEAL[raid[i].cls], { by: i }); casts[i] = 0; } if (!casts[i]) { if (P.hp / P.max < .93) casts[i] = t + ((low < .5 ? 1.5 : 2.4) + any() * .6) / (X.heal || 1), g.wait[i] = casts[i] + .1; else casts[i] = 0; } else casts[i] = 0;
     }
