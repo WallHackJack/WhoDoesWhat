@@ -17,6 +17,7 @@
 // Walking either of them somewhere (sayaad.js): hold them and move their x and z in tick(), with P.v or m.led as the speed and d growing by the steps. life(u) = the health of a boss, if they share it; stun(u, name, points) = true if that one stun, root or the like (immune: 1) works on u after all.
 // Parse mode (g.lucky, chosen on the opening screen): whatever picks a raider at random passes the player by, and what makes them do more damage takes them first (well-of-sorrow.js). So draw from g.targets() instead of living() for that (g.targets(r) if it hits everybody within r yards: then rather somebody that far from the player), and put !g.lucky before a chance meant for the player.
 //   What goes by where somebody stands (the nearest, the farthest, all in a circle) or hits everybody stays as it is.
+// The others' own mistakes (Mechanics: A few slips, Many slips): slips.js makes them out of dangers(), its top says what a boss's file has to mind.
 // What of it could be avoided, for the grade on the end card, is said in avoid.js.
 // What it tells the awards (awards.js): g.asked(name, { to }) when something is put on or aimed at the player that makes them move: a fixate, a beam, a knife fan, a boulder. If nothing of that name has hit them by g.t = to, they handled it: a point on the grade, and an award.
 //   by: [names] = other hits that count as getting it wrong (ticks of a bleed never do). ok: () => true, false or null (null = it came to nothing), asked at `to`, for what isn't about being hit. one: true = not again while one of that name is open.
