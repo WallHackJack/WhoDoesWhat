@@ -4,9 +4,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'self'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="caster.css?v=191">
-<link rel="stylesheet" href="healing.css?v=191">
-<link rel="stylesheet" href="game.css?v=191"><link rel="stylesheet" href="menu.css?v=191"><link rel="stylesheet" href="grade.css?v=191"><link rel="stylesheet" href="death.css?v=191"><link rel="stylesheet" href="guide.css?v=191"><link rel="stylesheet" href="import.css?v=191">
+<link rel="stylesheet" href="caster.css?v=192">
+<link rel="stylesheet" href="healing.css?v=192">
+<link rel="stylesheet" href="game.css?v=192"><link rel="stylesheet" href="menu.css?v=192"><link rel="stylesheet" href="grade.css?v=192"><link rel="stylesheet" href="death.css?v=192"><link rel="stylesheet" href="guide.css?v=192"><link rel="stylesheet" href="import.css?v=192">
 </head><body>
 <div id="stage">
 <canvas id="world"></canvas><canvas id="over" aria-hidden="true"></canvas>
@@ -21,7 +21,7 @@
 </div>
 <div id="shade" hidden><div id="card"></div></div>
 <div id="menu"><canvas id="scene" aria-hidden="true"></canvas><form id="setup" autocomplete="off">
-  <section id="boss"><div id="hero" role="group" aria-label="Your character"><button id="race-back" type="button" aria-label="Race before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="race" type="button" title="Show my character" aria-live="polite"></button><button id="race-on" type="button" aria-label="Next race"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="either" role="group" aria-label="Gender"><label><input type="radio" name="sex" value="M"><span>Male</span></label><label><input type="radio" name="sex" value="F"><span>Female</span></label></div></div><p id="place"></p><h2 id="title">Sonya Darkhallow</h2><div id="load" role="status" aria-label="Loading"><i></i></div><div id="over-bosses"><ul id="best" aria-label="Your records"></ul><label id="early" title="Bosses as they were before Blizzard's nerfs. Your records are kept apart"><input type="checkbox" name="early"><i></i>Pre-nerf</label></div><div id="bosses"></div></section>
+  <section id="boss"><div id="hero" role="group" aria-label="Your character"><button id="race-back" type="button" aria-label="Race before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b id="race" aria-live="polite"></b><button id="race-on" type="button" aria-label="Next race"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="either" role="group" aria-label="Gender"><label><input type="radio" name="sex" value="M"><span>Male</span></label><label><input type="radio" name="sex" value="F"><span>Female</span></label></div></div><p id="place"></p><h2 id="title">Sonya Darkhallow</h2><div id="load" role="status" aria-label="Loading"><i></i></div><div id="over-bosses"><ul id="best" aria-label="Your records"></ul><label id="early" title="Bosses as they were before Blizzard's nerfs. Your records are kept apart"><input type="checkbox" name="early"><i></i>Pre-nerf</label></div><div id="bosses"></div></section>
   <div id="panel">
     <section><h3 class="mine">Your spec <b id="chosen" aria-live="polite"></b><span class="two"><button id="bring" type="button" title="From the addon Myslot">Import my bars</button><button id="how" type="button">How to play it</button></span></h3><div id="specs"></div></section>
     <section><div class="crew"><h3 id="h-gear">Gear</h3><div class="either" role="group" aria-labelledby="h-gear"><label title="The best pieces that the top raiders of your spec wear"><input type="radio" name="gear" value="bis"><span>BiS</span></label><label title="Geared like the best tenth of your guild"><input type="radio" name="gear" value="top"><span>Guild 10%</span></label><label title="Geared like the average of your guild"><input type="radio" name="gear" value="guild"><span>Guild average</span></label><label title="About the damage that the raider of your spec did in the chosen log, if you play well. Healers get that raider's gear"><input type="radio" name="gear" value="log" checked><span>Spec in log</span></label></div></div><p id="worn" role="status" hidden></p></section>
@@ -40,5 +40,5 @@
 </form></div>
 <div id="corner"><button id="slow" type="button" title="Half speed. This fight sets no records. Click to turn it off" hidden>Slow motion</button><span id="version"></span><button id="full" type="button" title="Full screen" aria-label="Full screen"></button><button id="open" type="button" title="Menu" aria-label="Menu" hidden></button></div>
 </div>
-<script src="boot.js?v=191"></script>
+<script src="boot.js?v=192"></script>
 </body></html>
