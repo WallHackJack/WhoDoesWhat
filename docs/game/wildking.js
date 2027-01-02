@@ -183,7 +183,7 @@ const parts = () => REPLAY.fight.parts, size = (n) => Math.max(.4, Math.min(1, n
     }
     const keep = (x, z, m) => { const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz), max = RIM - 1 - m; return d > max ? [CX + dx * max / d, CZ + dz * max / d] : [x, z]; };
     const dangers = (t) => {
-      const l = []; if (slam && slam.x !== undefined) l.push({ q: slam, r: SLAMMED + 1.5, bad: slam.lazy || [], anyhow: true }); for (const q of L.pools) if (t > q.t - .7 && t < q.t + STAY) l.push({ q, r: WIDE + 1.3, bad: [], anyhow: true, cross: true });
+      const l = []; if (slam && slam.x !== undefined) l.push({ q: slam, r: SLAMMED + 1.5, bad: slam.lazy || [], anyhow: true, dare: { at: slam.t } }); for (const q of L.pools) if (t > q.t - .7 && t < q.t + STAY) l.push({ q, r: WIDE + 1.3, bad: [], anyhow: true, cross: true, dare: { at: q.t + 1.6 } }); /* it drains from two seconds on, and heals him */
       // before lightning strikes they step away from the player and the tank
       const near = sparks() - t; if (near > -.2 && near < 3.5) { const h = holder(); for (const i of living()) if (i !== me && i !== h && role(i) !== 'tank') for (const k of [me, h]) if (k >= 0 && !dead(k) && dist(pos(i), pos(k)) < HOP + 1.5) l.push({ q: pos(k), r: HOP + .8, bad: [], only: i }); }
       for (const u of stags) if (g.up(u) && u.prey >= 0) { l.push({ q: u.spot, r: BURST + 1.5, bad: [], anyhow: true }); if (u.prey !== me) l.push({ q: u.spot, r: 18, bad: [], only: u.prey, anyhow: true }); } return l;

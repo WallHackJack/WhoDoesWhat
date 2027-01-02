@@ -162,8 +162,8 @@ const BLAST = 10, POOL = 7.25 /* 5.8 in the logs; the player wanted them a quart
     }
 
     function dangers(t) {
-      const bad = []; for (const q of g.barrages) if (q.set && t < q.t) bad.push({ q, r: BLAST + 1.5, bad: q.bad, anyhow: q.moved }); else if (q.hit) bad.push({ q, r: POOL + .7, bad: [], anyhow: true, cross: true });
-      for (const q of g.fans) if (q.set && !q.off && t < q.t) bad.push({ q, r: FAN + 1, bad: q.bad, anyhow: q.moved }); for (const q of g.calls) if (q.set && t < q.e) bad.push({ q, r: BEAM + 2.5, bad: q.bad, soft: t < q.s });
+      const bad = []; for (const q of g.barrages) if (q.set && t < q.t) bad.push({ q, r: BLAST + 1.5, bad: q.bad, anyhow: q.moved, dare: { at: q.t } }); else if (q.hit) bad.push({ q, r: POOL + .7, bad: [], anyhow: true, cross: true, dare: { soak: 515, ...(flawless && { every: 1, by: 'Shadow Pool', r: POOL }) } });
+      for (const q of g.fans) if (q.set && !q.off && t < q.t) bad.push({ q, r: FAN + 1, bad: q.bad, anyhow: q.moved, dare: { at: q.t } }); for (const q of g.calls) if (q.set && t < q.e) bad.push({ q, r: BEAM + 2.5, bad: q.bad, soft: t < q.s, dare: { at: q.s } });
       return bad;
     }
     // The platform has a rim; who isn't the player (l = where the log has them) may be past it if the log says so. And nobody walks through a statue.

@@ -173,7 +173,7 @@ G.sim = (plan, how) => {
   }
 
   // A blow of theirs that isn't in the log
-  g.swing = (i, u, n) => { const m = g.mates[i], t = g.t; harmed(u, n); if (g.tank) g.tank.theirs(i, u, n); g.done[i] += n; m.last = t; if (!m.melee) g.fx.push({ kind: 'bolt', t, i, u }); };
+  g.swing = (i, u, n) => { const m = g.mates[i], t = g.t; harmed(u, n); if (g.tank) g.tank.theirs(i, u, n); g.done[i] += n; m.last = t; if (m.owed > 0) m.owed = Math.max(0, m.owed - n); /* it makes up for a pause, it doesn't come on top */ if (!m.melee) g.fx.push({ kind: 'bolt', t, i, u }); };
 
   // ---- the player ----
   function player(dt, keys) {

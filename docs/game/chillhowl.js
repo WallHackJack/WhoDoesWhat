@@ -97,8 +97,8 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
       if (g.smashes.some((q) => q.hit && near(P, q, SMASH))) { const w = P.ills.Snowdrift || (P.ills.Snowdrift = { from: t, next: t + 2, every: 2, n: 1200, art: 12579, bare: true }); w.to = t + .08; }
     }
     function dangers(t) {
-      const l = []; for (const q of g.tosses) if (q.out && !q.hit) l.push({ q, r: BLAST + 1.5, bad: q.bad });
-      for (const q of g.smashes) if (q.hit) l.push({ q, r: SMASH + 1, bad: [], cross: true }); else { const s = g.squalls.find((w) => w.t < q.t && w.t > q.t - 13); if (s && t >= s.t) l.push({ q: g.boss, r: lerp(5, SMASH + 2, cl((t - s.t) / 8.5)), bad: flawless ? [] : q.bad }); }
+      const l = []; for (const q of g.tosses) if (q.out && !q.hit) l.push({ q, r: BLAST + 1.5, bad: q.bad, dare: { at: q.land, n: 3535, by: 'Snowlder Toss', r: BLAST, far: 9 } });
+      for (const q of g.smashes) if (q.hit) l.push({ q, r: SMASH + 1, bad: [], cross: true }); else { const s = g.squalls.find((w) => w.t < q.t && w.t > q.t - 13); if (s && t >= s.t) l.push({ q: g.boss, r: lerp(5, SMASH + 2, cl((t - s.t) / 8.5)), bad: flawless ? [] : q.bad, dare: { key: q, at: q.t, n: 2977, by: 'Furious Smash', r: SMASH } }); }
       return l;
     }
     function keep(x, z, m) {
