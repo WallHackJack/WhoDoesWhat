@@ -167,6 +167,8 @@ function play() {
   const over = () => document.documentElement.style.setProperty('--over', `${$('top').offsetHeight + $('bar').offsetHeight}px`), watch = new ResizeObserver(over);
   watch.observe($('top'));
   watch.observe($('bar'));
+  // The page is locked only while the tab is seen. Other pages hide it in ways of their own; hidden by any of them, it has no size.
+  new ResizeObserver(() => document.documentElement.classList.toggle('replay-seen', $('replay').getClientRects().length > 0)).observe($('replay'));
 }
 
 // Each raider's grade for the pull, and the address of their report on it: null without one.
