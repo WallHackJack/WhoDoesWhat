@@ -122,7 +122,7 @@ G.sim = (plan, how) => {
   // on = the raider it is for (a heal), if the one who presses says so
   g.press = (name, on) => {
     const a = G.ABILITIES[name], P = g.P; if (!a || g.over) return; const no = g.why(a, on);
-    if (no) { if (no === ' ' && Math.max(P.gcd, P.busy || 0) - g.t < .5) { g.queued = { name, on, t: g.t }; return; } const why = no === ' ' ? 'Ability is not ready yet' : no; say(why, g.cost(a)); went(name, why); return; }
+    if (no) { if (no === ' ' && Math.max(P.gcd, P.busy || 0) - g.t < .5) { g.queued = { name, on, t: g.t }; return; } const why = no === ' ' ? 'Global cooldown' : no; say(why, g.cost(a)); went(name, why); return; }
     went(name, false); const early = (a.foe && !a.hush || b.starts && b.starts(a)) && !g.fighting(); if (early) g.begin(); // opening on her starts the fight
     if (a.bare) return void a.use(g); if (s.press && s.press(a, on)) return; g.fire(a, on);
   };

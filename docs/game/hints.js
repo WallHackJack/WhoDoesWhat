@@ -53,7 +53,7 @@ G.hints = {
   // What to do about what was just aimed at the player: a line in the middle of the screen, below the bosses' own words.
   words(g) {
     const old = document.getElementById('hint'); if (old) old.remove(); const e = document.createElement('b'); e.id = 'hint'; e.setAttribute('role', 'status'); document.getElementById('hud').before(e);
-    e.style.cssText = 'position:absolute;left:0;right:0;top:33%;text-align:center;pointer-events:none;color:#ffd100;font:700 clamp(20px,1.9vw,30px)/1.1 Philosopher,Georgia,serif;-webkit-text-stroke:5px #04070d;paint-order:stroke fill;visibility:hidden';
+    e.style.cssText = 'position:absolute;left:0;right:0;top:calc(var(--warn) + 12%);text-align:center;pointer-events:none;color:#ffd100;font:700 clamp(20px,1.9vw,30px)/1.1 Philosopher,Georgia,serif;-webkit-text-stroke:5px #04070d;paint-order:stroke fill;visibility:hidden';
     let last = null; g.hears.push((kind, o) => { if (kind !== 'asked' || ADVICE[o.name] === null || !(o.to - g.t > .5)) return; last = { s: ADVICE[o.name] ? `${o.name}: ${ADVICE[o.name]}` : o.name, t: g.t, to: Math.min(g.t + 2.6, Math.max(o.to, g.t + 1.2)) }; });
     return () => { if (last && g.t < last.t) last = null; /* a new fight, or gone back before it */ const q = on && last && g.t < last.to && !g.over && !g.P.dead ? last : null; e.style.visibility = q ? 'visible' : 'hidden'; if (!q) return; if (e.textContent !== q.s) e.textContent = q.s; e.style.opacity = Math.min(1, (q.to - g.t) / .3); };
   },

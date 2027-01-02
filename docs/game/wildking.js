@@ -201,7 +201,7 @@ const parts = () => REPLAY.fight.parts, size = (n) => Math.max(.4, Math.min(1, n
   // His spells are the replay's own pictures. Here: how near is too near, to a spirit and to one another under Chain Lightning, where a pool comes up, and the big changes in large letters.
   view(g, { marks, glow }) {
     const { cl, ease } = REPLAY, L = parts(), old = document.getElementById('whose'), say = document.createElement('b'), still = matchMedia('(prefers-reduced-motion:reduce)').matches; if (old) old.remove(); say.id = 'whose'; say.setAttribute('role', 'status');
-    say.style.cssText = "position:absolute;left:0;right:0;top:15%;text-align:center;pointer-events:none;font:700 60px/1.1 Philosopher,Georgia,serif;letter-spacing:.04em;-webkit-text-stroke:7px #04070d;paint-order:stroke fill;visibility:hidden"; document.getElementById('hud').before(say);
+    say.style.cssText = "position:absolute;left:0;right:0;top:var(--warn);text-align:center;pointer-events:none;font:700 60px/1.1 Philosopher,Georgia,serif;letter-spacing:.04em;-webkit-text-stroke:7px #04070d;paint-order:stroke fill;visibility:hidden"; document.getElementById('hud').before(say);
     function draw(t) {
       if (!g.over && !g.P.dead) {
         for (const u of g.F.units) if (u.npc === 256654 && u.spot && g.up(u)) { const on = u.prey === g.me, k = on ? .95 : .4; marks.hint(u.spot.x, u.spot.z, NEARBY + .5, 1, on ? '#ff5a4a' : '#ff9a6a', k, .12); if (u.woken > t) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + t * 4; glow.put(u.spot.x + Math.cos(a) * 1.2, 4.6, u.spot.z + Math.sin(a) * 1.2, .8, '#ffe36b', .95); } }

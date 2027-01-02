@@ -40,7 +40,7 @@ G.hud = (g, view) => {
     if (G.noKey(code, k, moves)) return false; if (binding) { if (over < 0) return false; for (const q of book) if (q[1] === k) q[1] = ''; book[over][1] = k; keep(); paint(); return true; } const i = book.findIndex((q) => q[1] === k); if (i < 0) return false; if (on(i)) push(i); return true; };
 
   // ---- frames ----
-  const frame = (id) => { const e = $(id), [fill, text] = e.querySelector('.bar').children; return { e, name: e.querySelector('b'), fill, text }; }, mine = frame('me'), foe = frame('target'), points = [...$('points').children], [juice, juiceText, spill] = $('power').querySelector('.bar').children, juiceBar = juice.parentElement; let had = 0, hadOn = 0, trail = 100, lastNow = 0, was = '';
+  const frame = (id) => { const e = $(id), [fill, text] = e.querySelector('.bar').children; return { e, name: e.querySelector('b'), fill, text }; }, mine = frame('me'), foe = frame('target'), points = [...$('points').children], juiceBar = $('power').querySelector('.bar'), [juice, spill] = juiceBar.firstChild.children, juiceText = juiceBar.lastChild; let had = 0, hadOn = 0, trail = 100, lastNow = 0, was = '';
   const heap = make('div', $('power')); heap.id = 'heap'; heap.hidden = true; make('b', heap);
   $('points').hidden = !S0.points; const thin = S0.also ? make('div', $('power'), 'thin') : null, thinFill = thin && make('i', thin); const ours = {}; // ours: what the spec's own frames give back
   mine.name.textContent = 'You'; mine.name.style.color = raid[me].color;
