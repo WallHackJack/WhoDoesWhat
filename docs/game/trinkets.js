@@ -2,10 +2,10 @@
 // Without a choice they are the spec's own (`big` in its file). What each does is in G.KIT, with `worn: 1`; what goes by itself is in `fight` below.
 (function (G) {
 'use strict';
-// Who can use which: those that do something for them in this game.
-const MELEE = ["Blackhand's Breadth", 'Cannonball Runner', 'Heart of Wyrmthalak', 'Hand of Justice', 'Darkmoon Card: Maelstrom', 'Highborne Research Tablet', 'Analyzing Weaknesses', 'Chained Essence of Eranikus', 'Molten Heart of the Mountain', 'Behemoth Bones', 'Cleansed Vilebranch Medallion', "Royal Seal of Eldre'Thalas"];
+// Who can use which: those that do something for them in this game. Twelve at most, two rows in the menu.
+const MELEE = ["Blackhand's Breadth", 'Cannonball Runner', 'Damage Sigmoid', 'Heart of Wyrmthalak', 'Hand of Justice', 'Darkmoon Card: Maelstrom', 'Highborne Research Tablet', 'Analyzing Weaknesses', 'Chained Essence of Eranikus', 'Behemoth Bones', 'Cleansed Vilebranch Medallion', "Royal Seal of Eldre'Thalas"];
 const TANK = ["Blackhand's Breadth", 'Cannonball Runner', 'Damage Sigmoid', 'Behemoth Bones', 'Heart of Wyrmthalak', 'Hand of Justice', 'Darkmoon Card: Maelstrom', 'Analyzing Weaknesses', 'Chained Essence of Eranikus', 'Molten Heart of the Mountain', 'Cleansed Vilebranch Medallion'];
-const BOW = MELEE.filter((n) => !/Justice|Maelstrom|Tablet/.test(n)); // those go off in melee only
+const BOW = [...MELEE.filter((n) => !/Justice|Maelstrom|Tablet|Sigmoid/.test(n)), 'Molten Heart of the Mountain']; // those go off, or help, in melee only
 const SPELLS = ['Talisman of Ascendance', 'Eye of the Beast', 'Analyzing Weaknesses', 'Draconic Infused Emblem', 'Prism of Duality', 'Briarwood Reed', 'Cleansed Vilebranch Icon', "Royal Seal of Eldre'Thalas", 'Burst of Knowledge', 'Mindtap', 'Sanctified Orb', 'Cannonball Runner'];
 const MENDS = ['Talisman of Ascendance', 'Serenity Field', 'Darkmoon Card: Blue Dragon', 'Burst of Knowledge', 'Mindtap', 'Second Wind', 'Sanctified Orb', 'Briarwood Reed', 'Cleansed Vilebranch Icon', "Royal Seal of Eldre'Thalas"];
 // Each class has a seal of its own. Those of warriors, paladins and shamans do nothing for the specs there are.
@@ -15,7 +15,7 @@ const called = (n) => G.KIT[n].item || n, SEAL = { Rogue: '1% to hit.', Hunter: 
 // For the picker, and for the guide of a spec that says nothing about it: when to press it
 const SAYS = {
   "Blackhand's Breadth": ['5% more crits for 20 seconds, every 5 minutes.', 'Ready, with your other big cooldowns.'], 'Cannonball Runner': ['A cannon that fires at the enemies in front of it for 10 seconds, every 5 minutes.', 'Ready and facing the enemy. The cannon stays where you put it.'],
-  'Analyzing Weaknesses': ['5% more crits for 20 seconds or until the first one, every 6 minutes.', 'Ready. It ends with your first critical hit that isn\'t damage over time.'], 'Damage Sigmoid': ['Takes 450 damage for you, every 5 minutes, and bursts.', 'Just before a big hit.'],
+  'Analyzing Weaknesses': ['5% more crits for 20 seconds or until the first one, every 6 minutes.', 'Ready. It ends with your first critical hit that isn\'t damage over time.'], 'Damage Sigmoid': ['Absorbs 450, every 5 minutes. Foes dodge and parry 1.1% less.', 'Just before a big hit.'],
   'Talisman of Ascendance': ['Your next 5 spells get stronger one by one, every minute.', 'Every minute. It grows with each of your next five spells, so don\'t stop casting.'], 'Eye of the Beast': ['7% more spells hit for 20 seconds, every 5 minutes.', 'Ready.'],
   'Burst of Knowledge': ['Spells cost 150 less mana for 10 seconds, every 6 minutes.', 'When you are about to cast a lot at once.'], 'Second Wind': ['630 mana over 10 seconds, twice that in Hyjal, every 15 minutes.', '630 mana missing, 1,260 in Hyjal.'], 'Mindtap': ['1,250 mana over 10 seconds, every 7 minutes.', '1,250 mana missing.'],
   'Sanctified Orb': ['About 340 mana at once, every 5 minutes, and 15 spell damage and healing.', '350 mana missing.'], 'Serenity Field': ['72 more spirit for 15 seconds, every 6 minutes.', 'When you can stop casting for a moment: your mana comes back faster.'],
@@ -34,7 +34,7 @@ const ODDS = { heart: .08, card: .04, tablet: .1, justice: .01, prism: .08, embl
 const fight = (g, s, rules) => {
   const S = G.spec, on = of(S), has = (n) => on.includes(n), luck = () => Math.random(), zap = (u, lo, hi, name) => { const big = luck() < .05 + G.sure(g.P); s.deal(u, (lo + luck() * (hi - lo)) * (big ? 1.5 : 1), name, { big, extra: true }); };
   const own = (n) => G.KIT[n].seal ? SEALS[S.cls] : G.KIT[n].gives || {}, all = (l, k) => l.reduce((t, n) => t + (own(n)[k] || 0), 0), usual = S.big.slice(1), more = (k) => all(on, k) - all(usual, k), P = S.role === 'healer' ? 'heal' : casts(S) ? 'sp' : 'ap';
-  const known = {}, sum = (ap, c) => known[ap + '/' + c] ??= G.gear.more(S, { p: more(P) + ap, c: more('crit') + c, hit: more('hit') }); g.worth = () => { const B = g.P.buffs; return sum((B['Molten Heart of the Mountain'] ? 55 : 0) + (B['Juju Might'] ? 40 : 0), B['Juju Guile'] ? .5 : 0); };
+  const known = {}, sum = (ap, c) => known[ap + '/' + c] ??= G.gear.more(S, { p: more(P) + ap, c: more('crit') + c, hit: more('hit') + more('exp') * (S.role === 'tank' ? 2 : 1) /* who stands in front is parried as well */ }); g.worth = () => { const B = g.P.buffs; return sum((B['Molten Heart of the Mountain'] ? 55 : 0) + (B['Juju Might'] ? 40 : 0), B['Juju Guile'] ? .5 : 0); };
   g.trinkets = { cloud() { const p = g.P; g.act(); p.cloud = { x: p.x, z: p.z, r: CLOUD, from: g.t, to: g.t + 20.1, next: g.t + 2 }; } };
   g.hears.push((kind, o) => {
     if (kind === 'press' && o.kind === 'mana' && !g.over) { if (o.cost > 0 && has('Darkmoon Card: Blue Dragon') && luck() < ODDS.dragon) g.buff('Darkmoon Card: Blue Dragon', 15); if (o.u < 0 || !casts(S)) return; if (has('Draconic Infused Emblem') && luck() < ODDS.emblem) g.buff('Draconic Infused Emblem', 10); if (has('Prism of Duality') && luck() < ODDS.prism) g.P.prism = { u: o.u, t: g.t + .4 }; return; }

@@ -35,16 +35,16 @@ const A = { ...base,
 };
 
 // Ours: what is pressed most on the side buttons and Growl on E, as the warrior has Shield Slam, Revenge and Taunt. The rest is where the cat's bear page has it (feral.js). Out of form it is WallhackJack's own caster bar.
-const SWAP = { 's-Digit1': 'Major Healthstone', 's-Digit2': 'Healing Potion', 's-Digit3': 'Greater Stoneshield Potion', M5: 'Dire Bear Form', 's-KeyC': '', 's-KeyZ': "Elune's Light" };
+const SWAP = { 's-Digit1': 'Major Healthstone', 's-Digit2': 'Healing Potion', 's-Digit3': 'Greater Stoneshield Potion', 's-Digit5': 'Damage Sigmoid', M5: 'Dire Bear Form', 's-KeyC': '', 's-KeyZ': "Elune's Light" };
 const BARS = G.DRUID.bars.map(([n, k]) => [SWAP[k] ?? n, k]);
 for (const [i, n] of [[36, 'Shadowmeld'], [37, 'Thistle Tea'], [38, 'Major Frenzy Potion'], [39, ''], [40, 'Greater Shadow Protection Potion']]) BARS[i] = [n, ''];
 const page = (o) => BARS.map(([, k]) => (k && k in o ? o[k] : null)), PAGES = structuredClone(G.DRUID.pages);
 PAGES.bear = page({ KeyQ: 'Maul', KeyE: 'Growl', KeyR: 'Swipe', KeyF: 'Feral Charge (Bear)', Digit1: 'Frenzied Regeneration', Digit2: 'Enrage', Digit3: 'Bash', Digit4: '', M5: 'Lacerate', M4: 'Primal Bite', M3: 'Maul', 's-M3': '', KeyZ: 'Demoralizing Roar', KeyV: 'Challenging Roar' });
-const WATCH = [['Frenzied Regeneration', 'Growl', 'Demoralizing Roar', 'Lacerate', 'Primal Bite', 'Faerie Fire', 'Enrage', 'Barkskin'], ['Challenging Roar', 'Bash', 'Clearcasting', 'Greater Stoneshield Potion', "Blackhand's Breadth", 'Cannonball Runner', "Elune's Light", 'Feral Charge (Bear)', 'Innervate', 'Juju Flurry']];
+const WATCH = [['Frenzied Regeneration', 'Growl', 'Demoralizing Roar', 'Lacerate', 'Primal Bite', 'Faerie Fire', 'Enrage', 'Barkskin'], ['Challenging Roar', 'Bash', 'Clearcasting', 'Greater Stoneshield Potion', "Blackhand's Breadth", 'Damage Sigmoid', "Elune's Light", 'Feral Charge (Bear)', 'Innervate', 'Juju Flurry']];
 
 G.SPECS.guardian = G.druidSpec({
   id: 'guardian', idle: ['Remove Curse', "Nature's Grasp", 'Revive', 'Gift of the Wild', 'Hibernate', 'Travel Form', 'Aquatic Form', 'Thorns'], woes: { Growl: 'No growl', 'Primal Bite': 'All bark' }, spec: 'Guardian', role: 'tank', body: 'leather', points: true,
-  hp: 13088 - G.DRUID.bear.hp, abilities: A, bars: BARS, big: ['Greater Stoneshield Potion', "Blackhand's Breadth", 'Cannonball Runner'], pages: PAGES, watch: WATCH, called: { 'Thistle Tea': 'Restore Energy' }, pics: { 'Windfury Totem': 10610 },
+  hp: 13088 - G.DRUID.bear.hp, abilities: A, bars: BARS, big: ['Greater Stoneshield Potion', "Blackhand's Breadth", 'Damage Sigmoid'], pages: PAGES, watch: WATCH, called: { 'Thistle Tea': 'Restore Energy' }, pics: { 'Windfury Totem': 10610 },
   dots: [['lacerate', 1235827], ['faerie', 9907], ['roar', 9898], ['rip', 9896], ['rake', 9904], ['moonfire', 9835]],
   ready: (P) => [P.lost && ['He is after someone else', 'Growl', '#ff4a3a', null], P.form !== 'bear' && ['You are not a bear', 'Dire Bear Form', '#ff5a3c', null], P.buffs.Clearcasting && ['The next ability is free', 'Clearcasting', '#7fd8ff', P.buffs.Clearcasting]].filter(Boolean),
   files: ['caster.js', 'blows.js'], hud(g, { $, view }) { const claws = G.blows(g, view, true), points = $('points'); return { update(t) { claws.draw(t); points.hidden = g.P.form !== 'cat'; } }; },
