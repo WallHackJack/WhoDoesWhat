@@ -27,6 +27,7 @@ const mana = (share) => Math.floor(BASE * share), none = () => 0, bled = (w) => 
 const blow = (g, name, n) => g.strike(name, n * (bled(g.wounds[g.P.foe]) ? 1 + g.talents.tear : 1), { times: D.crits });
 // One that builds a combo point; a critical one can give another (Blood Frenzy: each of 325 in a log did). Those two together look like more: a bigger number with two points beside it (hud.js, f.twin) and the claws of blows.js.
 const build = (g, name, n) => { g.critted = false; if (!blow(g, name, n)) return false; const two = g.critted && Math.random() < g.talents.frenzy; g.gain(two ? 2 : 1); if (two) { const f = g.floats.findLast((q) => q.mine && q.name === name && q.big); if (f) f.twin = true; for (const h of g.hears) h('twin', { u: g.P.foe, name }); } return true; };
+const CALM = 300;
 const to = (g, on, n, name) => { if (g.P.sure) n *= 1.5; if (on === undefined || on === g.me) g.heal(n, name); else { const m = g.mates[on]; if (m && !m.dead && g.H) g.H.heal(on, n, name); } };
 const nuke = (g, name, n) => { g.strike(name, n, { school: 8, times: 1.5 }); };
 
@@ -71,8 +72,8 @@ G.druidSpells = (T, H) => {
     'Healing Touch': spell({ art: 9889, cost: 755, cast: T.touch, clear: 1, hush: 1, use: (g, n, on) => to(g, on, 2030 * H.heal * g.roll(), 'Healing Touch') }),
     'Regrowth': spell({ art: 9858, cost: 525, cast: 2, clear: 1, hush: 1, use: (g, n, on) => { to(g, on, 1086 * H.heal * g.roll(), 'Regrowth'); g.grow('Regrowth', 21, 3, 148 * H.heal, on); } }),
     'Rejuvenation': spell({ art: 9841, cost: 335, clear: 1, hush: 1, use: (g, n, on) => g.grow('Rejuvenation', 12, 3, 177 * H.heal, on) }),
-    // its size is a guess, and much too high: the 18,221 it came from is a boss's Tranquility. A druid's heals its own party for 285 and 6.7% of spell power (resto.js)
-    'Tranquility': spell({ art: 9863, about: `Heals everyone in the raid for about ${Math.round(1822 * H.heal).toLocaleString('en-US')} every 2 sec for 10 sec. Stand still while it lasts.`, cost: 925, cd: 300, hush: 1, clear: 1, channel: () => ({ time: 10, ticks: 5 }), tick: (g) => { for (const i of g.living()) to(g, i, 1822 * H.heal * g.roll(), 'Tranquility'); } }),
+    // 285 and 6.7% of spell power a tick, for the druid's own party within 20 yards
+    'Tranquility': spell({ art: 9863, about: `Heals you and your party within 20 yards for about ${Math.round(CALM * H.heal)} every 2 sec for 10 sec. Stand still while it lasts.`, cost: 925, cd: 300, hush: 1, clear: 1, channel: () => ({ time: 10, ticks: 5 }), tick: (g) => { const l = g.H.near(g.me, 20); for (const i of g.H.group(g.me)) if (i === g.me || l.includes(i)) to(g, i, CALM * H.heal * g.roll(), 'Tranquility'); } }),
     'Innervate': spell({ icon: 'spell_nature_lightning', cost: mana(.05), cd: 360, hush: 1, use: (g) => g.buff('Innervate', 20) }),
     'Rebirth': spell({ art: 355, cost: mana(.85), cast: 2, cd: 1800, hush: 1, count: 8, use: (g) => g.raise() }),
     'Revive': spell({ art: 1237951, cost: mana(.75), cast: 10, calm: 1, hush: 1, use: none }), 'Remove Curse': spell({ art: 2782, cost: mana(.1), hush: 1, use: none }),
