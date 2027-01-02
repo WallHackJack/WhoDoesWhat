@@ -161,7 +161,7 @@ G.GUIDES = {
       ['Scorch', 'Nearly out of mana, or a moment before you have to move.'],
     ],
     big: [
-      [['Arcane Power', 'Eureka!'], 'Together, as often as they are ready.'],
+      [['Arcane Power', 'Eureka!', 'Major Spellblasting Potion'], 'Together, as often as they are ready. In a long fight a mana potion is worth more: they share a cooldown.'],
       ['Talisman of Ascendance', 'Every minute. It grows with each of your next five spells, so don\'t stop casting.'],
       ['Eye of the Beast', 'Ready. The two trinkets make each other wait 30 seconds.'],
       ['Presence of Mind', 'After the opener, for Arcane Wrath or Pyroblast at four Arcane Blasts.'],
