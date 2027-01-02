@@ -56,9 +56,9 @@ G.druidSpells = (T, H) => {
     'Swipe': bear({ art: 9908, cost: 20 - T.ferocity, foe: 1, clear: 1, use: (g) => g.around(g.P, 8, 3, (u) => g.strike('Swipe', H.swipe, { on: u, times: 2 })) }),
     'Demoralizing Roar': bear({ art: 9898, cost: 10, use: (g) => { g.act(); g.around(g.P, 10, 99, (u) => { g.wounds[u].roar = { from: g.t, to: g.t + 30 }; }); } }),
     'Bash': bear({ art: 8983, cost: 10, cd: 60, foe: 1, immune: 1 }), 'Growl': bear({ art: 6795, cd: 8, foe: 1, gcd: false, use: none }), 'Challenging Roar': bear({ art: 5209, cost: 15, cd: 600, use: (g) => g.act() }),
-    'Enrage': bear({ icon: 'ability_racial_bearform', cd: 60, gcd: false, hush: 1, use: (g) => { g.give('rage', 10); g.buff('Enrage', 10); } }),
+    'Enrage': bear({ icon: 'ability_druid_enrage', cd: 60, gcd: false, hush: 1, use: (g) => { g.give('rage', 10); g.buff('Enrage', 10); } }),
     'Frenzied Regeneration': bear({ art: 1161, cd: 180, gcd: false, use: (g) => { g.buff('Frenzied Regeneration', 10); g.P.nextFrenzied = g.t + 1; } }),
-    'Feral Charge (Bear)': bear({ art: 414924, cost: 5, cd: 15, foe: 1, far: 25, near: 8, use: (g) => g.leap(true) }),
+    'Feral Charge (Bear)': bear({ art: 16979, cost: 5, cd: 15, foe: 1, far: 25, near: 8, use: (g) => g.leap(true) }),
     // in any form
     'Faerie Fire': { art: 9907, power: 'mana', cost: (g) => (g.P.form ? 0 : 115), foe: 1, far: 30, use: (g) => { if (g.land('Faerie Fire')) g.mark('faerie', 40); } },
     'Barkskin': { art: 10428, cd: 60, gcd: false, hush: 1, use: (g) => g.buff('Barkskin', 15) },
