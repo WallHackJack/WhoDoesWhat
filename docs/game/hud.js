@@ -40,7 +40,7 @@ G.hud = (g, view) => {
   const drop = (e) => {
     if (!drag) return; const { i, name } = drag, up = e.type === 'pointerup', k = up ? under(e) : -1, gone = up && off(e, k); drag.e.remove(); drag = null; if (i >= 0) slots[i].b.classList.remove('from'); slots.forEach((o) => o.b.classList.remove('over')); bars.classList.remove('lift');
     if (k >= 0 && k !== i) { const a = on(k); put(k, name); if (i >= 0) put(i, a); else if (a && !has(a)) G.spare.off(bars0, a); keep(); paint(); } if (k >= 0 && paused) hint(k);
-    if (gone) G.sure(name, (yes) => { if (yes) { put(i, ''); if (!has(name)) G.spare.off(bars0, name); keep(); paint(); } free(); }); else free();
+    if (gone) G.askOff(name, (yes) => { if (yes) { put(i, ''); if (!has(name)) G.spare.off(bars0, name); keep(); paint(); } free(); }); else free();
   };
   addEventListener('pointermove', move); for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, drop); addEventListener('keydown', (e) => { if (drag && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); drop(e); } }, true);
   // A key or a mouse button: true if a button of the bars has it.
@@ -68,7 +68,7 @@ G.hud = (g, view) => {
   const wipe = (o, left, whole) => { if (left > 1e6) { o.cd.style.background = o.n.textContent = ''; return; } const k = left > 0 && whole > 0 ? left / whole : 0; o.cd.style.background = k ? `conic-gradient(#0000 ${(1 - k) * 360}deg,#000c 0)` : ''; o.n.textContent = left > 1.05 || left > 0 && whole > 1.5 ? (left >= 60 ? Math.ceil(left / 60) + 'm' : left > 3 ? Math.ceil(left) : left.toFixed(1)) : ''; };
   if (S0.hud) Object.assign(ours, S0.hud(g, { $, make, tagged, raid, num, spell, auras, powerOf, illsOf, clockOf, view })); const party = ours.own ? [] : frames(); $('raid').classList.toggle('wide', !ours.own && raid.length > 10);
   const meter = $('meter'), rows = raid.map(() => { const e = make('div', meter, 'row'); return { e, i: make('i', e), b: make('b', e), u: make('u', e) }; }); let slow = 0;
-  const who = ours.own ? g.H ? g.H.order : [] : party.map((q) => q.i); $('raid').querySelectorAll('.one').forEach((e, k) => { const i = who[k], r = raid[i]; if (r) e.tipOf = () => { const m = i === me ? null : g.mates[i], hp = i === me ? g.P.hp / g.P.max : g.H ? g.H.share(i) : m.hp; return [r.name, [[`${r.spec || ''} ${r.cls}`, (m ? m.dead : g.P.dead) ? 'Dead' : `${Math.round(hp * 100)}% health`]]]; }; });
+  const who = ours.own ? g.H ? g.H.order : [] : party.map((q) => q.i); $('raid').querySelectorAll('.one').forEach((e, k) => { const i = who[k], r = raid[i]; e.dataset.raider = i; if (r) e.tipOf = () => { const m = i === me ? null : g.mates[i], hp = i === me ? g.P.hp / g.P.max : g.H ? g.H.share(i) : m.hp; return [r.name, [[`${r.spec || ''} ${r.cls}`, (m ? m.dead : g.P.dead) ? 'Dead' : `${Math.round(hp * 100)}% health`]]]; }; });
   if ($('grade')) $('grade').tipOf = grading; else setTimeout(() => { if ($('grade')) $('grade').tipOf = grading; }); function grading() { const v = G.live && G.live.verdict(); return v ? [`Grade ${v.letter}, ${v.score} out of 100`, [], v.tips.join('\n')] : [$('grade').getAttribute('aria-label') || 'Your grade']; }
 
   const says = G.says(g); // why a press did nothing: says.js
