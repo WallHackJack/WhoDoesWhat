@@ -96,7 +96,7 @@ G.gear = {
     if (!l.length) return { f: 1, lacks: 'No raids of your guild here yet:' }; l.sort((a, b) => b - a); const best = kind === 'top' ? l.slice(0, Math.ceil(l.length / 10)) : l; return { f: Math.min(Q.bis, best.reduce((s, f) => s + f, 0) / best.length) };
   },
   // By how much a hit or heal of this name changes
-  by: (how) => { const f = how && how.gear && how.gear.f || 1; return (name) => (SAME.test(name) ? 1 : f); },
+  by: (how) => (name) => (SAME.test(name) ? 1 : how && how.gear && how.gear.f || 1), // read at each hit: gear can be changed in the middle of a fight
   people: () => asked || (asked = (async () => {
     let mine = []; try { const l = JSON.parse(read('wdw.mine')); if (Array.isArray(l)) mine = l.filter((n) => typeof n === 'string'); } catch (_) { }
     const { guild, last, all } = await G.guildRaids(LAST), theirs = mine.flatMap((n) => all.filter((r) => (r.who || []).includes(n)).slice(0, LAST / 2)), list = [...new Set([...last, ...theirs])].sort((a, b) => b.at - a.at), ofGuild = new Set(last);

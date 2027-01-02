@@ -56,7 +56,7 @@ const parts = () => REPLAY.fight.parts, size = (n) => Math.max(.4, Math.min(1, n
     return /^(Spider Form|Dread Raven Form|Thunder Lizard Form|Wild Form|Cosmic Wrath|Dreamfall|Malignancy|Dire Laceration|Dreadful Screech|Chain Lightning|Savage Slam|Detonate|Assimilation|Silken Tomb|Fixate|Convoke the Spirits)$/;
   },
 
-  sim(g, { wound, wrong, living, pos, tell, any, flawless, random }) {
+  sim(g, { wound, wrong, living, pos, tell, any }) {
     const R = REPLAY, { F, plan, me } = g, { units, raid } = F, L = parts(), boss = units[0], webs = units.filter((u) => u.npc === 256746), stags = units.filter((u) => u.npc === 256654), dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), soak = () => .78 + Math.random() * .22, NEVER = 1e9, role = (i) => raid[i].role, dps = (i) => /melee|ranged/.test(role(i)), dead = (i) => (i === me ? !!g.P.dead : !!g.mates[i].dead), rnd = (a, b) => a + Math.random() * (b - a);
     const mixed = (l) => { const o = l.slice(); for (let i = o.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [o[i], o[k]] = [o[k], o[i]]; } return o; }, LISTS = ['FORMS', 'wrath', 'malign', 'sick', 'rakes', 'torn', 'screams', 'scared', 'chains', 'slams', 'stunned', 'webs', 'hunts', 'bangs', 'ticks', 'pools', 'drains'];
     const CURES = /Druid|Paladin|Shaman/, FREES = /Priest|Paladin/, main = raid.map((_, i) => i).filter((i) => role(i) === 'tank').sort((a, b) => dist(F.at(raid[a].g, 4), F.at(boss.g, 4)) - dist(F.at(raid[b].g, 4), F.at(boss.g, 4)));
@@ -76,7 +76,7 @@ const parts = () => REPLAY.fight.parts, size = (n) => Math.max(.4, Math.min(1, n
     // The tank he is on. After a Laceration that landed the other one takes him. Without a tank: whoever is nearest.
     const tanks = () => main.filter((i) => !dead(i)), holder = () => { if (g.tank) return g.holder(0); const l = tanks(); if (l.length) return l[hold % l.length]; const o = living().filter((i) => i !== me || !g.P.stealth); return o.length ? o.reduce((m, i) => (dist(pos(i), K) < dist(pos(m), K) ? i : m)) : -1; };
     // A real hit on anybody. Without a healer to play, teammates come through what nobody can get out of.
-    const struck = (i, n, by, { big, tick, art } = {}) => { const k = n * soak(); if (i === me) return wound(k, by, big, tick); if (dead(i)) return; if (g.H) return g.H.hurt(i, k, by); const m = g.mates[i]; if (!tick) tell({ mate: i, n: Math.round(k), name: by, big }); if (role(i) !== 'tank') m.hurt = Math.max(m.hurt, Math.min(flawless ? .55 : random ? .85 : .4, m.hurt + k * (tick ? .5 : 1) / raid[i].max)); };
+    const struck = (i, n, by, { big, tick, art } = {}) => { const k = n * soak(); if (i === me) return wound(k, by, big, tick); if (dead(i)) return; if (g.H) return g.H.hurt(i, k, by); const m = g.mates[i]; if (!tick) tell({ mate: i, n: Math.round(k), name: by, big }); if (role(i) !== 'tank') m.hurt = Math.max(m.hurt, Math.min(g.flawless ? .55 : g.random ? .85 : .4, m.hurt + k * (tick ? .5 : 1) / raid[i].max)); };
     const caught = (i) => (i === me ? !!g.P.held || g.P.fled > g.t : g.mates[i].root > g.t);
     // n raiders for something: never whoever he is on, no tank among the others, the player more often than their share
     const pick = (n, { free = true, room = 0 } = {}) => { const h = holder(), l = g.targets(room).filter((i) => i !== h && (role(i) !== 'tank' || i === me) && !(free && caught(i))), o = mixed(l.filter((i) => i !== me)).slice(0, n); if (l.includes(me) && !g.lucky && Math.random() < Math.max(YOU, n / raid.length) && !(g.P.spared > g.t)) o.length < n ? o.push(me) : o.splice(Math.random() * o.length | 0, 1, me); return o; };
@@ -95,7 +95,7 @@ const parts = () => REPLAY.fight.parts, size = (n) => Math.max(.4, Math.min(1, n
     }
 
     // ---- his shapes ----
-    const life = () => 1 - g.dealt[0] / (plan.pool[0] || 1), gap = () => (st.n < GAPS.length && !random ? GAPS[st.n] : rnd(4, 12));
+    const life = () => 1 - g.dealt[0] / (plan.pool[0] || 1), gap = () => (st.n < GAPS.length && !g.random ? GAPS[st.n] : rnd(4, 12));
     function elf(t) { if (form) { form.e = t; form.a.to = t; form.a.w = null; form = null; } st = { k: 'elf', n: st.k === 'elf' ? st.n : st.n + 1, s: t }; st.to = t + gap(); due = []; bolt = t + .6; }
     function shift(k, t) { const len = k === 'wild' ? WILDCAST : CAST, q = k === 'wild' ? Object.assign(L.WILD, { s: t, t: t + len, e: NEVER }) : { ...L.KINDS.find((w) => w.act === k), s: t, t: t + len, e: t + len + LONG }; L.FORMS.push(q); act('shift', t, t + len); q.a = act(k, t + len, k === 'wild' ? NEVER : q.e); bar = { name: NAMES[k], from: t, to: t + len, form: q }; word(NAMES[k], q.color); }
     function shaped(q, t) { form = q; st = { k: q.act, n: st.n, s: t, to: q.e }; swing = t + 1; g.shake = { at: g.now, k: q.act === 'wild' ? 1.3 : .6 }; due = DUE[q.act].map(([name, s, again]) => ({ name, t: t + s, again })).filter((w) => w.again !== undefined || w.t < q.e - .5); if (q.act === 'wild') L.set({ grown: t }); }
@@ -107,7 +107,7 @@ const parts = () => REPLAY.fight.parts, size = (n) => Math.max(.4, Math.min(1, n
       if (casting(t) || slam) return;
       if (said.wild === false) { if (t >= st.to) { said.wild = true; shift('wild', t); } return; } if (st.k === 'wild') return;
       if (st.k !== 'elf') { if (t >= st.to) elf(t); return; } if (st.to === undefined) st.to = t + gap(); if (t < st.to) return;
-      const l = KINDS.slice(0, 3), was = said.last, next = !random && plan.order[said.nth || 0] || any(l.filter((q) => q !== was)); said.nth = (said.nth || 0) + 1; said.last = next; shift(next === was ? any(l.filter((q) => q !== was)) : next, t);
+      const l = KINDS.slice(0, 3), was = said.last, next = !g.random && plan.order[said.nth || 0] || any(l.filter((q) => q !== was)); said.nth = (said.nth || 0) + 1; said.last = next; shift(next === was ? any(l.filter((q) => q !== was)) : next, t);
     }
 
     // ---- what he does ----
@@ -154,7 +154,7 @@ const parts = () => REPLAY.fight.parts, size = (n) => Math.max(.4, Math.min(1, n
     // The player's wounds have closed: the other tank lets him go again
     function back(t) { if (!g.tank || owed === NEVER || t < owed) return; if (casting(t) || slam || st.k === 'elf') return; owed = NEVER; const h = g.tank.holder(0); if (h !== me && !g.P.dead && !caught(me) && role(h) === 'tank') { g.tank.swap(0, me); word('He is yours again', '#ffd76a', true); } }
     function slams(t) {
-      const q = slam; if (!q) return; if (q.x === undefined) { if (t < q.s) { if (dead(q.who)) q.who = holder(); return; } q.x = K.x; q.z = K.z; q.mark = { s: t, t: t + 3, x: K.x, z: K.z }; q.t = t + 3; L.slams.push(q.mark); act('liSlam', q.t); const near = living().filter((i) => dist(pos(i), q) < SLAMMED + 1); if (near.includes(me)) { g.asked(SLAM, { to: q.t + .1, one: true }); word(SLAM, '#ffb14a', true); } q.lazy = flawless ? [] : near.filter((i) => i !== me && role(i) !== 'tank' && Math.random() < .14); return; }
+      const q = slam; if (!q) return; if (q.x === undefined) { if (t < q.s) { if (dead(q.who)) q.who = holder(); return; } q.x = K.x; q.z = K.z; q.mark = { s: t, t: t + 3, x: K.x, z: K.z }; q.t = t + 3; L.slams.push(q.mark); act('liSlam', q.t); const near = living().filter((i) => dist(pos(i), q) < SLAMMED + 1); if (near.includes(me)) { g.asked(SLAM, { to: q.t + .1, one: true }); word(SLAM, '#ffb14a', true); } q.lazy = g.flawless ? [] : near.filter((i) => i !== me && role(i) !== 'tank' && Math.random() < .14); return; }
       if (t < q.t) return; g.shake = { at: g.now, k: 1.1 }; slam = null; swing = Math.max(swing, t + .8);
       for (const i of living()) { if (dist(pos(i), q) > SLAMMED - (i === me ? 0 : .5)) continue; L.stunned.push({ who: i, from: t, to: t + 4 }); if (i === me) { if (g.tank) g.tank.hit(0, 3349, SLAM, { sure: true }); else wound(2300 * rnd(.9, 1.1), SLAM, true); if (!g.P.dead) { g.P.held = { to: t + 4, why: "You can't do that while stunned" }; g.P.ills.Stunned = { from: t, to: t + 4, art: ART[SLAM], bare: true }; } } else { wrong(i, 2400 * soak() / raid[i].max, SLAM, true); g.mates[i].root = Math.max(g.mates[i].root, t + 4); } }
     }

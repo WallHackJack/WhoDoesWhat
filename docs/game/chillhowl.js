@@ -65,7 +65,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     return /^Snowlder Toss$/;
   },
 
-  sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, any, flawless, random }) {
+  sim(g, { wound, wrong, thrown, near, living, clumsy, pos, tell, any }) {
     const R = REPLAY, { cl, lerp } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], soak = () => .74 + Math.random() * .26, dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
     const reset = () => {
       g.tosses = plan.tosses.map((q) => ({ ...q })); g.spikes = plan.spikes.map((q) => ({ ...q, up: null })); g.smashes = plan.smashes.map((q) => ({ ...q })); g.squalls = plan.squalls.map((q) => ({ ...q, n: 0 }));
@@ -78,27 +78,27 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
       return p;
     }
     // A raider hit by a stalagmite. Nobody can step out of it, so even the flawless are hit, but it kills none of them.
-    const struck = (i, n) => { if (i === me) return wound(n * soak(), 'Stalagmite Upheaval', true); const m = g.mates[i], k = n * soak(); if (m.dead) return; if (g.spec.harm && g.spec.harm(i, k / Math.min(6500, raid[i].max), 'Stalagmite Upheaval', true)) return; tell({ mate: i, n: Math.round(k), name: 'Stalagmite Upheaval', big: true }); if (random) m.hurt = Math.min(flawless ? .6 : .97, m.hurt + k / raid[i].max); };
+    const struck = (i, n) => { if (i === me) return wound(n * soak(), 'Stalagmite Upheaval', true); const m = g.mates[i], k = n * soak(); if (m.dead) return; if (g.spec.harm && g.spec.harm(i, k / Math.min(6500, raid[i].max), 'Stalagmite Upheaval', true)) return; tell({ mate: i, n: Math.round(k), name: 'Stalagmite Upheaval', big: true }); if (g.random) m.hurt = Math.min(g.flawless ? .6 : .97, m.hurt + k / raid[i].max); };
     function tick(t) {
       const P = g.P, b = g.boss;
       for (const q of g.tosses) {
-        if (!q.aim && t >= q.t - .7) { q.aim = true; const l = g.targets(BLAST + 1), far = l.filter((i) => dist(pos(i), b) > 12); if (random || !l.includes(q.who)) q.who = l.length ? any(far.length ? far : l) : me; }
-        if (!q.out && t >= q.t) { q.out = true; const p = pos(q.who); q.x = p.x; q.z = p.z; q.from = { x: b.x + Math.cos(b.f) * 1.5, z: b.z - Math.sin(b.f) * 1.5 }; q.land = q.t + cl(dist(p, b) / 15, .9, 3); q.bad = flawless ? [] : clumsy(q, q.bad.length); if (near(P, q, BLAST)) g.asked('Snowlder Toss', { to: q.land + .05 }); }
-        if (q.out && !q.hit && t >= q.land) { q.hit = true; if (near(P, q, BLAST)) { wound(3535 * soak(), 'Snowlder Toss', true); thrown(q, 11, .8); } for (const i of q.bad) { wrong(i, .55, 'Snowlder Toss'); const m = g.mates[i]; if (random && !m.dead) { const d = dist(m, q) || 1; m.fly = { t, x: (m.x - q.x) / d * 9, z: (m.z - q.z) / d * 9 }; } } g.shake = { at: g.now, k: .45 }; }
+        if (!q.aim && t >= q.t - .7) { q.aim = true; const l = g.targets(BLAST + 1), far = l.filter((i) => dist(pos(i), b) > 12); if (g.random || !l.includes(q.who)) q.who = l.length ? any(far.length ? far : l) : me; }
+        if (!q.out && t >= q.t) { q.out = true; const p = pos(q.who); q.x = p.x; q.z = p.z; q.from = { x: b.x + Math.cos(b.f) * 1.5, z: b.z - Math.sin(b.f) * 1.5 }; q.land = q.t + cl(dist(p, b) / 15, .9, 3); q.bad = g.flawless ? [] : clumsy(q, q.bad.length); if (near(P, q, BLAST)) g.asked('Snowlder Toss', { to: q.land + .05 }); }
+        if (q.out && !q.hit && t >= q.land) { q.hit = true; if (near(P, q, BLAST)) { wound(3535 * soak(), 'Snowlder Toss', true); thrown(q, 11, .8); } for (const i of q.bad) { wrong(i, .55, 'Snowlder Toss'); const m = g.mates[i]; if (g.random && !m.dead) { const d = dist(m, q) || 1; m.fly = { t, x: (m.x - q.x) / d * 9, z: (m.z - q.z) / d * 9 }; } } g.shake = { at: g.now, k: .45 }; }
       }
       for (const q of g.spikes) {
-        if (!q.up && t >= q.t) { const l = g.targets(SPIKE + 1), picks = []; for (const i of q.who) { const free = l.filter((k) => !picks.includes(k)); if (!free.length) break; picks.push(random || !free.includes(i) ? any(free) : i); } q.up = picks.map((who) => ({ who, from: { x: b.x, z: b.z }, to: q.t + .15 + dist(pos(who), b) / 10 })); }
+        if (!q.up && t >= q.t) { const l = g.targets(SPIKE + 1), picks = []; for (const i of q.who) { const free = l.filter((k) => !picks.includes(k)); if (!free.length) break; picks.push(g.random || !free.includes(i) ? any(free) : i); } q.up = picks.map((who) => ({ who, from: { x: b.x, z: b.z }, to: q.t + .15 + dist(pos(who), b) / 10 })); }
         for (const u of q.up || []) if (!u.hit && t >= u.to) { u.hit = true; const p = pos(u.who); u.x = p.x; u.z = p.z; for (const i of living()) if (i === u.who) struck(i, 1340); else if (near(pos(i), u, SPIKE)) struck(i, 1675); }
       }
       const s = squall(t); if (s) { const cold = near(P, b, PULL); if (cold && !s.asked) { s.asked = true; const q = g.smashes.find((w) => w.t > s.t); if (q) g.asked('Frigid Squall', { to: q.t + .05, by: ['Furious Smash'] }); } if (cold) P.ills.Blizzard = { from: s.t, to: s.e, art: 1279949 }; else delete P.ills.Blizzard; if (s.n < 4 && t >= s.t + 2 + s.n * 2) { s.n++; if (cold) wound(584 * soak(), 'Blizzard'); } }
       for (const q of g.smashes) {
-        if (!q.hit && t >= q.t) { q.hit = true; q.x = b.x; q.z = b.z; if (near(P, q, SMASH)) wound(2977 * soak(), 'Furious Smash', true); for (const i of flawless ? [] : clumsy(q, q.bad.length)) wrong(i, .42, 'Furious Smash'); }
+        if (!q.hit && t >= q.t) { q.hit = true; q.x = b.x; q.z = b.z; if (near(P, q, SMASH)) wound(2977 * soak(), 'Furious Smash', true); for (const i of g.flawless ? [] : clumsy(q, q.bad.length)) wrong(i, .42, 'Furious Smash'); }
       }
       if (g.smashes.some((q) => q.hit && near(P, q, SMASH))) { const w = P.ills.Snowdrift || (P.ills.Snowdrift = { from: t, next: t + 2, every: 2, n: 1200, art: 12579, bare: true }); w.to = t + .08; }
     }
     function dangers(t) {
       const l = []; for (const q of g.tosses) if (q.out && !q.hit) l.push({ q, r: BLAST + 1.5, bad: q.bad, dare: { at: q.land, n: 3535, by: 'Snowlder Toss', r: BLAST, far: 9 } });
-      for (const q of g.smashes) if (q.hit) l.push({ q, r: SMASH + 1, bad: [], cross: true }); else { const s = g.squalls.find((w) => w.t < q.t && w.t > q.t - 13); if (s && t >= s.t) l.push({ q: g.boss, r: lerp(5, SMASH + 2, cl((t - s.t) / 8.5)), bad: flawless ? [] : q.bad, dare: { key: q, at: q.t, n: 2977, by: 'Furious Smash', r: SMASH } }); }
+      for (const q of g.smashes) if (q.hit) l.push({ q, r: SMASH + 1, bad: [], cross: true }); else { const s = g.squalls.find((w) => w.t < q.t && w.t > q.t - 13); if (s && t >= s.t) l.push({ q: g.boss, r: lerp(5, SMASH + 2, cl((t - s.t) / 8.5)), bad: g.flawless ? [] : q.bad, dare: { key: q, at: q.t, n: 2977, by: 'Furious Smash', r: SMASH } }); }
       return l;
     }
     function keep(x, z, m) {
@@ -109,7 +109,7 @@ const den = (x, z) => REPLAY.edge(Math.atan2(-z, x));
     // That last is how it plays in the game; one raider in the logs kept gaining 4 to 6 yards a second, which running alone can't do.
     const drag = (t) => { const s = squall(t), P = g.P, b = g.boss, d = dist(P, b), k = P.v > 1 ? AGAINST : DRAG; return s && !P.air && d < PULL && d > 1.5 ? [(b.x - P.x) / d * k, (b.z - P.z) / d * k] : null; };
     // In the log all of them run as the Squall begins. Who dares stays at him, and runs for the Smash.
-    const stay = (t) => { const s = squall(t) || g.squalls.find((w) => t >= w.t && t < w.t + 12), q = s && g.smashes.find((w) => w.t > s.t && w.t < s.t + 14); return q && t < q.t ? { key: q, from: s.t, at: q.t, r: SMASH, n: 2977, by: 'Furious Smash', drag: t < s.e ? DRAG : 0, bad: flawless ? [] : q.bad } : null; };
+    const stay = (t) => { const s = squall(t) || g.squalls.find((w) => t >= w.t && t < w.t + 12), q = s && g.smashes.find((w) => w.t > s.t && w.t < s.t + 14); return q && t < q.t ? { key: q, from: s.t, at: q.t, r: SMASH, n: 2977, by: 'Furious Smash', drag: t < s.e ? DRAG : 0, bad: g.flawless ? [] : q.bad } : null; };
     return { reset, where, tick, dangers, stay, keep, drag, holds: (u, t) => !!squall(t), away: () => false, up: () => false, minor: () => false, busy: (t) => g.squalls.some((q) => t > q.t + 1 && t < q.e + 1.2), /* healers run from the Squall too, and nobody casts while running */ takes: () => 1, won: () => { g.tosses = g.tosses.filter((q) => q.hit); g.spikes = g.spikes.filter((c) => c.up); /* no boulder or stalagmite of his lands any more */ }, lit: () => new Set(),
       edge: (x, z) => { const d = Math.hypot(x, z); return d > den(x, z) - 9 || z < NORTH + 6 ? [x / d, z / d] : null; },
       ill: (i, t) => { if (i === me) return []; const m = g.mates[i], l = []; if (g.smashes.some((q) => q.hit && near(m, q, SMASH))) l.push(12579); if (squall(t) && near(m, g.boss, PULL)) l.push(1279949); if (raid[i].role === 'tank') l.push(1302609); return l; },

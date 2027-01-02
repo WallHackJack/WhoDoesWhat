@@ -89,25 +89,25 @@ const hit = (q, p, more = 0) => { const d = near2(q, p); return d < LONG + more 
     return /^$/;
   },
 
-  sim(g, { wound, wrong, thrown, living, pos, tell, any, flawless, random }) {
+  sim(g, { wound, wrong, thrown, living, pos, tell, any }) {
     const R = REPLAY, { cl, ease } = R, { F, plan, me } = g, { units, raid } = F, boss = units[0], L = F.parts, soak = (low = .86) => low + Math.random() * (1 - low), tanks = raid.map((r, i) => i).filter((i) => raid[i].role === 'tank'), others = () => living().filter((i) => i !== me && !tanks.includes(i));
     const same = (l, t) => l.find((q) => Math.abs(q.t - t) < .01);
     // Whom a Breaker is meant for: whoever holds him (tank.js), else the log's tank, else the next one
     const target = (q) => { if (g.holder) return g.holder(0); return usual(q); };
     const usual = (q = g.breaks.find((w) => !w.hit) || g.breaks.at(-1) || {}) => { const l = living().filter((i) => tanks.includes(i)); return l.includes(q.tank) ? q.tank : l.length ? l.sort((a, b) => near2(pos(a), g.boss) - near2(pos(b), g.boss))[0] : -1; };
     const busy = (t) => [g.breaks, g.stones, g.pulses].some((l) => (l || []).some((q) => t >= q.s && t < q.t)), keep = (x, z, m, l) => (l && within(l.x, l.z)[0] < m + 2 ? [x, z] : inside(x, z, 2.2 + m)); // whom the log has further out stays there
-    const threat = g.threat = G.threat(g, { wound, wrong, living, pos, tell, flawless, keep, busy, main: () => usual() });
+    const threat = g.threat = G.threat(g, { wound, wrong, living, pos, tell, keep, busy, main: () => usual() });
     const reset = () => {
       g.breaks = plan.breaks.map((q) => ({ ...q })); g.stones = plan.stones.map((q) => ({ ...q })); g.pulses = plan.pulses.map((q) => ({ ...q })); g.jagged = {}; threat.reset();
       for (const l of [L.breaks, L.draws, L.bursts]) for (const q of l) delete q.o; for (const q of L.stones) q.end = 1e9; L.beats.length = 0; for (const q of plan.pulses) for (let k = 0; k <= 5; k++) L.beats.push(q.t + k);
     };
     // Where he will look for a Breaker, settled while he still turns. The log's own way; a flawless tank never has him look at the raid, and with random targets one runs across it now and then.
     function settle(q) {
-      q.set = true; q.bad = random ? [] : q.bad; if (g.tank) return; const h = threat.holder(), b = threat.who >= 0 ? g.boss : F.at(boss.g, q.t), t = h < 0 ? null : h === q.tank ? F.at(raid[h].g, q.t) : pos(h), at = { x: b.x, z: b.z }; q.f = t && near2(t, b) > 1 ? to(b, t) : b.f;
+      q.set = true; q.bad = g.random ? [] : q.bad; if (g.tank) return; const h = threat.holder(), b = threat.who >= 0 ? g.boss : F.at(boss.g, q.t), t = h < 0 ? null : h === q.tank ? F.at(raid[h].g, q.t) : pos(h), at = { x: b.x, z: b.z }; q.f = t && near2(t, b) > 1 ? to(b, t) : b.f;
       const far = (f) => { for (let d = 6; d < 40; d += 2) if (within(b.x + Math.cos(f) * d, b.z - Math.sin(f) * d)[0] < 3) return d - 2; return 40; };
       if (threat.who >= 0) { q.turned = true; return void (q.spot = at); }
-      if (flawless) { const at2 = others().map((i) => F.at(raid[i].g, q.t)), n = (f) => at2.filter((p) => hit({ ...at, f }, p, 2)).length; if (n(q.f)) { let best = null; for (let i = 0; i < 36; i++) { const f = q.f + i / 36 * 2 * PI, c = n(f) * 100 + apart(f, q.f) * 4 + (far(f) < 7 ? 6 : 0); if (!best || c < best.c) best = { c, f }; } q.f = best.f; q.turned = true; } }
-      else if (random && Math.random() < ASTRAY) { const l = others(), i = !g.P.dead && Math.random() < YOU ? me : l.length ? any(l) : me; q.f = to(b, pos(i)) + (Math.random() < .5 ? -1 : 1) * (.16 + Math.random() * .2); q.turned = q.astray = true; const c = l.filter((k) => hit({ ...at, f: q.f }, pos(k))); q.bad = c.length ? [any(c)] : []; }
+      if (g.flawless) { const at2 = others().map((i) => F.at(raid[i].g, q.t)), n = (f) => at2.filter((p) => hit({ ...at, f }, p, 2)).length; if (n(q.f)) { let best = null; for (let i = 0; i < 36; i++) { const f = q.f + i / 36 * 2 * PI, c = n(f) * 100 + apart(f, q.f) * 4 + (far(f) < 7 ? 6 : 0); if (!best || c < best.c) best = { c, f }; } q.f = best.f; q.turned = true; } }
+      else if (g.random && Math.random() < ASTRAY) { const l = others(), i = !g.P.dead && Math.random() < YOU ? me : l.length ? any(l) : me; q.f = to(b, pos(i)) + (Math.random() < .5 ? -1 : 1) * (.16 + Math.random() * .2); q.turned = q.astray = true; const c = l.filter((k) => hit({ ...at, f: q.f }, pos(k))); q.bad = c.length ? [any(c)] : []; }
       const d = Math.min(far(q.f), 9); q.spot = { x: b.x + Math.cos(q.f) * d, z: b.z - Math.sin(q.f) * d };
     }
     // He stands still for what he casts, whoever holds him, and looks where his Breaker goes.
@@ -126,21 +126,21 @@ const hit = (q, p, more = 0) => { const d = near2(q, p); return d < LONG + more 
           if (hit(q.o, P) || q.who === me) { const n = BREAK * (1 + jag(me, t) / 3); wound(n * (tanks.includes(me) ? 1 : .91 + Math.random() * .04), 'Crystal Breaker', true); if (!P.dead) { mark(me); P.ills['Jagged Wounds'] = { from: t, to: t + 15, art: JAG, stacks: g.jagged[me].n }; } thrown(q.o, THROW, 1.1); }
           if (g.tank) for (const i of others()) if (hit(q.o, g.mates[i])) { g.tank.burn(i, .96, 'Crystal Breaker'); mark(i); }
           const w = q.who; if (w >= 0 && w !== me && !g.mates[w].dead) { mark(w); if (!tanks.includes(w)) wrong(w, .96, 'Crystal Breaker', true); else if (g.H) g.H.hurt(w, q.n, 'Crystal Breaker'); else tell({ mate: w, n: q.n, name: 'Crystal Breaker', big: true }); }
-          if (!flawless) for (const i of random ? others().filter((i) => hit(q.o, g.mates[i])) : q.bad) { wrong(i, .96, 'Crystal Breaker'); const m = g.mates[i]; mark(i); if (random && !m.dead) m.fly = { t, x: Math.cos(to(q.o, m)) * 40, z: -Math.sin(to(q.o, m)) * 40 }; }
-          const next = g.breaks.find((w) => w.t > q.t + 1); threat.lose(w, { prey: random ? -1 : q.prey, room: next ? next.t - q.t : 99 }); }
+          if (!g.flawless) for (const i of g.random ? others().filter((i) => hit(q.o, g.mates[i])) : q.bad) { wrong(i, .96, 'Crystal Breaker'); const m = g.mates[i]; mark(i); if (g.random && !m.dead) m.fly = { t, x: Math.cos(to(q.o, m)) * 40, z: -Math.sin(to(q.o, m)) * 40 }; }
+          const next = g.breaks.find((w) => w.t > q.t + 1); threat.lose(w, { prey: g.random ? -1 : q.prey, room: next ? next.t - q.t : 99 }); }
       }
       for (const q of g.stones) {
         if (!q.o && t >= q.s) { q.o = here(); const w = same(L.draws, q.t) || same(L.bursts, q.t); if (w) w.o = q.o; }
-        if (!q.up && t >= q.t) { q.up = true; q.x = q.o.x; q.z = q.o.z; const w = same(L.stones, q.t); if (w) { w.x = q.x; w.z = q.z; } q.late = random && !flawless ? others().sort((i, k) => near2(g.mates[i], q) - near2(g.mates[k], q)).slice(0, Math.min(3, Math.max(1, q.burnt))).map((i) => ({ i, to: q.on + 1 + Math.random() * 3 })) : []; q.next = q.on + 1; if (near2(P, q) < BURN) g.asked('Unstable Amethyst', { to: q.on + 1.2, ok: () => !q.met }); }
-        if (q.up && t >= q.next) { q.next += 1; if (!flawless) for (const i of others()) if (near2(g.mates[i], q) < BURN) wrong(i, 440 / raid[i].max, 'Unstable Amethyst'); q.zap = { t, who: living().filter((i) => (i === me ? near2(P, q) < BURN : !flawless && near2(pos(i), q) < BURN)) }; }
+        if (!q.up && t >= q.t) { q.up = true; q.x = q.o.x; q.z = q.o.z; const w = same(L.stones, q.t); if (w) { w.x = q.x; w.z = q.z; } q.late = g.random && !g.flawless ? others().sort((i, k) => near2(g.mates[i], q) - near2(g.mates[k], q)).slice(0, Math.min(3, Math.max(1, q.burnt))).map((i) => ({ i, to: q.on + 1 + Math.random() * 3 })) : []; q.next = q.on + 1; if (near2(P, q) < BURN) g.asked('Unstable Amethyst', { to: q.on + 1.2, ok: () => !q.met }); }
+        if (q.up && t >= q.next) { q.next += 1; if (!g.flawless) for (const i of others()) if (near2(g.mates[i], q) < BURN) wrong(i, 440 / raid[i].max, 'Unstable Amethyst'); q.zap = { t, who: living().filter((i) => (i === me ? near2(P, q) < BURN : !g.flawless && near2(pos(i), q) < BURN)) }; }
       }
       // it burns a second after one has come too near, and then every second
       const by = g.stones.filter((q) => q.up && t >= q.on && near2(P, q) < BURN); if (by.length && !P.dead) { const w = P.ills['Unstable Amethyst'] || (P.ills['Unstable Amethyst'] = { from: t, next: t + 1, every: 1, n: 465, art: AMETHYST, bare: true }); w.to = t + .08; if (t >= w.from + .95) for (const q of by) q.met = true; }
-      for (const q of g.pulses) { if (!q.o && t >= q.s) q.o = here(); if (!q.hit && t >= q.t) { q.hit = true; wound(PULSE * soak(), 'Geode Pulse'); if (!P.dead) P.ills['Geode Pulse'] = { from: t, to: t + 5.1, next: t + 1, every: 1, n: 122, art: GEODE }; if (random && !g.H) for (const i of living()) if (i !== me) g.mates[i].hurt = Math.max(g.mates[i].hurt, Math.min(.5, g.mates[i].hurt + .13)); } }
+      for (const q of g.pulses) { if (!q.o && t >= q.s) q.o = here(); if (!q.hit && t >= q.t) { q.hit = true; wound(PULSE * soak(), 'Geode Pulse'); if (!P.dead) P.ills['Geode Pulse'] = { from: t, to: t + 5.1, next: t + 1, every: 1, n: 122, art: GEODE }; if (g.random && !g.H) for (const i of living()) if (i !== me) g.mates[i].hurt = Math.max(g.mates[i].hurt, Math.min(.5, g.mates[i].hurt + .13)); } }
     }
     const AWAY = { x: 1e5, z: 1e5 };
     function dangers(t) {
-      const l = threat.chase(); for (const q of g.stones) if (t >= q.s + 1.4) { const p = q.up ? q : q.o; if (p) l.push({ q: p, r: q.up ? BURN + 1.5 : 14, cross: q.up, bad: (q.late || []).filter((w) => t < w.to).map((w) => w.i), anyhow: t > plan.len || q.t > plan.len, ...(q.up && { dare: { key: q, soak: 440, ...(flawless && { every: 1, by: 'Unstable Amethyst', r: BURN }) } }) }); }
+      const l = threat.chase(); for (const q of g.stones) if (t >= q.s + 1.4) { const p = q.up ? q : q.o; if (p) l.push({ q: p, r: q.up ? BURN + 1.5 : 14, cross: q.up, bad: (q.late || []).filter((w) => t < w.to).map((w) => w.i), anyhow: t > plan.len || q.t > plan.len, ...(q.up && { dare: { key: q, soak: 440, ...(g.flawless && { every: 1, by: 'Unstable Amethyst', r: BURN }) } }) }); }
       for (const q of g.breaks) if (q.set && !q.hit && q.f !== undefined) { const w = q.o || { ...F.at(boss.g, q.t), f: q.f }; w.f = q.f; const skip = [...tanks, ...q.bad];
         if (t > q.s - 1.4) l.push({ from: (x, z) => { const p = { x, z }; if (!hit(w, p, 2.5)) return AWAY; const d = near2(w, p) * Math.cos(apart(to(w, p), w.f)); return { x: w.x + Math.cos(w.f) * d, z: w.z - Math.sin(w.f) * d }; }, r: 40, bad: skip });
         if (q.turned && q.tank >= 0) l.push({ q: q.spot, r: 4, bad: [q.tank], only: q.tank, anyhow: true }); }
@@ -149,7 +149,7 @@ const hit = (q, p, more = 0) => { const d = near2(q, p); return d < LONG + more 
     const jump = (p) => g.stones.some((q) => q.up && g.t >= q.on && near2(p, q) < BURN);
     return { reset, where, tick, dangers, keep, away: () => false, up: () => false, minor: () => false, takes: () => 1, drag: () => null, casts: () => [],
       edge: (x, z) => { const [d, nx, nz] = within(x, z); return d < 7 ? [-nx, -nz] : null; }, lit: (t) => { const q = g.breaks.find((q) => q.o && !q.hit); const l = q ? living().filter((i) => hit(q.o, pos(i))) : []; if (threat.who >= 0) l.push(threat.who); return new Set(l); },
-      ill: (i, t) => { if (i === me) return []; const l = []; if (!flawless && jump(g.mates[i])) l.push(AMETHYST); if (jag(i, t)) l.push(JAG); if (g.pulses.some((q) => t >= q.t && t < q.t + 5)) l.push(GEODE); return l; },
+      ill: (i, t) => { if (i === me) return []; const l = []; if (!g.flawless && jump(g.mates[i])) l.push(AMETHYST); if (jag(i, t)) l.push(JAG); if (g.pulses.some((q) => t >= q.t && t < q.t + 5)) l.push(GEODE); return l; },
       won: () => { for (const q of L.stones) if (q.t > g.t) q.end = q.t; g.stones = g.stones.filter((q) => q.up); g.breaks = []; g.pulses = []; } };
   },
 

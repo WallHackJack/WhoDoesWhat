@@ -88,7 +88,7 @@ G.crew = (rows) => G.CREW.map(([cls, spec, role, , body], i) => ({ name: G.CREW.
 G.prepare = (P, me, how = {}) => {
   if (G.boss.trim) P = G.boss.trim(P);
   const ENC = G.boss.enc, blows = G.level(P, ENC), lives = !G.boss.endless /* who died in the log doesn't here: healing.js */, left = blows.filter((h) => h[8] !== 2), strong = lives ? G.rally(P, left, me) : left; // level.js; h[8]: crew.js
-  const even = { me, parse: how.parse, pool: G.boss.health && G.boss.health(P) || blows.reduce((s, h) => s + (h[8] !== 1 && h[0] <= P.len ? h[2] : 0), 0), gone: G.gone(P, lives) }, about = G.even(P, strong, ENC, { ...even, len: P.len }).alone;
+  const even = { me, parse: how.parse, pool: G.boss.health && G.boss.health(P) || blows.reduce((s, h) => s + (h[8] !== 1 && h[0] <= P.len ? h[2] : 0), 0), gone: G.gone(P, lives) }, about = Math.max(...[how.parse, 10].map((parse) => G.even(P, strong, ENC, { ...even, parse, len: P.len }).alone)); // the percentile can be changed in the middle of the fight, so there is time for the slowest
   const B = G.boss, S0 = G.spec, LEN = B.ends ? B.ends(P) : P.len, MORE = Math.round(Math.max(100, about * 1.5 + 60 - LEN)) /* a slow raid needs longer than the log, and nobody loses for lack of time */, D = { ...P, kill: false }, end = LEN - 1.5, at = (rows, t) => { let i = 0; while (i < rows.length - 1 && rows[i + 1][0] <= t) i++; return rows[i]; };
   // A slow kill needs more of the fight than the log has: what comes after `from` comes again, `gap` seconds after the end. move(row, lap) puts a place somewhere else that time.
   const { from, gap, move } = B.lap(P, end, at), span = end - from + gap, laps = []; for (let s = span; from + s < LEN + MORE; s += span) laps.push(s);
@@ -96,14 +96,20 @@ G.prepare = (P, me, how = {}) => {
   D.len = LEN + MORE; const S = P.spells, name = (h) => S[h[3]];
   D.raid = P.raid.map((r) => ({ ...r, at: again(r.at.length ? r.at : [[0, ...P.c, 0, 1]], true), ...(r.dead && { dead: r.dead.map((d) => [d[0], d[1] >= LEN - 1 ? 1e9 : d[1], ...d.slice(2)]) }) }));
   const lost = D.raid[me]; D.raid[me] = { ...lost, name: 'You', cls: S0.cls, spec: S0.spec, role: S0.role, max: S0.hp, color: S0.color, body: S0.body, race: S0.race, dead: undefined };
-  const hits = G.even(P, again(strong), ENC, { ...even, len: LEN + MORE }).hits, all = again(P.casts), wrong = again(P.hurt), done = (n) => all.filter((c) => c[2] === n && c[1] === 'done').map((c) => c[0]), start = (n, t) => { const c = all.findLast((q) => q[2] === n && q[1] === 'start' && q[0] < t && q[0] > t - 6); return c ? c[0] : t - .5; };
+  const evened = (parse) => G.even(P, again(strong), ENC, { ...even, parse, len: LEN + MORE }), first = evened(how.parse), hits = first.hits, all = again(P.casts), wrong = again(P.hurt), done = (n) => all.filter((c) => c[2] === n && c[1] === 'done').map((c) => c[0]), start = (n, t) => { const c = all.findLast((q) => q[2] === n && q[1] === 'start' && q[0] < t && q[0] > t - 6); return c ? c[0] : t - .5; };
   const place = (t) => { const r = at(D.units[0].at, t); return { x: r[1] - P.c[0], z: P.c[1] - r[2] }; }, victims = (n, a, b) => [...new Set(wrong.filter((h) => name(h) === n && h[0] >= a && h[0] <= b && h[1] !== me).map((h) => h[1]))];
   const plan = { len: LEN, me, hits: hits.filter((h) => h[1] !== me && h[2] > 0).sort((a, b) => a[0] - b[0]), pool: P.units.map((u, i) => blows.reduce((s, h) => s + (h[7] === i && h[8] !== 1 ? h[2] : 0), 0)), thin: P.thin || 1, had: P.had, lost: lost.name, power: P.power || [], hurt: wrong, heals: again(P.heals || []), mend: G.mending(P, B.enc, how), names: S };
-  const tend = plan.mend.filter((_, i) => i !== me && P.raid[i].role === 'healer'); plan.tend = tend.length ? tend.reduce((a, b) => a + b, 0) / tend.length : 1; // what all healers but the player do, against the middle
+  const tended = () => { const tend = plan.mend.filter((_, i) => i !== me && P.raid[i].role === 'healer'); plan.tend = tend.length ? tend.reduce((a, b) => a + b, 0) / tend.length : 1; }; tended(); // what all healers but the player do, against the middle
   // Some fights can't be over before a certain part of them, whoever plays: with everybody at their best there is as much more health as that takes, and a little is left then.
-  const until = B.until ? B.until(P) : 0; if (until) plan.pool[0] = Math.max(plan.pool[0], Math.round((plan.hits.reduce((s, h) => s + (h[7] === 0 && h[0] < until ? h[2] : 0), 0) + until * G.expects(S0.cls, S0.spec, S0.role, ENC, 99)) / .97));
+  const until = B.until ? B.until(P) : 0, least = plan.pool[0], high = (l) => (until ? Math.max(least, Math.round((l.reduce((s, h) => s + (h[7] === 0 && h[0] < until ? h[2] : 0), 0) + until * G.expects(S0.cls, S0.spec, S0.role, ENC, 99)) / .97)) : least), owns = hits.filter((h) => h[1] !== me && h[2] > 0).map((h) => h.slice()); let tall = plan.pool[0] = high(owns);
   const ours = B.prepare({ P, D, plan, me, LEN, MORE, from, laps, again, all, wrong, name, done, start, place, victims, at });
   D.units.forEach((u, i) => { if (u.live) { Object.assign(u, { from: 1e9, to: 1e9, died: false, at: [[0, ...P.c, 0, 1]] }); plan.pool[i] = u.max; } }); // adds of the game's own (g.spawn in sim.js)
+  // Another percentile in the middle of the fight: everybody's hits, and the healers, are brought to it. Where the boss has to last (until), what is left of him stays the same share.
+  const full = plan.hits.map((h) => h[2]), parts = { [how.parse]: first.by }; let now = how.parse;
+  plan.tune = (parse, g) => {
+    if (parse === now || !parse) return; now = parse; const by = parts[parse] = parts[parse] || evened(parse).by, k = by.map((n, i) => n / (first.by[i] || 1)); plan.hits.forEach((h, i) => { h[2] = Math.max(1, Math.round(full[i] * (k[h[1]] || 1))); });
+    G.mending(P, B.enc, { parse }).forEach((n, i) => { plan.mend[i] = n; }); tended(); if (until) { const was = tall; tall = high(owns.map((h) => { const q = h.slice(); q[2] *= k[h[1]]; return q; })); plan.pool[0] *= tall / was; if (g.dealt) g.dealt[0] *= tall / was; }
+  };
   // Places and people of what is in `ours` are the game's to choose, so the replay engine isn't told of them.
   D.casts = all.filter((c) => !ours.test(c[2])).sort((a, b) => a[0] - b[0]); D.hurt = wrong.filter((h) => name(h) === 'Melee').sort((a, b) => a[0] - b[0]); D.hits = plan.hits.slice(); D.heals = []; D.press = P.press.filter((p) => p[0] < 0); D.power = D.raid.map(() => ({ k: 0, max: 0, at: [] })); D.summons = P.summons;
   return { D, plan };
