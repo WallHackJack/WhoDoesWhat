@@ -12,6 +12,7 @@ const EFFECTS = {
   'Thistle Tea': { energy: 100 }, 'Restore Energy': { energy: 100 }, 'Adrenaline Rush': { energy: 150, len: 15 }, 'Bloodrage': { rage: 20 }, 'Premeditation': { points: 2 },
   'Cold Blood': { next: /^(Sinister Strike|Backstab|Ambush|Eviscerate|Mutilate)$/ }, 'Swift Judgement': { again: /^Judgement of/ },
   'Mighty Rage Potion': { rage: 60, power: 120, len: 20 }, 'Major Frenzy Potion': { power: 80, len: 30 }, 'Superior Frenzy Potion': { power: 56, len: 30 }, 'Greater Frenzy Potion': { power: 40, len: 30 }, 'Frenzy Potion': { power: 28, len: 30 },
+  'Talisman of Ascendance': { spell: 100, len: 20 }, // what it comes to on average over its spells
   'Major Spellblasting Potion': { spell: 47, len: 30 }, 'Superior Spellblasting Potion': { spell: 33, len: 30 },
 };
 // What is on from before the pull: elixirs, flasks, food, stones and oils, by use-spell, with the numbers of their texts (tips.js). Left out, because nobody can say what they gave: what only brings health, armor, mana or spirit, what works on

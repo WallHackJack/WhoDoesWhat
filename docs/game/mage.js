@@ -25,11 +25,11 @@ G.mageTalents = (has) => { const n = (k) => has[k] || 0; return {
 // ---- what a spell does ----
 const on = (g, k) => g.P.buffs[k], stacks = (g) => (on(g, 'Arcane Blast') ? on(g, 'Arcane Blast').n : 0), heat = (g) => (on(g, 'Heating Up') ? on(g, 'Heating Up').n : 0);
 const pile = (g, name, len, most, again) => { const b = on(g, name); if (b) { b.n = Math.min(most, b.n + 1); if (again) b.to = g.t + len; } else g.buff(name, len, 1); g.steps.push([name, g.t, on(g, name).n]); };
-const might = (g) => M.raid * (on(g, 'Arcane Power') ? 1.3 : 1) * (on(g, 'Eureka!') ? 1.1 : 1), power = (g) => M.power + .12 * M.int * stacks(g);
+const might = (g) => M.raid * (on(g, 'Arcane Power') ? 1.3 : 1) * (on(g, 'Eureka!') ? 1.1 : 1), power = (g) => M.power + G.kitSpell(g.P) + .12 * M.int * stacks(g);
 // One hit: base damage, how much of the spell power it gets, and what follows from it.
 const hit = (g, u, name, school, base, share, o = {}) => {
   const T = g.talents, hot = o.hot || might(g), sp = o.sp || power(g);
-  if (!o.sure && Math.random() < M.miss) { g.miss(u, name, 'Resist'); return false; }
+  if (!o.sure && Math.random() < M.miss - (on(g, 'Eye of the Beast') ? .07 : 0)) { g.miss(u, name, 'Resist'); return false; }
   const big = Math.random() < T.crit(school, name) + G.sure(g.P), n = (base + share * sp) * hot * (.92 + Math.random() * .16) * (big ? T.big(school) : 1);
   g.deal(u, n, name, { big, tick: !!o.tick });
   if (Math.random() < T.clear * (o.part || 1)) g.buff('Clearcasting', 15);

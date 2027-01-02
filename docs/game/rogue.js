@@ -35,18 +35,18 @@ const A = {
   'Thistle Tea': { icon: 'inv_drink_milk_05', cd: 300, gcd: false, count: 1, use: (g) => g.energy(100), hush: 1 },
 };
 // The big and the small row of his cooldown display.
-const WATCH = [['Shank', 'Ghostly Strike', 'Premeditation', 'Preparation', 'Death Mark', 'Slice and Dice', 'Garrote', 'Rupture'], ['Sprint', 'Blind', 'Gouge', 'Kidney Shot', 'Kick', 'Feint', 'Evasion', 'Vanish', 'Juju Flurry']];
+const WATCH = [['Shank', 'Ghostly Strike', 'Premeditation', 'Preparation', 'Death Mark', 'Slice and Dice', 'Garrote', 'Rupture'], ['Sprint', 'Blind', 'Gouge', 'Kidney Shot', 'Evasion', 'Vanish', 'Major Frenzy Potion', "Blackhand's Breadth", 'Cannonball Runner', 'Juju Flurry']];
 // 3 x 12 buttons, then 8 for potions and the like right above them: [ability, key]. s- = with Shift, M3 = the middle button, M4 and M5 = the side buttons (back, forward), WU and WD = the wheel.
 const BARS = [
-  ['Expose Armor', 's-KeyQ'], ['Stealth', 's-KeyE'], ['Kick', 's-KeyR'], ['Kidney Shot', 's-KeyF'], ['Thistle Tea', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Vanish', 'Digit5'], ['', 's-Digit5'], ['Find Herbs', 's-WU'], ['Goblin Sapper Charge', 'WU'],
+  ['Expose Armor', 's-KeyQ'], ['Stealth', 's-KeyE'], ['Kick', 's-KeyR'], ['Kidney Shot', 's-KeyF'], ['Thistle Tea', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['Major Frenzy Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Vanish', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['Find Herbs', 's-WU'], ['Goblin Sapper Charge', 'WU'],
   ['Eviscerate', 'KeyQ'], ['Ghostly Strike', 'KeyE'], ['Garrote', 'KeyR'], ['Gouge', 'KeyF'], ['Death Mark', 'Digit1'], ['Feint', 'Digit2'], ['Rupture', 'Digit3'], ['Sprint', 'Digit4'], ['Ambush', 's-M5'], ['Hemorrhage', 'M5'], ['Preparation', 's-M3'], ['Cheap Shot', 'M3'],
   ['Backstab', 'KeyZ'], ['Sinister Strike', 's-KeyZ'], ['Premeditation', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Slice and Dice', 'KeyV'], ['Evasion', 's-KeyV'], ['Blind', 'KeyB'], ['Sap', 's-KeyB'], ['Distract', 's-M4'], ['Shank', 'M4'], ['Find Minerals', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
-  ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['Major Frenzy Potion', ''], ['', ''], ['', ''], ['', ''], ['', ''],
+  ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['', ''], ['', ''], ['', ''], ['', ''], ['', ''],
 ];
 
 G.SPECS.subtlety = {
   id: 'subtlety', woes: { 'Ghostly Strike': 'Ghosted', 'Garrote': 'Slipped wire' }, cls: 'Rogue', spec: 'Subtlety', role: 'melee', body: 'leather', race: 'Night Elf', hp: 7178, gcd: 1, points: true, power: 'energy', powers: { energy: { max: 100, start: 100, gain: 10, label: 'Energy' } },
-  abilities: A, bars: BARS, watch: WATCH, late: ['../replay/spec-rogue.js'], SHARE, called: { 'Thistle Tea': 'Restore Energy' }, pics: { 'Instant Poison VI': 11337, 'Deadly Poison IV': 11354 },
+  abilities: A, bars: BARS, big: ['Major Frenzy Potion', "Blackhand's Breadth", 'Cannonball Runner'], watch: WATCH, late: ['../replay/spec-rogue.js'], SHARE, called: { 'Thistle Tea': 'Restore Energy' }, pics: { 'Instant Poison VI': 11337, 'Deadly Poison IV': 11354 },
   dots: [['hemo', 16511], ['garrote', 11290], ['rupture', 11275], ['mark', 1325758], ['deadly', 11354]],
   ready: (P) => [P.buffs['Ghostly Strike'] && ['Garrote without stealth', 'Garrote', '#c9b8ff', P.buffs['Ghostly Strike']], P.knife && ['Next finisher costs 10 less', 'Shank', '#ffd23c', null]].filter(Boolean),
   grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [[13965, 0, 0, 0]], wounds: { rupture: 'Rupture', garrote: 'Garrote', hemo: 'Hemorrhage', mark: 'Death Mark' } },
@@ -60,7 +60,7 @@ G.SPECS.subtlety = {
     Object.assign(g, {
       deathMark(n, cap) { g.act(); g.wounds[g.P.foe].mark = { from: g.t, to: g.t + 6, n, sum: 0, cap: cap * (hyjal() ? 1.025 : 1) * (g.P.buffs["Elune's Light"] ? 1.08 : 1) * might() }; },
       spent() { g.P.points = Math.random() < .6 ? 1 : 0; }, // Ruthlessness
-      refresh() { for (const n in g.P.cds) if (n !== 'Preparation' && G.ABILITIES[n] && G.ABILITIES[n].art && !/Shadowmeld|Elune|Breadth|Potion|Charge|Dynamite/.test(n)) delete g.P.cds[n]; },
+      refresh() { for (const n in g.P.cds) if (n !== 'Preparation' && G.ABILITIES[n] && G.ABILITIES[n].art && !/Shadowmeld|Elune|Breadth|Cannonball|Potion|Charge|Dynamite/.test(n)) delete g.P.cds[n]; },
     });
     // a mark stores what is done to its target meanwhile, bleeds twice
     g.hears.push((kind, o) => { if (kind !== 'hit' || o.extra) return; const m = g.wounds[o.u].mark; if (m) m.sum = Math.min(m.cap, m.sum + o.n * .12 * 1.2 * m.n * (o.name === 'Rupture' || o.name === 'Garrote' ? 2 : 1)); });

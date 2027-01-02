@@ -35,7 +35,7 @@ G.caster = (g, s, rules) => {
     },
     press(a, on) {
       if (rules.press && rules.press(a, on)) return true; const P = g.P, t = g.t; if (P.casting && (a.gcd !== false || takes(a))) stop();
-      if (a.channel) { const h = of(a.channel, g), len = h.time / haste(); g.fire(a, on); const c = P.casting = { name: a.name, a, on, foe: P.foe, from: t, to: t + len, time: len, channel: true, ticks: h.ticks, every: len / h.ticks, n: 0 }; P.busy = c.to; if (a.begin) a.begin(g, c); tell('casting', c); return true; }
+      if (a.channel) { const h = of(a.channel, g), len = h.time / haste(), lent = G.ascended(P); g.fire(a, on); const c = P.casting = { name: a.name, a, on, foe: P.foe, from: t, to: t + len, time: len, channel: true, ticks: h.ticks, every: len / h.ticks, n: 0, lent }; P.busy = c.to; if (a.begin) a.begin(g, c); tell('casting', c); return true; }
       const len = time(a); if (!(len > 0)) return false;
       const c = P.casting = { name: a.name, a, on, foe: P.foe, from: t, to: t + len, time: len, channel: false }; P.busy = c.to; if (a.gcd !== false) P.gcd = t + (a.gcd || g.gcd()); if (a.foe && !a.hush) P.stealth = false; if (a.begin) a.begin(g, c); tell('casting', c); return true;
     },
@@ -49,7 +49,7 @@ G.caster = (g, s, rules) => {
     tick(t, dt) {
       const P = g.P, c = P.casting;
       const gone = c && rules.still && rules.still(c); if (c && c.a.foe && !g.up(g.F.units[c.foe])) stop('Your target is gone'); else if (gone) stop(gone);
-      else if (c && c.channel) { while (P.casting === c && c.n < c.ticks && t >= c.from + (c.n + 1) * c.every - .001 && c.from + (c.n + 1) * c.every <= c.to + .02) { c.n++; const foe = P.foe; P.foe = c.foe; if (c.a.tick) c.a.tick(g, c.n, c); P.foe = foe; } if (P.casting === c && t >= c.to) { end(c, ''); g.spans.push({ name: c.name, from: c.from, to: t, channel: true }); } }
+      else if (c && c.channel) { while (P.casting === c && c.n < c.ticks && t >= c.from + (c.n + 1) * c.every - .001 && c.from + (c.n + 1) * c.every <= c.to + .02) { c.n++; const foe = P.foe; P.foe = c.foe; P.drew = false; P.lent = c.lent; if (c.a.tick) c.a.tick(g, c.n, c); P.lent = undefined; if (P.drew && !c.drawn) { c.drawn = true; G.ascend(P); } P.foe = foe; } if (P.casting === c && t >= c.to) { end(c, ''); g.spans.push({ name: c.name, from: c.from, to: t, channel: true }); } }
       else if (c && t >= c.to) {
         const no = g.cost(c.a) > P[g.kind(c.a)] ? `Not enough ${g.kind(c.a)}` : ''; if (no) { stop(no); g.error = { s: no, at: performance.now() }; }
         else { end(c, ''); g.casted = c; g.spans.push({ name: c.name, from: c.from, to: t, channel: false }); const foe = P.foe; P.foe = c.foe; g.fire(c.a, c.on, false); if (foe !== c.foe && foe >= 0) P.foe = foe; g.act(); }

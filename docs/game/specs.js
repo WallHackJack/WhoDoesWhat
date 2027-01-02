@@ -13,6 +13,7 @@
 //   called: { ability: what a log calls it }, grade: { kit: Set, gear, wounds: { key: name }, detail(x, book) } for the live grade (grade.js), burst(g) = how hot the coin burns, 1 = alight, without it by damage; no `grade` = no coin,
 //   view(g, { scene, marks, glow, dust, figs, raid, units }) => { draw(t, ctx) } for what only they show in the fight, hud(g, { $, make, raid, num, spell, auras }) => { update(t) } for frames of their own (own: true in what it gives back = hud.js leaves #raid alone),
 //   woes: { ability: title } = whose misses are bad luck worth an award on the end card (awards.js), with that award's name; openers, finishers and whatever waits 10 seconds or more count without being named. Other bad luck: g.unlucky(name, line, title). Never graded.
+//   big: [potion, trinket, trinket] = what is on Shift+3, Shift+4 and Shift+5 (bars.js): the same kind of thing on the same key for every spec. Put the same on those keys in `bars`.
 //   meter: { title, word, rows: (g) => [[amount, raider]], mine: (g) => amount } instead of the damage.
 //
 // An ability: turns: (P, g) => the name of another one its button is for now, like a macro (Shred is Ravage while prowling). art = a spell's picture by number, or icon = one by name (face: a letter instead). cost, power (which resource, if not the main one), cd (seconds), group (shares its cooldown), count (how many one has), tag, says (the tooltip's 'Instant' in other words).
@@ -59,6 +60,13 @@ G.KIT = {
   'Major Healthstone': { icon: 'inv_stone_04', cd: 120, gcd: false, count: 1, use: (g) => g.heal(1200, 'Major Healthstone'), hush: 1 },
   'Greater Shadow Protection Potion': { icon: 'inv_potion_23', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => { g.buff('Greater Shadow Protection Potion', 3600); g.P.shield = 1950 + Math.random() * 1300; }, hush: 1 },
   'Major Frenzy Potion': { art: 1251940, cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.buff('Major Frenzy Potion', 30), hush: 1 },
+  'Major Spellblasting Potion': { icon: 'inv_potione_4', cd: 120, gcd: false, group: 'potion', count: 5, about: 'Increases spell damage by 47 for 30 seconds.', use: (g) => g.buff('Major Spellblasting Potion', 30), hush: 1 },
+  // Trinkets. Those for casters make each other wait half a minute, as in the logs.
+  'Talisman of Ascendance': { icon: 'inv_misc_gem_pearl_04', cd: 60, gcd: false, tag: 'T1', group: 'trinket', shared: 30, about: 'For 20 seconds each of your next 5 damage or healing spells adds 40 spell damage and 75 healing to those after it. Gone after the sixth.', use: (g) => { g.buff('Talisman of Ascendance', 20); g.P.buffs['Talisman of Ascendance'].n = 0; }, hush: 1 },
+  'Eye of the Beast': { art: 1287840, cd: 330, gcd: false, tag: 'T2', group: 'trinket', shared: 30, use: (g) => g.buff('Eye of the Beast', 20), hush: 1 },
+  'Analyzing Weaknesses': { art: 1291101, cd: 360, gcd: false, tag: 'T2', group: 'trinket', shared: 30, use: (g) => g.buff('Analyzing Weaknesses', 20), hush: 1 },
+  'Serenity Field': { art: 1291103, cd: 360, gcd: false, tag: 'T2', group: 'trinket', shared: 30, about: 'Increases your spirit by 72 for 15 seconds: mana comes back faster.', use: (g) => g.buff('Serenity Field', 15), hush: 1 },
+  'Cannonball Runner': { art: 6251, cd: 300, gcd: false, tag: 'T2', about: 'Puts a cannon in front of you for 10 seconds. It fires at the enemies there, 85 to 139 Holy damage to each.', use: (g) => g.bombs.cannon() }, 'Cannon Fire': { art: 6251, no: ' ' }, // bombs.js
   'Rewind': { icon: 'ability_evoker_rewind', gcd: false, hush: 1, says: 'Free, also when dead', about: 'Puts the whole fight back to 6 seconds earlier. Again for 6 more. Ctrl+Z does it too.', use: () => 0 }, // rewind.js does it
   'Juju Flurry': { icon: 'inv_misc_monsterscales_17', cd: 60, gcd: false, about: 'Your weapon swings 3% faster for 20 seconds. Shares its cooldown with nothing.', use: (g) => { g.buff('Juju Flurry', 20); g.P.jujued = true; }, hush: 1 },
   'Always Crit': { icon: 'ability_warrior_savageblow', gcd: false, hush: 1, bare: 1, says: 'Free', about: 'Everything that can be a critical hit or heal is one, until you press it again. Fights with it set no records.', lit: (P) => P.sure, use: (g) => { g.P.sure = !g.P.sure; g.P.helped = true; } }, // not in the real game; helped: it was on in this fight
@@ -68,6 +76,13 @@ G.KIT = {
 };
 // What those of them do to every hit: more crits, more damage.
 G.sure = (P) => (P.sure ? 9 : 0); /* Always Crit: for what goes by a chance of its own */ G.kitCrit = (P) => G.sure(P) + (P.buffs["Elune's Light"] ? .1 : 0) + (P.buffs["Blackhand's Breadth"] ? .05 : 0); G.kitMight = (P) => (P.buffs['Major Frenzy Potion'] ? .05 : 0);
+// Spell damage (or healing) from the potion and the talisman: a spec adds it to each of its spells by that spell's share. P.drew: somebody asked, so what is being cast is a damage or healing spell and counts for the talisman
+// (sim.js, caster.js). P.lent: a channel keeps what it began with.
+const TALISMAN = 'Talisman of Ascendance'; G.ascended = (P) => (P.buffs[TALISMAN] ? P.buffs[TALISMAN].n : 0);
+G.kitSpell = (P, heals) => { P.drew = true; return (P.lent ?? G.ascended(P)) * (heals ? 75 : 40) + (!heals && P.buffs['Major Spellblasting Potion'] ? 47 : 0); };
+G.ascend = (P) => { const b = P.buffs[TALISMAN]; if (!b) return; if (b.n >= 5) delete P.buffs[TALISMAN]; else b.n++; };
+// What Serenity Field's 72 spirit give, in mana a second outside of casting.
+G.serene = (P, n) => (P.buffs['Serenity Field'] ? n : 0);
 G.EFFECTS = { 'Juju Flurry': { haste: .03, len: 20 }, 'Major Frenzy Potion': { might: .05, len: 30 }, 'Mighty Rage Potion': { might: .03, rage: 60, len: 20 } }; // the same for the report's estimates (../worth.js), where the game differs from what the text says
 // Play this one.
 G.use = (id) => {

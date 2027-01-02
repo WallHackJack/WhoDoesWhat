@@ -25,12 +25,14 @@ const up = (g, n) => g.P.buffs[n], dark = (g) => !!up(g, 'Shadowform'), stacks =
 const lands = (g, u, name) => { g.act(); if (Math.random() >= M.miss - (up(g, 'Eye of the Beast') ? M.beast : 0)) { weave(g, u); return true; } g.miss(u, name, 'Resist'); return false; };
 const weave = (g, u) => { const w = g.wounds[u], n = Math.min(5, stacks(g, u) + 1); w.weave = { name: 'Shadow Weaving', from: w.weave ? w.weave.from : g.t, to: g.t + 15, n }; g.woven.push([u, g.t, n]); };
 // One hit, and what Vampiric Embrace and Devouring Plague give back of it. Healing is shown once a second, not for each hit.
-const hit = (g, u, name, { k = 1, crit = 0, tick = false } = {}) => {
-  const [n, odds] = HIT[name], big = Math.random() < odds + crit + G.kitCrit(g.P), d = n * k * (1 + M.weave * stacks(g, u)) * (dark(g) ? 1 : 1 / M.form) * (1 + G.kitMight(g.P)) * g.roll() * (big ? dark(g) ? 2 : 1.5 : 1), kissed = g.wounds[u].embrace;
+// SHARE: how much of extra spell damage each gets, the classic game's numbers.
+const SHARE = { 'Mind Blast': .429, 'Shadow Word: Death': .429, 'Shadow Word: Pain': .167, 'Devouring Plague': .1, 'Mind Flay': .15 };
+const hit = (g, u, name, { k = 1, crit = 0, tick = false, sp } = {}) => {
+  const [m, odds] = HIT[name], n = m + (sp ?? G.kitSpell(g.P)) * SHARE[name], big = Math.random() < odds + crit + G.kitCrit(g.P), d = n * k * (1 + M.weave * stacks(g, u)) * (dark(g) ? 1 : 1 / M.form) * (1 + G.kitMight(g.P)) * g.roll() * (big ? dark(g) ? 2 : 1.5 : 1), kissed = g.wounds[u].embrace;
   g.deal(u, d, name, { big, tick }); if (name === 'Devouring Plague') g.P.leech += d; if (!kissed) return;
   g.P.leech += d * M.leech * 2; const five = Math.floor(g.me / 5) * 5; for (let i = five; i < five + 5; i++) { const m = i !== g.me && g.mates[i]; if (m && !m.dead && g.H) g.H.heal(i, d * M.leech, 'Vampiric Embrace', { quiet: true }); }
 };
-const rot = (g, key, u = g.P.foe, to = 0) => { const [name, len, every] = DOTS[key]; g.wounds[u][key] = { name, from: g.t, to: to || g.t + len + .05, next: g.t + every, every }; };
+const rot = (g, key, u = g.P.foe, to = 0) => { const [name, len, every] = DOTS[key]; g.wounds[u][key] = { name, from: g.t, to: to || g.t + len + .05, next: g.t + every, every, sp: G.kitSpell(g.P) }; };
 const show = (g, kind, u = g.P.foe) => g.sights.push({ kind, t: g.t, u });
 const leave = (g) => { delete g.P.buffs.Shadowform; };
 
@@ -53,15 +55,14 @@ const A = {
   'Power Word: Shield': { art: 10901, base: 500, cost: 500, cd: 4, hush: 1, use: (g) => { g.buff('Power Word: Shield', 30); g.P.ward = M.shield; g.P.ills['Weakened Soul'] = { from: g.t, to: g.t + 15, art: 6788 }; } },
   'Flash Heal': mend('Flash Heal', 10917, 1075, 380), 'Greater Heal': { ...mend('Greater Heal', 10965, 2210, 655), cast: 3 },
   'Dispel Magic': { art: 988, base: 248, cost: 248, hush: 1, use: (g) => { for (const k of ills(g).slice(0, 2)) delete g.P.ills[k]; } },
-  'Eye of the Beast': { art: 1287840, cd: 330, gcd: false, tag: 'T', use: (g) => g.buff('Eye of the Beast', 20), hush: 1 },
   'Shadow Weaving': { art: 15258, no: 'It comes with every Shadow spell that lands' },
 };
 const ills = (g) => Object.keys(g.P.ills).filter((k) => g.P.ills[k].magic);
 
-const WATCH = [['Mind Blast', 'Shadow Word: Pain', 'Devouring Plague', 'Shadow Word: Death', 'Vampiric Embrace', 'Mind Flay', 'Inner Focus', "Elune's Light"], ['Fade', 'Power Word: Shield', 'Psychic Scream', 'Eye of the Beast', 'Major Mana Potion', 'Dark Rune']];
+const WATCH = [['Mind Blast', 'Shadow Word: Pain', 'Devouring Plague', 'Shadow Word: Death', 'Vampiric Embrace', 'Mind Flay', 'Inner Focus', "Elune's Light"], ['Fade', 'Power Word: Shield', 'Psychic Scream', 'Major Spellblasting Potion', 'Talisman of Ascendance', 'Eye of the Beast', 'Major Mana Potion', 'Dark Rune']];
 // Nobody's own layout: what is pressed most is on 1 to 4, round W, A, S and D and on the side buttons; shield, Fade and potions are where the Holy priest has them (rogue.js says how keys are written).
 const BARS = [
-  ['Flash Heal', 's-KeyQ'], ['Greater Heal', 's-KeyE'], ['Dispel Magic', 's-KeyR'], ['Psychic Scream', 's-KeyF'], ['Inner Fire', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['Fade', 's-Digit3'], ['Eye of the Beast', 's-Digit4'], ['Shadowform', 'Digit5'], ['', 's-Digit5'], ['', 's-WU'], ['Goblin Sapper Charge', 'WU'],
+  ['Flash Heal', 's-KeyQ'], ['Greater Heal', 's-KeyE'], ['Dispel Magic', 's-KeyR'], ['Psychic Scream', 's-KeyF'], ['Inner Fire', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['Major Spellblasting Potion', 's-Digit3'], ['Talisman of Ascendance', 's-Digit4'], ['Shadowform', 'Digit5'], ['Eye of the Beast', 's-Digit5'], ['', 's-WU'], ['Goblin Sapper Charge', 'WU'],
   ['Shadow Word: Pain', 'KeyQ'], ['Devouring Plague', 'KeyE'], ['Shadow Word: Death', 'KeyR'], ['Vampiric Embrace', 'KeyF'], ['Mind Blast', 'Digit1'], ['Mind Flay', 'Digit2'], ['Shadow Word: Death', 'Digit3'], ['Power Word: Shield', 'Digit4'], ['', 's-M5'], ['Mind Blast', 'M5'], ['', 's-M3'], ['Shadow Word: Death', 'M3'],
   ['Inner Focus', 'KeyZ'], ['', 's-KeyZ'], ["Elune's Light", 'KeyC'], ['', 's-KeyC'], ['Major Mana Potion', 'KeyV'], ['Dark Rune', 's-KeyV'], ['Fade', 'KeyB'], ['', 's-KeyB'], ['Shadow Word: Pain', 's-M4'], ['Mind Flay', 'M4'], ['', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
   ['Major Mana Potion', ''], ['Dark Rune', ''], ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['', ''], ['', ''], ['', ''],
@@ -76,7 +77,7 @@ const rules = (g, s) => { const base = G.priestRules(g, s, T); return { ...base,
   guard(n, by) { const P = g.P; if (physical(by)) n *= (dark(g) ? .85 : 1) * (up(g, 'Inner Fire') ? 1 : 1.1); if (up(g, 'Power Word: Shield')) { const q = Math.min(n, P.ward); P.ward -= q; n -= q; if (P.ward < 1) delete P.buffs['Power Word: Shield']; } return n; },
   tick(t, dt) {
     base.tick(t, dt); const P = g.P;
-    g.wounds.forEach((w, u) => { const unit = g.F.units[u]; for (const k in DOTS) { const q = w[k]; if (!q) continue; if (t >= q.next && t <= q.to) { q.next += q.every; if (g.here(u)) hit(g, u, q.name, { tick: true }); } if (t > q.to && w[k] === q) delete w[k]; } if (w.weave && t > w.weave.to) delete w.weave; if (w.plague && g.up(unit)) { const p = g.state(unit, t); g.sick[u] = { to: w.plague.to, x: p.x, z: p.z }; } });
+    g.wounds.forEach((w, u) => { const unit = g.F.units[u]; for (const k in DOTS) { const q = w[k]; if (!q) continue; if (t >= q.next && t <= q.to) { q.next += q.every; if (g.here(u)) hit(g, u, q.name, { tick: true, sp: q.sp }); } if (t > q.to && w[k] === q) delete w[k]; } if (w.weave && t > w.weave.to) delete w.weave; if (w.plague && g.up(unit)) { const p = g.state(unit, t); g.sick[u] = { to: w.plague.to, x: p.x, z: p.z }; } });
     // The plague leaves the dead for two others within ten yards, for as long as it had left.
     g.sick.forEach((q, u) => { if (g.up(g.F.units[u])) { if (!g.wounds[u].plague) delete g.sick[u]; return; } delete g.sick[u]; if (q.to - t < 3 || g.over) return; let n = 0; for (const v of g.foes()) { if (n > 1 || g.wounds[v.i].plague) continue; const p = g.state(v, t); if (Math.hypot(p.x - q.x, p.z - q.z) < 10 + v.reach * .5) { n++; rot(g, 'plague', v.i, q.to); show(g, 'plague', v.i); } } });
     if (t >= P.sip) { P.sip = t + 1; if (P.leech >= 1 && !P.dead && P.hp < P.max) g.heal(P.leech, 'Vampiric Embrace'); P.leech = 0; }
@@ -95,7 +96,7 @@ const detail = (g, x) => {
 
 G.SPECS.shadow = {
   id: 'shadow', woes: { 'Mind Blast': 'Mind blank', 'Shadow Word: Death': 'Lost for words' }, cls: 'Priest', spec: 'Shadow', role: 'ranged', body: 'robe', race: 'Night Elf', hp: M.hp, near: 21, power: 'mana', powers: { mana: { max: M.mana, start: M.mana, gain: (P, t) => G.regen(M.regen)(P, t), label: 'Mana' } },
-  abilities: A, bars: BARS, watch: WATCH, files: ['caster.js'], dots: [['pain', 10894], ['plague', 19280], ['embrace', 15290], ['weave', 15258]],
+  abilities: A, bars: BARS, big: ['Major Spellblasting Potion', 'Talisman of Ascendance', 'Eye of the Beast'], watch: WATCH, files: ['caster.js'], dots: [['pain', 10894], ['plague', 19280], ['embrace', 15290], ['weave', 15258]],
   ready: (P) => { const g = G.shadowGame, u = P.foe >= 0 && g && g.F.units[P.foe]; return [!P.buffs.Shadowform && ['You are not in Shadowform', 'Shadowform', '#ff5a3c', null], u && g.up(u) && g.life(u) <= .2 && g.left('Shadow Word: Death') <= 0 && ['30% more likely to crit', 'Shadow Word: Death', '#ff6a8a', null]].filter(Boolean); },
   grade: { kit: new Set(['Inner Focus', "Elune's Light", 'Eye of the Beast', 'Vampiric Embrace']), gear: [], wounds: { pain: 'Shadow Word: Pain', plague: 'Devouring Plague', embrace: 'Vampiric Embrace', weave: 'Shadow Weaving' }, detail: (x) => detail(G.shadowGame, x) },
   sim(g, s) { G.shadowGame = g; g.recoil = () => s.wound(g.P.max * M.back * (.9 + Math.random() * .2), 'Shadow Word: Death'); return G.caster(g, s, rules(g, s)); },

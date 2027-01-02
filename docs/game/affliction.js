@@ -14,25 +14,25 @@ const A = { ...G.warlockSpells(T),
     tick: (g) => { const u = g.P.foe, big = Math.random() < W.odds(g); g.deal(u, (60 + .2002 * W.power(g)) * W.soul(g, u) * W.might(g, u) * (.98 + Math.random() * .04) * (big ? T.dots : 1), 'Wrack', { tick: true, big }); W.trance(g, T.trance); } },
   'Amplify Curse': { art: 18288, cd: 180, gcd: false, use: (g) => g.buff('Amplify Curse', 30), hush: 1 },
 };
-const WATCH = [['Corruption', 'Bane of Agony', 'Siphon Life', 'Shadow Bolt', 'Amplify Curse', 'Eureka!', 'Analyzing Weaknesses', 'Curse of the Elements'], ['Superior Spellblasting Potion', 'Demonic Rune', 'Death Coil', 'Shadow Ward', 'Eye of the Beast', 'Bane of Doom', 'Major Healthstone', 'Escape Artist']];
+const WATCH = [['Corruption', 'Bane of Agony', 'Siphon Life', 'Shadow Bolt', 'Amplify Curse', 'Eureka!', 'Analyzing Weaknesses', 'Curse of the Elements'], ['Major Spellblasting Potion', 'Demonic Rune', 'Death Coil', 'Shadow Ward', 'Talisman of Ascendance', 'Bane of Doom', 'Major Healthstone', 'Escape Artist']];
 // Nobody's own layout: what is pressed most is round W, A, S and D and on the side buttons, as on the rogue's bars (rogue.js says how keys are written).
 const BARS = [
-  ['Bane of Doom', 's-KeyQ'], ['Curse of Recklessness', 's-KeyE'], ['Rain of Fire', 's-KeyR'], ['Eye of the Beast', 's-KeyF'], ['Escape Artist', 's-Digit1'], ['Major Mana Potion', 's-Digit2'], ['', 's-Digit3'], ['', 's-Digit4'], ['Death Coil', 'Digit5'], ['', 's-Digit5'], ['', 's-WU'], ['Goblin Sapper Charge', 'WU'],
+  ['Bane of Doom', 's-KeyQ'], ['Curse of Recklessness', 's-KeyE'], ['Rain of Fire', 's-KeyR'], ['', 's-KeyF'], ['Escape Artist', 's-Digit1'], ['Major Mana Potion', 's-Digit2'], ['Major Spellblasting Potion', 's-Digit3'], ['Talisman of Ascendance', 's-Digit4'], ['Death Coil', 'Digit5'], ['Analyzing Weaknesses', 's-Digit5'], ['', 's-WU'], ['Goblin Sapper Charge', 'WU'],
   ['Corruption', 'KeyQ'], ['Bane of Agony', 'KeyE'], ['Siphon Life', 'KeyR'], ['Wrack', 'KeyF'], ['Wrack', 'Digit1'], ['Shadow Bolt', 'Digit2'], ['Life Tap', 'Digit3'], ['Curse of the Elements', 'Digit4'], ['', 's-M5'], ['Wrack', 'M5'], ['', 's-M3'], ['Life Tap', 'M3'],
-  ['Amplify Curse', 'KeyZ'], ['Eureka!', 's-KeyZ'], ['Superior Spellblasting Potion', 'KeyC'], ['Analyzing Weaknesses', 's-KeyC'], ['Shadow Ward', 'KeyV'], ['Demonic Rune', 's-KeyV'], ['Drain Life', 'KeyB'], ['', 's-KeyB'], ['', 's-M4'], ['Shadow Bolt', 'M4'], ['', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
-  ['Superior Spellblasting Potion', ''], ['Major Mana Potion', ''], ['Demonic Rune', ''], ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['', ''], ['', ''],
+  ['Amplify Curse', 'KeyZ'], ['', 's-KeyZ'], ['Eureka!', 'KeyC'], ['', 's-KeyC'], ['Shadow Ward', 'KeyV'], ['Demonic Rune', 's-KeyV'], ['Drain Life', 'KeyB'], ['', 's-KeyB'], ['', 's-M4'], ['Shadow Bolt', 'M4'], ['', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
+  ['', ''], ['Major Mana Potion', ''], ['Demonic Rune', ''], ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['', ''], ['', ''],
 ];
 
 G.SPECS.affliction = {
   id: 'affliction', woes: { 'Corruption': 'Immune system', 'Wrack': 'Writer\'s block' }, cls: 'Warlock', spec: 'Affliction', role: 'ranged', body: 'cloth', race: 'Gnome', hp: W.hp, near: 25, power: 'mana', powers: { mana: { max: W.mana, start: W.mana, gain: W.regen, label: 'Mana' } },
-  abilities: A, bars: BARS, watch: WATCH, files: ['caster.js'], dots: [['corruption', 11672], ['agony', 11713], ['doom', 603], ['siphon', 18881], ['wrack', 1316697], ['elements', 1311680], ['reckless', 11717], ['weak', 11661]],
+  abilities: A, bars: BARS, big: ['Major Spellblasting Potion', 'Talisman of Ascendance', 'Analyzing Weaknesses'], watch: WATCH, files: ['caster.js'], dots: [['corruption', 11672], ['agony', 11713], ['doom', 603], ['siphon', 18881], ['wrack', 1316697], ['elements', 1311680], ['reckless', 11717], ['weak', 11661]],
   ready: (P) => { const b = P.buffs; return [b['Shadow Trance'] && ['Shadow Bolt at once', 'Shadow Trance', '#b48cff', b['Shadow Trance']], b['Amplify Curse'] && ['The next bane does half as much again', 'Amplify Curse', '#6fd0c8', b['Amplify Curse']]].filter(Boolean); },
-  grade: { kit: new Set(['Siphon Life', 'Amplify Curse', 'Eureka!', 'Superior Spellblasting Potion', 'Analyzing Weaknesses']), gear: [], wounds: { corruption: 'Corruption', agony: 'Bane of Agony', doom: 'Bane of Doom', siphon: 'Siphon Life', wrack: 'Wrack', elements: 'Curse of the Elements', reckless: 'Curse of Recklessness' }, detail: (x) => G.warlockDetail(G.warlockGame)(x) },
+  grade: { kit: new Set(['Siphon Life', 'Amplify Curse', 'Eureka!', 'Major Spellblasting Potion', 'Analyzing Weaknesses']), gear: [], wounds: { corruption: 'Corruption', agony: 'Bane of Agony', doom: 'Bane of Doom', siphon: 'Siphon Life', wrack: 'Wrack', elements: 'Curse of the Elements', reckless: 'Curse of Recklessness' }, detail: (x) => G.warlockDetail(G.warlockGame)(x) },
   sim(g, s) {
     const rules = G.warlockRules(g, T), tick = rules.tick; G.warlockGame = g;
     // A hit makes Wrack shorter, so what it does to the enemy ends with it.
     rules.tick = (t) => { const c = g.P.casting, w = c && c.name === 'Wrack' && g.wounds[c.foe]; if (w && w.wrack) w.wrack.to = c.to; tick(t); };
-    rules.running = (w) => { const b = g.P.buffs; return { Corruption: w.corruption, 'Bane of Agony': w.agony, 'Bane of Doom': w.doom, 'Siphon Life': w.siphon, 'Shadow Bolt': b['Shadow Trance'], 'Curse of the Elements': w.elements, ...Object.fromEntries(['Amplify Curse', 'Eureka!', 'Analyzing Weaknesses', 'Eye of the Beast', 'Superior Spellblasting Potion', 'Shadow Ward'].map((n) => [n, b[n]])) }; };
+    rules.running = (w) => { const b = g.P.buffs; return { Corruption: w.corruption, 'Bane of Agony': w.agony, 'Bane of Doom': w.doom, 'Siphon Life': w.siphon, 'Shadow Bolt': b['Shadow Trance'], 'Curse of the Elements': w.elements, ...Object.fromEntries(['Amplify Curse', 'Eureka!', 'Analyzing Weaknesses', 'Eye of the Beast', 'Major Spellblasting Potion', 'Shadow Ward'].map((n) => [n, b[n]])) }; };
     return G.caster(g, s, rules);
   },
   view: (g, v) => ({ draw: (t, ctx) => G.warlockDraw(g, t, ctx, v) }),

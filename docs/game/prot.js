@@ -31,17 +31,17 @@ const OWN = {
 };
 const LESS = { 'Heroic Strike': 3, Cleave: 3, Execute: 3, Overpower: 3, Rend: 3, Hamstring: 3, 'Sunder Armor': 3, Pummel: 3, 'Shield Slam': 3, Revenge: 3, 'Mocking Blow': 3, 'Thunder Clap': 3, 'Shield Bash': 3, 'Concussion Blow': 3, Whirlwind: 3, 'Challenging Shout': 3 };
 const A = {}; for (const [n, a] of Object.entries({ ...W, ...OWN })) A[n] = { ...a, ...(a.cost && { cost: Math.max(0, a.cost - (LESS[n] || 0)) }), ...(n === 'Shield Wall' && { cd: 240 }) };
-const WATCH = [['Shield Slam', 'Revenge', 'Shield Block', 'Taunt', 'Thunder Clap', 'Last Stand', 'Shield Wall', 'Bloodrage'], ['Sunder Armor', 'Demoralizing Shout', 'Battle Shout', 'Enrage', 'Rend', 'Concussion Blow', 'Challenging Shout', 'Berserker Rage', 'Juju Flurry']];
+const WATCH = [['Shield Slam', 'Revenge', 'Shield Block', 'Taunt', 'Thunder Clap', 'Last Stand', 'Shield Wall', 'Bloodrage'], ['Sunder Armor', 'Demoralizing Shout', 'Battle Shout', 'Enrage', 'Concussion Blow', 'Challenging Shout', 'Greater Stoneshield Potion', "Blackhand's Breadth", 'Cannonball Runner', 'Juju Flurry']];
 // Ours, as Fury's are laid out: what is pressed most on the side buttons, the shield and Taunt round W, what saves him on the numbers.
 const BARS = [
-  [BATTLE, 's-KeyQ'], ['Berserker Stance', 's-KeyE'], ['Shield Bash', 's-KeyR'], [DEF, 's-KeyF'], ['Greater Stoneshield Potion', 's-Digit1'], ['Healing Potion', 's-Digit2'], ['Major Healthstone', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Recklessness', 'Digit5'], ['Retaliation', 's-Digit5'], ['Execute', 's-WU'], ['Goblin Sapper Charge', 'WU'],
+  [BATTLE, 's-KeyQ'], ['Berserker Stance', 's-KeyE'], ['Shield Bash', 's-KeyR'], [DEF, 's-KeyF'], ['Major Healthstone', 's-Digit1'], ['Healing Potion', 's-Digit2'], ['Greater Stoneshield Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Recklessness', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['Execute', 's-WU'], ['Goblin Sapper Charge', 'WU'],
   ['Shield Block', 'KeyQ'], ['Taunt', 'KeyE'], ['Heroic Strike', 'KeyR'], ['Cleave', 'KeyF'], ['Last Stand', 'Digit1'], ['Shield Wall', 'Digit2'], ['Bloodrage', 'Digit3'], ['Berserker Rage', 'Digit4'], ['Mocking Blow', 's-M5'], ['Shield Slam', 'M5'], ['Charge', 's-M3'], ['Heroic Strike', 'M3'],
   ['Thunder Clap', 'KeyZ'], ['Concussion Blow', 's-KeyZ'], ['Sunder Armor', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Demoralizing Shout', 'KeyV'], ['Battle Shout', 's-KeyV'], ['Rend', 'KeyB'], ['Challenging Shout', 's-KeyB'], ['Intercept', 's-M4'], ['Revenge', 'M4'], ['Shadowmeld', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
-  ['Mighty Rage Potion', ''], ['Greater Shadow Protection Potion', ''], ['Major Frenzy Potion', ''], ['Overpower', ''], ['Hamstring', ''], ['Find Herbs', ''], ['', ''], ['', ''],
+  ['Mighty Rage Potion', ''], ['Greater Shadow Protection Potion', ''], ['Major Frenzy Potion', ''], ['Overpower', ''], ['Retaliation', ''], ['Find Herbs', ''], ['', ''], ['', ''],
 ];
 G.SPECS.prot = {
   id: 'prot', cls: 'Warrior', spec: 'Protection', role: 'tank', body: 'plate', race: 'Night Elf', hp: 9600, gcd: 1.5, power: 'rage', powers: { rage: { max: 100, start: 0, label: 'Rage' } },
-  abilities: A, bars: BARS, watch: WATCH, files: ['blows.js'], called: { 'Mighty Rage Potion': 'Mighty Rage' }, pics: { 'Windfury Totem': 10610 }, woes: { Taunt: 'No taunt' },
+  abilities: A, bars: BARS, big: ['Greater Stoneshield Potion', "Blackhand's Breadth", 'Cannonball Runner'], watch: WATCH, files: ['blows.js'], called: { 'Mighty Rage Potion': 'Mighty Rage' }, pics: { 'Windfury Totem': 10610 }, woes: { Taunt: 'No taunt' },
   dots: [['sunder', 11597], ['demo', 11556], ['clap', 11581], ['rend', 1777]],
   ready: (P) => [P.lost && ['He is after someone else', 'Taunt', '#ff4a3a', null], P.revenge && ['Revenge', 'Revenge', '#ffb14a', P.revenge], ...G.warriorReady(P).filter((q) => q[1] !== 'Overpower' || P.stance === BATTLE)].filter(Boolean),
   grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [[13965, 0, 0, 0]], wounds: { rend: 'Rend', sunder: 'Sunder Armor', demo: 'Demoralizing Shout', clap: 'Thunder Clap' } },

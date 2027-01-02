@@ -16,10 +16,12 @@ const H = { shred: 330, claw: 190, ravage: 480, swipe: 60, rake: () => 110, rake
 
 const base = G.druidSpells(T, H), quick = (n) => (g) => (g.P.buffs[NS] ? 0 : n);
 // One heal: crits, and light on whom it lands
-const mend = (g, i, name, n, o = {}) => { const big = Math.random() < CRIT + (name === 'Regrowth' ? MORE : 0) + G.kitCrit(g.P); return g.H.heal(i, n * (o.even ? 1 : .96 + Math.random() * .08) * (big ? 1.5 : 1), name, { big, ...o }); };
+// SHARE: how much of extra healing each gets, the classic game's numbers; Swiftmend, Bloom and Wild Growth's are guesses. o.sp: what there was of it when a heal over time went up.
+const SHARE = { Rejuvenation: .16, Regrowth: .325, 'Healing Touch': 1, 'Wild Growth': .05, Swiftmend: .43, Tranquility: .1, Bloom: .2 };
+const mend = (g, i, name, n, o = {}) => { n += (o.sp ?? G.kitSpell(g.P, true)) * (o.tick && name === 'Regrowth' ? .055 : SHARE[name] || 0); const big = Math.random() < CRIT + (name === 'Regrowth' ? MORE : 0) + G.kitCrit(g.P); return g.H.heal(i, n * (o.even ? 1 : .96 + Math.random() * .08) * (big ? 1.5 : 1), name, { big, ...o }); };
 const TICK = { Rejuvenation: () => SIZE.rejuv, Regrowth: () => SIZE.grown, 'Wild Growth': (k) => SIZE.wild + (4 - k) * SIZE.step };
 // Puts one of the three on somebody, or starts it over. One that runs out by itself blooms.
-const grow = (g, i, name) => { const [len, every] = LONG[name], q = g.H.aura(i, name, len, { art: HOTS.find((h) => h[0] === name)[1], every, mine: 1, k: 0, tick: (i, q) => mend(g, i, name, TICK[name](++q.k), { tick: 1 }), gone: (i) => { if (name !== 'Wild Growth' && !g.H.dead(i)) mend(g, i, 'Bloom', SIZE.bloom, { tick: 1, even: 1 }); } }); return q; };
+const grow = (g, i, name) => { const [len, every] = LONG[name], sp = G.kitSpell(g.P, true), q = g.H.aura(i, name, len, { art: HOTS.find((h) => h[0] === name)[1], every, mine: 1, k: 0, tick: (i, q) => mend(g, i, name, TICK[name](++q.k), { tick: 1, sp }), gone: (i) => { if (name !== 'Wild Growth' && !g.H.dead(i)) mend(g, i, 'Bloom', SIZE.bloom, { tick: 1, even: 1, sp }); } }); return q; };
 // What a Swiftmend on them would give: 0 without a Rejuvenation or Regrowth
 const swift = (g, i) => { const l = g.on[i]; return Math.max(l.Rejuvenation ? 5 * SIZE.rejuv : 0, l.Regrowth ? 9 * SIZE.grown : 0); };
 const aid = (name, o) => ({ ...base[name], aid: 1, far: 40, ...o }), cure = (kind) => (g, _, on) => { for (const l of on === g.me ? [g.on[on], g.P.ills] : [g.on[on]]) for (const k in l) if (l[k][kind]) { delete l[k]; return; } };
@@ -41,13 +43,13 @@ const A = { ...base, ...own }, SWIFT = new Set(['Healing Touch', 'Regrowth', 'Wi
 
 // WallhackJack's own caster bar (feral.js) with a healer's spells where he had what does nothing for one here: Swiftmend for Hibernate, Nature's Swiftness for Entangling Roots, Wild Growth for Starfire, which moved to the
 // free middle button, and the two heals pressed most a second time on the side buttons instead of Travel and Aquatic Form.
-const SWAP = { Digit4: 'Swiftmend', KeyR: NS, KeyF: 'Wild Growth', M3: 'Starfire', M5: 'Rejuvenation', M4: 'Regrowth', 's-Digit3': 'Demonic Rune', 's-Digit1': 'Major Mana Potion', 's-M3': 'Wild Growth' };
+const SWAP = { Digit4: 'Swiftmend', KeyR: NS, KeyF: 'Wild Growth', M3: 'Starfire', M5: 'Rejuvenation', M4: 'Regrowth', 's-Digit1': 'Demonic Rune', 's-Digit3': 'Major Mana Potion', 's-Digit4': 'Talisman of Ascendance', 's-Digit5': 'Serenity Field', 's-M3': 'Wild Growth' };
 const BARS = G.DRUID.bars.map(([n, k]) => [SWAP[k] ?? n, k]);
 for (const [i, n] of [[36, 'Major Mana Potion'], [37, 'Demonic Rune'], [38, 'Healing Potion'], [39, 'Major Healthstone'], [40, 'Greater Shadow Protection Potion'], [41, ''], [42, ''], [43, '']]) BARS[i] = [n, ''];
-const WATCH = [['Swiftmend', 'Wild Growth', NS, 'Clearcasting', 'Innervate', 'Barkskin', 'Major Mana Potion', 'Demonic Rune'], []]; // no second row: it would lie over the raid frames
+const WATCH = [['Swiftmend', 'Wild Growth', NS, 'Clearcasting', 'Innervate', 'Barkskin', 'Major Mana Potion', 'Demonic Rune', 'Talisman of Ascendance', 'Serenity Field'], []]; // no second row: it would lie over the raid frames
 
 G.SPECS.resto = G.druidSpec({
-  id: 'resto', spec: 'Restoration', role: 'healer', body: 'leather', near: 24, hp: HP, mana: MANA, gain: (P, t) => (P.buffs.Innervate ? REGEN.spirit * 5 + REGEN.flat : G.regen(REGEN)(P, t)), abilities: A, bars: BARS, pages: structuredClone(G.DRUID.pages), watch: WATCH, files: ['caster.js', 'healing.js', 'frames.js'], hots: HOTS,
+  id: 'resto', spec: 'Restoration', role: 'healer', body: 'leather', near: 24, hp: HP, mana: MANA, gain: (P, t) => (P.buffs.Innervate ? (REGEN.spirit + G.serene(P, 7.2)) * 5 + REGEN.flat : G.regen({ ...REGEN, spirit: REGEN.spirit + G.serene(P, 7.2) })(P, t)), abilities: A, bars: BARS, big: ['Major Mana Potion', 'Talisman of Ascendance', 'Serenity Field'], pages: structuredClone(G.DRUID.pages), watch: WATCH, files: ['caster.js', 'healing.js', 'frames.js'], hots: HOTS,
   ready: (P) => [P.buffs.Clearcasting && ['The next spell is free', 'Clearcasting', '#7fd8ff', P.buffs.Clearcasting], P.buffs[NS] && ['The next heal is instant', NS, '#7df0c0', null]].filter(Boolean),
   meter: { get title() { return G.healMeter.title; }, get word() { return G.healMeter.word; }, mine: (g) => G.healMeter.mine(g), rows: (g) => G.healMeter.rows(g) },
   grade: { kit: new Set(['Innervate', NS, 'Barkskin']), gear: [], wounds: { faerie: 'Faerie Fire' }, detail: (x) => G.healerDetail(G.game, x), burst: (g) => G.healBurst(g) },

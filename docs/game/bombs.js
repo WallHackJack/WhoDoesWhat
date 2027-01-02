@@ -7,26 +7,31 @@
 //   Dynamite: cast in 1 second, no global cooldown, 30 yards, all within 5 yards, 340 to 460 (417 on average with the raid's debuffs up), about 15 yards a second through the air.
 //   Sapper: at once, no global cooldown, all within 10 yards, 450 to 750 (553 on average, after what is resisted), and 375 to 625 to oneself (419 on average).
 //   Both crit about one time in seven for half as much again. All bombs wait a minute after any of them, the sapper five minutes after itself.
+//   Cannonball Runner: stands 3 yards in front for 10 seconds, fires 1.28 seconds after that and every 1.62, 85 to 139 to each it hits (98 on average in a log after resists). Guesses: how far (30 yards) and how wide it fires, its crits. It stands where it was put.
 // Guesses: that both end stealth, and that a bomb on the floor doesn't reach what flies.
 (function (G) {
 'use strict';
-const CRIT = .15, FLY = 15, SAPPER = 'Goblin Sapper Charge', dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+const CRIT = .15, FLY = 15, SAPPER = 'Goblin Sapper Charge', GUN = 30, dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
 // Round a spec's rules, as caster.js does it
 G.bombs = (g, s, rules) => {
-  const air = [], bursts = []; let n = 0;
+  const air = [], bursts = [], guns = []; let n = 0;
   const spot = (on) => { if (on && typeof on === 'object') return on; const u = g.F.units[g.P.foe]; return u && g.up(u) ? g.state(u, g.t) : { x: g.P.x + Math.cos(g.P.f) * 10, z: g.P.z - Math.sin(g.P.f) * 10 }; };
   const blow = (name, at, r, hit, wide) => { const l = g.foes().filter((u) => !g.high(u.i) && dist(g.state(u, g.t), at) < r + u.reach * .85); if (l.length && !g.fighting()) g.begin(); for (const u of l) { const big = Math.random() < CRIT + G.sure(g.P); s.deal(u.i, hit * (1 - wide + Math.random() * wide * 2) * (big ? 1.5 : 1), name, { big }); } };
   g.bombs = {
-    air, bursts, spot,
+    air, bursts, guns, spot,
+    cannon() { const P = g.P; guns.push({ t: g.t, to: g.t + 10.1, next: g.t + 1.28, f: P.f, x: P.x + Math.cos(P.f) * 3, z: P.z - Math.sin(P.f) * 3, shot: -9 }); },
     toss(name, on) { const P = g.P, q = spot(on), d = dist(P, q); g.act(); air.push({ name, t: g.t, to: g.t + Math.max(.15, d / FLY), fx: P.x, fy: P.y, fz: P.z, x: q.x, z: q.z, far: d, n: n++ }); },
     sapper() { const P = g.P; g.act(); g.show(); bursts.push({ t: g.t, x: P.x, z: P.z, r: 10, n: n++ }); g.shake = { at: g.now, k: .7 }; blow(SAPPER, { x: P.x, z: P.z }, 10, 553, .25); s.wound(419 * (.75 + Math.random() * .5), SAPPER); },
   };
   return {
     ...rules,
-    reset(P) { air.length = bursts.length = n = 0; if (rules.reset) rules.reset(P); },
+    reset(P) { air.length = bursts.length = guns.length = n = 0; if (rules.reset) rules.reset(P); },
     why(a, on) { if (a.aim) { if (g.marching()) return 'Not yet'; if (!(on && on.any) && dist(g.P, spot(on)) > a.aim.far) return 'Out of range'; } return rules.why ? rules.why(a, on) : ''; },
     tick(t, dt) {
       for (let i = air.length; i--;) { const q = air[i]; if (t < q.to) continue; air.splice(i, 1); bursts.push({ t, x: q.x, z: q.z, r: 5, n: q.n }); if (!g.over) blow(q.name, q, 5, 417, .15); }
+      for (let i = guns.length; i--;) { const q = guns[i]; if (t > q.to || g.over) { guns.splice(i, 1); continue; } if (t < q.next) continue; q.next += 1.62; if (!g.fighting()) continue;
+        const l = g.foes().filter((u) => { if (g.high(u.i)) return false; const p = g.state(u, t); return dist(p, q) < GUN + u.reach * .85 && Math.cos(Math.atan2(-(p.z - q.z), p.x - q.x) - q.f) > .5; }); if (!l.length) continue;
+        const p = g.state(l[0], t); q.shot = t; q.at = { x: p.x, z: p.z }; for (const u of l) { const big = Math.random() < CRIT + G.sure(g.P); s.deal(u.i, (85 + Math.random() * 54) * (big ? 1.5 : 1), 'Cannon Fire', { big, extra: true }); } }
       while (bursts.length && t - bursts[0].t > 2) bursts.shift(); if (rules.tick) rules.tick(t, dt);
     },
   };
@@ -38,7 +43,19 @@ G.bombView = (g, { scene, marks, glow, dust }) => {
   const T = THREE, { hash, cl, lerp, ease } = REPLAY, sticks = [];
   const stick = () => { const o = new T.Group(), red = new T.MeshStandardMaterial({ color: '#d8281c', roughness: .6 }), paper = new T.MeshStandardMaterial({ color: '#f2dfae', roughness: .8 }), put = (a, b, h, m, x, y, z) => { const q = new T.Mesh(new T.CylinderGeometry(a, b, h, 8), m); q.position.set(x, y, z); o.add(q); }; for (const [x, z] of [[-.17, -.1], [.17, -.1], [0, .2]]) put(.17, .17, 1.05, red, x, 0, z); put(.4, .4, .2, paper, 0, 0, 0); put(.04, .04, .4, paper, 0, .7, 0); scene.add(o); return o; };
   const ring = (x, z, r, style, color, a, k) => marks.put(x, z, r, style, color, a, k, 0, { y: G.ground(x, z) + .05 });
+  const pieces = []; const gun = () => { const o = new T.Group(), b = new T.Group(), std = (color, metalness = .3) => new T.MeshStandardMaterial({ color, roughness: .5, metalness }), red = std('#b3202a'), brass = std('#d9a93c', .6), wood = std('#6b4426', 0), dark = std('#0c0a0c'), put = (to, geo, m, x, y, z, rx = 0, rz = 0) => { const q = new T.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); to.add(q); }, tube = (a, b, h) => new T.CylinderGeometry(a, b, h, 14), flat = -Math.PI / 2;
+    b.position.y = 1.15; b.rotation.z = .12; o.add(b); put(b, tube(.42, .56, 2.6), red, .35, 0, 0, 0, flat); put(b, new T.SphereGeometry(.56, 14, 10), red, -.95, 0, 0); put(b, new T.SphereGeometry(.18, 10, 8), brass, -1.55, 0, 0); for (const [x, r] of [[-.75, .6], [.35, .53], [1.6, .52]]) put(b, tube(r, r, .2), brass, x, 0, 0, 0, flat); put(b, tube(.27, .27, .06), dark, 1.7, 0, 0, 0, flat);
+    put(o, new T.BoxGeometry(2.1, .3, .7), wood, -.3, .62, 0); for (const z of [-.62, .62]) { put(o, tube(.62, .62, .18), wood, 0, .62, z, Math.PI / 2); put(o, tube(.2, .2, .24), brass, 0, .62, z, Math.PI / 2); } o.userData.b = b; scene.add(o); return o; };
+  function cannons(t) {
+    pieces.forEach((o) => { o.visible = false; }); g.bombs.guns.forEach((q, i) => {
+      const o = pieces[i] || (pieces[i] = gun()), y = G.ground(q.x, q.z), s = t - q.t, a = t - q.shot, kick = a >= 0 && a < .6 ? 1 - ease(a / .6) : 0; o.visible = true; o.scale.setScalar(1.35 * Math.max(.01, Math.min(ease(cl(s / .25)), cl((q.to - t) / .25)))); o.position.set(q.x - Math.cos(q.f) * kick * .5, y, q.z + Math.sin(q.f) * kick * .5); o.rotation.y = q.f; o.userData.b.position.x = -.45 * kick;
+      if (s < .5) for (let j = 0; j < 12; j++) { const w = j / 12 * TAU; dust.put(q.x + Math.cos(w) * (1.2 + s * 3), y + .5 + s, q.z + Math.sin(w) * (1.2 + s * 3), 1.2 * (1 - s / .5), '#cfc6bc', .6); }
+      if (!(a >= 0 && a < .5)) return; const mx = q.x + Math.cos(q.f) * 2.6, mz = q.z - Math.sin(q.f) * 2.6, e = 1 - a / .5; if (a < .14) { glow.put(mx, y + 1.9, mz, 3.4 * (1 - a / .14), '#ffe08a', 1); glow.put(mx, y + 1.9, mz, 1.6, '#ffffff', 1 - a / .14); } for (let j = 0; j < 8; j++) { const r = hash(j + q.shot) * 1.2; dust.put(mx + Math.cos(q.f) * a * (4 + 5 * r), y + 1.9 + (r - .6) * a * 4, mz - Math.sin(q.f) * a * (4 + 5 * r), 1.3 * e, '#8d8580', .6 * e); }
+      const k = cl(a / .22), bx = lerp(mx, q.at.x, k), bz = lerp(mz, q.at.z, k), by = lerp(y + 1.9, G.ground(q.at.x, q.at.z) + 2.2, k); if (k < 1) { for (let j = 0; j < 6; j++) glow.put(lerp(bx, mx, j * .06), by, lerp(bz, mz, j * .06), .9 - j * .12, j ? '#ffb43c' : '#fff6d0', .8); } else { const u = (a - .22) / .28; for (let j = 0; j < 14; j++) { const w = j * 2.4, r = u * 2.6 * hash(j + 3); glow.put(bx + Math.cos(w) * r, by + Math.sin(w * 1.7) * r, bz + Math.sin(w) * r, 1.2 * (1 - u), j % 3 ? '#ffe08a' : '#ffffff', 1 - u); } }
+    });
+  }
   function draw(t) {
+    cannons(t);
     const q = g.aiming; if (q) { const c = q.bad ? '#ff3a2a' : '#7dff8a'; ring(q.x, q.z, q.r, 1, c, .95, .28); ring(q.x, q.z, .5, 1, c, .9, .6); if (q.bad) ring(g.P.x, g.P.z, q.far, 1, c, .35, 0); }
     sticks.forEach((o) => { o.visible = false; });
     g.bombs.air.forEach((b, i) => { const at = (s) => { const k = cl((s - b.t) / (b.to - b.t)); return [lerp(b.fx, b.x, k), lerp(b.fy + 2.2, G.ground(b.x, b.z) + .4, k) + Math.sin(k * Math.PI) * (1.6 + b.far * .12), lerp(b.fz, b.z, k)]; }, [x, y, z] = at(t), o = sticks[i] || (sticks[i] = stick()); o.visible = true; o.position.set(x, y, z); o.rotation.set(t * 9 + b.n, b.n, t * 7); glow.put(x, y + .6, z, 1.1, '#ffb43c', .9); for (let j = 1; j < 8; j++) { const s = t - j * .022; if (s < b.t) break; const [X, Y, Z] = at(s); dust.put(X, Y + .3, Z, .35 + j * .05, '#8d8580', .3 * (1 - j / 8)); } ring(b.x, b.z, 5, 1, '#ff8f24', .5, .08); });

@@ -16,10 +16,10 @@ const A = G.druidSpells(T, H);
 // His bars, read off his screenshots of Dec 31: rows and keys as in rogue.js. The second row is another one in each form; a bear's is not in his pictures and is ours.
 // What we couldn't make out is left empty (two trinkets, Juju Flurry, a macro on the middle button), and so are his mount and /follow.
 const BARS = [
-  ['Remove Curse', 's-KeyQ'], ['Abolish Poison', 's-KeyE'], ["Nature's Grasp", 's-KeyR'], ['Innervate', 's-KeyF'], ['Thistle Tea', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Revive', 'Digit5'], ['Rebirth', 's-Digit5'], ['Gift of the Wild', 's-WU'], ['Goblin Sapper Charge', 'WU'],
+  ['Remove Curse', 's-KeyQ'], ['Abolish Poison', 's-KeyE'], ["Nature's Grasp", 's-KeyR'], ['Innervate', 's-KeyF'], ['Thistle Tea', 's-Digit1'], ['Shadowmeld', 's-Digit2'], ['Major Frenzy Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Revive', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['Gift of the Wild', 's-WU'], ['Goblin Sapper Charge', 'WU'],
   ['Moonfire', 'KeyQ'], ['Wrath', 'KeyE'], ['Entangling Roots', 'KeyR'], ['Starfire', 'KeyF'], ['Healing Touch', 'Digit1'], ['Rejuvenation', 'Digit2'], ['Regrowth', 'Digit3'], ['Hibernate', 'Digit4'], ['Cat Form', 's-M5'], ['Travel Form', 'M5'], ['Gift of the Wild', 's-M3'], ['', 'M3'],
-  ['Growl', 'KeyZ'], ['Challenging Roar', 's-KeyZ'], ['Faerie Fire', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Hurricane', 'KeyV'], ['Tranquility', 's-KeyV'], ['Barkskin', 'KeyB'], ['', 's-KeyB'], ['Dire Bear Form', 's-M4'], ['Aquatic Form', 'M4'], ['Thorns', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
-  ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['Major Frenzy Potion', ''], ['Major Mana Potion', ''], ['Demonic Rune', ''], ['', ''], ['', ''],
+  ['Growl', 'KeyZ'], ['Challenging Roar', 's-KeyZ'], ['Faerie Fire', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Hurricane', 'KeyV'], ['Tranquility', 's-KeyV'], ['Barkskin', 'KeyB'], ['Rebirth', 's-KeyB'], ['Dire Bear Form', 's-M4'], ['Aquatic Form', 'M4'], ['Thorns', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
+  ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['', ''], ['Major Mana Potion', ''], ['Demonic Rune', ''], ['', ''], ['', ''],
 ];
 const page = (o) => BARS.map((q) => (q[1] in o ? o[q[1]] : null));
 const PAGES = {
@@ -29,10 +29,10 @@ const PAGES = {
 // Every druid's bars begin as these.
 Object.assign(G.DRUID, { bars: BARS, pages: PAGES });
 // The big and the small row of his cooldown display, with Rip and Clearcasting (no Poised: Jack, "not important ever"). In both a cat's on the left, a bear's on the right.
-const WATCH = [['Rip', 'Rake', 'Clearcasting', 'Shifting Power', 'Dash', 'Faerie Fire', "Elune's Light", 'Barkskin'], ['Feral Charge (Cat)', 'Thistle Tea', 'Innervate', 'Rebirth', 'Tranquility', 'Juju Flurry', 'Bash', 'Frenzied Regeneration']];
+const WATCH = [['Rip', 'Rake', 'Clearcasting', 'Shifting Power', 'Dash', 'Faerie Fire', "Elune's Light", 'Barkskin'], ['Feral Charge (Cat)', 'Thistle Tea', 'Innervate', 'Rebirth', 'Tranquility', 'Juju Flurry', 'Major Frenzy Potion', "Blackhand's Breadth", 'Cannonball Runner']];
 
 G.SPECS.feral = G.druidSpec({
-  id: 'feral', woes: { 'Rip': 'No rip', 'Ferocious Bite': 'All bark' }, spec: 'Feral', role: 'melee', body: 'leather', points: true, abilities: A, bars: BARS, pages: PAGES, watch: WATCH, called: { 'Thistle Tea': 'Restore Energy' },
+  id: 'feral', woes: { 'Rip': 'No rip', 'Ferocious Bite': 'All bark' }, spec: 'Feral', role: 'melee', body: 'leather', points: true, abilities: A, bars: BARS, big: ['Major Frenzy Potion', "Blackhand's Breadth", 'Cannonball Runner'], pages: PAGES, watch: WATCH, called: { 'Thistle Tea': 'Restore Energy' },
   ready: (P) => [P.buffs.Clearcasting && ['The next ability is free', 'Clearcasting', '#7fd8ff', P.buffs.Clearcasting], P.form === 'cat' && P.points === 5 && ['5 combo points', 'Rip', '#ff5a3c', null]].filter(Boolean),
   files: ['caster.js', 'blows.js'], hud: (g, { view }) => ({ update: G.blows(g, view, true).draw }),
   grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [], wounds: { rip: 'Rip', rake: 'Rake', faerie: 'Faerie Fire' } },

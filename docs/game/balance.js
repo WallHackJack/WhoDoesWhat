@@ -28,7 +28,9 @@ const up = (g, n) => g.P.buffs[n], moons = (g) => (up(g, 'Eclipse') ? up(g, 'Ecl
 const slow = (s) => (g) => s * (up(g, "Nature's Grace") ? M.grace.gcd / M.grace.cast : 1);
 const lands = (g, u, name) => { if (Math.random() >= M.miss - (up(g, 'Eye of the Beast') ? M.beast : 0)) return true; g.miss(u, name, 'Resist'); return false; };
 // One hit of a spell. A crit brings Nature's Grace, but damage over time and Hurricane don't.
-const hit = (g, u, name) => { const [n, crit] = HIT[name], big = Math.random() < g.odds(crit); g.deal(u, n * g.might(name) * g.roll() * (big ? 2 : 1), name, { big }); if (big) g.buff("Nature's Grace", M.grace.len); };
+// SHARE: how much of extra spell damage each gets: the classic game's numbers, by cast time.
+const SHARE = { Starfire: 1, Wrath: .571, Moonfire: .15, 'Moonfire tick': .13, 'Insect Swarm': .158, Hurricane: .03 };
+const hit = (g, u, name, sp = G.kitSpell(g.P)) => { const [m, crit] = HIT[name], n = m + sp * SHARE[name], big = Math.random() < g.odds(crit); g.deal(u, n * g.might(name) * g.roll() * (big ? 2 : 1), name, { big }); if (big) g.buff("Nature's Grace", M.grace.len); };
 const omen = (g, s) => { if (Math.random() < M.clear * s) g.buff('Clearcasting', 15); };
 const sky = (g, kind) => { const p = g.state(g.F.units[g.P.foe], g.t); g.skies.push({ kind, t: g.t, x: p.x, z: p.z, u: g.P.foe }); };
 
@@ -36,25 +38,24 @@ const spell = (o) => ({ human: 1, power: 'mana', foe: 1, far: 30, clear: 1, ...o
 const A = { ...G.druidSpells(T, H),
   'Moonkin Form': { art: 24858, power: 'mana', cost: (g) => (g.P.form === 'owl' ? 0 : 435), use: (g) => g.shift(g.P.form === 'owl' ? '' : 'owl'), lit: (P) => P.form === 'owl', hush: 1 },
   // Each one gives two charges of Eclipse, four at most.
-  'Wrath': spell({ art: 9912, cost: 120, cast: slow(1.5), use: (g) => { const n = Math.min(4, moons(g) + 2), u = g.P.foe, P = g.P, p = g.state(g.F.units[u], g.t); if (moons(g) > 2) g.spilt += moons(g) - 2; if (n === 4 && moons(g) < 4) g.full = g.t; g.buff('Eclipse', 15, n); g.phases.push([g.t, n]); g.act(); g.flight.push({ u, x: P.x + Math.cos(P.f) * .8, z: P.z - Math.sin(P.f) * .8, y: P.y + 2.4, far: Math.hypot(p.x - P.x, p.z - P.z) || 1, k: 0 }); } }),
+  'Wrath': spell({ art: 9912, cost: 120, cast: slow(1.5), use: (g) => { const n = Math.min(4, moons(g) + 2), u = g.P.foe, P = g.P, p = g.state(g.F.units[u], g.t); if (moons(g) > 2) g.spilt += moons(g) - 2; if (n === 4 && moons(g) < 4) g.full = g.t; g.buff('Eclipse', 15, n); g.phases.push([g.t, n]); g.act(); g.flight.push({ u, sp: G.kitSpell(P), x: P.x + Math.cos(P.f) * .8, z: P.z - Math.sin(P.f) * .8, y: P.y + 2.4, far: Math.hypot(p.x - P.x, p.z - P.z) || 1, k: 0 }); } }),
   // Half a second quicker with a charge of Eclipse, which it uses up.
   'Starfire': spell({ art: 9876, cost: 315, cast: (g) => slow(moons(g) ? 2.5 : 3)(g), use: (g) => { g.act(); const n = moons(g), b = up(g, 'Eclipse'); if (n > 1) { b.n = n - 1; g.phases.push([g.t + .001, n - 1]); } else if (n) delete g.P.buffs.Eclipse; sky(g, n ? 'star' : 'pale'); if (lands(g, g.P.foe, 'Starfire')) hit(g, g.P.foe, 'Starfire'); omen(g, 3.5); } }),
-  'Moonfire': spell({ art: 9835, cost: 375, use: (g) => { g.act(); if (lands(g, g.P.foe, 'Moonfire')) { sky(g, 'moon'); hit(g, g.P.foe, 'Moonfire'); g.dot('moonfire', 'Moonfire', 15, 3, HIT['Moonfire tick'][0], { crit: true }); } omen(g, 1.5); } }),
-  'Insect Swarm': spell({ art: 24977, cost: 160, use: (g) => { g.act(); if (lands(g, g.P.foe, 'Insect Swarm')) g.dot('swarm', 'Insect Swarm', 16, 2, HIT['Insect Swarm'][0], { crit: true }); omen(g, 1.5); } }),
+  'Moonfire': spell({ art: 9835, cost: 375, use: (g) => { g.act(); if (lands(g, g.P.foe, 'Moonfire')) { sky(g, 'moon'); hit(g, g.P.foe, 'Moonfire'); g.dot('moonfire', 'Moonfire', 15, 3, HIT['Moonfire tick'][0] + G.kitSpell(g.P) * SHARE['Moonfire tick'], { crit: true }); } omen(g, 1.5); } }),
+  'Insect Swarm': spell({ art: 24977, cost: 160, use: (g) => { g.act(); if (lands(g, g.P.foe, 'Insect Swarm')) g.dot('swarm', 'Insect Swarm', 16, 2, HIT['Insect Swarm'][0] + G.kitSpell(g.P) * SHARE['Insect Swarm'], { crit: true }); omen(g, 1.5); } }),
   'Hurricane': spell({ art: 439440, cost: 1495, channel: (g) => ({ time: slow(10)(g) * (up(g, "Nature's Grace") ? M.grace.cast : 1), ticks: 10 }), begin: (g) => { const p = g.state(g.F.units[g.P.foe], g.t); g.storm = { t: g.t, x: p.x, z: p.z, to: g.t + 10.1 }; }, cut: (g) => { g.storm = null; },
-    tick: (g) => { if (!g.storm) return; const [n, crit] = HIT.Hurricane; g.around(g.storm, 10, 99, (u) => { const big = Math.random() < g.odds(crit); g.deal(u, n * g.might('Hurricane') * g.roll() * (big ? 2 : 1), 'Hurricane', { tick: true, big }); }); omen(g, .7); } }),
-  'Eye of the Beast': { art: 1287840, cd: 330, gcd: false, tag: 'T', use: (g) => g.buff('Eye of the Beast', 20), hush: 1 },
+    tick: (g) => { if (!g.storm) return; const [m, crit] = HIT.Hurricane, n = m + G.kitSpell(g.P) * SHARE.Hurricane; g.around(g.storm, 10, 99, (u) => { const big = Math.random() < g.odds(crit); g.deal(u, n * g.might('Hurricane') * g.roll() * (big ? 2 : 1), 'Hurricane', { tick: true, big }); }); omen(g, .7); } }),
   'Eclipse': { art: 408255, no: 'It comes with Wrath' }, "Nature's Grace": { art: 1250320, no: 'It comes with a crit' },
 };
 
 // His caster bar. What only a cat or a bear can use makes room for the moonkin's own, and the side buttons get the two spells pressed most.
-const KEYS = { KeyR: 'Insect Swarm', 's-KeyB': 'Entangling Roots', KeyZ: 'Moonkin Form', 's-KeyZ': 'SAF-T Clever Dynamite', 's-Digit1': 'Demonic Rune', 's-Digit3': 'Major Mana Potion', 's-Digit4': 'Eye of the Beast', M5: 'Starfire', M4: 'Wrath', M3: 'Insect Swarm', WD: 'Moonfire' };
-const BARS = G.DRUID.bars.map(([n, k]) => [KEYS[k] ?? n, k]);
-const WATCH = [['Moonfire', 'Insect Swarm', 'Starfire', "Nature's Grace", 'Clearcasting', 'Faerie Fire', 'Barkskin', 'Innervate'], ["Elune's Light", 'Eye of the Beast', 'Major Mana Potion', 'Demonic Rune', 'Moonkin Form', 'Tranquility', 'Rebirth', "Nature's Grasp"]];
+const KEYS = { KeyR: 'Insect Swarm', 's-KeyB': 'Entangling Roots', KeyZ: 'Moonkin Form', 's-KeyZ': 'SAF-T Clever Dynamite', 's-Digit1': 'Demonic Rune', 's-Digit3': 'Major Spellblasting Potion', 's-Digit4': 'Talisman of Ascendance', 's-Digit5': 'Eye of the Beast', M5: 'Starfire', M4: 'Wrath', M3: 'Insect Swarm', WD: 'Moonfire' };
+const BARS = G.DRUID.bars.map(([n, k]) => [KEYS[k] ?? n, k]); BARS[39] = ['Rebirth', ''];
+const WATCH = [['Moonfire', 'Insect Swarm', 'Starfire', "Nature's Grace", 'Clearcasting', 'Faerie Fire', 'Barkskin', 'Innervate'], ["Elune's Light", 'Major Spellblasting Potion', 'Talisman of Ascendance', 'Eye of the Beast', 'Major Mana Potion', 'Demonic Rune', 'Moonkin Form', 'Tranquility', 'Rebirth']];
 
 G.SPECS.balance = G.druidSpec({
   id: 'balance', woes: { 'Starfire': 'Lost star', 'Moonfire': 'New moon' }, spec: 'Balance', role: 'ranged', body: 'leather', near: 25, hp: M.hp, mana: M.mana, gain: (P) => M.gain + (P.buffs.Innervate ? M.innervate : 0),
-  abilities: A, bars: BARS, pages: structuredClone(G.DRUID.pages), watch: WATCH, dots: [['moonfire', 9835], ['swarm', 24977], ['faerie', 9907], ['rip', 9896], ['rake', 9904], ['roar', 9898]],
+  abilities: A, bars: BARS, big: ['Major Spellblasting Potion', 'Talisman of Ascendance', 'Eye of the Beast'], pages: structuredClone(G.DRUID.pages), watch: WATCH, dots: [['moonfire', 9835], ['swarm', 24977], ['faerie', 9907], ['rip', 9896], ['rake', 9904], ['roar', 9898]],
   ready: (P) => { const b = P.buffs, e = b.Eclipse; return [e && [`${e.n} quicker Starfire${e.n > 1 ? 's' : ''}`, 'Starfire', '#cfc8ff', e], b.Clearcasting && ['The next spell is free', 'Clearcasting', '#7fd8ff', b.Clearcasting], b["Nature's Grace"] && ['Everything casts quicker', "Nature's Grace", '#7be08b', b["Nature's Grace"]], P.form !== 'owl' && ['You are not a moonkin', 'Moonkin Form', '#ff5a3c', null]].filter(Boolean); },
   grade: { kit: new Set(["Elune's Light", 'Eye of the Beast', 'Innervate', 'Insect Swarm']), gear: [], wounds: { moonfire: 'Moonfire', swarm: 'Insect Swarm', faerie: 'Faerie Fire' }, detail: (x) => detail(G.moonGame, x) },
   sim(g, s) {
@@ -64,7 +65,7 @@ G.SPECS.balance = G.druidSpec({
       haste: () => (up(g, "Nature's Grace") ? M.grace.gcd : 1), calm: (name) => (name === 'Wrath' || name === 'Starfire' ? M.calm : 0),
       // Wrath flies at 20 yards a second; whether it hits shows when it is there.
       tick(t, dt) {
-        for (const q of g.flight) { const u = g.F.units[q.u]; if (!g.up(u)) { q.done = true; continue; } const p = g.state(u, t), d = Math.hypot(p.x - q.x, p.z - q.z), n = 20 * dt; q.k = 1 - d / q.far; if (d <= n + u.reach * .5) { q.done = true; if (lands(g, q.u, 'Wrath')) hit(g, q.u, 'Wrath'); omen(g, 2); } else { q.x += (p.x - q.x) / d * n; q.z += (p.z - q.z) / d * n; } }
+        for (const q of g.flight) { const u = g.F.units[q.u]; if (!g.up(u)) { q.done = true; continue; } const p = g.state(u, t), d = Math.hypot(p.x - q.x, p.z - q.z), n = 20 * dt; q.k = 1 - d / q.far; if (d <= n + u.reach * .5) { q.done = true; if (lands(g, q.u, 'Wrath')) hit(g, q.u, 'Wrath', q.sp); omen(g, 2); } else { q.x += (p.x - q.x) / d * n; q.z += (p.z - q.z) / d * n; } }
         g.flight = g.flight.filter((q) => !q.done); g.skies = g.skies.filter((q) => t - q.t < .8);
       },
       running: (w) => ({ 'Insect Swarm': w.swarm, Starfire: g.P.buffs.Eclipse, "Nature's Grace": g.P.buffs["Nature's Grace"], 'Eye of the Beast': g.P.buffs['Eye of the Beast'], 'Moonkin Form': null }),

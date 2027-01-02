@@ -24,7 +24,7 @@ G.warlockTalents = (has) => { const n = (k) => has[k] || 0; return {
 
 // ---- what a spell does ----
 const on = (g, k) => g.P.buffs[k], CURSES = { elements: 'Curse of the Elements', reckless: 'Curse of Recklessness' }, BANES = { agony: 'Bane of Agony', doom: 'Bane of Doom' }, OWN = ['corruption', 'agony', 'siphon'];
-const power = (g) => W.sp + (on(g, 'Superior Spellblasting Potion') ? 33 : 0);
+const power = (g) => W.sp + G.kitSpell(g.P);
 // What all damage on this one is multiplied by. Shadow damage has more to it.
 const might = (g, u, shadow = true) => { const T = g.talents, w = g.wounds[u]; return (shadow ? T.shadow * (on(g, 'Burning Shadow') ? T.imp : 1) * (w.weak ? 1 + T.vulnerable : 1) : 1) * (w.elements || g.helps('Curse of the Elements') ? 1.1 : 1) * (1 + G.kitMight(g.P)); };
 const odds = (g) => g.talents.crit + G.kitCrit(g.P) + (on(g, 'Analyzing Weaknesses') ? .05 : 0);
@@ -66,9 +66,6 @@ G.warlockSpells = (T) => ({
   'Life Tap': { art: 11689, use: (g) => { const P = g.P, n = W.tap * T.tap, over = Math.max(0, P.mana + n - g.most('mana')); g.act(); P.hp -= W.tap; g.taps.push([g.t, Math.round(n - over), Math.round(over)]); g.give('mana', n); }, hush: 1, lit: (P) => P.mana < 900 },
   'Shadow Ward': { art: 11740, cost: 320, cd: 30, use: (g) => { g.buff('Shadow Ward', 30); g.P.ward = 920; }, hush: 1 },
   'Eureka!': { art: 1259817, cd: 120, gcd: false, use: (g) => g.buff('Eureka!', 8), hush: 1 }, 'Escape Artist': { art: 2974, cd: 60, use: (g) => g.free(), hush: 1 },
-  // Two trinkets: each makes the other wait half a minute.
-  'Analyzing Weaknesses': { art: 1291101, cd: 360, gcd: false, tag: 'T1', group: 'trinket', shared: 30, use: (g) => g.buff('Analyzing Weaknesses', 20), hush: 1 }, 'Eye of the Beast': { art: 1287840, cd: 330, gcd: false, tag: 'T2', group: 'trinket', shared: 30, use: (g) => g.buff('Eye of the Beast', 20), hush: 1 },
-  'Superior Spellblasting Potion': { icon: 'inv_misc_potiona2', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.buff('Superior Spellblasting Potion', 30), hush: 1 },
   'Major Mana Potion': { icon: 'inv_potion_76', cd: 120, gcd: false, group: 'potion', count: 5, use: (g) => g.give('mana', 1350 + Math.random() * 900), hush: 1 },
   'Demonic Rune': { icon: 'inv_misc_rune_04', cd: 120, gcd: false, count: 5, use: (g) => g.give('mana', 900 + Math.random() * 600), hush: 1 },
   // Not to press: what these look like

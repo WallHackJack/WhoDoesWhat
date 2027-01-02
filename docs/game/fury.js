@@ -20,17 +20,17 @@ const OWN = {
   'Spearing Strike': { art: 1310222, cd: 15, foe: 1, stance: ['Battle Stance'], use: (g) => { g.war.hit('Spearing Strike', 200); g.war.gain(15); } },
 };
 const A = {}; for (const [n, a] of Object.entries({ ...G.WARRIOR, ...OWN })) A[n] = { ...a, ...(a.cost && { cost: a.cost + (TALENTS.cost[n] || 0) }), ...(a.cd && { cd: a.cd + (TALENTS.cd[n] || 0) }) };
-const WATCH = [['Bloodthirst', 'Whirlwind', 'Reckless Swings', 'Berserker Rage', 'Bloodrage', 'Death Wish', 'Recklessness', "Elune's Light"], ['Battle Shout', 'Flurry', 'Enrage', 'Sunder Armor', 'Intercept', 'Pummel', 'Spearing Strike', 'Retaliation', 'Juju Flurry']];
+const WATCH = [['Bloodthirst', 'Whirlwind', 'Reckless Swings', 'Berserker Rage', 'Bloodrage', 'Death Wish', 'Recklessness', "Elune's Light"], ['Battle Shout', 'Flurry', 'Enrage', 'Sunder Armor', 'Intercept', 'Pummel', 'Mighty Rage Potion', "Blackhand's Breadth", 'Cannonball Runner', 'Juju Flurry']];
 // Ours, after the way WallhackJack's rogue is laid out: what is pressed most on the side buttons and round W, stances on Shift.
 const BARS = [
-  ['Battle Stance', 's-KeyQ'], ['Berserker Stance', 's-KeyE'], ['Pummel', 's-KeyR'], ['Defensive Stance', 's-KeyF'], ['Mighty Rage Potion', 's-Digit1'], ['Healing Potion', 's-Digit2'], ['Major Healthstone', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Recklessness', 'Digit5'], ['', 's-Digit5'], ['Find Herbs', 's-WU'], ['Goblin Sapper Charge', 'WU'],
+  ['Battle Stance', 's-KeyQ'], ['Berserker Stance', 's-KeyE'], ['Pummel', 's-KeyR'], ['Defensive Stance', 's-KeyF'], ['Major Healthstone', 's-Digit1'], ['Healing Potion', 's-Digit2'], ['Mighty Rage Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Recklessness', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['Find Herbs', 's-WU'], ['Goblin Sapper Charge', 'WU'],
   ['Execute', 'KeyQ'], ['Reckless Swings', 'KeyE'], ['Heroic Strike', 'KeyR'], ['Cleave', 'KeyF'], ['Death Wish', 'Digit1'], ['Bloodrage', 'Digit2'], ['Berserker Rage', 'Digit3'], ['Intercept', 'Digit4'], ['Hamstring', 's-M5'], ['Bloodthirst', 'M5'], ['Charge', 's-M3'], ['Heroic Strike', 'M3'],
   ['Overpower', 'KeyZ'], ['Spearing Strike', 's-KeyZ'], ['Sunder Armor', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Battle Shout', 'KeyV'], ['Retaliation', 's-KeyV'], ['Rend', 'KeyB'], ['Shadowmeld', 's-KeyB'], ['Cleave', 's-M4'], ['Whirlwind', 'M4'], ['Find Minerals', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
   ['Greater Shadow Protection Potion', ''], ['Major Frenzy Potion', ''], ['', ''], ['', ''], ['', ''], ['', ''], ['', ''], ['', ''],
 ];
 G.SPECS.fury = {
   id: 'fury', woes: { 'Execute': 'Stay of execution', 'Bloodthirst': 'Still thirsty' }, cls: 'Warrior', spec: 'Fury', role: 'melee', body: 'plate', race: 'Night Elf', hp: 9000, gcd: 1.5, power: 'rage', powers: { rage: { max: 100, start: 0, label: 'Rage' } },
-  abilities: A, bars: BARS, watch: WATCH, files: ['blows.js'], called: { 'Mighty Rage Potion': 'Mighty Rage' }, pics: { 'Deep Wound': 412613, 'Windfury Totem': 10610 },
+  abilities: A, bars: BARS, big: ['Mighty Rage Potion', "Blackhand's Breadth", 'Cannonball Runner'], watch: WATCH, files: ['blows.js'], called: { 'Mighty Rage Potion': 'Mighty Rage' }, pics: { 'Deep Wound': 412613, 'Windfury Totem': 10610 },
   dots: [['sunder', 11597], ['rend', 1777], ['deep', 412613]], ready: G.warriorReady,
   grade: { kit: new Set(["Elune's Light", "Blackhand's Breadth"]), gear: [[13965, 0, 0, 0]], wounds: { rend: 'Rend', sunder: 'Sunder Armor' } },
   sim: (g, s) => G.warrior(g, TALENTS, s),

@@ -18,13 +18,13 @@ const A = { ...S,
   // What comes by itself, for the pictures
   'Maelstrom Weapon': { art: 408505, no: ' ' }, 'Flurry': { art: 16959, no: ' ' }, 'Elemental Devastation': { art: 30165, no: ' ' }, 'Windfury Weapon': { art: 439440, no: ' ' },
 };
-const WATCH = [['Stormstrike', 'Flame Shock', 'Earth Shock', 'Fire Nova', 'Maelstrom Weapon', 'Flurry', 'Searing Totem', 'Windfury Totem'], ['Rage of the Farseer', "Elune's Light", "Blackhand's Breadth", 'Lightning Shield', 'Clearcasting', 'Totemic Call', 'Grounding Totem', 'Major Mana Potion', 'Juju Flurry']];
+const WATCH = [['Stormstrike', 'Flame Shock', 'Earth Shock', 'Fire Nova', 'Maelstrom Weapon', 'Flurry', 'Searing Totem', 'Windfury Totem'], ['Rage of the Farseer', "Elune's Light", "Blackhand's Breadth", 'Major Frenzy Potion', 'Cannonball Runner', 'Lightning Shield', 'Clearcasting', 'Grounding Totem', 'Major Mana Potion', 'Juju Flurry']];
 // Nobody's own layout: what is pressed most is on the side buttons and round W, A, S and D, totems with Shift, as on the rogue's bars (rogue.js says how keys are written).
 const BARS = [
-  ['Grounding Totem', 's-KeyQ'], ['Windfury Totem', 's-KeyE'], ['Tremor Totem', 's-KeyR'], ['Strength of Earth Totem', 's-KeyF'], ['Grace of Air Totem', 's-Digit1'], ['Mana Spring Totem', 's-Digit2'], ['Call of the Elements', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Lesser Healing Wave', 'Digit5'], ['Healing Wave', 's-Digit5'], ['Totemic Recall', 's-WU'], ['Goblin Sapper Charge', 'WU'],
-  ['Flame Shock', 'KeyQ'], ['Fire Nova', 'KeyE'], ['Searing Totem', 'KeyR'], ['Magma Totem', 'KeyF'], ['Rage of the Farseer', 'Digit1'], ['Totemic Call', 'Digit2'], ['Chain Lightning', 'Digit3'], ['Ghost Wolf', 'Digit4'], ['Cure Poison', 's-M5'], ['Stormstrike', 'M5'], ['', 's-M3'], ['Lightning Bolt', 'M3'],
-  ['Stormstrike', 'KeyZ'], ['Stoneskin Totem', 's-KeyZ'], ['Earth Shock', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Lightning Bolt', 'KeyV'], ['Lightning Shield', 's-KeyV'], ['Stoneform', 'KeyB'], ['Healing Stream Totem', 's-KeyB'], ['Frost Shock', 's-M4'], ['Earth Shock', 'M4'], ['', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
-  ['Major Mana Potion', ''], ['Demonic Rune', ''], ['Major Frenzy Potion', ''], ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['', ''], ['', ''],
+  ['Grounding Totem', 's-KeyQ'], ['Windfury Totem', 's-KeyE'], ['Tremor Totem', 's-KeyR'], ['Strength of Earth Totem', 's-KeyF'], ['Grace of Air Totem', 's-Digit1'], ['Mana Spring Totem', 's-Digit2'], ['Major Frenzy Potion', 's-Digit3'], ["Blackhand's Breadth", 's-Digit4'], ['Lesser Healing Wave', 'Digit5'], ['Cannonball Runner', 's-Digit5'], ['Totemic Recall', 's-WU'], ['Goblin Sapper Charge', 'WU'],
+  ['Flame Shock', 'KeyQ'], ['Fire Nova', 'KeyE'], ['Searing Totem', 'KeyR'], ['Magma Totem', 'KeyF'], ['Rage of the Farseer', 'Digit1'], ['Totemic Call', 'Digit2'], ['Chain Lightning', 'Digit3'], ['Ghost Wolf', 'Digit4'], ['Cure Poison', 's-M5'], ['Stormstrike', 'M5'], ['Healing Wave', 's-M3'], ['Lightning Bolt', 'M3'],
+  ['Stormstrike', 'KeyZ'], ['Stoneskin Totem', 's-KeyZ'], ['Earth Shock', 'KeyC'], ["Elune's Light", 's-KeyC'], ['Lightning Bolt', 'KeyV'], ['Lightning Shield', 's-KeyV'], ['Stoneform', 'KeyB'], ['Healing Stream Totem', 's-KeyB'], ['Frost Shock', 's-M4'], ['Earth Shock', 'M4'], ['Call of the Elements', 's-WD'], ['SAF-T Clever Dynamite', 'WD'],
+  ['Major Mana Potion', ''], ['Demonic Rune', ''], ['', ''], ['Healing Potion', ''], ['Major Healthstone', ''], ['Greater Shadow Protection Potion', ''], ['', ''], ['', ''],
 ];
 
 // ---- the weapon ----
@@ -62,7 +62,7 @@ const clouds = (g, { $, make }) => {
 
 G.SPECS.enhancement = {
   id: 'enhancement', woes: { 'Stormstrike': 'Calm before the storm' }, cls: 'Shaman', spec: 'Enhancement', role: 'melee', body: 'mail', race: 'Dwarf', hp: H.hp, gcd: 1.5, power: 'mana', powers: { mana: { max: H.mana, start: H.mana, gain: H.gain, label: 'Mana' } },
-  abilities: A, bars: BARS, watch: WATCH, files: ['caster.js', 'blows.js'], pics: { 'Flame Lash': 10448 }, dots: [['storm', 17364], ['flame', 10448]],
+  abilities: A, bars: BARS, big: ['Major Frenzy Potion', "Blackhand's Breadth", 'Cannonball Runner'], watch: WATCH, files: ['caster.js', 'blows.js'], pics: { 'Flame Lash': 10448 }, dots: [['storm', 17364], ['flame', 10448]],
   ready: (P) => [charges(P) >= 5 && ['Lightning Bolt is instant and free', 'Lightning Bolt', '#8fb8ff', P.buffs['Maelstrom Weapon']], P.buffs.Clearcasting && ['The next spell is free', 'Clearcasting', '#7fd8ff', P.buffs.Clearcasting]].filter(Boolean),
   grade: { kit: new Set(['Rage of the Farseer', "Elune's Light", "Blackhand's Breadth"]), gear: [], wounds: { flame: 'Flame Shock', storm: 'Stormstrike' }, detail: (x) => G.shamanDetail(G.shamanGame, x, { 'Maelstrom Weapon': G.shamanGame.steps }) },
   sim(g, s) { G.shamanGame = g; return G.caster(g, s, G.shamanRules(g, T, s, rules(g, s))); },

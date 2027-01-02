@@ -30,7 +30,7 @@ const LOOK = {
 };
 const AUTO = new Set(['Melee', 'Auto Shot']), SMALL = new Set(['Windfury Totem', 'Flame Lash']); // nobody pressed these: no flash, no jolt
 const CHANNELED = new Set(['Mind Flay', 'Drain Life', 'Hurricane', 'Rain of Fire', 'Blizzard', 'Volley', 'Arcane Missiles']); // their ticks are the press at work
-const NEVER = /Poison|Aura$|^(Execute|Lightning Shield|Searing Totem|Magma Totem)$/, BOMB = /Dynamite|Grenade|Bomb|Sapper/, PLAIN = { melee: ['cut', '#ffb04a', 1], tank: ['cut', '#ffb04a', 1], ranged: ['burst', ARCANE, 1], healer: ['burst', HOLY, .9] }, CRIT = '#ffd04a';
+const NEVER = /Poison|Aura$|^(Cannon Fire|Execute|Lightning Shield|Searing Totem|Magma Totem)$/, BOMB = /Dynamite|Grenade|Bomb|Sapper/, PLAIN = { melee: ['cut', '#ffb04a', 1], tank: ['cut', '#ffb04a', 1], ranged: ['burst', ARCANE, 1], healer: ['burst', HOLY, .9] }, CRIT = '#ffd04a';
 
 // How it looks, or null if it doesn't show. `form`: a cat and a bear have claws, no blade.
 G.lookOf = (o, form) => {

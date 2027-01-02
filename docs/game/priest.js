@@ -10,7 +10,9 @@ const PR = G.PRIEST = {
 };
 const up = (g, n) => g.P.buffs[n];
 // One heal: crits, and what a crit leaves behind.
-const mend = (g, i, name, n, o = {}) => { const T = g.talents, big = Math.random() < PR.crit + G.sure(g.P) + (T.crit || 0) + (o.crit || 0) + (g.P.focused ? .25 : 0), given = n * (T.healing || 1) * (1 - PR.spread + Math.random() * PR.spread * 2) * (big ? 1.5 : 1), got = g.H.heal(i, given, name, { big, ...o }); if (big && T.inspiration && !o.tick) g.H.aura(i, 'Inspiration', 15, { art: 14893, quiet: 1 }); return got; };
+// SHARE: how much of extra healing each gets, the classic game's numbers; those not named are guesses.
+const SHARE = { 'Flash Heal': .43, 'Greater Heal': .857, Heal: .857, 'Prayer of Healing': .286, Renew: .2, 'Prayer of Mending': .43 };
+const mend = (g, i, name, n, o = {}) => { n += (o.sp ?? G.kitSpell(g.P, true)) * (SHARE[name] || .2); const T = g.talents, big = Math.random() < PR.crit + G.sure(g.P) + (T.crit || 0) + (o.crit || 0) + (g.P.focused ? .25 : 0), given = n * (T.healing || 1) * (1 - PR.spread + Math.random() * PR.spread * 2) * (big ? 1.5 : 1), got = g.H.heal(i, given, name, { big, ...o }); if (big && T.inspiration && !o.tick) g.H.aura(i, 'Inspiration', 15, { art: 14893, quiet: 1 }); return got; };
 const heal = (name, n, o) => ({ aid: 1, far: 40, heals: (g) => n * (g.talents.healing || 1), use: (g, _, on) => { mend(g, on, name, n); if (g.talents.binding && name === 'Flash Heal' && on !== g.me) g.H.heal(g.me, n * .5, 'Holy Binding', { quiet: 1 }); }, ...o });
 const harmful = (n) => n === 'Melee' || /Slam|Knives|Kick|Smash|Toss|Upheaval/.test(n);
 // The Prayer of Mending sits on somebody until they are hurt, heals them and goes on to whoever near them needs it most.
@@ -21,7 +23,7 @@ G.priestSpells = (T) => { const cost = (name, n) => Math.round(n * T.cheap(name)
   'Flash Heal': { art: 10917, ...cheap('Flash Heal', 380), cast: 1.5, ...heal('Flash Heal', 1265) },
   'Greater Heal': { art: 10965, ...cheap('Greater Heal', 655), cast: 3 - T.quick, ...heal('Greater Heal', 2600) },
   'Heal': { art: 6064, ...cheap('Heal', 305), cast: 3 - T.quick, ...heal('Heal', 1080) },
-  'Renew': { art: 4987, ...cheap('Renew', 365), aid: 1, far: 40, use: (g, _, on) => { g.H.aura(on, 'Renew', 15, { art: 4987, every: 3, mine: 1, tick: (i) => mend(g, i, 'Renew', 385, { tick: 1 }) }); } },
+  'Renew': { art: 4987, ...cheap('Renew', 365), aid: 1, far: 40, use: (g, _, on) => { const sp = G.kitSpell(g.P, true); g.H.aura(on, 'Renew', 15, { art: 4987, every: 3, mine: 1, tick: (i) => mend(g, i, 'Renew', 385, { tick: 1, sp }) }); } },
   'Prayer of Mending': { art: 1313381, ...cheap('Prayer of Mending', 390), cd: 10, aid: 1, far: 40, use: (g, _, on) => { g.on.forEach((_, i) => g.H.off(i, 'Prayer of Mending')); prayer(g, on, 5); } },
   'Prayer of Healing': { art: 10961, ...cheap('Prayer of Healing', 1030), cast: 3, aid: 1, group5: 1, far: 40, heals: () => 885, use: (g, _, on) => { for (const i of g.H.group(on)) if (!g.H.dead(i) && g.H.far(i) < 40) mend(g, i, 'Prayer of Healing', 885); } },
   'Power Word: Shield': { art: 10901, ...cheap('Power Word: Shield', 500), cd: 4, aid: 1, far: 40, needs: (g, i) => (g.on[i]['Weakened Soul'] ? 'A more powerful shield has just been there' : ''), use: (g, _, on) => { g.H.aura(on, 'Power Word: Shield', 30, { art: 10901, left: 1000, by: g.me, mine: 1 }); g.H.aura(on, 'Weakened Soul', 15, { art: 6788, bad: 1 }); } },
