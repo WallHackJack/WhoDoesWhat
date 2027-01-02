@@ -25,6 +25,9 @@ globalThis.REPLAY = globalThis.REPLAY || {};
     if (lose) lose.loseContext();
     for (const c of [...[...made].map((r) => r.deref()).filter(Boolean), ...document.querySelectorAll('canvas:not(#map3d)')]) c.width = c.height = 0;
   });
+  // On a page that hides the player it asks for no frames either, it only looks now and then whether it is seen again.
+  const real = requestAnimationFrame.bind(window), ask = (f) => (frameElement.offsetWidth ? real(f) : setTimeout(ask, 250, f)); // `innerWidth` stays what it was
+  globalThis.requestAnimationFrame = ask;
   try {
     if (parent === window || !/^[a-z-]+$/.test(fight)) { parent === window && location.replace('../'); return; }
     await load('util.js');
@@ -36,7 +39,7 @@ globalThis.REPLAY = globalThis.REPLAY || {};
     R.grades = grades;
     R.over = () => { if (!show) parent.WDW.replayOver(window); };
     if (show) document.documentElement.append(Object.assign(document.createElement('style'), { textContent: '#stage > :not(#map2d, #map3d, #over), #load { display: none !important; } #stage { pointer-events: none; }'
-      + `#stage > #foot { display: block !important; visibility: hidden; height: ${low}px; padding: 0; } #foot > * { display: none; }` /* what the page lays over the lower edge */ + (bar ? '#stage > #wasted { display: block !important; visibility: visible; background: linear-gradient(#060a1452, #060a14b8); transition: background-color .4s; } #wasted.off { background-color: #060a14; } #wasted b { display: none; }' : '') }));
+      + `#stage > #foot { display: block !important; visibility: hidden; height: ${low}px; padding: 0; } #foot > * { display: none; }` /* what the page lays over the lower edge */ + (bar ? '#stage > #wasted { display: block !important; visibility: visible; background: linear-gradient(#060a1420, #060a1496); transition: background-color .4s; } #wasted.off { background-color: #060a14; } #wasted b { display: none; }' : '') }));
     // The list of raiders is folded in or out as the page wants it, not as the visitor left it in the Replay tab.
     if (show) { const get = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return k === 'replay-raid' ? bar ? '0' : '1' : get.call(this, k); }; }
     // What the game says about a buff, debuff or ability (tips.js): its own text, or that of the item it comes from.

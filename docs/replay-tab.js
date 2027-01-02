@@ -9,6 +9,7 @@ const $ = (id) => document.getElementById(id);
 const { el } = WDW, VERSION = new URL(document.currentScript.src).searchParams.get('v') || '';
 // The raid shown: { result, id, kind, all: its replays, once asked for }, which pull, and whether the tab is open.
 // `back`: where a fight was when the page was left, for the player to go back to.
+const AWAY = 60; // seconds
 let shown = null, at = -1, isOpen = false, frame = null, playing = null, back = null;
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -53,12 +54,12 @@ WDW.replayPlace = function (place) {
   if (isOpen) draw();
 };
 
+function playingNow() { try { return frame.contentDocument.getElementById('play').dataset.on === 'true'; } catch { return false; /* Not there yet. */ } }
 // The same for an address: { pull, who, t }.
 WDW.replayHere = function () {
-  if (!shown || !playing) return {};
+  if (!shown || (!playing && !back)) return {};
   const { at: i, keep } = WDW.replayPlace();
-  let on = false;
-  try { on = frame.contentDocument.getElementById('play').dataset.on === 'true'; } catch { /* Not there yet. */ }
+  const on = playingNow();
   // While it plays, the address needn't change every second.
   return { pull: shown.result.pulls[i], who: keep && keep.who ? keep.who[0] : '', t: keep && keep.t ? (on ? Math.floor(keep.t / 5) * 5 : keep.t) : 0 };
 };
@@ -168,7 +169,15 @@ function play() {
   watch.observe($('top'));
   watch.observe($('bar'));
   // The page is locked only while the tab is seen. Other pages hide it in ways of their own; hidden by any of them, it has no size.
-  new ResizeObserver(() => document.documentElement.classList.toggle('replay-seen', $('replay').getClientRects().length > 0)).observe($('replay'));
+  // Unseen for a minute the fight is let go, with the hundreds of megabytes it may hold, and comes back at the same moment.
+  let away = 0;
+  new ResizeObserver(() => {
+    const seen = $('replay').getClientRects().length > 0;
+    document.documentElement.classList.toggle('replay-seen', seen);
+    clearTimeout(away);
+    if (seen) { if (isOpen && shown && !frame && back) draw(); }
+    else if (frame) away = setTimeout(() => { if (!frame) return; const { keep } = WDW.replayPlace(), on = isOpen && playingNow(); clear(); back = keep && { ...keep, play: on }; }, AWAY * 1000);
+  }).observe($('replay'));
 }
 
 // Each raider's grade for the pull, and the address of their report on it: null without one.

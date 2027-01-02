@@ -10,6 +10,7 @@ if (!stage) return;
 // Each has art/front/fights/<id>.json: that pull from `from` for 14 seconds. `near`: how many yards from the boss one sees up and down.
 const FIGHTS = [
   { id: 'chillhowl', name: 'Chillhowl', near: 15 },
+  { id: 'onyxia', name: 'Onyxia', near: 28 },
   { id: 'sonya', name: 'Sonya Darkhallow', near: 15 },
   { id: 'gharalis', name: 'Gharalis the Abyssal', near: 19 },
   { id: 'khalith', name: 'Khalith the Dreadspinner', near: 15 },
@@ -21,7 +22,6 @@ const FIGHTS = [
   { id: 'tangleclaw', name: 'Elder Tangleclaw', near: 15 },
   { id: 'umbrinoth', name: 'Umbrinoth', near: 18 },
   { id: 'kathris', name: 'Kathris the Haunted', near: 14 },
-  { id: 'onyxia', name: 'Onyxia', near: 26 },
   { id: 'well-of-sorrow', name: 'Well of Sorrow', near: 15 },
 ];
 // By encounter, for the guild page's own fights: how near one looks at each that is good enough to show.
@@ -30,7 +30,7 @@ const LOOK = '2d', LONG = 10, FADE = 1, SLOW = 24; // seconds, and the frames a 
 const version = new URL(document.currentScript.src).search, root = new URL('.', document.baseURI).href;
 const title = name.querySelector('b'), [watch, stop] = name.querySelectorAll('button'), small = matchMedia('(max-width: 860px), (pointer: coarse)');
 let wanted = !matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData);
-const shown = document.getElementById('whole');
+const shown = document.getElementById('whole'), AWAY = 60; // seconds on another page of the site after which its fights are let go
 let seen = false, given = false, at = -1, now = null, next = null, left = LONG, last = 0, count = null, going = false;
 
 WDW.showPull = async (id, bar) => {
@@ -75,7 +75,8 @@ watch.addEventListener('click', async () => {
 });
 shown.querySelector('button').addEventListener('click', () => shown.close());
 // Too slow for it: the picture comes back and stays.
-function giveUp() { given = true; drop(now); drop(next); now = next = null; name.hidden = true; }
+function giveUp() { given = true; letGo(); }
+function letGo() { drop(now); drop(next); now = next = null; name.hidden = true; }
 
 function tick(t) {
   if (!runs()) { going = false; for (const one of [now, next]) { const p = player(one); if (p) p.play(false); } return; }
@@ -84,7 +85,7 @@ function tick(t) {
   if (now) left -= d;
   // Counted while nothing else loads.
   if (now && !next && left < LONG - 1.5) { count = count || { from: t, n: 0 }; count.n++; if (t - count.from > 2000) { if (count.n / (t - count.from) * 1000 < SLOW) return giveUp(); next = make((at + 1) % FIGHTS.length); } }
-  if (!now && !next) next = make(0);
+  if (!now && !next) next = make((at + 1) % FIGHTS.length);
   if (next && (!now || left <= 0) && player(next)) swap();
 }
 function run() {
@@ -101,23 +102,29 @@ document.addEventListener('visibilitychange', run);
 if (!wanted && !small.matches) name.hidden = false;
 // The page comes first.
 const begin = () => new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }).observe(start);
+// On another page of the site the fights wait where they were, some hundred megabytes of them, and after a while they go.
+let away = 0;
+new ResizeObserver(() => {
+  clearTimeout(away);
+  if (!start.getClientRects().length) away = setTimeout(() => { letGo(); drop(one); one = null; on = false; box.classList.remove('live'); }, AWAY * 1000);
+}).observe(start);
 addEventListener('load', () => (window.requestIdleCallback || setTimeout)(begin));
 
 // The beat bar further down: one raider after another in the same pull (art/front/fights/bar.json),
 // each from just before their spec's big moment. It shuts down between them like an old screen and boots
 // up again (`REPLAY.show` in replay/boot.js). `who` is the raider's place in that pull, `from` and `long` are seconds.
 const MOMENTS = [
-  { who: 3, spec: 'Enhancement Shaman', what: 'Maelstrom Weapon', from: 53.6, long: 9 },
-  { who: 7, spec: 'Subtlety Rogue', what: 'Death Mark', from: 43.4, long: 9.8 },
-  { who: 12, spec: 'Balance Druid', what: 'Eclipse', from: 31.5, long: 9.7 },
-  { who: 14, spec: 'Arcane Mage', what: 'Pyroblast', from: 48.5, long: 9.2 },
-  { who: 8, spec: 'Shadow Priest', what: 'Mind Blast', from: 43.6, long: 8 },
-  { who: 5, spec: 'Combat Rogue', what: 'Blade Flurry', from: 23.6, long: 9.2 },
-  { who: 9, spec: 'Marksmanship Hunter', what: 'Sniper Shot', from: 42.6, long: 8.4 },
-  { who: 6, spec: 'Assassination Rogue', what: 'Cold Blood', from: 13.2, long: 8.6 },
-  { who: 13, spec: 'Affliction Warlock', what: 'Wrack', from: 25, long: 9 },
+  { who: 4, spec: 'Enhancement Shaman', what: 'Maelstrom Weapon', from: 57.8, long: 9.6 },
+  { who: 17, spec: 'Subtlety Rogue', what: 'Death Mark', from: 28.8, long: 8.6 },
+  { who: 19, spec: 'Balance Druid', what: 'Eclipse', from: 35.4, long: 9.7 },
+  { who: 22, spec: 'Arcane Mage', what: 'Pyroblast', from: 40.6, long: 9 },
+  { who: 23, spec: 'Shadow Priest', what: 'Mind Blast', from: 21.5, long: 8.4 },
+  { who: 15, spec: 'Combat Rogue', what: 'Blade Flurry', from: 23.6, long: 9.2 },
+  { who: 20, spec: 'Marksmanship Hunter', what: 'Sniper Shot', from: 39.4, long: 8.4 },
+  { who: 9, spec: 'Fury Warrior', what: 'Death Wish', from: 17.6, long: 9 },
+  { who: 26, spec: 'Affliction Warlock', what: 'Wrack', from: 48.6, long: 8.6 },
 ];
-const SPECS = { 'Subtlety Rogue': 'ability_stealth', 'Balance Druid': 'spell_nature_starfall', 'Enhancement Shaman': 'ability_shaman_stormstrike', 'Arcane Mage': 'spell_holy_magicalsentry', 'Shadow Priest': 'spell_shadow_shadowwordpain', 'Combat Rogue': 'ability_rogue_slicedice', 'Marksmanship Hunter': 'ability_marksmanship', 'Assassination Rogue': 'ability_rogue_eviscerate', 'Affliction Warlock': 'spell_shadow_deathcoil' };
+const SPECS = { 'Subtlety Rogue': 'ability_stealth', 'Balance Druid': 'spell_nature_starfall', 'Enhancement Shaman': 'ability_shaman_stormstrike', 'Arcane Mage': 'spell_holy_magicalsentry', 'Shadow Priest': 'spell_shadow_shadowwordpain', 'Combat Rogue': 'ability_rogue_slicedice', 'Marksmanship Hunter': 'ability_marksmanship', 'Fury Warrior': 'ability_warrior_innerrage', 'Affliction Warlock': 'spell_shadow_deathcoil' };
 const box = document.getElementById('beat'), picks = document.getElementById('beat-picks'), tell = document.getElementById('beat-name');
 // `turn` is on or boots up next; `rest` seconds until it shuts down, then `gone` seconds of nothing.
 let near = false, on = false, hold = false, play = wanted, one = null, turn = 0, asked = true, rest = 0, gone = 0, before = 0, rate = null;
@@ -167,7 +174,7 @@ function beat(t) {
 }
 function wake() {
   if (on || !live()) return;
-  if (!one) { const frame = document.createElement('iframe'); Object.assign(frame, { tabIndex: -1, title: '', src: `replay/index.html${version}&show=2d&bar&fight=council` }); box.append(frame); one = { frame }; rest = gone = 0; asked = true; }
+  if (!one) { const frame = document.createElement('iframe'); Object.assign(frame, { tabIndex: -1, title: '', src: `replay/index.html${version}&show=2d&bar&fight=onyxia` }); box.append(frame); one = { frame }; rest = gone = 0; asked = true; }
   on = true; before = performance.now(); rate = null;
   const p = player(one); if (p && one.ran) p.play(true);
   requestAnimationFrame(beat);
