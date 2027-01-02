@@ -20,7 +20,7 @@ G.view = (cv, g) => {
   const dress = (body) => { let f = wardrobe[body]; if (!f) { f = wardrobe[body] = R.figure({ ...raid[me], body }); f.body = body; f.g.scale.setScalar(body === 'bear' ? SIZE * 1.23 : SIZE); f.skins = skinsOf(f); scene.add(f.g); } if (figs[me] !== f) { figs[me].g.visible = false; f.g.visible = true; figs[me] = f; } };
   const spare = () => 0, floor = G.hints.floor(marks), kit = { marks: G.hints.under(marks, G.boss), glow, dust, much: .6, label: spare, flat: null, three: scene, T, proj: null, ball: spare, chunk: spare, spike: spare };
   const fog = G.fog ? G.fog(scene, arena) : null, own = G.boss.view(g, { scene, arena, marks: floor, glow, dust, raid, units }), advice = G.hints.words(g); // fog.js hides what is far off in the shadow phase
-  const ours = G.spec.view ? G.spec.view(g, { scene, marks, glow, dust, figs, raid, units, SIZE }) : null; const bombs = G.bombView(g, { scene, marks, glow, dust }); const flash = new T.PointLight('#8fd8ff', 0, 60, 1.6); scene.add(flash);
+  const ours = G.spec.view ? G.spec.view(g, { scene, marks, glow, dust, figs, raid, units, SIZE }) : null; const gore = G.gore(g, scene), bombs = G.bombView(g, { scene, marks, glow, dust }); const flash = new T.PointLight('#8fd8ff', 0, 60, 1.6); scene.add(flash);
   let W = 1, H = 1; const look = { yaw: 0, pitch: .34, dist: G.boss.dist || 17, x: 0, y: 0, z: 0, d: G.boss.dist || 17 };
 
   // What the ranged raiders send at the enemies.
@@ -53,7 +53,7 @@ G.view = (cv, g) => {
     raid.forEach((r, i) => {
       const f = figs[i], p = ctx.p[i], you = i === me, m = you ? P : g.mates[i], fell = m.dead ? t - m.dead.t : you && P.lying ? 9 : -1, hang = g.hang && g.hang(i), y = hang ? G.ground(p.x, p.z) + hang.y : you ? P.y : G.ground(p.x, p.z), walk = cl(p.v / 4), ph = p.d * 1.6, gone = Math.max(0, t - m.last), wait = m.next === undefined ? 9 : m.next, act = gone < .45 ? 1 - ease(gone / .45) : 0, over = sinceEnd, hop = over > .6 && !m.dead ? Math.abs(Math.sin((over + i * .37) * 5)) * .8 : 0;
       f.g.visible = !(hang && hang.inside);
-      if (fell >= 0) { const k = cl(fell / .24); f.g.position.set(p.x, y + .4 * k + Math.sin(k * PI) * .3, p.z); f.g.rotation.set(0, p.f, 1.5 * k, 'YXZ'); if (f.pose) f.pose(t, { i, walk: 0, step: 0, act: 0, over: -1, fell, wait: 9, gone: 9 }); return; }
+      if (fell >= 0) { const k = cl(fell / .24), sunk = m.dead ? G.sunk(fell) : 0; if (sunk === null || hang && m.dead) f.g.visible = false; /* only bones are left (gore.js) */ f.g.position.set(p.x, y + .4 * k + Math.sin(k * PI) * .3 - sunk, p.z); f.g.rotation.set(0, p.f, 1.5 * k, 'YXZ'); if (f.pose) f.pose(t, { i, walk: 0, step: 0, act: 0, over: -1, fell, wait: 9, gone: 9 }); return; }
       f.g.rotation.set(0, p.f, 0); f.g.position.set(p.x, y + hop + Math.abs(Math.sin(ph)) * .1 * walk, p.z); f.top.rotation.z = -(.1 * walk + .22 * act);
       if (f.tail) { f.legs.forEach((l, j) => { l.rotation.z = Math.sin(ph * 1.2 + (j % 3 ? PI : 0)) * .8 * walk + (j < 2 ? act * 1.1 : 0); }); f.tail.rotation.y = Math.sin(t * 2.4) * .5; } else f.legs.forEach((l, j) => { l.rotation.z = Math.sin(ph + j * PI) * .8 * walk; });
       if (f.pose) f.pose(t, { i, walk, step: ph, act, over, fell: -1, wait, gone: Math.min(gone, 9), ...(m.melee || you && /melee|tank/.test(G.spec.role) ? {} : { cast: { back: you ? (P.casting ? cl((t - P.casting.from) / .4) : 0) : wait < .4 ? 1 - wait / .4 : 0, out: act } }) }); if (f.near) f.near(cam, H * gl.getPixelRatio());
@@ -61,7 +61,7 @@ G.view = (cv, g) => {
       else marks.put(p.x, p.z, .95, 1, r.color, .55, .12, 0, { y }); if (m.root > t && !hang) marks.put(p.x, p.z, 2.6, 3, '#ff4fd8', 1);
     });
     if (g.t > -1.2) try { if (sinceEnd >= 0) left = 1 - cl(sinceEnd / .5); F.effects(sinceEnd >= 0 ? Math.min(t, g.won) : t, ctx, kit); } catch (e) { if (!draw.said) console.error(draw.said = e); }
-    if (G.boss.finale) left = 1; own.draw(t, ctx); advice(); left = 1; bolts(t, ctx); mine(t, ctx); if (ours) ours.draw(t, ctx); bombs.draw(t); marks.end(); glow.end(); dust.end(); scene.fog.near = 60; scene.fog.far = 170; if (arena.more) arena.more(t, ctx);
+    if (G.boss.finale) left = 1; own.draw(t, ctx); advice(); left = 1; bolts(t, ctx); mine(t, ctx); if (ours) ours.draw(t, ctx); bombs.draw(t); gore(g.t, ctx); marks.end(); glow.end(); dust.end(); scene.fog.near = 60; scene.fog.far = 170; if (arena.more) arena.more(t, ctx);
     const tint = F.tint(t), dark = tint && g.over !== 'won' ? tint[1] : 0; arena.hemi.intensity = Q.sky[2] * (1 - dark * .75); arena.sun.intensity = Q.sun[1] * (1 - dark * 1.2);
     // the camera hangs behind the player's shoulders and never goes under the floor
     const near = 1 - Math.exp(-dt * 18); look.x = lerp(look.x, P.x, near); look.z = lerp(look.z, P.z, near); look.y = lerp(look.y, P.y, 1 - Math.exp(-dt * 10)); look.d = lerp(look.d, look.dist, 1 - Math.exp(-dt * 12)); const c = Math.cos(look.yaw), s = -Math.sin(look.yaw), h = 2.7; let d = look.d; if (look.pitch < 0) d = Math.min(d, (h - .5) / Math.sin(-look.pitch)); if (own.reach) d = own.reach(look, c, s, d);
