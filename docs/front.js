@@ -7,13 +7,13 @@
 
 const start = document.getElementById('start'), stage = document.getElementById('live-fights'), name = document.getElementById('live-name');
 if (!stage) return;
-// Each has art/front/fights/<id>.json: that pull from `from` for 14 seconds. `near`: how many yards fill half the height.
+// Each has art/front/fights/<id>.json: that pull from `from` for 14 seconds. `near`: how many yards from the boss one sees up and down.
 const FIGHTS = [
-  { id: 'gharalis', name: 'Gharalis the Abyssal' },
+  { id: 'gharalis', name: 'Gharalis the Abyssal', near: 19 },
   { id: 'priestess', name: 'Priestess of the Eclipse', near: 15 },
   { id: 'wild-king', name: 'The Wild King', near: 13 },
-  { id: 'kathris', name: 'Kathris the Haunted' },
-  { id: 'council', name: 'Council of Thorns' },
+  { id: 'kathris', name: 'Kathris the Haunted', near: 14 },
+  { id: 'council', name: 'Council of Thorns', near: 16 },
   { id: 'bandalar', name: 'Bandalar, Summit Guardian', near: 13 },
 ];
 const LOOK = '2d', LONG = 10, FADE = 1, SLOW = 24; // seconds, and the frames a second under which the picture is better
@@ -24,8 +24,10 @@ let seen = false, given = false, at = -1, now = null, next = null, left = LONG, 
 
 WDW.showPull = async (id, bar) => {
   const got = await fetch(`art/front/fights/${bar ? 'bar' : id}.json${version}`), { pull, pictures, face, faces, from } = await got.json(), { near } = bar ? {} : FIGHTS.find((f) => f.id === id);
-  return { pull, pictures: pictures.map((file) => root + file), face: root + face, faces: Object.fromEntries(faces.map((icon) => [icon, `${root}art/icons/${icon}.webp`])),
-    keep: { t: from, foe: -1, speed: 1, fits: [false, false], lens: [null, near ? Math.log(near * 3.43) : null] } };
+  // The boss stands in the middle of what the boxes leave free, and is as large as if that were all there is.
+  const all = Math.min(stage.offsetHeight, stage.offsetWidth * 1.15), free = start.offsetHeight - 50;
+  return { pull, low: bar ? 44 : stage.offsetHeight - free, pictures: pictures.map((file) => root + file), face: root + face, faces: Object.fromEntries(faces.map((icon) => [icon, `${root}art/icons/${icon}.webp`])),
+    keep: { t: from, foe: -1, speed: 1, fits: [false, false], lens: [null, near ? Math.log(near * 3.43 * Math.max(1, all / free)) : null] } };
 };
 const runs = () => wanted && seen && !given && !small.matches && !document.hidden;
 const player = (one) => { const w = one && one.frame.contentWindow; return w && w.REPLAY && w.REPLAY.ready && w.REPLAY.debug; };
@@ -78,15 +80,15 @@ addEventListener('load', () => (window.requestIdleCallback || setTimeout)(begin)
 // each from just before their spec's big moment. It shuts down between them like an old screen and boots
 // up again (`REPLAY.show` in replay/boot.js). `who` is the raider's place in that pull, `from` and `long` are seconds.
 const MOMENTS = [
+  { who: 3, spec: 'Enhancement Shaman', what: 'Maelstrom Weapon', from: 53.6, long: 9 },
   { who: 7, spec: 'Subtlety Rogue', what: 'Death Mark', from: 43.4, long: 9.8 },
   { who: 12, spec: 'Balance Druid', what: 'Eclipse', from: 31.5, long: 9.7 },
-  { who: 3, spec: 'Enhancement Shaman', what: 'Maelstrom Weapon', from: 53.6, long: 9 },
-  { who: 14, spec: 'Arcane Mage', what: 'Heating Up into Pyroblast', from: 48.5, long: 9.2 },
-  { who: 8, spec: 'Shadow Priest', what: 'Mind Blast with every debuff up', from: 43.6, long: 8 },
+  { who: 14, spec: 'Arcane Mage', what: 'Pyroblast', from: 48.5, long: 9.2 },
+  { who: 8, spec: 'Shadow Priest', what: 'Mind Blast', from: 43.6, long: 8 },
   { who: 5, spec: 'Combat Rogue', what: 'Blade Flurry', from: 23.6, long: 9.2 },
   { who: 9, spec: 'Marksmanship Hunter', what: 'Sniper Shot', from: 42.6, long: 8.4 },
   { who: 6, spec: 'Assassination Rogue', what: 'Cold Blood', from: 13.2, long: 8.6 },
-  { who: 13, spec: 'Affliction Warlock', what: 'Wrack on three curses', from: 25, long: 9 },
+  { who: 13, spec: 'Affliction Warlock', what: 'Wrack', from: 25, long: 9 },
 ];
 const SPECS = { 'Subtlety Rogue': 'ability_stealth', 'Balance Druid': 'spell_nature_starfall', 'Enhancement Shaman': 'ability_shaman_stormstrike', 'Arcane Mage': 'spell_holy_magicalsentry', 'Shadow Priest': 'spell_shadow_shadowwordpain', 'Combat Rogue': 'ability_rogue_slicedice', 'Marksmanship Hunter': 'ability_marksmanship', 'Assassination Rogue': 'ability_rogue_eviscerate', 'Affliction Warlock': 'spell_shadow_deathcoil' };
 const box = document.getElementById('beat'), picks = document.getElementById('beat-picks'), tell = document.getElementById('beat-name');
